@@ -1,0 +1,84 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class ImportsTest {
+    private val takeout = "﻿Channel Id,Channel Url,Canal\r\n" +
+        "UC1,http://www.youtube.com/channel/UC1,One\r\n" +
+        "UC2,http://www.youtube.com/channel/UC2,\"Two, \"\"the\"\" best\"\r\n" +
+        "UC3,http://www.youtube.com/channel/UC3,Three\r\n\r\n"
+
+    private val freeTube = """
+        {"name":"All Channels","subscriptions":[{"id":"UC1","name":"One","thumbnail":"https://t/1"},{"id":"UC2","name":"Two"},{"id":"UC3","name":"Three"}],"_id":"allChannels"}
+        {"name":"Music","subscriptions":[{"id":"UC1","name":"One"},{"id":"UC2","name":"Two"}],"_id":"a"}
+        {"name":"News","subscriptions":[{"id":"UC2","name":"Two"}],"_id":"b"}
+    """.trimIndent()
+
+    @Test
+    fun takeout() = runTest {
+        val p = parseTakeout(takeout)
+        assertEquals(listOf("UC1", "UC2", "UC3"), p.subs.map { it.creatorId })
+        assertEquals("Two, \"the\" best", p.subs[1].name)
+        val lib = testLibrary()
+        assertEquals(ImportResult(3, 0, 0), lib.importTakeout(takeout))
+        assertEquals(ImportResult(0, 3, 0), lib.importTakeout(takeout))
+    }
+
+    @Test
+    fun freeTube() = runTest {
+        val lib = testLibrary()
+        assertEquals(ImportResult(3, 0, 2), lib.importFreeTube(freeTube))
+        val p = parseFreeTube(freeTube)
+        assertEquals(listOf("Music", "News"), p.groups.map { it.first })
+        assertEquals(2, p.groups.count { SubKey(YOUTUBE_SOURCE, "UC2") in it.second })
+        assertEquals("https://t/1", p.subs[0].avatar)
+        val old = parseFreeTube("""{"channelId":"UC9","channelName":"Old","channelThumbnail":"x"}""")
+        assertEquals("Old", old.subs.single().name)
+        assertEquals(0, old.groups.size)
+        assertFailsWith<IllegalArgumentException> { parseFreeTube("garbage\nmore") }
+    }
+
+    @Test
+    fun newPipeJson() = runTest {
+        val j = """{"app_version":"0.27","subscriptions":[
+            {"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"},
+            {"service_id":3,"url":"https://media.ccc.de/c/x","name":"X"},
+            {"service_id":0,"url":"https://www.youtube.com/@handle","name":"H"}]}"""
+        val lib = testLibrary()
+        assertEquals(ImportResult(1, 0, 0, 2), lib.importNewPipe(j.encodeToByteArray()))
+    }
+
+    @Test
+    fun newPipeZip() = runTest {
+        val db = File.createTempFile("fixture", ".db")
+        val bytes = try {
+            val c = BundledSQLiteDriver().open(db.path)
+            c.execSQL("CREATE TABLE subscriptions(uid INTEGER PRIMARY KEY, service_id INTEGER, url TEXT, name TEXT, avatar_url TEXT)")
+            c.execSQL("CREATE TABLE feed_group(uid INTEGER PRIMARY KEY, name TEXT, icon_id INTEGER, sort_order INTEGER)")
+            c.execSQL("CREATE TABLE feed_group_subscription_join(group_id INTEGER, subscription_id INTEGER)")
+            c.execSQL("INSERT INTO subscriptions VALUES (1,0,'https://www.youtube.com/channel/UC1','One','a'),(2,0,'https://www.youtube.com/channel/UC2','Two',NULL),(3,3,'https://x/y','Z',NULL)")
+            c.execSQL("INSERT INTO feed_group VALUES (10,'B',0,2),(11,'A',0,1)")
+            c.execSQL("INSERT INTO feed_group_subscription_join VALUES (10,1),(10,2),(11,2),(11,3)")
+            c.close()
+            ByteArrayOutputStream().also { o ->
+                ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("newpipe.db")); z.write(db.readBytes()); z.closeEntry() }
+            }.toByteArray()
+        } finally { db.delete() }
+        val p = parseNewPipeZip(bytes)
+        assertEquals(listOf("A", "B"), p.groups.map { it.first })
+        assertEquals(1, p.skipped)
+        val lib = testLibrary()
+        assertEquals(ImportResult(2, 0, 2, 1), lib.importNewPipe(bytes))
+        assertEquals(ImportResult(0, 2, 2, 1), lib.importNewPipe(bytes))
+        assertFailsWith<IllegalArgumentException> { parseNewPipeZip(ByteArrayOutputStream().also { ZipOutputStream(it).use { z -> z.putNextEntry(ZipEntry("x")); z.closeEntry() } }.toByteArray()) }
+    }
+}
