@@ -1,0 +1,116 @@
+package io.gitlab.marcosfariasdev.tyba.core.extension
+
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val BUNDLE =
+    """globalThis.extension = { async uploads(id) { store.set("seen", id); return { items: [] }; } };"""
+
+class ReposTest {
+    private val keys = Keys()
+    private var bundle = BUNDLE
+    private var tampered = false
+    private var man = manifest()
+
+    private fun entry(): IndexEntry {
+        val mb = lenientJson.encodeToString(man).encodeToByteArray()
+        return IndexEntry(man.id, man.name, man.version, "m.json", "b.js", keys.sign(mb, BUNDLE.encodeToByteArray()))
+    }
+
+    private fun lib(key: ByteArray = keys.public): Library = testLibrary(
+        HttpClient(MockEngine { req ->
+            val body = when (req.url.encodedPath) {
+                "/index.json" -> lenientJson.encodeToString(RepoIndex(Base64.encode(key), listOf(entry())))
+                "/m.json" -> lenientJson.encodeToString(man)
+                "/b.js" -> if (tampered) "$bundle//x" else bundle
+                else -> return@MockEngine respond("", HttpStatusCode.NotFound)
+            }
+            respond(body)
+        }) { expectSuccess = true },
+    )
+
+    private val url = "https://repo.test/index.json"
+
+    @Test fun normalizes() {
+        assertEquals(url, normalizeRepoUrl(" repo.test "))
+        assertEquals("http://a.b/x/y.json", normalizeRepoUrl("http://a.b/x/y.json"))
+        assertFailsWith<ExtensionRejected> { normalizeRepoUrl("ftp://a.b") }
+        assertEquals("video.example.org", normalizeDomain("https://Video.Example.org:8080/path"))
+    }
+
+    @Test fun trustFlow() = runBlocking<Unit> {
+        val l = lib()
+        val p = l.previewRepo("repo.test")
+        assertEquals(KeyCheck.FirstUse(fingerprint(keys.public)), p.key)
+        l.trustRepo(p)
+        assertEquals(fingerprint(keys.public), l.db.extensions().repo(url)!!.fingerprint())
+        assertEquals(KeyCheck.Trusted, l.previewRepo("repo.test").key)
+    }
+
+    @Test fun mismatch() = runBlocking<Unit> {
+        val l = lib()
+        l.trustRepo(l.previewRepo("repo.test"))
+        val other = lib(Keys().public)
+        other.trustRepo(other.previewRepo("repo.test"))
+        val bad = RepoPreview(url, other.previewRepo("repo.test").index, KeyCheck.Mismatch)
+        assertFailsWith<ExtensionRejected> { l.trustRepo(bad) }
+    }
+
+    @Test fun installUpdateTamper() = runBlocking<Unit> {
+        val l = lib()
+        assertFailsWith<ExtensionRejected> { l.install(url, entry()) }
+        l.trustRepo(l.previewRepo("repo.test"))
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.install(url, entry()))
+        assertNull(l.db.extensions().installed("test.ext"))
+        assertEquals(InstallResult.Installed, l.install(url, entry(), approved = true))
+        assertEquals(InstallResult.Installed, l.install(url, entry()))
+        man = manifest(domains = listOf("example.org", "new.org"))
+        assertEquals(InstallResult.NeedsApproval(setOf("new.org")), l.install(url, entry()))
+        tampered = true
+        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = true) }
+        tampered = false
+        l.uninstall("test.ext")
+        assertNull(l.db.extensions().installed("test.ext"))
+    }
+
+    @Test fun grants() = runBlocking<Unit> {
+        val l = lib()
+        l.trustRepo(l.previewRepo("repo.test"))
+        l.install(url, entry(), approved = true)
+        assertFailsWith<ExtensionRejected> { l.addGrant("test.ext", "video.example.org") }
+        man = manifest(userDomains = true)
+        l.install(url, entry(), approved = true)
+        l.addGrant("test.ext", "https://Video.Example.org/path")
+        assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
+        l.removeGrant("test.ext", "video.example.org")
+        assertTrue(l.db.extensions().grantsOf("test.ext").isEmpty())
+    }
+
+    @Test fun runtimeStoreAndRemove() = runBlocking<Unit> {
+        val l = lib()
+        assertNull(l.openRuntime("test.ext"))
+        l.trustRepo(l.previewRepo("repo.test"))
+        l.install(url, entry(), approved = true)
+        l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
+        repeat(100) { if (l.db.extensions().storeOf("test.ext").isEmpty()) delay(50) }
+        assertEquals("x", l.db.extensions().storeOf("test.ext").single().value)
+        assertNotNull(l.openRuntime("test.ext")).close()
+        l.removeRepo(url)
+        assertTrue(l.db.extensions().listRepos().isEmpty())
+        assertNull(l.db.extensions().installed("test.ext"))
+    }
+}
