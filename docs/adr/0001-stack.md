@@ -50,4 +50,4 @@ Still open, to test on real hardware:
 
 ## Consequences
 - The desktop app bundles a JVM: a larger install and about 200 MB of RAM.
-- Desktop video in Compose has no official component, so the spike must prove DASH with separate A/V, plus HLS, inside a Flatpak before any UI work.
+- Desktop video in Compose has no official component. The spike proved the desktop player in software (DASH with separate A/V, HLS, MP3 inside a Flatpak); hardware decoding is still to test.

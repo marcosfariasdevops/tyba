@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tyba
+Comment=Video, live and podcast aggregator
+Exec=tyba
+Icon=io.gitlab.marcosfariasdev.tyba
+Categories=AudioVideo;Video;
+Terminal=false
