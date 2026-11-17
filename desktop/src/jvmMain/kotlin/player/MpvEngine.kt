@@ -23,6 +23,9 @@ import java.io.File
 
 private const val GLIBC_LC_NUMERIC = 1
 
+// why: googlevideo.com answers 403 to open-ended Range requests (mpv's default) and only serves bounded chunks
+private const val CHUNK_BYTES = "10485760"
+
 // why: mpv_kmp 0.1.0 calls setlocale(4, "C"), which is LC_NUMERIC on macOS but LC_MONETARY on glibc, so mpv_create refuses to start.
 private fun forceCNumericLocale() {
     com.sun.jna.NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
@@ -35,7 +38,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
 
     init {
         forceCNumericLocale()
-        mpv = Mpv(MpvConfig(other = mapOf("cache" to "yes", "keep-open" to "yes", "screenshot-format" to "png")))
+        mpv = Mpv(MpvConfig(other = mapOf("cache" to "yes", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES)))
         local = LocalMpvPlayer(mpv, scope) {}
     }
 
