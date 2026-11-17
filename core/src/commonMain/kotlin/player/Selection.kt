@@ -47,7 +47,7 @@ public fun audioLanguagesOf(streams: Streams): List<String?> =
 public fun hasAdaptive(streams: Streams): Boolean =
     streams.streams.any { it.kind == StreamKind.HLS || it.kind == StreamKind.DASH }
 
-private fun primary(tag: String?): String? = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()
+internal fun primary(tag: String?): String? = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()
 
 /**
  * The language to play: the first of [available] whose primary subtag equals the system's,
@@ -56,7 +56,7 @@ private fun primary(tag: String?): String? = tag?.substringBefore('-')?.substrin
 public fun pickAudioLanguage(available: List<String?>, systemLanguage: String): String? =
     available.firstOrNull { it != null && primary(it) == primary(systemLanguage) } ?: available.firstOrNull()
 
-private fun bestAudio(streams: Streams, language: String?): Stream? =
+internal fun bestAudio(streams: Streams, language: String?): Stream? =
     streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }
         .sortedWith(
             compareByDescending<Stream> { language != null && primary(it.language) == primary(language) }
