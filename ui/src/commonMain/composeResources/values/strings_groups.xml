@@ -1,0 +1,31 @@
+<resources>
+    <string name="groups_empty">Groups bundle channels so you can filter your feed. Create one to get started.</string>
+    <string name="groups_new">New group</string>
+    <string name="groups_all_channels">All channels</string>
+    <string name="groups_no_channels">No channels</string>
+    <string name="groups_n_channels">%1$d channels</string>
+    <string name="groups_one_channel">1 channel</string>
+    <string name="groups_types_summary">Types: %1$s</string>
+    <string name="groups_sources_summary">Sources: %1$s</string>
+    <string name="groups_move_up">Move up</string>
+    <string name="groups_move_down">Move down</string>
+    <string name="groups_edit">Edit group</string>
+    <string name="groups_delete">Delete group</string>
+    <string name="groups_delete_title">Delete group?</string>
+    <string name="groups_delete_body">Delete \"%1$s\"? Its channels stay subscribed.</string>
+    <string name="groups_delete_confirm">Delete</string>
+    <string name="groups_cancel">Cancel</string>
+    <string name="groups_back">Back</string>
+    <string name="groups_save">Save</string>
+    <string name="groups_name">Name</string>
+    <string name="groups_content_types">Content types</string>
+    <string name="groups_sources">Sources</string>
+    <string name="groups_no_selection_any">No selection means any.</string>
+    <string name="groups_all_channels_switch">All channels</string>
+    <string name="groups_channels">Channels</string>
+    <string name="groups_also_in">Also in: %1$s</string>
+    <string name="groups_type_video">Video</string>
+    <string name="groups_type_live">Live</string>
+    <string name="groups_type_podcast">Podcast</string>
+    <string name="groups_source_rss">Podcast / RSS</string>
+</resources>
