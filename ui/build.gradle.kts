@@ -15,12 +15,13 @@ kotlin {
         androidResources { enable = true }
     }
     sourceSets {
+        all { languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi") }
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)
             // why: :android and :desktop draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(compose.foundation)
-            implementation(compose.material3)
+            implementation(libs.material3)
             implementation(compose.components.resources)
             implementation(libs.navigation.compose)
             implementation(libs.material.icons.core)

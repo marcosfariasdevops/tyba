@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
@@ -74,7 +74,7 @@ fun DownloadSettings(library: Library) {
         )
     }
     if (moving) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         SettingNote(stringResource(Res.string.dlset_moving))
     }
     error?.let { SettingNote(stringResource(Res.string.dlset_move_failed, it), MaterialTheme.colorScheme.error) }

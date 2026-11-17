@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -23,10 +24,11 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -158,29 +160,34 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
             }
             CompositionLocalProvider(LocalPlayerUi provides player, LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell) {
                 if (rail) Row(Modifier.fillMaxSize()) {
-                    NavigationRail(Modifier.width(Sizes.rail), containerColor = chrome) {
-                        Spacer(Modifier.height(Spacing.sm))
-                        for (d in Destination.entries) NavigationRailItem(
-                            selected = !inSettings && d == lastDestination,
-                            onClick = { select(d) },
-                            icon = { icon(d) },
-                            label = { Text(stringResource(d.label), maxLines = 1) },
-                        )
-                        Spacer(Modifier.weight(1f))
-                        NavigationRailItem(
-                            selected = inSettings,
-                            onClick = { if (!inSettings) shell.openSettings(settingsCategory) },
-                            icon = { Icon(Icons.Default.Settings, null) },
-                            label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
+                    WideNavigationRail(
+                        Modifier.width(Sizes.rail).fillMaxHeight(),
+                        colors = WideNavigationRailDefaults.colors(containerColor = chrome),
+                    ) {
+                        Column(Modifier.fillMaxHeight()) {
+                            for (d in Destination.entries) WideNavigationRailItem(
+                                selected = !inSettings && d == lastDestination,
+                                onClick = { select(d) },
+                                icon = { icon(d) },
+                                label = { Text(stringResource(d.label), maxLines = 1) },
+                                railExpanded = false,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            WideNavigationRailItem(
+                                selected = inSettings,
+                                onClick = { if (!inSettings) shell.openSettings(settingsCategory) },
+                                icon = { Icon(Icons.Default.Settings, null) },
+                                label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
+                                railExpanded = false,
+                            )
+                        }
                     }
                     // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
                     content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
                 } else Column(Modifier.fillMaxSize()) {
                     content(Modifier.weight(1f))
-                    NavigationBar(containerColor = chrome) {
-                        for (d in Destination.entries) NavigationBarItem(
+                    ShortNavigationBar(containerColor = chrome) {
+                        for (d in Destination.entries) ShortNavigationBarItem(
                             selected = d == lastDestination,
                             onClick = { select(d) },
                             icon = { icon(d) },

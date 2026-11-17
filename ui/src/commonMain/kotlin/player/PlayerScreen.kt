@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -202,7 +202,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     platform.VideoSurface(Modifier.fillMaxSize())
                     if (n != null) {
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
-                        if (n.loading || es.buffering) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                        if (n.loading || es.buffering) LoadingIndicator(Modifier.align(Alignment.Center))
                         n.error?.let { err ->
                             Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(err, color = Color.White)
