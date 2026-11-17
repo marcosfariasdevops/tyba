@@ -21,6 +21,7 @@ public fun normalizeRepoUrl(input: String): String {
     val s = input.trim()
     val url = runCatching { Url(if ("://" in s) s else "https://$s") }.getOrElse { throw ExtensionRejected("bad repo url") }
     if (url.protocol.name != "https" && url.protocol.name != "http") throw ExtensionRejected("repo url must be http(s)")
+    if (url.protocol.name == "http" && url.host !in setOf("localhost", "127.0.0.1")) throw ExtensionRejected("repo url must be https")
     if (url.host.isEmpty()) throw ExtensionRejected("bad repo url")
     val path = url.encodedPath.trimEnd('/')
     return URLBuilder(url).apply {
@@ -118,5 +119,5 @@ public suspend fun Library.openRuntime(extensionId: String): ExtensionRuntime? {
     val ext = dao.installed(extensionId) ?: return null
     val repo = dao.repo(ext.repoUrl) ?: return null
     val verified = verifyExtension(decodeKey(repo.publicKey), ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray(), ext.signature)
-    return ExtensionRuntime.load(verified, extensionHttp, DbExtensionStore(extensionId, dao.storeOf(extensionId), this), dao.grantsOf(extensionId))
+    return ExtensionRuntime.load(verified, extensionHttp, DbExtensionStore(extensionId, dao.storeOf(extensionId), this), if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList())
 }

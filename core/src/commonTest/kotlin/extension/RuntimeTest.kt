@@ -1,9 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFails
 import kotlin.test.assertTrue
 
@@ -51,6 +56,16 @@ class RuntimeTest {
             assertEquals("2", page.nextCursor)
             assertEquals(listOf("https://example.org/search?q=cats%20%26%20dogs"), requests)
             assertEquals("cats & dogs", store.get("last"))
+        }
+    }
+
+    @Test fun hungCallsTimeOut() = runTest {
+        val hang = HttpFetcher { awaitCancellation() }
+        val bundle = "globalThis.extension = { async search() { await http.get(\"https://example.org/hang\"); return { items: [] }; }, async feed() { return new Promise(() => {}); } };"
+        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
+            val e = assertFailsWith<ExtensionRejected> { withContext(Dispatchers.Default) { withTimeout(5_000) { rt.search("x") } } }
+            assertEquals("test.ext.search timed out", e.message)
+            assertFails { withContext(Dispatchers.Default) { withTimeout(5_000) { rt.feed() } } }
         }
     }
 
