@@ -25,6 +25,7 @@ The app has to run on Android and Linux, and must not be Electron/web. One consi
   - downloads only through the file portal
   - no `--filesystem=home`
   - X11, which the JDK needs to draw (`--socket=x11 --share=ipc`); the app runs on XWayland
+  - screenshots go to `~/Pictures/tyba` (`--filesystem=xdg-pictures/tyba:create`)
 
 ## Spike result, 2026-11-17 ([spikes/desktop-player-mpv/RESULT.md](../../spikes/desktop-player-mpv/RESULT.md))
 **libmpv passes** inside `flatpak run`, embedded in the Compose window. It played separate A/V, DASH `.mpd`, live HLS and a podcast MP3 with A/V offset ≤ 0.05 s, and seek worked. That settles:
@@ -51,3 +52,6 @@ Still open, to test on real hardware:
 ## Consequences
 - The desktop app bundles a JVM: a larger install and about 200 MB of RAM.
 - Desktop video in Compose has no official component. The spike proved the desktop player in software (DASH with separate A/V, HLS, MP3 inside a Flatpak); hardware decoding is still to test.
+
+## Addendum 2026-11-17: player step
+The player keeps the spike's software render path (libmpv render API into a Compose canvas) and joins separate A/V as an `edl://` URL. The one new permission is `--filesystem=xdg-pictures/tyba:create`, for screenshots.

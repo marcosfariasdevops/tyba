@@ -10,6 +10,8 @@ finish-args:
   # why: JDK 21 AWT is X11-only, so Compose Desktop needs XWayland; fallback-x11 would hide X11 on a Wayland session.
   - --socket=x11
   - --share=ipc
+  # why: screenshots (grill §8); only ~/Pictures/tyba, still no home access.
+  - --filesystem=xdg-pictures/tyba:create
 cleanup:
   - /include
   - /lib/pkgconfig
