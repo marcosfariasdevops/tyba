@@ -26,6 +26,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -39,8 +40,9 @@ private enum class Destination(val route: String, val icon: ImageVector, val lab
 }
 
 @Composable
-fun App() {
+fun App(library: Library) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+        AutoBackupEffect(library)
         val nav = rememberNavController()
         val current = nav.currentBackStackEntryAsState().value?.destination?.route
         NavigationSuiteScaffold(
@@ -62,7 +64,12 @@ fun App() {
             Surface(Modifier.fillMaxSize()) {
                 NavHost(nav, startDestination = Destination.Feed.route) {
                     for (d in Destination.entries) composable(d.route) {
-                        Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(d.body)) }
+                        when (d) {
+                            Destination.Feed -> FeedScreen(library)
+                            Destination.Library -> LibraryScreen(library)
+                            Destination.Settings -> SettingsScreen(library)
+                            else -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(d.body)) }
+                        }
                     }
                 }
             }
