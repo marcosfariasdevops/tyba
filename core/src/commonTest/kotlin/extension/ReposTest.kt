@@ -47,7 +47,9 @@ class ReposTest {
 
     @Test fun normalizes() {
         assertEquals(url, normalizeRepoUrl(" repo.test "))
-        assertEquals("http://a.b/x/y.json", normalizeRepoUrl("http://a.b/x/y.json"))
+        assertFailsWith<ExtensionRejected> { normalizeRepoUrl("http://a.b/x/y.json") }
+        assertEquals("http://localhost:8080/x.json", normalizeRepoUrl("http://localhost:8080/x.json"))
+        assertEquals("http://127.0.0.1/r/index.json", normalizeRepoUrl("http://127.0.0.1/r"))
         assertFailsWith<ExtensionRejected> { normalizeRepoUrl("ftp://a.b") }
         assertEquals("video.example.org", normalizeDomain("https://Video.Example.org:8080/path"))
     }
@@ -98,6 +100,17 @@ class ReposTest {
         assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
         l.removeGrant("test.ext", "video.example.org")
         assertTrue(l.db.extensions().grantsOf("test.ext").isEmpty())
+    }
+
+    @Test fun updateDroppingUserDomainsStillLoads() = runBlocking<Unit> {
+        val l = lib()
+        l.trustRepo(l.previewRepo("repo.test"))
+        man = manifest(userDomains = true)
+        l.install(url, entry(), approved = true)
+        l.addGrant("test.ext", "video.example.org")
+        man = manifest()
+        l.install(url, entry(), approved = true)
+        l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
     }
 
     @Test fun runtimeStoreAndRemove() = runBlocking<Unit> {

@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
@@ -69,7 +71,14 @@ private val PRELUDE = """
 
 private const val MEMORY_LIMIT = 64L * 1024 * 1024
 
-public class ExtensionRuntime private constructor(public val manifest: Manifest, private val js: QuickJs) : AutoCloseable {
+public const val CALL_TIMEOUT_MILLIS: Long = 30_000
+
+public class ExtensionRuntime private constructor(
+    public val manifest: Manifest,
+    private val js: QuickJs,
+    private val dispatcher: CoroutineDispatcher,
+    private val callTimeoutMillis: Long,
+) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
     public suspend fun feed(cursor: String? = null): Page<Item> = call("feed", cursor.js())
@@ -84,7 +93,10 @@ public class ExtensionRuntime private constructor(public val manifest: Manifest,
 
     private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement): T {
         val argv = lenientJson.encodeToString(args.toList())
-        val out = js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+        // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
+        val out = withContext(dispatcher) {
+            withTimeoutOrNull(callTimeoutMillis) { js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js") }
+        } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
         return runCatching { lenientJson.decodeFromString<T>(out) }
             .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
     }
@@ -98,6 +110,7 @@ public class ExtensionRuntime private constructor(public val manifest: Manifest,
             store: ExtensionStore,
             grantedDomains: List<String> = emptyList(),
             dispatcher: CoroutineDispatcher = Dispatchers.Default,
+            callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
         ): ExtensionRuntime {
             grantedDomains.forEach { requireGrantable(ext.manifest, it) }
             val guarded = AllowlistedHttp(ext.manifest.domains + grantedDomains, http)
@@ -115,7 +128,7 @@ public class ExtensionRuntime private constructor(public val manifest: Manifest,
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
                 js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
-                return ExtensionRuntime(ext.manifest, js)
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis)
             } catch (e: Throwable) {
                 js.close()
                 throw e
