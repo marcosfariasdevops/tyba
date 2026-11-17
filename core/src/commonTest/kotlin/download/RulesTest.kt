@@ -1,0 +1,107 @@
+package io.gitlab.marcosfariasdev.tyba.core.download
+
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus.*
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RulesTest {
+    @Test fun transitionTable() {
+        val table = mapOf(
+            DownloadEvent.START to mapOf(QUEUED to RUNNING),
+            DownloadEvent.SUCCEED to mapOf(RUNNING to DONE),
+            DownloadEvent.FAIL to mapOf(RUNNING to QUEUED),
+            DownloadEvent.PAUSE to mapOf(QUEUED to PAUSED, RUNNING to PAUSED),
+            DownloadEvent.RESUME to mapOf(PAUSED to QUEUED, FAILED to QUEUED, MISSING to QUEUED),
+            DownloadEvent.FILE_MISSING to mapOf(DONE to MISSING),
+            DownloadEvent.RELAUNCH to mapOf(RUNNING to QUEUED),
+        )
+        for (ev in DownloadEvent.values()) for (st in DownloadStatus.values())
+            assertEquals(table.getValue(ev)[st], nextStatus(st, ev, attempts = 1), "$st $ev")
+        assertEquals(QUEUED, nextStatus(RUNNING, DownloadEvent.FAIL, 2))
+        assertEquals(QUEUED, nextStatus(RUNNING, DownloadEvent.FAIL, 3))
+        assertEquals(FAILED, nextStatus(RUNNING, DownloadEvent.FAIL, 4))
+        assertNull(nextStatus(DONE, DownloadEvent.PAUSE))
+        assertNull(nextStatus(PAUSED, DownloadEvent.START))
+    }
+
+    @Test fun retryDelays() {
+        assertEquals(listOf(30_000L, 60_000L, 120_000L), (1..3).map(::retryDelayMillis))
+    }
+
+    @Test fun triggerFiresOnceAtThirtySeconds() {
+        val t = ArchiveTrigger()
+        val fired = (0..60).filter { t.onState(true, it * 1000L) }
+        assertEquals(listOf(30), fired)
+    }
+
+    @Test fun triggerPauseDelaysFiring() {
+        val t = ArchiveTrigger()
+        var now = 0L
+        val fired = mutableListOf<Long>()
+        fun tick(playing: Boolean) { if (t.onState(playing, now)) fired += now; now += 1000 }
+        repeat(10) { tick(true) }
+        repeat(20) { tick(false) }
+        repeat(40) { tick(true) }
+        assertEquals(listOf(51_000L), fired) // 20 s paused + the 1 s step into the first playing state is not counted
+    }
+
+    @Test fun triggerCapsGaps() {
+        val t = ArchiveTrigger()
+        t.onState(true, 0)
+        t.onState(true, 60_000)
+        assertEquals(5_000, t.accumulatedMillis)
+    }
+
+    @Test fun triggerResetReArms() {
+        val t = ArchiveTrigger(1000)
+        t.onState(true, 0)
+        assertTrue(t.onState(true, 1000))
+        assertFalse(t.onState(true, 2000))
+        t.reset()
+        assertEquals(0, t.accumulatedMillis)
+        t.onState(true, 0)
+        assertTrue(t.onState(true, 1000))
+    }
+
+    private fun dl(id: String, kind: DownloadKind = DownloadKind.ARCHIVE, status: DownloadStatus = DONE, pinned: Boolean = false, size: Long = 0, completed: Long? = null) =
+        DownloadEntry("s", id, ContentType.VIDEO, id, "u", kind = kind, status = status, pinned = pinned, sizeBytes = size, createdAtMillis = 1, completedAtMillis = completed)
+
+    @Test fun eviction() {
+        val a = dl("A", size = 60, completed = 10)
+        val b = dl("B", size = 60, completed = 10)
+        val c = dl("C", size = 60, completed = 70)
+        val all = listOf(
+            dl("M", DownloadKind.MANUAL, size = 500), dl("P", pinned = true, size = 500),
+            a, b, c, dl("D", status = QUEUED),
+        )
+        val watched = mapOf("s/A" to 100L, "s/B" to 50L)
+        assertEquals(180, archiveUsedBytes(all))
+        assertEquals(listOf(b, c), evictionPlan(all, watched, 100))
+        assertEquals(emptyList(), evictionPlan(all, watched, 200))
+        assertEquals(listOf(b), evictionPlan(all, watched, 200, incomingBytes = 50))
+    }
+
+    @Test fun alwaysArchive() {
+        val subs = listOf(
+            Subscription("s", "on", "On", alwaysArchiveSinceMillis = 1000),
+            Subscription("s", "off", "Off"),
+        )
+        fun item(id: String, at: Long?, creator: String = "on", type: ContentType = ContentType.VIDEO) =
+            FeedItem("s", id, creator, creator, type, id, "u", publishedAtMillis = at)
+        val yes = item("yes", 1001)
+        val items = listOf(
+            item("old", 999), yes, item("nodate", null), item("live", 2000, type = ContentType.LIVE),
+            item("have", 2000), item("off", 5000, creator = "off"),
+        )
+        assertEquals(listOf(yes), alwaysArchiveCandidates(subs, items, setOf("s/have")))
+    }
+}
