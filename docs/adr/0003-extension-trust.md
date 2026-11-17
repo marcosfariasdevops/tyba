@@ -15,3 +15,8 @@ The app is a public release, and its legal survival depends on not shipping or p
 ## Consequences
 - First run is empty until the user adds a repo, so onboarding has to explain this.
 - Repo key rotation has no path in v1. A rotated key means removing and re-adding the repo.
+
+## Repo format (implemented in `:core` `Signing.kt`)
+- `index.json` holds `{publicKey, extensions: [{id, name, version, manifest, bundle, signature}]}`. `publicKey` is a base64 raw Ed25519 key. `manifest` and `bundle` are paths relative to the index.
+- `signature` is a base64 Ed25519 signature over `sha256(manifest.json) || sha256(bundle.js)`. It covers the manifest, so a repo can't widen `domains` without re-signing.
+- The fingerprint shown for TOFU is the first 16 bytes of `sha256(publicKey)`, as hex in groups of 4.
