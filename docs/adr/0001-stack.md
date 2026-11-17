@@ -1,6 +1,6 @@
 # 0001: Kotlin + Compose Multiplatform, Android and Linux
 
-Status: accepted, 2026-11-17. The desktop player is pending the build-order step 1 spike.
+Status: accepted, 2026-11-17. Desktop player confirmed by the step 1 spike (below).
 
 ## Context
 The app has to run on Android and Linux, and must not be Electron/web. One consistent UI is preferred over platform looks. Material 3 and the KDE look are liked, but not required.
@@ -19,7 +19,7 @@ The app has to run on Android and Linux, and must not be Electron/web. One consi
   - Ktor (HTTP, also the allowlist enforcement point)
   - quickjs-kt (JS engine)
   - Media3 on Android
-- Desktop player: libmpv (mpv_kmp, or JNA directly). vlcj/libVLC is the fallback.
+- Desktop player: libmpv via mpv_kmp, render API into a Compose Canvas.
 - Desktop packaging: the jpackage app image wrapped in a Flatpak with tight permissions:
   - network on
   - downloads only through the file portal
