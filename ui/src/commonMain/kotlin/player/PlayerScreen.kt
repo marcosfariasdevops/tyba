@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -35,6 +34,20 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Crop169
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +63,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -72,12 +84,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-
-// The icons-core artifact has no Pause (it is in icons-extended, which is not a dependency).
-private val PauseIcon: ImageVector = ImageVector.Builder("Pause", 24.dp, 24.dp, 24f, 24f).materialPath {
-    moveTo(6f, 19f); horizontalLineToRelative(4f); verticalLineTo(5f); horizontalLineTo(6f); close()
-    moveTo(14f, 5f); verticalLineToRelative(14f); horizontalLineToRelative(4f); verticalLineTo(5f); close()
-}.build()
 
 private enum class Menu { Speed, Quality, Audio, Subtitles }
 
@@ -260,12 +266,12 @@ private fun Controls(
                 Text(n.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-                IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.player_previous)) }
+                IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
                 IconButton({ controller.togglePlay() }) {
-                    if (es.playing) Icon(PauseIcon, stringResource(Res.string.player_pause))
+                    if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
                 }
-                IconButton({ scope.launch { controller.next() } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.player_next)) }
+                IconButton({ scope.launch { controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
             }
             Column(Modifier.padding(horizontal = 8.dp)) {
                 SeekBar(
@@ -282,29 +288,30 @@ private fun Controls(
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
                     if (!(n.live || es.live)) Box {
-                        TextButton({ setMenu(Menu.Speed) }) { Text(stringResource(Res.string.player_speed)) }
+                        IconButton({ setMenu(Menu.Speed) }) { Icon(Icons.Default.Speed, stringResource(Res.string.player_speed)) }
                         SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
                     }
                     Box {
-                        TextButton({ setMenu(Menu.Quality) }) { Text(stringResource(Res.string.player_quality)) }
+                        IconButton({ setMenu(Menu.Quality) }) { Icon(Icons.Default.HighQuality, stringResource(Res.string.player_quality)) }
                         QualityMenu(menu == Menu.Quality, { setMenu(null) }, qualityChoices(n, es), n.quality, controller::setQuality)
                     }
                     if (audio.size >= 2) Box {
-                        TextButton({ setMenu(Menu.Audio) }) { Text(stringResource(Res.string.player_audio)) }
+                        IconButton({ setMenu(Menu.Audio) }) { Icon(Icons.Default.Audiotrack, stringResource(Res.string.player_audio)) }
                         AudioMenu(menu == Menu.Audio, { setMenu(null) }, audio, n.audioLanguage.orEmpty()) {
                             controller.setAudioLanguage(it.id.ifEmpty { null })
                         }
                     }
                     if (es.subtitleTracks.isNotEmpty()) Box {
-                        TextButton({ setMenu(Menu.Subtitles) }) { Text(stringResource(Res.string.player_subtitles)) }
+                        IconButton({ setMenu(Menu.Subtitles) }) { Icon(Icons.Default.ClosedCaption, stringResource(Res.string.player_subtitles)) }
                         SubtitleMenu(menu == Menu.Subtitles, { setMenu(null) }, es.subtitleTracks, es.selectedSubtitle, onSubtitle)
                     }
-                    FilterChip(n.audioOnly, { controller.setAudioOnly(!n.audioOnly) }, { Text(stringResource(Res.string.player_audio_only)) })
-                    if (!n.audioOnly) TextButton(onShoot) { Text(stringResource(Res.string.player_screenshot)) }
-                    TextButton(onStats) { Text(stringResource(Res.string.player_stats)) }
-                    if (wide && !fullscreen) TextButton(onTheater) { Text(stringResource(Res.string.player_theater)) }
-                    TextButton(onFullscreen) {
-                        Text(stringResource(if (fullscreen) Res.string.player_exit_fullscreen else Res.string.player_fullscreen))
+                    IconToggleButton(n.audioOnly, { controller.setAudioOnly(it) }) { Icon(Icons.Default.Headphones, stringResource(Res.string.player_audio_only)) }
+                    if (!n.audioOnly) IconButton(onShoot) { Icon(Icons.Default.PhotoCamera, stringResource(Res.string.player_screenshot)) }
+                    IconButton(onStats) { Icon(Icons.Default.Info, stringResource(Res.string.player_stats)) }
+                    if (wide && !fullscreen) IconButton(onTheater) { Icon(Icons.Default.Crop169, stringResource(Res.string.player_theater)) }
+                    IconButton(onFullscreen) {
+                        if (fullscreen) Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
+                        else Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))
                     }
                 }
             }

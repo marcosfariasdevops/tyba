@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.materialIcon
-import androidx.compose.material.icons.materialPath
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,14 +40,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 // material-icons-extended is not a dependency; these are the Material "pause" and "skip_next" paths.
-private val Pause = materialIcon("Pause") {
-    materialPath { moveTo(6f, 19f); horizontalLineToRelative(4f); verticalLineTo(5f); horizontalLineTo(6f); close()
-        moveTo(14f, 5f); verticalLineToRelative(14f); horizontalLineToRelative(4f); verticalLineTo(5f); close() }
-}
-private val SkipNext = materialIcon("SkipNext") {
-    materialPath { moveTo(6f, 18f); lineToRelative(8.5f, -6f); lineTo(6f, 6f); close()
-        moveTo(16f, 6f); verticalLineToRelative(12f); horizontalLineToRelative(2f); verticalLineTo(6f); close() }
-}
 
 @Composable
 fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
@@ -69,10 +61,10 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                 }
                 IconButton({ player.controller.togglePlay() }) {
                     if (st.buffering) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    else if (st.playing) Icon(Pause, stringResource(Res.string.miniplayer_pause))
+                    else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
                 }
-                IconButton({ scope.launch { player.controller.next() } }) { Icon(SkipNext, stringResource(Res.string.miniplayer_next)) }
+                IconButton({ scope.launch { player.controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next)) }
                 IconButton({ scope.launch { player.controller.close() } }) { Icon(Icons.Default.Close, stringResource(Res.string.miniplayer_close)) }
             }
         }
