@@ -24,6 +24,7 @@ class CompatTest {
 
     @Test fun refusesBadDomainsAndVersions() {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(domains = emptyList())) }
+        requireLoadable(manifest(domains = emptyList(), userDomains = true))
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(domains = listOf("*.example.org"))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.0")) }
     }

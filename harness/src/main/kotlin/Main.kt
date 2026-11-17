@@ -11,7 +11,8 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """usage: tyba-harness <command>
   replay <ext-dir>...                       run every tests/*.json recording offline
-  record <ext-dir> <name> <call> [arg...]   run a call live and save tests/<name>.json ("-" is a null arg)
+  record [--grant=<host>]... <ext-dir> <name> <call> [arg...]
+                                            run a call live and save tests/<name>.json ("-" is a null arg)
   keygen <secret-file>                      write a new repo key and print the public key
   index <out-dir> <secret-file> <ext-dir>...  sign the extensions and write <out-dir>/index.json
 An <ext-dir> holds manifest.json, dist/index.js and tests/."""
@@ -28,10 +29,13 @@ private suspend fun run(args: List<String>): Int {
     val rest = args.drop(1)
     when (args.firstOrNull()) {
         "replay" -> if (rest.isNotEmpty()) return replayAll(rest.map { ExtensionDir(File(it)) })
-        "record" -> if (rest.size >= 3) {
-            val ext = ExtensionDir(File(rest[0]))
-            val rec = record(ext.load(), rest[2], rest.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher())
-            val file = File(ext.testsDir, "${rest[1]}.json").also { it.parentFile.mkdirs() }
+        "record" -> {
+            val grants = rest.takeWhile { it.startsWith("--grant=") }.map { it.removePrefix("--grant=") }
+            val pos = rest.drop(grants.size)
+            if (pos.size < 3) return usage()
+            val ext = ExtensionDir(File(pos[0]))
+            val rec = record(ext.load(), pos[2], pos.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher(), grants)
+            val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
             file.writeText(json.encodeToString(rec) + "\n")
             println("wrote $file (${rec.exchanges.size} requests)")
             return 0
@@ -52,6 +56,10 @@ private suspend fun run(args: List<String>): Int {
             return 0
         }
     }
+    return usage()
+}
+
+private fun usage(): Int {
     System.err.println(USAGE)
     return 2
 }

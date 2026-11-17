@@ -27,7 +27,13 @@ internal val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 data class Exchange(val request: HttpRequest, val response: HttpResponse)
 
 @Serializable
-data class Recording(val call: String, val args: List<String?>, val exchanges: List<Exchange>, val output: JsonElement)
+data class Recording(
+    val call: String,
+    val args: List<String?>,
+    val exchanges: List<Exchange>,
+    val output: JsonElement,
+    val grants: List<String> = emptyList(),
+)
 
 class ExtensionDir(val dir: File) {
     val manifestFile = File(dir, "manifest.json")
@@ -54,11 +60,11 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
     }
 }
 
-suspend fun record(ext: VerifiedExtension, call: String, args: List<String?>, live: HttpFetcher): Recording {
+suspend fun record(ext: VerifiedExtension, call: String, args: List<String?>, live: HttpFetcher, grants: List<String> = emptyList()): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { exchanges += Exchange(req, it) } }
-    val output = ExtensionRuntime.load(ext, tap, MemoryStore()).use { it.invoke(call, args) }
-    return Recording(call, args, exchanges, output)
+    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants).use { it.invoke(call, args) }
+    return Recording(call, args, exchanges, output, grants)
 }
 
 class ReplayFailure(message: String) : Exception(message)
@@ -71,7 +77,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording) {
         unused.remove(hit)
         hit.response
     }
-    val output = ExtensionRuntime.load(ext, offline, MemoryStore()).use { it.invoke(rec.call, rec.args) }
+    val output = ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants).use { it.invoke(rec.call, rec.args) }
     if (output != rec.output) {
         throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")
     }

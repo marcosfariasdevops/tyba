@@ -23,6 +23,7 @@ public data class Manifest(
     val minApi: String,
     val domains: List<String>,
     val capabilities: Set<Capability>,
+    val userDomains: Boolean = false,
 )
 
 @Serializable

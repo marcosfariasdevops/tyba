@@ -66,6 +66,30 @@ class RuntimeTest {
         }
     }
 
+    @Test fun grantedDomainsAreReachableAndVisible() = runTest {
+        val code = """
+            globalThis.extension = {
+              async search(q) {
+                const host = grants.domains[0];
+                const r = await http.get("https://" + host + "/api?q=" + q);
+                return { items: [{ id: grants.domains.join(","), type: "video", title: r.body, url: r.url }] };
+              },
+            };
+        """
+        val ext = VerifiedExtension(manifest(domains = emptyList(), userDomains = true), code)
+        ExtensionRuntime.load(ext, fetcher, MemoryStore(), listOf("tube.example.net", "b.example.com")).use { rt ->
+            assertEquals("tube.example.net,b.example.com", rt.search("x").items.single().id)
+        }
+        assertEquals(listOf("https://tube.example.net/api?q=x"), requests)
+    }
+
+    @Test fun grantsNeedUserDomainsManifest() = runTest {
+        assertFails { ExtensionRuntime.load(VerifiedExtension(manifest(), BUNDLE), fetcher, MemoryStore(), listOf("x.org")) }
+        assertFails {
+            ExtensionRuntime.load(VerifiedExtension(manifest(userDomains = true), BUNDLE), fetcher, MemoryStore(), listOf("bad/host"))
+        }
+    }
+
     @Test fun missingFunctionIsAnError() = runTest {
         load().use { rt -> assertFails { rt.streams("x") } }
     }
