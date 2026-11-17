@@ -28,6 +28,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
 - One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. No recommendation algorithm.
+- User-created groups: either all channels or a chosen channel list, optionally narrowed by type and source. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips. ([decisions](features/library/grill.md))
 - One subscription per platform. Merging a creator across platforms comes later.
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export.
 - Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks. Backups are the future sync path.

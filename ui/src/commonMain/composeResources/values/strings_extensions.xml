@@ -1,0 +1,32 @@
+<resources>
+    <string name="ext_repos_title">Extension repos</string>
+    <string name="ext_repo_url_label">Repo URL</string>
+    <string name="ext_add_repo">Add repo</string>
+    <string name="ext_already_added">Already added</string>
+    <string name="ext_key_mismatch">This repo\'s key changed; remove and re-add it to trust the new key</string>
+    <string name="ext_trust_title">Trust this repo?</string>
+    <string name="ext_trust_warning">Only trust a repo whose fingerprint you got from its author</string>
+    <string name="ext_fingerprint">Fingerprint: %1$s</string>
+    <string name="ext_trust">Trust</string>
+    <string name="ext_cancel">Cancel</string>
+    <string name="ext_remove">Remove</string>
+    <string name="ext_remove_repo_title">Remove repo?</string>
+    <string name="ext_remove_repo_warning">Its extensions will be uninstalled.</string>
+    <string name="ext_extensions">Extensions</string>
+    <string name="ext_extension_entry">%1$s %2$s</string>
+    <string name="ext_installed_version">Installed: %1$s</string>
+    <string name="ext_install">Install</string>
+    <string name="ext_update">Update</string>
+    <string name="ext_approve_title">Approve domains</string>
+    <string name="ext_approve_text">This extension will be able to reach:</string>
+    <string name="ext_approve">Approve</string>
+    <string name="ext_error">Failed: %1$s</string>
+    <string name="ext_installed_title">Installed extensions</string>
+    <string name="ext_installed_entry">%1$s %2$s (%3$s)</string>
+    <string name="ext_uninstall">Uninstall</string>
+    <string name="ext_uninstall_title">Uninstall extension?</string>
+    <string name="ext_instances_title">Instances</string>
+    <string name="ext_instance_label">Instance host</string>
+    <string name="ext_add_instance">Add instance</string>
+    <string name="ext_remove_instance">Remove instance</string>
+</resources>
