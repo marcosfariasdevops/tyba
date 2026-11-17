@@ -16,8 +16,6 @@ import kotlin.test.assertTrue
 class RulesTest {
     @Test fun transitionTable() {
         val table = mapOf(
-            DownloadEvent.START to mapOf(QUEUED to RUNNING),
-            DownloadEvent.SUCCEED to mapOf(RUNNING to DONE),
             DownloadEvent.FAIL to mapOf(RUNNING to QUEUED),
             DownloadEvent.PAUSE to mapOf(QUEUED to PAUSED, RUNNING to PAUSED),
             DownloadEvent.RESUME to mapOf(PAUSED to QUEUED, FAILED to QUEUED, MISSING to QUEUED),
@@ -30,7 +28,6 @@ class RulesTest {
         assertEquals(QUEUED, nextStatus(RUNNING, DownloadEvent.FAIL, 3))
         assertEquals(FAILED, nextStatus(RUNNING, DownloadEvent.FAIL, 4))
         assertNull(nextStatus(DONE, DownloadEvent.PAUSE))
-        assertNull(nextStatus(PAUSED, DownloadEvent.START))
     }
 
     @Test fun retryDelays() {

@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
@@ -103,9 +104,7 @@ public class DownloadManager(
     }
 
     public suspend fun pause(source: String, itemId: String) {
-        val e = dao.get(source, itemId) ?: return
-        if (nextStatus(e.status, DownloadEvent.PAUSE) == null) return
-        dao.upsert(e.copy(status = DownloadStatus.PAUSED))
+        if (dao.pause(source, itemId) == 0) return
         lock.withLock { running[downloadKey(source, itemId)] }?.cancel()
     }
 
@@ -131,15 +130,21 @@ public class DownloadManager(
         dao.delete(source, itemId)
     }
 
+    /** True when [path] lies inside one of the download locations; a restored backup can carry any path, and we must not delete or move files we did not write. */
+    private fun managed(path: String): Boolean {
+        val f = File(path).canonicalFile.toPath()
+        return host.locations().any { f.startsWith(File(it.path).canonicalFile.toPath()) }
+    }
+
     private fun deleteFiles(e: DownloadEntry, dir: File) {
-        e.path?.let { File(it).delete() }
-        decodeSubtitles(e.subtitlesJson).forEach { File(it.url).delete() }
+        e.path?.takeIf(::managed)?.let { File(it).delete() }
+        decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) File(it.url).delete() }
         val base = fileBase(e)
         listOf("part", "video.part", "audio.part").forEach { File(dir, "$base.$it").delete() }
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
-        dao.get(source, itemId)?.let { dao.upsert(it.copy(pinned = pinned)) }
+        dao.setPinned(source, itemId, pinned)
     }
 
     /** Copies every finished file (and sidecars) to [to], updates paths, deletes the old copies, then stores the choice (grill §7). */
@@ -151,10 +156,10 @@ public class DownloadManager(
         for (e in dao.list()) {
             if (e.status == DownloadStatus.RUNNING) { dao.upsert(e.copy(status = DownloadStatus.QUEUED)); deleteFiles(e, File(from.path)); continue }
             if (e.status != DownloadStatus.DONE) { deleteFiles(e, File(from.path)); continue }
-            val old = e.path?.let(::File)?.takeIf { it.exists() } ?: continue
+            val old = e.path?.takeIf(::managed)?.let(::File)?.takeIf { it.exists() } ?: continue
             val moved = old.copyTo(File(target, old.name), overwrite = true)
             val subs = decodeSubtitles(e.subtitlesJson)
-            val newSubs = subs.map { s -> File(s.url).takeIf { it.exists() }?.let { f -> s.copy(url = f.copyTo(File(target, f.name), overwrite = true).path) } ?: s }
+            val newSubs = subs.map { s -> File(s.url).takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = f.copyTo(File(target, f.name), overwrite = true).path) } ?: s }
             dao.upsert(e.copy(path = moved.path, subtitlesJson = encodeSubtitles(newSubs)))
             old.delete()
             subs.zip(newSubs).forEach { (o, n) -> if (o.url != n.url) File(o.url).delete() }
@@ -172,7 +177,7 @@ public class DownloadManager(
                     ?: if (e.status == DownloadStatus.DONE && e.path?.let { File(it).exists() } != true) nextStatus(e.status, DownloadEvent.FILE_MISSING) else null
                 if (next != null) dao.upsert(e.copy(status = next))
             }
-            launch { library.db.feed().observe().collect { queueAlwaysArchive() } }
+            launch { library.db.feed().observe().collect { queueAlwaysArchive(it) } }
             while (true) {
                 while (true) {
                     val e = claim(MAX_PARALLEL_DOWNLOADS) ?: break
@@ -224,14 +229,17 @@ public class DownloadManager(
         return "$title [$hash]"
     }
 
+    /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
+    private suspend fun evictArchive(skip: String? = null) {
+        val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
+        evictionPlan(dao.list(), watched, library.archiveCapBytes().first()).filter { it.key != skip }.forEach { delete(it.source, it.itemId) }
+    }
+
     private suspend fun process(e: DownloadEntry) {
         try {
             val dir = File(currentLocation().path).apply { mkdirs() }
             val base = fileBase(e)
-            if (e.kind == DownloadKind.ARCHIVE) {
-                val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
-                evictionPlan(dao.list(), watched, library.archiveCapBytes().first()).forEach { delete(it.source, it.itemId) }
-            }
+            if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
                 streams, e.type, e.height, e.audioOnly, pickAudioLanguage(audioLanguagesOf(streams), systemLanguage()), host.supportsManifests,
@@ -290,6 +298,7 @@ public class DownloadManager(
                 status = DownloadStatus.DONE, path = file.path, sizeBytes = file.length(), downloadedBytes = file.length(),
                 completedAtMillis = library.clock(), detailJson = encodeDetail(detail), subtitlesJson = encodeSubtitles(subs), error = null,
             ))
+            if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         } catch (c: CancellationException) {
             throw c
         } catch (t: Throwable) {
@@ -303,9 +312,9 @@ public class DownloadManager(
         }
     }
 
-    internal suspend fun queueAlwaysArchive() {
+    internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {
         val height = defaultHeight()
-        alwaysArchiveCandidates(library.db.subscriptions().list(), library.db.feed().observe().first(), dao.list().map { it.key }.toSet())
+        alwaysArchiveCandidates(library.db.subscriptions().list(), feed, dao.list().map { it.key }.toSet())
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }
