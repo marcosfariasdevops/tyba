@@ -76,4 +76,4 @@ Casting comes later.
 4. Library: subscriptions, merged feed, RSS/OPML, imports, backup.
 5. Player features.
 6. Downloads and archive-as-you-go.
-7. **YouTube** extension as the stress test, then a private beta.
+7. **YouTube** extension as the stress test, through user-added Piped instances ([ADR 0006](adr/0006-youtube-via-piped.md)), then a private beta.
