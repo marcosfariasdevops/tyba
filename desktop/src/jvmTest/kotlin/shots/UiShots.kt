@@ -1,0 +1,263 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.shots
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onFirst
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.core.library.*
+import io.gitlab.marcosfariasdev.tyba.core.player.*
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.setMain
+import java.awt.GradientPaint
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.test.Test
+
+/** Renders every screen to build/shots/<size>/<name>.png. Run with `sh scripts/shots.sh` (excluded from `check`). */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class UiShots {
+    private class Size(val name: String, val w: Int, val h: Int, val density: Float)
+
+    private val sizes = listOf(Size("phone", 411, 891, 2f), Size("tablet", 840, 1100, 1f), Size("desktop", 1440, 900, 1f))
+    private val out = File(System.getProperty("shots.dir") ?: "build/shots")
+    private val thumbs = File(out, ".thumbs").apply { mkdirs() }.also(::makeThumbs)
+
+    private class FakeEngine : PlayerEngine {
+        val s = MutableStateFlow(EngineState())
+        override val state: StateFlow<EngineState> = s
+        override val events = emptyFlow<EngineEvent>()
+        override fun load(source: MediaSource) {
+            s.value = EngineState(
+                loaded = true, positionMillis = 754_000, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
+                videoHeights = listOf(360, 720, 1080), audioTracks = listOf(Track("a1", "English", "en"), Track("a2", "Portuguese", "pt")),
+                selectedAudio = "a1", subtitleTracks = listOf(Track("s1", "English", "en")),
+            )
+        }
+        override fun play() {}
+        override fun pause() {}
+        override fun stop() { s.value = EngineState() }
+        override fun seekTo(millis: Long) {}
+        override fun seekToLiveEdge() {}
+        override fun setSpeed(speed: Float) {}
+        override fun setVolume(volume: Float) {}
+        override fun setMuted(muted: Boolean) {}
+        override fun setMaxHeight(height: Int?) {}
+        override fun selectAudio(trackId: String) {}
+        override fun selectSubtitle(trackId: String?) {}
+        override fun frameStep(forward: Boolean) {}
+        override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
+        override fun release() {}
+    }
+
+    private class FakePlatform : PlayerPlatform {
+        override val engine: PlayerEngine = FakeEngine()
+        @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
+        override val fullscreen: StateFlow<Boolean> = MutableStateFlow(false)
+        override fun setFullscreen(on: Boolean) {}
+        override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
+        override suspend fun screenshot(): String? = null
+    }
+
+    private object FakeHost : DownloadHost {
+        override fun locations() = listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))
+        override fun unmetered() = true
+        override val muxExtension = "mkv"
+        override val supportsManifests = true
+        override suspend fun mux(video: File, audio: File, out: File) {}
+        override suspend fun fetchManifest(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (Long) -> Unit) {}
+    }
+
+    private class Env(val library: Library, val ui: PlayerUi)
+
+    private fun env(seed: Boolean): Env {
+        val library = Library(
+            Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
+        if (seed) runBlocking { seed(library, thumbs) }
+        val platform = FakePlatform()
+        val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        // not started: queued downloads stay as seeded rows and nothing touches the network
+        return Env(library, PlayerUi(library, controller, platform, DownloadManager(library, FakeHost)))
+    }
+
+    private fun ComposeUiTest.settle(ms: Long = 700) {
+        repeat(3) { Thread.sleep(ms / 3); mainClock.advanceTimeBy(100); waitForIdle() }
+    }
+
+    private fun ComposeUiTest.click(text: String) { onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick(); settle() }
+    private fun ComposeUiTest.clickDesc(d: String) { onAllNodes(hasContentDescription(d), useUnmergedTree = true).onFirst().performClick(); settle() }
+
+    private val failures = mutableListOf<String>()
+
+    private fun shot(name: String, seed: Boolean = true, steps: ComposeUiTest.(Env) -> Unit = {}) {
+        for (sz in sizes) {
+            val e = env(seed)
+            try { runDesktopComposeUiTest((sz.w * sz.density).toInt(), (sz.h * sz.density).toInt()) {
+                val owner = object : LifecycleOwner {
+                    val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+                    override val lifecycle: Lifecycle get() = reg
+                }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(sz.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui) } }
+                settle(1200)
+                steps(e)
+                settle(1500) // thumbnails load on Coil's IO dispatcher
+                val f = File(out, "${sz.name}/$name.png").apply { parentFile.mkdirs() }
+                ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", f)
+            } } catch (t: Throwable) { failures += "${sz.name}/$name: ${t.message?.take(300)}" }
+            e.ui.controller.let { runBlocking { it.close() } }
+            e.library.db.close()
+        }
+    }
+
+    private fun item(s: String, id: String) = PlayItem(s, id, ContentType.VIDEO, "Playing now: a fairly long title that should wrap", "https://x/$id", "c1", "Linus Tech Notes", thumbs.thumb(3))
+
+    @Test
+    fun all() {
+        // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        // why: FeedScreen refreshes once per process on start; with no network that would pop a "feeds failed" snackbar into every shot
+        Class.forName("io.gitlab.marcosfariasdev.tyba.ui.FeedScreenKt").getDeclaredField("refreshedOnStart").apply { isAccessible = true }.setBoolean(null, true)
+        shot("feed")
+        shot("feed-filter-sheet") { clickDesc("Filter") }
+        shot("feed-item-menu") { clickDesc("More") }
+        shot("feed-group-tab") { click("Retro") }
+        shot("library") { click("Library") }
+        shot("library-group-tab") { click("Library"); click("Retro") }
+        shot("history") { click("History") }
+        shot("browse") { click("Browse") }
+        shot("browse-query") { click("Browse"); onAllNodes(hasSetTextAction()).onFirst().performTextInput("rust compiler internals"); settle() }
+        shot("more") { click("More") }
+        shot("downloads") { click("More"); click("Downloads") }
+        shot("groups") { click("More"); click("Groups") }
+        shot("data") { click("More"); click("Data and backup") }
+        shot("settings") { click("More"); click("Settings") }
+        shot("settings-playback") { click("More"); click("Settings"); click("Playback") }
+        shot("settings-downloads") { click("More"); click("Settings"); click("Downloads") }
+        shot("settings-extensions") { click("More"); click("Settings"); click("Extension repos") }
+        shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")); settle(1500) }
+        shot("player") { e -> e.ui.open(item("rss", "p1")); settle(1500) }
+        // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
+        shot("player-queue") { e -> e.ui.open(item("rss", "p1")); settle(1500) }
+        shot("empty-feed", seed = false)
+        shot("empty-library", seed = false) { click("Library") }
+        shot("empty-history", seed = false) { click("History") }
+        shot("empty-downloads", seed = false) { click("More"); click("Downloads") }
+        failures.forEach { println("SHOT FAILED $it") }
+        check(failures.isEmpty()) { "${failures.size} shots failed" }
+    }
+}
+
+private suspend fun seed(lib: Library, thumbs: File) {
+    val now = System.currentTimeMillis()
+    val h = 3_600_000L
+    val db = lib.db
+    val names = listOf(
+        "fake-tube" to listOf("Linus Tech Notes", "Retro Bytes", "The Compiler Hour", "Mountain Daily", "Pixel Kitchen", "Quiet Engineering"),
+        "fake-live" to listOf("Night Owl Radio TV", "Speedrun Arena", "Chess After Dark"),
+        RSS_SOURCE to listOf("Slow Software Podcast", "Deep Dive Audio", "Weekly Changelog"),
+    )
+    val subs = names.flatMap { (src, ns) -> ns.mapIndexed { i, n -> Subscription(src, "$src-$i", n, "https://example.com/$src/$i", null, now - 30 * 24 * h, now - h) } }
+    db.subscriptions().insertIgnore(subs)
+    val groups = listOf("Retro" to setOf("fake-tube-1", "fake-tube-2", "fake-live-1"), "Podcasts" to setOf("rss-0", "rss-1", "rss-2"), "Night shift" to setOf("fake-live-0", "fake-live-2"))
+    groups.forEachIndexed { i, (n, ids) ->
+        val id = db.groups().insert(Group(name = n, position = i, allChannels = false))
+        db.groups().addMembers(subs.filter { it.creatorId in ids || (it.source == RSS_SOURCE && "rss-${it.creatorId.substringAfterLast('-')}" in ids) }.map { GroupMember(id, it.source, it.creatorId) })
+    }
+    val titles = listOf(
+        "Why our build takes 40 minutes and what we did about it", "Short", "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
+        "Rebuilding a 1987 home computer from scratch", "Live: late night coding session", "Episode 112: the cost of abstractions", "Kotlin 2.4 in five minutes", "Trail report: Alps in November",
+    )
+    val types = listOf(ContentType.VIDEO, ContentType.VIDEO, ContentType.VIDEO, ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST, ContentType.VIDEO, ContentType.VIDEO)
+    val items = (0 until 40).map { i ->
+        val s = subs[(i * 5) % subs.size]
+        val t = if (s.source == RSS_SOURCE) ContentType.PODCAST else if (s.source == "fake-live" && i % 3 == 0) ContentType.LIVE else types[i % types.size].let { if (it == ContentType.PODCAST) ContentType.VIDEO else it }
+        FeedItem(
+            s.source, "i$i", s.creatorId, s.name, t, titles[i % titles.size] + if (i >= 8) " #${i / 8 + 1}" else "", "https://example.com/v/$i",
+            thumbs.thumb(i), if (t == ContentType.LIVE) null else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
+        )
+    }
+    db.feed().upsertAll(items)
+    // history: finished, partial and a podcast
+    items.take(6).forEachIndexed { i, f ->
+        val dur = (f.durationSeconds ?: 600) * 1000
+        db.history().upsert(HistoryEntry(f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail,
+            if (i % 2 == 0) dur else dur / 3, dur, now - i * 5 * h, finished = i % 2 == 0))
+    }
+    items.drop(6).take(4).forEachIndexed { i, f -> db.history().upsert(HistoryEntry(f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, 120_000, 900_000, now - (30 + i * 20) * h)) }
+    // queue
+    items.drop(10).take(4).forEach { lib.enqueue(it.toPlayItem()) }
+    // downloads in every state
+    val states = listOf(DownloadStatus.DONE, DownloadStatus.RUNNING, DownloadStatus.QUEUED, DownloadStatus.PAUSED, DownloadStatus.FAILED, DownloadStatus.MISSING, DownloadStatus.DONE)
+    states.forEachIndexed { i, st ->
+        val f = items[14 + i]
+        db.downloads().upsert(DownloadEntry(f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, f.durationSeconds,
+            if (i % 2 == 0) DownloadKind.MANUAL else DownloadKind.ARCHIVE, st, audioOnly = i == 6, pinned = i == 0,
+            path = if (st == DownloadStatus.DONE) "/home/user/.local/share/tyba/downloads/${f.itemId}.mkv" else null,
+            sizeBytes = if (st == DownloadStatus.DONE) 480_000_000L else 0, downloadedBytes = if (st == DownloadStatus.RUNNING || st == DownloadStatus.PAUSED) 150_000_000L else 0,
+            totalBytes = 400_000_000L, error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - i * h,
+            completedAtMillis = if (st == DownloadStatus.DONE) now - i * h else null))
+    }
+    // extensions: a repo and two installed
+    val repo = "https://extensions.example.org/index.json"
+    db.extensions().insertRepos(listOf(Repo(repo, java.util.Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() }), now - 20 * 24 * h)))
+    listOf("fake-tube" to "Fake Tube", "fake-live" to "Fake Live").forEach { (id, n) ->
+        val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"1.0.0","domains":["$id.example.com"],"capabilities":["search","feed","streams","detail"]}"""
+        db.extensions().upsertInstalled(InstalledExtension(id, repo, n, "1.2.0", m, "", "sig", now - 10 * 24 * h))
+        db.extensions().addGrants(listOf(Grant(id, "$id.example.com")))
+    }
+}
+
+private fun File.thumb(i: Int) = "file://" + File(this, "t${i % 8}.png").absolutePath
+
+private fun makeThumbs(dir: File) {
+    val colors = listOf(0x7B2FF7 to 0xF107A3, 0x0F2027 to 0x2C5364, 0xFF512F to 0xDD2476, 0x11998E to 0x38EF7D, 0xF2994A to 0xF2C94C, 0x4568DC to 0xB06AB3, 0x232526 to 0x414345, 0xEB3349 to 0xF45C43)
+    colors.forEachIndexed { i, (a, b) ->
+        val img = BufferedImage(320, 180, BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        g.paint = GradientPaint(0f, 0f, java.awt.Color(a), 320f, 180f, java.awt.Color(b))
+        g.fillRect(0, 0, 320, 180)
+        g.dispose()
+        ImageIO.write(img, "png", File(dir, "t$i.png"))
+    }
+}
