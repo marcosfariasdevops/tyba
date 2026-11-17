@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +88,16 @@ fun BrowseScreen(library: Library) {
                 loading = false
             }
         }
+    }
+
+    LaunchedEffect(shell.pendingSearch, source) {
+        val q = shell.pendingSearch ?: return@LaunchedEffect
+        if (source == null) return@LaunchedEffect
+        shell.pendingSearch = null
+        query = q
+        results = null
+        cursor = null
+        run(more = false)
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {

@@ -4,7 +4,7 @@ Owner decision, 2026-11-17. Before it the app had five tabs (Feed, Library, Hist
 
 ## Destinations
 
-The same four on every size: a bottom bar under 600dp of window width, a rail from there up.
+The same four on every size: a bottom bar under 600dp of window width, a rail from there up, and on the desktop build from 1100dp a header instead of the rail (picked from the `prototype/desktop-shell` tag, variant B).
 
 1. **Feed**: the merged feed.
 2. **Subscriptions**: the channels grid with group chips. "Manage groups" in the top bar opens the groups list; the group editor is its own route, so Back returns to the list and asks before dropping unsaved edits.
@@ -20,3 +20,7 @@ Not a destination: a gear in the top bar of the four top-level screens on a phon
 ## Lists
 
 History, Downloads and Browse results share the Feed's grid and layout menu (`MediaGrid`, `LayoutAction`), each with its own `device.*.density` setting. The Queue is always a list, because it is reordered. A list row is capped at 960dp.
+
+## Desktop header
+
+From 1100dp of window width the desktop build shows one header: wordmark, the four destinations as a connected button group, a search field and Settings. The search field runs its query in Browse (with the first searchable extension); Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Narrower desktop windows fall back to the rail.
