@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -44,7 +43,6 @@ private enum class Destination(val route: String, val icon: ImageVector, val lab
     Feed("feed", Icons.Default.Home, Res.string.nav_feed, Res.string.placeholder_feed),
     Browse("browse", Icons.Default.Search, Res.string.nav_browse, Res.string.placeholder_browse),
     Library("library", Icons.Default.Favorite, Res.string.nav_library, Res.string.placeholder_library),
-    Downloads("downloads", Icons.Default.KeyboardArrowDown, Res.string.nav_downloads, Res.string.placeholder_downloads),
     Settings("settings", Icons.Default.Settings, Res.string.nav_settings, Res.string.placeholder_settings),
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -31,6 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.clearQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.moveInQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -39,6 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifier = Modifier) {
     val entries by library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val downloads = LocalPlayerUi.current.downloads
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(Res.string.player_queue_title), style = MaterialTheme.typography.titleMedium)
@@ -61,6 +65,9 @@ fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifie
                         }
                         IconButton({ scope.launch { library.moveInQueue(e.id, i + 1) } }, enabled = i < entries.lastIndex) {
                             Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_queue_down))
+                        }
+                        IconButton({ scope.launch { downloads.download(e.toPlayItem()) } }, enabled = e.type != ContentType.LIVE) {
+                            Icon(Icons.Default.Download, stringResource(Res.string.dlmenu_download))
                         }
                         IconButton({ scope.launch { library.removeFromQueue(e.id) } }) {
                             Icon(Icons.Default.Close, stringResource(Res.string.player_queue_remove))

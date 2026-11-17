@@ -1,0 +1,20 @@
+<resources>
+    <string name="dlset_title">Downloads</string>
+    <string name="dlset_archive">Archive as you go</string>
+    <string name="dlset_archive_hint">Keep a copy of anything you watch for 30 seconds, at the quality you watched.</string>
+    <string name="dlset_cap">Archive space</string>
+    <string name="dlset_cap_hint">The oldest-watched archived items are removed first. Pinned items and manual downloads are never removed.</string>
+    <string name="dlset_wifi">Archive on Wi-Fi only</string>
+    <string name="dlset_quality">Download quality</string>
+    <string name="dlset_quality_hint">For downloads you start yourself.</string>
+    <string name="dlset_quality_follow">Same as playback</string>
+    <string name="dlset_location">Location</string>
+    <string name="dlset_location_default">App storage</string>
+    <string name="dlset_move_title">Move downloads?</string>
+    <string name="dlset_move_body">Existing files are copied to %1$s.</string>
+    <string name="dlset_move_confirm">Move</string>
+    <string name="dlset_cancel">Cancel</string>
+    <string name="dlset_moving">Moving…</string>
+    <string name="dlset_move_failed">Move failed: %1$s</string>
+    <string name="dlset_auto">Auto</string>
+</resources>

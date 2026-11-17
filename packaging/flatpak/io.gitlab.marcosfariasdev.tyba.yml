@@ -12,6 +12,8 @@ finish-args:
   - --share=ipc
   # why: screenshots (grill §8); only ~/Pictures/tyba, still no home access.
   - --filesystem=xdg-pictures/tyba:create
+  # why: "Move downloads to ~/Videos/tyba" (downloads grill §7); only that folder, still no home access.
+  - --filesystem=xdg-videos/tyba:create
 cleanup:
   - /include
   - /lib/pkgconfig
@@ -20,7 +22,7 @@ cleanup:
   - '*.a'
   - '*.la'
 modules:
-  # FFmpeg comes from the runtime (full build via org.freedesktop.Platform.codecs-extra): dash, hls, h264, aac, mp3, https.
+  # FFmpeg comes from the runtime (full build via org.freedesktop.Platform.codecs-extra): dash, hls, h264, aac, mp3, https; the ffmpeg CLI (/usr/bin/ffmpeg) remuxes downloads.
   - name: libass
     buildsystem: meson
     config-opts: [-Ddefault_library=shared, -Dtest=disabled, -Dcompare=disabled, -Dprofile=disabled, -Dfuzz=disabled, -Dcheckasm=disabled]

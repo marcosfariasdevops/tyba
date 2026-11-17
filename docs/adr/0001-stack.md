@@ -55,3 +55,8 @@ Still open, to test on real hardware:
 
 ## Addendum 2026-11-17: player step
 The player keeps the spike's software render path (libmpv render API into a Compose canvas) and joins separate A/V as an `edl://` URL. The one new permission is `--filesystem=xdg-pictures/tyba:create`, for screenshots.
+
+## Addendum 2026-11-17: downloads step
+- Downloads can move to `~/Videos/tyba` through a static `--filesystem=xdg-videos/tyba:create`, not the FileChooser portal: a fixed folder is simpler and keeps the sandbox as tight as the screenshot folder.
+- The ffmpeg CLI from the runtime remuxes downloads with stream copy (separate A/V into Matroska, HLS/DASH manifests).
+- yt-dlp stays out: it needs `--talk-name=org.freedesktop.Flatpak`, which escapes the sandbox. A later ADR can revisit it.

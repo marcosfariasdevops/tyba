@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -121,7 +122,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         muted = false
         val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
-        val factory = DefaultMediaSourceFactory(http)
+        val factory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
         val item = MediaItem.Builder()
             .setUri(source.url)
             .apply {

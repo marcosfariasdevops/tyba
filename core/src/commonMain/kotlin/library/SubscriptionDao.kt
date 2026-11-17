@@ -17,5 +17,7 @@ public interface SubscriptionDao {
     @Query("DELETE FROM subscriptions WHERE source = :source AND creatorId = :creatorId") public suspend fun delete(source: String, creatorId: String)
     @Query("UPDATE subscriptions SET lastRefreshMillis = :at, lastError = :error WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setRefreshed(source: String, creatorId: String, at: Long, error: String?)
+    @Query("UPDATE subscriptions SET alwaysArchiveSinceMillis = :since WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setAlwaysArchive(source: String, creatorId: String, since: Long?)
     @Query("DELETE FROM subscriptions") public suspend fun deleteAll()
 }

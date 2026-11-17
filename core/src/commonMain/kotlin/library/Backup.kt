@@ -22,7 +22,7 @@ private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 public class BackupRejected(message: String) : Exception(message)
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
-@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0)
+@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null)
 @Serializable internal data class BGroup(
     val name: String,
     val position: Int,
@@ -47,6 +47,27 @@ public class BackupRejected(message: String) : Exception(message)
     val lastWatchedAtMillis: Long,
     val finished: Boolean = false,
 )
+@Serializable internal data class BDownload(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val kind: DownloadKind,
+    val audioOnly: Boolean = false,
+    val height: Int? = null,
+    val pinned: Boolean = false,
+    val path: String? = null,
+    val sizeBytes: Long = 0,
+    val detailJson: String? = null,
+    val subtitlesJson: String? = null,
+    val createdAtMillis: Long,
+    val completedAtMillis: Long? = null,
+)
 @Serializable internal data class Backup(
     val version: Int,
     val createdAtMillis: Long,
@@ -56,6 +77,7 @@ public class BackupRejected(message: String) : Exception(message)
     val grants: List<BGrant>,
     val settings: Map<String, String>,
     val history: List<BHistory> = emptyList(),
+    val downloads: List<BDownload> = emptyList(),
 )
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -65,7 +87,7 @@ public suspend fun Library.exportBackup(): ByteArray {
     val backup = Backup(
         BACKUP_VERSION,
         clock(),
-        db.subscriptions().list().map { BSub(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis) },
+        db.subscriptions().list().map { BSub(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, it.alwaysArchiveSinceMillis) },
         db.groups().list().map { g ->
             BGroup(g.name, g.position, g.types, g.sources, g.allChannels, members[g.id].orEmpty().map { BKey(it.source, it.creatorId) })
         },
@@ -73,6 +95,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         db.extensions().listGrants().map { BGrant(it.extensionId, it.domain) },
         db.settings().list().filter { !it.key.startsWith("device.") }.associate { it.key to it.value },
         db.history().list().map { BHistory(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) },
+        db.downloads().list().map { BDownload(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.kind, it.audioOnly, it.height, it.pinned, it.path, it.sizeBytes, it.detailJson, it.subtitlesJson, it.createdAtMillis, it.completedAtMillis) },
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -104,14 +127,14 @@ private fun decode(bytes: ByteArray): Backup {
     return backup
 }
 
-/** Replaces subscriptions, groups, grants, watch history and synced settings with the backup's; repos are merged. Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, grants, watch history and synced settings with the backup's; repos are merged; downloads are merged; a restored download without its file is MISSING. Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(bytes: ByteArray) {
     val b = decode(bytes)
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             db.subscriptions().deleteAll()
             db.groups().deleteAll()
-            db.subscriptions().insertIgnore(b.subscriptions.map { Subscription(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis) })
+            db.subscriptions().insertIgnore(b.subscriptions.map { Subscription(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, alwaysArchiveSinceMillis = it.alwaysArchiveSinceMillis) })
             val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
             for (g in b.groups) {
                 val id = db.groups().insert(Group(name = g.name, position = g.position, types = g.types, sources = g.sources, allChannels = g.allChannels))
@@ -124,6 +147,15 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
             for ((k, v) in b.settings) if (!k.startsWith("device.")) db.settings().put(Setting(k, v))
             db.history().deleteAll()
             db.history().insertAll(b.history.map { HistoryEntry(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) })
+            val local = db.downloads().list().map { it.source to it.itemId }.toSet()
+            db.downloads().insertAll(b.downloads.filter { (it.source to it.itemId) !in local }.map {
+                DownloadEntry(
+                    it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.kind,
+                    if (it.path != null && java.io.File(it.path).exists()) DownloadStatus.DONE else DownloadStatus.MISSING,
+                    it.audioOnly, it.height, it.pinned, it.path, it.sizeBytes, detailJson = it.detailJson, subtitlesJson = it.subtitlesJson,
+                    createdAtMillis = it.createdAtMillis, completedAtMillis = it.completedAtMillis,
+                )
+            })
         }
     }
 }
