@@ -25,6 +25,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation(libs.navigation.compose)
             implementation(libs.material.icons.core)
+            implementation(libs.material.icons.extended)
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.room.runtime)
             implementation(libs.coil.compose)
