@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Modifier
@@ -39,11 +38,11 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private enum class Destination(val route: String, val icon: ImageVector, val label: StringResource, val body: StringResource) {
-    Feed("feed", Icons.Default.Home, Res.string.nav_feed, Res.string.placeholder_feed),
-    Browse("browse", Icons.Default.Search, Res.string.nav_browse, Res.string.placeholder_browse),
-    Library("library", Icons.Default.Favorite, Res.string.nav_library, Res.string.placeholder_library),
-    Settings("settings", Icons.Default.Settings, Res.string.nav_settings, Res.string.placeholder_settings),
+private enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
+    Feed("feed", Icons.Default.Home, Res.string.nav_feed),
+    Browse("browse", Icons.Default.Search, Res.string.nav_browse),
+    Library("library", Icons.Default.Favorite, Res.string.nav_library),
+    Settings("settings", Icons.Default.Settings, Res.string.nav_settings),
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -83,9 +82,9 @@ fun App(library: Library, player: PlayerUi) {
                                 for (d in Destination.entries) composable(d.route) {
                                     when (d) {
                                         Destination.Feed -> FeedScreen(library)
+                                        Destination.Browse -> BrowseScreen(library)
                                         Destination.Library -> LibraryScreen(library, onPlay = player::open)
                                         Destination.Settings -> SettingsScreen(library)
-                                        else -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(d.body)) }
                                     }
                                 }
                             }

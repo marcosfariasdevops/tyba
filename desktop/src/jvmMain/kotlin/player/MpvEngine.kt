@@ -31,13 +31,17 @@ private fun forceCNumericLocale() {
 /** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
 class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     private val mpv: Mpv
-    val player: LocalMpvPlayer
+    private val local: LocalMpvPlayer
 
     init {
         forceCNumericLocale()
         mpv = Mpv(MpvConfig(other = mapOf("cache" to "yes", "keep-open" to "yes", "screenshot-format" to "png")))
-        player = LocalMpvPlayer(mpv, scope) {}
+        local = LocalMpvPlayer(mpv, scope) {}
     }
+
+    // why: setup() runs mpv_initialize and starts the event loop (rememberMpvPlayer does it for you); without it the render context fails and mpv's event queue fills. Lazy, so a host without libmpv fails only on playback.
+    private val ready by lazy { check(local.setup()) { "libmpv failed to initialize" } }
+    val player: LocalMpvPlayer get() = local.also { ready }
 
     private val _state = MutableStateFlow(EngineState())
     override val state: StateFlow<EngineState> = _state.asStateFlow()
@@ -58,9 +62,9 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         }
     }
 
-    private fun prop(name: String) = mpv.getProperty(name)
-    private fun cmd(c: String) { mpv.commandString(c) }
-    private fun set(name: String, value: String) { mpv.setProperty(name, value) }
+    private fun prop(name: String) = ready.let { mpv.getProperty(name) }
+    private fun cmd(c: String) { ready; mpv.commandString(c) }
+    private fun set(name: String, value: String) { ready; mpv.setProperty(name, value) }
 
     override fun load(source: MediaSource) {
         this.source = source
@@ -160,7 +164,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     override fun selectSubtitle(trackId: String?) = set("sid", trackId ?: "no")
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
-    override fun release() = player.close()
+    override fun release() = local.close()
 
     suspend fun screenshot(file: File): Boolean = withContext(Dispatchers.IO) {
         cmd("screenshot-to-file ${quoted(file.path)} video")
