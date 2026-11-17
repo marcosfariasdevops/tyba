@@ -34,13 +34,17 @@ kotlin {
 }
 
 // why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktop:shots` (scripts/shots.sh)
-tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { filter.excludeTestsMatching("*UiShots") }
+tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { filter.excludeTestsMatching("*.shots.*") }
 tasks.register<Test>("shots") {
     group = "verification"
     val t = kotlin.jvm().compilations["test"]
     classpath = t.runtimeDependencyFiles + t.output.allOutputs
     testClassesDirs = t.output.classesDirs
-    filter.includeTestsMatching("*UiShots")
+    filter.includeTestsMatching("*.shots.*")
+    // why: one class per size (PhoneShots, TabletShots, DesktopShots), each in its own JVM
+    maxParallelForks = 3
+    // -Pshots=feed-* renders only the shots whose name matches the glob
+    providers.gradleProperty("shots").orNull?.let { systemProperty("shots.only", it) }
     systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
