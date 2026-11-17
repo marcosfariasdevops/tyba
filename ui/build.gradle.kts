@@ -24,6 +24,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation(libs.navigation.compose)
             implementation(libs.material.icons.core)
+            implementation(libs.filekit.dialogs.compose)
         }
     }
 }
