@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.res.loadSvgPainter
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -28,6 +31,7 @@ fun main() {
     val player = PlayerUi(library, controller, platform, downloads)
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
-        Window(onCloseRequest = { platform.engine.release(); exitApplication() }, state = state, title = "Tyba") { App(library, player) }
+        val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
+        Window(onCloseRequest = { platform.engine.release(); exitApplication() }, state = state, title = "Tyba", icon = icon) { App(library, player) }
     }
 }

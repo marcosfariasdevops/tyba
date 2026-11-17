@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,12 +10,9 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -54,17 +50,18 @@ internal object Routes {
     const val SETTINGS = "more/settings"
     const val SETTINGS_PLAYBACK = "more/settings/playback"
     const val SETTINGS_DOWNLOADS = "more/settings/downloads"
+    const val SETTINGS_EXTENSIONS = "more/settings/extensions"
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun App(library: Library, player: PlayerUi) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+    TybaTheme {
         val nav = rememberNavController()
         val pip by player.platform.inPictureInPicture.collectAsState()
         if (pip) {
             player.platform.VideoSurface(Modifier.fillMaxSize())
-            return@MaterialTheme
+            return@TybaTheme
         }
         val nowPlaying by player.controller.nowPlaying.collectAsState()
         AutoBackupEffect(library)
@@ -102,6 +99,7 @@ fun App(library: Library, player: PlayerUi) {
                                 composable(Routes.SETTINGS) { SettingsScreen(onOpen = { nav.navigate(it) }, onBack = back) }
                                 composable(Routes.SETTINGS_PLAYBACK) { PlaybackScreen(library, onBack = back) }
                                 composable(Routes.SETTINGS_DOWNLOADS) { DownloadSettingsScreen(library, onBack = back) }
+                                composable(Routes.SETTINGS_EXTENSIONS) { ExtensionReposScreen(library, onBack = back) }
                             }
                         }
                         if (nowPlaying != null && !player.expanded) MiniPlayer(player)

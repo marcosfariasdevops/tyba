@@ -77,7 +77,7 @@ fun BrowseScreen(library: Library) {
             Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(Res.string.browse_tab_extensions)) })
         }
         Box(Modifier.weight(1f)) {
-            if (tab == 0) SourcesPane(library) else SettingsPage { ExtensionSettings(library) }
+            if (tab == 0) SourcesPane(library) else ExtensionsPane(library)
         }
     }
 }
