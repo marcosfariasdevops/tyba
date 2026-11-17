@@ -15,3 +15,5 @@ sh scripts/flatpak.sh              # build, install and run the Flatpak (--bundl
 ```
 
 `sh scripts/check.sh` runs the unit tests and lint.
+
+`./gradlew :harness:installDist` builds `harness/build/install/tyba-harness/bin/tyba-harness`, which records and replays extension HTTP traffic and signs a repo `index.json` (`tyba-harness` with no arguments prints usage).
