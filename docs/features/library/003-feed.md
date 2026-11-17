@@ -24,7 +24,7 @@ Context: package `io.gitlab.marcosfariasdev.tyba.core.library`. Available: from 
    public data class FeedFilter(val groupId: Long? = null, val types: Set<ContentType> = emptySet(), val sources: Set<String> = emptySet())
    public fun filterFeed(items: List<FeedItem>, group: Group?, members: Set<SubKey>, filter: FeedFilter): List<FeedItem>
    ```
-   An item passes when: (`group == null`) or (`members.isEmpty()` or its `SubKey(source, creatorId)` in `members`) and (`group.types` empty or contains `type`) and (`group.sources` empty or contains `source`); and then (`filter.types` empty or contains `type`) and (`filter.sources` empty or contains `source`). Keep input order (already chronological).
+   An item passes when: (`group == null`) or ((`group.allChannels` or its `SubKey(source, creatorId)` in `members`) and (`group.types` empty or contains `type`) and (`group.sources` empty or contains `source`)); and then (`filter.types` empty or contains `type`) and (`filter.sources` empty or contains `source`). Keep input order (already chronological).
 2. `public fun Library.feed(filter: FeedFilter): Flow<List<FeedItem>>` = `combine(db.feed().observe(), db.groups().observe(), db.groups().observeMembers())`; resolve the group by `filter.groupId` (a deleted group -> treat as `null`), members of that group as a `Set<SubKey>`, then `filterFeed`. `// shortcut: filters in memory over the whole cache; move to SQL if the cache grows past a few thousand rows`.
 3. Refresh:
    ```kotlin
@@ -36,7 +36,7 @@ Context: package `io.gitlab.marcosfariasdev.tyba.core.library`. Available: from 
    - Extension source: `openRuntime(source)`; null -> count each sub in `noExtension` and leave it untouched (UI shows "no extension installed", grill §4). Otherwise, sequentially (one QuickJS runtime is single-threaded) per sub: `uploads(creatorId).items` mapped to `FeedItem(source, itemId = item.id, creatorId, creatorName = item.creator?.name ?: sub.name, type = item.type, title, url, thumbnail, durationSeconds, publishedAtMillis, fetchedAtMillis = clock())` -> `upsertAll`, `setRefreshed`. Close the runtime in `finally`. A failure loading the runtime counts all its subs as failed.
    - Per-sub errors: catch `Exception` (rethrow `CancellationException`), `setRefreshed(…, clock(), message)`, add to `failed`. One bad feed never stops the rest.
 4. `FeedTest.kt`:
-   - `filterFeed`: no group -> all; channel-list group; group with no channels and `types = {PODCAST}` = only podcasts from any channel; group with `sources`; chips narrow a group further (AND); empty chips = any.
+   - `filterFeed`: no group -> all; channel-list group; `allChannels = true` group with `types = {PODCAST}` = only podcasts from any channel; explicit-list group with zero members = empty result (grill §1); group with `sources`; chips narrow a group further (AND); empty chips = any.
    - `feed(filter)` over an in-memory DB returns items newest first, undated last, and updates when an item is upserted (`first()` before/after).
    - `refresh()`: a `MockEngine` serving one valid RSS feed and a 500 for another; one `youtube` subscription with no extension installed; one subscription of an installed extension (insert `Repo` + `InstalledExtension` directly: manifest JSON from `manifest(...)` with id `test.ext`, a bundle whose `uploads` returns two items, signed with `Keys().sign(manifestBytes, bundleBytes)`, `publicKey = Base64.encode(keys.public)`). Assert counts, items stored, `lastError` set only on the failing RSS sub.
 5. Commit per step.
@@ -48,6 +48,6 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew :core:jvmTe
 ```
 
 ## Risks
-- A group whose channels were all unsubscribed has an empty channel list and so matches any channel (grill §1: empty = any). Accepted as specified.
+- A group whose channels were all unsubscribed shows nothing (not every channel): only `allChannels` groups ignore membership (grill §1).
 - Cached items are never pruned (`// shortcut:` comment in `refresh`).
 - Do not edit DAO files (not owned in this wave); everything needed exists.

@@ -57,7 +57,7 @@ Repo conventions: source dirs omit the package prefix (`core/src/commonMain/kotl
    }
    ```
 4. `ui/build.gradle.kts`: in `commonMain.dependencies` add `implementation(libs.filekit.dialogs.compose)` (used from wave 3; added now so no UI plan edits Gradle).
-5. Create the files below exactly (they compiled and passed in the scratch build). Notes: the table for groups is `user_groups` because `GROUPS` is an SQLite keyword; `source` is an extension id, `"rss"` for feeds (creatorId = feed URL) or `"youtube"` for YouTube imports (creatorId = channel id, grill §4); feed items are deduped by their `(source, itemId)` primary key and ordered newest first, undated last (grill assumptions); setting keys starting with `device.` are device-local (used by backup in 002.4).
+5. Create the files below exactly (they compiled and passed in the scratch build). Notes: the table for groups is `user_groups` because `GROUPS` is an SQLite keyword; `source` is an extension id, `"rss"` for feeds (creatorId = feed URL) or `"youtube"` for YouTube imports (creatorId = channel id, grill §4); `Group.allChannels` = true means the group covers every channel and ignores members; false means only its members (none = matches nothing, grill §1); feed items are deduped by their `(source, itemId)` primary key and ordered newest first, undated last (grill assumptions); setting keys starting with `device.` are device-local (used by backup in 002.4).
 
 `core/src/commonMain/kotlin/library/Entities.kt`:
 
@@ -97,6 +97,7 @@ public data class Group(
     val position: Int,
     val types: Set<ContentType> = emptySet(),
     val sources: Set<String> = emptySet(),
+    val allChannels: Boolean = false,
 )
 
 @Entity(
@@ -460,7 +461,7 @@ class DatabaseTest {
         val lib = testLibrary()
         val db = lib.db
         db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://a/feed", "A")))
-        val g = db.groups().insert(Group(name = "Pods", position = 0, types = setOf(ContentType.PODCAST), sources = setOf("rss")))
+        val g = db.groups().insert(Group(name = "Pods", position = 0, types = setOf(ContentType.PODCAST), sources = setOf("rss"), allChannels = true))
         db.groups().addMembers(listOf(GroupMember(g, RSS_SOURCE, "https://a/feed")))
         db.feed().upsertAll(listOf(
             FeedItem(RSS_SOURCE, "1", "https://a/feed", "A", ContentType.PODCAST, "old", "u", publishedAtMillis = 1),
@@ -469,6 +470,7 @@ class DatabaseTest {
         ))
         assertEquals(listOf("new", "old", "none"), db.feed().observe().first().map { it.title })
         assertEquals(setOf(ContentType.PODCAST), db.groups().get(g)!!.types)
+        assertEquals(true, db.groups().get(g)!!.allChannels)
         db.subscriptions().delete(RSS_SOURCE, "https://a/feed")
         assertEquals(0, db.groups().listMembers().size)
         assertEquals(0, db.feed().observe().first().size)
