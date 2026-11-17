@@ -1,0 +1,17 @@
+#!/bin/sh
+# Builds the desktop app image, wraps it in the Flatpak (building libmpv), installs it user-level and runs it.
+# Usage: sh scripts/flatpak.sh [--no-run | --bundle]   (--bundle also writes build/tyba.flatpak)
+set -eu
+cd "$(dirname "$0")/.."
+APP=io.gitlab.marcosfariasdev.tyba
+export PATH="$HOME/.local/bin:$PATH"
+export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local/bin/java")")")}"
+
+./gradlew :desktop:createDistributable
+flatpak run --user org.flatpak.Builder --user --force-clean --install --repo=build/repo \
+  --state-dir=build/.flatpak-builder build/flatpak-app "packaging/flatpak/$APP.yml"
+case "${1:-}" in
+  --bundle) flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo build/repo build/tyba.flatpak "$APP" ;;
+  --no-run) ;;
+  *) flatpak run --user "$APP" ;;
+esac
