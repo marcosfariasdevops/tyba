@@ -22,6 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +75,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
+import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
@@ -103,6 +109,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     var menu by remember { mutableStateOf<Menu?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val downloads by player.downloads.downloads().collectAsState(emptyList())
     val focus = remember { FocusRequester() }
     val playing = es.playing
 
@@ -212,6 +219,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             onStats = { showStats = !showStats }, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
                             onSubtitle = engine::selectSubtitle, controller = controller, scope = scope,
+                            player = player, downloads = downloads, snackbar = snackbar,
                         )
                     }
                 }
@@ -253,6 +261,9 @@ private fun Controls(
     onSubtitle: (String?) -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
     scope: kotlinx.coroutines.CoroutineScope,
+    player: PlayerUi,
+    downloads: List<io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry>,
+    snackbar: SnackbarHostState,
 ) {
     val scrim = Color(0x80000000)
     val chapters = n.detail?.chapters.orEmpty()
@@ -306,6 +317,26 @@ private fun Controls(
                         SubtitleMenu(menu == Menu.Subtitles, { setMenu(null) }, es.subtitleTracks, es.selectedSubtitle, onSubtitle)
                     }
                     IconToggleButton(n.audioOnly, { controller.setAudioOnly(it) }) { Icon(Icons.Default.Headphones, stringResource(Res.string.player_audio_only)) }
+                    if (!n.live) {
+                        val status = downloads.firstOrNull { it.source == n.item.source && it.itemId == n.item.itemId }?.status
+                        val unavailable = n.streams?.let {
+                            chooseDownload(it, n.item.type, null, n.audioOnly, null, player.downloads.supportsManifests)
+                        } is DownloadChoice.Unavailable
+                        when {
+                            n.offline || status == DownloadStatus.DONE ->
+                                IconButton({}, enabled = false) { Icon(Icons.Default.DownloadDone, stringResource(Res.string.player_downloaded)) }
+                            status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING ->
+                                IconButton({}, enabled = false) { Icon(Icons.Default.Downloading, stringResource(Res.string.player_downloading)) }
+                            unavailable ->
+                                IconButton({}, enabled = false) { Icon(Icons.Default.Download, stringResource(Res.string.player_download_unavailable)) }
+                            else -> IconButton({
+                                scope.launch {
+                                    player.downloads.download(n.item, audioOnly = n.audioOnly)
+                                    snackbar.showSnackbar(getString(Res.string.player_download_added))
+                                }
+                            }) { Icon(Icons.Default.Download, stringResource(Res.string.player_download)) }
+                        }
+                    }
                     if (!n.audioOnly) IconButton(onShoot) { Icon(Icons.Default.PhotoCamera, stringResource(Res.string.player_screenshot)) }
                     IconButton(onStats) { Icon(Icons.Default.Info, stringResource(Res.string.player_stats)) }
                     if (wide && !fullscreen) IconButton(onTheater) { Icon(Icons.Default.Crop169, stringResource(Res.string.player_theater)) }

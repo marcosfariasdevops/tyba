@@ -31,4 +31,9 @@
     <string name="player_queue_up">Move up</string>
     <string name="player_queue_down">Move down</string>
     <string name="player_queue_remove">Remove from queue</string>
+    <string name="player_download">Download</string>
+    <string name="player_downloading">Downloading</string>
+    <string name="player_downloaded">Downloaded</string>
+    <string name="player_download_unavailable">Download unavailable</string>
+    <string name="player_download_added">Added to downloads</string>
 </resources>
