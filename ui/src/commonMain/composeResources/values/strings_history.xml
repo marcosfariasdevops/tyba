@@ -1,0 +1,21 @@
+<resources>
+    <string name="history_search">Search history</string>
+    <string name="history_search_icon">Search</string>
+    <string name="history_search_clear">Clear search</string>
+    <string name="history_pause">Pause history</string>
+    <string name="history_paused_notice">History is paused.</string>
+    <string name="history_more">More</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_title">Clear all watch history?</string>
+    <string name="history_clear_body">This cannot be undone.</string>
+    <string name="history_clear_confirm">Clear</string>
+    <string name="history_cancel">Cancel</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_watched">Watched</string>
+    <string name="history_remove">Remove from history</string>
+    <string name="history_add_to_queue">Add to queue</string>
+    <string name="history_play_next">Play next</string>
+    <string name="history_empty">Nothing watched yet.</string>
+    <string name="history_no_matches">No matches.</string>
+</resources>

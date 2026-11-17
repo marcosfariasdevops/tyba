@@ -12,4 +12,5 @@
     <string name="placeholder_settings">Settings will appear here.</string>
     <string name="library_tab_subscriptions">Subscriptions</string>
     <string name="library_tab_groups">Groups</string>
+    <string name="library_tab_history">History</string>
 </resources>
