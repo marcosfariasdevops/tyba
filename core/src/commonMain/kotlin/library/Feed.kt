@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -34,6 +35,10 @@ public fun Library.feed(filter: FeedFilter): Flow<List<FeedItem>> =
         val keys = members.filter { it.groupId == group?.id }.map { SubKey(it.source, it.creatorId) }.toSet()
         filterFeed(items, group, keys, filter)
     }
+
+internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
+    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now,
+)
 
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int)
 
@@ -82,12 +87,7 @@ public suspend fun Library.refresh(): RefreshResult {
                     }
                     try {
                         for (sub in group) attempt(sub) {
-                            rt.uploads(sub.creatorId).items.map { item ->
-                                FeedItem(
-                                    sub.source, item.id, sub.creatorId, item.creator?.name ?: sub.name, item.type, item.title, item.url,
-                                    item.thumbnail, item.durationSeconds, item.publishedAtMillis, clock(),
-                                )
-                            }
+                            rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
                         }
                     } finally {
                         rt.close()
