@@ -18,8 +18,27 @@ kotlin {
             implementation(libs.mpv.kmp.compose)
             implementation(libs.jna)
         }
-        jvmTest.dependencies { implementation(libs.kotlin.test) }
+        jvmTest.dependencies {
+            implementation(libs.kotlin.test)
+            // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
+            implementation(compose.uiTest)
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
+        }
     }
+}
+
+// why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktop:shots` (scripts/shots.sh)
+tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { filter.excludeTestsMatching("*UiShots") }
+tasks.register<Test>("shots") {
+    group = "verification"
+    val t = kotlin.jvm().compilations["test"]
+    classpath = t.runtimeDependencyFiles + t.output.allOutputs
+    testClassesDirs = t.output.classesDirs
+    filter.includeTestsMatching("*UiShots")
+    systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+    outputs.upToDateWhen { false }
+    testLogging.showStandardStreams = true
 }
 
 compose.desktop {
