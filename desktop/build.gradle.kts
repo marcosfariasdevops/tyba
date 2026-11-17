@@ -1,3 +1,5 @@
+@file:OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
@@ -23,6 +25,9 @@ kotlin {
             // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
             implementation(compose.uiTest)
             implementation(libs.room.runtime)
+            implementation(libs.coroutines.test)
+            // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
+            implementation(libs.navigation.compose)
             implementation(libs.sqlite.bundled)
         }
     }

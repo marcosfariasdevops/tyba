@@ -10,8 +10,13 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onAllNodes
-import androidx.compose.ui.test.onRoot
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -41,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.setMain
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
 import java.io.File
@@ -120,19 +126,25 @@ class UiShots {
     }
 
     private fun ComposeUiTest.click(text: String) { onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick(); settle() }
-    private fun ComposeUiTest.clickDesc(d: String) { onAllNodes(hasContentDescription(d) and hasClickAction()).onFirst().performClick(); settle() }
+    private fun ComposeUiTest.clickDesc(d: String) { onAllNodes(hasContentDescription(d), useUnmergedTree = true).onFirst().performClick(); settle() }
+
+    private val failures = mutableListOf<String>()
 
     private fun shot(name: String, seed: Boolean = true, steps: ComposeUiTest.(Env) -> Unit = {}) {
         for (sz in sizes) {
             val e = env(seed)
-            runDesktopComposeUiTest((sz.w * sz.density).toInt(), (sz.h * sz.density).toInt(), Density(sz.density)) {
-                setContent { App(e.library, e.ui) }
+            try { runDesktopComposeUiTest((sz.w * sz.density).toInt(), (sz.h * sz.density).toInt()) {
+                val owner = object : LifecycleOwner {
+                    val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+                    override val lifecycle: Lifecycle get() = reg
+                }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(sz.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui) } }
                 settle(1200)
                 steps(e)
                 settle(1500) // thumbnails load on Coil's IO dispatcher
                 val f = File(out, "${sz.name}/$name.png").apply { parentFile.mkdirs() }
-                ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", f)
-            }
+                ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", f)
+            } } catch (t: Throwable) { failures += "${sz.name}/$name: ${t.message?.take(300)}" }
             e.ui.controller.let { runBlocking { it.close() } }
             e.library.db.close()
         }
@@ -142,6 +154,8 @@ class UiShots {
 
     @Test
     fun all() {
+        // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
+        Dispatchers.setMain(Dispatchers.Unconfined)
         // why: FeedScreen refreshes once per process on start; with no network that would pop a "feeds failed" snackbar into every shot
         Class.forName("io.gitlab.marcosfariasdev.tyba.ui.FeedScreenKt").getDeclaredField("refreshedOnStart").apply { isAccessible = true }.setBoolean(null, true)
         shot("feed")
@@ -169,6 +183,8 @@ class UiShots {
         shot("empty-library", seed = false) { click("Library") }
         shot("empty-history", seed = false) { click("History") }
         shot("empty-downloads", seed = false) { click("More"); click("Downloads") }
+        failures.forEach { println("SHOT FAILED $it") }
+        check(failures.isEmpty()) { "${failures.size} shots failed" }
     }
 }
 
@@ -224,7 +240,7 @@ private suspend fun seed(lib: Library, thumbs: File) {
     }
     // extensions: a repo and two installed
     val repo = "https://extensions.example.org/index.json"
-    db.extensions().insertRepos(listOf(Repo(repo, "AAAA", now - 20 * 24 * h)))
+    db.extensions().insertRepos(listOf(Repo(repo, java.util.Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() }), now - 20 * 24 * h)))
     listOf("fake-tube" to "Fake Tube", "fake-live" to "Fake Live").forEach { (id, n) ->
         val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"1.0.0","domains":["$id.example.com"],"capabilities":["search","feed","streams","detail"]}"""
         db.extensions().upsertInstalled(InstalledExtension(id, repo, n, "1.2.0", m, "", "sig", now - 10 * 24 * h))
