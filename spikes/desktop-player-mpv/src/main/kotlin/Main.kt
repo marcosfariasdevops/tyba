@@ -53,12 +53,17 @@ fun cases(args: Array<String>): List<Case> {
     val gpac = "https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand"
     val all = listOf(
         Case("1a-separate-av", "$gpac/mp4-onDemand-h264bl_hd.mp4", separateAudioUrl = "$gpac/mp4-onDemand-aaclc_high.mp4", vod = true),
+        Case("1a-edl-separate-av", edlOf("$gpac/mp4-onDemand-h264bl_hd.mp4", "$gpac/mp4-onDemand-aaclc_high.mp4"), vod = true),
         Case("1b-dash-mpd", "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd", vod = true),
         Case("2-live-hls", "https://demo.unified-streaming.com/k8s/live/stable/scte35.isml/.m3u8", vod = false),
         Case("3-podcast-mp3", System.getenv("PODCAST_URL") ?: "", vod = true, video = false),
     )
     return if (args.isEmpty()) all else args.flatMap { a -> all.filter { it.name.startsWith(a) } }
 }
+
+// why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
+fun edlOf(vararg streams: String) =
+    "edl://" + streams.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
 
 fun processCpuSeconds(): Double {
     val fields = File("/proc/self/stat").readText().substringAfterLast(')').trim().split(' ')
