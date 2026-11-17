@@ -1,15 +1,11 @@
 <resources>
     <string name="subs_add">Add podcast or RSS feed</string>
-    <string name="subs_empty">No subscriptions yet. Add a feed here or import a backup from More › Data and backup.</string>
-    <string name="subs_source_rss">Podcast / RSS</string>
+    <string name="subs_empty">No subscriptions yet. Add a feed here, search in Browse, or import in Settings › Data &amp; backup.</string>
     <string name="subs_source_missing">%1$s · no extension installed</string>
-    <string name="subs_groups_line">Groups: %1$s</string>
-    <string name="subs_more">More options</string>
     <string name="subs_groups_menu">Groups…</string>
     <string name="subs_unsubscribe">Unsubscribe</string>
     <string name="subs_groups_title">Groups</string>
-    <string name="subs_groups_none">No groups yet. Create one in the Groups tab.</string>
-    <string name="subs_save">Save</string>
+    <string name="subs_groups_none">No groups yet. Create one with Manage groups.</string>
     <string name="subs_unsub_title">Unsubscribe?</string>
     <string name="subs_unsub_body">Unsubscribe from %1$s? Its feed items and group memberships are removed.</string>
     <string name="subs_add_title">Add podcast or RSS feed</string>
@@ -18,4 +14,6 @@
     <string name="subs_add_error">Could not add feed: %1$s</string>
     <string name="subs_always_archive">Always archive</string>
     <string name="subs_always_archive_on">Always archived</string>
+    <string name="subs_group_empty">No channels in this group yet.</string>
+    <string name="subs_manage_groups">Manage groups</string>
 </resources>

@@ -79,12 +79,20 @@ internal object Spacing {
 internal object Sizes {
     val rowThumbnail = 128.dp // width; height follows 16:9
     val avatar = 40.dp
+    val avatarLarge = 80.dp
+    val channelCell = 120.dp // minimum width of a cell in the channels grid
     val emptyIcon = 56.dp
     val progressBar = 3.dp
     val compactCard = 170.dp // below this a card drops its meta extras
     val largeCard = 600.dp // from this width a single-column card uses the larger type
     val singleCardMax = 960.dp
     val bannerMax = 720.dp
+    val listMax = 960.dp // a list row never grows wider than this
+    val formMax = 720.dp // settings and forms
+    val settingsNav = 260.dp
+    val rail = 96.dp // why: wider than Material's 80dp so "Subscriptions" does not touch the edges
+    val railWindow = 600.dp // from this window width the bottom bar becomes a rail
+    val wideWindow = 840.dp // from this window width Settings is two-pane
     val textMax = 420.dp
 }
 

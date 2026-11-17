@@ -22,18 +22,18 @@
     <string name="player_skipped">Skipped: %1$s</string>
     <string name="player_undo">Undo</string>
     <string name="player_ask_skip">Skip %1$s?</string>
-    <string name="player_skip">Skip</string>
     <string name="player_screenshot_saved">Saved to %1$s</string>
     <string name="player_screenshot_failed">Couldn\'t save the screenshot</string>
-    <string name="player_queue_title">Up next</string>
-    <string name="player_queue_clear">Clear</string>
-    <string name="player_queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
-    <string name="player_queue_up">Move up</string>
-    <string name="player_queue_down">Move down</string>
-    <string name="player_queue_remove">Remove from queue</string>
+    <string name="queue_up_next">Up next</string>
+    <string name="queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
+    <string name="queue_remove">Remove from queue</string>
     <string name="player_download">Download</string>
     <string name="player_downloading">Downloading</string>
     <string name="player_downloaded">Downloaded</string>
     <string name="player_download_unavailable">Download unavailable</string>
     <string name="player_download_added">Added to downloads</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_now_playing">Now playing</string>
+    <string name="queue_clear">Clear queue</string>
+    <string name="queue_clear_title">Clear the queue?</string>
 </resources>

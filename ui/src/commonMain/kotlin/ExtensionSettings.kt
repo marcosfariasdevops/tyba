@@ -3,24 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 private class ActionRunner(private val scope: CoroutineScope) {
@@ -86,14 +77,19 @@ private fun rememberActionRunner(): ActionRunner {
 private data class Available(val repoUrl: String, val entry: IndexEntry)
 
 @Composable
-fun ExtensionsPane(library: Library) {
+fun ExtensionSettings(library: Library) {
     val dao = library.db.extensions()
     val repos by remember { dao.observeRepos() }.collectAsState(emptyList())
     val installed by remember { dao.observeInstalled() }.collectAsState(emptyList())
+    val grants by remember { dao.observeGrants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
     var uninstallId by remember { mutableStateOf<String?>(null) }
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
+    var message by remember { mutableStateOf<StringResource?>(null) }
+    var input by remember { mutableStateOf("") }
+    var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
+    var removeRepoUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repos) {
         offered = null
@@ -117,46 +113,58 @@ fun ExtensionsPane(library: Library) {
         }
     }
 
-    if (repos.isEmpty() && installed.isEmpty()) {
-        EmptyState(Icons.Default.Extension, stringResource(Res.string.ext_no_repos))
-        return
+    SectionHeader(stringResource(Res.string.ext_repos_title))
+    InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
+        message = null
+        r.run {
+            val p = library.previewRepo(input)
+            when (p.key) {
+                is KeyCheck.FirstUse -> firstUse = p
+                KeyCheck.Trusted -> message = Res.string.ext_already_added
+                KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
+            }
+        }
     }
+    message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+    if ((offered == null && repos.isNotEmpty()) || r.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+    r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+    if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
+    repos.forEach { repo ->
+        ActionRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint()), stringResource(Res.string.ext_remove)) { removeRepoUrl = repo.url }
+    }
+
+    if (installed.isNotEmpty()) SectionHeader(stringResource(Res.string.ext_installed_title))
+    installed.forEach { ext ->
+        val update = offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
+        SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { Avatar(ext.name) }) {
+            if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
+                Text(stringResource(Res.string.ext_update))
+            }
+            IconAction(Icons.Default.Delete, stringResource(Res.string.ext_uninstall), { uninstallId = ext.id }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
     val available = offered.orEmpty().filter { a -> installed.none { it.id == a.entry.id } }
-    Column(Modifier.fillMaxSize()) {
-        if (offered == null || r.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        r.error?.let { Text(stringResource(Res.string.ext_error, it), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-        LazyColumn(Modifier.weight(1f)) {
-            if (installed.isNotEmpty()) item { SectionHeader(stringResource(Res.string.ext_installed_title)) }
-            items(installed, key = { "i:" + it.id }) { ext ->
-                val update = offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
-                ListItem(
-                    headlineContent = { Text(ext.name) },
-                    supportingContent = { Text(stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl))) },
-                    leadingContent = { Avatar(ext.name) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
-                                Text(stringResource(Res.string.ext_update))
-                            }
-                            IconButton({ uninstallId = ext.id }) { Icon(Icons.Default.Delete, stringResource(Res.string.ext_uninstall)) }
-                        }
-                    },
-                )
+    if (available.isNotEmpty()) SectionHeader(stringResource(Res.string.ext_available_title))
+    available.forEach { a ->
+        SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
+            FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, false) }) { Text(stringResource(Res.string.ext_install)) }
+        }
+    }
+    if (offered != null && repos.isNotEmpty() && installed.isEmpty() && available.isEmpty()) SettingNote(stringResource(Res.string.ext_none_offered))
+
+    val federated = installed.filter { runCatching { it.parsedManifest().userDomains }.getOrDefault(false) }
+    if (federated.isNotEmpty()) SectionHeader(stringResource(Res.string.ext_instances_title))
+    federated.forEach { ext ->
+        var host by remember(ext.id) { mutableStateOf("") }
+        Text(ext.name, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.titleSmall)
+        grants.filter { it.extensionId == ext.id }.forEach { g ->
+            SettingRow(g.domain) {
+                IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (available.isNotEmpty()) item { SectionHeader(stringResource(Res.string.ext_available_title)) }
-            items(available, key = { "a:" + it.repoUrl + it.entry.id }) { a ->
-                ListItem(
-                    headlineContent = { Text(a.entry.name) },
-                    supportingContent = { Text(stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl))) },
-                    leadingContent = { Avatar(a.entry.name) },
-                    trailingContent = {
-                        Button(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, false) }) { Text(stringResource(Res.string.ext_install)) }
-                    },
-                )
-            }
-            if (offered != null && installed.isEmpty() && available.isEmpty()) item {
-                Text(stringResource(Res.string.ext_none_offered), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        }
+        InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
+            r.run { library.addGrant(ext.id, host); host = "" }
         }
     }
 
@@ -183,82 +191,6 @@ fun ExtensionsPane(library: Library) {
             dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
-}
-
-@Composable
-fun ExtensionRepoSettings(library: Library) {
-    val dao = library.db.extensions()
-    val repos by remember { dao.observeRepos() }.collectAsState(emptyList())
-    val installed by remember { dao.observeInstalled() }.collectAsState(emptyList())
-    val grants by remember { dao.observeGrants() }.collectAsState(emptyList())
-    val r = rememberActionRunner()
-    var message by remember { mutableStateOf<Int?>(null) }
-    var input by remember { mutableStateOf("") }
-    var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
-    var removeRepoUrl by remember { mutableStateOf<String?>(null) }
-    val mismatch = stringResource(Res.string.ext_key_mismatch)
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(input, { input = it }, Modifier.weight(1f), label = { Text(stringResource(Res.string.ext_repo_url_label)) }, singleLine = true)
-            Button(enabled = !r.busy && input.isNotBlank(), onClick = {
-                message = null
-                r.run {
-                    val p = library.previewRepo(input)
-                    when (p.key) {
-                        is KeyCheck.FirstUse -> firstUse = p
-                        KeyCheck.Trusted -> message = 0
-                        KeyCheck.Mismatch -> message = 1
-                    }
-                }
-            }) { Text(stringResource(Res.string.ext_add_repo)) }
-        }
-        when (message) {
-            0 -> Text(stringResource(Res.string.ext_already_added))
-            1 -> Text(mismatch, color = MaterialTheme.colorScheme.error)
-        }
-        r.error?.let { Text(stringResource(Res.string.ext_error, it), color = MaterialTheme.colorScheme.error) }
-
-        repos.forEach { repo ->
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(repo.url, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(Res.string.ext_fingerprint, repo.fingerprint()),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    OutlinedButton({ removeRepoUrl = repo.url }) { Text(stringResource(Res.string.ext_remove)) }
-                }
-            }
-        }
-
-        val federated = installed.filter { runCatching { it.parsedManifest().userDomains }.getOrDefault(false) }
-        if (federated.isNotEmpty()) {
-            Text(stringResource(Res.string.ext_instances_title), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
-            federated.forEach { ext ->
-                var host by remember(ext.id) { mutableStateOf("") }
-                Text(ext.name, style = MaterialTheme.typography.titleMedium)
-                grants.filter { it.extensionId == ext.id }.forEach { g ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.domain, Modifier.weight(1f))
-                        IconButton({ r.run { library.removeGrant(ext.id, g.domain) } }) {
-                            Icon(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance))
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(host, { host = it }, Modifier.weight(1f), label = { Text(stringResource(Res.string.ext_instance_label)) }, singleLine = true)
-                    Button(enabled = !r.busy && host.isNotBlank(), onClick = {
-                        r.run { library.addGrant(ext.id, host); host = "" }
-                    }) { Text(stringResource(Res.string.ext_add_instance)) }
-                }
-            }
-        }
-    }
 
     firstUse?.let { p ->
         AlertDialog(
@@ -284,6 +216,18 @@ fun ExtensionRepoSettings(library: Library) {
             onConfirm = { r.run { library.removeRepo(url) } },
             onDismiss = { removeRepoUrl = null },
         )
+    }
+}
+
+@Composable
+private fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(value, onValue, Modifier.weight(1f), label = { Text(label) }, singleLine = true)
+        // why: the field's label sits on its top border, so the button is centred on the field's box rather than on the row
+        FilledTonalButton(onAction, Modifier.padding(top = Spacing.sm), enabled = enabled && value.isNotBlank()) { Text(action) }
     }
 }
 

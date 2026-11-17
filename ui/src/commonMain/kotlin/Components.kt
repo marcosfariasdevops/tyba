@@ -1,11 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
@@ -13,20 +12,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -40,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,8 +56,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -66,14 +73,34 @@ internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices n
 /** True when the app runs with a mouse and keyboard (the desktop build). */
 internal val LocalDesktop = staticCompositionLocalOf { false }
 
+internal class Shell(
+    val rail: Boolean,
+    val wide: Boolean,
+    val openSettings: (SettingsCategory?) -> Unit,
+    val reselectedRoutes: SharedFlow<String>,
+)
+
+internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
+
+@Composable
+internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
+    val reselected = LocalShell.current.reselectedRoutes
+    LaunchedEffect(reselected, state) { reselected.collect { if (it == route) state.animateScrollToItem(0) } }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val chrome = MaterialTheme.colorScheme.surfaceContainer
+    val shell = LocalShell.current
     TopAppBar(
         title = { Text(title) },
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
-        actions = actions,
+        actions = {
+            actions()
+            // why: a top-level screen on a phone has no rail to hold Settings
+            if (onBack == null && !shell.rail) IconAction(Icons.Default.Settings, stringResource(Res.string.nav_settings), { shell.openSettings(null) })
+        },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
     )
 }
@@ -154,11 +181,6 @@ internal fun SkeletonCard() {
 }
 
 @Composable
-internal fun LoadingRows(count: Int = 8) {
-    Column(Modifier.fillMaxSize().padding(vertical = Spacing.sm)) { repeat(count) { SkeletonRow() } }
-}
-
-@Composable
 internal fun ConfirmDialog(
     title: String,
     confirmLabel: String,
@@ -181,26 +203,6 @@ internal fun ConfirmDialog(
 }
 
 @Composable
-internal fun MenuRow(icon: ImageVector, title: String, subtitle: String? = null, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = subtitle?.let { { Text(it) } },
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        trailingContent = trailing,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-    )
-}
-
-@Composable
-internal fun SettingsPage(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.gutter),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-        content = content,
-    )
-}
-
-@Composable
 internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter) {
     Text(
         text,
@@ -219,9 +221,37 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
     ) {
         Text(
             name.trim().take(1).uppercase(),
-            style = if (size < Sizes.avatar) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
+            style = when {
+                size < Sizes.avatar -> MaterialTheme.typography.labelMedium
+                size > Sizes.avatar -> MaterialTheme.typography.headlineSmall
+                else -> MaterialTheme.typography.titleMedium
+            },
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
         if (imageUrl != null) AsyncImage(imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+}
+
+@Composable
+internal fun ChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter),
+    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    verticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
+@Composable
+internal fun GroupChips(groups: List<Group>, selected: Long?, onSelect: (Long?) -> Unit) {
+    FilterChip(selected == null, { onSelect(null) }, { Text(stringResource(Res.string.common_all)) })
+    groups.forEach { g -> FilterChip(selected == g.id, { onSelect(g.id) }, { Text(g.name) }) }
+}
+
+// why: stacked, so reordering costs a row one icon's width instead of two
+@Composable
+internal fun ReorderButtons(canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit) {
+    val size = Modifier.requiredSize(width = 40.dp, height = 32.dp)
+    Column {
+        IconAction(Icons.Default.KeyboardArrowUp, stringResource(Res.string.common_move_up), onUp, size, enabled = canUp)
+        IconAction(Icons.Default.KeyboardArrowDown, stringResource(Res.string.common_move_down), onDown, size, enabled = canDown)
     }
 }

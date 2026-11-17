@@ -57,13 +57,13 @@ internal fun segmentColor(c: SegmentCategory): Color = when (c) {
 }
 
 internal fun segmentLabel(c: SegmentCategory): StringResource = when (c) {
-    SegmentCategory.SPONSOR -> Res.string.seekbar_segment_sponsor
-    SegmentCategory.INTRO -> Res.string.seekbar_segment_intro
-    SegmentCategory.OUTRO -> Res.string.seekbar_segment_outro
-    SegmentCategory.SELFPROMO -> Res.string.seekbar_segment_selfpromo
-    SegmentCategory.INTERACTION -> Res.string.seekbar_segment_interaction
-    SegmentCategory.PREVIEW -> Res.string.seekbar_segment_preview
-    SegmentCategory.FILLER -> Res.string.seekbar_segment_filler
+    SegmentCategory.SPONSOR -> Res.string.segment_sponsor
+    SegmentCategory.INTRO -> Res.string.segment_intro
+    SegmentCategory.OUTRO -> Res.string.segment_outro
+    SegmentCategory.SELFPROMO -> Res.string.segment_selfpromo
+    SegmentCategory.INTERACTION -> Res.string.segment_interaction
+    SegmentCategory.PREVIEW -> Res.string.segment_preview
+    SegmentCategory.FILLER -> Res.string.segment_filler
 }
 
 @Composable

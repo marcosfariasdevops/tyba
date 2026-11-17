@@ -1,5 +1,5 @@
 <resources>
-    <string name="ext_repos_title">Extension repos</string>
+    <string name="ext_repos_title">Repos</string>
     <string name="ext_repo_url_label">Repo URL</string>
     <string name="ext_add_repo">Add repo</string>
     <string name="ext_already_added">Already added</string>
@@ -16,8 +16,7 @@
     <string name="ext_approve_title">Approve domains</string>
     <string name="ext_approve_text">This extension will be able to reach:</string>
     <string name="ext_approve">Approve</string>
-    <string name="ext_error">Failed: %1$s</string>
-    <string name="ext_installed_title">Installed extensions</string>
+    <string name="ext_installed_title">Installed</string>
     <string name="ext_uninstall">Uninstall</string>
     <string name="ext_uninstall_title">Uninstall extension?</string>
     <string name="ext_instances_title">Instances</string>
@@ -26,7 +25,7 @@
     <string name="ext_remove_instance">Remove instance</string>
     <string name="ext_available_title">Available</string>
     <string name="ext_meta">%1$s · %2$s</string>
-    <string name="ext_no_repos">No extension repos yet. Add one in More › Settings › Extension repos</string>
+    <string name="ext_no_repos">No repos yet. Add the URL of a repo you trust to install its extensions.</string>
     <string name="ext_none_offered">The trusted repos offer no extensions</string>
-    <string name="settings_ext_repos_hint">Sources, trust keys, instances</string>
+    <string name="ext_title">Extensions</string>
 </resources>

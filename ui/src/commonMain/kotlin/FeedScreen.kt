@@ -1,13 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,21 +12,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -54,43 +44,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.key
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.Group
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
-import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
-import io.gitlab.marcosfariasdev.tyba.core.library.feedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
-import io.gitlab.marcosfariasdev.tyba.core.library.setFeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.watched
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import java.time.LocalDate
+import java.time.ZoneId
 
 private var refreshedOnStart = false
 
 internal fun typeLabel(t: ContentType): StringResource = when (t) {
-    ContentType.VIDEO -> Res.string.feed_type_video
-    ContentType.LIVE -> Res.string.feed_type_live
-    ContentType.PODCAST -> Res.string.feed_type_podcast
+    ContentType.VIDEO -> Res.string.type_video
+    ContentType.LIVE -> Res.string.type_live
+    ContentType.PODCAST -> Res.string.type_podcast
 }
 
 private fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
@@ -110,11 +96,11 @@ private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     var filter by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing here"
     val items by remember(filter) { library.feed(filter) }.collectAsState(null)
-    val density by remember { library.feedDensity() }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val groups by remember { library.db.groups().observe() }.collectAsState(null)
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
@@ -125,9 +111,10 @@ fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
     val cardDone by remember { library.archiveCardDone() }.collectAsState(true)
     var refreshing by remember { mutableStateOf(false) }
     var sourceSheet by remember { mutableStateOf(false) }
-    var layoutMenu by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(Routes.FEED, gridState)
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
@@ -162,28 +149,22 @@ fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
                     Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true },
                     tint = if (filter.sources.isNotEmpty()) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
-                Box {
-                    IconAction(
-                        if (density == FeedDensity.LIST) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                        stringResource(Res.string.feed_layout), { layoutMenu = true },
-                    )
-                    LayoutMenu(layoutMenu, { layoutMenu = false }, density, width) { scope.launch { library.setFeedDensity(it) } }
-                }
+                LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) IconAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
             }
-            if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty().map { it.id to it.name }, filter) { filter = it }
+            if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), filter) { filter = it }
             if (!cardDone) ArchiveBanner(
                 onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
                 onLater = { scope.launch { library.setArchiveCardDone() } },
             )
             PullToRefreshBox(refreshing, ::refresh, Modifier.fillMaxSize()) {
                 val current = items
-                val d = density
+                val layout = density?.let { GridLayout(it, width) }
                 when {
-                    current == null || d == null || subs == null -> if (d != null) FeedGrid(d, width) { items(12) { if (d == FeedDensity.LIST) SkeletonRow() else SkeletonCard() } }
+                    current == null || layout == null || subs == null -> if (layout != null) MediaGrid(layout) { loadingSkeletons(layout) }
                     current.isEmpty() && subs.orEmpty().isEmpty() ->
-                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_library), onAction = onOpenLibrary)
+                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
                     current.isEmpty() && filter != FeedFilter() ->
                         EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { filter = FeedFilter() })
                     current.isEmpty() ->
@@ -191,17 +172,18 @@ fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
                     else -> {
                         val zone = remember { ZoneId.systemDefault() }
                         val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
-                        val list = d == FeedDensity.LIST
-                        val columns = feedColumns(d, width.value.toInt())
-                        // a card's artwork width: the grid's 8dp edge padding and the card's own 8dp inset on each side
-                        val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
-                        FeedGrid(d, width) {
+                        MediaGrid(layout, gridState) {
                             days.forEach { (day, dayItems) ->
-                                item(key = "day/$day", span = { GridItemSpan(maxLineSpan) }, contentType = "day") {
-                                    SectionHeader(dayLabel(day), inset = if (list) Spacing.gutter else Spacing.sm)
-                                }
+                                sectionHeader("day/$day", layout) { dayLabel(day) }
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
-                                    FeedEntry(item, watched["${item.source}/${item.itemId}"], "${item.source}/${item.itemId}" in downloaded, list, compact, large = columns == 1 && width >= Sizes.largeCard)
+                                    val play = remember(item) { item.toPlayItem() }
+                                    val history = watched["${item.source}/${item.itemId}"]
+                                    MediaEntry(
+                                        play, { player.open(play) }, layout,
+                                        meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        progress = history?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
+                                        watched = history?.finished == true, downloaded = "${item.source}/${item.itemId}" in downloaded,
+                                    )
                                 }
                             }
                         }
@@ -216,7 +198,7 @@ fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
             Text(stringResource(Res.string.feed_filter_sources), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 sources.forEach { s ->
-                    val label = if (s == RSS_SOURCE) stringResource(Res.string.feed_source_rss) else installed.firstOrNull { it.id == s }?.name ?: s
+                    val label = if (s == RSS_SOURCE) stringResource(Res.string.source_rss) else installed.firstOrNull { it.id == s }?.name ?: s
                     FilterChip(s in filter.sources, { filter = filter.copy(sources = filter.sources.toggle(s)) }, { Text(label) })
                 }
             }
@@ -224,46 +206,12 @@ fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
     }
 }
 
-/** The feed's grid for [density]: cards sit 16dp apart with their artwork on the screen gutter; a single column is capped and centred. */
-@Composable
-private fun FeedGrid(density: FeedDensity, width: Dp, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
-    val columns = feedColumns(density, width.value.toInt())
-    val side = when {
-        density == FeedDensity.LIST -> 0.dp
-        columns == 1 -> maxOf(Spacing.sm, (width - Sizes.singleCardMax) / 2 - Spacing.sm)
-        else -> Spacing.sm
-    }
-    LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = side, end = side, bottom = Spacing.lg), content = content)
-}
-
-@Composable
-private fun FeedEntry(item: FeedItem, history: HistoryEntry?, downloaded: Boolean, list: Boolean, compact: Boolean, large: Boolean) {
-    val player = LocalPlayerUi.current
-    val play = remember(item) { item.toPlayItem() }
-    val finished = history?.finished == true
-    val progress = history?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) }
-    if (list) {
-        MediaRow(play, { player.open(play) }, meta = metaLine(item.creatorName, item.publishedAtMillis), progress = progress, watched = finished, downloaded = downloaded)
-    } else {
-        MediaCard(
-            play, { player.open(play) },
-            meta = if (compact) item.creatorName else metaLine(item.creatorName, item.publishedAtMillis),
-            compact = compact, large = large, progress = progress, watched = finished, downloaded = downloaded,
-        )
-    }
-}
-
 /** Group chips (pick one), a divider, then type chips (pick any) in one scrolling row. */
 @Composable
-private fun FilterBar(groups: List<Pair<Long, String>>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun FilterBar(groups: List<Group>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
+    ChipRow {
         if (groups.isNotEmpty()) {
-            FilterChip(filter.groupId == null, { onChange(filter.copy(groupId = null)) }, { Text(stringResource(Res.string.feed_all)) })
-            groups.forEach { (id, name) -> FilterChip(filter.groupId == id, { onChange(filter.copy(groupId = id)) }, { Text(name) }) }
+            GroupChips(groups, filter.groupId) { onChange(filter.copy(groupId = it)) }
             VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
         }
         ContentType.entries.forEach { t ->
@@ -271,26 +219,6 @@ private fun FilterBar(groups: List<Pair<Long, String>>, filter: FeedFilter, onCh
             FilterChip(
                 on, { onChange(filter.copy(types = filter.types.toggle(t))) }, { Text(stringResource(typeLabel(t))) },
                 leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LayoutMenu(expanded: Boolean, onDismiss: () -> Unit, current: FeedDensity?, width: Dp, onPick: (FeedDensity) -> Unit) {
-    DropdownMenu(expanded, onDismiss) {
-        FeedDensity.entries.forEach { d ->
-            val label = when (d) {
-                FeedDensity.AUTO -> stringResource(Res.string.feed_layout_auto)
-                FeedDensity.ONE -> stringResource(Res.string.feed_layout_one)
-                FeedDensity.LIST -> stringResource(Res.string.feed_layout_list)
-                else -> stringResource(Res.string.feed_layout_columns, d.columns!!)
-            }
-            DropdownMenuItem(
-                { Text(label) }, { onDismiss(); onPick(d) },
-                leadingIcon = { if (d == current) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
-                // a column count this window is too narrow for would silently fall back, so it is not offered
-                enabled = d.columns == null || feedColumns(d, width.value.toInt()) == d.columns,
             )
         }
     }
