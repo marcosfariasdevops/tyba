@@ -18,6 +18,7 @@ fun SettingsScreen(library: Library) {
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         PlaybackSettings(library)
+        DownloadSettings(library)
         DataSettings(library)
         ExtensionSettings(library)
     }
