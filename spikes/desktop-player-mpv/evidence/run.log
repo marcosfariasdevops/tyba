@@ -1,0 +1,27 @@
+[SKIKO] warn: Fallback to next API
+org.jetbrains.skiko.RenderException: Cannot create Linux GL context
+Verbose: (NativeTrace) [init.bd2ae407188.begin] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [locale.begin] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [locale.try.c] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [locale.call.c.ret=true] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [locale.success.c] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [init.bd2ae407188.run.on_edt.direct] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [init.bd2ae407188.block.enter] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [init.bd2ae407188.before.client_api_version] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [mpv.lib.lazy.begin] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Debug: (NativeTrace) mpv library load source=mpv.kmp.native.dir=/app/lib platform=linux-x86-64 path=/app/lib/libmpv.so dir=/app/lib
+Verbose: (NativeTrace) [mpv.lib.load.mpv.kmp.native.dir=/app/lib.success] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Debug: (NativeTrace) mpv probe key=/app/lib/libmpv.so mpv_create=0x6a7a2c25 api=131078
+Verbose: (NativeTrace) [init.bd2ae407188.after.client_api_version=131078] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Verbose: (NativeTrace) [init.bd2ae407188.before.mpv_create] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Non-C locale detected. This is not supported.
+Call 'setlocale(LC_NUMERIC, "C");' in your code.
+Verbose: (NativeTrace) [init.bd2ae407188.after.mpv_create.ctx=false] thread=AWT-EventQueue-0(28) edt=true os=Linux arch=amd64
+Error: (LocalMpvPlayer) initialize failed
+Error: (MpvComposeView) render failed: failed to create software render context
+SPIKE libmpv mpv-version=null ffmpeg=null scale=1.0 session=wayland DISPLAY=:0 WAYLAND_DISPLAY=null toolkit=sun.awt.X11.XToolkit flatpak=io.gitlab.marcosfariasdev.tyba.spike.mpv
+SPIKE === 1a-separate-av url=https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-h264bl_hd.mp4 separateAudio=https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-aaclc_high.mp4
+Error: (JvmMpv) command failed: -1 (event queue full), args=loadfile https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-h264bl_hd.mp4
+SPIKE [1a-separate-av:timeout] time-pos=null duration=null avsync=null frame-drop-count=null decoder-frame-drop-count=null demuxer-cache-duration=null paused-for-cache=null hwdec-current=null video-codec=null video-params/w=null video-params/h=null video-params/pixelformat=null estimated-vf-fps=null audio-codec-name=null audio-params/samplerate=null audio-params/channel-count=null audio-params/format=null current-tracks/audio/external=null
+SPIKE === 1b-dash-mpd url=https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd separateAudio=null
+Error: (JvmMpv) command failed: -1 (event queue full), args=loadfile https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd

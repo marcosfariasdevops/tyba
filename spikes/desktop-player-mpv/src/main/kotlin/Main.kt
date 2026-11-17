@@ -19,6 +19,10 @@ import com.guyuuan.kmp.mpv.LocalMpvPlayer
 import com.guyuuan.kmp.mpv.Mpv
 import com.guyuuan.kmp.mpv.MpvComposeView
 import com.guyuuan.kmp.mpv.config.MpvConfig
+import com.guyuuan.kmp.mpv.config.MpvLogLevel
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import androidx.compose.runtime.remember
 import com.guyuuan.kmp.mpv.rememberMpvPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -39,6 +43,12 @@ val PROPS = listOf(
     "current-tracks/audio/external",
 )
 const val CLOCK_TICKS_PER_SECOND = 100.0
+const val GLIBC_LC_NUMERIC = 1
+
+// why: mpv_kmp 0.1.0 calls setlocale(4, "C"), which is LC_NUMERIC on macOS but LC_MONETARY on glibc, so mpv_create refuses to start.
+fun forceCNumericLocale() {
+    com.sun.jna.NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
+}
 
 val outDir = File(System.getenv("XDG_DATA_HOME") ?: (System.getProperty("user.home") + "/.local/share"), "tyba-spike").apply { mkdirs() }
 val overlayText = mutableStateOf("starting")
@@ -64,12 +74,14 @@ fun processCpuSeconds(): Double {
 
 fun main(args: Array<String>) {
     val todo = cases(args)
+    Logger.setMinSeverity(Severity.Info)
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 720.dp))
         Window(onCloseRequest = ::exitApplication, state = state, title = "tyba spike: libmpv") {
             composeWindow = window
+            remember { forceCNumericLocale() }
             val player = rememberMpvPlayer(
-                MpvConfig(other = mapOf("ytdl" to "no", "screenshot-format" to "png", "cache" to "yes"))
+                MpvConfig(other = mapOf("ytdl" to "no", "screenshot-format" to "png", "cache" to "yes"), logLevel = MpvLogLevel.Warn)
             )
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 MpvComposeView(Modifier.fillMaxSize(), player = player) {

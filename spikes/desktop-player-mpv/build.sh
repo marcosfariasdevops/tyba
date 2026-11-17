@@ -17,7 +17,7 @@ PODCAST_URL=$(curl -sL "$FEED" | grep -o '<enclosure[^>]*url="[^"]*"' | head -1 
 OUT="$HOME/.var/app/$APP/data/tyba-spike"
 rm -rf "$OUT"; mkdir -p evidence
 status=0
-flatpak run --user --env=PODCAST_URL="$PODCAST_URL" "$APP" "$@" > evidence/run.log 2>&1 || status=$?
+timeout 400 flatpak run --user --env=PODCAST_URL="$PODCAST_URL" "$APP" "$@" > evidence/run.log 2>&1 || status=$?
 cp "$OUT"/*.png evidence/ 2>/dev/null || true
 grep -E 'SPIKE (libmpv|VERDICT|RESULT)' evidence/run.log
 echo "bundle: $(du -h build/tyba-spike-mpv.flatpak | cut -f1)  installed: $(du -sh "$(flatpak info --user --show-location "$APP")/files" | cut -f1)"
