@@ -82,6 +82,7 @@ internal object Sizes {
     val emptyIcon = 56.dp
     val progressBar = 3.dp
     val compactCard = 170.dp // below this a card drops its meta extras
+    val largeCard = 600.dp // from this width a single-column card uses the larger type
     val singleCardMax = 960.dp
     val bannerMax = 720.dp
     val textMax = 420.dp

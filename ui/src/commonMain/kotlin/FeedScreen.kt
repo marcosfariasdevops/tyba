@@ -172,7 +172,7 @@ fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) IconAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
             }
-            FilterBar(groups.orEmpty().map { it.id to it.name }, filter) { filter = it }
+            if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty().map { it.id to it.name }, filter) { filter = it }
             if (!cardDone) ArchiveBanner(
                 onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
                 onLater = { scope.launch { library.setArchiveCardDone() } },
@@ -201,7 +201,7 @@ fun FeedScreen(library: Library, onOpenLibrary: () -> Unit) {
                                     SectionHeader(dayLabel(day), inset = if (list) Spacing.gutter else Spacing.sm)
                                 }
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
-                                    FeedEntry(item, watched["${item.source}/${item.itemId}"], "${item.source}/${item.itemId}" in downloaded, list, compact)
+                                    FeedEntry(item, watched["${item.source}/${item.itemId}"], "${item.source}/${item.itemId}" in downloaded, list, compact, large = columns == 1 && width >= Sizes.largeCard)
                                 }
                             }
                         }
@@ -237,7 +237,7 @@ private fun FeedGrid(density: FeedDensity, width: Dp, content: androidx.compose.
 }
 
 @Composable
-private fun FeedEntry(item: FeedItem, history: HistoryEntry?, downloaded: Boolean, list: Boolean, compact: Boolean) {
+private fun FeedEntry(item: FeedItem, history: HistoryEntry?, downloaded: Boolean, list: Boolean, compact: Boolean, large: Boolean) {
     val player = LocalPlayerUi.current
     val play = remember(item) { item.toPlayItem() }
     val finished = history?.finished == true
@@ -248,7 +248,7 @@ private fun FeedEntry(item: FeedItem, history: HistoryEntry?, downloaded: Boolea
         MediaCard(
             play, { player.open(play) },
             meta = if (compact) item.creatorName else metaLine(item.creatorName, item.publishedAtMillis),
-            compact = compact, progress = progress, watched = finished, downloaded = downloaded,
+            compact = compact, large = large, progress = progress, watched = finished, downloaded = downloaded,
         )
     }
 }

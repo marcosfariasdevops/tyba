@@ -131,6 +131,7 @@ internal fun Thumbnail(
     shape: Shape = MaterialTheme.shapes.medium,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
+    var loaded by remember(url) { mutableStateOf(false) }
     Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         val fallback = when {
             failed -> Icons.Outlined.BrokenImage
@@ -138,11 +139,13 @@ internal fun Thumbnail(
             type == ContentType.LIVE -> Icons.Default.Sensors
             else -> Icons.Default.PlayArrow
         }
-        Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+        // why: hidden once the image is in, or it would show through dimmed (watched) and letterboxed art
+        if (!loaded) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
         if (url != null && !failed) AsyncImage(
             url, null, Modifier.fillMaxSize(),
             contentScale = if (type == ContentType.PODCAST) ContentScale.Fit else ContentScale.Crop,
             alpha = if (watched) 0.4f else 1f,
+            onSuccess = { loaded = true },
             onError = { failed = true },
         )
         if (watched) Badge(Alignment.TopStart) { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
@@ -251,7 +254,7 @@ private fun hoverTone(interaction: MutableInteractionSource): Color {
     return animateColorAsState(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent).value
 }
 
-/** Grid card: artwork over a two-line title and one meta line. [compact] hides the overflow button (the menu stays on long-press and right-click). */
+/** Grid card: artwork over a two-line title and one meta line. [large] is the single wide card; [compact] hides the overflow button (the menu stays on long-press and right-click). */
 @Composable
 internal fun MediaCard(
     item: PlayItem,
@@ -259,6 +262,7 @@ internal fun MediaCard(
     modifier: Modifier = Modifier,
     meta: String? = item.creatorName,
     compact: Boolean = false,
+    large: Boolean = false,
     progress: Float? = null,
     watched: Boolean = false,
     downloaded: Boolean = false,
@@ -270,20 +274,23 @@ internal fun MediaCard(
         Column(Modifier.padding(Spacing.sm)) {
             Thumbnail(item.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded)
             Row(Modifier.padding(top = Spacing.sm)) {
-                Column(Modifier.weight(1f)) {
-                    Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (meta != null) Text(
-                        meta, Modifier.padding(top = 2.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    item.title, Modifier.weight(1f),
+                    style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
                 // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
                 if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
                     IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     ItemMenu(menu.atButton, { menu.atButton = false }, item, actions)
                 }
             }
+            // below the title row, so the meta line gets the card's full width
+            if (meta != null) Text(
+                meta, Modifier.padding(top = 2.dp),
+                style = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions) }
     }
