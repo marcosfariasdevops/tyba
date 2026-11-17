@@ -10,4 +10,6 @@
     <string name="placeholder_library">Your library will appear here.</string>
     <string name="placeholder_downloads">Downloads will appear here.</string>
     <string name="placeholder_settings">Settings will appear here.</string>
+    <string name="library_tab_subscriptions">Subscriptions</string>
+    <string name="library_tab_groups">Groups</string>
 </resources>
