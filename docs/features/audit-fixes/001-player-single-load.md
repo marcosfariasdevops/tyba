@@ -43,7 +43,7 @@ Context: read `Controller.kt` (`open`, `play`, `start`, `next`, `previous`, `clo
    - `c.open(rss("c"))`; `until { c.nowPlaying.value?.let { it.item.itemId == "c" && !it.loading } == true }`.
    - `gate.complete(Unit)`; `withContext(Dispatchers.Default) { delay(300) }`; assert `c.nowPlaying.value!!.item.itemId == "c"` and `e.loaded.none { it.url == "https://e/b.mp4" }` and `e.loaded.last().url == "https://x/c.mp3"`.
    - Check it fails on the old code (revert step 1 locally, run, restore) before committing.
-3. Existing ControllerTest cases (and `ManagerTest.watcher`, which calls `c.play`) must pass unchanged.
+3. Existing ControllerTest cases (and `ManagerTest.watcher`, which calls `c.play`) must pass unchanged, except `ControllerTest.extensionItemSegments`: once `play` joins a job on the test scope, `fetchSegments`' `withTimeoutOrNull(10_000)` runs on virtual time and fires at once. Change only that test so its controller's scope runs on real time (e.g. a `CoroutineScope(Dispatchers.Default + Job())` cancelled at the end, or the existing `until` helper pattern); do not change `Segments.kt` or other production code for it.
 
 ## Acceptance
 ```sh
