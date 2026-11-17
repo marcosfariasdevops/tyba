@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.storage.StorageManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -59,7 +60,9 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
             muxer = MediaMuxerCompat(out.path, MediaMuxerCompat.OUTPUT_FORMAT_MP4)
             val tracks = IntArray(2) { muxer.addTrack(formats[it]!!) }
             muxer.start()
-            var buf = ByteBuffer.allocateDirect(1 shl 20)
+            // getSampleSize needs API 28 (minSdk 26): start from the tracks' declared max sample size.
+            val declared = formats.maxOf { f -> if (f!!.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0 }
+            var buf = ByteBuffer.allocateDirect(maxOf(1 shl 20, declared))
             val info = MediaCodec.BufferInfo()
             val ended = BooleanArray(2)
             while (!ended[0] || !ended[1]) {
@@ -71,8 +74,10 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
                     else -> 1
                 }
                 val e = ex[i]
-                val need = e.sampleSize.toInt()
-                if (need > buf.capacity()) buf = ByteBuffer.allocateDirect(need)
+                if (Build.VERSION.SDK_INT >= 28) {
+                    val need = e.sampleSize.toInt()
+                    if (need > buf.capacity()) buf = ByteBuffer.allocateDirect(need)
+                }
                 val size = e.readSampleData(buf, 0)
                 if (size < 0) { ended[i] = true; continue }
                 val key = if (e.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
