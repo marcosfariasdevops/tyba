@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -187,6 +188,47 @@ class ManagerTest {
         assertTrue(File(adir, "new.mp4").exists())
     }
 
+    @Test fun evictsAfterDownload() = runTest {
+        val t = Env()
+        t.lib.setArchiveCapBytes(100)
+        val adir = File(t.dir, "a").apply { mkdirs() }
+        val f = File(adir, "old.mp4").apply { writeBytes(ByteArray(60)) }
+        t.dao.upsert(item("old").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = 60, completedAtMillis = 1))
+        t.bodies["https://m/v.mp4"] = ByteArray(60)
+        t.m.archive(item("new"), null, false)
+        assertTrue(t.m.runNext())
+        assertNull(t.dao.get("ext", "old"))
+        assertFalse(f.exists())
+        val r = t.row("new")
+        assertEquals(DownloadStatus.DONE, r.status)
+        assertTrue(File(r.path!!).exists())
+    }
+
+    @Test fun deleteLeavesOutsideFile() = runTest {
+        val t = Env()
+        val f = Files.createTempFile("outside", ".mp4").toFile().also { it.deleteOnExit() }
+        suspend fun put() = t.dao.upsert(item("1").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(
+            status = DownloadStatus.DONE, path = f.path, sizeBytes = 1, subtitlesJson = encodeSubtitles(listOf(Subtitle(f.path, "en")))))
+        put()
+        t.m.moveTo(t.m.locations()[1])
+        assertTrue(f.exists())
+        assertEquals(f.path, t.row("1").path)
+        t.m.delete("ext", "1")
+        assertNull(t.dao.get("ext", "1"))
+        assertTrue(f.exists())
+    }
+
+    @Test fun pauseDoneIsNoop() = runTest {
+        val t = Env()
+        t.m.download(item("1")); t.m.runNext()
+        val path = t.row("1").path
+        t.m.pause("ext", "1")
+        assertEquals(DownloadStatus.DONE, t.row("1").status)
+        t.m.setPinned("ext", "1", true)
+        assertTrue(t.row("1").pinned)
+        assertEquals(path, t.row("1").path)
+    }
+
     @Test fun archiveRules() = runTest {
         val t = Env()
         t.m.archiveWatched(item("1"), 480, true)
@@ -206,7 +248,7 @@ class ManagerTest {
         t.lib.db.subscriptions().upsert(Subscription("ext", "c", "C", alwaysArchiveSinceMillis = 1000))
         fun f(id: String, at: Long) = FeedItem("ext", id, "c", "C", ContentType.VIDEO, "T$id", "u$id", publishedAtMillis = at)
         t.lib.db.feed().upsertAll(listOf(f("new", 2000), f("old", 500)))
-        t.m.queueAlwaysArchive()
+        t.m.queueAlwaysArchive(t.lib.db.feed().observe().first())
         val rows = t.dao.list()
         assertEquals(listOf("new"), rows.map { it.itemId })
         assertEquals(DownloadKind.ARCHIVE, rows.single().kind)

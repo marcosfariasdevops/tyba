@@ -10,12 +10,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 public const val MAX_RETRIES: Int = 3
 public const val MAX_PARALLEL_DOWNLOADS: Int = 2
 
-public enum class DownloadEvent { START, SUCCEED, FAIL, PAUSE, RESUME, FILE_MISSING, RELAUNCH }
+public enum class DownloadEvent { FAIL, PAUSE, RESUME, FILE_MISSING, RELAUNCH }
 
 /** The next status, or null when [event] does not apply to [status]. [attempts] = failed attempts including this one (FAIL only). */
 public fun nextStatus(status: DownloadStatus, event: DownloadEvent, attempts: Int = 0): DownloadStatus? = when (event) {
-    DownloadEvent.START -> if (status == DownloadStatus.QUEUED) DownloadStatus.RUNNING else null
-    DownloadEvent.SUCCEED -> if (status == DownloadStatus.RUNNING) DownloadStatus.DONE else null
     DownloadEvent.FAIL ->
         if (status != DownloadStatus.RUNNING) null else if (attempts <= MAX_RETRIES) DownloadStatus.QUEUED else DownloadStatus.FAILED
     DownloadEvent.PAUSE ->
