@@ -1,6 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.download.encodeDetail
+import io.gitlab.marcosfariasdev.tyba.core.download.encodeSubtitles
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
@@ -95,6 +104,43 @@ class ControllerTest {
         c.previous() // b is at ~0 s
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+    }
+
+    private suspend fun Library.insertDownload(file: java.io.File, sub: java.io.File) = db.downloads().upsert(
+        DownloadEntry(
+            source = "ext.none", itemId = "v1", type = ContentType.VIDEO, title = "T", url = "https://e/v1", kind = DownloadKind.MANUAL,
+            status = DownloadStatus.DONE, path = file.path,
+            detailJson = encodeDetail(Detail(Item("v1", ContentType.VIDEO, "D", "https://e/v1"), description = "desc", chapters = listOf(Chapter("Ch", 0.0)))),
+            subtitlesJson = encodeSubtitles(listOf(Subtitle(sub.path, "en"))), createdAtMillis = 1,
+        ),
+    )
+
+    private val localItem = PlayItem("ext.none", "v1", ContentType.VIDEO, "T", "https://e/v1")
+
+    @Test fun playsLocalFileWithoutExtension() = runTest {
+        val (l, e, c) = setup()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val file = java.io.File(dir, "v.mp4").apply { writeText("x") }
+        val sub = java.io.File(dir, "v.en.vtt").apply { writeText("x") }
+        l.insertDownload(file, sub)
+        withContext(Dispatchers.Default) { c.play(localItem) }
+        assertEquals(file.path, e.loaded.last().url)
+        assertEquals(StreamKind.PROGRESSIVE, e.loaded.last().kind)
+        assertEquals(sub.path, e.loaded.last().subtitles.single().url)
+        val np = c.nowPlaying.value!!
+        assertEquals(true, np.offline)
+        assertNull(np.error)
+        assertEquals("desc", np.detail?.description)
+        assertEquals(1, np.detail?.chapters?.size)
+    }
+
+    @Test fun missingFileFallsBackToStreams() = runTest {
+        val (l, _, c) = setup()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        l.insertDownload(java.io.File(dir, "v.mp4"), java.io.File(dir, "v.en.vtt"))
+        withContext(Dispatchers.Default) { c.play(localItem) }
+        assertTrue(c.nowPlaying.value!!.error!!.contains("No extension for ext.none"))
+        assertEquals(false, c.nowPlaying.value!!.offline)
     }
 
     @Test fun extensionItemSegments() = runTest {

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -14,6 +15,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +47,7 @@ public data class NowPlaying(
     val quality: Quality = DEFAULT_QUALITY,
     val audioLanguage: String? = null,
     val audioOnly: Boolean = false,
+    val offline: Boolean = false,
 )
 
 public sealed interface PlayerNotice {
@@ -106,9 +110,11 @@ public class PlayerController(
         wasPlaying = false
         lastRecordMillis = library.clock()
         try {
+            val local = library.localMedia(item.source, item.itemId)
             val (detail, streams, segments) = coroutineScope {
                 val seg = async { if (item.source == RSS_SOURCE) emptyList() else library.fetchSegments(item) }
-                if (item.source == RSS_SOURCE) Triple(null, podcastStreams(item), seg.await())
+                if (local != null) Triple(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), seg.await())
+                else if (item.source == RSS_SOURCE) Triple(null, podcastStreams(item), seg.await())
                 else {
                     val rt = library.openRuntime(item.source) ?: throw IllegalStateException("No extension for ${item.source}")
                     val r = rt.use { Pair(runCatching { it.detail(item.itemId) }.getOrNull(), it.streams(item.itemId)) }
@@ -118,13 +124,13 @@ public class PlayerController(
             val live = streams.live || item.type == ContentType.LIVE
             val quality = library.defaultQuality().first()
             val language = pickAudioLanguage(audioLanguagesOf(streams), systemLanguage())
-            val audioOnly = library.db.settings().get(AUDIO_ONLY_SETTING) == "true"
+            val audioOnly = local?.audioOnly == true || library.db.settings().get(AUDIO_ONLY_SETTING) == "true"
             val start = if (live) 0 else library.resumePosition(item)
             val source = buildSource(item, streams, quality, language, audioOnly, start)
             engine.load(source)
             engine.setSpeed(if (live) 1f else savedSpeed())
             engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly)
+            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null)
             if (live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
             throw e
