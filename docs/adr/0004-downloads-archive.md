@@ -18,3 +18,9 @@ The app needs manual downloads, plus "archive as you go": keep files for what th
 ## Consequences
 - Archived items play offline through the same player path as downloads.
 - Each archived item costs a second fetch of the stream, which is acceptable for a background job.
+
+## Addendum 2026-11-17: downloads step
+- Location: app storage by default; desktop can move to `~/Videos/tyba` via a static permission instead of the portal ([0001 addendum](0001-stack.md)); Android picks among the app's external volumes (SD card included).
+- The yt-dlp option is deferred to its own ADR.
+- No onboarding screen: the toggle is offered once as a card on the feed, and lives in Settings › Downloads.
+- HLS/DASH manifests download on desktop only (ffmpeg); on Android a manifest-only item is "Download unavailable".
