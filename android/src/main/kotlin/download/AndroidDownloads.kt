@@ -4,9 +4,14 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.openLibrary
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 
 /** Process singletons shared by the activity and (004.5) the download worker. */
 object AndroidDownloads {
@@ -18,6 +23,12 @@ object AndroidDownloads {
     @Synchronized fun get(context: Context): DownloadManager = manager ?: DownloadManager(library(context), AndroidDownloadHost(context.applicationContext)).also {
         manager = it
         it.start()
+        // why: a foreground worker keeps downloads alive in the background and resumes them after process death
+        MainScope().launch {
+            it.busy.collect { busy ->
+                if (busy) WorkManager.getInstance(context.applicationContext).enqueueUniqueWork("downloads", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DownloadWorker>().build())
+            }
+        }
         // why: Wi-Fi-only archives wait for an unmetered network; re-check on every change
         context.applicationContext.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = it.kick()
