@@ -67,7 +67,6 @@ fun PlaybackSettings(library: Library) {
     fun label(q: Quality) = if (q is Quality.Max) "${q.height}p" else auto
 
     Column(Modifier.fillMaxWidth()) {
-        Text(stringResource(Res.string.playback_title), style = MaterialTheme.typography.titleMedium)
         ListItem(
             headlineContent = { Text(stringResource(Res.string.playback_quality)) },
             supportingContent = { Text(stringResource(Res.string.playback_quality_hint)) },

@@ -5,10 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,10 +40,20 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 private enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
-    Feed("feed", Icons.Default.Home, Res.string.nav_feed),
-    Browse("browse", Icons.Default.Search, Res.string.nav_browse),
-    Library("library", Icons.Default.Favorite, Res.string.nav_library),
-    Settings("settings", Icons.Default.Settings, Res.string.nav_settings),
+    Feed("feed", Icons.Default.NewReleases, Res.string.nav_feed),
+    Library("library", Icons.Default.VideoLibrary, Res.string.nav_library),
+    History("history", Icons.Default.History, Res.string.nav_history),
+    Browse("browse", Icons.Default.Explore, Res.string.nav_browse),
+    More("more", Icons.Default.MoreHoriz, Res.string.nav_more),
+}
+
+internal object Routes {
+    const val DOWNLOADS = "more/downloads"
+    const val GROUPS = "more/groups"
+    const val DATA = "more/data"
+    const val SETTINGS = "more/settings"
+    const val SETTINGS_PLAYBACK = "more/settings/playback"
+    const val SETTINGS_DOWNLOADS = "more/settings/downloads"
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -63,7 +74,7 @@ fun App(library: Library, player: PlayerUi) {
                 NavigationSuiteScaffold(
                     navigationSuiteItems = {
                         for (d in Destination.entries) item(
-                            selected = current == d.route,
+                            selected = current == d.route || current?.startsWith(d.route + "/") == true,
                             onClick = {
                                 nav.navigate(d.route) {
                                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -79,14 +90,18 @@ fun App(library: Library, player: PlayerUi) {
                     Column(Modifier.fillMaxSize()) {
                         Surface(Modifier.weight(1f)) {
                             NavHost(nav, startDestination = Destination.Feed.route) {
-                                for (d in Destination.entries) composable(d.route) {
-                                    when (d) {
-                                        Destination.Feed -> FeedScreen(library)
-                                        Destination.Browse -> BrowseScreen(library)
-                                        Destination.Library -> LibraryScreen(library, onPlay = player::open)
-                                        Destination.Settings -> SettingsScreen(library)
-                                    }
-                                }
+                                val back: () -> Unit = { nav.popBackStack() }
+                                composable(Destination.Feed.route) { FeedScreen(library) }
+                                composable(Destination.Library.route) { LibraryScreen(library) }
+                                composable(Destination.History.route) { HistoryScreen(library, onPlay = player::open) }
+                                composable(Destination.Browse.route) { BrowseScreen(library) }
+                                composable(Destination.More.route) { MoreScreen(library, onOpen = { nav.navigate(it) }) }
+                                composable(Routes.DOWNLOADS) { DownloadsScreen(library, onPlay = player::open, onBack = back) }
+                                composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
+                                composable(Routes.DATA) { DataScreen(library, onBack = back) }
+                                composable(Routes.SETTINGS) { SettingsScreen(onOpen = { nav.navigate(it) }, onBack = back) }
+                                composable(Routes.SETTINGS_PLAYBACK) { PlaybackScreen(library, onBack = back) }
+                                composable(Routes.SETTINGS_DOWNLOADS) { DownloadSettingsScreen(library, onBack = back) }
                             }
                         }
                         if (nowPlaying != null && !player.expanded) MiniPlayer(player)

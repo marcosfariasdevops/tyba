@@ -1,5 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +64,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun SubscriptionsPane(library: Library) {
+fun SubscriptionsPane(library: Library, groupId: Long? = null) {
     val subs by library.db.subscriptions().observe().collectAsState(emptyList())
     val groups by library.db.groups().observe().collectAsState(emptyList())
     val memberships by library.groupsBySubscription().collectAsState(emptyMap())
@@ -59,51 +74,63 @@ fun SubscriptionsPane(library: Library) {
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
     var adding by remember { mutableStateOf(false) }
 
+    val group = groups.firstOrNull { it.id == groupId }
+    val shown = when {
+        group == null -> subs
+        group.allChannels -> subs.filter { group.sources.isEmpty() || it.source in group.sources }
+        else -> subs.filter { s -> memberships[s.key].orEmpty().any { it.id == group.id } }
+    }
+
     Box(Modifier.fillMaxSize()) {
-        if (subs.isEmpty()) {
-            Text(stringResource(Res.string.subs_empty), Modifier.align(Alignment.Center).padding(24.dp))
+        if (shown.isEmpty()) {
+            EmptyScreen(Icons.Default.VideoLibrary, stringResource(if (group == null) Res.string.subs_empty else Res.string.groups_no_channels))
         } else {
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(subs, key = { it.source + "\u0000" + it.creatorId }) { sub ->
+            LazyVerticalGrid(
+                GridCells.Adaptive(120.dp),
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 88.dp),
+            ) {
+                items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
                     val label = when (sub.source) {
                         RSS_SOURCE -> stringResource(Res.string.subs_source_rss)
                         else -> extensions.firstOrNull { it.id == sub.source }?.name
                             ?: stringResource(Res.string.subs_source_missing, sub.source)
                     }
-                    val names = memberships[sub.key].orEmpty().joinToString { it.name }
                     var menu by remember { mutableStateOf(false) }
-                    ListItem(
-                        headlineContent = { Text(sub.name) },
-                        supportingContent = {
-                            Column {
-                                Text(label)
-                                if (names.isNotEmpty()) Text(stringResource(Res.string.subs_groups_line, names))
-                                if (sub.alwaysArchiveSinceMillis != null) Text(stringResource(Res.string.subs_always_archive_on))
+                    Box {
+                        Column(
+                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { menu = true }.padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.size(80.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), Alignment.Center) {
+                                Text(sub.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                AsyncImage(sub.avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                if (sub.alwaysArchiveSinceMillis != null) Icon(
+                                    Icons.Default.DownloadForOffline,
+                                    stringResource(Res.string.subs_always_archive_on),
+                                    Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                )
                             }
-                        },
-                        trailingContent = {
-                            Box {
-                                IconButton({ menu = true }) {
-                                    Icon(Icons.Default.MoreVert, stringResource(Res.string.subs_more))
-                                }
-                                DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem(
-                                        { Text(stringResource(Res.string.subs_groups_menu)) },
-                                        { menu = false; groupsFor = sub },
-                                    )
-                                    DropdownMenuItem(
-                                        { Text(stringResource(Res.string.subs_always_archive)) },
-                                        { menu = false; scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
-                                        trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
-                                    )
-                                    DropdownMenuItem(
-                                        { Text(stringResource(Res.string.subs_unsubscribe)) },
-                                        { menu = false; unsubFor = sub },
-                                    )
-                                }
-                            }
-                        },
-                    )
+                            Text(sub.name, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(
+                                { Text(stringResource(Res.string.subs_groups_menu)) },
+                                { menu = false; groupsFor = sub },
+                            )
+                            DropdownMenuItem(
+                                { Text(stringResource(Res.string.subs_always_archive)) },
+                                { menu = false; scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
+                                trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
+                            )
+                            DropdownMenuItem(
+                                { Text(stringResource(Res.string.subs_unsubscribe)) },
+                                { menu = false; unsubFor = sub },
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -15,7 +15,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.layout.FlowRow
+import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
+import java.time.LocalDate
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
@@ -91,7 +98,7 @@ internal fun duration(s: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FeedScreen(library: Library) {
     var filter by remember { mutableStateOf(FeedFilter()) }
@@ -100,6 +107,7 @@ fun FeedScreen(library: Library) {
     val subs by library.db.subscriptions().observe().collectAsState(emptyList())
     val installed by library.db.extensions().observeInstalled().collectAsState(emptyList())
     var refreshing by remember { mutableStateOf(false) }
+    var filterSheet by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -134,32 +142,22 @@ fun FeedScreen(library: Library) {
     }
 
     val zone = remember { ZoneId.systemDefault() }
-    val dateFmt = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val sources = subs.map { it.source }.distinct()
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(filter.groupId == null, { filter = filter.copy(groupId = null) }, { Text(stringResource(Res.string.feed_all)) })
-                    groups.forEach { g ->
-                        FilterChip(filter.groupId == g.id, { filter = filter.copy(groupId = g.id) }, { Text(g.name) })
-                    }
+            AppBar(stringResource(Res.string.nav_feed)) {
+                val filtered = filter.types.isNotEmpty() || filter.sources.isNotEmpty()
+                IconButton({ filterSheet = true }) {
+                    Icon(
+                        Icons.Default.FilterList,
+                        stringResource(Res.string.feed_filter),
+                        tint = if (filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    )
                 }
-                IconButton(::refresh) { Icon(Icons.Default.Refresh, stringResource(Res.string.feed_refresh)) }
+                IconButton(::refresh, enabled = !refreshing) { Icon(Icons.Default.Refresh, stringResource(Res.string.feed_refresh)) }
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ContentType.entries.forEach { t ->
-                    FilterChip(t in filter.types, { filter = filter.copy(types = filter.types.toggle(t)) }, { Text(stringResource(typeLabel(t))) })
-                }
-                sources.forEach { s ->
-                    val label = if (s == RSS_SOURCE) stringResource(Res.string.feed_source_rss) else installed.firstOrNull { it.id == s }?.name ?: s
-                    FilterChip(s in filter.sources, { filter = filter.copy(sources = filter.sources.toggle(s)) }, { Text(label) })
-                }
-            }
+            if (groups.isNotEmpty()) GroupTabs(groups.map { it.id to it.name }, filter.groupId) { filter = filter.copy(groupId = it) }
             if (!cardDone) ElevatedCard(Modifier.fillMaxWidth().padding(8.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(Res.string.dlmenu_card_title), style = MaterialTheme.typography.titleMedium)
@@ -172,12 +170,13 @@ fun FeedScreen(library: Library) {
             }
             PullToRefreshBox(refreshing, ::refresh, Modifier.fillMaxSize()) {
                 if (items.isEmpty()) {
-                    Box(Modifier.fillMaxSize().padding(16.dp), Alignment.Center) {
-                        Text(stringResource(if (subs.isEmpty()) Res.string.feed_empty_no_subs else Res.string.feed_empty_no_items))
-                    }
+                    EmptyScreen(Icons.Default.NewReleases, stringResource(if (subs.isEmpty()) Res.string.feed_empty_no_subs else Res.string.feed_empty_no_items))
                 } else {
+                    val days = groupByDay(items, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis }
                     LazyColumn(Modifier.fillMaxSize()) {
-                        items(items, key = { "${it.source}/${it.itemId}" }) { item ->
+                      days.forEach { (day, dayItems) ->
+                        item(key = "day/$day") { SectionHeader(dayLabel(day)) }
+                        items(dayItems, key = { "${it.source}/${it.itemId}" }) { item ->
                             val typeText = stringResource(typeLabel(item.type))
                             val h = watched["${item.source}/${item.itemId}"]
                             val finished = h?.finished == true
@@ -190,7 +189,6 @@ fun FeedScreen(library: Library) {
                             val sub = listOfNotNull(
                                 item.creatorName,
                                 typeText,
-                                item.publishedAtMillis?.let { dateFmt.format(Instant.ofEpochMilli(it).atZone(zone)) },
                                 item.durationSeconds?.let(::duration),
                                 if ("${item.source}/${item.itemId}" in doneSet) stringResource(Res.string.dlmenu_badge) else null,
                                 if (finished) stringResource(Res.string.feed_watched) else null,
@@ -242,6 +240,27 @@ fun FeedScreen(library: Library) {
                                 modifier = Modifier.clickable { player.open(item.toPlayItem()) },
                             )
                         }
+                      }
+                    }
+                }
+            }
+        }
+    }
+
+    if (filterSheet) ModalBottomSheet({ filterSheet = false }) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            Text(stringResource(Res.string.feed_filter_types), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ContentType.entries.forEach { t ->
+                    FilterChip(t in filter.types, { filter = filter.copy(types = filter.types.toggle(t)) }, { Text(stringResource(typeLabel(t))) })
+                }
+            }
+            if (sources.isNotEmpty()) {
+                Text(stringResource(Res.string.feed_filter_sources), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sources.forEach { s ->
+                        val label = if (s == RSS_SOURCE) stringResource(Res.string.feed_source_rss) else installed.firstOrNull { it.id == s }?.name ?: s
+                        FilterChip(s in filter.sources, { filter = filter.copy(sources = filter.sources.toggle(s)) }, { Text(label) })
                     }
                 }
             }

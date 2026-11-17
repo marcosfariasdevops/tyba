@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -64,56 +66,50 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun HistoryPane(library: Library, onPlay: (PlayItem) -> Unit) {
+internal fun dayLabel(day: HistoryDay): String = when (day) {
+    HistoryDay.Today -> stringResource(Res.string.history_today)
+    HistoryDay.Yesterday -> stringResource(Res.string.history_yesterday)
+    is HistoryDay.On -> day.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+}
+
+@Composable
+fun HistoryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     var query by remember { mutableStateOf("") }
     val entries by remember(query) { library.history(query) }.collectAsState(emptyList())
     val paused by library.historyPaused().collectAsState(false)
     val scope = rememberCoroutineScope()
-    var topMenu by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
-    val groups = groupByDay(entries, LocalDate.now(zone), zone)
+    val groups = groupByDay(entries, LocalDate.now(zone), zone) { it.lastWatchedAtMillis }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (searching) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 query, { query = it }, Modifier.weight(1f),
                 label = { Text(stringResource(Res.string.history_search)) },
                 leadingIcon = { Icon(Icons.Default.Search, stringResource(Res.string.history_search_icon)) },
                 trailingIcon = {
-                    if (query.isNotEmpty()) IconButton({ query = "" }) {
-                        Icon(Icons.Default.Clear, stringResource(Res.string.history_search_clear))
+                    IconButton({ query = ""; searching = false }) {
+                        Icon(Icons.Default.Clear, stringResource(Res.string.history_search_close))
                     }
                 },
                 singleLine = true,
             )
-            Text(stringResource(Res.string.history_pause), Modifier.padding(start = 8.dp))
-            Switch(paused, { scope.launch { library.setHistoryPaused(it) } }, Modifier.padding(start = 8.dp))
-            Box {
-                IconButton({ topMenu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.history_more)) }
-                DropdownMenu(topMenu, { topMenu = false }) {
-                    DropdownMenuItem({ Text(stringResource(Res.string.history_clear)) }, { topMenu = false; confirmClear = true })
-                }
-            }
+        } else AppBar(stringResource(Res.string.nav_history)) {
+            IconButton({ searching = true }) { Icon(Icons.Default.Search, stringResource(Res.string.history_search_icon)) }
+            IconButton({ confirmClear = true }, enabled = entries.isNotEmpty()) { Icon(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear)) }
         }
         if (paused) Text(stringResource(Res.string.history_paused_notice), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
         Box(Modifier.weight(1f)) {
             if (groups.isEmpty()) {
                 val msg = if (query.isBlank()) Res.string.history_empty else Res.string.history_no_matches
-                Text(stringResource(msg), Modifier.align(Alignment.Center).padding(24.dp))
+                EmptyScreen(Icons.Default.History, stringResource(msg))
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
                     groups.forEach { (day, rows) ->
                         item(key = "day/$day") {
-                            Text(
-                                when (day) {
-                                    HistoryDay.Today -> stringResource(Res.string.history_today)
-                                    HistoryDay.Yesterday -> stringResource(Res.string.history_yesterday)
-                                    is HistoryDay.On -> day.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                                },
-                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.titleSmall,
-                            )
+                            SectionHeader(dayLabel(day))
                         }
                         items(rows, key = { "${it.source}/${it.itemId}" }) { e ->
                             HistoryRow(library, e, onPlay)
