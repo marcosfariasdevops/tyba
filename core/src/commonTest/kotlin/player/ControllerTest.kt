@@ -26,6 +26,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -144,7 +150,15 @@ class ControllerTest {
     }
 
     @Test fun extensionItemSegments() = runTest {
-        val (l, e, c) = setup()
+        // Real-time scope: fetchSegments' 10s timeout must not run on the test scheduler's virtual time.
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try { extensionItemSegmentsBody(l, e, c) } finally { realScope.cancel() }
+    }
+
+    private suspend fun TestScope.extensionItemSegmentsBody(l: Library, e: FakeEngine, c: PlayerController) {
         val keys = Keys()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         val mb = lenientJson.encodeToString(
@@ -202,5 +216,33 @@ class ControllerTest {
         assertEquals(0.25f, e.state.value.speed)
         repeat(20) { c.stepSpeed(true) }
         assertEquals(3f, e.state.value.speed)
+    }
+
+    @Test fun laterOpenWinsOverSlowNext() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var fetched = false
+        val l = testLibrary(extensionHttp = HttpFetcher { req ->
+            if (req.url.endsWith("/b")) { fetched = true; gate.await() }
+            HttpResponse(req.url, 200, emptyMap(), "")
+        })
+        val e = FakeEngine()
+        val c = PlayerController(l, e, backgroundScope)
+        val keys = Keys()
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        val bundle = """globalThis.extension = { async streams(id) { await http.get("https://example.org/" + id); return { streams: [{ url: "https://e/" + id + ".mp4", kind: "progressive" }] }; } };"""
+        val mb = lenientJson.encodeToString(manifest().copy(id = "slow.ext", capabilities = setOf(Capability.STREAMS)))
+        l.db.extensions().upsertInstalled(
+            InstalledExtension("slow.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+        )
+        l.enqueue(PlayItem("slow.ext", "b", ContentType.VIDEO, "Tb", "https://e/b"))
+        backgroundScope.launch { c.next() }
+        until { fetched }
+        c.open(rss("c"))
+        until { c.nowPlaying.value?.let { it.item.itemId == "c" && !it.loading } == true }
+        gate.complete(Unit)
+        withContext(Dispatchers.Default) { delay(300) }
+        assertEquals("c", c.nowPlaying.value!!.item.itemId)
+        assertTrue(e.loaded.none { it.url == "https://e/b.mp4" })
+        assertEquals("https://x/c.mp3", e.loaded.last().url)
     }
 }
