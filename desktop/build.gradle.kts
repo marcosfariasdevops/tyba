@@ -11,6 +11,8 @@ kotlin {
         jvmMain.dependencies {
             implementation(project(":ui"))
             implementation(compose.desktop.currentOs)
+            // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
+            implementation(libs.coroutines.swing)
             // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.
             implementation(libs.mpv.kmp.core)
             implementation(libs.mpv.kmp.compose)
