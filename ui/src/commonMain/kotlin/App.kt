@@ -85,7 +85,7 @@ fun App(library: Library, player: PlayerUi) {
                                 for (d in Destination.entries) composable(d.route) {
                                     when (d) {
                                         Destination.Feed -> FeedScreen(library)
-                                        Destination.Library -> LibraryScreen(library)
+                                        Destination.Library -> LibraryScreen(library, onPlay = player::open)
                                         Destination.Settings -> SettingsScreen(library)
                                         else -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(d.body)) }
                                     }
