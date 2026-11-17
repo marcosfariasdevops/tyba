@@ -76,7 +76,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private var refreshedOnStart = false
 
-private fun typeLabel(t: ContentType): StringResource = when (t) {
+internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.VIDEO -> Res.string.feed_type_video
     ContentType.LIVE -> Res.string.feed_type_live
     ContentType.PODCAST -> Res.string.feed_type_podcast
@@ -84,7 +84,7 @@ private fun typeLabel(t: ContentType): StringResource = when (t) {
 
 private fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
 
-private fun duration(s: Long): String {
+internal fun duration(s: Long): String {
     val h = s / 3600
     val m = s / 60 % 60
     val sec = s % 60

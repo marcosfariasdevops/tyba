@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browse_search">Search</string>
+    <string name="browse_no_extensions">Install an extension that can search in Settings › Extensions</string>
+    <string name="browse_hint">Search %1$s</string>
+    <string name="browse_no_results">No results</string>
+    <string name="browse_failed">Search failed: %1$s</string>
+    <string name="browse_load_more">Load more</string>
+    <string name="browse_subscribe">Subscribe to %1$s</string>
+    <string name="browse_subscribed">Subscribed to %1$s</string>
+</resources>
