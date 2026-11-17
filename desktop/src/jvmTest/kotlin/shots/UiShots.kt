@@ -32,7 +32,9 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.core.download.ARCHIVE_CARD_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.library.*
 import io.gitlab.marcosfariasdev.tyba.core.player.*
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -138,7 +140,7 @@ class UiShots {
                     val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                     override val lifecycle: Lifecycle get() = reg
                 }
-                setContent { CompositionLocalProvider(LocalDensity provides Density(sz.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui) } }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(sz.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = sz.name == "desktop") } }
                 settle(1200)
                 steps(e)
                 settle(1500) // thumbnails load on Coil's IO dispatcher
@@ -158,9 +160,21 @@ class UiShots {
         Dispatchers.setMain(Dispatchers.Unconfined)
         // why: FeedScreen refreshes once per process on start; with no network that would pop a "feeds failed" snackbar into every shot
         Class.forName("io.gitlab.marcosfariasdev.tyba.ui.FeedScreenKt").getDeclaredField("refreshedOnStart").apply { isAccessible = true }.setBoolean(null, true)
-        shot("feed")
+        fun density(d: FeedDensity): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.library.setFeedDensity(d) }; settle() }
+        shot("feed-auto")
+        shot("feed-1", steps = density(FeedDensity.ONE))
+        shot("feed-2", steps = density(FeedDensity.TWO))
+        shot("feed-3", steps = density(FeedDensity.THREE))
+        shot("feed-4", steps = density(FeedDensity.FOUR))
+        shot("feed-list", steps = density(FeedDensity.LIST))
+        shot("feed-layout-menu") { clickDesc("Layout") }
+        shot("feed-archive-card") { e -> runBlocking { e.library.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
+        shot("feed-type-filter") { click("Podcast") }
         shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
+        shot("feed-list-item-menu") { e -> density(FeedDensity.LIST)(this, e); clickDesc("More") }
+        shot("history-item-menu") { click("History"); clickDesc("More") }
+        shot("downloads-item-menu") { click("More"); click("Downloads"); clickDesc("More") }
         shot("feed-group-tab") { click("Retro") }
         shot("library") { click("Library") }
         shot("library-group-tab") { click("Library"); click("Retro") }
@@ -214,10 +228,11 @@ private suspend fun seed(lib: Library, thumbs: File) {
         val t = if (s.source == RSS_SOURCE) ContentType.PODCAST else if (s.source == "fake-live" && i % 3 == 0) ContentType.LIVE else types[i % types.size].let { if (it == ContentType.PODCAST) ContentType.VIDEO else it }
         FeedItem(
             s.source, "i$i", s.creatorId, s.name, t, titles[i % titles.size] + if (i >= 8) " #${i / 8 + 1}" else "", "https://example.com/v/$i",
-            thumbs.thumb(i), if (t == ContentType.LIVE) null else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
+            if (t == ContentType.PODCAST) thumbs.square(i) else thumbs.thumb(i), if (t == ContentType.LIVE) null else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
         )
     }
     db.feed().upsertAll(items)
+    lib.setArchiveCardDone()
     // history: finished, partial and a podcast
     items.take(6).forEachIndexed { i, f ->
         val dur = (f.durationSeconds ?: 600) * 1000
@@ -250,6 +265,8 @@ private suspend fun seed(lib: Library, thumbs: File) {
 
 private fun File.thumb(i: Int) = "file://" + File(this, "t${i % 8}.png").absolutePath
 
+private fun File.square(i: Int) = "file://" + File(this, "s${i % 8}.png").absolutePath
+
 private fun makeThumbs(dir: File) {
     val colors = listOf(0x7B2FF7 to 0xF107A3, 0x0F2027 to 0x2C5364, 0xFF512F to 0xDD2476, 0x11998E to 0x38EF7D, 0xF2994A to 0xF2C94C, 0x4568DC to 0xB06AB3, 0x232526 to 0x414345, 0xEB3349 to 0xF45C43)
     colors.forEachIndexed { i, (a, b) ->
@@ -259,5 +276,7 @@ private fun makeThumbs(dir: File) {
         g.fillRect(0, 0, 320, 180)
         g.dispose()
         ImageIO.write(img, "png", File(dir, "t$i.png"))
+        // podcast cover art is square
+        ImageIO.write(img.getSubimage(70, 0, 180, 180), "png", File(dir, "s$i.png"))
     }
 }

@@ -8,7 +8,6 @@
     <string name="ext_trust_warning">Only trust a repo whose fingerprint you got from its author</string>
     <string name="ext_fingerprint">Fingerprint: %1$s</string>
     <string name="ext_trust">Trust</string>
-    <string name="ext_cancel">Cancel</string>
     <string name="ext_remove">Remove</string>
     <string name="ext_remove_repo_title">Remove repo?</string>
     <string name="ext_remove_repo_warning">Its extensions will be uninstalled.</string>

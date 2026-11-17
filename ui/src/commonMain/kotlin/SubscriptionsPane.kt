@@ -83,7 +83,7 @@ fun SubscriptionsPane(library: Library, groupId: Long? = null) {
 
     Box(Modifier.fillMaxSize()) {
         if (shown.isEmpty()) {
-            EmptyScreen(Icons.Default.VideoLibrary, stringResource(if (group == null) Res.string.subs_empty else Res.string.groups_no_channels))
+            EmptyState(Icons.Default.VideoLibrary, stringResource(if (group == null) Res.string.subs_empty else Res.string.groups_no_channels))
         } else {
             LazyVerticalGrid(
                 GridCells.Adaptive(120.dp),
@@ -163,21 +163,18 @@ fun SubscriptionsPane(library: Library, groupId: Long? = null) {
                     Text(stringResource(Res.string.subs_save))
                 }
             },
-            dismissButton = { TextButton({ groupsFor = null }) { Text(stringResource(Res.string.subs_cancel)) } },
+            dismissButton = { TextButton({ groupsFor = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
     unsubFor?.let { sub ->
-        AlertDialog(
-            onDismissRequest = { unsubFor = null },
-            title = { Text(stringResource(Res.string.subs_unsub_title)) },
-            text = { Text(stringResource(Res.string.subs_unsub_body, sub.name)) },
-            confirmButton = {
-                TextButton({ scope.launch { library.db.subscriptions().delete(sub.source, sub.creatorId) }; unsubFor = null }) {
-                    Text(stringResource(Res.string.subs_unsubscribe))
-                }
-            },
-            dismissButton = { TextButton({ unsubFor = null }) { Text(stringResource(Res.string.subs_cancel)) } },
+        ConfirmDialog(
+            title = stringResource(Res.string.subs_unsub_title),
+            text = stringResource(Res.string.subs_unsub_body, sub.name),
+            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            destructive = true,
+            onConfirm = { scope.launch { library.db.subscriptions().delete(sub.source, sub.creatorId) } },
+            onDismiss = { unsubFor = null },
         )
     }
 
@@ -224,7 +221,7 @@ fun SubscriptionsPane(library: Library, groupId: Long? = null) {
                     enabled = url.isNotBlank() && !busy,
                 ) { Text(stringResource(Res.string.subs_add_button)) }
             },
-            dismissButton = { TextButton({ adding = false }, enabled = !busy) { Text(stringResource(Res.string.subs_cancel)) } },
+            dismissButton = { TextButton({ adding = false }, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 }

@@ -10,7 +10,6 @@
     <string name="subs_groups_title">Groups</string>
     <string name="subs_groups_none">No groups yet. Create one in the Groups tab.</string>
     <string name="subs_save">Save</string>
-    <string name="subs_cancel">Cancel</string>
     <string name="subs_unsub_title">Unsubscribe?</string>
     <string name="subs_unsub_body">Unsubscribe from %1$s? Its feed items and group memberships are removed.</string>
     <string name="subs_add_title">Add podcast or RSS feed</string>

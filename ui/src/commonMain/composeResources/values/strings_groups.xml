@@ -14,7 +14,6 @@
     <string name="groups_delete_title">Delete group?</string>
     <string name="groups_delete_body">Delete \"%1$s\"? Its channels stay subscribed.</string>
     <string name="groups_delete_confirm">Delete</string>
-    <string name="groups_cancel">Cancel</string>
     <string name="groups_back">Back</string>
     <string name="groups_save">Save</string>
     <string name="groups_name">Name</string>

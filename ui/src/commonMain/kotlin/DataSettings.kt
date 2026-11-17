@@ -114,17 +114,12 @@ fun DataSettings(library: Library) {
     }
 
     pendingRestore?.let { file ->
-        AlertDialog(
-            onDismissRequest = { pendingRestore = null },
-            title = { Text(stringResource(Res.string.data_restore_title)) },
-            text = { Text(stringResource(Res.string.data_restore_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingRestore = null
-                   launchOp { library.restoreBackup(file.readBytes()); getString(Res.string.data_restored) }
-                }) { Text(stringResource(Res.string.data_restore_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text(stringResource(Res.string.data_cancel)) } },
+        ConfirmDialog(
+            title = stringResource(Res.string.data_restore_title),
+            text = stringResource(Res.string.data_restore_body),
+            confirmLabel = stringResource(Res.string.data_restore_confirm),
+            onConfirm = { launchOp { library.restoreBackup(file.readBytes()); getString(Res.string.data_restored) } },
+            onDismiss = { pendingRestore = null },
         )
     }
 

@@ -32,6 +32,6 @@ fun main() {
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
-        Window(onCloseRequest = { platform.engine.release(); exitApplication() }, state = state, title = "Tyba", icon = icon) { App(library, player) }
+        Window(onCloseRequest = { platform.engine.release(); exitApplication() }, state = state, title = "Tyba", icon = icon) { App(library, player, desktop = true) }
     }
 }

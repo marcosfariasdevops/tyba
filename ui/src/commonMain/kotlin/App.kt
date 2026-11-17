@@ -7,16 +7,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Modifier
@@ -36,7 +43,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 private enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
-    Feed("feed", Icons.Default.NewReleases, Res.string.nav_feed),
+    Feed("feed", Icons.Default.Home, Res.string.nav_feed),
     Library("library", Icons.Default.VideoLibrary, Res.string.nav_library),
     History("history", Icons.Default.History, Res.string.nav_history),
     Browse("browse", Icons.Default.Explore, Res.string.nav_browse),
@@ -55,9 +62,12 @@ internal object Routes {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
     TybaTheme {
         val nav = rememberNavController()
+        val scope = rememberCoroutineScope()
+        val notices = remember { Notices(SnackbarHostState(), scope) }
+        val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.inPictureInPicture.collectAsState()
         if (pip) {
             player.platform.VideoSurface(Modifier.fillMaxSize())
@@ -66,41 +76,45 @@ fun App(library: Library, player: PlayerUi) {
         val nowPlaying by player.controller.nowPlaying.collectAsState()
         AutoBackupEffect(library)
         val current = nav.currentBackStackEntryAsState().value?.destination?.route
-        CompositionLocalProvider(LocalPlayerUi provides player) {
+        fun open(d: Destination) = nav.navigate(d.route) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+        CompositionLocalProvider(LocalPlayerUi provides player, LocalNotices provides notices, LocalDesktop provides desktop) {
             Box(Modifier.fillMaxSize()) {
                 NavigationSuiteScaffold(
                     navigationSuiteItems = {
                         for (d in Destination.entries) item(
                             selected = current == d.route || current?.startsWith(d.route + "/") == true,
-                            onClick = {
-                                nav.navigate(d.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { open(d) },
                             icon = { Icon(d.icon, contentDescription = null) },
                             label = { Text(stringResource(d.label)) },
                         )
                     },
+                    navigationSuiteColors = NavigationSuiteDefaults.colors(navigationBarContainerColor = chrome, navigationRailContainerColor = chrome),
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        Surface(Modifier.weight(1f)) {
-                            NavHost(nav, startDestination = Destination.Feed.route) {
-                                val back: () -> Unit = { nav.popBackStack() }
-                                composable(Destination.Feed.route) { FeedScreen(library) }
-                                composable(Destination.Library.route) { LibraryScreen(library) }
-                                composable(Destination.History.route) { HistoryScreen(library, onPlay = player::open) }
-                                composable(Destination.Browse.route) { BrowseScreen(library) }
-                                composable(Destination.More.route) { MoreScreen(library, onOpen = { nav.navigate(it) }) }
-                                composable(Routes.DOWNLOADS) { DownloadsScreen(library, onPlay = player::open, onBack = back) }
-                                composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
-                                composable(Routes.DATA) { DataScreen(library, onBack = back) }
-                                composable(Routes.SETTINGS) { SettingsScreen(onOpen = { nav.navigate(it) }, onBack = back) }
-                                composable(Routes.SETTINGS_PLAYBACK) { PlaybackScreen(library, onBack = back) }
-                                composable(Routes.SETTINGS_DOWNLOADS) { DownloadSettingsScreen(library, onBack = back) }
-                                composable(Routes.SETTINGS_EXTENSIONS) { ExtensionReposScreen(library, onBack = back) }
+                        Box(Modifier.weight(1f)) {
+                            Surface(Modifier.fillMaxSize()) {
+                                NavHost(nav, startDestination = Destination.Feed.route) {
+                                    val back: () -> Unit = { nav.popBackStack() }
+                                    composable(Destination.Feed.route) { FeedScreen(library, onOpenLibrary = { open(Destination.Library) }) }
+                                    composable(Destination.Library.route) { LibraryScreen(library) }
+                                    composable(Destination.History.route) { HistoryScreen(library, onPlay = player::open) }
+                                    composable(Destination.Browse.route) { BrowseScreen(library) }
+                                    composable(Destination.More.route) { MoreScreen(library, onOpen = { nav.navigate(it) }) }
+                                    composable(Routes.DOWNLOADS) { DownloadsScreen(library, onPlay = player::open, onBack = back) }
+                                    composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
+                                    composable(Routes.DATA) { DataScreen(library, onBack = back) }
+                                    composable(Routes.SETTINGS) { SettingsScreen(onOpen = { nav.navigate(it) }, onBack = back) }
+                                    composable(Routes.SETTINGS_PLAYBACK) { PlaybackScreen(library, onBack = back) }
+                                    composable(Routes.SETTINGS_DOWNLOADS) { DownloadSettingsScreen(library, onBack = back) }
+                                    composable(Routes.SETTINGS_EXTENSIONS) { ExtensionReposScreen(library, onBack = back) }
+                                }
                             }
+                            // the app's one snackbar, above the mini-player and the bottom bar
+                            SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
                         }
                         if (nowPlaying != null && !player.expanded) MiniPlayer(player)
                     }

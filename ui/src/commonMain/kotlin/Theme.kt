@@ -1,10 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
+// why: content sits on `surface`; the chrome (app bar, rail, bottom bar) is `surfaceContainer`, and `background` is the darker well behind both
 private val TybaDark = darkColorScheme(
     primary = Color(0xFFB9ADFF),
     onPrimary = Color(0xFF26186E),
@@ -12,27 +19,80 @@ private val TybaDark = darkColorScheme(
     onPrimaryContainer = Color(0xFFE5DFFF),
     secondary = Color(0xFFC9C3DC),
     onSecondary = Color(0xFF312D42),
-    secondaryContainer = Color(0xFF353048),
+    secondaryContainer = Color(0xFF3A3552),
     onSecondaryContainer = Color(0xFFE5DFF9),
     tertiary = Color(0xFFFFB1C8),
     onTertiary = Color(0xFF5E1133),
-    background = Color(0xFF0E0D13),
+    tertiaryContainer = Color(0xFF6E2748),
+    onTertiaryContainer = Color(0xFFFFD9E3),
+    error = Color(0xFFFFB3B9),
+    onError = Color(0xFF5C1322),
+    errorContainer = Color(0xFF7A2A39),
+    onErrorContainer = Color(0xFFFFDADD),
+    background = Color(0xFF0B0A10),
     onBackground = Color(0xFFE6E1EC),
-    surface = Color(0xFF0E0D13),
+    surface = Color(0xFF121118),
     onSurface = Color(0xFFE6E1EC),
     surfaceVariant = Color(0xFF2A2734),
     onSurfaceVariant = Color(0xFFC9C4D6),
     surfaceTint = Color(0xFFB9ADFF),
     surfaceContainerLowest = Color(0xFF09080D),
-    surfaceContainerLow = Color(0xFF15141B),
-    surfaceContainer = Color(0xFF1A1820),
-    surfaceContainerHigh = Color(0xFF24222B),
-    surfaceContainerHighest = Color(0xFF2F2C37),
-    surfaceBright = Color(0xFF34313C),
-    surfaceDim = Color(0xFF0E0D13),
+    surfaceContainerLow = Color(0xFF17161E),
+    surfaceContainer = Color(0xFF1C1A24),
+    surfaceContainerHigh = Color(0xFF26242F),
+    surfaceContainerHighest = Color(0xFF312E3B),
+    surfaceBright = Color(0xFF383541),
+    surfaceDim = Color(0xFF0B0A10),
     outline = Color(0xFF938EA0),
     outlineVariant = Color(0xFF47444F),
+    scrim = Color.Black,
 )
 
+private val TybaTypography = Typography().run {
+    copy(
+        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        titleSmall = titleSmall.copy(lineHeight = 20.sp, letterSpacing = 0.sp),
+        labelSmall = labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
+    )
+}
+
+private val TybaShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
+/** The one spacing scale; [gutter] is the distance from a screen edge to its content. */
+internal object Spacing {
+    val xs = 4.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 16.dp
+    val xl = 24.dp
+    val xxl = 32.dp
+    val gutter = lg
+}
+
+internal object Sizes {
+    val rowThumbnail = 128.dp // width; height follows 16:9
+    val avatar = 40.dp
+    val emptyIcon = 56.dp
+    val progressBar = 3.dp
+    val compactCard = 170.dp // below this a card drops its meta extras
+    val largeCard = 600.dp // from this width a single-column card uses the larger type
+    val singleCardMax = 960.dp
+    val bannerMax = 720.dp
+    val textMax = 420.dp
+}
+
+/** Behind text and badges drawn over artwork. */
+internal val Scrim = Color(0xC7000000)
+internal val OnScrim = Color.White
+internal val LiveRed = Color(0xFFD7334A)
+
 @Composable
-fun TybaTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = TybaDark, content = content)
+fun TybaTheme(content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = TybaDark, typography = TybaTypography, shapes = TybaShapes, content = content)
