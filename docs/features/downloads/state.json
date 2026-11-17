@@ -1,0 +1,47 @@
+{
+  "features": {
+    "001.1": {
+      "status": "planned"
+    },
+    "002.1": {
+      "status": "planned"
+    },
+    "002.2": {
+      "status": "planned"
+    },
+    "002.3": {
+      "status": "planned"
+    },
+    "002.4": {
+      "status": "planned"
+    },
+    "002.5": {
+      "status": "planned"
+    },
+    "002.6": {
+      "status": "planned"
+    },
+    "003.1": {
+      "status": "planned"
+    },
+    "004.1": {
+      "status": "planned"
+    },
+    "004.2": {
+      "status": "planned"
+    },
+    "004.3": {
+      "status": "planned"
+    },
+    "004.4": {
+      "status": "planned"
+    },
+    "004.5": {
+      "status": "planned"
+    },
+    "004.6": {
+      "status": "planned"
+    }
+  },
+  "waves": {}
+}
