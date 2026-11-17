@@ -98,6 +98,10 @@ internal object Sizes {
     val railWindow = 600.dp // from this window width the bottom bar becomes a rail
     val wideWindow = 840.dp // from this window width Settings is two-pane
     val textMax = 420.dp
+    val topNavWindow = 1100.dp // why: below this the header's wordmark, four destinations and search no longer fit one row; the desktop build falls back to the rail
+    val header = 64.dp
+    val headerSearch = 360.dp
+    val floatingPlayer = 360.dp
 }
 
 /** Behind text and badges drawn over artwork. */

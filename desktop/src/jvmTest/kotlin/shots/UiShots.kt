@@ -10,6 +10,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
@@ -226,20 +228,25 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("group-editor-new") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("New group") }
         shot("group-editor-discard") {
             click("Subscriptions"); clickDesc("Manage groups"); click("Retro")
-            onAllNodes(hasSetTextAction()).onFirst().performTextInput("New "); settle()
+            onAllNodes(hasSetTextAction()).onLast().performTextInput("New "); settle()
             clickDesc("Back")
         }
         shot("library-queue") { library("Queue") }
         shot("library-queue-playing") { e -> library("Queue"); e.ui.controller.open(item("rss", "p1")) }
         shot("library-history") { library("History") }
         shot("library-history-list") { e -> density(FeedDensity.LIST, LayoutScreen.HISTORY)(this, e); library("History") }
-        shot("library-history-search") { library("History"); clickDesc("Search history"); onAllNodes(hasSetTextAction()).onFirst().performTextInput("build"); settle() }
+        shot("library-history-search") { library("History"); clickDesc("Search history"); onAllNodes(hasSetTextAction()).onLast().performTextInput("build"); settle() }
         shot("library-history-item-menu") { library("History"); clickDesc("More") }
         shot("library-downloads") { library("Downloads") }
         shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
         shot("browse") { click("Browse") }
-        shot("browse-query") { click("Browse"); onAllNodes(hasSetTextAction()).onFirst().performTextInput("rust compiler internals"); settle() }
+        // why: on desktop the header's search field comes first in the tree; it submits into Browse
+        if (sizeName == "desktop") shot("browse-header-search") {
+            onAllNodes(hasSetTextAction()).onFirst().apply { performTextInput("rust compiler internals"); performImeAction() }
+            settle()
+        }
+        shot("browse-query") { click("Browse"); onAllNodes(hasSetTextAction()).onLast().performTextInput("rust compiler internals"); settle() }
         shot("settings") { settings() }
         shot("settings-playback") { settings("Playback") }
         shot("settings-playback-choice") { settings("Playback"); click("Default quality") }

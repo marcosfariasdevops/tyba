@@ -1,0 +1,202 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.player.SeekBar
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+internal class NavEntry(val label: String, val icon: @Composable () -> Unit, val selected: Boolean, val onClick: () -> Unit)
+
+@Composable
+internal fun TopNavShell(
+    entries: List<NavEntry>,
+    settings: NavEntry,
+    onSearch: (String) -> Unit,
+    player: PlayerUi,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val search = remember { FocusRequester() }
+    val ctrlKFocusesSearch = Modifier.onPreviewKeyEvent {
+        val shortcut = it.type == KeyEventType.KeyDown && it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed)
+        if (shortcut) search.requestFocus()
+        shortcut
+    }
+    Box(Modifier.fillMaxSize().then(ctrlKFocusesSearch)) {
+        Column(Modifier.fillMaxSize()) {
+            Header(entries, settings, onSearch, search)
+            content(Modifier.weight(1f))
+        }
+        FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
+    }
+}
+
+@Composable
+private fun Header(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, search: FocusRequester) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(Res.string.shell_wordmark), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = c.primary)
+        Spacer(Modifier.width(Spacing.xxl))
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            entries.forEachIndexed { i, e ->
+                ToggleButton(
+                    e.selected, { e.onClick() }, Modifier.semantics { role = Role.Tab },
+                    shapes = when (i) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                ) {
+                    e.icon()
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text(e.label, maxLines = 1)
+                }
+            }
+        }
+        Box(Modifier.weight(1f).padding(start = Spacing.xl), Alignment.CenterEnd) {
+            SearchField(onSearch, search, Modifier.widthIn(max = Sizes.headerSearch).fillMaxWidth())
+        }
+        Spacer(Modifier.width(Spacing.sm))
+        IconAction(Icons.Default.Settings, settings.label, settings.onClick, tint = if (settings.selected) c.primary else c.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SearchField(onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    var query by rememberSaveable { mutableStateOf("") }
+    fun submit() {
+        if (query.isBlank()) return
+        onSearch(query.trim())
+        query = ""
+    }
+    BasicTextField(
+        query, { query = it },
+        modifier.height(48.dp).focusRequester(focus),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
+        cursorBrush = SolidColor(c.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { submit() }),
+        decorationBox = { field ->
+            Row(
+                Modifier.fillMaxSize().background(c.surfaceContainerHigh, CircleShape).padding(horizontal = Spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Search, null, tint = c.onSurfaceVariant)
+                Spacer(Modifier.width(Spacing.md))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text(stringResource(Res.string.shell_search_hint), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    field()
+                }
+                Text(
+                    stringResource(Res.string.shell_search_shortcut),
+                    Modifier.border(1.dp, c.outlineVariant, MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
+    if (player.expanded) return
+    val np = player.controller.nowPlaying.collectAsState().value ?: return
+    val st by player.platform.engine.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val shape = MaterialTheme.shapes.extraLarge
+    Surface(modifier.width(Sizes.floatingPlayer).shadow(12.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Column {
+            val open = stringResource(Res.string.shell_open_player)
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).clickable(onClickLabel = open) { player.expanded = true }) {
+                // why: the desktop renderer needs a composed surface to keep drawing video
+                if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
+                else AsyncImage(np.item.thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                IconAction(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd), tint = OnScrim)
+            }
+            if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
+            Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(np.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
+                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp))
+                    else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+                    else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                }
+                IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { scope.launch { player.controller.next() } })
+            }
+        }
+    }
+}

@@ -73,7 +73,7 @@ internal object Routes {
     const val SETTINGS = "settings"
 }
 
-private enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
+internal enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
     Feed(Routes.FEED, Icons.Default.Home, Res.string.nav_feed),
     Subscriptions(Routes.SUBSCRIPTIONS, Icons.Default.Subscriptions, Res.string.nav_subscriptions),
     Library(Routes.LIBRARY, Icons.Default.VideoLibrary, Res.string.nav_library),
@@ -123,10 +123,11 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
         }
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            val topNav = desktop && maxWidth >= Sizes.topNavWindow
             val rail = maxWidth >= Sizes.railWindow
-            val shell = remember(rail, maxWidth >= Sizes.wideWindow) {
+            val shell = remember(rail, maxWidth >= Sizes.wideWindow, topNav) {
                 Shell(
-                    rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected,
+                    rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, topNav = topNav,
                     openSettings = { category ->
                         settingsCategory = category
                         if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
@@ -155,11 +156,17 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
                         SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
                     }
-                    if (nowPlaying != null && !player.expanded) MiniPlayer(player)
+                    if (!topNav && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
             CompositionLocalProvider(LocalPlayerUi provides player, LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell) {
-                if (rail) Row(Modifier.fillMaxSize()) {
+                if (topNav) TopNavShell(
+                    Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
+                    NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsCategory) },
+                    onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
+                    player = player,
+                    content = content,
+                ) else if (rail) Row(Modifier.fillMaxSize()) {
                     WideNavigationRail(
                         Modifier.width(Sizes.rail).fillMaxHeight(),
                         colors = WideNavigationRailDefaults.colors(containerColor = chrome),

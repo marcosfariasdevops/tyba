@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +47,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +83,10 @@ internal class Shell(
     val wide: Boolean,
     val openSettings: (SettingsCategory?) -> Unit,
     val reselectedRoutes: SharedFlow<String>,
-)
+    val topNav: Boolean = false,
+) {
+    var pendingSearch by mutableStateOf<String?>(null)
+}
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
@@ -92,10 +99,11 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    val chrome = MaterialTheme.colorScheme.surfaceContainer
     val shell = LocalShell.current
+    // why: under the desktop header the screen title sits on the content surface, or two chrome bands stack
+    val chrome = if (shell.topNav) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     TopAppBar(
-        title = { Text(title) },
+        title = { Text(title, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current) },
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
         actions = {
             actions()
