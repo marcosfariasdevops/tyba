@@ -17,6 +17,7 @@ fun SettingsScreen(library: Library) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        PlaybackSettings(library)
         DataSettings(library)
         ExtensionSettings(library)
     }
