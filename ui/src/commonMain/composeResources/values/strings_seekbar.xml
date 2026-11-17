@@ -1,0 +1,10 @@
+<resources>
+    <string name="seekbar_description">Seek bar</string>
+    <string name="seekbar_segment_sponsor">Sponsor</string>
+    <string name="seekbar_segment_intro">Intro</string>
+    <string name="seekbar_segment_outro">Outro</string>
+    <string name="seekbar_segment_selfpromo">Self-promotion</string>
+    <string name="seekbar_segment_interaction">Interaction reminder</string>
+    <string name="seekbar_segment_preview">Preview</string>
+    <string name="seekbar_segment_filler">Filler</string>
+</resources>
