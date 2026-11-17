@@ -4,7 +4,8 @@
       "status": "in progress"
     },
     "001.2": {
-      "status": "in progress"
+      "reason": "existing extensionItemSegments breaks: fetchSegments 10s timeout fires on virtual time once play runs on test scope",
+      "status": "blocked"
     },
     "001.3": {
       "status": "in progress"
