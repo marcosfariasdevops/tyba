@@ -26,4 +26,5 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 ## Bundle contract (v1.0.0, implemented in `:core` `ExtensionRuntime`)
 - The bundle is a script, not a module. It sets `globalThis.extension` to an object with any of `search(query, cursor)`, `feed(cursor)`, `creator(id)`, `uploads(creatorId, cursor)`, `detail(id)`, `streams(id)`. Each may be async and returns plain JSON matching the `:extension-api` models.
 - Globals: `http.fetch(url, {method, headers, body})` and `http.get(url, {headers})` resolve to `{url, status, headers, body}`. Redirects are followed by the host, and each hop is checked against `domains`. `html.select(source, css)` returns `[{text, html, attrs}]`. `store.get(key)` and `store.set(key, value)` take strings. JSON is the JS built-in.
+- `grants.domains` lists the hosts the user granted ([ADR 0005](0005-user-granted-domains.md)).
 - Limits: 64 MB of memory. Response bodies are text.

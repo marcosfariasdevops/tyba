@@ -1,0 +1,67 @@
+package io.gitlab.marcosfariasdev.tyba.harness
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.core.extension.VerifiedExtension
+import io.gitlab.marcosfariasdev.tyba.core.extension.decodeKey
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseIndex
+import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+private val MANIFEST = Manifest("test.ext", "Test", "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.SEARCH))
+
+private val BUNDLE = """
+globalThis.extension = {
+  async search(q) {
+    const r = await http.get("https://example.org/s?q=" + q);
+    return { items: [{ id: r.body, type: "video", title: q, url: "https://example.org/v/" + r.body }] };
+  },
+};
+"""
+
+class HarnessTest {
+    private val ext = VerifiedExtension(MANIFEST, BUNDLE)
+    private val live = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "v1") }
+
+    @Test fun recordThenReplayPasses() = runTest {
+        val rec = record(ext, "search", listOf("cats"), live)
+        assertEquals(1, rec.exchanges.size)
+        replay(ext, json.decodeFromString(json.encodeToString(rec)))
+    }
+
+    @Test fun replayFailsOnUnrecordedRequestOrChangedOutput() = runTest {
+        val rec = record(ext, "search", listOf("cats"), live)
+        val e = assertFailsWith<ReplayFailure> { replay(ext, rec.copy(args = listOf("dogs"))) }
+        assertTrue("unrecorded request" in e.message.orEmpty())
+        val changed = VerifiedExtension(MANIFEST, BUNDLE.replace("title: q", "title: q + '!'"))
+        assertFailsWith<ReplayFailure> { replay(changed, rec) }
+    }
+
+    @Test fun indexIsSignedAndVerifiable() {
+        val root = createTempDirectory().toFile()
+        val dir = File(root, "ext").apply { File(this, "dist").mkdirs() }
+        File(dir, "manifest.json").writeText(json.encodeToString(MANIFEST))
+        File(dir, "dist/index.js").writeText(BUNDLE)
+        val out = File(root, "public")
+        buildIndex(out, keygen().first, listOf(ExtensionDir(dir)))
+
+        val index = parseIndex(File(out, "index.json").readText())
+        val entry = index.extensions.single()
+        val verified = verifyExtension(
+            decodeKey(index.publicKey),
+            File(out, entry.manifest).readBytes(),
+            File(out, entry.bundle).readBytes(),
+            entry.signature,
+        )
+        assertEquals("test.ext", verified.manifest.id)
+        root.deleteRecursively()
+    }
+}

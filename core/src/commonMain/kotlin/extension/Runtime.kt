@@ -56,7 +56,8 @@ private val PRELUDE = """
     get: (k) => h.storeGet(String(k)) ?? null,
     set: (k, v) => { h.storeSet(String(k), v == null ? null : String(v)); },
   });
-  Object.defineProperties(globalThis, { http: { value: http }, html: { value: html }, store: { value: store } });
+  const grants = Object.freeze({ domains: Object.freeze(JSON.parse(h.grants())) });
+  Object.defineProperties(globalThis, { http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants } });
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
     if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
@@ -92,9 +93,11 @@ public class ExtensionRuntime private constructor(public val manifest: Manifest,
             ext: VerifiedExtension,
             http: HttpFetcher,
             store: ExtensionStore,
+            grantedDomains: List<String> = emptyList(),
             dispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): ExtensionRuntime {
-            val guarded = AllowlistedHttp(ext.manifest.domains, http)
+            grantedDomains.forEach { requireGrantable(ext.manifest, it) }
+            val guarded = AllowlistedHttp(ext.manifest.domains + grantedDomains, http)
             val js = QuickJs.create(dispatcher)
             try {
                 js.memoryLimit = MEMORY_LIMIT
@@ -103,6 +106,7 @@ public class ExtensionRuntime private constructor(public val manifest: Manifest,
                         lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String)))
                     }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
+                    function("grants") { lenientJson.encodeToString(grantedDomains) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
                 }

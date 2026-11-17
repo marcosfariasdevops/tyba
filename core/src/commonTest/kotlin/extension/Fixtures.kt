@@ -9,7 +9,8 @@ import kotlin.io.encoding.Base64
 internal fun manifest(
     domains: List<String> = listOf("example.org"),
     minApi: String = "1.0.0",
-) = Manifest("test.ext", "Test", "1.0.0", minApi, domains, setOf(Capability.SEARCH))
+    userDomains: Boolean = false,
+) = Manifest("test.ext", "Test", "1.0.0", minApi, domains, setOf(Capability.SEARCH), userDomains)
 
 internal class Keys {
     val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }

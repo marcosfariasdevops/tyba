@@ -24,8 +24,17 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     val have = semver(api)
     if (need.first != have.first) throw ExtensionRejected("${m.id} targets API ${m.minApi}; this app speaks $api")
     if (need > have) throw ExtensionRejected("${m.id} needs API ${m.minApi}; update the app (have $api)")
-    if (m.domains.isEmpty()) throw ExtensionRejected("${m.id} lists no domains")
-    m.domains.forEach { if (!DOMAIN.matches(it)) throw ExtensionRejected("bad domain: $it") }
+    if (m.domains.isEmpty() && !m.userDomains) throw ExtensionRejected("${m.id} lists no domains")
+    m.domains.forEach(::requireDomain)
+}
+
+public fun requireDomain(domain: String) {
+    if (!DOMAIN.matches(domain)) throw ExtensionRejected("bad domain: $domain")
+}
+
+public fun requireGrantable(m: Manifest, domain: String) {
+    if (!m.userDomains) throw ExtensionRejected("${m.id} does not take user-added domains")
+    requireDomain(domain)
 }
 
 public fun domainsNeedingApproval(installed: Manifest?, update: Manifest): Set<String> =
