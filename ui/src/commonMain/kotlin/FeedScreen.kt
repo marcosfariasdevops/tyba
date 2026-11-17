@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -45,6 +47,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
+import io.gitlab.marcosfariasdev.tyba.core.download.key
+import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
+import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -98,6 +105,11 @@ fun FeedScreen(library: Library) {
     val uriHandler = LocalUriHandler.current
     val player = LocalPlayerUi.current
     val watched by remember { library.watched() }.collectAsState(emptyMap())
+    val downloads = player.downloads
+    val doneKeys by remember { downloads.downloads() }.collectAsState(emptyList())
+    val doneSet = doneKeys.filter { it.status == DownloadStatus.DONE }.map { it.key }.toSet()
+    val cardDone by library.archiveCardDone().collectAsState(true)
+    val addedToDownloads = stringResource(Res.string.dlmenu_added)
 
     if (filter.groupId != null && groups.none { it.id == filter.groupId }) filter = filter.copy(groupId = null)
 
@@ -148,6 +160,16 @@ fun FeedScreen(library: Library) {
                     FilterChip(s in filter.sources, { filter = filter.copy(sources = filter.sources.toggle(s)) }, { Text(label) })
                 }
             }
+            if (!cardDone) ElevatedCard(Modifier.fillMaxWidth().padding(8.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(Res.string.dlmenu_card_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.dlmenu_card_body), style = MaterialTheme.typography.bodyMedium)
+                    Row {
+                        TextButton({ scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } }) { Text(stringResource(Res.string.dlmenu_card_on)) }
+                        TextButton({ scope.launch { library.setArchiveCardDone() } }) { Text(stringResource(Res.string.dlmenu_card_later)) }
+                    }
+                }
+            }
             PullToRefreshBox(refreshing, ::refresh, Modifier.fillMaxSize()) {
                 if (items.isEmpty()) {
                     Box(Modifier.fillMaxSize().padding(16.dp), Alignment.Center) {
@@ -170,6 +192,7 @@ fun FeedScreen(library: Library) {
                                 typeText,
                                 item.publishedAtMillis?.let { dateFmt.format(Instant.ofEpochMilli(it).atZone(zone)) },
                                 item.durationSeconds?.let(::duration),
+                                if ("${item.source}/${item.itemId}" in doneSet) stringResource(Res.string.dlmenu_badge) else null,
                                 if (finished) stringResource(Res.string.feed_watched) else null,
                             ).joinToString(" \u00b7 ")
                             var menu by remember { mutableStateOf(false) }
@@ -199,6 +222,16 @@ fun FeedScreen(library: Library) {
                                                 menu = false
                                                 scope.launch { library.enqueue(item.toPlayItem()); snackbar.showSnackbar(queued) }
                                             })
+                                            if (item.type != ContentType.LIVE) {
+                                                DropdownMenuItem({ Text(stringResource(Res.string.dlmenu_download)) }, {
+                                                    menu = false
+                                                    scope.launch { downloads.download(item.toPlayItem(), audioOnly = false); snackbar.showSnackbar(addedToDownloads) }
+                                                })
+                                                DropdownMenuItem({ Text(stringResource(Res.string.dlmenu_download_audio)) }, {
+                                                    menu = false
+                                                    scope.launch { downloads.download(item.toPlayItem(), audioOnly = true); snackbar.showSnackbar(addedToDownloads) }
+                                                })
+                                            }
                                             DropdownMenuItem({ Text(stringResource(Res.string.feed_open_in_browser)) }, {
                                                 menu = false
                                                 runCatching { uriHandler.openUri(item.url) }
