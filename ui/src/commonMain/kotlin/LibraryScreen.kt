@@ -25,12 +25,14 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit = {}) {
             Tab(selected == 0, { selected = 0 }, text = { Text(stringResource(Res.string.library_tab_subscriptions)) })
             Tab(selected == 1, { selected = 1 }, text = { Text(stringResource(Res.string.library_tab_groups)) })
             Tab(selected == 2, { selected = 2 }, text = { Text(stringResource(Res.string.library_tab_history)) })
+            Tab(selected == 3, { selected = 3 }, text = { Text(stringResource(Res.string.library_tab_downloads)) })
         }
         Box(Modifier.weight(1f)) {
             when (selected) {
                 0 -> SubscriptionsPane(library)
                 1 -> GroupsPane(library)
-                else -> HistoryPane(library, onPlay)
+                2 -> HistoryPane(library, onPlay)
+                else -> DownloadsPane(library, onPlay)
             }
         }
     }
