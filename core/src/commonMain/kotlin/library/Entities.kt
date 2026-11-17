@@ -22,6 +22,8 @@ public data class Subscription(
     val addedAtMillis: Long = 0,
     val lastRefreshMillis: Long? = null,
     val lastError: String? = null,
+    /** When "always archive" was set (grill §5); null = off. */
+    val alwaysArchiveSinceMillis: Long? = null,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)
@@ -128,6 +130,45 @@ public data class QueueEntry(
     val creatorName: String? = null,
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
+)
+
+public enum class DownloadKind { MANUAL, ARCHIVE }
+
+/** QUEUED -> RUNNING -> DONE; PAUSED and FAILED wait for the user; MISSING = the row survived (backup restore) but the file did not. */
+public enum class DownloadStatus { QUEUED, RUNNING, PAUSED, DONE, FAILED, MISSING }
+
+@Entity(tableName = "downloads", primaryKeys = ["source", "itemId"])
+public data class DownloadEntry(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val kind: DownloadKind,
+    val status: DownloadStatus = DownloadStatus.QUEUED,
+    val audioOnly: Boolean = false,
+    /** Video height cap to fetch; null = best available. */
+    val height: Int? = null,
+    val pinned: Boolean = false,
+    /** Absolute path of the finished file; null until DONE. */
+    val path: String? = null,
+    val sizeBytes: Long = 0,
+    val downloadedBytes: Long = 0,
+    val totalBytes: Long? = null,
+    /** Failed attempts so far (retries use backoff). */
+    val attempts: Int = 0,
+    val retryAtMillis: Long = 0,
+    val error: String? = null,
+    /** extensionapi.Detail as JSON (title, description, chapters); see download/Metadata.kt. */
+    val detailJson: String? = null,
+    /** Sidecar subtitles as JSON List<extensionapi.Subtitle> whose url is a local path. */
+    val subtitlesJson: String? = null,
+    val createdAtMillis: Long,
+    val completedAtMillis: Long? = null,
 )
 
 public class Converters {

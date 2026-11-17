@@ -13,10 +13,10 @@ import kotlinx.coroutines.Dispatchers
     entities = [
         Subscription::class, Group::class, GroupMember::class, FeedItem::class,
         Repo::class, InstalledExtension::class, Grant::class, StoredValue::class, Setting::class,
-        HistoryEntry::class, QueueEntry::class,
+        HistoryEntry::class, QueueEntry::class, DownloadEntry::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -28,6 +28,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun settings(): SettingsDao
     public abstract fun history(): HistoryDao
     public abstract fun queue(): QueueDao
+    public abstract fun downloads(): DownloadDao
 }
 
 // why: Room's KSP processor generates the actual for each target
