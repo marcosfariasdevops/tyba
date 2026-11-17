@@ -53,6 +53,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -140,6 +142,7 @@ fun HistoryPane(library: Library, onPlay: (PlayItem) -> Unit) {
 @Composable
 private fun HistoryRow(library: Library, e: HistoryEntry, onPlay: (PlayItem) -> Unit) {
     val scope = rememberCoroutineScope()
+    val downloads = LocalPlayerUi.current.downloads
     var menu by remember { mutableStateOf(false) }
     val duration = e.durationMillis
     val progress = when {
@@ -169,6 +172,10 @@ private fun HistoryRow(library: Library, e: HistoryEntry, onPlay: (PlayItem) -> 
                     DropdownMenuItem({ Text(stringResource(Res.string.history_remove)) }, { menu = false; scope.launch { library.removeFromHistory(e.source, e.itemId) } })
                     DropdownMenuItem({ Text(stringResource(Res.string.history_add_to_queue)) }, { menu = false; scope.launch { library.enqueue(e.toPlayItem()) } })
                     DropdownMenuItem({ Text(stringResource(Res.string.history_play_next)) }, { menu = false; scope.launch { library.playNext(e.toPlayItem()) } })
+                    if (e.type != ContentType.LIVE) {
+                        DropdownMenuItem({ Text(stringResource(Res.string.dlmenu_download)) }, { menu = false; scope.launch { downloads.download(e.toPlayItem(), audioOnly = false) } })
+                        DropdownMenuItem({ Text(stringResource(Res.string.dlmenu_download_audio)) }, { menu = false; scope.launch { downloads.download(e.toPlayItem(), audioOnly = true) } })
+                    }
                 }
             }
         },
