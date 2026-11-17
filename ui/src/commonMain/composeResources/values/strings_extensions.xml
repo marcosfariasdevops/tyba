@@ -12,9 +12,6 @@
     <string name="ext_remove">Remove</string>
     <string name="ext_remove_repo_title">Remove repo?</string>
     <string name="ext_remove_repo_warning">Its extensions will be uninstalled.</string>
-    <string name="ext_extensions">Extensions</string>
-    <string name="ext_extension_entry">%1$s %2$s</string>
-    <string name="ext_installed_version">Installed: %1$s</string>
     <string name="ext_install">Install</string>
     <string name="ext_update">Update</string>
     <string name="ext_approve_title">Approve domains</string>
@@ -22,11 +19,15 @@
     <string name="ext_approve">Approve</string>
     <string name="ext_error">Failed: %1$s</string>
     <string name="ext_installed_title">Installed extensions</string>
-    <string name="ext_installed_entry">%1$s %2$s (%3$s)</string>
     <string name="ext_uninstall">Uninstall</string>
     <string name="ext_uninstall_title">Uninstall extension?</string>
     <string name="ext_instances_title">Instances</string>
     <string name="ext_instance_label">Instance host</string>
     <string name="ext_add_instance">Add instance</string>
     <string name="ext_remove_instance">Remove instance</string>
+    <string name="ext_available_title">Available</string>
+    <string name="ext_meta">%1$s · %2$s</string>
+    <string name="ext_no_repos">No extension repos yet. Add one in More › Settings › Extension repos</string>
+    <string name="ext_none_offered">The trusted repos offer no extensions</string>
+    <string name="settings_ext_repos_hint">Sources, trust keys, instances</string>
 </resources>

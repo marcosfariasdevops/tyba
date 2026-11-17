@@ -129,7 +129,7 @@ fun DataSettings(library: Library) {
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Row { Text(stringResource(Res.string.data_title), style = MaterialTheme.typography.titleMedium); if (busy) CircularProgressIndicator() }
+        if (busy) CircularProgressIndicator()
         ListItem(
             headlineContent = { Text(stringResource(Res.string.data_import)) },
             supportingContent = { Text(stringResource(Res.string.data_import_hint)) },

@@ -84,7 +84,7 @@ class HistoryTest {
         val utc = ZoneId.of("UTC")
         val today = LocalDate.of(2026, 11, 17)
         fun at(d: LocalDate, id: String) = HistoryEntry("rss", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = d.atTime(12, 0).atZone(utc).toInstant().toEpochMilli())
-        val groups = groupByDay(listOf(at(today, "1"), at(today, "2"), at(today.minusDays(1), "3"), at(today.minusDays(3), "4")), today, utc)
+        val groups = groupByDay(listOf(at(today, "1"), at(today, "2"), at(today.minusDays(1), "3"), at(today.minusDays(3), "4")), today, utc) { it.lastWatchedAtMillis }
         assertEquals(listOf(HistoryDay.Today, HistoryDay.Yesterday, HistoryDay.On(today.minusDays(3))), groups.map { it.first })
         assertEquals(listOf("1", "2"), groups[0].second.map { it.itemId })
     }

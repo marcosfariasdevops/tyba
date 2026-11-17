@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
@@ -28,6 +29,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -66,6 +69,21 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun BrowseScreen(library: Library) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        AppBar(stringResource(Res.string.nav_browse))
+        PrimaryTabRow(selectedTabIndex = tab) {
+            Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(Res.string.browse_tab_sources)) })
+            Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(Res.string.browse_tab_extensions)) })
+        }
+        Box(Modifier.weight(1f)) {
+            if (tab == 0) SourcesPane(library) else ExtensionsPane(library)
+        }
+    }
+}
+
+@Composable
+private fun SourcesPane(library: Library) {
     val installed by library.db.extensions().observeInstalled().collectAsState(emptyList())
     val searchable = installed.filter { runCatching { Capability.SEARCH in it.parsedManifest().capabilities }.getOrDefault(false) }
     val subs by library.db.subscriptions().observe().collectAsState(emptyList())
@@ -104,7 +122,7 @@ fun BrowseScreen(library: Library) {
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (source == null) {
-                Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) { Text(stringResource(Res.string.browse_no_extensions)) }
+                EmptyScreen(Icons.Default.Explore, stringResource(Res.string.browse_no_extensions))
                 return@Column
             }
             if (searchable.size > 1) Row(

@@ -49,9 +49,9 @@ public sealed interface HistoryDay {
     public data class On(val date: LocalDate) : HistoryDay
 }
 
-public fun groupByDay(entries: List<HistoryEntry>, today: LocalDate, zone: ZoneId): List<Pair<HistoryDay, List<HistoryEntry>>> =
+public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: ZoneId, millis: (T) -> Long): List<Pair<HistoryDay, List<T>>> =
     entries.groupBy { e ->
-        val d = Instant.ofEpochMilli(e.lastWatchedAtMillis).atZone(zone).toLocalDate()
+        val d = Instant.ofEpochMilli(millis(e)).atZone(zone).toLocalDate()
         when (d) {
             today -> HistoryDay.Today
             today.minusDays(1) -> HistoryDay.Yesterday

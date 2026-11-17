@@ -66,7 +66,6 @@ fun DownloadSettings(library: Library) {
     fun label(q: Quality) = if (q is Quality.Max) "${q.height}p" else auto
 
     Column(Modifier.fillMaxWidth()) {
-        Text(stringResource(Res.string.dlset_title), style = MaterialTheme.typography.titleMedium)
         ListItem(
             headlineContent = { Text(stringResource(Res.string.dlset_archive)) },
             supportingContent = { Text(stringResource(Res.string.dlset_archive_hint)) },
