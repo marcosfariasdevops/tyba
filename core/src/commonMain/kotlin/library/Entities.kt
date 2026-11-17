@@ -1,0 +1,107 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.TypeConverter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+
+public const val RSS_SOURCE: String = "rss"
+public const val YOUTUBE_SOURCE: String = "youtube"
+
+public data class SubKey(val source: String, val creatorId: String)
+
+@Entity(tableName = "subscriptions", primaryKeys = ["source", "creatorId"])
+public data class Subscription(
+    val source: String,
+    val creatorId: String,
+    val name: String,
+    val url: String? = null,
+    val avatar: String? = null,
+    val addedAtMillis: Long = 0,
+    val lastRefreshMillis: Long? = null,
+    val lastError: String? = null,
+)
+
+public val Subscription.key: SubKey get() = SubKey(source, creatorId)
+
+@Entity(tableName = "user_groups")
+public data class Group(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val position: Int,
+    val types: Set<ContentType> = emptySet(),
+    val sources: Set<String> = emptySet(),
+    val allChannels: Boolean = false,
+)
+
+@Entity(
+    tableName = "group_members",
+    primaryKeys = ["groupId", "source", "creatorId"],
+    foreignKeys = [
+        ForeignKey(Group::class, ["id"], ["groupId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Subscription::class, ["source", "creatorId"], ["source", "creatorId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("source", "creatorId")],
+)
+public data class GroupMember(val groupId: Long, val source: String, val creatorId: String)
+
+@Entity(
+    tableName = "feed_items",
+    primaryKeys = ["source", "itemId"],
+    foreignKeys = [ForeignKey(Subscription::class, ["source", "creatorId"], ["source", "creatorId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("source", "creatorId"), Index("publishedAtMillis")],
+)
+public data class FeedItem(
+    val source: String,
+    val itemId: String,
+    val creatorId: String,
+    val creatorName: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val publishedAtMillis: Long? = null,
+    val fetchedAtMillis: Long = 0,
+)
+
+@Entity(tableName = "repos")
+public data class Repo(@PrimaryKey val url: String, val publicKey: String, val addedAtMillis: Long = 0)
+
+@Entity(
+    tableName = "extensions",
+    foreignKeys = [ForeignKey(Repo::class, ["url"], ["repoUrl"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("repoUrl")],
+)
+public data class InstalledExtension(
+    @PrimaryKey val id: String,
+    val repoUrl: String,
+    val name: String,
+    val version: String,
+    val manifest: String,
+    val code: String,
+    val signature: String,
+    val installedAtMillis: Long = 0,
+)
+
+@Entity(tableName = "grants", primaryKeys = ["extensionId", "domain"])
+public data class Grant(val extensionId: String, val domain: String)
+
+@Entity(
+    tableName = "extension_store",
+    primaryKeys = ["extensionId", "key"],
+    foreignKeys = [ForeignKey(InstalledExtension::class, ["id"], ["extensionId"], onDelete = ForeignKey.CASCADE)],
+)
+public data class StoredValue(val extensionId: String, val key: String, val value: String)
+
+@Entity(tableName = "settings")
+public data class Setting(@PrimaryKey val key: String, val value: String)
+
+public class Converters {
+    @TypeConverter public fun fromTypes(v: Set<ContentType>): String = v.joinToString(",") { it.name }
+    @TypeConverter public fun toTypes(v: String): Set<ContentType> = v.split(',').filter { it.isNotEmpty() }.map { ContentType.valueOf(it) }.toSet()
+    @TypeConverter public fun fromStrings(v: Set<String>): String = v.joinToString(",")
+    @TypeConverter public fun toStrings(v: String): Set<String> = v.split(',').filter { it.isNotEmpty() }.toSet()
+}
