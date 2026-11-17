@@ -1,0 +1,78 @@
+# tyba: product requirements
+
+Status: agreed 2026-11-17 (design interview). Decisions with trade-offs live in [adr/](adr/).
+
+## What it is
+
+A content aggregator for **video, live and podcasts**, with the data model open to more types later. Public release targets the **Android APK** and **Flatpak** on Linux desktop. The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+
+## Principles
+
+- **No built-in sources.** The app has no scraping code and no default repo. Users add extension repos. ([ADR 0002](adr/0002-extension-format.md), [0003](adr/0003-extension-trust.md))
+- **No server.** All data stays on the device: no accounts, no telemetry. Crashes are written to a local log the user can export.
+- **Own design.** FreeTube, Materialious, Grayjay and Mihon are studied for UX and architecture. Their code is never copied.
+- **License.** App GPL-3.0, extension API and SDK Apache-2.0.
+
+## v1 scope
+
+### Platforms
+- Android 8+ (API 26): bottom nav on phones, navigation rail on tablets.
+- Linux desktop: navigation rail plus a side panel, keyboard shortcuts.
+- Out of v1: Android TV, Windows, macOS, iOS.
+- UI language is English, with all strings in resources. Translations come later via Weblate.
+
+### Extensions
+- Capabilities: search, home feed, creator page (info + uploads), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
+- Later: comments, live chat, login.
+
+### Library
+- Podcasts via native RSS and OPML. RSS is an open standard, not a source.
+- One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. No recommendation algorithm.
+- One subscription per platform. Merging a creator across platforms comes later.
+- Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export.
+- Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks. Backups are the future sync path.
+
+### Player
+Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
+- quality and audio-track picker
+- chapters on the seek bar
+- skip segments (a "segment provider" extension hook)
+- speed, resume position, queue
+- background audio, PiP (Android)
+- keyboard shortcuts, screenshot, theater/fullscreen, stats overlay
+
+Casting comes later.
+
+### Downloads and archive-as-you-go
+[ADR 0004](adr/0004-downloads-archive.md).
+- A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, Media3 muxer on Android).
+- Optional: use the user's own yt-dlp on desktop.
+- Archive-as-you-go is off by default:
+  - It saves an item after 30 s of watching, or every item from creators marked "always archive".
+  - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.
+  - Pinned items and manual downloads are never evicted.
+
+### Updates
+- Desktop: Flathub, once public. Until then, a `.flatpak` bundle from releases.
+- Android: an in-app check of GitLab releases. F-Droid later.
+- Extensions: a daily index check.
+
+## Testing
+- Unit tests in `:core`: feed merge, archive eviction, imports, manifest and signature checks.
+- An extension harness runs an extension's JS against recorded HTTP responses, so CI never hits live sites.
+- The player is covered by a manual checklist: DASH with separate A/V, live HLS, podcast MP3.
+- No UI test suite in v1.
+
+## Infrastructure
+- Private GitLab repos `tyba` and `tyba-extensions` until the first public release. Rename or move `tyba-extensions` to a separate group before going public, so the app project is shielded from takedowns.
+- GitLab CI builds the APK and Flatpak on tags. The APK signing key lives in a CI secret, with an offline backup.
+- Extension repo CI builds, signs and publishes `index.json` to GitLab Pages, which stays private until release. Dev builds can load a repo from a local file or localhost.
+
+## Build order
+1. **Desktop player spike** in a Flatpak: DASH with separate A/V, live HLS, podcast MP3. libmpv first, then vlcj. If both fail, revisit the stack (Flutter fallback).
+2. Skeleton: the 5 modules, CI building APK and Flatpak, an empty adaptive shell.
+3. Extension host (quickjs-kt, manifest, signing, allowlisted HTTP), the test harness, and the **PeerTube** extension.
+4. Library: subscriptions, merged feed, RSS/OPML, imports, backup.
+5. Player features.
+6. Downloads and archive-as-you-go.
+7. **YouTube** extension as the stress test, then a private beta.
