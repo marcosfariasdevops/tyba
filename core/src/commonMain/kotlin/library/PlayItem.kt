@@ -26,3 +26,12 @@ public fun QueueEntry.toPlayItem(): PlayItem =
 
 public fun PlayItem.toQueueEntry(position: Int): QueueEntry =
     QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+
+public fun DownloadEntry.toPlayItem(): PlayItem =
+    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+
+public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry =
+    DownloadEntry(
+        source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds,
+        kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis,
+    )
