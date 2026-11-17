@@ -18,6 +18,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ### Platforms
 - Android 8+ (API 26): bottom nav on phones, navigation rail on tablets.
 - Linux desktop: navigation rail plus a side panel, keyboard shortcuts.
+- Four destinations on every size (Feed, Subscriptions, Library, Browse), with Settings on the rail or behind a gear on phones. ([navigation](features/ui/navigation.md))
 - Out of v1: Android TV, Windows, macOS, iOS.
 - UI language is English, with all strings in resources. Translations come later via Weblate.
 
