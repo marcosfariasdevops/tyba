@@ -19,13 +19,13 @@ variables:
     fallback_keys: [gradle-$CI_DEFAULT_BRANCH]
     paths: [.gradle-home/caches, .gradle-home/wrapper, .android-sdk]
   before_script:
-    # SDK is cached in .android-sdk; install only when missing. Licenses are accepted non-interactively.
+    # SDK is cached in .android-sdk; install only when missing. Licenses are accepted non-interactively; `|| true` because `yes` dies of SIGPIPE (exit 141) under pipefail.
     - |
       if [ ! -d "$ANDROID_HOME/platforms/android-37.0" ]; then
         apt-get update -qq && apt-get install -y -qq unzip curl >/dev/null
         mkdir -p "$ANDROID_HOME/cmdline-tools" && curl -sSLo /tmp/ct.zip "https://dl.google.com/android/repository/$CMDLINE_TOOLS"
         unzip -q /tmp/ct.zip -d /tmp/ct && mv /tmp/ct/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
-        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+        (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
         "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" >/dev/null
       fi
     - echo "sdk.dir=$ANDROID_HOME" > local.properties
