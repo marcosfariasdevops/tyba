@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
@@ -52,17 +53,31 @@ import kotlinx.coroutines.test.setMain
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
 import java.io.File
+import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.Test
 
-/** Renders every screen to build/shots/<size>/<name>.png. Run with `sh scripts/shots.sh` (excluded from `check`). */
-@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
-class UiShots {
-    private class Size(val name: String, val w: Int, val h: Int, val density: Float)
+/** Renders every screen to build/shots/<size>/<name>.png. Run with `sh scripts/shots.sh [glob]` (excluded from `check`). One subclass per size so Gradle runs them in parallel forks. */
+class PhoneShots : UiShots("phone", 411, 891, 2f)
+class TabletShots : UiShots("tablet", 840, 1100, 1f)
+class DesktopShots : UiShots("desktop", 1440, 900, 1f)
 
-    private val sizes = listOf(Size("phone", 411, 891, 2f), Size("tablet", 840, 1100, 1f), Size("desktop", 1440, 900, 1f))
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+abstract class UiShots(private val sizeName: String, private val w: Int, private val h: Int, private val density: Float) {
     private val out = File(System.getProperty("shots.dir") ?: "build/shots")
-    private val thumbs = File(out, ".thumbs").apply { mkdirs() }.also(::makeThumbs)
+    // why: one fork per size, so each owns its thumbnails dir and seed DB (no write races)
+    private val thumbs = File(out, ".thumbs-$sizeName").apply { mkdirs() }.also(::makeThumbs)
+    private val work = Files.createTempDirectory("shots-$sizeName").toFile()
+    private val only = System.getProperty("shots.only")?.let { g -> Regex(g.split('*').joinToString(".*") { Regex.escape(it) }) }
+
+    // why: seeding is slow; seed one file DB once and give every render its own copy (steps mutate the DB)
+    private val seedDb: File by lazy {
+        File(work, "seed.db").also { f ->
+            val db = Room.databaseBuilder<TybaDatabase>(f.path).setDriver(BundledSQLiteDriver()).setJournalMode(RoomDatabase.JournalMode.TRUNCATE).build()
+            runBlocking { seed(Library(db, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)), thumbs) }
+            db.close()
+        }
+    }
 
     private class FakeEngine : PlayerEngine {
         val s = MutableStateFlow(EngineState())
@@ -112,41 +127,63 @@ class UiShots {
     private class Env(val library: Library, val ui: PlayerUi)
 
     private fun env(seed: Boolean): Env {
-        val library = Library(
-            Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-        )
-        if (seed) runBlocking { seed(library, thumbs) }
+        val builder = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path) else Room.inMemoryDatabaseBuilder<TybaDatabase>()
+        val library = Library(builder.setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO))
         val platform = FakePlatform()
         val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // not started: queued downloads stay as seeded rows and nothing touches the network
         return Env(library, PlayerUi(library, controller, platform, DownloadManager(library, FakeHost)))
     }
 
-    private fun ComposeUiTest.settle(ms: Long = 700) {
-        repeat(3) { Thread.sleep(ms / 3); mainClock.advanceTimeBy(100); waitForIdle() }
+    // virtual time: transitions and menu animations finish without wall-clock sleeps
+    private fun ComposeUiTest.settle(ms: Long = 600) { mainClock.advanceTimeBy(ms); waitForIdle() }
+
+    /**
+     * Waits until the frame stops changing: DB flows and Coil thumbnails land on IO threads, so no sleep length is right.
+     * Bounded: an endless animation (indeterminate progress bar) never goes still, and the shot is taken anyway.
+     */
+    private fun ComposeUiTest.quiet() {
+        settle(1000) // finish transitions and enter animations first, so only IO results can still change the frame
+        var last = 0
+        var same = 0
+        val end = System.nanoTime() + 1_500_000_000L
+        while (same < 4 && System.nanoTime() < end) {
+            Thread.sleep(50)
+            settle(16)
+            val img = onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage()
+            val sig = img.getRGB(0, 0, img.width, img.height, null, 0, img.width).contentHashCode()
+            if (sig == last) same++ else { same = 0; last = sig }
+        }
+        settle(500) // crossfade of the last thumbnails
     }
 
-    private fun ComposeUiTest.click(text: String) { onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick(); settle() }
-    private fun ComposeUiTest.clickDesc(d: String) { onAllNodes(hasContentDescription(d), useUnmergedTree = true).onFirst().performClick(); settle() }
+    private fun ComposeUiTest.tap(matcher: androidx.compose.ui.test.SemanticsMatcher, unmerged: Boolean) {
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(matcher, useUnmergedTree = unmerged).onFirst().performClick()
+        settle()
+    }
+
+    private fun ComposeUiTest.click(text: String) = tap(hasText(text) and hasClickAction(), false)
+    private fun ComposeUiTest.clickDesc(d: String) = tap(hasContentDescription(d), true)
 
     private val failures = mutableListOf<String>()
 
     private fun shot(name: String, seed: Boolean = true, steps: ComposeUiTest.(Env) -> Unit = {}) {
-        for (sz in sizes) {
+        if (only?.matches(name) == false) return
+        run {
             val e = env(seed)
-            try { runDesktopComposeUiTest((sz.w * sz.density).toInt(), (sz.h * sz.density).toInt()) {
+            try { runDesktopComposeUiTest((w * density).toInt(), (h * density).toInt()) {
                 val owner = object : LifecycleOwner {
                     val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                     override val lifecycle: Lifecycle get() = reg
                 }
-                setContent { CompositionLocalProvider(LocalDensity provides Density(sz.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = sz.name == "desktop") } }
-                settle(1200)
+                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = sizeName == "desktop") } }
+                settle()
                 steps(e)
-                settle(1500) // thumbnails load on Coil's IO dispatcher
-                val f = File(out, "${sz.name}/$name.png").apply { parentFile.mkdirs() }
+                quiet()
+                val f = File(out, "$sizeName/$name.png").apply { parentFile.mkdirs() }
                 ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", f)
-            } } catch (t: Throwable) { failures += "${sz.name}/$name: ${t.message?.take(300)}" }
+            } } catch (t: Throwable) { failures += "$sizeName/$name: ${t.message?.take(300)}" }
             e.ui.controller.let { runBlocking { it.close() } }
             e.library.db.close()
         }
@@ -193,7 +230,7 @@ class UiShots {
             clickDesc("Back")
         }
         shot("library-queue") { library("Queue") }
-        shot("library-queue-playing") { e -> library("Queue"); e.ui.controller.open(item("rss", "p1")); settle(1500) }
+        shot("library-queue-playing") { e -> library("Queue"); e.ui.controller.open(item("rss", "p1")) }
         shot("library-history") { library("History") }
         shot("library-history-list") { e -> density(FeedDensity.LIST, LayoutScreen.HISTORY)(this, e); library("History") }
         shot("library-history-search") { library("History"); clickDesc("Search history"); onAllNodes(hasSetTextAction()).onFirst().performTextInput("build"); settle() }
@@ -209,10 +246,10 @@ class UiShots {
         shot("settings-downloads") { settings("Downloads") }
         shot("settings-extensions") { settings("Extensions") }
         shot("settings-data") { settings("Data & backup") }
-        shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")); settle(1500) }
-        shot("player") { e -> e.ui.open(item("rss", "p1")); settle(1500) }
+        shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
+        shot("player") { e -> e.ui.open(item("rss", "p1")) }
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
-        shot("player-queue") { e -> e.ui.open(item("rss", "p1")); settle(1500) }
+        shot("player-queue") { e -> e.ui.open(item("rss", "p1")) }
         shot("empty-feed", seed = false)
         shot("empty-subscriptions", seed = false) { click("Subscriptions") }
         shot("empty-groups", seed = false) { click("Subscriptions"); clickDesc("Manage groups") }
@@ -222,6 +259,7 @@ class UiShots {
         shot("empty-browse", seed = false) { click("Browse") }
         shot("empty-settings-extensions", seed = false) { settings("Extensions") }
         failures.forEach { println("SHOT FAILED $it") }
+        work.deleteRecursively()
         check(failures.isEmpty()) { "${failures.size} shots failed" }
     }
 }
