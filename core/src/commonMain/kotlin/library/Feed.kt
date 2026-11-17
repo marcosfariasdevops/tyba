@@ -1,0 +1,100 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+public data class FeedFilter(
+    val groupId: Long? = null,
+    val types: Set<ContentType> = emptySet(),
+    val sources: Set<String> = emptySet(),
+)
+
+public fun filterFeed(items: List<FeedItem>, group: Group?, members: Set<SubKey>, filter: FeedFilter): List<FeedItem> =
+    items.filter { i ->
+        (group == null ||
+            ((group.allChannels || SubKey(i.source, i.creatorId) in members) &&
+                (group.types.isEmpty() || i.type in group.types) &&
+                (group.sources.isEmpty() || i.source in group.sources))) &&
+            (filter.types.isEmpty() || i.type in filter.types) &&
+            (filter.sources.isEmpty() || i.source in filter.sources)
+    }
+
+// shortcut: filters in memory over the whole cache; move to SQL if the cache grows past a few thousand rows
+public fun Library.feed(filter: FeedFilter): Flow<List<FeedItem>> =
+    combine(db.feed().observe(), db.groups().observe(), db.groups().observeMembers()) { items, groups, members ->
+        val group = filter.groupId?.let { id -> groups.firstOrNull { it.id == id } }
+        val keys = members.filter { it.groupId == group?.id }.map { SubKey(it.source, it.creatorId) }.toSet()
+        filterFeed(items, group, keys, filter)
+    }
+
+public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int)
+
+// shortcut: cached items are never pruned; add pruning if the cache grows unbounded
+public suspend fun Library.refresh(): RefreshResult {
+    val subs = db.subscriptions().list()
+    val failed = HashMap<SubKey, String>()
+    var refreshed = 0
+    var noExtension = 0
+    val gate = Semaphore(4)
+
+    suspend fun attempt(sub: Subscription, block: suspend () -> List<FeedItem>) {
+        try {
+            db.feed().upsertAll(block())
+            db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), null)
+            synchronized(failed) { refreshed++ }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val msg = e.message ?: e::class.simpleName ?: "error"
+            db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
+            synchronized(failed) { failed[sub.key] = msg }
+        }
+    }
+
+    coroutineScope {
+        val (rss, ext) = subs.partition { it.source == RSS_SOURCE }
+        val jobs = rss.map { sub -> async { gate.withPermit { attempt(sub) { fetchFeed(sub.creatorId).items } } } } +
+            ext.groupBy { it.source }.map { (source, group) ->
+                async {
+                    val rt = try {
+                        openRuntime(source)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val msg = e.message ?: e::class.simpleName ?: "error"
+                        group.forEach { sub ->
+                            db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
+                            synchronized(failed) { failed[sub.key] = msg }
+                        }
+                        return@async
+                    }
+                    if (rt == null) {
+                        synchronized(failed) { noExtension += group.size }
+                        return@async
+                    }
+                    try {
+                        for (sub in group) attempt(sub) {
+                            rt.uploads(sub.creatorId).items.map { item ->
+                                FeedItem(
+                                    sub.source, item.id, sub.creatorId, item.creator?.name ?: sub.name, item.type, item.title, item.url,
+                                    item.thumbnail, item.durationSeconds, item.publishedAtMillis, clock(),
+                                )
+                            }
+                        }
+                    } finally {
+                        rt.close()
+                    }
+                }
+            }
+        jobs.awaitAll()
+    }
+    return RefreshResult(refreshed, failed, noExtension)
+}
