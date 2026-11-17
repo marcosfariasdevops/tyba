@@ -1,0 +1,72 @@
+package io.gitlab.marcosfariasdev.tyba.core.extension
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertTrue
+
+private val BUNDLE = """
+globalThis.extension = {
+  async search(query, cursor) {
+    const res = await http.get("https://example.org/search?q=" + encodeURIComponent(query));
+    const links = html.select(res.body, "a.video");
+    store.set("last", query);
+    return {
+      items: links.map((a) => ({ id: a.attrs["data-id"], type: "video", title: a.text, url: a.attrs.href })),
+      nextCursor: cursor == null ? "2" : null,
+    };
+  },
+  async feed() {
+    await http.get("https://evil.com/");
+    return { items: [] };
+  },
+  async detail() {
+    throw new Error("sandbox:" + [typeof require, typeof process, typeof std, typeof os, typeof fetch, typeof XMLHttpRequest].join(","));
+  },
+};
+"""
+
+private val PAGE = """<a class="video" data-id="v1" href="https://example.org/v/1">First</a>
+<a class="video" data-id="v2" href="https://example.org/v/2">Second</a>"""
+
+class RuntimeTest {
+    private val requests = mutableListOf<String>()
+    private val fetcher = HttpFetcher { req ->
+        requests += req.url
+        HttpResponse(req.url, 200, emptyMap(), PAGE)
+    }
+
+    private suspend fun load(store: ExtensionStore = MemoryStore()) =
+        ExtensionRuntime.load(VerifiedExtension(manifest(), BUNDLE), fetcher, store)
+
+    @Test fun searchUsesHttpHtmlAndStore() = runTest {
+        val store = MemoryStore()
+        load(store).use { rt ->
+            val page = rt.search("cats & dogs")
+            assertEquals(listOf("v1", "v2"), page.items.map { it.id })
+            assertEquals("First", page.items[0].title)
+            assertEquals(ContentType.VIDEO, page.items[0].type)
+            assertEquals("2", page.nextCursor)
+            assertEquals(listOf("https://example.org/search?q=cats%20%26%20dogs"), requests)
+            assertEquals("cats & dogs", store.get("last"))
+        }
+    }
+
+    @Test fun offListRequestNeverReachesTheNetwork() = runTest {
+        load().use { rt -> assertFails { rt.feed() } }
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun noAmbientCapabilities() = runTest {
+        load().use { rt ->
+            val e = assertFails { rt.detail("x") }
+            assertTrue("undefined,undefined,undefined,undefined,undefined,undefined" in e.message.orEmpty(), e.message)
+        }
+    }
+
+    @Test fun missingFunctionIsAnError() = runTest {
+        load().use { rt -> assertFails { rt.streams("x") } }
+    }
+}
