@@ -7,7 +7,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -27,10 +26,7 @@ import com.guyuuan.kmp.mpv.rememberMpvPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.awt.Rectangle
-import java.awt.Robot
 import java.io.File
-import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.system.exitProcess
 
@@ -52,17 +48,16 @@ fun forceCNumericLocale() {
 
 val outDir = File(System.getenv("XDG_DATA_HOME") ?: (System.getProperty("user.home") + "/.local/share"), "tyba-spike").apply { mkdirs() }
 val overlayText = mutableStateOf("starting")
-var composeWindow: ComposeWindow? = null
 
 fun cases(args: Array<String>): List<Case> {
     val gpac = "https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand"
     val all = listOf(
         Case("1a-separate-av", "$gpac/mp4-onDemand-h264bl_hd.mp4", separateAudioUrl = "$gpac/mp4-onDemand-aaclc_high.mp4", vod = true),
         Case("1b-dash-mpd", "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd", vod = true),
-        Case("2-live-hls", "https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8", vod = false),
+        Case("2-live-hls", "https://demo.unified-streaming.com/k8s/live/stable/scte35.isml/.m3u8", vod = false),
         Case("3-podcast-mp3", System.getenv("PODCAST_URL") ?: "", vod = true, video = false),
     )
-    return if (args.isEmpty()) all else all.filter { c -> args.any { c.name.startsWith(it) } }
+    return if (args.isEmpty()) all else args.flatMap { a -> all.filter { it.name.startsWith(a) } }
 }
 
 fun processCpuSeconds(): Double {
@@ -78,10 +73,9 @@ fun main(args: Array<String>) {
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 720.dp))
         Window(onCloseRequest = ::exitApplication, state = state, title = "tyba spike: libmpv") {
-            composeWindow = window
             remember { forceCNumericLocale() }
             val player = rememberMpvPlayer(
-                MpvConfig(other = mapOf("ytdl" to "no", "screenshot-format" to "png", "cache" to "yes"), logLevel = MpvLogLevel.Warn)
+                MpvConfig(other = mapOf("screenshot-format" to "png", "cache" to "yes"), logLevel = MpvLogLevel.Warn)
             )
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 MpvComposeView(Modifier.fillMaxSize(), player = player) {
@@ -97,6 +91,7 @@ fun main(args: Array<String>) {
                     "scale=${window.graphicsConfiguration.defaultTransform.scaleX} session=${System.getenv("XDG_SESSION_TYPE")} " +
                     "DISPLAY=${System.getenv("DISPLAY")} WAYLAND_DISPLAY=${System.getenv("WAYLAND_DISPLAY")} " +
                     "toolkit=${java.awt.Toolkit.getDefaultToolkit().javaClass.name} flatpak=${System.getenv("FLATPAK_ID")}")
+                if (mpv.getProperty("mpv-version") == null) { println("SPIKE libmpv init failed"); exitProcess(2) }
                 val results = withContext(Dispatchers.IO) { todo.map { it to runCase(mpv, it) } }
                 println("SPIKE SUMMARY")
                 results.forEach { (c, ok) -> println("SPIKE RESULT ${c.name} ${if (ok) "PASS" else "FAIL"}") }
@@ -116,10 +111,12 @@ fun log(mpv: Mpv, tag: String) {
 
 suspend fun runCase(mpv: Mpv, c: Case): Boolean {
     println("SPIKE === ${c.name} url=${c.url} separateAudio=${c.separateAudioUrl}")
-    mpv.setProperty("audio-files", c.separateAudioUrl ?: "")
+    // why: audio-files is a ':'-separated path list, so setting it to a URL splits at "https:"; change-list appends one item verbatim.
+    mpv.commandString("change-list audio-files clr \"\"")
+    c.separateAudioUrl?.let { mpv.commandString("change-list audio-files append \"$it\"") }
     mpv.load(c.url)
     var waited = 0
-    while ((d(mpv, "time-pos") ?: 0.0) < 0.5 && waited < 60) { delay(500); waited++ }
+    while ((d(mpv, "time-pos") ?: 0.0) < 0.5 && waited < 90) { delay(500); waited++ }
     if ((d(mpv, "time-pos") ?: 0.0) < 0.5) { log(mpv, "${c.name}:timeout"); return false }
 
     val cpu0 = processCpuSeconds(); val t0 = System.nanoTime()
@@ -157,12 +154,8 @@ suspend fun runCase(mpv: Mpv, c: Case): Boolean {
     return ok
 }
 
-fun windowShot(name: String) {
-    val w = composeWindow ?: return
-    runCatching {
-        val img = Robot().createScreenCapture(Rectangle(w.locationOnScreen, w.size))
-        val f = File(outDir, "$name-window.png")
-        ImageIO.write(img, "png", f)
-        println("SPIKE window-shot ${f.path} ${img.width}x${img.height}")
-    }.onFailure { println("SPIKE window-shot failed: $it") }
+// why: Robot reads the XWayland root window, which is black; build.sh grabs our X window from the host on request.
+suspend fun windowShot(name: String) {
+    File(outDir, "$name.shot-request").writeText(name)
+    delay(2000)
 }

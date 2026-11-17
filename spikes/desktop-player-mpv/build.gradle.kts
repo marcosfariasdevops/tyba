@@ -12,6 +12,8 @@ dependencies {
     implementation("com.guyuuan.kmp.mpv:core:0.1.0")
     implementation("com.guyuuan.kmp.mpv:compose:0.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+    implementation("net.java.dev.jna:jna:5.19.1")
+    implementation("co.touchlab:kermit:2.1.0")
 }
 
 compose.desktop {
