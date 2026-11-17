@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.ShellVariant
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 
@@ -32,6 +33,6 @@ fun main() {
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
-        Window(onCloseRequest = { platform.engine.release(); exitApplication() }, state = state, title = "Tyba", icon = icon) { App(library, player, desktop = true) }
+        Window(onCloseRequest = { platform.engine.release(); exitApplication() }, state = state, title = "Tyba", icon = icon) { App(library, player, desktop = true, shellVariant = System.getenv("TYBA_SHELL")?.let { v -> ShellVariant.entries.firstOrNull { it.name == v } }) }
     }
 }

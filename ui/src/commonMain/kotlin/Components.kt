@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SnackbarHostState
@@ -79,6 +80,7 @@ internal class Shell(
     val wide: Boolean,
     val openSettings: (SettingsCategory?) -> Unit,
     val reselectedRoutes: SharedFlow<String>,
+    val paneHeader: Boolean = false,
 )
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
@@ -92,10 +94,10 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    val chrome = MaterialTheme.colorScheme.surfaceContainer
     val shell = LocalShell.current
+    val chrome = if (shell.paneHeader) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     TopAppBar(
-        title = { Text(title) },
+        title = { Text(title, style = if (shell.paneHeader) MaterialTheme.typography.headlineSmall else LocalTextStyle.current) },
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
         actions = {
             actions()

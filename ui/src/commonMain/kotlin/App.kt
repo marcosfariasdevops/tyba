@@ -52,6 +52,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -73,7 +74,7 @@ internal object Routes {
     const val SETTINGS = "settings"
 }
 
-private enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
+internal enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
     Feed(Routes.FEED, Icons.Default.Home, Res.string.nav_feed),
     Subscriptions(Routes.SUBSCRIPTIONS, Icons.Default.Subscriptions, Res.string.nav_subscriptions),
     Library(Routes.LIBRARY, Icons.Default.VideoLibrary, Res.string.nav_library),
@@ -82,7 +83,8 @@ private enum class Destination(val route: String, val icon: ImageVector, val lab
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, shellVariant: ShellVariant? = null) {
+    remember(shellVariant) { ProtoShell.variant = shellVariant }
     TybaTheme {
         val nav = rememberNavController()
         val scope = rememberCoroutineScope()
@@ -123,10 +125,11 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
         }
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            val variant = ProtoShell.variant.takeIf { desktop && maxWidth >= 1000.dp }
             val rail = maxWidth >= Sizes.railWindow
-            val shell = remember(rail, maxWidth >= Sizes.wideWindow) {
+            val shell = remember(rail, maxWidth >= Sizes.wideWindow, variant) {
                 Shell(
-                    rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected,
+                    rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, paneHeader = variant != null,
                     openSettings = { category ->
                         settingsCategory = category
                         if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
@@ -155,11 +158,18 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
                         SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
                     }
-                    if (nowPlaying != null && !player.expanded) MiniPlayer(player)
+                    if (variant == null && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
             CompositionLocalProvider(LocalPlayerUi provides player, LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell) {
-                if (rail) Row(Modifier.fillMaxSize()) {
+                if (variant != null) DesktopShell(
+                    variant,
+                    Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
+                    NavEntry(stringResource(Res.string.nav_settings), { Icon(Icons.Default.Settings, null) }, inSettings) { if (!inSettings) shell.openSettings(settingsCategory) },
+                    onSearch = { select(Destination.Browse) },
+                    player = player,
+                    content = content,
+                ) else if (rail) Row(Modifier.fillMaxSize()) {
                     WideNavigationRail(
                         Modifier.width(Sizes.rail).fillMaxHeight(),
                         colors = WideNavigationRailDefaults.colors(containerColor = chrome),

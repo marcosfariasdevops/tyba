@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.*
 import io.gitlab.marcosfariasdev.tyba.core.player.*
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.ShellVariant
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
@@ -61,9 +62,12 @@ import kotlin.test.Test
 class PhoneShots : UiShots("phone", 411, 891, 2f)
 class TabletShots : UiShots("tablet", 840, 1100, 1f)
 class DesktopShots : UiShots("desktop", 1440, 900, 1f)
+class DesktopShotsA : UiShots("desktop-A", 1440, 900, 1f, ShellVariant.A)
+class DesktopShotsB : UiShots("desktop-B", 1440, 900, 1f, ShellVariant.B)
+class DesktopShotsC : UiShots("desktop-C", 1440, 900, 1f, ShellVariant.C)
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
-abstract class UiShots(private val sizeName: String, private val w: Int, private val h: Int, private val density: Float) {
+abstract class UiShots(private val sizeName: String, private val w: Int, private val h: Int, private val density: Float, private val variant: ShellVariant? = null) {
     private val out = File(System.getProperty("shots.dir") ?: "build/shots")
     // why: one fork per size, so each owns its thumbnails dir and seed DB (no write races)
     private val thumbs = File(out, ".thumbs-$sizeName").apply { mkdirs() }.also(::makeThumbs)
@@ -177,7 +181,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                     val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                     override val lifecycle: Lifecycle get() = reg
                 }
-                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = sizeName == "desktop") } }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = sizeName.startsWith("desktop"), shellVariant = variant) } }
                 settle()
                 steps(e)
                 quiet()
