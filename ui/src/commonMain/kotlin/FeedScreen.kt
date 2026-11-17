@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,17 +9,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -34,15 +41,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
+import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.watched
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import java.time.Instant
 import java.time.ZoneId
@@ -82,6 +96,8 @@ fun FeedScreen(library: Library) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
+    val player = LocalPlayerUi.current
+    val watched by remember { library.watched() }.collectAsState(emptyMap())
 
     if (filter.groupId != null && groups.none { it.id == filter.groupId }) filter = filter.copy(groupId = null)
 
@@ -141,16 +157,56 @@ fun FeedScreen(library: Library) {
                     LazyColumn(Modifier.fillMaxSize()) {
                         items(items, key = { "${it.source}/${it.itemId}" }) { item ->
                             val typeText = stringResource(typeLabel(item.type))
+                            val h = watched["${item.source}/${item.itemId}"]
+                            val finished = h?.finished == true
+                            val hDur = h?.durationMillis ?: 0L
+                            val progress = when {
+                                finished -> 1f
+                                h != null && hDur > 0 && h.positionMillis > 0 -> (h.positionMillis.toFloat() / hDur).coerceIn(0f, 1f)
+                                else -> null
+                            }
                             val sub = listOfNotNull(
                                 item.creatorName,
                                 typeText,
                                 item.publishedAtMillis?.let { dateFmt.format(Instant.ofEpochMilli(it).atZone(zone)) },
                                 item.durationSeconds?.let(::duration),
-                            ).joinToString(" · ")
+                                if (finished) stringResource(Res.string.feed_watched) else null,
+                            ).joinToString(" \u00b7 ")
+                            var menu by remember { mutableStateOf(false) }
+                            val queued = stringResource(Res.string.feed_added_to_queue)
+                            val playingNext = stringResource(Res.string.feed_playing_next)
                             ListItem(
                                 headlineContent = { Text(item.title, maxLines = 2) },
                                 supportingContent = { Text(sub) },
-                                modifier = Modifier.clickable { runCatching { uriHandler.openUri(item.url) } },
+                                leadingContent = {
+                                    Box(Modifier.size(width = 120.dp, height = 68.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                        AsyncImage(item.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        item.durationSeconds?.let {
+                                            Text(duration(it), Modifier.align(Alignment.BottomEnd).padding(4.dp), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+                                    }
+                                },
+                                trailingContent = {
+                                    Box {
+                                        IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.feed_more)) }
+                                        DropdownMenu(menu, { menu = false }) {
+                                            DropdownMenuItem({ Text(stringResource(Res.string.feed_play_next)) }, {
+                                                menu = false
+                                                scope.launch { library.playNext(item.toPlayItem()); snackbar.showSnackbar(playingNext) }
+                                            })
+                                            DropdownMenuItem({ Text(stringResource(Res.string.feed_add_to_queue)) }, {
+                                                menu = false
+                                                scope.launch { library.enqueue(item.toPlayItem()); snackbar.showSnackbar(queued) }
+                                            })
+                                            DropdownMenuItem({ Text(stringResource(Res.string.feed_open_in_browser)) }, {
+                                                menu = false
+                                                runCatching { uriHandler.openUri(item.url) }
+                                            })
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.clickable { player.open(item.toPlayItem()) },
                             )
                         }
                     }
