@@ -1,6 +1,6 @@
 ---
 id: 002.5
-title: Backup keeps download metadata and always-archive flags; restored rows without a file are "missing"
+title: Backup keeps download metadata and always-archive flags; restored rows without a file show as missing
 wave: 002
 depends_on: [001.1]
 ---
