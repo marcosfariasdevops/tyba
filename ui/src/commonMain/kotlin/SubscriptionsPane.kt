@@ -42,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.core.library.key
+import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.setGroupsOf
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -77,6 +78,7 @@ fun SubscriptionsPane(library: Library) {
                             Column {
                                 Text(label)
                                 if (names.isNotEmpty()) Text(stringResource(Res.string.subs_groups_line, names))
+                                if (sub.alwaysArchiveSinceMillis != null) Text(stringResource(Res.string.subs_always_archive_on))
                             }
                         },
                         trailingContent = {
@@ -88,6 +90,11 @@ fun SubscriptionsPane(library: Library) {
                                     DropdownMenuItem(
                                         { Text(stringResource(Res.string.subs_groups_menu)) },
                                         { menu = false; groupsFor = sub },
+                                    )
+                                    DropdownMenuItem(
+                                        { Text(stringResource(Res.string.subs_always_archive)) },
+                                        { menu = false; scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
+                                        trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
                                     )
                                     DropdownMenuItem(
                                         { Text(stringResource(Res.string.subs_unsubscribe)) },

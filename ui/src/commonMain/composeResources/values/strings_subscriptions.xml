@@ -17,4 +17,6 @@
     <string name="subs_add_url">Feed URL</string>
     <string name="subs_add_button">Add</string>
     <string name="subs_add_error">Could not add feed: %1$s</string>
+    <string name="subs_always_archive">Always archive</string>
+    <string name="subs_always_archive_on">Always archived</string>
 </resources>
