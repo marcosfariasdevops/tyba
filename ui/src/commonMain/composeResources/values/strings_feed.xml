@@ -1,0 +1,12 @@
+<resources>
+    <string name="feed_all">All</string>
+    <string name="feed_refresh">Refresh</string>
+    <string name="feed_type_video">Video</string>
+    <string name="feed_type_live">Live</string>
+    <string name="feed_type_podcast">Podcast</string>
+    <string name="feed_source_rss">Podcasts / RSS</string>
+    <string name="feed_failed">%1$d feeds failed</string>
+    <string name="feed_no_extension">%1$d subscriptions need an extension</string>
+    <string name="feed_empty_no_subs">Add subscriptions in Library or import them in Settings</string>
+    <string name="feed_empty_no_items">Nothing here yet. Pull to refresh.</string>
+</resources>
