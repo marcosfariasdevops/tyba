@@ -1,0 +1,68 @@
+package io.gitlab.marcosfariasdev.tyba.download
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
+import androidx.work.WorkerParameters
+import io.gitlab.marcosfariasdev.tyba.MainActivity
+import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.withTimeoutOrNull
+
+@OptIn(FlowPreview::class)
+class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        // after a process death this recreates the manager, whose start() resumes queued rows
+        val m = AndroidDownloads.get(applicationContext)
+        setForeground(info(emptyList()))
+        withTimeoutOrNull(10_000) { m.busy.first { it } }
+        // why: sample throttles to one notification update per second
+        combine(m.downloads(), m.busy) { d, b -> d to b }.takeWhile { it.second }.sample(1000).collect { setForeground(info(it.first)) }
+        return Result.success()
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = info(emptyList())
+
+    private fun info(all: List<DownloadEntry>): ForegroundInfo {
+        val ctx = applicationContext
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.download_channel), NotificationManager.IMPORTANCE_LOW))
+        val running = all.filter { it.status == DownloadStatus.RUNNING }
+        val title = when (running.size) {
+            0 -> ctx.getString(R.string.download_notification_title, 0)
+            1 -> ctx.getString(R.string.download_notification_one, running[0].title)
+            else -> ctx.getString(R.string.download_notification_title, running.size)
+        }
+        val known = running.isNotEmpty() && running.all { (it.totalBytes ?: 0) > 0 }
+        val total = if (known) running.sumOf { it.totalBytes ?: 0 } else 0L
+        val done = running.sumOf { it.downloadedBytes }
+        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .setProgress(if (known) 1000 else 0, if (known) (done * 1000 / total).toInt().coerceIn(0, 1000) else 0, !known)
+            .build()
+        return ForegroundInfo(NOTIFICATION_ID, n, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+    }
+
+    private companion object {
+        const val CHANNEL = "downloads"
+        const val NOTIFICATION_ID = 4101
+    }
+}
