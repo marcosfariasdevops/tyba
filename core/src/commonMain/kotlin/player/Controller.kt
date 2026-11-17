@@ -90,12 +90,15 @@ public class PlayerController(
 
     private fun updateNavigation() = engine.setQueueNavigation(hasPrevious = played.isNotEmpty(), hasNext = queueHasNext)
 
-    public fun open(item: PlayItem) {
+    /** The only way a load starts: cancels the previous one, so the last request wins. */
+    private fun launchLoad(block: suspend () -> Unit): Job {
         loadJob?.cancel()
-        loadJob = scope.launch { play(item) }
+        return scope.launch { block() }.also { loadJob = it }
     }
 
-    public suspend fun play(item: PlayItem): Unit = start(item, push = true)
+    public fun open(item: PlayItem) { launchLoad { start(item, push = true) } }
+
+    public suspend fun play(item: PlayItem): Unit = launchLoad { start(item, push = true) }.join()
 
     private suspend fun start(item: PlayItem, push: Boolean) {
         val current = _nowPlaying.value
@@ -211,15 +214,12 @@ public class PlayerController(
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
 
-    public suspend fun next() {
-        library.takeNext()?.let { play(it) }
-    }
+    public suspend fun next() { launchLoad { library.takeNext()?.let { start(it, push = true) } }.join() }
 
     public suspend fun previous() {
         val np = _nowPlaying.value ?: return
         if (engine.state.value.positionMillis > RESTART_MILLIS || played.isEmpty()) return seekTo(0)
-        library.playNext(np.item)
-        start(played.removeLast(), push = false)
+        launchLoad { library.playNext(np.item); start(played.removeLast(), push = false) }.join()
     }
 
     public suspend fun close() {
