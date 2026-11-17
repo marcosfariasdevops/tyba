@@ -24,9 +24,27 @@ The app has to run on Android and Linux, and must not be Electron/web. One consi
   - network on
   - downloads only through the file portal
   - no `--filesystem=home`
+  - X11, which the JDK needs to draw (`--socket=x11 --share=ipc`); the app runs on XWayland
+
+## Spike result, 2026-11-17 ([spikes/desktop-player-mpv/RESULT.md](../../spikes/desktop-player-mpv/RESULT.md))
+**libmpv passes** inside `flatpak run`, embedded in the Compose window. It played separate A/V, DASH `.mpd`, live HLS and a podcast MP3 with A/V offset ≤ 0.05 s, and seek worked. That settles:
+- **Binding:** mpv_kmp, with its locale bug worked around in `Main.kt`. A JNA fallback is modest work if the single-maintainer library stalls.
+- **Embedding:** the render API in software mode, drawing into a Compose Canvas.
+- **Bundle:**
+  - mpv 0.42, libplacebo and libass are built as Flatpak modules.
+  - FFmpeg comes from the runtime with codecs-extra.
+  - Size: 56 MB bundle, 142 MB installed.
+- **Separate streams from extensions are played as one `edl://` URL.** `audio-files` starts about 7 s out of sync.
+
+The vlcj spike was stopped once libmpv passed. Its partial work is on `spike/player-vlc`: a libVLC 3.0.24 module, with live HLS failing.
+
+Still open, to test on real hardware:
+- hardware decoding and an OpenGL render path (the spike ran in software on a VM)
+- 1080p CPU cost (4K in software took 1.1–1.3 cores and dropped frames)
+- HiDPI and fractional scaling
 
 ## Alternatives
-- **Flutter.** Its video story is good (media_kit), but Dart can't load code at runtime, and it's further from the extension model. It stays the fallback if the desktop player spike fails.
+- **Flutter.** Its video story is good (media_kit), but Dart can't load code at runtime, and it's further from the extension model.
 - **Qt/Kirigami.** It has the KDE look, but means C++/QML and rough edges on Android.
 - **Two native UIs (Compose + GTK).** Rejected: consistency was preferred.
 
