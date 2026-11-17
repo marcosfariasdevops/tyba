@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,8 @@ public class ExtensionRuntime private constructor(public val manifest: Manifest,
     public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
+    public suspend fun segments(source: String, itemId: String, url: String): List<Segment> =
+        call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
 
     private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
 

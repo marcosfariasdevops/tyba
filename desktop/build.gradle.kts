@@ -11,7 +11,12 @@ kotlin {
         jvmMain.dependencies {
             implementation(project(":ui"))
             implementation(compose.desktop.currentOs)
+            // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.
+            implementation(libs.mpv.kmp.core)
+            implementation(libs.mpv.kmp.compose)
+            implementation(libs.jna)
         }
+        jvmTest.dependencies { implementation(libs.kotlin.test) }
     }
 }
 

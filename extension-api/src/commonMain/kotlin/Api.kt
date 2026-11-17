@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.extensionapi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-public const val API_VERSION: String = "1.0.0"
+public const val API_VERSION: String = "1.1.0"
 
 @Serializable
 public enum class Capability {
@@ -13,6 +13,7 @@ public enum class Capability {
     @SerialName("detail") DETAIL,
     @SerialName("streams") STREAMS,
     @SerialName("live") LIVE,
+    @SerialName("segments") SEGMENTS,
 }
 
 @Serializable
@@ -24,6 +25,7 @@ public data class Manifest(
     val domains: List<String>,
     val capabilities: Set<Capability>,
     val userDomains: Boolean = false,
+    val segmentSources: List<String> = emptyList(),
 )
 
 @Serializable
@@ -102,3 +104,17 @@ public data class Streams(
     val playerHeaders: Map<String, String> = emptyMap(),
     val live: Boolean = false,
 )
+
+@Serializable
+public enum class SegmentCategory {
+    @SerialName("sponsor") SPONSOR,
+    @SerialName("intro") INTRO,
+    @SerialName("outro") OUTRO,
+    @SerialName("selfpromo") SELFPROMO,
+    @SerialName("interaction") INTERACTION,
+    @SerialName("preview") PREVIEW,
+    @SerialName("filler") FILLER,
+}
+
+@Serializable
+public data class Segment(val startSeconds: Double, val endSeconds: Double, val category: SegmentCategory)

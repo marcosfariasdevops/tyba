@@ -28,3 +28,8 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - Globals: `http.fetch(url, {method, headers, body})` and `http.get(url, {headers})` resolve to `{url, status, headers, body}`. Redirects are followed by the host, and each hop is checked against `domains`. `html.select(source, css)` returns `[{text, html, attrs}]`. `store.get(key)` and `store.set(key, value)` take strings. JSON is the JS built-in.
 - `grants.domains` lists the hosts the user granted ([ADR 0005](0005-user-granted-domains.md)).
 - Limits: 64 MB of memory. Response bodies are text.
+
+## API 1.1.0 (additive)
+- Capability `segments` and manifest field `segmentSources` (source ids it covers; required when `segments` is declared).
+- The bundle may implement `segments(source, itemId, url)` returning `[{startSeconds, endSeconds, category}]`, category one of sponsor, intro, outro, selfpromo, interaction, preview, filler.
+- 1.0.0 extensions still load (minor bump).

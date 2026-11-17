@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 
 public class ExtensionRejected(message: String) : Exception(message)
@@ -26,6 +27,7 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (need > have) throw ExtensionRejected("${m.id} needs API ${m.minApi}; update the app (have $api)")
     if (m.domains.isEmpty() && !m.userDomains) throw ExtensionRejected("${m.id} lists no domains")
     m.domains.forEach(::requireDomain)
+    if (Capability.SEGMENTS in m.capabilities && m.segmentSources.isEmpty()) throw ExtensionRejected("${m.id} lists no segmentSources")
 }
 
 public fun requireDomain(domain: String) {
