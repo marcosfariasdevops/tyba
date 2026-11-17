@@ -160,7 +160,13 @@ class UiShots {
         Dispatchers.setMain(Dispatchers.Unconfined)
         // why: FeedScreen refreshes once per process on start; with no network that would pop a "feeds failed" snackbar into every shot
         Class.forName("io.gitlab.marcosfariasdev.tyba.ui.FeedScreenKt").getDeclaredField("refreshedOnStart").apply { isAccessible = true }.setBoolean(null, true)
-        fun density(d: FeedDensity): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.library.setFeedDensity(d) }; settle() }
+        fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.library.setDensity(screen, d) }; settle() }
+        fun ComposeUiTest.library(section: String) { click("Library"); click(section) }
+        // why: Settings is a gear in a phone's top bar and a pinned rail item elsewhere
+        fun ComposeUiTest.settings(category: String? = null) {
+            if (onAllNodes(hasContentDescription("Settings"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Settings") else click("Settings")
+            if (category != null) click(category)
+        }
         shot("feed-auto")
         shot("feed-1", steps = density(FeedDensity.ONE))
         shot("feed-2", steps = density(FeedDensity.TWO))
@@ -173,30 +179,48 @@ class UiShots {
         shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
         shot("feed-list-item-menu") { e -> density(FeedDensity.LIST)(this, e); clickDesc("More") }
-        shot("history-item-menu") { click("History"); clickDesc("More") }
-        shot("downloads-item-menu") { click("More"); click("Downloads"); clickDesc("More") }
-        shot("feed-group-tab") { click("Retro") }
-        shot("library") { click("Library") }
-        shot("library-group-tab") { click("Library"); click("Retro") }
-        shot("history") { click("History") }
+        shot("feed-group") { click("Retro") }
+        shot("subscriptions") { click("Subscriptions") }
+        shot("subscriptions-group") { click("Subscriptions"); click("Retro") }
+        shot("subscriptions-channel-menu") { click("Subscriptions"); click("Retro Bytes") }
+        shot("groups") { click("Subscriptions"); clickDesc("Manage groups") }
+        shot("groups-item-menu") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("More") }
+        shot("group-editor") { click("Subscriptions"); clickDesc("Manage groups"); click("Retro") }
+        shot("group-editor-new") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("New group") }
+        shot("group-editor-discard") {
+            click("Subscriptions"); clickDesc("Manage groups"); click("Retro")
+            onAllNodes(hasSetTextAction()).onFirst().performTextInput("New "); settle()
+            clickDesc("Back")
+        }
+        shot("library-queue") { library("Queue") }
+        shot("library-queue-playing") { e -> library("Queue"); e.ui.controller.open(item("rss", "p1")); settle(1500) }
+        shot("library-history") { library("History") }
+        shot("library-history-list") { e -> density(FeedDensity.LIST, LayoutScreen.HISTORY)(this, e); library("History") }
+        shot("library-history-search") { library("History"); clickDesc("Search history"); onAllNodes(hasSetTextAction()).onFirst().performTextInput("build"); settle() }
+        shot("library-history-item-menu") { library("History"); clickDesc("More") }
+        shot("library-downloads") { library("Downloads") }
+        shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
+        shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
         shot("browse") { click("Browse") }
         shot("browse-query") { click("Browse"); onAllNodes(hasSetTextAction()).onFirst().performTextInput("rust compiler internals"); settle() }
-        shot("more") { click("More") }
-        shot("downloads") { click("More"); click("Downloads") }
-        shot("groups") { click("More"); click("Groups") }
-        shot("data") { click("More"); click("Data and backup") }
-        shot("settings") { click("More"); click("Settings") }
-        shot("settings-playback") { click("More"); click("Settings"); click("Playback") }
-        shot("settings-downloads") { click("More"); click("Settings"); click("Downloads") }
-        shot("settings-extensions") { click("More"); click("Settings"); click("Extension repos") }
+        shot("settings") { settings() }
+        shot("settings-playback") { settings("Playback") }
+        shot("settings-playback-choice") { settings("Playback"); click("Default quality") }
+        shot("settings-downloads") { settings("Downloads") }
+        shot("settings-extensions") { settings("Extensions") }
+        shot("settings-data") { settings("Data & backup") }
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")); settle(1500) }
         shot("player") { e -> e.ui.open(item("rss", "p1")); settle(1500) }
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
         shot("player-queue") { e -> e.ui.open(item("rss", "p1")); settle(1500) }
         shot("empty-feed", seed = false)
-        shot("empty-library", seed = false) { click("Library") }
-        shot("empty-history", seed = false) { click("History") }
-        shot("empty-downloads", seed = false) { click("More"); click("Downloads") }
+        shot("empty-subscriptions", seed = false) { click("Subscriptions") }
+        shot("empty-groups", seed = false) { click("Subscriptions"); clickDesc("Manage groups") }
+        shot("empty-queue", seed = false) { library("Queue") }
+        shot("empty-history", seed = false) { library("History") }
+        shot("empty-downloads", seed = false) { library("Downloads") }
+        shot("empty-browse", seed = false) { click("Browse") }
+        shot("empty-settings-extensions", seed = false) { settings("Extensions") }
         failures.forEach { println("SHOT FAILED $it") }
         check(failures.isEmpty()) { "${failures.size} shots failed" }
     }
@@ -243,14 +267,15 @@ private suspend fun seed(lib: Library, thumbs: File) {
     // queue
     items.drop(10).take(4).forEach { lib.enqueue(it.toPlayItem()) }
     // downloads in every state
-    val states = listOf(DownloadStatus.DONE, DownloadStatus.RUNNING, DownloadStatus.QUEUED, DownloadStatus.PAUSED, DownloadStatus.FAILED, DownloadStatus.MISSING, DownloadStatus.DONE)
+    // why: the last one runs with no known size, to show the indeterminate bar
+    val states = listOf(DownloadStatus.DONE, DownloadStatus.RUNNING, DownloadStatus.QUEUED, DownloadStatus.PAUSED, DownloadStatus.FAILED, DownloadStatus.MISSING, DownloadStatus.DONE, DownloadStatus.RUNNING)
     states.forEachIndexed { i, st ->
         val f = items[14 + i]
         db.downloads().upsert(DownloadEntry(f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, f.durationSeconds,
             if (i % 2 == 0) DownloadKind.MANUAL else DownloadKind.ARCHIVE, st, audioOnly = i == 6, pinned = i == 0,
             path = if (st == DownloadStatus.DONE) "/home/user/.local/share/tyba/downloads/${f.itemId}.mkv" else null,
             sizeBytes = if (st == DownloadStatus.DONE) 480_000_000L else 0, downloadedBytes = if (st == DownloadStatus.RUNNING || st == DownloadStatus.PAUSED) 150_000_000L else 0,
-            totalBytes = 400_000_000L, error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - i * h,
+            totalBytes = if (i == 7) null else 400_000_000L, error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - i * h,
             completedAtMillis = if (st == DownloadStatus.DONE) now - i * h else null))
     }
     // extensions: a repo and two installed

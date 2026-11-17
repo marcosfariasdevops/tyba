@@ -45,13 +45,13 @@ fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifie
     val downloads = LocalPlayerUi.current.downloads
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(stringResource(Res.string.player_queue_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.queue_up_next), style = MaterialTheme.typography.titleMedium)
             TextButton({ scope.launch { library.clearQueue() } }, enabled = entries.isNotEmpty()) {
-                Text(stringResource(Res.string.player_queue_clear))
+                Text(stringResource(Res.string.common_clear))
             }
         }
         if (entries.isEmpty()) {
-            Text(stringResource(Res.string.player_queue_empty), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.queue_empty), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
         } else {
             LazyColumn(Modifier.weight(1f, fill = false)) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
@@ -61,16 +61,16 @@ fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifie
                             e.creatorName?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                         IconButton({ scope.launch { library.moveInQueue(e.id, i - 1) } }, enabled = i > 0) {
-                            Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.player_queue_up))
+                            Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.common_move_up))
                         }
                         IconButton({ scope.launch { library.moveInQueue(e.id, i + 1) } }, enabled = i < entries.lastIndex) {
-                            Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_queue_down))
+                            Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.common_move_down))
                         }
                         IconButton({ scope.launch { downloads.download(e.toPlayItem()) } }, enabled = e.type != ContentType.LIVE) {
                             Icon(Icons.Default.Download, stringResource(Res.string.dlmenu_download))
                         }
                         IconButton({ scope.launch { library.removeFromQueue(e.id) } }) {
-                            Icon(Icons.Default.Close, stringResource(Res.string.player_queue_remove))
+                            Icon(Icons.Default.Close, stringResource(Res.string.queue_remove))
                         }
                     }
                 }

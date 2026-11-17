@@ -4,7 +4,7 @@
     <string name="dlmenu_added">Added to downloads</string>
     <string name="dlmenu_badge">Downloaded</string>
     <string name="dlmenu_card_title">Archive what you watch?</string>
-    <string name="dlmenu_card_body">Keep a copy of anything you watch for 30 seconds, up to 10 GB. You can change this in More › Settings › Downloads.</string>
+    <string name="dlmenu_card_body">Keep a copy of anything you watch for 30 seconds, up to 10 GB. You can change this in Settings › Downloads.</string>
     <string name="dlmenu_card_on">Turn on</string>
     <string name="dlmenu_card_later">Not now</string>
 </resources>

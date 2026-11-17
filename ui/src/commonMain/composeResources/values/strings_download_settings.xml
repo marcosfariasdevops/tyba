@@ -1,5 +1,4 @@
 <resources>
-    <string name="dlset_title">Downloads</string>
     <string name="dlset_archive">Archive as you go</string>
     <string name="dlset_archive_hint">Keep a copy of anything you watch for 30 seconds, at the quality you watched.</string>
     <string name="dlset_cap">Archive space</string>
@@ -15,5 +14,6 @@
     <string name="dlset_move_confirm">Move</string>
     <string name="dlset_moving">Moving…</string>
     <string name="dlset_move_failed">Move failed: %1$s</string>
-    <string name="dlset_auto">Auto</string>
+    <string name="pickers_auto">Auto</string>
+    <string name="dlset_cap_value">%1$d GB</string>
 </resources>

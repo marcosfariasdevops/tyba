@@ -23,9 +23,10 @@ class FeedDensityTest {
     }
 
     @Test
-    fun parseFallsBackToAuto() {
+    fun parseFallsBackToTheDefault() {
         assertEquals(FeedDensity.LIST, parseFeedDensity("LIST"))
         assertEquals(FeedDensity.AUTO, parseFeedDensity(null))
         assertEquals(FeedDensity.AUTO, parseFeedDensity("nonsense"))
+        assertEquals(FeedDensity.LIST, parseFeedDensity(null, LayoutScreen.DOWNLOADS.default))
     }
 }

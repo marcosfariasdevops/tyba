@@ -1,0 +1,199 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource) {
+    PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint),
+    DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint),
+    EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint),
+    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint),
+}
+
+@Composable
+private fun CategoryContent(library: Library, category: SettingsCategory) = when (category) {
+    SettingsCategory.PLAYBACK -> PlaybackSettings(library)
+    SettingsCategory.DOWNLOADS -> DownloadSettings(library)
+    SettingsCategory.EXTENSIONS -> ExtensionSettings(library)
+    SettingsCategory.DATA -> DataSettings(library)
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun SettingsScreen(library: Library, category: SettingsCategory?, onCategory: (SettingsCategory?) -> Unit, onBack: (() -> Unit)?) {
+    val title = stringResource(Res.string.nav_settings)
+    Column(Modifier.fillMaxSize()) {
+        when {
+            LocalShell.current.wide -> {
+                val shown = category ?: SettingsCategory.PLAYBACK
+                AppBar(title, onBack)
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.width(Sizes.settingsNav).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        SettingsCategory.entries.forEach { c ->
+                            NavigationDrawerItem(
+                                label = { Text(stringResource(c.title)) }, selected = c == shown, onClick = { onCategory(c) },
+                                icon = { Icon(c.icon, null) },
+                            )
+                        }
+                    }
+                    VerticalDivider()
+                    SettingsPage(stringResource(shown.title)) { CategoryContent(library, shown) }
+                }
+            }
+            category == null -> {
+                AppBar(title, onBack)
+                SettingsPage {
+                    SettingsCategory.entries.forEach { c ->
+                        SettingRow(
+                            stringResource(c.title), stringResource(c.hint), onClick = { onCategory(c) },
+                            leading = { Icon(c.icon, null, tint = MaterialTheme.colorScheme.primary) },
+                        )
+                    }
+                }
+            }
+            else -> {
+                BackHandler { onCategory(null) }
+                AppBar(stringResource(category.title), { onCategory(null) })
+                SettingsPage { CategoryContent(library, category) }
+            }
+        }
+    }
+}
+
+// why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column
+@Composable
+internal fun SettingsPage(heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(vertical = Spacing.sm)) {
+            if (heading != null) Text(
+                heading, Modifier.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun SettingRow(
+    title: String,
+    hint: String? = null,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled, onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) Box(Modifier.padding(end = Spacing.lg)) { leading() }
+        Column(Modifier.weight(1f).padding(end = Spacing.lg)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing()
+    }
+}
+
+// why: an icon button pads its glyph by 12dp, so it shifts out to put the glyph on the gutter, where a text button's edge sits
+internal val TrailingIcon = Modifier.offset(x = Spacing.md)
+
+@Composable
+internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
+    Text(text, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.bodyMedium, color = color)
+
+@Composable
+internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) =
+    SettingRow(title, hint, Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)) { Switch(checked, null) }
+
+@Composable
+internal fun <T> ChoiceRow(title: String, hint: String? = null, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    SettingRow(title, hint, onClick = { open = true }) {
+        Box {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(open, { open = false }) {
+                options.forEach { (value, label) ->
+                    DropdownMenuItem(
+                        { Text(label) }, { open = false; onPick(value) },
+                        leadingIcon = { if (value == selected) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ActionRow(
+    title: String,
+    hint: String? = null,
+    action: String,
+    enabled: Boolean = true,
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
+    onClick: () -> Unit,
+) = SettingRow(title, hint) {
+    if (secondary != null) TextButton(onSecondary, enabled = enabled) { Text(secondary) }
+    OutlinedButton(onClick, enabled = enabled) { Text(action) }
+}

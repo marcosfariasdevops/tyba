@@ -21,7 +21,6 @@ kotlin {
             // why: :android and :desktop draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(compose.foundation)
             implementation(compose.material3)
-            implementation(compose.material3AdaptiveNavigationSuite)
             implementation(compose.components.resources)
             implementation(libs.navigation.compose)
             implementation(libs.material.icons.core)

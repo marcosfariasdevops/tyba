@@ -1,6 +1,4 @@
 <resources>
     <string name="pickers_unknown_language">Unknown</string>
-    <string name="pickers_auto">Auto</string>
-    <string name="pickers_off">Off</string>
     <string name="pickers_normal">Normal</string>
 </resources>

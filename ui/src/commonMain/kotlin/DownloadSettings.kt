@@ -1,17 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,78 +34,50 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val CAPS_GB = listOf(1, 2, 5, 10, 20, 50, 100)
-private val QUALITY_HEIGHTS = listOf(2160, 1440, 1080, 720, 480, 360, 240, 144)
 
 @Composable
 fun DownloadSettings(library: Library) {
     val downloads = LocalPlayerUi.current.downloads
     val scope = rememberCoroutineScope()
-    val archive by library.archiveEnabled().collectAsState(false)
-    val cap by library.archiveCapBytes().collectAsState(DEFAULT_ARCHIVE_CAP_BYTES)
-    val wifi by library.archiveWifiOnly().collectAsState(true)
-    val quality by library.downloadQuality().collectAsState(DEFAULT_QUALITY)
-    val follows by library.downloadQualityFollowsPlayback().collectAsState(true)
-    var capMenu by remember { mutableStateOf(false) }
-    var qualityMenu by remember { mutableStateOf(false) }
+    val archive by remember { library.archiveEnabled() }.collectAsState(false)
+    val cap by remember { library.archiveCapBytes() }.collectAsState(DEFAULT_ARCHIVE_CAP_BYTES)
+    val wifi by remember { library.archiveWifiOnly() }.collectAsState(true)
+    val quality by remember { library.downloadQuality() }.collectAsState(DEFAULT_QUALITY)
+    val follows by remember { library.downloadQualityFollowsPlayback() }.collectAsState(true)
     var current by remember { mutableStateOf<DownloadLocation?>(null) }
     var pending by remember { mutableStateOf<DownloadLocation?>(null) }
     var moving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val locSetting by library.db.settings().observe(DOWNLOAD_LOCATION_SETTING).collectAsState(null)
+    val locSetting by remember { library.db.settings().observe(DOWNLOAD_LOCATION_SETTING) }.collectAsState(null)
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
-    val auto = stringResource(Res.string.dlset_auto)
-    val follow = stringResource(Res.string.dlset_quality_follow)
-    fun label(q: Quality) = if (q is Quality.Max) "${q.height}p" else auto
 
-    Column(Modifier.fillMaxWidth()) {
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.dlset_archive)) },
-            supportingContent = { Text(stringResource(Res.string.dlset_archive_hint)) },
-            trailingContent = { Switch(archive, { scope.launch { library.setArchiveEnabled(it) } }) },
+    SectionHeader(stringResource(Res.string.downloads_section_archive))
+    SwitchRow(stringResource(Res.string.dlset_archive), stringResource(Res.string.dlset_archive_hint), archive) { scope.launch { library.setArchiveEnabled(it) } }
+    ChoiceRow(
+        stringResource(Res.string.dlset_cap), stringResource(Res.string.dlset_cap_hint),
+        CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap,
+    ) { scope.launch { library.setArchiveCapBytes(it) } }
+    SwitchRow(stringResource(Res.string.dlset_wifi), checked = wifi) { scope.launch { library.setArchiveWifiOnly(it) } }
+
+    SectionHeader(stringResource(Res.string.downloads_section_manual))
+    ChoiceRow(
+        stringResource(Res.string.dlset_quality), stringResource(Res.string.dlset_quality_hint),
+        listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(), if (follows) null else quality,
+    ) { scope.launch { library.setDownloadQuality(it) } }
+
+    SectionHeader(stringResource(Res.string.dlset_location))
+    downloads.locations().forEachIndexed { i, loc ->
+        SettingRow(
+            if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path, loc.path.takeIf { i == 0 || loc.label != null },
+            onClick = { pending = loc }, enabled = !moving,
+            leading = { RadioButton(loc.path == current?.path, null, enabled = !moving) },
         )
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.dlset_cap)) },
-            supportingContent = { Text(stringResource(Res.string.dlset_cap_hint)) },
-            trailingContent = {
-                TextButton(onClick = { capMenu = true }) { Text("${cap / 1_000_000_000} GB") }
-                DropdownMenu(capMenu, { capMenu = false }) {
-                    CAPS_GB.forEach { n ->
-                        DropdownMenuItem(text = { Text("$n GB") }, onClick = { capMenu = false; scope.launch { library.setArchiveCapBytes(n * 1_000_000_000L) } })
-                    }
-                }
-            },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.dlset_wifi)) },
-            trailingContent = { Switch(wifi, { scope.launch { library.setArchiveWifiOnly(it) } }) },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.dlset_quality)) },
-            supportingContent = { Text(stringResource(Res.string.dlset_quality_hint)) },
-            trailingContent = {
-                TextButton(onClick = { qualityMenu = true }) { Text(if (follows) follow else label(quality)) }
-                DropdownMenu(qualityMenu, { qualityMenu = false }) {
-                    DropdownMenuItem(text = { Text(follow) }, onClick = { qualityMenu = false; scope.launch { library.setDownloadQuality(null) } })
-                    (listOf(Quality.Auto) + QUALITY_HEIGHTS.map { Quality.Max(it) }).forEach { q ->
-                        DropdownMenuItem(text = { Text(label(q)) }, onClick = { qualityMenu = false; scope.launch { library.setDownloadQuality(q) } })
-                    }
-                }
-            },
-        )
-        ListItem(headlineContent = { Text(stringResource(Res.string.dlset_location)) })
-        downloads.locations().forEachIndexed { i, loc ->
-            ListItem(
-                leadingContent = { RadioButton(loc.path == current?.path, { pending = loc }, enabled = !moving) },
-                headlineContent = { Text(if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path) },
-                supportingContent = { Text(loc.path) },
-            )
-        }
-        if (moving) ListItem(
-            leadingContent = { CircularProgressIndicator() },
-            headlineContent = { Text(stringResource(Res.string.dlset_moving)) },
-        )
-        error?.let { ListItem(headlineContent = { Text(stringResource(Res.string.dlset_move_failed, it)) }) }
     }
+    if (moving) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        SettingNote(stringResource(Res.string.dlset_moving))
+    }
+    error?.let { SettingNote(stringResource(Res.string.dlset_move_failed, it), MaterialTheme.colorScheme.error) }
 
     pending?.let { loc ->
         if (loc.path == current?.path) pending = null else ConfirmDialog(
@@ -123,7 +87,7 @@ fun DownloadSettings(library: Library) {
             onConfirm = {
                 moving = true
                 error = null
-                // library scope: the move survives leaving Settings
+                // why: the library scope lets the move survive leaving Settings
                 library.scope.launch { error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.message; moving = false }
             },
             onDismiss = { pending = null },

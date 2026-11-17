@@ -1,14 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,6 +14,11 @@ import androidx.compose.ui.Modifier
 import io.github.vinceglb.filekit.BookmarkData
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.bookmarkData
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.fromBookmarkData
 import io.github.vinceglb.filekit.name
@@ -28,15 +26,11 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.gitlab.marcosfariasdev.tyba.core.library.AUTO_BACKUP_FOLDER
 import io.gitlab.marcosfariasdev.tyba.core.library.AUTO_BACKUP_LAST
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportResult
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.autoBackupIfDue
 import io.gitlab.marcosfariasdev.tyba.core.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
@@ -46,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.importNewPipe
 import io.gitlab.marcosfariasdev.tyba.core.library.importOpml
 import io.gitlab.marcosfariasdev.tyba.core.library.importTakeout
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -65,20 +58,19 @@ private suspend fun folder(library: Library): PlatformFile? =
 fun DataSettings(library: Library) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    val notices = LocalNotices.current
     var pendingRestore by remember { mutableStateOf<PlatformFile?>(null) }
-    val folderValue by library.db.settings().observe(AUTO_BACKUP_FOLDER).collectAsState(null)
-    val lastValue by library.db.settings().observe(AUTO_BACKUP_LAST).collectAsState(null)
+    val folderValue by remember { library.db.settings().observe(AUTO_BACKUP_FOLDER) }.collectAsState(null)
+    val lastValue by remember { library.db.settings().observe(AUTO_BACKUP_LAST) }.collectAsState(null)
     var folderName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(folderValue) {
         folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
     }
 
-    fun launchOp(errorKey: suspend (Throwable) -> String = { getString(Res.string.data_error, it.message ?: it.toString()) }, block: suspend () -> String) {
+    fun launchOp(errorKey: suspend (Throwable) -> String = { getString(Res.string.common_failed, it.message ?: it.toString()) }, block: suspend () -> String) {
         scope.launch {
             busy = true
-            message = try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { errorKey(e) }
-            busy = false
+            try { notices.show(try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { errorKey(e) }) } finally { busy = false }
         }
     }
 
@@ -123,47 +115,23 @@ fun DataSettings(library: Library) {
         )
     }
 
-    Column(Modifier.fillMaxWidth()) {
-        if (busy) CircularProgressIndicator()
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.data_import)) },
-            supportingContent = { Text(stringResource(Res.string.data_import_hint)) },
-            trailingContent = { TextButton(onClick = { importer.launch() }, enabled = !busy) { Text(stringResource(Res.string.data_import)) } },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.data_export_opml)) },
-            trailingContent = { TextButton(onClick = { opmlSaver.launch("tyba-subscriptions", "opml") }, enabled = !busy) { Text(stringResource(Res.string.data_export_opml)) } },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.data_backup_now)) },
-            trailingContent = {
-                TextButton(onClick = { backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz") }, enabled = !busy) { Text(stringResource(Res.string.data_backup_now)) }
-            },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.data_restore)) },
-            trailingContent = { TextButton(onClick = { restorePicker.launch() }, enabled = !busy) { Text(stringResource(Res.string.data_restore)) } },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.data_auto_folder)) },
-            supportingContent = {
-                Column {
-                    Text(folderName ?: stringResource(Res.string.data_off))
-                    lastValue?.toLongOrNull()?.let { Text(stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it)))) }
-                }
-            },
-            trailingContent = {
-                Row {
-                    TextButton(onClick = { folderPicker.launch() }, enabled = !busy) { Text(stringResource(Res.string.data_choose_folder)) }
-                    if (folderValue != null) TextButton(
-                        onClick = {launchOp { library.db.settings().delete(AUTO_BACKUP_FOLDER); getString(Res.string.data_off) } },
-                        enabled = !busy,
-                    ) { Text(stringResource(Res.string.data_turn_off)) }
-                }
-            },
-        )
-        message?.let { Text(it) }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    SectionHeader(stringResource(Res.string.data_section_subscriptions))
+    ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
+    ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
+
+    SectionHeader(stringResource(Res.string.data_section_backup))
+    ActionRow(stringResource(Res.string.data_backup), stringResource(Res.string.data_backup_hint), stringResource(Res.string.data_backup_action), !busy) {
+        backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
     }
+    ActionRow(stringResource(Res.string.data_restore), stringResource(Res.string.data_restore_body), stringResource(Res.string.data_choose_file), !busy) { restorePicker.launch() }
+    val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
+    ActionRow(
+        stringResource(Res.string.data_auto), listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
+        stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder), !busy,
+        secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
+        onSecondary = { launchOp { library.db.settings().delete(AUTO_BACKUP_FOLDER); getString(Res.string.data_auto_off) } },
+    ) { folderPicker.launch() }
 }
 
 @Composable

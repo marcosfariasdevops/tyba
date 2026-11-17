@@ -48,7 +48,7 @@ fun AudioMenu(expanded: Boolean, onDismiss: () -> Unit, options: List<AudioOptio
 
 @Composable
 fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, selected: String?, onPick: (String?) -> Unit) {
-    val off = stringResource(Res.string.pickers_off)
+    val off = stringResource(Res.string.common_off)
     val labels = tracks.map { it.label ?: languageLabel(it.language) }
     PickerMenu(
         expanded, onDismiss,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,14 +24,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
@@ -41,6 +49,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -63,12 +73,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
+import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -129,6 +145,7 @@ internal fun Thumbnail(
     watched: Boolean = false,
     downloaded: Boolean = false,
     shape: Shape = MaterialTheme.shapes.medium,
+    indeterminate: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     var loaded by remember(url) { mutableStateOf(false) }
@@ -141,6 +158,12 @@ internal fun Thumbnail(
         }
         // why: hidden once the image is in, or it would show through dimmed (watched) and letterboxed art
         if (!loaded) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+        // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
+        if (url != null && !failed && type == ContentType.PODCAST) AsyncImage(
+            url, null, Modifier.fillMaxSize().blur(Spacing.lg),
+            contentScale = ContentScale.Crop,
+            alpha = if (watched) 0.15f else 0.35f,
+        )
         if (url != null && !failed) AsyncImage(
             url, null, Modifier.fillMaxSize(),
             contentScale = if (type == ContentType.PODCAST) ContentScale.Fit else ContentScale.Crop,
@@ -150,13 +173,16 @@ internal fun Thumbnail(
         )
         if (watched) Badge(Alignment.TopStart) { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
         if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge)) }
-        if (type == ContentType.PODCAST) Badge(Alignment.BottomStart) { BadgeIcon(Icons.Default.Mic, stringResource(Res.string.feed_type_podcast)) }
+        if (type == ContentType.PODCAST) Badge(Alignment.BottomStart) { BadgeIcon(Icons.Default.Mic, stringResource(Res.string.type_podcast)) }
         if (type == ContentType.LIVE) Badge(Alignment.BottomEnd, LiveRed) {
             Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall, color = OnScrim)
         } else if (durationSeconds != null) Badge(Alignment.BottomEnd) {
             Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
         }
-        if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
+        if (indeterminate) LinearProgressIndicator(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar),
+            trackColor = OnScrim.copy(alpha = 0.3f), gapSize = 0.dp,
+        ) else if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
         }
     }
@@ -258,21 +284,27 @@ private fun hoverTone(interaction: MutableInteractionSource): Color {
 @Composable
 internal fun MediaCard(
     item: PlayItem,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     meta: String? = item.creatorName,
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     compact: Boolean = false,
     large: Boolean = false,
     progress: Float? = null,
+    indeterminate: Boolean = false,
     watched: Boolean = false,
     downloaded: Boolean = false,
     actions: List<ItemAction> = emptyList(),
+    queueActions: Boolean = true,
+    downloadActions: Boolean = item.type != ContentType.LIVE,
 ) {
+    val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.large).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(item.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded)
+            Thumbnail(item.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate)
             Row(Modifier.padding(top = Spacing.sm)) {
                 Text(
                     item.title, Modifier.weight(1f),
@@ -282,17 +314,14 @@ internal fun MediaCard(
                 // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
                 if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
                     IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions)
+                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions)
                 }
             }
             // below the title row, so the meta line gets the card's full width
-            if (meta != null) Text(
-                meta, Modifier.padding(top = 2.dp),
-                style = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (meta != null) Text(meta, Modifier.padding(top = 2.dp), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status != null) Text(status, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions) }
     }
 }
 
@@ -306,6 +335,7 @@ internal fun MediaRow(
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     progress: Float? = null,
+    indeterminate: Boolean = false,
     watched: Boolean = false,
     downloaded: Boolean = false,
     actions: List<ItemAction> = emptyList(),
@@ -318,7 +348,7 @@ internal fun MediaRow(
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         // why: the overflow button's own 12dp inset completes the end gutter
         Row(Modifier.padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(item.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.small)
+            Thumbnail(item.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.small, indeterminate)
             Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
@@ -335,5 +365,92 @@ internal fun MediaRow(
             }
         }
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions) }
+    }
+}
+
+internal class GridLayout(val density: FeedDensity, val width: Dp) {
+    val list = density == FeedDensity.LIST
+    val columns = feedColumns(density, width.value.toInt())
+    // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
+    val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
+    val large = !list && columns == 1 && width >= Sizes.largeCard
+    // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the gutter to line up with the artwork
+    val inset = if (list) Spacing.gutter else Spacing.sm
+}
+
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred, a list is capped and stays on the gutter
+@Composable
+internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
+    val centred = maxOf(Spacing.sm, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
+    val padding = when {
+        layout.list -> PaddingValues(end = maxOf(0.dp, layout.width - Sizes.listMax), bottom = Spacing.lg)
+        layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
+        else -> PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg)
+    }
+    LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+}
+
+internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, text: @Composable () -> String) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset) }
+
+internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable () -> String) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+        Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+internal fun LazyGridScope.loadingSkeletons(layout: GridLayout) = items(12) { if (layout.list) SkeletonRow() else SkeletonCard() }
+
+// why: a card has no room for a trailing button, so [primary] leads its menu instead
+@Composable
+internal fun MediaEntry(
+    item: PlayItem,
+    onClick: (() -> Unit)?,
+    layout: GridLayout,
+    meta: String? = item.creatorName,
+    compactMeta: String? = meta,
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    progress: Float? = null,
+    indeterminate: Boolean = false,
+    watched: Boolean = false,
+    downloaded: Boolean = false,
+    actions: List<ItemAction> = emptyList(),
+    primary: ItemAction? = null,
+    queueActions: Boolean = true,
+    downloadActions: Boolean = item.type != ContentType.LIVE,
+) {
+    if (layout.list) MediaRow(
+        item, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
+        watched = watched, downloaded = downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
+        trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
+    ) else MediaCard(
+        item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
+        compact = layout.compact, large = layout.large, progress = progress, indeterminate = indeterminate,
+        watched = watched, downloaded = downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
+    )
+}
+
+@Composable
+internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconAction(if (current == FeedDensity.LIST) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true })
+        DropdownMenu(open, { open = false }) {
+            FeedDensity.entries.forEach { d ->
+                val label = when (d) {
+                    FeedDensity.AUTO -> stringResource(Res.string.layout_auto)
+                    FeedDensity.ONE -> stringResource(Res.string.layout_one)
+                    FeedDensity.LIST -> stringResource(Res.string.layout_list)
+                    else -> stringResource(Res.string.layout_columns, d.columns!!)
+                }
+                DropdownMenuItem(
+                    { Text(label) }, { open = false; scope.launch { library.setDensity(screen, d) } },
+                    leadingIcon = { if (d == current) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
+                    // why: a column count this window is too narrow for would silently fall back, so it is not offered
+                    enabled = d.columns == null || feedColumns(d, width.value.toInt()) == d.columns,
+                )
+            }
+        }
     }
 }
