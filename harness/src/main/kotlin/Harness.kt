@@ -56,6 +56,7 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "uploads" -> json.encodeToJsonElement(uploads(arg(0), args.getOrNull(1)))
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
+        "segments" -> json.encodeToJsonElement(segments(arg(0), arg(1), arg(2)))
         else -> throw IllegalArgumentException("unknown call: $call")
     }
 }

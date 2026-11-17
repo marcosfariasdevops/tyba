@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -12,8 +13,10 @@ import kotlinx.coroutines.Dispatchers
     entities = [
         Subscription::class, Group::class, GroupMember::class, FeedItem::class,
         Repo::class, InstalledExtension::class, Grant::class, StoredValue::class, Setting::class,
+        HistoryEntry::class, QueueEntry::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -23,6 +26,8 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun feed(): FeedDao
     public abstract fun extensions(): ExtensionDao
     public abstract fun settings(): SettingsDao
+    public abstract fun history(): HistoryDao
+    public abstract fun queue(): QueueDao
 }
 
 // why: Room's KSP processor generates the actual for each target

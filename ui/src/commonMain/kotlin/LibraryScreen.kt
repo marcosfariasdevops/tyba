@@ -13,19 +13,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun LibraryScreen(library: Library) {
+fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit = {}) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = selected) {
             Tab(selected == 0, { selected = 0 }, text = { Text(stringResource(Res.string.library_tab_subscriptions)) })
             Tab(selected == 1, { selected = 1 }, text = { Text(stringResource(Res.string.library_tab_groups)) })
+            Tab(selected == 2, { selected = 2 }, text = { Text(stringResource(Res.string.library_tab_history)) })
         }
         Box(Modifier.weight(1f)) {
-            if (selected == 0) SubscriptionsPane(library) else GroupsPane(library)
+            when (selected) {
+                0 -> SubscriptionsPane(library)
+                1 -> GroupsPane(library)
+                else -> HistoryPane(library, onPlay)
+            }
         }
     }
 }

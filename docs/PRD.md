@@ -61,7 +61,7 @@ Casting comes later.
 ## Testing
 - Unit tests in `:core`: feed merge, archive eviction, imports, manifest and signature checks.
 - An extension harness runs an extension's JS against recorded HTTP responses, so CI never hits live sites.
-- The player is covered by a manual checklist: DASH with separate A/V, live HLS, podcast MP3.
+- The player is covered by a manual checklist: DASH with separate A/V, live HLS, podcast MP3 ([checklist](player-checklist.md)).
 - No UI test suite in v1.
 
 ## Infrastructure

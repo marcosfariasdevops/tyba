@@ -1,0 +1,10 @@
+<resources>
+    <string name="stats_resolution">Resolution %1$s</string>
+    <string name="stats_video_codec">Video codec %1$s</string>
+    <string name="stats_audio_codec">Audio codec %1$s</string>
+    <string name="stats_fps">FPS %1$s</string>
+    <string name="stats_dropped">Dropped frames %1$s</string>
+    <string name="stats_buffer">Buffer %1$s s</string>
+    <string name="stats_bitrate">Bitrate %1$s Mbps</string>
+    <string name="stats_stream">Stream %1$s</string>
+</resources>

@@ -45,6 +45,20 @@ class HarnessTest {
         assertFailsWith<ReplayFailure> { replay(changed, rec) }
     }
 
+    @Test fun segmentsFixtureRecordsAndReplays() = runTest {
+        val seg = VerifiedExtension(
+            Manifest("test.segments", "Segments", "1.0.0", "1.1.0", listOf("example.org"), setOf(Capability.SEGMENTS), segmentSources = listOf("youtube")),
+            """globalThis.extension = { async segments(source, itemId, url) {
+                const r = await http.get("https://example.org/segments/" + itemId);
+                return JSON.parse(r.body);
+            } };""",
+        )
+        val body = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "[{\"startSeconds\":0,\"endSeconds\":12.5,\"category\":\"intro\"}]") }
+        val rec = record(seg, "segments", listOf("youtube", "abc", "https://youtube.com/watch?v=abc"), body)
+        assertEquals(1, rec.exchanges.size)
+        replay(seg, json.decodeFromString(json.encodeToString(rec)))
+    }
+
     @Test fun indexIsSignedAndVerifiable() {
         val root = createTempDirectory().toFile()
         val dir = File(root, "ext").apply { File(this, "dist").mkdirs() }

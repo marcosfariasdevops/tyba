@@ -33,6 +33,20 @@ public class BackupRejected(message: String) : Exception(message)
 )
 @Serializable internal data class BRepo(val url: String, val publicKey: String)
 @Serializable internal data class BGrant(val extensionId: String, val domain: String)
+@Serializable internal data class BHistory(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val positionMillis: Long = 0,
+    val durationMillis: Long? = null,
+    val lastWatchedAtMillis: Long,
+    val finished: Boolean = false,
+)
 @Serializable internal data class Backup(
     val version: Int,
     val createdAtMillis: Long,
@@ -41,6 +55,7 @@ public class BackupRejected(message: String) : Exception(message)
     val repos: List<BRepo>,
     val grants: List<BGrant>,
     val settings: Map<String, String>,
+    val history: List<BHistory> = emptyList(),
 )
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -57,6 +72,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         db.extensions().listRepos().map { BRepo(it.url, it.publicKey) },
         db.extensions().listGrants().map { BGrant(it.extensionId, it.domain) },
         db.settings().list().filter { !it.key.startsWith("device.") }.associate { it.key to it.value },
+        db.history().list().map { BHistory(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) },
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -88,7 +104,7 @@ private fun decode(bytes: ByteArray): Backup {
     return backup
 }
 
-/** Replaces subscriptions, groups, grants and synced settings with the backup's; repos are merged. Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, grants, watch history and synced settings with the backup's; repos are merged. Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(bytes: ByteArray) {
     val b = decode(bytes)
     db.useWriterConnection { tx ->
@@ -106,6 +122,8 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
             db.extensions().insertRepos(b.repos.map { Repo(it.url, it.publicKey, b.createdAtMillis) })
             db.settings().deleteSynced()
             for ((k, v) in b.settings) if (!k.startsWith("device.")) db.settings().put(Setting(k, v))
+            db.history().deleteAll()
+            db.history().insertAll(b.history.map { HistoryEntry(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) })
         }
     }
 }

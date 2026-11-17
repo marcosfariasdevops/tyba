@@ -29,6 +29,7 @@ class BackupTest {
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
+        lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false))
     }
 
     private suspend fun snapshot(lib: Library) = listOf(
@@ -38,6 +39,7 @@ class BackupTest {
         lib.db.extensions().listRepos().map { it.url to it.publicKey },
         lib.db.extensions().listGrants(),
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
+        lib.db.history().list(),
     )
 
     @Test fun roundTrip() = runTest {
@@ -48,6 +50,15 @@ class BackupTest {
         assertEquals(snapshot(src), snapshot(dst))
         assertNull(dst.db.settings().get("device.x"))
         assertEquals("dark", dst.db.settings().get("theme"))
+    }
+
+    @Test fun restoresBackupWithoutHistoryKey() = runTest {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
+        val lib = testLibrary()
+        fill(lib)
+        lib.restoreBackup(out.toByteArray())
+        assertTrue(lib.db.history().list().isEmpty())
     }
 
     @Test fun restoreReplaces() = runTest {

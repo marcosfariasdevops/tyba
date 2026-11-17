@@ -1,0 +1,260 @@
+package io.gitlab.marcosfariasdev.tyba.core.player
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.Setting
+import io.gitlab.marcosfariasdev.tyba.core.library.playNext
+import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.resumePosition
+import io.gitlab.marcosfariasdev.tyba.core.library.takeNext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+public const val SPEED_SETTING: String = "player.speed"
+public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
+public val SPEEDS: List<Float> = (1..12).map { it * 0.25f }
+
+public data class NowPlaying(
+    val item: PlayItem,
+    val loading: Boolean = true,
+    val error: String? = null,
+    val detail: Detail? = null,
+    val streams: Streams? = null,
+    val segments: List<Segment> = emptyList(),
+    val live: Boolean = false,
+    val quality: Quality = DEFAULT_QUALITY,
+    val audioLanguage: String? = null,
+    val audioOnly: Boolean = false,
+)
+
+public sealed interface PlayerNotice {
+    public data class Skipped(val segment: Segment) : PlayerNotice
+    public data class AskSkip(val segment: Segment) : PlayerNotice
+    public data class Failed(val message: String) : PlayerNotice
+}
+
+private const val PLAYED_CAP = 50
+private const val RECORD_EVERY_MILLIS = 5_000L
+private const val RESTART_MILLIS = 5_000L
+
+/** The one player of the process. Every engine call runs in [scope] (the main thread). */
+public class PlayerController(
+    private val library: Library,
+    public val engine: PlayerEngine,
+    private val scope: CoroutineScope,
+    private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
+) {
+    private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
+    public val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
+    private val _notices = MutableSharedFlow<PlayerNotice>(extraBufferCapacity = 16)
+    public val notices: SharedFlow<PlayerNotice> = _notices
+
+    private val played = ArrayDeque<PlayItem>()
+    private val handled = mutableSetOf<Segment>()
+    internal var actions: Map<SegmentCategory, SegmentAction> = emptyMap()
+        private set
+    private var queueHasNext = false
+    private var wasPlaying = false
+    private var lastRecordMillis = 0L
+    private var loadJob: Job? = null
+
+    init {
+        scope.launch { engine.state.collect { onState(it) } }
+        scope.launch { engine.events.collect { onEvent(it) } }
+        scope.launch { library.segmentActions().collect { actions = it } }
+        scope.launch { library.queue().collect { queueHasNext = it.isNotEmpty(); updateNavigation() } }
+    }
+
+    private fun updateNavigation() = engine.setQueueNavigation(hasPrevious = played.isNotEmpty(), hasNext = queueHasNext)
+
+    public fun open(item: PlayItem) {
+        loadJob?.cancel()
+        loadJob = scope.launch { play(item) }
+    }
+
+    public suspend fun play(item: PlayItem): Unit = start(item, push = true)
+
+    private suspend fun start(item: PlayItem, push: Boolean) {
+        val current = _nowPlaying.value
+        saveProgress()
+        if (push && current != null) {
+            played.addLast(current.item)
+            if (played.size > PLAYED_CAP) played.removeFirst()
+        }
+        updateNavigation()
+        _nowPlaying.value = NowPlaying(item)
+        handled.clear()
+        wasPlaying = false
+        lastRecordMillis = library.clock()
+        try {
+            val (detail, streams, segments) = coroutineScope {
+                val seg = async { if (item.source == RSS_SOURCE) emptyList() else library.fetchSegments(item) }
+                if (item.source == RSS_SOURCE) Triple(null, podcastStreams(item), seg.await())
+                else {
+                    val rt = library.openRuntime(item.source) ?: throw IllegalStateException("No extension for ${item.source}")
+                    val r = rt.use { Pair(runCatching { it.detail(item.itemId) }.getOrNull(), it.streams(item.itemId)) }
+                    Triple(r.first, r.second, seg.await())
+                }
+            }
+            val live = streams.live || item.type == ContentType.LIVE
+            val quality = library.defaultQuality().first()
+            val language = pickAudioLanguage(audioLanguagesOf(streams), systemLanguage())
+            val audioOnly = library.db.settings().get(AUDIO_ONLY_SETTING) == "true"
+            val start = if (live) 0 else library.resumePosition(item)
+            val source = buildSource(item, streams, quality, language, audioOnly, start)
+            engine.load(source)
+            engine.setSpeed(if (live) 1f else savedSpeed())
+            engine.play()
+            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly)
+            if (live) library.recordProgress(item, 0, null, true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val msg = e.message ?: e.toString()
+            _nowPlaying.update { it?.copy(loading = false, error = msg) }
+            _notices.emit(PlayerNotice.Failed(msg))
+        }
+    }
+
+    private suspend fun savedSpeed(): Float = library.db.settings().get(SPEED_SETTING)?.toFloatOrNull()?.coerceIn(SPEEDS.first(), SPEEDS.last()) ?: 1f
+
+    private suspend fun saveProgress() {
+        val np = _nowPlaying.value ?: return
+        if (np.loading || np.live) return
+        val s = engine.state.value
+        if (s.loaded) library.recordProgress(np.item, s.positionMillis, s.durationMillis, false)
+    }
+
+    public fun togglePlay() { if (engine.state.value.playing) engine.pause() else engine.play() }
+    public fun seekTo(ms: Long): Unit = engine.seekTo(ms.coerceAtLeast(0))
+    public fun seekBy(deltaMs: Long): Unit = seekTo(engine.state.value.positionMillis + deltaMs)
+    public fun seekToFraction(f: Float) {
+        engine.state.value.durationMillis?.let { seekTo((it * f.coerceIn(0f, 1f)).toLong()) }
+    }
+    public fun goLive(): Unit = engine.seekToLiveEdge()
+
+    public fun setSpeed(speed: Float) {
+        if (_nowPlaying.value?.live == true) return
+        val v = speed.coerceIn(SPEEDS.first(), SPEEDS.last())
+        engine.setSpeed(v)
+        scope.launch { library.db.settings().put(Setting(SPEED_SETTING, v.toString())) }
+    }
+
+    public fun stepSpeed(up: Boolean) {
+        val cur = engine.state.value.speed
+        val i = SPEEDS.indices.minBy { kotlin.math.abs(SPEEDS[it] - cur) }
+        setSpeed(SPEEDS[(if (up) i + 1 else i - 1).coerceIn(SPEEDS.indices)])
+    }
+
+    public fun setQuality(q: Quality) {
+        val np = _nowPlaying.value ?: return
+        _nowPlaying.value = np.copy(quality = q)
+        if (np.streams?.let(::hasAdaptive) == true) engine.setMaxHeight((q as? Quality.Max)?.height) else reload()
+    }
+
+    public fun setAudioLanguage(lang: String?) {
+        val np = _nowPlaying.value ?: return
+        _nowPlaying.value = np.copy(audioLanguage = lang)
+        if (np.streams?.let(::hasAdaptive) == true) {
+            val p = lang?.substringBefore('-')?.lowercase()
+            engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
+                ?.let { engine.selectAudio(it.id) }
+        } else reload()
+    }
+
+    public fun setAudioOnly(on: Boolean) {
+        val np = _nowPlaying.value ?: return
+        _nowPlaying.value = np.copy(audioOnly = on)
+        scope.launch { library.db.settings().put(Setting(AUDIO_ONLY_SETTING, on.toString())) }
+        reload()
+    }
+
+    /** Reloads the current item with the current choices, at the current position. */
+    private fun reload() {
+        val np = _nowPlaying.value ?: return
+        val streams = np.streams ?: return
+        val s = engine.state.value
+        runCatching { buildSource(np.item, streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis) }
+            .onSuccess {
+                engine.load(it)
+                engine.setSpeed(if (np.live) 1f else s.speed)
+                if (s.playing) engine.play() else engine.pause()
+            }
+            .onFailure { scope.launch { _notices.emit(PlayerNotice.Failed(it.message ?: it.toString())) } }
+    }
+
+    public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
+    public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
+
+    public suspend fun next() {
+        library.takeNext()?.let { play(it) }
+    }
+
+    public suspend fun previous() {
+        val np = _nowPlaying.value ?: return
+        if (engine.state.value.positionMillis > RESTART_MILLIS || played.isEmpty()) return seekTo(0)
+        library.playNext(np.item)
+        start(played.removeLast(), push = false)
+    }
+
+    public suspend fun close() {
+        loadJob?.cancel()
+        saveProgress()
+        engine.stop()
+        _nowPlaying.value = null
+        wasPlaying = false
+    }
+
+    internal suspend fun onState(s: EngineState) {
+        val np = _nowPlaying.value ?: return
+        if (np.loading || np.error != null || !s.loaded || np.live) return
+        val now = library.clock()
+        val paused = wasPlaying && !s.playing
+        wasPlaying = s.playing
+        if (paused || (s.playing && now - lastRecordMillis >= RECORD_EVERY_MILLIS)) {
+            lastRecordMillis = now
+            library.recordProgress(np.item, s.positionMillis, s.durationMillis, false)
+        }
+        when (val d = decideSkip(s.positionMillis, np.segments, actions, handled)) {
+            SkipDecision.None -> {}
+            is SkipDecision.Skip -> { handled += d.segment; engine.seekTo(d.toMillis); _notices.emit(PlayerNotice.Skipped(d.segment)) }
+            is SkipDecision.Ask -> { handled += d.segment; _notices.emit(PlayerNotice.AskSkip(d.segment)) }
+        }
+    }
+
+    internal suspend fun onEvent(e: EngineEvent) {
+        when (e) {
+            EngineEvent.Ended -> {
+                val np = _nowPlaying.value ?: return
+                val s = engine.state.value
+                val d = s.durationMillis ?: s.positionMillis
+                library.recordProgress(np.item, d, d, false)
+                next()
+            }
+            EngineEvent.NextRequested -> next()
+            EngineEvent.PreviousRequested -> previous()
+        }
+    }
+}
+
+public fun qualityChoices(np: NowPlaying?, s: EngineState): List<Int> =
+    if (s.videoHeights.isNotEmpty()) s.videoHeights else np?.streams?.let(::heightsOf).orEmpty()

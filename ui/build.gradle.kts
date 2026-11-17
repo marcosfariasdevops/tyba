@@ -18,7 +18,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)
-            implementation(compose.foundation)
+            // why: :android and :desktop draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
+            api(compose.foundation)
             implementation(compose.material3)
             implementation(compose.material3AdaptiveNavigationSuite)
             implementation(compose.components.resources)
@@ -26,6 +27,9 @@ kotlin {
             implementation(libs.material.icons.core)
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.room.runtime)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
+            implementation(libs.compose.ui.backhandler)
         }
     }
 }

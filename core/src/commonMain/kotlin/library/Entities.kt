@@ -99,6 +99,37 @@ public data class StoredValue(val extensionId: String, val key: String, val valu
 @Entity(tableName = "settings")
 public data class Setting(@PrimaryKey val key: String, val value: String)
 
+@Entity(tableName = "history", primaryKeys = ["source", "itemId"], indices = [Index("lastWatchedAtMillis")])
+public data class HistoryEntry(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val positionMillis: Long = 0,
+    val durationMillis: Long? = null,
+    val lastWatchedAtMillis: Long,
+    val finished: Boolean = false,
+)
+
+@Entity(tableName = "queue", indices = [Index("position")])
+public data class QueueEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val position: Int,
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+)
+
 public class Converters {
     @TypeConverter public fun fromTypes(v: Set<ContentType>): String = v.joinToString(",") { it.name }
     @TypeConverter public fun toTypes(v: String): Set<ContentType> = v.split(',').filter { it.isNotEmpty() }.map { ContentType.valueOf(it) }.toSet()

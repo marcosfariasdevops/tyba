@@ -1,0 +1,34 @@
+<resources>
+    <string name="player_collapse">Collapse player</string>
+    <string name="player_previous">Previous</string>
+    <string name="player_next">Next</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_live">Live</string>
+    <string name="player_speed">Speed</string>
+    <string name="player_quality">Quality</string>
+    <string name="player_audio">Audio</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_audio_only">Audio only</string>
+    <string name="player_screenshot">Screenshot</string>
+    <string name="player_stats">Stats</string>
+    <string name="player_theater">Theater</string>
+    <string name="player_fullscreen">Fullscreen</string>
+    <string name="player_exit_fullscreen">Exit fullscreen</string>
+    <string name="player_retry">Retry</string>
+    <string name="player_show_more">Show more</string>
+    <string name="player_show_less">Show less</string>
+    <string name="player_chapters">Chapters</string>
+    <string name="player_skipped">Skipped: %1$s</string>
+    <string name="player_undo">Undo</string>
+    <string name="player_ask_skip">Skip %1$s?</string>
+    <string name="player_skip">Skip</string>
+    <string name="player_screenshot_saved">Saved to %1$s</string>
+    <string name="player_screenshot_failed">Couldn\'t save the screenshot</string>
+    <string name="player_queue_title">Up next</string>
+    <string name="player_queue_clear">Clear</string>
+    <string name="player_queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
+    <string name="player_queue_up">Move up</string>
+    <string name="player_queue_down">Move down</string>
+    <string name="player_queue_remove">Remove from queue</string>
+</resources>
