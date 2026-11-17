@@ -23,7 +23,15 @@
     <string name="settings_playback_hint">Quality, segments</string>
     <string name="settings_downloads_hint">Archive, quality, location</string>
     <string name="feed_filter">Filter</string>
-    <string name="feed_filter_types">Content type</string>
     <string name="feed_filter_sources">Source</string>
     <string name="history_search_close">Close search</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_more">More</string>
+    <string name="media_watched">Watched</string>
+    <string name="media_live">LIVE</string>
+    <string name="time_now">Just now</string>
+    <string name="time_minutes">%1$dm ago</string>
+    <string name="time_hours">%1$dh ago</string>
+    <string name="time_days">%1$dd ago</string>
+    <string name="time_weeks">%1$dw ago</string>
 </resources>

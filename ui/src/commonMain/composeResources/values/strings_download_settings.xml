@@ -13,7 +13,6 @@
     <string name="dlset_move_title">Move downloads?</string>
     <string name="dlset_move_body">Existing files are copied to %1$s.</string>
     <string name="dlset_move_confirm">Move</string>
-    <string name="dlset_cancel">Cancel</string>
     <string name="dlset_moving">Moving…</string>
     <string name="dlset_move_failed">Move failed: %1$s</string>
     <string name="dlset_auto">Auto</string>

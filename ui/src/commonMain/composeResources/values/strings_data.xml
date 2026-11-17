@@ -8,7 +8,6 @@
     <string name="data_restore_title">Restore backup?</string>
     <string name="data_restore_body">Restoring replaces your subscriptions, groups and settings</string>
     <string name="data_restore_confirm">Restore</string>
-    <string name="data_cancel">Cancel</string>
     <string name="data_auto_folder">Auto-backup folder</string>
     <string name="data_off">Off</string>
     <string name="data_choose_folder">Choose folder</string>

@@ -134,14 +134,13 @@ fun GroupsPane(library: Library) {
     }
 
     deleting?.let { g ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(Res.string.groups_delete_title)) },
-            text = { Text(stringResource(Res.string.groups_delete_body, g.name)) },
-            confirmButton = {
-                TextButton({ scope.launch { library.deleteGroup(g.id) }; deleting = null }) { Text(stringResource(Res.string.groups_delete_confirm)) }
-            },
-            dismissButton = { TextButton({ deleting = null }) { Text(stringResource(Res.string.groups_cancel)) } },
+        ConfirmDialog(
+            title = stringResource(Res.string.groups_delete_title),
+            text = stringResource(Res.string.groups_delete_body, g.name),
+            confirmLabel = stringResource(Res.string.groups_delete_confirm),
+            destructive = true,
+            onConfirm = { scope.launch { library.deleteGroup(g.id) } },
+            onDismiss = { deleting = null },
         )
     }
 }

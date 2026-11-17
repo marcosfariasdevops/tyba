@@ -116,20 +116,17 @@ fun DownloadSettings(library: Library) {
     }
 
     pending?.let { loc ->
-        if (loc.path == current?.path) pending = null else AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text(stringResource(Res.string.dlset_move_title)) },
-            text = { Text(stringResource(Res.string.dlset_move_body, loc.path)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pending = null
-                    moving = true
-                    error = null
-                    // library scope: the move survives leaving Settings
-                    library.scope.launch { error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.message; moving = false }
-                }) { Text(stringResource(Res.string.dlset_move_confirm)) }
+        if (loc.path == current?.path) pending = null else ConfirmDialog(
+            title = stringResource(Res.string.dlset_move_title),
+            text = stringResource(Res.string.dlset_move_body, loc.path),
+            confirmLabel = stringResource(Res.string.dlset_move_confirm),
+            onConfirm = {
+                moving = true
+                error = null
+                // library scope: the move survives leaving Settings
+                library.scope.launch { error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.message; moving = false }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(Res.string.dlset_cancel)) } },
+            onDismiss = { pending = null },
         )
     }
 }

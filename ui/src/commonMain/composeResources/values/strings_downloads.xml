@@ -22,9 +22,7 @@
     <string name="downloads_delete">Delete</string>
     <string name="downloads_pin">Pin</string>
     <string name="downloads_unpin">Unpin</string>
-    <string name="downloads_more">More</string>
     <string name="downloads_delete_title">Delete this download?</string>
     <string name="downloads_delete_body">The file is removed from this device.</string>
     <string name="downloads_delete_confirm">Delete</string>
-    <string name="downloads_delete_dismiss">Keep</string>
 </resources>

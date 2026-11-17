@@ -118,7 +118,7 @@ fun ExtensionsPane(library: Library) {
     }
 
     if (repos.isEmpty() && installed.isEmpty()) {
-        EmptyScreen(Icons.Default.Extension, stringResource(Res.string.ext_no_repos))
+        EmptyState(Icons.Default.Extension, stringResource(Res.string.ext_no_repos))
         return
     }
     val available = offered.orEmpty().filter { a -> installed.none { it.id == a.entry.id } }
@@ -132,7 +132,7 @@ fun ExtensionsPane(library: Library) {
                 ListItem(
                     headlineContent = { Text(ext.name) },
                     supportingContent = { Text(stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl))) },
-                    leadingContent = { LetterAvatar(ext.name) },
+                    leadingContent = { Avatar(ext.name) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
@@ -148,7 +148,7 @@ fun ExtensionsPane(library: Library) {
                 ListItem(
                     headlineContent = { Text(a.entry.name) },
                     supportingContent = { Text(stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl))) },
-                    leadingContent = { LetterAvatar(a.entry.name) },
+                    leadingContent = { Avatar(a.entry.name) },
                     trailingContent = {
                         Button(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, false) }) { Text(stringResource(Res.string.ext_install)) }
                     },
@@ -161,11 +161,12 @@ fun ExtensionsPane(library: Library) {
     }
 
     uninstallId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { uninstallId = null },
-            title = { Text(stringResource(Res.string.ext_uninstall_title)) },
-            confirmButton = { TextButton({ uninstallId = null; r.run { library.uninstall(id) } }) { Text(stringResource(Res.string.ext_uninstall)) } },
-            dismissButton = { TextButton({ uninstallId = null }) { Text(stringResource(Res.string.ext_cancel)) } },
+        ConfirmDialog(
+            title = stringResource(Res.string.ext_uninstall_title),
+            confirmLabel = stringResource(Res.string.ext_uninstall),
+            destructive = true,
+            onConfirm = { r.run { library.uninstall(id) } },
+            onDismiss = { uninstallId = null },
         )
     }
     approval?.let { (url, entry, domains) ->
@@ -179,7 +180,7 @@ fun ExtensionsPane(library: Library) {
                 }
             },
             confirmButton = { TextButton({ approval = null; doInstall(url, entry, true) }) { Text(stringResource(Res.string.ext_approve)) } },
-            dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.ext_cancel)) } },
+            dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 }
@@ -271,16 +272,17 @@ fun ExtensionRepoSettings(library: Library) {
                 }
             },
             confirmButton = { TextButton({ firstUse = null; input = ""; r.run { library.trustRepo(p) } }) { Text(stringResource(Res.string.ext_trust)) } },
-            dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.ext_cancel)) } },
+            dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
     removeRepoUrl?.let { url ->
-        AlertDialog(
-            onDismissRequest = { removeRepoUrl = null },
-            title = { Text(stringResource(Res.string.ext_remove_repo_title)) },
-            text = { Text(stringResource(Res.string.ext_remove_repo_warning)) },
-            confirmButton = { TextButton({ removeRepoUrl = null; r.run { library.removeRepo(url) } }) { Text(stringResource(Res.string.ext_remove)) } },
-            dismissButton = { TextButton({ removeRepoUrl = null }) { Text(stringResource(Res.string.ext_cancel)) } },
+        ConfirmDialog(
+            title = stringResource(Res.string.ext_remove_repo_title),
+            text = stringResource(Res.string.ext_remove_repo_warning),
+            confirmLabel = stringResource(Res.string.ext_remove),
+            destructive = true,
+            onConfirm = { r.run { library.removeRepo(url) } },
+            onDismiss = { removeRepoUrl = null },
         )
     }
 }
