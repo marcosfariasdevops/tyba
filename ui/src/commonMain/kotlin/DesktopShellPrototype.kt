@@ -62,6 +62,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,7 +111,7 @@ internal fun DesktopShell(
             ShellVariant.B -> TopNavShell(entries, settings, onSearch, player, content)
             ShellVariant.C -> CompactRailShell(entries, settings, onSearch, player, content)
         }
-        PrototypeSwitcher(Modifier.align(Alignment.TopCenter).padding(top = Spacing.sm))
+        PrototypeSwitcher(Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp))
     }
 }
 
@@ -192,7 +198,8 @@ private fun RailIcon(e: NavEntry) {
     val c = MaterialTheme.colorScheme
     Box(
         Modifier.padding(vertical = Spacing.xs).size(56.dp, 40.dp).clip(CircleShape)
-            .background(if (e.selected) c.secondaryContainer else Color.Transparent).clickable(onClick = e.onClick),
+            .background(if (e.selected) c.secondaryContainer else Color.Transparent).clickable(onClick = e.onClick)
+            .semantics(mergeDescendants = true) { text = AnnotatedString(e.label); role = Role.Tab; selected = e.selected },
         Alignment.Center,
     ) { e.icon() }
 }
@@ -220,7 +227,7 @@ private fun PlayerBar(player: PlayerUi) {
     val np = player.controller.nowPlaying.collectAsState().value ?: return
     val st by player.platform.engine.state.collectAsState()
     val scope = rememberCoroutineScope()
-    Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) { Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clickable { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
             Art(player, Modifier.width(112.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
             Column(Modifier.padding(horizontal = Spacing.md)) {
@@ -245,7 +252,7 @@ private fun PlayerBar(player: PlayerUi) {
             IconAction(Icons.Default.OpenInFull, "Expand", { player.expanded = true })
             IconAction(Icons.Default.Close, "Close", { scope.launch { player.controller.close() } })
         }
-    }
+    } }
 }
 
 @Composable
