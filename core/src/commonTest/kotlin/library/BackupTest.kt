@@ -16,7 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BackupTest {
-    private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5)
+    private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5, alwaysArchiveSinceMillis = 7)
     private val b = Subscription(RSS_SOURCE, "http://b", "B", url = "http://b", avatar = "av")
 
     private suspend fun fill(lib: Library) {
@@ -30,7 +30,13 @@ class BackupTest {
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
         lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false))
+        lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
     }
+
+    private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
+        "rss", id, ContentType.VIDEO, "T", "http://d", kind = DownloadKind.ARCHIVE, status = status, pinned = true, path = path,
+        sizeBytes = 3, detailJson = "{}", createdAtMillis = 1, completedAtMillis = 2,
+    )
 
     private suspend fun snapshot(lib: Library) = listOf(
         lib.db.subscriptions().list().map { it.copy(lastRefreshMillis = null) },
@@ -40,6 +46,7 @@ class BackupTest {
         lib.db.extensions().listGrants(),
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
         lib.db.history().list(),
+        lib.db.downloads().list(),
     )
 
     @Test fun roundTrip() = runTest {
@@ -59,6 +66,26 @@ class BackupTest {
         fill(lib)
         lib.restoreBackup(out.toByteArray())
         assertTrue(lib.db.history().list().isEmpty())
+    }
+
+    @Test fun restoreMarksMissingFiles() = runTest {
+        val src = testLibrary()
+        src.db.downloads().upsert(download("gone", "/nonexistent/x.mp4"))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        val d = dst.db.downloads().get("rss", "gone")!!
+        assertEquals(DownloadStatus.MISSING, d.status)
+        assertTrue(d.pinned)
+        assertEquals(DownloadKind.ARCHIVE, d.kind)
+    }
+
+    @Test fun restoreKeepsLocalDownloads() = runTest {
+        val src = testLibrary()
+        fill(src)
+        val dst = testLibrary()
+        dst.db.downloads().upsert(download("X", null, DownloadStatus.QUEUED))
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(setOf("X", "d1"), dst.db.downloads().list().map { it.itemId }.toSet())
     }
 
     @Test fun restoreReplaces() = runTest {
