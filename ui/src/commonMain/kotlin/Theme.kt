@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -63,6 +64,9 @@ private val TybaShapes = Shapes(
     medium = RoundedCornerShape(12.dp),
     large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(28.dp),
+    largeIncreased = RoundedCornerShape(20.dp),
+    extraLargeIncreased = RoundedCornerShape(32.dp),
+    extraExtraLarge = RoundedCornerShape(48.dp),
 )
 
 /** The one spacing scale; [gutter] is the distance from a screen edge to its content. */
@@ -103,4 +107,4 @@ internal val LiveRed = Color(0xFFD7334A)
 
 @Composable
 fun TybaTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = TybaDark, typography = TybaTypography, shapes = TybaShapes, content = content)
+    MaterialExpressiveTheme(TybaDark, MotionScheme.expressive(), TybaShapes, TybaTypography, content)

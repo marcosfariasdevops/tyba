@@ -32,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -158,7 +160,11 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
                 onLater = { scope.launch { library.setArchiveCardDone() } },
             )
-            PullToRefreshBox(refreshing, ::refresh, Modifier.fillMaxSize()) {
+            val pull = rememberPullToRefreshState()
+            PullToRefreshBox(
+                refreshing, ::refresh, Modifier.fillMaxSize(), state = pull,
+                indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
+            ) {
                 val current = items
                 val layout = density?.let { GridLayout(it, width) }
                 when {

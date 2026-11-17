@@ -15,7 +15,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +60,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
                 }
                 IconButton({ player.controller.togglePlay() }) {
-                    if (st.buffering) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp))
                     else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
                 }

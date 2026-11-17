@@ -13,9 +13,13 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -80,12 +84,20 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
 
 @Composable
 private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth()) {
+    Row(
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        val last = LibrarySection.entries.lastIndex
         LibrarySection.entries.forEachIndexed { i, s ->
-            // why: no check icon, or "Downloads" does not fit a third of a phone's width
-            SegmentedButton(s == selected, { onSelect(s) }, SegmentedButtonDefaults.itemShape(i, LibrarySection.entries.size), icon = {}) {
-                Text(stringResource(s.label), maxLines = 1)
-            }
+            ToggleButton(
+                s == selected, { onSelect(s) }, Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) { Text(stringResource(s.label), maxLines = 1) }
         }
     }
 }

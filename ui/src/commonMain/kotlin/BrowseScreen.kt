@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -114,7 +114,7 @@ fun BrowseScreen(library: Library) {
                 keyboardActions = KeyboardActions(onSearch = { run(more = false) }),
                 trailingIcon = { IconAction(Icons.Default.Search, stringResource(Res.string.browse_search), { run(more = false) }) },
             )
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
             val list = results
             val layout = density?.let { GridLayout(it, width) }
