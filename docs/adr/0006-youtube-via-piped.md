@@ -12,4 +12,4 @@ Talking to YouTube directly means posing as one of its own clients on a private 
 
 ## Consequences
 - YouTube needs a working Piped instance. Public ones are often down or bot-blocked by YouTube, so self-hosting is the reliable setup and onboarding has to say so.
-- Stream and thumbnail URLs point at the instance's proxy, so the player gets no access to googlevideo.com.
+- Stream and thumbnail URLs point at the instance's proxy, so playback never contacts YouTube directly; the instance sees what the user watches.
