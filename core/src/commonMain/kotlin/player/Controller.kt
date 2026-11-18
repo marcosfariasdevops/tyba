@@ -400,7 +400,7 @@ public class PlayerController(
             subtitleApplied = true
             subtitleTrack(s)?.let { engine.selectSubtitle(it.id) }
         }
-        if (np.live) return
+        if (np.live || !s.started) return
         val now = library.clock()
         val paused = wasPlaying && !s.playing
         wasPlaying = s.playing
@@ -408,11 +408,16 @@ public class PlayerController(
             lastRecordMillis = now
             record(np, s.positionMillis, s.durationMillis)
         }
-        // why: before the file starts (and while a seek settles) the engine reports 0 or the old position, so a skip there lands at the wrong time
-        if (!s.playing || s.buffering || s.durationMillis == null) return
+        // why: while a seek settles the engine still reports the position before it, so a skip there lands at the wrong time
+        if (!s.playing || s.buffering) return
         when (val d = decideSkip(s.positionMillis, np.segments, actions, handled)) {
             SkipDecision.None -> {}
-            is SkipDecision.Skip -> { handled += d.segment; engine.seekTo(d.toMillis); _notices.emit(PlayerNotice.Skipped(d.segment)) }
+            is SkipDecision.Skip -> {
+                handled += d.segment
+                println("(tyba.player) skip ${d.segment.category} at ${s.positionMillis}ms to ${d.toMillis}ms")
+                engine.seekTo(d.toMillis)
+                _notices.emit(PlayerNotice.Skipped(d.segment))
+            }
             is SkipDecision.Ask -> { handled += d.segment; _notices.emit(PlayerNotice.AskSkip(d.segment)) }
         }
     }
