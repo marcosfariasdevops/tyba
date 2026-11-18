@@ -19,10 +19,17 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.core.library.density
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -88,9 +95,14 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
     val rssLabel = stringResource(Res.string.source_rss)
+    val density by remember { library.density(LayoutScreen.GROUPS) }.collectAsState(null)
+    val d = density ?: LayoutScreen.GROUPS.default
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val width = maxWidth
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(Res.string.groups_title), onBack) {
+            LayoutAction(library, LayoutScreen.GROUPS, density, width)
             IconAction(Icons.Default.Add, stringResource(Res.string.groups_new), { onEdit(null) })
         }
         val groups = loaded
@@ -98,7 +110,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
             groups == null -> {}
             groups.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
             else -> LazyVerticalGrid(
-                GridCells.Adaptive(Sizes.playlistCard), Modifier.fillMaxSize(),
+                GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt())), Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
                 itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
@@ -117,7 +129,14 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
                         if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
                     ).joinToString(" · ")
                     val avatars = if (g.allChannels) subs else keys.mapNotNull { m -> subs.firstOrNull { it.source == m.source && it.creatorId == m.creatorId } }
-                    GroupCard(
+                    if (d.list) GroupRow(
+                        g, channels, summary, avatars, if (g.allChannels) subs.size else count,
+                        canUp = i > 0, canDown = i < groups.lastIndex,
+                        onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
+                        onDown = { scope.launch { library.moveGroup(g.id, i + 1) } },
+                        onEdit = { onEdit(g.id) }, onDelete = { deleting = g },
+                    )
+                    else GroupCard(
                         g, channels, summary, avatars, if (g.allChannels) subs.size else count,
                         canUp = i > 0, canDown = i < groups.lastIndex,
                         onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
@@ -127,6 +146,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
                 }
             }
         }
+    }
     }
 
     deleting?.let { g ->
@@ -148,11 +168,10 @@ private fun GroupCard(
     g: Group, channels: String, summary: String, avatars: List<Subscription>, total: Int,
     canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val ring = MaterialTheme.colorScheme.surfaceContainerHigh
     Column(
-        Modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+        Modifier.testTag("group-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
             .clickable(interaction, LocalIndication.current, onClick = onEdit).padding(Spacing.sm),
     ) {
         Box(
@@ -163,13 +182,7 @@ private fun GroupCard(
             else {
                 // why: the last slot becomes the "+n" circle when members overflow, so the row never exceeds SHOWN_AVATARS circles
                 val shown = if (total > SHOWN_AVATARS) SHOWN_AVATARS - 1 else avatars.size.coerceAtMost(SHOWN_AVATARS)
-                Row(horizontalArrangement = Arrangement.spacedBy(-Spacing.xl)) {
-                    avatars.take(shown).forEach { Box(Modifier.border(2.dp, ring, CircleShape)) { Avatar(it.name, it.avatar, Sizes.avatarLarge) } }
-                    if (total > SHOWN_AVATARS) Box(
-                        Modifier.size(Sizes.avatarLarge).border(2.dp, ring, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("+${total - shown}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer) }
-                }
+                AvatarStack(avatars, total, Sizes.avatarLarge, ring, MaterialTheme.typography.titleMedium)
             }
         }
         Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -179,13 +192,55 @@ private fun GroupCard(
                 if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             ReorderButtons(canUp, canDown, onUp, onDown)
-            Box {
-                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text(stringResource(Res.string.groups_edit)) }, { menu = false; onEdit() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-                    DropdownMenuItem({ Text(stringResource(Res.string.groups_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
-                }
-            }
+            GroupMenu(onEdit, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun GroupRow(
+    g: Group, channels: String, summary: String, avatars: List<Subscription>, total: Int,
+    canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier.testTag("group-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onEdit)
+            .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (avatars.isEmpty()) Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.outline)
+        else AvatarStack(avatars, total, Sizes.avatar, MaterialTheme.colorScheme.surface, MaterialTheme.typography.labelMedium, 3)
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Text(g.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(channels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        ReorderButtons(canUp, canDown, onUp, onDown)
+        GroupMenu(onEdit, onDelete)
+    }
+}
+
+// why: the last slot becomes the "+n" circle when members overflow, so the row never exceeds [max] circles
+@Composable
+private fun AvatarStack(avatars: List<Subscription>, total: Int, size: Dp, ring: Color, plusStyle: TextStyle, max: Int = SHOWN_AVATARS) {
+    val shown = if (total > max) max - 1 else avatars.size.coerceAtMost(max)
+    Row(horizontalArrangement = Arrangement.spacedBy(-size / 4)) {
+        avatars.take(shown).forEach { Box(Modifier.border(2.dp, ring, CircleShape)) { Avatar(it.name, it.avatar, size) } }
+        if (total > max) Box(
+            Modifier.size(size).border(2.dp, ring, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) { Text("+${total - shown}", style = plusStyle, color = MaterialTheme.colorScheme.onSecondaryContainer) }
+    }
+}
+
+@Composable
+private fun GroupMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem({ Text(stringResource(Res.string.groups_edit)) }, { menu = false; onEdit() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+            DropdownMenuItem({ Text(stringResource(Res.string.groups_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
         }
     }
 }

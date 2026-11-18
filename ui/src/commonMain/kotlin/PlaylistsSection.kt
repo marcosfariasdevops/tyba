@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,11 +61,14 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
@@ -114,21 +118,26 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
-    val layout = GridLayout(FeedDensity.LIST, width)
+    val density by remember { library.density(LayoutScreen.PLAYLISTS) }.collectAsState(null)
+    val d = density ?: LayoutScreen.PLAYLISTS.default
+    val contentsDensity by remember { library.density(LayoutScreen.PLAYLIST) }.collectAsState(null)
+    val layout = GridLayout(contentsDensity ?: LayoutScreen.PLAYLIST.default, width)
 
     val id = open
     if (id == null) Column(Modifier.fillMaxSize()) {
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         AppBar(stringResource(Res.string.nav_library)) {
+            LayoutAction(library, LayoutScreen.PLAYLISTS, density, width)
             BarAction(Icons.Default.Add, stringResource(Res.string.playlists_new), { creating = true }, primary = true)
         }
         tabs()
         val list = summaries
-        PlaylistGrid(gridState) {
-            if (list == null) items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) { SkeletonCard() }
+        PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt())) {
+            if (list == null) items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (d.list) SkeletonRow() else SkeletonCard() }
             else items(list, key = { it.playlist.id }) { s ->
-                PlaylistCard(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
+                if (d.list) PlaylistRow(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
+                else PlaylistCard(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
             }
         }
     } else {
@@ -140,6 +149,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         Column(Modifier.fillMaxSize()) {
             AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { open = null }) {
+                LayoutAction(library, LayoutScreen.PLAYLIST, contentsDensity, width)
                 IconAction(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), {
                     val all = entries.orEmpty()
                     if (all.isNotEmpty()) scope.launch {
@@ -159,13 +169,14 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 else -> MediaGrid(layout, gridState) {
                     items(current, key = { "${it.source}/${it.itemId}" }) { e ->
                         val item = remember(e) { e.toPlayItem() }
-                        MediaRow(
-                            item, { onPlay(item) }, Modifier.animateItem(),
-                            thumbnail = layout.thumbnail, large = layout.cardRows,
-                            actions = listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
-                                scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
-                            }),
-                        )
+                        Box(Modifier.animateItem()) {
+                            MediaEntry(
+                                item, { onPlay(item) }, layout,
+                                actions = listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
+                                    scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
+                                }),
+                            )
+                        }
                     }
                 }
             }
@@ -196,45 +207,76 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
 
 // why: unlike media lists the grid is not capped, so on a wide window playlists fill the width instead of a centred strip
 @Composable
-private fun PlaylistGrid(state: LazyGridState, content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
-    GridCells.Adaptive(Sizes.playlistCard), Modifier.fillMaxSize(), state,
+private fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
+    GridCells.Fixed(columns), Modifier.fillMaxSize(), state,
     contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg), content = content,
 )
 
 @Composable
 private fun PlaylistCard(s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     Column(
-        Modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+        Modifier.testTag("playlist-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
             .clickable(interaction, LocalIndication.current, onClick = onClick).padding(Spacing.sm),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
-            PlaylistMosaic(s)
-            Badge(Alignment.BottomEnd) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    BadgeIcon(Icons.AutoMirrored.Filled.PlaylistPlay, null)
-                    Text("${s.count}", style = MaterialTheme.typography.labelSmall, color = OnScrim)
-                }
-            }
-        }
+        PlaylistArt(s, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f)) {
                 Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val creators = s.previews.mapNotNull { it.creatorName }.distinct()
                 Text(
-                    if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · "),
+                    PlaylistLine(s),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card, as in MediaCard
             if (s.playlist.builtin == null) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 24.dp), contentAlignment = Alignment.Center) {
-                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, { menu = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-                    DropdownMenuItem({ Text(stringResource(Res.string.playlists_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
-                }
+                PlaylistMenu(onRename, onDelete, Modifier.requiredSize(40.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistRow(s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier.testTag("playlist-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick)
+            .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlaylistArt(s, Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(PlaylistLine(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (s.playlist.builtin == null) PlaylistMenu(onRename, onDelete) else Spacer(Modifier.width(Spacing.gutter))
+    }
+}
+
+@Composable
+private fun PlaylistLine(s: PlaylistSummary): String {
+    val creators = s.previews.mapNotNull { it.creatorName }.distinct()
+    return if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · ")
+}
+
+@Composable
+private fun PlaylistMenu(onRename: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    var menu by remember { mutableStateOf(false) }
+    IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    DropdownMenu(menu, { menu = false }) {
+        DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, { menu = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+        DropdownMenuItem({ Text(stringResource(Res.string.playlists_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+    }
+}
+
+/** The mosaic with its count badge. */
+@Composable
+private fun PlaylistArt(s: PlaylistSummary, modifier: Modifier) = Box(modifier) {
+    PlaylistMosaic(s)
+    Badge(Alignment.BottomEnd) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            BadgeIcon(Icons.AutoMirrored.Filled.PlaylistPlay, null)
+            Text("${s.count}", style = MaterialTheme.typography.labelSmall, color = OnScrim)
         }
     }
 }
