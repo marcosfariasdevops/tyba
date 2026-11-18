@@ -263,8 +263,9 @@ private fun SearchField(onSearch: (String) -> Unit, focus: FocusRequester, modif
     )
 }
 
+/** The mini-player as a card over the content: the top-bar and rail layouts. */
 @Composable
-private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
+internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     if (player.expanded) return
     val np = player.controller.nowPlaying.collectAsState().value ?: return
     val st by player.platform.engine.state.collectAsState()

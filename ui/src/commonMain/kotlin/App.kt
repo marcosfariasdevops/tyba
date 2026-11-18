@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -219,7 +220,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
                         SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
                     }
-                    if (!topNav && nowPlaying != null && !player.expanded) MiniPlayer(player)
+                    // why: wide layouts float the player as a card (FloatingPlayer); only the bottom-bar layout docks it as a bar
+                    if (!topNav && !rail && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
             CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window) {
@@ -256,7 +258,10 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             }
                         }
                         // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                        content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
+                        Box(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))) {
+                            content(Modifier.fillMaxSize())
+                            FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
+                        }
                     }
                 } else Column(Modifier.fillMaxSize()) {
                     WindowTitleBar(onHome = { select(Destination.Feed) })
