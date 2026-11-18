@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.ui.player.AudioOnlyBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -280,6 +281,7 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                 // why: the desktop renderer needs a composed surface to keep drawing video
                 if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
                 else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
                 IconAction(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd), tint = OnScrim)
             }
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)

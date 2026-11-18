@@ -62,6 +62,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     // The desktop renderer needs a composed surface to keep drawing video.
                     if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
                     else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(4.dp), label = false)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
