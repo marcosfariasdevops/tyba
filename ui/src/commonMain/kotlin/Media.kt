@@ -47,7 +47,12 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -56,6 +61,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,7 +86,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
+import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -209,7 +218,7 @@ internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
-/** The one item menu: [extra], then play next, add to queue, download, download audio, open in browser. */
+/** The one item menu: [extra], channel, like, watch later, save to playlist, then play next, add to queue, download, download audio, open in browser. */
 @Composable
 internal fun ItemMenu(
     expanded: Boolean,
@@ -225,6 +234,7 @@ internal fun ItemMenu(
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val channel = if (creatorLink) creatorLink(item) else null
+    var saving by remember { mutableStateOf(false) }
     DropdownMenu(expanded, onDismiss) {
         @Composable
         fun entry(label: String, icon: ImageVector, enabled: Boolean = true, run: () -> Unit) =
@@ -232,6 +242,18 @@ internal fun ItemMenu(
         extra.forEach { entry(it.label, it.icon, it.enabled, it.onClick) }
         if (extra.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
+        val builtins by remember(player.library, item) { player.library.builtinsContaining(item) }.collectAsState(emptySet())
+        val liked = BuiltinPlaylist.LIKED in builtins
+        val later = BuiltinPlaylist.WATCH_LATER in builtins
+        entry(
+            stringResource(if (liked) Res.string.playlists_unlike else Res.string.playlists_like),
+            if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
+        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.LIKED, item) } }
+        entry(
+            stringResource(if (later) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add),
+            if (later) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
+        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.WATCH_LATER, item) } }
+        entry(stringResource(Res.string.playlists_save_to), Icons.Default.BookmarkAdd) { saving = true }
         if (queueActions) {
             entry(stringResource(Res.string.feed_play_next), Icons.AutoMirrored.Filled.PlaylistPlay) {
                 scope.launch { player.library.playNext(item); notices.show(getString(Res.string.feed_playing_next)) }
@@ -250,6 +272,7 @@ internal fun ItemMenu(
         }
         entry(stringResource(Res.string.feed_open_in_browser), Icons.AutoMirrored.Filled.OpenInNew) { runCatching { uriHandler.openUri(item.url) } }
     }
+    if (saving) SaveToPlaylistDialog(item) { saving = false }
 }
 
 /** Where an item's menu is open: under the overflow button, or at the pointer after a right-click or long-press. */
