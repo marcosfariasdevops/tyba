@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -62,6 +63,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.gitlab.marcosfariasdev.tyba.core.integrations.deArrowConfig
 import io.gitlab.marcosfariasdev.tyba.core.library.Animations
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.animations
@@ -98,7 +103,11 @@ internal enum class Destination(val route: String, val icon: ImageVector, val la
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
     val highContrast by remember { library.highContrast() }.collectAsState(false)
     val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
-    TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion()))) {
+    val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
+    val mode by remember { library.themeMode() }.collectAsState(ThemeMode.SYSTEM)
+    val colors = themeColors(palette, mode, systemTheme())
+    TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion())), colors) {
+        SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
         val nav = rememberNavController()
         val reduce = reduceMotion()
         val scope = rememberCoroutineScope()
