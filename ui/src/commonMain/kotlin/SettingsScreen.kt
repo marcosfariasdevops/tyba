@@ -79,6 +79,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
 /** One block of a category: its own page in a wide window, a headed part of the category's page on a phone. */
 internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
+    AUDIO(SettingsCategory.PLAYBACK, Res.string.player_audio_language),
     CAPTIONS(SettingsCategory.PLAYBACK, Res.string.player_subtitles),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
