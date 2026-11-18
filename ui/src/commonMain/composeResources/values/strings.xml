@@ -12,6 +12,7 @@
     <string name="feed_filter_sources">Source</string>
     <string name="history_search_close">Close search</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_search">Search</string>
     <string name="common_more">More</string>
     <string name="media_watched">Watched</string>
     <string name="media_live">LIVE</string>

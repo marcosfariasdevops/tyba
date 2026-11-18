@@ -78,9 +78,9 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                 singleLine = true,
             )
         } else AppBar(stringResource(Res.string.nav_library)) {
-            IconAction(Icons.Default.Search, stringResource(Res.string.history_search), { searching = true })
+            BarAction(Icons.Default.Search, stringResource(Res.string.history_search), { searching = true }, text = stringResource(Res.string.common_search))
             LayoutAction(library, LayoutScreen.HISTORY, density, width)
-            IconAction(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear), { confirmClear = true }, enabled = !entries.isNullOrEmpty())
+            BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear), { confirmClear = true }, enabled = !entries.isNullOrEmpty())
         }
         tabs()
         if (paused) Text(
