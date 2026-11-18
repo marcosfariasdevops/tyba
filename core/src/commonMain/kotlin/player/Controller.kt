@@ -36,6 +36,8 @@ public const val SPEED_SETTING: String = "player.speed"
 public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 /** The language of the last captions picked; empty means off. */
 public const val SUBTITLES_SETTING: String = "player.subtitles"
+/** The audio last picked: [ORIGINAL_AUDIO], a language tag, or unset (the system's language, else the original). */
+public const val AUDIO_SETTING: String = "player.audio"
 public val SPEEDS: List<Float> = (1..12).map { it * 0.25f }
 
 public data class NowPlaying(
@@ -50,6 +52,8 @@ public data class NowPlaying(
     val audioLanguage: String? = null,
     val audioOnly: Boolean = false,
     val offline: Boolean = false,
+    /** Captions machine-translated into this language are loaded as an extra track. */
+    val subtitleTranslation: String? = null,
 )
 
 public sealed interface PlayerNotice {
@@ -87,6 +91,8 @@ public class PlayerController(
     public val loop: StateFlow<Boolean> = _loop.asStateFlow()
     private var subtitleLanguage = ""
     private var subtitleApplied = false
+    /** Names the machine-translated track by its language tag; the UI sets it to a localised label. */
+    public var translatedLabel: (String) -> String = { it }
 
     init {
         scope.launch { engine.state.collect { onState(it) } }
@@ -134,15 +140,20 @@ public class PlayerController(
             }
             val live = streams.live || item.type == ContentType.LIVE
             val quality = library.defaultQuality().first()
-            val language = pickAudioLanguage(audioLanguagesOf(streams), systemLanguage())
+            val language = pickAudioLanguage(
+                audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams), library.db.settings().get(AUDIO_SETTING),
+            )
             val audioOnly = local?.audioOnly == true || library.db.settings().get(AUDIO_ONLY_SETTING) == "true"
             subtitleLanguage = library.db.settings().get(SUBTITLES_SETTING).orEmpty()
             val start = if (live) 0 else library.resumePosition(item)
-            val source = buildSource(item, streams, quality, language, audioOnly, start)
+            // why: the remembered captions language follows the user to sources that only offer it machine-translated
+            val translation = subtitleLanguage.takeIf { it.isNotEmpty() && !hasSubtitle(streams, it) }
+                ?.let { translatedSubtitle(streams, it, translatedLabel(it)) }
+            val source = buildSource(item, streams, quality, language, audioOnly, start, translation)
             engine.load(source)
             engine.setSpeed(if (live) 1f else savedSpeed())
             engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null)
+            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null, translation?.language)
             if (live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
             throw e
@@ -189,9 +200,12 @@ public class PlayerController(
         if (np.streams?.let(::hasAdaptive) == true) engine.setMaxHeight((q as? Quality.Max)?.height) else reload()
     }
 
+    /** Plays the audio in [lang] and remembers the pick ("original" when it is the original's language). */
     public fun setAudioLanguage(lang: String?) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioLanguage = lang)
+        val remember = if (lang == np.streams?.let(::originalAudioOf)) ORIGINAL_AUDIO else lang
+        scope.launch { library.db.settings().put(Setting(AUDIO_SETTING, remember.orEmpty())) }
         if (np.streams?.let(::hasAdaptive) == true) {
             val p = lang?.substringBefore('-')?.lowercase()
             engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
@@ -211,7 +225,8 @@ public class PlayerController(
         val np = _nowPlaying.value ?: return
         val streams = np.streams ?: return
         val s = engine.state.value
-        runCatching { buildSource(np.item, streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis) }
+        val translation = np.subtitleTranslation?.let { translatedSubtitle(streams, it, translatedLabel(it)) }
+        runCatching { buildSource(np.item, streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation) }
             .onSuccess {
                 subtitleApplied = false
                 engine.load(it)
@@ -230,15 +245,34 @@ public class PlayerController(
         scope.launch { library.db.settings().put(Setting(SUBTITLES_SETTING, subtitleLanguage)) }
     }
 
+    /**
+     * Shows the captions machine-translated into [language]: the source's own track when it has one in that language,
+     * else reloads at the current position with the translation added, and remembers the language.
+     */
+    public fun translateSubtitles(language: String) {
+        val np = _nowPlaying.value ?: return
+        val streams = np.streams ?: return
+        val own = subtitleTrack(engine.state.value, language)
+        if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
+        if (translatedSubtitle(streams, language, null) == null) return
+        subtitleLanguage = language
+        scope.launch { library.db.settings().put(Setting(SUBTITLES_SETTING, language)) }
+        if (np.subtitleTranslation == language) { own?.let { engine.selectSubtitle(it.id) }; return }
+        _nowPlaying.value = np.copy(subtitleTranslation = language)
+        reload()
+    }
+
     /** `c`: captions off, or on in the remembered language (else the first track). */
     public fun toggleSubtitles() {
         val s = engine.state.value
         selectSubtitle(if (s.selectedSubtitle != null) null else (subtitleTrack(s) ?: s.subtitleTracks.firstOrNull())?.id)
     }
 
-    private fun subtitleTrack(s: EngineState): Track? {
-        val want = subtitleLanguage.substringBefore('-').lowercase().ifEmpty { return null }
-        return s.subtitleTracks.firstOrNull { it.language?.substringBefore('-')?.lowercase() == want }
+    private fun subtitleTrack(s: EngineState, language: String = subtitleLanguage): Track? {
+        val want = primary(language).orEmpty().ifEmpty { return null }
+        val matches = s.subtitleTracks.filter { primary(it.language) == want }
+        // why: the translated track is added last; once loaded it is the one asked for
+        return if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) matches.lastOrNull() else matches.firstOrNull()
     }
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())

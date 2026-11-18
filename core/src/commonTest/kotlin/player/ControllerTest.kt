@@ -57,6 +57,14 @@ private const val SEG_BUNDLE = """globalThis.extension = {
   streams(id) { return { streams: [{ url: "https://e/v.mp4", kind: "progressive", height: 720 }] }; },
   segments() { return [{ startSeconds: 10, endSeconds: 20, category: "sponsor" }]; } };"""
 
+private const val LANG_BUNDLE = """globalThis.extension = {
+  streams(id) { return {
+    streams: [{ url: "https://e/v.mp4", kind: "video-only", height: 720 },
+      { url: "https://e/pt.m4a", kind: "audio-only", language: "pt", label: "Portuguese (dubbed)" },
+      { url: "https://e/en.m4a", kind: "audio-only", language: "en", label: "English (original)", original: true }],
+    subtitles: [{ url: "https://e/en.vtt", language: "en", translateUrl: "https://e/en.vtt?tlang={lang}" }],
+    translations: ["pt", "ja"] }; } };"""
+
 // Room flows and the extension timeout run on real time, outside the test scheduler.
 private suspend fun until(cond: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
 
@@ -224,6 +232,40 @@ class ControllerTest {
         assertIs<PlayerNotice.AskSkip>(notices.last())
         assertEquals(2, notices.size)
         assertEquals(seeks, e.seeks.size)
+    }
+
+    @Test fun audioAndTranslatedCaptions() = runTest {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
+        c.translatedLabel = { "$it (auto)" }
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(manifest().copy(id = "lang.ext", capabilities = setOf(Capability.STREAMS)))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("lang.ext", "https://repo.test/index.json", "L", "1.0.0", mb, LANG_BUNDLE, keys.sign(mb.encodeToByteArray(), LANG_BUNDLE.encodeToByteArray())),
+            )
+            val item = PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
+            assertEquals(1, e.loaded.last().subtitles.size)
+
+            withContext(Dispatchers.Default) { c.setAudioLanguage("en"); c.translateSubtitles("ja") }
+            until { e.loaded.size == 3 }
+            assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
+            assertEquals(Subtitle("https://e/en.vtt?tlang=ja", "ja", "ja (auto)", auto = true), e.loaded.last().subtitles.last())
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "ja") delay(10) } }
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(AUDIO_SETTING) != ORIGINAL_AUDIO) delay(10) } }
+
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
+            assertEquals("ja", c.nowPlaying.value?.subtitleTranslation)
+            val tracks = listOf(Track("1", "English", "en"), Track("2", "ja (auto)", "ja"))
+            c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+            assertEquals("2", e.state.value.selectedSubtitle)
+        } finally { realScope.cancel() }
     }
 
     @Test fun liveAndSpeed() = runTest {

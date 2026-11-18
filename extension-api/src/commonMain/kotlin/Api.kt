@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.12.0"
+public const val API_VERSION: String = "1.13.0"
 
 @Serializable
 public enum class Capability {
@@ -154,15 +154,31 @@ public data class Stream(
     val height: Int? = null,
     val bitrate: Long? = null,
     val language: String? = null,
+    /** Audio track name as the source shows it, e.g. "English (original)" (API 1.13.0). */
+    val label: String? = null,
+    /** The source's original audio, as opposed to a dub (API 1.13.0). */
+    val original: Boolean = false,
 )
 
+/**
+ * [translateUrl] (API 1.13.0): this track machine-translated into any of [Streams.translations],
+ * with `{lang}` standing for the target language tag.
+ */
 @Serializable
-public data class Subtitle(val url: String, val language: String, val label: String? = null, val auto: Boolean = false)
+public data class Subtitle(
+    val url: String,
+    val language: String,
+    val label: String? = null,
+    val auto: Boolean = false,
+    val translateUrl: String? = null,
+)
 
 @Serializable
 public data class Streams(
     val streams: List<Stream>,
     val subtitles: List<Subtitle> = emptyList(),
+    /** Language tags a [Subtitle.translateUrl] can produce (API 1.13.0). */
+    val translations: List<String> = emptyList(),
     val playerHeaders: Map<String, String> = emptyMap(),
     val live: Boolean = false,
 )

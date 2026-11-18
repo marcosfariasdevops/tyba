@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.audioLanguagesOf
 import io.gitlab.marcosfariasdev.tyba.core.player.pickAudioLanguage
+import io.gitlab.marcosfariasdev.tyba.core.player.originalAudioOf
 import io.gitlab.marcosfariasdev.tyba.core.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -242,7 +243,7 @@ public class DownloadManager(
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
-                streams, e.type, e.height, e.audioOnly, pickAudioLanguage(audioLanguagesOf(streams), systemLanguage()), host.supportsManifests,
+                streams, e.type, e.height, e.audioOnly, pickAudioLanguage(audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams)), host.supportsManifests,
             )
             if (choice == DownloadChoice.Unavailable) {
                 dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))

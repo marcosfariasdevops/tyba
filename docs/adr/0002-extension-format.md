@@ -81,3 +81,8 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - `Manifest.strings` (optional): `{"<language tag>": {"<English text>": "<translation>"}}`. The bundle keeps returning English; the host shows the translation for the app's language (exact tag, else the same language, e.g. pt-PT reads pt-BR), else the text as is. It covers feed section titles, categories (before the host's own category names) and setting labels. What the host stores stays English, so a new language never splits groups or filters.
 - `SettingSpec` gains `title`, `hint`, `options` (`[{value, title}]`) and `default`. New types: `choice` (one of `options`; needs `title` and `options`, `default` must be one of them) and `toggle` (`"true"` or `"false"`; needs `title`). An unset setting reads its `default`.
 - An extension that relies on these needs no `minApi` bump: an older host ignores the fields and shows English, or no row for a type it does not know.
+
+## API 1.13.0 (additive)
+- `Stream.label` and `Stream.original` (optional, for `audio-only` streams): the source's name for the audio track ("English (original)", "Portuguese (dubbed)") and which track is the original. The host shows the label in its audio-language picker and treats the original as the fallback when no track matches the user's language; without `original` the first listed track stays the original.
+- `Subtitle.translateUrl` and `Streams.translations` (optional): a captions track the source can machine-translate, `{lang}` standing for one of `translations`' tags. The host offers those languages under Auto-translate and loads the result as one more side-loaded track.
+- No `minApi` bump: an older host ignores the fields.

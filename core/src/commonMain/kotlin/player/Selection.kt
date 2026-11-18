@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -49,12 +50,40 @@ public fun hasAdaptive(streams: Streams): Boolean =
 
 internal fun primary(tag: String?): String? = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()
 
+/** The original audio's language: the track marked original, else the first listed. */
+public fun originalAudioOf(streams: Streams): String? {
+    val audio = streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }
+    return (audio.firstOrNull { it.original } ?: audio.firstOrNull())?.language
+}
+
+/** The source's name for each audio language, when it gives one. */
+public fun audioLabelsOf(streams: Streams): Map<String?, String> =
+    streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY && it.label != null }
+        .groupBy { it.language }.mapValues { it.value.first().label!! }
+
+/** [AUDIO_SETTING] value for "always the original audio". */
+public const val ORIGINAL_AUDIO: String = "original"
+
 /**
- * The language to play: the first of [available] whose primary subtag equals the system's,
- * else the "original", which is the first entry. Assumption: extensions list the original audio first.
+ * The language to play. [saved]: the user's last pick ([ORIGINAL_AUDIO] or a tag), when [available] has it.
+ * Otherwise the first of [available] in the system's language, else the [original].
  */
-public fun pickAudioLanguage(available: List<String?>, systemLanguage: String): String? =
-    available.firstOrNull { it != null && primary(it) == primary(systemLanguage) } ?: available.firstOrNull()
+public fun pickAudioLanguage(available: List<String?>, systemLanguage: String, original: String? = available.firstOrNull(), saved: String? = null): String? {
+    if (saved == ORIGINAL_AUDIO) return original
+    available.firstOrNull { it != null && saved != null && primary(it) == primary(saved) }?.let { return it }
+    return available.firstOrNull { it != null && primary(it) == primary(systemLanguage) } ?: original
+}
+
+/** A track of [streams] machine-translated into [language], or null when the source cannot. */
+public fun translatedSubtitle(streams: Streams, language: String, label: String?): Subtitle? {
+    val tag = streams.translations.firstOrNull { primary(it) == primary(language) } ?: return null
+    val from = streams.subtitles.filter { it.translateUrl != null }.minByOrNull { it.auto } ?: return null
+    return Subtitle(from.translateUrl!!.replace("{lang}", tag), tag, label, auto = true)
+}
+
+/** True when [streams] has captions of their own in [language]. */
+public fun hasSubtitle(streams: Streams, language: String): Boolean =
+    streams.subtitles.any { primary(it.language) == primary(language) }
 
 internal fun bestAudio(streams: Streams, language: String?): Stream? =
     streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }
@@ -70,11 +99,12 @@ public fun buildSource(
     audioLanguage: String?,
     audioOnly: Boolean,
     startMillis: Long,
+    extraSubtitle: Subtitle? = null,
 ): MediaSource {
     val live = streams.live || item.type == ContentType.LIVE
     fun make(s: Stream, audioUrl: String? = null, maxHeight: Int? = null, audioOnly: Boolean = false) = MediaSource(
         url = s.url, kind = s.kind, audioUrl = audioUrl, headers = streams.playerHeaders,
-        subtitles = streams.subtitles, live = live, maxHeight = maxHeight, audioLanguage = audioLanguage,
+        subtitles = streams.subtitles + listOfNotNull(extraSubtitle), live = live, maxHeight = maxHeight, audioLanguage = audioLanguage,
         audioOnly = audioOnly, startMillis = if (live) 0 else startMillis,
         title = item.title, artist = item.creatorName, artworkUrl = item.thumbnail,
     )
