@@ -111,9 +111,14 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         tabs()
         val list = summaries
         if (list == null) MediaGrid(layout) { loadingSkeletons(layout) }
-        else MediaGrid(layout, gridState) {
-            items(list, key = { it.playlist.id }) { s ->
-                PlaylistRow(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
+        else PlaylistsProtoBody(
+            library, list, onPlay,
+            ProtoActions({ open = it }, { renaming = it.playlist }, { deleting = it.playlist }, rememberPlayAll(library, onPlay)),
+        ) {
+            MediaGrid(layout, gridState) {
+                items(list, key = { it.playlist.id }) { s ->
+                    PlaylistRow(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
+                }
             }
         }
     } else {

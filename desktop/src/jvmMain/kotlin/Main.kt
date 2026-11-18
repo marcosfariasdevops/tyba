@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 
 fun main() {
+    System.getenv("TYBA_PROTO_VARIANT")?.let { io.gitlab.marcosfariasdev.tyba.ui.PlaylistsProto.variant = it }
     val library = openLibrary(desktopDataDir())
     val scope = MainScope()
     var windowState: WindowState? = null

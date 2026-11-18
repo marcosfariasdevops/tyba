@@ -324,6 +324,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-like-toggle") { e -> fcPlayer(e); click("Like"); expectText("Liked") }
         shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Disliked") }
         shot("library-playlists") { library("Playlists"); expectText("Disliked") }
+        listOf("A", "B", "C").forEach { v ->
+            shot("library-playlists-$v") { io.gitlab.marcosfariasdev.tyba.ui.PlaylistsProto.variant = v; library("Playlists"); expectText("Disliked") }
+        }
         shot("settings-integrations-ryd") { e ->
             runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
             settings("Third-party integrations")
@@ -388,6 +391,11 @@ private suspend fun seed(lib: Library, thumbs: File) {
     lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())
+    items.drop(23).take(5).forEach { lib.toggleBuiltin(BuiltinPlaylist.LIKED, it.toPlayItem()) }
+    lib.builtinPlaylist(BuiltinPlaylist.WATCH_LATER).id.let { wl -> items.drop(28).take(7).forEach { lib.addToPlaylist(wl, it.toPlayItem()) } }
+    lib.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.addToPlaylist(p, items[it].toPlayItem()) } }
+    lib.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.addToPlaylist(p, it.toPlayItem()) } }
+    lib.createPlaylist("Empty for later")
     // history: finished, partial and a podcast
     items.take(6).forEachIndexed { i, f ->
         val dur = (f.durationSeconds ?: 600) * 1000
