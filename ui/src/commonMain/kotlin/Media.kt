@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Headphones
@@ -524,16 +525,21 @@ internal fun MediaEntry(
 internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
+    @Composable
+    fun label(d: FeedDensity) = when (d) {
+        FeedDensity.AUTO -> stringResource(Res.string.layout_auto)
+        FeedDensity.ONE -> stringResource(Res.string.layout_one)
+        FeedDensity.LIST -> stringResource(Res.string.layout_list)
+        else -> stringResource(Res.string.layout_columns, d.columns!!)
+    }
     Box {
-        IconAction(if (current == FeedDensity.LIST) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true })
+        BarAction(
+            if (current == FeedDensity.LIST) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
+            text = current?.let { label(it) } ?: stringResource(Res.string.layout_title), trailingIcon = Icons.Default.ArrowDropDown,
+        )
         DropdownMenu(open, { open = false }) {
             FeedDensity.entries.forEach { d ->
-                val label = when (d) {
-                    FeedDensity.AUTO -> stringResource(Res.string.layout_auto)
-                    FeedDensity.ONE -> stringResource(Res.string.layout_one)
-                    FeedDensity.LIST -> stringResource(Res.string.layout_list)
-                    else -> stringResource(Res.string.layout_columns, d.columns!!)
-                }
+                val label = label(d)
                 DropdownMenuItem(
                     { Text(label) }, { open = false; scope.launch { library.setDensity(screen, d) } },
                     leadingIcon = { if (d == current) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },

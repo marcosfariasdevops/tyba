@@ -94,11 +94,13 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.nav_subscriptions)) {
-            IconAction(Icons.Default.Add, stringResource(Res.string.subs_add), { adding = true })
-            IconAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
+        AppBar(
+            stringResource(Res.string.nav_subscriptions),
+            filters = { if (!groups.isNullOrEmpty()) ChipRow { GroupChips(groups.orEmpty(), groupId) { groupId = it } } },
+        ) {
+            BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups, text = stringResource(Res.string.subs_groups_short))
+            BarAction(Icons.Default.Add, stringResource(Res.string.subs_add), { adding = true }, primary = true, text = stringResource(Res.string.subs_add_short))
         }
-        if (!groups.isNullOrEmpty()) ChipRow { GroupChips(groups.orEmpty(), groupId) { groupId = it } }
         when {
             loaded == null -> {}
             subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.subs_add), onAction = { adding = true })
