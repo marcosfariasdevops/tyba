@@ -10,8 +10,8 @@ public enum class FeedDensity(public val columns: Int?) { AUTO(null), ONE(1), TW
 public enum class LayoutScreen(public val setting: String, public val default: FeedDensity) {
     FEED("device.feed.density", FeedDensity.AUTO),
     HISTORY("device.history.density", FeedDensity.AUTO),
-    DOWNLOADS("device.downloads.density", FeedDensity.LIST),
-    BROWSE("device.browse.density", FeedDensity.LIST),
+    DOWNLOADS("device.downloads.density", FeedDensity.AUTO),
+    BROWSE("device.browse.density", FeedDensity.AUTO),
 }
 
 public const val FEED_AUTO_CARD_DP: Int = 260

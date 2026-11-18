@@ -73,7 +73,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
         when {
             groups == null -> {}
             groups.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
-            else -> LazyColumn(Modifier.widthIn(max = Sizes.listMax).fillMaxSize(), contentPadding = PaddingValues(vertical = Spacing.sm)) {
+            else -> LazyColumn(Modifier.align(Alignment.CenterHorizontally).widthIn(max = Sizes.listMax).fillMaxSize(), contentPadding = PaddingValues(vertical = Spacing.sm)) {
                 itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
                     val count = members.count { it.groupId == g.id }
                     val channels = when {
@@ -179,7 +179,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                 }
             }) { Text(stringResource(Res.string.common_save)) }
         }
-        LazyColumn(Modifier.widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
+        LazyColumn(Modifier.align(Alignment.CenterHorizontally).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             item {
                 OutlinedTextField(
                     name, { name = it; error = null }, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),

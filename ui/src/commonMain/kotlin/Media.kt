@@ -378,12 +378,13 @@ internal class GridLayout(val density: FeedDensity, val width: Dp) {
     val inset = if (list) Spacing.gutter else Spacing.sm
 }
 
-// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred, a list is capped and stays on the gutter
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column and a list are capped and centred
 @Composable
 internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
     val centred = maxOf(Spacing.sm, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
+    val listSide = maxOf(0.dp, (layout.width - Sizes.listMax) / 2)
     val padding = when {
-        layout.list -> PaddingValues(end = maxOf(0.dp, layout.width - Sizes.listMax), bottom = Spacing.lg)
+        layout.list -> PaddingValues(start = listSide, end = listSide, bottom = Spacing.lg)
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg)
     }
