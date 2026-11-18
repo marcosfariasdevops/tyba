@@ -267,6 +267,26 @@ class ManagerTest {
         assertEquals(emptyList(), t.files())
     }
 
+    private suspend fun stored(body: String, sub: Subtitle): Subtitle {
+        val t = Env()
+        t.bodies[sub.url] = body.encodeToByteArray()
+        t.streams = Streams(listOf(prog("https://m/v.mp4")), subtitles = listOf(sub))
+        t.m.download(item("1")); t.m.runNext()
+        assertTrue(t.files().none { it.endsWith(".sub.part") })
+        return decodeSubtitles(t.row("1").subtitlesJson).single().also { assertTrue(File(it.url).exists()) }
+    }
+
+    @Test fun subtitlesConvertedOrKept() = runTest {
+        val bcc = stored("""{"body":[{"from":1,"to":2.5,"content":"hi"}]}""", Subtitle("https://m/b.json", "zh", format = "bcc"))
+        assertTrue(bcc.url.endsWith(".vtt")); assertEquals("vtt", bcc.format)
+        assertTrue(File(bcc.url).readText().contains("00:00:01.000 --> 00:00:02.500"))
+        val ass = stored("[Script Info]\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,Hi\n", Subtitle("https://m/a.ass", "ja"))
+        assertTrue(ass.url.endsWith(".ass")); assertEquals("ass", ass.format)
+        assertTrue(stored("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n", Subtitle("https://m/v.vtt", "en")).url.endsWith(".vtt"))
+        val junk = stored("nothing", Subtitle("https://m/junk.txt", "de"))
+        assertTrue(junk.url.endsWith(".txt")); assertNull(junk.format)
+    }
+
     @Test fun cancelRemovesPart() = runTest {
         val t = Env()
         t.m.download(item("1"))

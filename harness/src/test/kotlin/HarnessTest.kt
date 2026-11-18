@@ -185,4 +185,15 @@ class HarnessTest {
         assertEquals("test.ext", verified.manifest.id)
         root.deleteRecursively()
     }
+
+    @Test fun subtitleCommand() = runTest {
+        val f = File.createTempFile("bcc", ".json").apply { writeText("""{"body":[{"from":1,"to":2.5,"content":"hi"}]}""") }
+        val logs = mutableListOf<String>()
+        val vtt = subtitleCommand(f.path, null) { logs += it }
+        assertTrue(vtt.contains("00:00:01.000 --> 00:00:02.500"))
+        assertEquals(listOf("format: bcc"), logs)
+        f.writeText("junk")
+        assertFailsWith<IllegalStateException> { subtitleCommand(f.path, null) {} }
+        f.delete()
+    }
 }

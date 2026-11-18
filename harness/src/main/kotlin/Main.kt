@@ -3,6 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.harness
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpRequest
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.resolveSubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.toWebVtt
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -21,6 +25,7 @@ private const val USAGE = """usage: tyba-harness <command>
                                             or parse the frames in <file> instead (one per line, a blank line ends a batch;
                                             for a binary endpoint every line is base64);
                                             saves tests/<name>.json
+  subtitle <file|url> [format]   print the WebVTT the app plays for a subtitle track (format: vtt, srt, ass, ttml, bcc)
   keygen <secret-file>                      write a new repo key and print the public key
   index <out-dir> <secret-file> <ext-dir>...  sign the extensions and write <out-dir>/index.json
 An <ext-dir> holds manifest.json, dist/index.js and tests/."""
@@ -74,6 +79,10 @@ private suspend fun run(args: List<String>): Int {
             println("wrote $file (${rec.chatBatches.size} batches, ${rec.chatOutputs.sumOf { it.jsonObject["messages"]?.jsonArray?.size ?: 0 }} messages)")
             return 0
         }
+        "subtitle" -> if (rest.size in 1..2) {
+            print(subtitleCommand(rest[0], rest.getOrNull(1)) { System.err.println(it) })
+            return 0
+        }
         "keygen" -> if (rest.size == 1) {
             val file = File(rest[0])
             if (file.exists()) throw IllegalStateException("$file exists; refusing to overwrite a key")
@@ -121,4 +130,14 @@ private suspend fun replayAll(dirs: List<ExtensionDir>): Int {
     }
     println("$total case(s), $failed failure(s)")
     return if (failed == 0) 0 else 1
+}
+
+/** Reads [input] (file or http(s) URL), reports the resolved format through [log], returns the WebVTT. */
+internal suspend fun subtitleCommand(input: String, format: String? = null, log: (String) -> Unit): String {
+    val text = if (input.startsWith("http://") || input.startsWith("https://")) {
+        KtorFetcher().fetchWithoutRedirects(HttpRequest(input)).body
+    } else File(input).readText()
+    val f = resolveSubtitleFormat(format, input, text) ?: error("unknown subtitle format")
+    log("format: ${f.name.lowercase()}")
+    return if (f == SubtitleFormat.VTT) text else toWebVtt(text, f)
 }
