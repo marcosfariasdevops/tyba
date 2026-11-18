@@ -108,3 +108,5 @@ grep -q 'appearance_images' ui/src/commonMain/composeResources/values-zh/strings
 - `Detail.item`, `related`, search pages and channel pages all pass through `call`, so they all get the pick; cached rows keep the URL they were saved with until refetched (stated in the hint).
 - 002.1 (channel icons) calls `creator()` through `openRuntime`, so it gets the avatar pick for free; keep `openRuntime`'s signature unchanged.
 - 003.1 also adds a `SettingsSection` entry (under DATA); this plan owns only the IMAGES line.
+
+- Resume: the branch must merge `dev` first. `dev` gained 2e0a3f4 (Interface: Desktop/Tablet/Phone), which edits strings_appearance.xml in en/pt/zh; keep both sets of strings.
