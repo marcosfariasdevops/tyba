@@ -225,6 +225,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         )
                     }
                 }
+                if (shell.accessibilityOpen) AccessibilityDialog(library) { shell.accessibilityOpen = false }
                 if (player.expanded && nowPlaying != null) {
                     BackHandler(enabled = true) { player.expanded = false }
                     val fullscreen by player.platform.fullscreen.collectAsState()

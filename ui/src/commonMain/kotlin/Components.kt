@@ -109,6 +109,7 @@ internal class Shell(
     val topNav: Boolean = false,
 ) {
     var pendingSearch by mutableStateOf<String?>(null)
+    var accessibilityOpen by mutableStateOf(false)
 }
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
@@ -158,6 +159,7 @@ internal fun AppBar(
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
         actions = {
             actions()
+            if (onBack == null) AccessibilityAction()
             // why: a top-level screen on a phone has no rail to hold Settings
             if (onBack == null && !shell.rail) IconAction(Icons.Default.Settings, stringResource(Res.string.nav_settings), { shell.openSettings(null) })
         },
