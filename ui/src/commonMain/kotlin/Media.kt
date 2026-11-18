@@ -3,11 +3,13 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
@@ -124,12 +127,16 @@ internal fun watchProgress(finished: Boolean, positionMillis: Long, durationMill
 }
 
 @Composable
-private fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) {
+private fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
     Box(
-        Modifier.align(alignment).padding(6.dp).background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 5.dp, vertical = 2.dp),
+        modifier.background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 5.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
+
+@Composable
+private fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) =
+    BadgeBox(Modifier.align(alignment).padding(6.dp), color, content)
 
 @Composable
 private fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
@@ -146,6 +153,7 @@ internal fun Thumbnail(
     downloaded: Boolean = false,
     shape: Shape = MaterialTheme.shapes.large,
     indeterminate: Boolean = false,
+    badge: String? = null,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     var loaded by remember(url) { mutableStateOf(false) }
@@ -171,7 +179,10 @@ internal fun Thumbnail(
             onSuccess = { loaded = true },
             onError = { failed = true },
         )
-        if (watched) Badge(Alignment.TopStart) { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
+        if (badge != null || watched) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
+            if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
+        }
         if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge)) }
         if (type == ContentType.PODCAST) Badge(Alignment.BottomStart) { BadgeIcon(Icons.Default.Mic, stringResource(Res.string.type_podcast)) }
         if (type == ContentType.LIVE) Badge(Alignment.BottomEnd, LiveRed) {
@@ -191,6 +202,13 @@ internal fun Thumbnail(
 /** A screen's own entry in the item menu, listed above the shared ones. */
 internal class ItemAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
+@Composable
+internal fun creatorLink(item: PlayItem): (() -> Unit)? {
+    val id = item.creatorId ?: return null
+    val shell = LocalShell.current
+    return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
+}
+
 /** The one item menu: [extra], then play next, add to queue, download, download audio, open in browser. */
 @Composable
 internal fun ItemMenu(
@@ -200,17 +218,20 @@ internal fun ItemMenu(
     extra: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
     downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
 ) {
     val player = LocalPlayerUi.current
     val notices = LocalNotices.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    val channel = if (creatorLink) creatorLink(item) else null
     DropdownMenu(expanded, onDismiss) {
         @Composable
         fun entry(label: String, icon: ImageVector, enabled: Boolean = true, run: () -> Unit) =
             DropdownMenuItem({ Text(label) }, { onDismiss(); run() }, leadingIcon = { Icon(icon, null) }, enabled = enabled)
         extra.forEach { entry(it.label, it.icon, it.enabled, it.onClick) }
         if (extra.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
         if (queueActions) {
             entry(stringResource(Res.string.feed_play_next), Icons.AutoMirrored.Filled.PlaylistPlay) {
                 scope.launch { player.library.playNext(item); notices.show(getString(Res.string.feed_playing_next)) }
@@ -274,6 +295,13 @@ private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean
     Box(Modifier.offset { IntOffset(menu.anchor.x.toInt(), menu.anchor.y.toInt()) }) { content(menu.atPointer) { menu.atPointer = false } }
 }
 
+// why: its own click target, so a click on the creator does not also play the item
+@Composable
+private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
+    val open = (if (enabled) creatorLink(item) else null) ?: return this
+    return clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = open)
+}
+
 @Composable
 private fun hoverTone(interaction: MutableInteractionSource): Color {
     val hovered by interaction.collectIsHoveredAsState()
@@ -298,13 +326,15 @@ internal fun MediaCard(
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
     downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
+    badge: String? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(item.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate)
+            Thumbnail(item.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge)
             Row(Modifier.padding(top = Spacing.sm)) {
                 Text(
                     item.title, Modifier.weight(1f),
@@ -314,14 +344,14 @@ internal fun MediaCard(
                 // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
                 if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
                     IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions)
+                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions, creatorLink)
                 }
             }
             // below the title row, so the meta line gets the card's full width
-            if (meta != null) Text(meta, Modifier.padding(top = 2.dp), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (status != null) Text(status, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions, creatorLink) }
     }
 }
 
@@ -341,6 +371,8 @@ internal fun MediaRow(
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
     downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
+    badge: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val menu = remember { MenuState() }
@@ -348,11 +380,11 @@ internal fun MediaRow(
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         // why: the overflow button's own 12dp inset completes the end gutter
         Row(Modifier.padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(item.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate)
+            Thumbnail(item.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate, badge)
             Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
-                    meta, Modifier.padding(top = 2.dp),
+                    meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
@@ -361,10 +393,10 @@ internal fun MediaRow(
             trailing()
             Box {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions, creatorLink)
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions, creatorLink) }
     }
 }
 
@@ -419,15 +451,19 @@ internal fun MediaEntry(
     primary: ItemAction? = null,
     queueActions: Boolean = true,
     downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
+    badge: String? = null,
 ) {
     if (layout.list) MediaRow(
         item, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
         watched = watched, downloaded = downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
+        creatorLink = creatorLink, badge = badge,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
         compact = layout.compact, large = layout.large, progress = progress, indeterminate = indeterminate,
         watched = watched, downloaded = downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
+        creatorLink = creatorLink, badge = badge,
     )
 }
 

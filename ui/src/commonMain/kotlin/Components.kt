@@ -82,6 +82,7 @@ internal class Shell(
     val rail: Boolean,
     val wide: Boolean,
     val openSettings: (SettingsCategory?) -> Unit,
+    val openChannel: (ChannelRoute) -> Unit,
     val reselectedRoutes: SharedFlow<String>,
     val topNav: Boolean = false,
 ) {
