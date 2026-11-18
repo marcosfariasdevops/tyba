@@ -271,6 +271,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-integrations-colour") { settings("Third-party integrations"); clickDesc("Colour of Sponsor") }
         shot("settings-downloads") { settings("Downloads") }
         shot("settings-extensions") { settings("Extensions") }
+        // why: a section is its own page only beside the settings rail; on a phone it is a header, not a link
+        if (sizeName != "phone") {
+            shot("settings-integrations-dearrow") { settings("Third-party integrations"); click("DeArrow") }
+            shot("settings-downloads-location") { settings("Downloads"); click("Location") }
+            shot("settings-extensions-installed") { settings("Extensions"); click("Installed") }
+        }
         shot("settings-data") { settings("Data & backup") }
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
         shot("player") { e -> e.ui.open(item("rss", "p1")) }

@@ -103,7 +103,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         AutoBackupEffect(library)
         val current = nav.currentBackStackEntryAsState().value?.destination?.route
         val reselected = remember { MutableSharedFlow<String>(extraBufferCapacity = 1) }
-        var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
+        var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
         var editedGroup by rememberSaveable { mutableStateOf<Long?>(null) }
         // why: Settings on a phone is pushed over a destination, and the bottom bar keeps showing which one
         var lastDestination by rememberSaveable { mutableStateOf(Destination.Feed) }
@@ -135,7 +135,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 Shell(
                     rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, topNav = topNav,
                     openSettings = { category ->
-                        settingsCategory = category
+                        if (category != settingsSection?.category) settingsSection = category?.sections?.first()
                         if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
                     },
                     openChannel = { r -> player.expanded = false; nav.navigate(r) },
@@ -159,7 +159,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.BROWSE) { BrowseScreen(library) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = { nav.navigate(it) }) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
-                                composable(Routes.SETTINGS) { SettingsScreen(library, settingsCategory, { settingsCategory = it }, onBack = if (rail) null else back) }
+                                composable(Routes.SETTINGS) { SettingsScreen(library, settingsSection, { settingsSection = it }, onBack = if (rail) null else back) }
                             }
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
@@ -171,7 +171,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
-                    NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsCategory) },
+                    NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },
                     onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
                     onHome = { select(Destination.Feed) },
                     player = player,
@@ -194,7 +194,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 Spacer(Modifier.weight(1f))
                                 WideNavigationRailItem(
                                     selected = inSettings,
-                                    onClick = { if (!inSettings) shell.openSettings(settingsCategory) },
+                                    onClick = { if (!inSettings) shell.openSettings(settingsSection?.category) },
                                     icon = { Icon(Icons.Default.Settings, null) },
                                     label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
                                     railExpanded = false,

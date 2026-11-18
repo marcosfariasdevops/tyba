@@ -36,7 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 private val CAPS_GB = listOf(1, 2, 5, 10, 20, 50, 100)
 
 @Composable
-fun DownloadSettings(library: Library) {
+internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     val downloads = LocalPlayerUi.current.downloads
     val scope = rememberCoroutineScope()
     val archive by remember { library.archiveEnabled() }.collectAsState(false)
@@ -51,33 +51,36 @@ fun DownloadSettings(library: Library) {
     val locSetting by remember { library.db.settings().observe(DOWNLOAD_LOCATION_SETTING) }.collectAsState(null)
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
-    SectionHeader(stringResource(Res.string.downloads_section_archive))
-    SwitchRow(stringResource(Res.string.dlset_archive), stringResource(Res.string.dlset_archive_hint), archive) { scope.launch { library.setArchiveEnabled(it) } }
-    ChoiceRow(
-        stringResource(Res.string.dlset_cap), stringResource(Res.string.dlset_cap_hint),
-        CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap,
-    ) { scope.launch { library.setArchiveCapBytes(it) } }
-    SwitchRow(stringResource(Res.string.dlset_wifi), checked = wifi) { scope.launch { library.setArchiveWifiOnly(it) } }
-
-    SectionHeader(stringResource(Res.string.downloads_section_manual))
-    ChoiceRow(
-        stringResource(Res.string.dlset_quality), stringResource(Res.string.dlset_quality_hint),
-        listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(), if (follows) null else quality,
-    ) { scope.launch { library.setDownloadQuality(it) } }
-
-    SectionHeader(stringResource(Res.string.dlset_location))
-    downloads.locations().forEachIndexed { i, loc ->
-        SettingRow(
-            if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path, loc.path.takeIf { i == 0 || loc.label != null },
-            onClick = { pending = loc }, enabled = !moving,
-            leading = { RadioButton(loc.path == current?.path, null, enabled = !moving) },
-        )
+    Section(SettingsSection.ARCHIVE, shown) {
+        SwitchRow(stringResource(Res.string.dlset_archive), stringResource(Res.string.dlset_archive_hint), archive) { scope.launch { library.setArchiveEnabled(it) } }
+        ChoiceRow(
+            stringResource(Res.string.dlset_cap), stringResource(Res.string.dlset_cap_hint),
+            CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap,
+        ) { scope.launch { library.setArchiveCapBytes(it) } }
+        SwitchRow(stringResource(Res.string.dlset_wifi), checked = wifi) { scope.launch { library.setArchiveWifiOnly(it) } }
     }
-    if (moving) {
-        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-        SettingNote(stringResource(Res.string.dlset_moving))
+
+    Section(SettingsSection.MANUAL, shown) {
+        ChoiceRow(
+            stringResource(Res.string.dlset_quality), stringResource(Res.string.dlset_quality_hint),
+            listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(), if (follows) null else quality,
+        ) { scope.launch { library.setDownloadQuality(it) } }
     }
-    error?.let { SettingNote(stringResource(Res.string.dlset_move_failed, it), MaterialTheme.colorScheme.error) }
+
+    Section(SettingsSection.LOCATION, shown) {
+        downloads.locations().forEachIndexed { i, loc ->
+            SettingRow(
+                if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path, loc.path.takeIf { i == 0 || loc.label != null },
+                onClick = { pending = loc }, enabled = !moving,
+                leading = { RadioButton(loc.path == current?.path, null, enabled = !moving) },
+            )
+        }
+        if (moving) {
+            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            SettingNote(stringResource(Res.string.dlset_moving))
+        }
+        error?.let { SettingNote(stringResource(Res.string.dlset_move_failed, it), MaterialTheme.colorScheme.error) }
+    }
 
     pending?.let { loc ->
         if (loc.path == current?.path) pending = null else ConfirmDialog(

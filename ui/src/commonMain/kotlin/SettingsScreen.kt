@@ -60,26 +60,55 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint),
     DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint),
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint),
-    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint),
+    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint);
+
+    val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
+}
+
+/** One block of a category: its own page in a wide window, a headed part of the category's page on a phone. */
+internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
+    QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
+    HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
+    SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
+    DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
+    ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
+    MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
+    LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
+    REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
+    INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
+    AVAILABLE(SettingsCategory.EXTENSIONS, Res.string.ext_available_title),
+    INSTANCES(SettingsCategory.EXTENSIONS, Res.string.ext_instances_title),
+    SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
+    BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
+}
+
+/** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
+@Composable
+internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
+    if (shown == null) {
+        SectionHeader(stringResource(section.title))
+        content()
+    } else if (shown == section) content()
 }
 
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory) = when (category) {
-    SettingsCategory.PLAYBACK -> PlaybackSettings(library)
-    SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library)
-    SettingsCategory.DOWNLOADS -> DownloadSettings(library)
-    SettingsCategory.EXTENSIONS -> ExtensionSettings(library)
-    SettingsCategory.DATA -> DataSettings(library)
+private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?) = when (category) {
+    SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
+    SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library, shown)
+    SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
+    SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)
+    SettingsCategory.DATA -> DataSettings(library, shown)
 }
 
+/** [section] null: a phone lists the categories; a wide window shows the first section. A phone shows [section]'s whole category. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun SettingsScreen(library: Library, category: SettingsCategory?, onCategory: (SettingsCategory?) -> Unit, onBack: (() -> Unit)?) {
+internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
     val title = stringResource(Res.string.nav_settings)
     Column(Modifier.fillMaxSize()) {
         when {
             LocalShell.current.wide -> {
-                val shown = category ?: SettingsCategory.PLAYBACK
+                val shown = section ?: SettingsSection.entries.first()
                 AppBar(title, onBack)
                 Row(Modifier.fillMaxSize()) {
                     Column(
@@ -87,35 +116,47 @@ internal fun SettingsScreen(library: Library, category: SettingsCategory?, onCat
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
                         SettingsCategory.entries.forEach { c ->
+                            val open = c == shown.category
+                            val tint = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             NavigationDrawerItem(
-                                label = { Text(stringResource(c.title)) }, selected = c == shown, onClick = { onCategory(c) },
-                                icon = { Icon(c.icon, null) },
+                                label = { Text(stringResource(c.title), color = if (open) tint else Color.Unspecified) }, selected = false,
+                                onClick = { if (!open) onSection(c.sections.first()) }, icon = { Icon(c.icon, null, tint = tint) },
                             )
+                            // why: only the open category's sections show, so the rail stays a short list of categories
+                            if (open) c.sections.forEach { s ->
+                                NavigationDrawerItem(
+                                    label = { Text(stringResource(s.title)) }, selected = s == shown, onClick = { onSection(s) },
+                                    modifier = Modifier.padding(start = SubEntryInset),
+                                )
+                            }
                         }
                     }
                     VerticalDivider()
-                    SettingsPage(stringResource(shown.title)) { CategoryContent(library, shown) }
+                    SettingsPage(stringResource(shown.title)) { CategoryContent(library, shown.category, shown) }
                 }
             }
-            category == null -> {
+            section == null -> {
                 AppBar(title, onBack)
                 SettingsPage {
                     SettingsCategory.entries.forEach { c ->
                         SettingRow(
-                            stringResource(c.title), stringResource(c.hint), onClick = { onCategory(c) },
+                            stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) },
                             leading = { Icon(c.icon, null, tint = MaterialTheme.colorScheme.primary) },
                         )
                     }
                 }
             }
             else -> {
-                BackHandler { onCategory(null) }
-                AppBar(stringResource(category.title), { onCategory(null) })
-                SettingsPage { CategoryContent(library, category) }
+                BackHandler { onSection(null) }
+                AppBar(stringResource(section.category.title), { onSection(null) })
+                SettingsPage { CategoryContent(library, section.category, null) }
             }
         }
     }
 }
+
+// why: a section's label lines up with its category's label, past the 24dp icon and the item's 12dp gap
+private val SubEntryInset = 36.dp
 
 // why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable

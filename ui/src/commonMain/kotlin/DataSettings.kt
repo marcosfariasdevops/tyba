@@ -55,7 +55,7 @@ private suspend fun folder(library: Library): PlatformFile? =
     library.db.settings().get(AUTO_BACKUP_FOLDER)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
 @Composable
-fun DataSettings(library: Library) {
+internal fun DataSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
@@ -116,22 +116,24 @@ fun DataSettings(library: Library) {
     }
 
     if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-    SectionHeader(stringResource(Res.string.data_section_subscriptions))
-    ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
-    ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
-
-    SectionHeader(stringResource(Res.string.data_section_backup))
-    ActionRow(stringResource(Res.string.data_backup), stringResource(Res.string.data_backup_hint), stringResource(Res.string.data_backup_action), !busy) {
-        backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
+    Section(SettingsSection.SUBSCRIPTIONS, shown) {
+        ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
+        ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
     }
-    ActionRow(stringResource(Res.string.data_restore), stringResource(Res.string.data_restore_body), stringResource(Res.string.data_choose_file), !busy) { restorePicker.launch() }
-    val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
-    ActionRow(
-        stringResource(Res.string.data_auto), listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
-        stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder), !busy,
-        secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
-        onSecondary = { launchOp { library.db.settings().delete(AUTO_BACKUP_FOLDER); getString(Res.string.data_auto_off) } },
-    ) { folderPicker.launch() }
+
+    Section(SettingsSection.BACKUP, shown) {
+        ActionRow(stringResource(Res.string.data_backup), stringResource(Res.string.data_backup_hint), stringResource(Res.string.data_backup_action), !busy) {
+            backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
+        }
+        ActionRow(stringResource(Res.string.data_restore), stringResource(Res.string.data_restore_body), stringResource(Res.string.data_choose_file), !busy) { restorePicker.launch() }
+        val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
+        ActionRow(
+            stringResource(Res.string.data_auto), listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
+            stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder), !busy,
+            secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
+            onSecondary = { launchOp { library.db.settings().delete(AUTO_BACKUP_FOLDER); getString(Res.string.data_auto_off) } },
+        ) { folderPicker.launch() }
+    }
 }
 
 @Composable
