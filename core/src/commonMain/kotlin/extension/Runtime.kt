@@ -68,7 +68,11 @@ private val PRELUDE = """
     set: (k, v) => { h.storeSet(String(k), v == null ? null : String(v)); },
   });
   const grants = Object.freeze({ domains: Object.freeze(JSON.parse(h.grants())) });
-  Object.defineProperties(globalThis, { http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants } });
+  const picked = Object.freeze(JSON.parse(h.settings()));
+  const settings = Object.freeze({ get: (k) => picked[String(k)] ?? null });
+  Object.defineProperties(globalThis, {
+    http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
+  });
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
     if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
@@ -146,12 +150,15 @@ public class ExtensionRuntime private constructor(
             http: HttpFetcher,
             store: ExtensionStore,
             grantedDomains: List<String> = emptyList(),
+            settings: Map<String, String> = emptyMap(),
             dispatcher: CoroutineDispatcher = Dispatchers.Default,
             callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
         ): ExtensionRuntime {
             grantedDomains.forEach { requireGrantable(ext.manifest, it) }
             val allowed = ext.manifest.domains + grantedDomains
             val guarded = AllowlistedHttp(allowed, http)
+            val declared = ext.manifest.settings.map { it.key }.toSet()
+            val picked = settings.filterKeys { it in declared }
             val js = QuickJs.create(dispatcher)
             try {
                 js.memoryLimit = MEMORY_LIMIT
@@ -161,6 +168,7 @@ public class ExtensionRuntime private constructor(
                     }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
                     function("grants") { lenientJson.encodeToString(grantedDomains) }
+                    function("settings") { lenientJson.encodeToString(picked) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
                 }

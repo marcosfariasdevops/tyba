@@ -70,3 +70,9 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 ## API 1.10.0 (additive)
 - Optional `resolvePlaylist(url)` -> `PlaylistRef | null`: the playlist a pasted link (or bare id) names, or null when the link is not this source's. Its `id` is what `playlist(id, cursor)` takes.
 - The host imports it as a synced playlist: read-only, re-fetched page by page every 6 hours and when opened. No capability and no `minApi` bump: the host checks that the function exists.
+
+## API 1.11.0 (additive)
+- `Manifest.settings` (optional): `[{key, type}]`, settings the user picks on the extension's page. `key` is `[a-z][a-zA-Z0-9]{0,31}`, unique. A host skips a `type` it does not know.
+- Type `region`: an ISO 3166-1 alpha-2 code, or unset for "automatic" (the extension works out the country from the user's connection, as the source sees it).
+- Global `settings.get(key)` returns the user's pick or null. An extension that also runs on older hosts checks `typeof settings !== "undefined"`; then it needs no `minApi` bump.
+- The host paces every extension's requests per host, outside the API: automatic by default (a 429 or 503 doubles the gap between calls and is retried when `Retry-After` asks for 10 s or less; ten successes in a row shrink the gap by a quarter), or a fixed rate per minute, or none. The pick is per device.

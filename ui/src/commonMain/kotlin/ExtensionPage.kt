@@ -20,7 +20,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.core.extension.addGrant
+import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingKey
+import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitKey
+import io.gitlab.marcosfariasdev.tyba.core.extension.setExtensionSetting
+import io.gitlab.marcosfariasdev.tyba.core.extension.setRateLimit
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
+import kotlinx.coroutines.launch
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeGrant
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
@@ -29,7 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** One extension's settings: what it can reach and, if it takes user domains, the instances you added. */
+/** One extension's settings: what it can reach, the instances you added if it takes user domains, its request limit and the settings it declares. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: List<Grant>, onBack: () -> Unit) {
@@ -61,6 +70,33 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
                 r.run { library.addGrant(ext.id, host); host = "" }
             }
             r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
-        } else SettingNote(stringResource(Res.string.ext_page_no_settings))
+        }
+        SectionHeader(stringResource(Res.string.ext_settings_title))
+        RateLimitRow(library, ext.id)
+        m?.settings.orEmpty().filter { it.type == SETTING_REGION }.forEach { RegionRow(library, ext.id, it.key) }
+    }
+}
+
+private val RATE_PRESETS = listOf(10, 30, 60, 120)
+
+@Composable
+private fun RateLimitRow(library: Library, extensionId: String) {
+    val stored by remember(extensionId) { library.db.settings().observe(rateLimitKey(extensionId)) }.collectAsState(null)
+    val scope = rememberCoroutineScope()
+    val options = listOf<Pair<RateLimit, String>>(RateLimit.Auto to stringResource(Res.string.ext_rate_auto)) +
+        RATE_PRESETS.map { RateLimit.Fixed(it) to stringResource(Res.string.ext_rate_per_minute, it) } +
+        (RateLimit.Off to stringResource(Res.string.ext_rate_off))
+    ChoiceRow(stringResource(Res.string.ext_rate_limit), stringResource(Res.string.ext_rate_limit_hint), options, RateLimit.parse(stored)) {
+        scope.launch { library.setRateLimit(extensionId, it) }
+    }
+}
+
+@Composable
+private fun RegionRow(library: Library, extensionId: String, key: String) {
+    val stored by remember(extensionId, key) { library.db.settings().observe(extensionSettingKey(extensionId, key)) }.collectAsState(null)
+    val scope = rememberCoroutineScope()
+    val options = listOf<Pair<String?, String>>(null to stringResource(Res.string.ext_region_auto)) + remember { regionNames() }
+    ChoiceRow(stringResource(Res.string.ext_region), stringResource(Res.string.ext_region_hint), options, stored) {
+        scope.launch { library.setExtensionSetting(extensionId, key, it) }
     }
 }

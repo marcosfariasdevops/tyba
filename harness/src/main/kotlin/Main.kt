@@ -14,7 +14,7 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """usage: tyba-harness <command>
   replay <ext-dir>...                       run every tests/*.json recording offline
-  record [--grant=<host>]... <ext-dir> <name> <call> [arg...]
+  record [--grant=<host>]... [--setting=<key>=<value>]... <ext-dir> <name> <call> [arg...]
                                             run a call live and save tests/<name>.json ("-" is a null arg)
   record-chat [--grant=<host>]... [--seconds=<n>] [--frames=<file>] <ext-dir> <name> <item-id>
                                             connect to the item's chat and record what arrives for n seconds (default 30),
@@ -37,11 +37,13 @@ private suspend fun run(args: List<String>): Int {
     when (args.firstOrNull()) {
         "replay" -> if (rest.isNotEmpty()) return replayAll(rest.map { ExtensionDir(File(it)) })
         "record" -> {
-            val grants = rest.takeWhile { it.startsWith("--grant=") }.map { it.removePrefix("--grant=") }
-            val pos = rest.drop(grants.size)
+            val opts = rest.takeWhile { it.startsWith("--grant=") || it.startsWith("--setting=") }
+            val grants = opts.filter { it.startsWith("--grant=") }.map { it.removePrefix("--grant=") }
+            val settings = opts.filter { it.startsWith("--setting=") }.associate { it.removePrefix("--setting=").substringBefore('=') to it.substringAfter('=').substringAfter('=') }
+            val pos = rest.drop(opts.size)
             if (pos.size < 3) return usage()
             val ext = ExtensionDir(File(pos[0]))
-            val rec = record(ext.load(), pos[2], pos.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher(), grants)
+            val rec = record(ext.load(), pos[2], pos.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher(), grants, settings)
             val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
             file.writeText(json.encodeToString(rec) + "\n")
             println("wrote $file (${rec.exchanges.size} requests)")
