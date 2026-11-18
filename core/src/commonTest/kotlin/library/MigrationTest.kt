@@ -5,6 +5,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -58,6 +59,20 @@ class MigrationTest {
         assertEquals(1, db.history().list().size)
         db.downloads().upsert(DownloadEntry("rss", "i", ContentType.PODCAST, "t", "u", kind = DownloadKind.ARCHIVE, createdAtMillis = 3))
         assertEquals(DownloadStatus.QUEUED, db.downloads().get("rss", "i")?.status)
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v4To5KeepsData() = runBlocking<Unit> {
+        val file = fileAt(4) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'https://a/feed', 'A', 'PODCAST', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf(false), db.feed().observe().first().map { it.membersOnly })
+        val entry = ChannelCacheEntry("rss", "https://a/feed", "creator", "{}", 7)
+        db.channelCache().put(entry)
+        assertEquals(entry, db.channelCache().get("rss", "https://a/feed", "creator"))
         db.close()
         file.delete()
     }
