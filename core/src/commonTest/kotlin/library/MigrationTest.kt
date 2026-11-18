@@ -100,4 +100,17 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v8To9KeepsHistoryAndAddsPartProgress() = runBlocking<Unit> {
+        val file = fileAt(8) {
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 5, 2, 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val row = db.history().get("rss", "i")!!
+        assertEquals(listOf(null, null, null, null), listOf(row.partId, row.partIndex, row.partCount, row.partsKind))
+        db.partProgress().upsert(PartProgress("rss", "i", "p1", 7, 9, false, 3))
+        assertEquals(7L, db.partProgress().get("rss", "i", "p1")?.positionMillis)
+        db.close()
+        file.delete()
+    }
 }
