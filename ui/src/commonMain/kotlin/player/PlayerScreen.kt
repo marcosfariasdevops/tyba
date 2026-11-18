@@ -73,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.core.player.audioLanguagesOf
 import io.gitlab.marcosfariasdev.tyba.core.player.qualityChoices
+import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -398,7 +399,14 @@ private fun Details(
     Column(Modifier.padding(16.dp)) {
         Text(n.item.title, style = MaterialTheme.typography.titleLarge)
         PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
-        n.item.creatorName?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        val openChannel = creatorLink(n.item)
+        n.item.creatorName?.let {
+            if (openChannel == null) Text(it, style = MaterialTheme.typography.bodyMedium)
+            else Text(
+                it, Modifier.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+            )
+        }
         n.detail?.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, Modifier.padding(top = 8.dp), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
             TextButton({ expanded = !expanded }) {
