@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
@@ -150,6 +152,14 @@ private fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: 
 @Composable
 private fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
 
+/** Outline for members-only items; @Composable because it reads the theme's tertiary colour. */
+@Composable
+internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier =
+    if (on) border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else this
+
+@Composable
+internal fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(Res.string.members_only)) }
+
 /** 16:9 artwork with its overlays. Square podcast art is letterboxed; a missing or broken image falls back to an icon. */
 @Composable
 internal fun Thumbnail(
@@ -163,10 +173,11 @@ internal fun Thumbnail(
     shape: Shape = MaterialTheme.shapes.large,
     indeterminate: Boolean = false,
     badge: String? = null,
+    membersOnly: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     var loaded by remember(url) { mutableStateOf(false) }
-    Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+    Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
         val fallback = when {
             failed -> Icons.Outlined.BrokenImage
             type == ContentType.PODCAST -> Icons.Default.Mic
@@ -188,7 +199,8 @@ internal fun Thumbnail(
             onSuccess = { loaded = true },
             onError = { failed = true },
         )
-        if (badge != null || watched) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (badge != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            if (membersOnly) MembersOnlyBadge()
             if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
             if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
         }
@@ -357,7 +369,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(item.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge)
+            Thumbnail(item.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, membersOnly = item.membersOnly)
             Row(Modifier.padding(top = Spacing.sm)) {
                 Text(
                     item.title, Modifier.weight(1f),
@@ -403,7 +415,7 @@ internal fun MediaRow(
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         // why: the overflow button's own 12dp inset completes the end gutter
         Row(Modifier.padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(item.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate, badge)
+            Thumbnail(item.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate, badge, item.membersOnly)
             Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
