@@ -65,12 +65,22 @@ internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int)
 
 // shortcut: cached items are never pruned; add pruning if the cache grows unbounded
-public suspend fun Library.refresh(): RefreshResult {
+public data class RefreshProgress(val done: Int, val total: Int)
+
+public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): RefreshResult {
     val subs = db.subscriptions().list()
     val failed = HashMap<SubKey, String>()
     var refreshed = 0
     var noExtension = 0
     val gate = Semaphore(4)
+    var done = 0
+    onProgress(RefreshProgress(0, subs.size))
+
+    // why: the callback runs outside the lock, with the count captured inside it
+    fun advance(n: Int) {
+        val d = synchronized(failed) { done += n; done }
+        onProgress(RefreshProgress(d, subs.size))
+    }
 
     suspend fun attempt(sub: Subscription, block: suspend () -> List<FeedItem>) {
         try {
@@ -84,6 +94,7 @@ public suspend fun Library.refresh(): RefreshResult {
             db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
             synchronized(failed) { failed[sub.key] = msg }
         }
+        advance(1)
     }
 
     coroutineScope {
@@ -101,10 +112,12 @@ public suspend fun Library.refresh(): RefreshResult {
                             db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
                             synchronized(failed) { failed[sub.key] = msg }
                         }
+                        advance(group.size)
                         return@async
                     }
                     if (rt == null) {
                         synchronized(failed) { noExtension += group.size }
+                        advance(group.size)
                         return@async
                     }
                     try {

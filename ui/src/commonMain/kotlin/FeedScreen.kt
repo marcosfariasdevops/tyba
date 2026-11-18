@@ -26,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.key
@@ -58,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
@@ -129,16 +132,18 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
     if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
 
+    var progress by remember { mutableStateOf<RefreshProgress?>(null) }
     fun refresh() {
         if (refreshing) return
         scope.launch {
             refreshing = true
             try {
-                val r = library.refresh()
+                val r = library.refresh { progress = it }
                 if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size))
                 if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
             } finally {
                 refreshing = false
+                progress = null
             }
         }
     }
@@ -162,6 +167,17 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+            }
+            progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
+                Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
+                    LinearProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
+                    Text(
+                        stringResource(Res.string.feed_progress, p.done, p.total),
+                        Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (!cardDone) ArchiveBanner(
                 onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
