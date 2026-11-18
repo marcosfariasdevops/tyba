@@ -103,6 +103,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
     REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
     INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
+    SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
     AVAILABLE(SettingsCategory.EXTENSIONS, Res.string.ext_available_title),
     MANUAL_INSTALL(SettingsCategory.EXTENSIONS, Res.string.ext_manual_section),
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_keys_title">Teclas de busca</string>
+    <string name="search_keys_hint">Comece a busca com o gatilho e a tecla de uma fonte para buscar só nela, por exemplo %1$s</string>
+    <string name="search_keys_trigger">Gatilho</string>
+    <string name="search_keys_duplicate">Também usada por %1$s</string>
+</resources>

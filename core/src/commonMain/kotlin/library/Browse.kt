@@ -58,7 +58,30 @@ internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List
     return kept.values.toList()
 }
 
-private class SourceResult(val key: String, val source: String, val sourceId: String?, val items: List<Item>, val cursor: String?, val error: String?)
+internal class SourceResult(val key: String, val source: String, val sourceId: String?, val items: List<Item>, val cursor: String?, val error: String?)
+
+/** One parallel search call per target (source key to cursor); a failure is caught per source. */
+internal suspend fun Library.fetchSearch(query: String, targets: List<Pair<String, String?>>): List<SourceResult> = coroutineScope {
+    targets.map { (s, c) ->
+        async {
+            val (ext, sid) = parseSourceKey(s)
+            try {
+                val page = search(ext, query, c, sid)
+                SourceResult(s, ext, sid, page.items, page.nextCursor, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SourceResult(s, ext, sid, emptyList(), null, e.message ?: e::class.simpleName ?: "error")
+            }
+        }
+    }.awaitAll()
+}
+
+/** Interleaves the lists (source key to items) in the given order and de-duplicates by (id space, id). */
+internal suspend fun Library.mergeSearch(lists: List<Pair<String, List<SourcedItem>>>): List<SourcedItem> {
+    val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.parsedManifest()?.idSpace ?: it }
+    return dedupe(interleave(lists.map { it.second })) { spaces.getValue(it.source) to it.item.id }
+}
 
 /**
  * Searches [sources] (source keys; a plain extension id is one) in parallel. [cursors] null = first page from every source; otherwise only the sources in [cursors], each from its cursor.
@@ -68,23 +91,8 @@ private class SourceResult(val key: String, val source: String, val sourceId: St
 // shortcut: results are not streamed, so one slow source holds the page until its call timeout
 public suspend fun Library.searchAll(query: String, sources: List<String>, cursors: Map<String, String>? = null): SearchPage {
     val targets = if (cursors == null) sources.map { it to null } else sources.filter { it in cursors }.map { it to cursors[it] }
-    val results = coroutineScope {
-        targets.map { (s, c) ->
-            async {
-                val (ext, sid) = parseSourceKey(s)
-                try {
-                    val page = search(ext, query, c, sid)
-                    SourceResult(s, ext, sid, page.items, page.nextCursor, null)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    SourceResult(s, ext, sid, emptyList(), null, e.message ?: e::class.simpleName ?: "error")
-                }
-            }
-        }.awaitAll()
-    }
-    val spaces = targets.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.parsedManifest()?.idSpace ?: it }
-    val items = dedupe(interleave(results.map { r -> r.items.map { SourcedItem(r.source, it, r.sourceId) } })) { spaces.getValue(it.source) to it.item.id }
+    val results = fetchSearch(query, targets)
+    val items = mergeSearch(results.map { r -> r.key to r.items.map { SourcedItem(r.source, it, r.sourceId) } })
     return SearchPage(
         items,
         results.mapNotNull { r -> r.cursor?.let { r.key to it } }.toMap(),
