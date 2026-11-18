@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -7,6 +9,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -118,6 +121,18 @@ internal val Scrim = Color(0xC7000000)
 internal val OnScrim = Color.White
 internal val LiveRed = Color(0xFFD7334A)
 
+// why: grill 3, reduced motion means no transitions at all, not a softer spring
+private object NoMotion : MotionScheme {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
+}
+
 @Composable
-fun TybaTheme(content: @Composable () -> Unit) =
-    MaterialExpressiveTheme(TybaDark, MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+internal fun TybaTheme(accessibility: Accessibility = Accessibility(), content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalAccessibility provides accessibility) {
+        MaterialExpressiveTheme(TybaDark, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+    }
