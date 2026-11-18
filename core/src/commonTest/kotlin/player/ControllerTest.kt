@@ -21,7 +21,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.core.library.partProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -38,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -57,6 +60,11 @@ private const val SEG_BUNDLE = """globalThis.extension = {
   detail(id) { return { item: { id, type: "video", title: "D", url: "https://e/" + id }, description: "desc", chapters: [{ title: "Ch", startSeconds: 0 }] }; },
   streams(id) { return { streams: [{ url: "https://e/v.mp4", kind: "progressive", height: 720 }] }; },
   segments() { return [{ startSeconds: 10, endSeconds: 20, category: "sponsor" }]; } };"""
+
+private const val PARTS_BUNDLE = """globalThis.extension = {
+  detail(id, src) { return { item: { id, type: "video", title: "D", url: "https://e/" + id },
+    parts: id === "v1" ? [{ id: "p1", title: "A" }, { id: "p2", title: "B" }, { id: "p3", title: "C" }] : [] }; },
+  streams(id, src) { return { streams: [{ url: "https://e/" + id + "@" + src, kind: "progressive", height: 720 }] }; } };"""
 
 private const val LANG_BUNDLE = """globalThis.extension = {
   streams(id) { return {
@@ -357,5 +365,58 @@ class ControllerTest {
         assertEquals("c", c.nowPlaying.value!!.item.itemId)
         assertTrue(e.loaded.none { it.url == "https://e/b.mp4" })
         assertEquals("https://x/c.mp3", e.loaded.last().url)
+    }
+
+    @Test fun partsPlayInOrder() = runTest {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(
+                manifest(minApi = "1.14.0").copy(id = "pt.ext", capabilities = setOf(Capability.DETAIL, Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
+            )
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("pt.ext", "https://repo.test/index.json", "P", "1.0.0", mb, PARTS_BUNDLE, keys.sign(mb.encodeToByteArray(), PARTS_BUNDLE.encodeToByteArray())),
+            )
+            val item = PlayItem("pt.ext", "v1", ContentType.VIDEO, "t", "https://e/v1", sourceId = "vid")
+            fun end() = e.state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/p1@vid", e.loaded.last().url) // part id, and the source id reached the runtime
+            assertEquals("t \u00b7 A", e.loaded.last().title)
+            assertEquals(0, c.nowPlaying.value!!.partIndex)
+
+            end()
+            withContext(Dispatchers.Default) { c.onEvent(EngineEvent.Ended); until { e.loaded.size == 2 } }
+            assertEquals("https://e/p2@vid", e.loaded.last().url)
+            assertEquals(true, l.partProgress("pt.ext", "v1")["p1"]?.finished)
+            assertEquals(false, l.db.history().get("pt.ext", "v1")!!.finished)
+
+            e.state.update { it.copy(positionMillis = 1_000) }
+            withContext(Dispatchers.Default) { c.previous() }
+            assertEquals("https://e/p1@vid", e.loaded.last().url)
+            withContext(Dispatchers.Default) { c.next(); c.next() }
+            assertEquals("https://e/p3@vid", e.loaded.last().url)
+
+            // reopening resumes the last part at its position
+            e.state.update { it.copy(positionMillis = 40_000, durationMillis = 100_000) }
+            withContext(Dispatchers.Default) { c.close(); c.play(item) }
+            assertEquals("https://e/p3@vid", e.loaded.last().url)
+            assertEquals(40_000, e.loaded.last().startMillis)
+
+            // the last part ends: the queue takes over, and the item counts as finished
+            l.enqueue(rss("q"))
+            end()
+            withContext(Dispatchers.Default) { c.onEvent(EngineEvent.Ended) }
+            assertEquals("https://x/q.mp3", e.loaded.last().url)
+            assertEquals(true, l.db.history().get("pt.ext", "v1")!!.finished)
+
+            // a plain item still asks for streams(itemId)
+            withContext(Dispatchers.Default) { c.play(PlayItem("pt.ext", "plain", ContentType.VIDEO, "t", "u", sourceId = "vid")) }
+            assertEquals("https://e/plain@vid", e.loaded.last().url)
+            assertNull(c.nowPlaying.value!!.partIndex)
+        } finally { realScope.cancel() }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,12 +46,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.hasChat
+import io.gitlab.marcosfariasdev.tyba.core.library.observePartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.ui.MediaRow
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
@@ -60,12 +63,13 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class PanelTab { CHAT, CHAPTERS, UP_NEXT, QUEUE }
+internal enum class PanelTab { CHAT, PARTS, CHAPTERS, UP_NEXT, QUEUE }
 
 /** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT is only listed when [chat]. */
-internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false): List<PanelTab> =
+internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false, parts: Boolean = false): List<PanelTab> =
     listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
+        PanelTab.PARTS.takeIf { parts },
         PanelTab.CHAPTERS.takeIf { chapters },
         PanelTab.UP_NEXT.takeIf { related },
         PanelTab.QUEUE.takeIf { queue },
@@ -74,7 +78,7 @@ internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat
 /** The tab to show: [picked] while visible, else CHAT if visible, else QUEUE, else UP_NEXT, else the first. */
 internal fun shownTab(tabs: List<PanelTab>, picked: PanelTab?): PanelTab =
     picked?.takeIf { it in tabs }
-        ?: listOf(PanelTab.CHAT, PanelTab.QUEUE, PanelTab.UP_NEXT).firstOrNull { it in tabs }
+        ?: listOf(PanelTab.CHAT, PanelTab.PARTS, PanelTab.QUEUE, PanelTab.UP_NEXT).firstOrNull { it in tabs }
         ?: tabs.first()
 
 @Composable
@@ -93,13 +97,13 @@ internal fun SidePanel(
     val live = n.live || n.item.type == ContentType.LIVE
     val chatOn by produceState(false, n.item.source, live) { value = live && player.library.hasChat(n.item.source) }
     val chat = rememberChatState(player.library, n.item, chatOn)
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), chatOn)
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), chatOn, partPosition(n) != null)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = PanelTab.entries.filter { it != PanelTab.CHAT || chatOn }
+            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || chatOn) && (it != PanelTab.PARTS || partPosition(n) != null) }
             row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
@@ -111,6 +115,7 @@ internal fun SidePanel(
                             Icon(
                                 when (tab) {
                                     PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
+                                    PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
                                     PanelTab.CHAPTERS -> Icons.AutoMirrored.Filled.List
                                     PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
                                     PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
@@ -119,13 +124,17 @@ internal fun SidePanel(
                             )
                         }
                     },
-                    label = { Text(stringResource(tabLabel(tab)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(tabLabel(tab, n)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
         }
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
             PanelTab.CHAT -> ChatPanel(chat, content)
+            PanelTab.PARTS -> {
+                val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
+                PartsList(n, progress, player.controller::playPart, content)
+            }
             PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
@@ -142,7 +151,8 @@ internal fun SidePanel(
     }
 }
 
-private fun tabLabel(tab: PanelTab): StringResource = when (tab) {
+private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
+    PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.player_episodes else Res.string.player_parts
     PanelTab.CHAT -> Res.string.player_chat
     PanelTab.CHAPTERS -> Res.string.player_chapters
     PanelTab.UP_NEXT -> Res.string.queue_up_next

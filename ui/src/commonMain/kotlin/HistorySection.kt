@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.history
 import io.gitlab.marcosfariasdev.tyba.core.library.historyPaused
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromHistory
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -102,6 +103,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                             val item = remember(e) { e.toPlayItem() }
                             MediaEntry(
                                 item, { onPlay(item) }, layout,
+                                meta = historyMeta(e),
                                 progress = watchProgress(e.finished, e.positionMillis, e.durationMillis),
                                 watched = e.finished,
                                 actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }),
@@ -121,4 +123,12 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
         onConfirm = { scope.launch { library.clearHistory() } },
         onDismiss = { confirmClear = false },
     )
+}
+
+/** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator. */
+@Composable
+private fun historyMeta(e: HistoryEntry): String? {
+    val count = e.partCount?.takeIf { it >= 2 } ?: return e.creatorName
+    val label = stringResource(if (e.partsKind == "episodes") Res.string.episodes_position else Res.string.parts_position, e.partIndex ?: 1, count)
+    return listOfNotNull(label, e.creatorName).joinToString(" · ")
 }

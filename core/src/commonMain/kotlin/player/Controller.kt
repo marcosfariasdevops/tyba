@@ -6,15 +6,21 @@ import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.core.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
+import io.gitlab.marcosfariasdev.tyba.core.library.resumePartPosition
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePosition
 import io.gitlab.marcosfariasdev.tyba.core.library.takeNext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
@@ -70,7 +76,14 @@ public data class NowPlaying(
     val offline: Boolean = false,
     /** Captions machine-translated into this language are loaded as an extra track. */
     val subtitleTranslation: String? = null,
-)
+    /** 0-based index into [parts] while a parts/episodes item plays; null otherwise. */
+    val partIndex: Int? = null,
+) {
+    val parts: List<Part> get() = detail?.parts.orEmpty()
+    val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
+    /** What streams and comments are asked for: the part's id in parts mode, else the item's. */
+    val playId: String get() = part?.id ?: item.itemId
+}
 
 public sealed interface PlayerNotice {
     public data class Skipped(val segment: Segment) : PlayerNotice
@@ -117,7 +130,31 @@ public class PlayerController(
         scope.launch { library.queue().collect { queueHasNext = it.isNotEmpty(); updateNavigation() } }
     }
 
-    private fun updateNavigation() = engine.setQueueNavigation(hasPrevious = played.isNotEmpty(), hasNext = queueHasNext)
+    private fun nextPart(np: NowPlaying?): Int? = np?.partIndex?.plus(1)?.takeIf { it < np.parts.size }
+
+    private fun updateNavigation() {
+        val np = _nowPlaying.value
+        engine.setQueueNavigation(
+            hasPrevious = played.isNotEmpty() || (np?.partIndex ?: 0) > 0,
+            hasNext = queueHasNext || nextPart(np) != null,
+        )
+    }
+
+    /** Loads part [index] of the playing item, reusing its detail. */
+    private fun partJob(index: Int): Job {
+        val np = _nowPlaying.value
+        return launchLoad { if (np != null) start(np.item, push = false, partIndex = index, reuse = np.detail) }
+    }
+
+    public fun playPart(index: Int) { if (_nowPlaying.value?.parts?.indices?.contains(index) == true) partJob(index) }
+
+    private suspend fun record(np: NowPlaying, pos: Long, dur: Long?) {
+        val p = np.part ?: return library.recordProgress(np.item, pos, dur, false)
+        val kind = if (np.detail?.partsKind == PartsKind.EPISODES) "episodes" else "parts"
+        library.recordPartProgress(np.item, PartRef(p.id, np.partIndex!! + 1, np.parts.size, kind), pos, dur)
+    }
+
+    private fun titled(np: NowPlaying): PlayItem = np.part?.takeIf { np.parts.size >= 2 }?.let { np.item.copy(title = "${np.item.title} · ${it.title}") } ?: np.item
 
     /** The only way a load starts: cancels the previous one, so the last request wins. */
     private fun launchLoad(block: suspend () -> Unit): Job {
@@ -129,7 +166,7 @@ public class PlayerController(
 
     public suspend fun play(item: PlayItem): Unit = launchLoad { start(item, push = true) }.join()
 
-    private suspend fun start(item: PlayItem, push: Boolean) {
+    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null) {
         val current = _nowPlaying.value
         saveProgress()
         if (push && current != null) {
@@ -142,6 +179,7 @@ public class PlayerController(
         wasPlaying = false
         subtitleApplied = false
         lastRecordMillis = library.clock()
+        var index: Int? = null
         try {
             val local = library.localMedia(item.source, item.itemId)
             val (detail, streams, segments) = coroutineScope {
@@ -149,9 +187,18 @@ public class PlayerController(
                 if (local != null) Triple(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), seg.await())
                 else if (item.source == RSS_SOURCE) Triple(null, podcastStreams(item), seg.await())
                 else {
-                    val rt = library.openRuntime(item.source) ?: throw IllegalStateException("No extension for ${item.source}")
-                    val r = rt.use { Pair(runCatching { it.detail(item.itemId) }.getOrNull(), it.streams(item.itemId)) }
-                    Triple(r.first, r.second, seg.await())
+                    val rt = library.openRuntime(item.source, item.sourceId) ?: throw IllegalStateException("No extension for ${item.source}")
+                    rt.use {
+                        val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
+                        val parts = d?.parts.orEmpty()
+                        if (parts.isEmpty()) Triple(d, it.streams(item.itemId), seg.await())
+                        else {
+                            val i = partIndex ?: parts.map { p -> p.id }.let { ids -> library.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
+                            index = i
+                            seg.cancel()
+                            Triple(d, it.streams(parts[i].id), emptyList())
+                        }
+                    }
                 }
             }
             val live = streams.live || item.type == ContentType.LIVE
@@ -170,15 +217,17 @@ public class PlayerController(
                     if (spoken != null && primary(spoken) != primary(target)) target else ""
                 }
             }
-            val start = if (live) 0 else library.resumePosition(item)
+            val shown = NowPlaying(item, detail = detail, partIndex = index)
+            val start = if (live) 0 else shown.part?.let { library.resumePartPosition(item, it.id) } ?: library.resumePosition(item)
             // why: the remembered captions language follows the user to sources that only offer it machine-translated
             val translation = subtitleLanguage.takeIf { it.isNotEmpty() && !hasSubtitle(streams, it) }
                 ?.let { translatedSubtitle(streams, it, translatedLabel(it)) }
-            val source = buildSource(item, streams, quality, language, audioOnly, start, translation)
+            val source = buildSource(titled(shown), streams, quality, language, audioOnly, start, translation)
             engine.load(source)
             engine.setSpeed(if (live) 1f else savedSpeed())
             engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null, translation?.language)
+            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null, translation?.language, index)
+            updateNavigation()
             if (live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
             throw e
@@ -195,7 +244,7 @@ public class PlayerController(
         val np = _nowPlaying.value ?: return
         if (np.loading || np.live) return
         val s = engine.state.value
-        if (s.loaded) library.recordProgress(np.item, s.positionMillis, s.durationMillis, false)
+        if (s.loaded) record(np, s.positionMillis, s.durationMillis)
     }
 
     public fun togglePlay() { if (engine.state.value.playing) engine.pause() else engine.play() }
@@ -251,7 +300,7 @@ public class PlayerController(
         val streams = np.streams ?: return
         val s = engine.state.value
         val translation = np.subtitleTranslation?.let { translatedSubtitle(streams, it, translatedLabel(it)) }
-        runCatching { buildSource(np.item, streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation) }
+        runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation) }
             .onSuccess {
                 subtitleApplied = false
                 engine.load(it)
@@ -303,11 +352,16 @@ public class PlayerController(
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
 
-    public suspend fun next() { launchLoad { library.takeNext()?.let { start(it, push = true) } }.join() }
+    public suspend fun next() {
+        nextPart(_nowPlaying.value)?.let { return partJob(it).join() }
+        launchLoad { library.takeNext()?.let { start(it, push = true) } }.join()
+    }
 
     public suspend fun previous() {
         val np = _nowPlaying.value ?: return
-        if (engine.state.value.positionMillis > RESTART_MILLIS || played.isEmpty()) return seekTo(0)
+        if (engine.state.value.positionMillis > RESTART_MILLIS) return seekTo(0)
+        np.partIndex?.takeIf { it > 0 }?.let { return partJob(it - 1).join() }
+        if (played.isEmpty()) return seekTo(0)
         launchLoad { library.playNext(np.item); start(played.removeLast(), push = false) }.join()
     }
 
@@ -332,7 +386,7 @@ public class PlayerController(
         wasPlaying = s.playing
         if (paused || (s.playing && now - lastRecordMillis >= RECORD_EVERY_MILLIS)) {
             lastRecordMillis = now
-            library.recordProgress(np.item, s.positionMillis, s.durationMillis, false)
+            record(np, s.positionMillis, s.durationMillis)
         }
         when (val d = decideSkip(s.positionMillis, np.segments, actions, handled)) {
             SkipDecision.None -> {}
@@ -348,7 +402,7 @@ public class PlayerController(
                 if (_loop.value && !np.live) { engine.seekTo(0); engine.play(); return }
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
-                library.recordProgress(np.item, d, d, false)
+                record(np, d, d)
                 next()
             }
             EngineEvent.NextRequested -> next()

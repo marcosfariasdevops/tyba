@@ -1,0 +1,7 @@
+<resources>
+    <string name="player_parts">分P</string>
+    <string name="player_episodes">剧集</string>
+    <string name="parts_position">第 %1$d P，共 %2$d P</string>
+    <string name="episodes_position">第 %1$d 集，共 %2$d 集</string>
+    <string name="a11y_part_play">播放此分P</string>
+</resources>
