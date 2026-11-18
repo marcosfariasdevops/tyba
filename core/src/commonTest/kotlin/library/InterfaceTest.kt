@@ -18,8 +18,10 @@ class InterfaceTest {
 
     @Test fun layoutRoundTrip() = runTest {
         val lib = testLibrary()
-        lib.setUiLayout(UiLayout.MOBILE)
-        assertEquals(UiLayout.MOBILE, lib.uiLayout().first())
+        lib.setUiLayout(UiLayout.TABLET)
+        assertEquals(UiLayout.TABLET, lib.uiLayout().first())
+        lib.db.settings().put(Setting(UI_LAYOUT_SETTING, "MOBILE"))
+        assertEquals(UiLayout.PHONE, lib.uiLayout().first())
         lib.setUiLayout(UiLayout.AUTO)
         assertNull(lib.db.settings().observe(UI_LAYOUT_SETTING).first())
         lib.db.settings().put(Setting(UI_LAYOUT_SETTING, "bogus"))
