@@ -25,15 +25,18 @@ private val A_BUNDLE = """globalThis.extension = { async search(q, cursor) {
   return cursor === "p2" ? { items: [${item("a3")}] } : { items: [${item("a0")}, ${item("a1")}, ${item("a2")}], nextCursor: "p2" }; } };"""
 private val B_BUNDLE = """globalThis.extension = { async search(q, cursor) { return { items: [${item("b0")}] }; } };"""
 private const val C_BUNDLE = """globalThis.extension = { async search(q, cursor) { throw new Error("down"); } };"""
+private val VIDEO_BUNDLE = """globalThis.extension = { async search(q, cursor) { return { items: [${item("s")}, ${item("v")}] }; } };"""
+private val MUSIC_BUNDLE = """globalThis.extension = { async search(q, cursor) {
+  return { items: [{ id: "s", type: "music", title: "s", url: "https://m/s" }, { id: "m", type: "music", title: "m", url: "https://m/m" }] }; } };"""
 private val DUP_BUNDLE = """globalThis.extension = { async search(q, cursor) { return { items: [${item("x")}, ${item("x")}] }; } };"""
 
 class BrowseTest {
-    private suspend fun library(vararg exts: Pair<String, String> = arrayOf("test.ext" to BUNDLE)): Library {
+    private suspend fun library(vararg exts: Pair<String, String> = arrayOf("test.ext" to BUNDLE), idSpace: String? = null): Library {
         val keys = Keys()
         val l = testLibrary()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         for ((id, bundle) in exts) {
-            val mb = lenientJson.encodeToString(manifest().copy(id = id))
+            val mb = lenientJson.encodeToString(manifest().copy(id = id, idSpace = idSpace))
             l.db.extensions().upsertInstalled(
                 InstalledExtension(id, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
@@ -64,6 +67,17 @@ class BrowseTest {
     @Test fun searchAllDeduplicates() = runBlocking<Unit> {
         val l = library("d.ext" to DUP_BUNDLE)
         assertEquals(listOf("x"), l.searchAll("q", listOf("d.ext")).items.map { it.item.id })
+    }
+
+    @Test fun searchAllMergesSharedIdSpacePreferringMusic() = runBlocking<Unit> {
+        val l = library("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE, idSpace = "youtube")
+        val page = l.searchAll("q", listOf("yt.ext", "ytm.ext"))
+        assertEquals(listOf("s" to "ytm.ext", "v" to "yt.ext", "m" to "ytm.ext"), page.items.map { it.item.id to it.source })
+    }
+
+    @Test fun searchAllKeepsSameIdFromSeparateIdSpaces() = runBlocking<Unit> {
+        val l = library("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE)
+        assertEquals(listOf("s", "s", "v", "m"), l.searchAll("q", listOf("yt.ext", "ytm.ext")).items.map { it.item.id })
     }
 
     @Test fun searchPagesAndMapsToPlayItem() = runBlocking<Unit> {

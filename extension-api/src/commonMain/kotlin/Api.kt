@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.7.0"
+public const val API_VERSION: String = "1.8.0"
 
 @Serializable
 public enum class Capability {
@@ -33,6 +33,8 @@ public data class Manifest(
     val segmentSources: List<String> = emptyList(),
     /** Optional source icon: a `data:image/png;base64,...` URI, square, at most 64 KiB decoded. Signed with the manifest; the host never fetches icons. */
     val icon: String? = null,
+    /** Extensions with the same idSpace use the same item ids (e.g. two YouTube front ends), so the host shows one result per id. Null: the extension's own ids. */
+    val idSpace: String? = null,
 )
 
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
