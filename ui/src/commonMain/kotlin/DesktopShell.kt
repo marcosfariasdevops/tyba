@@ -240,13 +240,13 @@ private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                 // why: the desktop renderer needs a composed surface to keep drawing video
                 if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
-                else AsyncImage(np.item.thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 IconAction(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd), tint = OnScrim)
             }
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
             Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(np.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                     np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {

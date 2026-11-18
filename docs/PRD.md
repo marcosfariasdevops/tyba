@@ -38,7 +38,8 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
 - quality and audio-track picker
 - chapters on the seek bar
-- skip segments (a "segment provider" extension hook)
+- skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md))
+- DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - speed, resume position, queue
 - background audio, PiP (Android)
 - keyboard shortcuts, screenshot, theater/fullscreen, stats overlay

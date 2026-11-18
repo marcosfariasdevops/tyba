@@ -8,7 +8,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.core.integrations.sponsorBlockSegments
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -31,9 +34,30 @@ public suspend fun Library.setSegmentAction(c: SegmentCategory, a: SegmentAction
     db.settings().put(Setting(segmentSettingKey(c), a.name))
 }
 
-/** Segments for [item] from every installed extension that declares SEGMENTS and lists item.source in segmentSources.
- *  A failing extension contributes nothing. Result sorted by start, exact duplicates removed. */
-public suspend fun Library.fetchSegments(item: PlayItem): List<Segment> =
+public fun segmentColorKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}.color"
+
+/** The colours the user picked, as ARGB; a category without one uses the UI's default. */
+public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
+    val cats = SegmentCategory.entries
+    return combine(cats.map { db.settings().observe(segmentColorKey(it)) }) { values ->
+        cats.indices.mapNotNull { i -> values[i]?.toLongOrNull(16)?.let { cats[i] to it } }.toMap()
+    }
+}
+
+/** [argb] null resets the category to its default colour. */
+public suspend fun Library.setSegmentColor(c: SegmentCategory, argb: Long?) {
+    if (argb == null) db.settings().delete(segmentColorKey(c))
+    else db.settings().put(Setting(segmentColorKey(c), argb.toString(16).padStart(8, '0').uppercase()))
+}
+
+/** Segments for [item] from SponsorBlock (when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
+ *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */
+public suspend fun Library.fetchSegments(item: PlayItem): List<Segment> = coroutineScope {
+    val sponsorBlock = async { sponsorBlockSegments(item) }
+    extensionSegments(item) + sponsorBlock.await()
+}.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
+
+private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> =
     db.extensions().observeInstalled().first().filter {
         val m = it.parsedManifest()
         Capability.SEGMENTS in m.capabilities && item.source in m.segmentSources
@@ -47,7 +71,7 @@ public suspend fun Library.fetchSegments(item: PlayItem): List<Segment> =
         } catch (e: Exception) {
             emptyList()
         }
-    }.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
+    }
 
 public sealed interface SkipDecision {
     public data object None : SkipDecision

@@ -2,8 +2,6 @@
     <string name="playback_title">Playback</string>
     <string name="playback_quality">Default quality</string>
     <string name="playback_quality_hint">Best quality up to this height. Auto adapts to the connection where the stream allows it.</string>
-    <string name="playback_segments">Skip segments</string>
-    <string name="playback_segments_hint">Needs an extension that provides segments.</string>
     <string name="player_skip">Skip</string>
     <string name="playback_ask">Ask</string>
     <string name="playback_ignore">Ignore</string>

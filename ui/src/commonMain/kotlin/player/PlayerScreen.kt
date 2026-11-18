@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextAlign
+import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
@@ -288,6 +290,8 @@ private fun Controls(
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
     val chapters = n.detail?.chapters.orEmpty()
+    val library = LocalPlayerUi.current.library
+    val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val live = n.live || es.live
     val audio = n.streams?.let(::audioLanguagesOf).orEmpty()
         .ifEmpty { es.audioTracks.map { it.language } }
@@ -300,7 +304,7 @@ private fun Controls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
-                Text(n.item.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(rememberBranded(n.item).title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (fullscreen) PlayerActions(n, compact = true)
             }
             if (!failed) Column(
@@ -310,7 +314,7 @@ private fun Controls(
             ) {
                 SeekBar(
                     es.positionMillis, es.durationMillis, es.bufferedMillis, chapters, n.segments,
-                    onSeek = controller::seekTo, seekableStartMillis = es.seekableStartMillis,
+                    onSeek = controller::seekTo, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
@@ -415,7 +419,7 @@ private fun Details(
     val chapters = n.detail?.chapters.orEmpty()
     val current = chapterAt(position, chapters)
     Column(Modifier.padding(16.dp)) {
-        Text(n.item.title, style = MaterialTheme.typography.titleLarge)
+        Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
         val openChannel = creatorLink(n.item)
         n.item.creatorName?.let {

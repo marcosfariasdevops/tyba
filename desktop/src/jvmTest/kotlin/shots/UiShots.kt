@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.shots
 
+import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.core.integrations.setIntegrationSwitch
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.performMouseInput
@@ -258,6 +260,15 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings") { settings() }
         shot("settings-playback") { settings("Playback") }
         shot("settings-playback-choice") { settings("Playback"); click("Default quality") }
+        shot("settings-integrations") { settings("Third-party integrations") }
+        shot("settings-integrations-on") { e ->
+            kotlinx.coroutines.runBlocking {
+                e.ui.library.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, true)
+                e.ui.library.setIntegrationSwitch(IntegrationSwitch.DEARROW, true)
+            }
+            settings("Third-party integrations")
+        }
+        shot("settings-integrations-colour") { settings("Third-party integrations"); clickDesc("Colour of Sponsor") }
         shot("settings-downloads") { settings("Downloads") }
         shot("settings-extensions") { settings("Extensions") }
         shot("settings-data") { settings("Data & backup") }

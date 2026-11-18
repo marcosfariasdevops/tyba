@@ -6,7 +6,7 @@
     <string name="nav_back">Back</string>
     <string name="common_all">All</string>
     <string name="settings_data_hint">Import, export, backups</string>
-    <string name="settings_playback_hint">Quality, skipped segments, history</string>
+    <string name="settings_playback_hint">Quality, history</string>
     <string name="settings_downloads_hint">Archive, quality, location</string>
     <string name="feed_filter">Filter</string>
     <string name="feed_filter_sources">Source</string>
