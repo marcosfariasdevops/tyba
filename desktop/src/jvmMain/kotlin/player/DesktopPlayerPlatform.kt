@@ -4,7 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.WindowPlacement
@@ -30,13 +35,26 @@ class DesktopPlayerPlatform(scope: CoroutineScope, private val window: () -> Win
     val mpv = MpvEngine(scope)
     override val engine: PlayerEngine get() = mpv
 
+    private var surfaces = 0
+    private var generation by mutableIntStateOf(0)
+
     @Composable
     override fun VideoSurface(modifier: Modifier) {
-        Box(modifier.background(Color.Black)) { MpvComposeView(Modifier.fillMaxSize(), player = mpv.player) {} }
-        // why: each view owns mpv's one render context; moving between the player, the mini-player and back frees it and the video stays black
-        LaunchedEffect(Unit) {
-            delay(REVIVE_DELAY)
-            withContext(Dispatchers.IO) { mpv.reviveVideo() }
+        // why: mpv has one render context. The mini-player's view can appear before the player's view frees it, and is then left without one;
+        // a view that goes away while another is shown makes that one start over and create a fresh context
+        DisposableEffect(Unit) {
+            surfaces++
+            onDispose { if (--surfaces > 0) generation++ }
+        }
+        Box(modifier.background(Color.Black)) {
+            key(generation) {
+                MpvComposeView(Modifier.fillMaxSize(), player = mpv.player) {}
+                // why: freeing the context tears mpv's video chain down, and mpv does not rebuild it for the new one
+                LaunchedEffect(Unit) {
+                    delay(REVIVE_DELAY)
+                    withContext(Dispatchers.IO) { mpv.reviveVideo() }
+                }
+            }
         }
     }
 
