@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.WatchLater
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -22,7 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +37,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
+import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
+import io.gitlab.marcosfariasdev.tyba.ui.SaveToPlaylistDialog
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +66,30 @@ private class Action(val icon: ImageVector, val label: StringResource, val enabl
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
     val host = LocalPlayerActions.current
     val downloads by remember(host.player) { host.player.downloads.downloads() }.collectAsState(emptyList())
+    val library = host.player.library
+    val builtins by remember(library, n.item) { library.builtinsContaining(n.item) }.collectAsState(emptySet())
+    var saving by remember { mutableStateOf(false) }
+    fun toggle(b: BuiltinPlaylist, label: StringResource) {
+        host.scope.launch {
+            if (library.toggleBuiltin(b, n.item)) host.snackbar.showSnackbar(getString(Res.string.playlists_saved, getString(label)))
+        }
+    }
+    val liked = BuiltinPlaylist.LIKED in builtins
+    val later = BuiltinPlaylist.WATCH_LATER in builtins
     val actions = buildList {
+        add(
+            Action(if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, if (liked) Res.string.playlists_unlike else Res.string.playlists_like, true) {
+                toggle(BuiltinPlaylist.LIKED, Res.string.playlists_liked)
+            },
+        )
+        add(
+            Action(
+                if (later) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
+                if (later) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add,
+                true,
+            ) { toggle(BuiltinPlaylist.WATCH_LATER, Res.string.playlists_watch_later) },
+        )
+        add(Action(Icons.Default.BookmarkAdd, Res.string.playlists_save_to, true) { saving = true })
         if (!n.live) {
             val status = downloads.firstOrNull { it.source == n.item.source && it.itemId == n.item.itemId }?.status
             val unavailable = n.streams?.let {
@@ -90,4 +124,5 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             }
         }
     }
+    if (saving) SaveToPlaylistDialog(n.item) { saving = false }
 }
