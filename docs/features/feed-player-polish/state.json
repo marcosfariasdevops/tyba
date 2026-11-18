@@ -4,8 +4,7 @@
       "status": "merged"
     },
     "001.2": {
-      "reason": "merge conflict in ui/src/commonMain/composeResources/values-pt/strings_appearance.xml, ui/src/commonMain/composeResources/values-zh/strings_appearance.xml, ui/src/commonMain/composeResources/values/strings_appearance.xml",
-      "status": "blocked"
+      "status": "in progress"
     },
     "001.3": {
       "status": "merged"
