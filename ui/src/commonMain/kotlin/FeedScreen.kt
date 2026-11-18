@@ -147,16 +147,15 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            AppBar(stringResource(Res.string.nav_feed)) {
-                if (sources.size > 1) IconAction(
-                    Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true },
-                    tint = if (filter.sources.isNotEmpty()) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                )
+            AppBar(
+                stringResource(Res.string.nav_feed),
+                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), filter) { filter = it } },
+            ) {
+                if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.sources.isNotEmpty())
                 LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
-                if (LocalDesktop.current) IconAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+                if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
             }
-            if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), filter) { filter = it }
             if (!cardDone) ArchiveBanner(
                 onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
                 onLater = { scope.launch { library.setArchiveCardDone() } },

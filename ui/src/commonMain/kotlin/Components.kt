@@ -71,6 +71,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -108,11 +113,32 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
     LaunchedEffect(reselected, state) { reselected.collect { if (it == route) state.animateScrollToItem(0) } }
 }
 
+/** True inside the desktop toolbar row, where a [BarAction] shows its label. */
+private val LocalToolbar = staticCompositionLocalOf { false }
+
+/**
+ * A screen's bar: [title], back, [actions], then its [filters] row.
+ * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun AppBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    filters: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     val shell = LocalShell.current
-    // why: under the desktop header the screen title sits on the content surface, or two chrome bands stack
+    if (shell.topNav && onBack == null) {
+        CompositionLocalProvider(LocalToolbar provides true) {
+            Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { filters?.invoke() }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically, content = actions)
+            }
+        }
+        return
+    }
+    // why: under the desktop header a sub-screen's title sits on the content surface, or two chrome bands stack
     val chrome = if (shell.topNav) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     TopAppBar(
         title = { Text(title, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current) },
@@ -124,6 +150,35 @@ internal fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Compo
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
     )
+    filters?.invoke()
+}
+
+/**
+ * A screen action in an [AppBar]: an icon button with a tooltip, or a labelled button in the desktop toolbar.
+ * [text] replaces [label] on the button (the layout menu shows the current layout); [active] marks a filter in use; [primary] is the screen's main action.
+ */
+@Composable
+internal fun BarAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    primary: Boolean = false,
+    text: String = label,
+    trailingIcon: ImageVector? = null,
+) {
+    if (!LocalToolbar.current) return IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(text, maxLines = 1)
+        if (trailingIcon != null) Icon(trailingIcon, null, Modifier.padding(start = Spacing.xs).size(ButtonDefaults.IconSize))
+    }
+    val m = Modifier.semantics { contentDescription = label }
+    val padding = ButtonDefaults.ButtonWithIconContentPadding
+    if (primary || active) FilledTonalButton(onClick, m, enabled, contentPadding = padding, content = content)
+    else OutlinedButton(onClick, m, enabled, contentPadding = padding, content = content)
 }
 
 /** An icon button whose label is both its content description and its tooltip. */

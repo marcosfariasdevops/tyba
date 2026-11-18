@@ -104,7 +104,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         AppBar(stringResource(Res.string.nav_library)) {
-            IconAction(Icons.Default.Add, stringResource(Res.string.playlists_new), { creating = true })
+            BarAction(Icons.Default.Add, stringResource(Res.string.playlists_new), { creating = true }, primary = true)
         }
         tabs()
         val list = summaries

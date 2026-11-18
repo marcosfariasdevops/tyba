@@ -2,6 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,11 +61,11 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class LibrarySection(val label: StringResource) {
-    QUEUE(Res.string.queue_title),
-    HISTORY(Res.string.history_title),
-    PLAYLISTS(Res.string.playlists_title),
-    DOWNLOADS(Res.string.downloads_title),
+internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
+    QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
+    HISTORY(Res.string.history_title, Icons.Default.History),
+    PLAYLISTS(Res.string.playlists_title, Icons.AutoMirrored.Filled.PlaylistPlay),
+    DOWNLOADS(Res.string.downloads_title, Icons.Default.Download),
 }
 
 // why: `device.` keeps it out of backups, like the layout choices
@@ -72,16 +84,40 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
         return
     }
     val sectionState = rememberSaveableStateHolder()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val width = maxWidth
-        val tabs = @Composable { SectionTabs(section) { scope.launch { library.db.settings().put(Setting(SECTION_SETTING, it.name)) } } }
-        sectionState.SaveableStateProvider(section.name) {
-            when (section) {
-                LibrarySection.QUEUE -> QueueSection(library, width, tabs)
-                LibrarySection.HISTORY -> HistorySection(library, onPlay, width, tabs)
-                LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, tabs)
-                LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, tabs)
+    val select = { s: LibrarySection -> scope.launch { library.db.settings().put(Setting(SECTION_SETTING, s.name)) }; Unit }
+    // why: under the desktop header the sections are a side list, so each section's filters and actions get the full row
+    val side = LocalShell.current.topNav
+    Row(Modifier.fillMaxSize()) {
+        if (side) {
+            SectionList(section, select)
+            VerticalDivider()
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val width = maxWidth
+            val tabs = @Composable { if (!side) SectionTabs(section, select) }
+            sectionState.SaveableStateProvider(section.name) {
+                when (section) {
+                    LibrarySection.QUEUE -> QueueSection(library, width, tabs)
+                    LibrarySection.HISTORY -> HistorySection(library, onPlay, width, tabs)
+                    LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, tabs)
+                    LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, tabs)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun SectionList(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
+    Column(
+        Modifier.width(Sizes.sideNav).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.md).selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        LibrarySection.entries.forEach { s ->
+            NavigationDrawerItem(
+                label = { Text(stringResource(s.label)) }, selected = s == selected, onClick = { onSelect(s) },
+                icon = { Icon(s.icon, null) }, modifier = Modifier.semantics { role = Role.RadioButton },
+            )
         }
     }
 }
@@ -122,7 +158,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
 
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(Res.string.nav_library)) {
-            IconAction(Icons.Default.ClearAll, stringResource(Res.string.queue_clear), { confirmClear = true }, enabled = !loaded.isNullOrEmpty())
+            BarAction(Icons.Default.ClearAll, stringResource(Res.string.queue_clear), { confirmClear = true }, enabled = !loaded.isNullOrEmpty())
         }
         tabs()
         val entries = loaded
