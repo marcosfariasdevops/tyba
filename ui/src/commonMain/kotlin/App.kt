@@ -93,6 +93,7 @@ internal object Routes {
     const val LIBRARY = "library"
     const val BROWSE = "browse"
     const val SETTINGS = "settings"
+    const val FAILED_SUBSCRIPTIONS = "settings/failed"
 }
 
 internal enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
@@ -158,7 +159,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         // why: Settings on a phone is pushed over a destination, and the bottom bar keeps showing which one
         var lastDestination by rememberSaveable { mutableStateOf(Destination.Feed) }
         Destination.entries.firstOrNull { current == it.route || current?.startsWith(it.route + "/") == true }?.let { lastDestination = it }
-        val inSettings = current == Routes.SETTINGS
+        val inSettings = current == Routes.SETTINGS || current == Routes.FAILED_SUBSCRIPTIONS
 
         fun switchTo(route: String) = nav.navigate(route) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -192,6 +193,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
                     },
                     openChannel = { r -> player.expanded = false; nav.navigate(r) },
+                    openFailedSubscriptions = { player.expanded = false; nav.navigate(Routes.FAILED_SUBSCRIPTIONS) { launchSingleTop = true } },
                 )
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
@@ -217,6 +219,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.BROWSE) { BrowseScreen(library, search) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = { nav.navigate(it) }) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
+                                composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, settingsSection, { settingsSection = it }, onBack = if (rail) null else back) }
                             }
                         }

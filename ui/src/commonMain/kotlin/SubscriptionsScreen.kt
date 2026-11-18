@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -306,6 +307,12 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
         stringResource(Res.string.subs_always_archive_on),
         Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
         tint = MaterialTheme.colorScheme.onPrimary,
+    )
+    if (sub.lastError != null) Icon(
+        Icons.Default.Warning,
+        stringResource(Res.string.subs_failed_badge),
+        Modifier.testTag("failed-badge").align(Alignment.TopEnd).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(2.dp).size(Spacing.lg),
+        tint = MaterialTheme.colorScheme.onErrorContainer,
     )
 }
 

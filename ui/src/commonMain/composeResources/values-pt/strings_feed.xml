@@ -13,4 +13,5 @@
     <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
     <string name="feed_clear_filters">Limpar filtros</string>
     <string name="feed_progress">Atualizando %1$d / %2$d</string>
+    <string name="feed_failed_show">Mostrar</string>
 </resources>

@@ -90,7 +90,7 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val msg = e.message ?: e::class.simpleName ?: "error"
+            val msg = e.errorText()
             db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
             synchronized(failed) { failed[sub.key] = msg }
         }
@@ -107,7 +107,7 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        val msg = e.message ?: e::class.simpleName ?: "error"
+                        val msg = e.errorText()
                         group.forEach { sub ->
                             db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
                             synchronized(failed) { failed[sub.key] = msg }
@@ -133,4 +133,26 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
     }
     categorizeLater()
     return RefreshResult(refreshed, failed, noExtension)
+}
+
+private fun Exception.errorText(): String = message ?: this::class.simpleName ?: "error"
+
+/** Refreshes one subscription like [refresh] does; returns the error message or null on success (which clears lastError). */
+public suspend fun Library.refreshSubscription(source: String, creatorId: String): String? {
+    val sub = db.subscriptions().get(source, creatorId) ?: return "not subscribed"
+    val error = try {
+        val items = if (source == RSS_SOURCE) fetchFeed(creatorId).items else {
+            val rt = openRuntime(source) ?: throw IllegalStateException("extension not installed: $source")
+            try { rt.uploads(creatorId).items.map { it.toFeedItem(sub, clock()) } } finally { rt.close() }
+        }
+        db.feed().upsertAll(items)
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.errorText()
+    }
+    db.subscriptions().setRefreshed(source, creatorId, clock(), error)
+    if (error == null) categorizeLater()
+    return error
 }

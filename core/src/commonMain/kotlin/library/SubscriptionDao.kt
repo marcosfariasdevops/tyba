@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 public interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE") public fun observe(): Flow<List<Subscription>>
     @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE") public suspend fun list(): List<Subscription>
+    @Query("SELECT * FROM subscriptions WHERE lastError IS NOT NULL ORDER BY name COLLATE NOCASE") public fun observeFailed(): Flow<List<Subscription>>
     @Query("SELECT * FROM subscriptions WHERE source = :source AND creatorId = :creatorId") public suspend fun get(source: String, creatorId: String): Subscription?
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertIgnore(subs: List<Subscription>): List<Long>
     @Upsert public suspend fun upsert(sub: Subscription)

@@ -56,12 +56,14 @@ class FeedTest {
         assertEquals(4, l.feed(FeedFilter(groupId = 99)).first().size) // deleted group acts as no group
     }
 
+    private var badOk = false
+
     private suspend fun mixedLibrary(): Library {
         val keys = Keys()
         val man = manifest()
         val mb = lenientJson.encodeToString(man)
         val l = testLibrary(HttpClient(MockEngine { req ->
-            if (req.url.encodedPath == "/good") respond(RSS) else respond("", HttpStatusCode.InternalServerError)
+            if (req.url.encodedPath == "/good" || (badOk && req.url.encodedPath == "/bad")) respond(RSS) else respond("", HttpStatusCode.InternalServerError)
         }) { expectSuccess = true })
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         l.db.extensions().upsertInstalled(
@@ -100,5 +102,18 @@ class FeedTest {
         assertNull(subs.getValue("https://h/good").lastError)
         assertNull(subs.getValue("ch1").lastError)
         assertNull(subs.getValue("yt1").lastRefreshMillis)
+    }
+
+    @Test fun failedListAndRetry() = runBlocking<Unit> {
+        badOk = false
+        val l = mixedLibrary()
+        l.refresh()
+        assertEquals(listOf("https://h/bad"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
+        badOk = true
+        assertNull(l.refreshSubscription(RSS_SOURCE, "https://h/bad"))
+        assertTrue(l.db.subscriptions().observeFailed().first().isEmpty())
+        assertNotNull(l.refreshSubscription("youtube", "yt1"))
+        assertEquals(listOf("yt1"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
+        assertEquals("not subscribed", l.refreshSubscription("youtube", "nope"))
     }
 }
