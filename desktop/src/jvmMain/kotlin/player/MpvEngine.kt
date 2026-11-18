@@ -85,7 +85,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         source.subtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "")
         mpv.load(if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url)
-        _state.value = EngineState(loaded = true, live = source.live)
+        _state.value = EngineState(loaded = true, live = source.live, buffering = true)
     }
 
     private fun poll() {
@@ -120,7 +120,9 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
             durationMillis = duration,
             bufferedMillis = secs("demuxer-cache-duration") ?: 0,
             playing = prop("pause") == "no" && !eof,
-            buffering = prop("paused-for-cache") == "yes",
+            // why: paused-for-cache stays "no" while mpv opens the file and while it seeks, which is most of the wait on a remote stream
+            buffering = prop("paused-for-cache") == "yes" || prop("seeking") == "yes" ||
+                (prop("pause") == "no" && prop("core-idle") == "yes" && !eof),
             ended = eof && !src.live,
             speed = prop("speed")?.toFloatOrNull() ?: 1f,
             volume = (prop("volume")?.toFloatOrNull() ?: 100f) / 100f,
@@ -156,7 +158,10 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         mpv.stop()
         _state.value = EngineState()
     }
-    override fun seekTo(millis: Long) = cmd("seek ${millis / 1000.0} absolute")
+    override fun seekTo(millis: Long) {
+        cmd("seek ${millis / 1000.0} absolute")
+        _state.value = _state.value.copy(buffering = true, positionMillis = millis)
+    }
     override fun seekToLiveEdge() = cmd("seek 100 absolute-percent")
     override fun setSpeed(speed: Float) = set("speed", speed.toString())
     override fun setVolume(volume: Float) = set("volume", (volume * 100).toString())
