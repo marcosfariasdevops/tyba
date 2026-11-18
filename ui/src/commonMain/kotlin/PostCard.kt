@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -13,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,13 +46,14 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
     val uri = LocalUriHandler.current
     val player = LocalPlayerUi.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    OutlinedCard({ runCatching { uri.openUri(post.url) } }, modifier.fillMaxWidth()) {
+    OutlinedCard({ runCatching { uri.openUri(post.url) } }, modifier.fillMaxWidth().membersOnlyOutline(post.membersOnly, CardDefaults.outlinedShape)) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = post.creator?.name.orEmpty()
                 Avatar(name, post.creator?.avatar, Sizes.avatar)
                 Text(name, Modifier.weight(1f).padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
+                if (post.membersOnly) Box(Modifier.padding(start = Spacing.sm)) { MembersOnlyBadge() }
             }
             if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }

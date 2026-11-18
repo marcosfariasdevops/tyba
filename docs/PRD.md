@@ -23,7 +23,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - UI language is English, with all strings in resources. Translations come later via Weblate.
 
 ### Extensions
-- Capabilities: search, home feed, creator page (info + uploads), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
+- Capabilities: search, home feed, creator page (info, tabs: videos, shorts, live, playlists, community posts; members-only flag), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
 - Later: comments, live chat, login.
 
 ### Library

@@ -466,7 +466,7 @@ internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @C
         Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-internal fun LazyGridScope.loadingSkeletons(layout: GridLayout) = items(12) { if (layout.list) SkeletonRow() else SkeletonCard() }
+internal fun LazyGridScope.loadingSkeletons(layout: GridLayout) = items(12) { if (layout.list) SkeletonRow() else SkeletonCard(large = layout.large) }
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable
