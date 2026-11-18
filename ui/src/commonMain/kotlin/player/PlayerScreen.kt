@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.ClosedCaptionOff
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.originalAudioOf
+import io.gitlab.marcosfariasdev.tyba.core.player.showsMusicPlayer
 import io.gitlab.marcosfariasdev.tyba.core.player.audioLabelsOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -249,6 +250,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= Sizes.wideWindow
             val n = np
+            if (n != null && !fullscreen && n.showsMusicPlayer) {
+                MusicPlayer(player, n, es, ::collapse)
+                return@BoxWithConstraints
+            }
             val video: @Composable (Modifier) -> Unit = { m ->
                 Box(
                     m.background(Color.Black)

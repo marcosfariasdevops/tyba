@@ -53,6 +53,7 @@ public suspend fun Library.setMusicAudioOnly(on: Boolean): Unit = db.settings().
 
 internal fun isMusic(item: PlayItem, detail: Detail?): Boolean =
     item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
+public val NowPlaying.showsMusicPlayer: Boolean get() = audioOnly && isMusic(item, detail)
 /** The language of the last captions picked; empty means off. */
 public const val SUBTITLES_SETTING: String = "player.subtitles"
 /** The audio last picked: [ORIGINAL_AUDIO], a language tag, or unset (the system's language, else the original). */

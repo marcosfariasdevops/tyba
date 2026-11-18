@@ -314,6 +314,17 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
         shot("player") { e -> e.ui.open(item("rss", "p1")) }
         shot("mini-player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.controller.open(item("rss", "p1")) }
+        fun ComposeUiTest.musicPlayer(e: Env) {
+            runBlocking {
+                e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true"))
+                e.library.clearQueue()
+                listOf("Paper Lanterns" to "Kite Season", "Glasshouse" to "Mira Vale", "Low Orbit" to "Neon Harbor", "Saltwater Radio" to "The Quiet Fleet", "Northbound" to "Kite Season", "Amber Hours" to "Mira Vale")
+                    .forEachIndexed { i, (t, a) -> e.library.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }
+            }
+            e.ui.open(PlayItem("fake-channel", "up1", ContentType.MUSIC, "Slow Tide", "https://fake-channel.example.com/watch/up1", "fc-full", "Neon Harbor", thumbs.square(1), 214))
+        }
+        shot("music-player") { e -> musicPlayer(e) }
+        shot("music-player-queue") { e -> musicPlayer(e); if (sizeName == "phone") click("NEXT") }
         shot("player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.open(item("rss", "p1")) }
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
         shot("player-queue") { e -> e.ui.open(item("rss", "p1")) }

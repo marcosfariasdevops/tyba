@@ -47,6 +47,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Lock-screen/notification controls | n/a | [ ] |
 | Auto PiP on Home with video | n/a | [ ] |
 | Audio-only mode | [ ] | [ ] |
+| Music player: music in audio-only mode opens the music layout; phone: cover, like/dislike/save/download, seek, loop/prev/play/next/speed, "Next" bar pulls up to Queue / Up next / About; tablet and desktop: queue beside the cover, "More like this" row, bottom dock (volume on desktop); the camera button switches back to video | [ ] | [ ] |
 | Every shortcut of grill §9 | [ ] | [ ] (hardware keyboard) |
 | Screenshot: `~/Pictures/tyba/` inside the Flatpak (xdg-pictures) / `Pictures/tyba` | [ ] | [ ] |
 | Theater and fullscreen | [ ] | [ ] |
