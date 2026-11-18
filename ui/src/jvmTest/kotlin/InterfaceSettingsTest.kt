@@ -37,7 +37,9 @@ class InterfaceSettingsTest {
     fun forcedLayoutsIgnoreTheWindow() {
         assertEquals(NavLayout.RAIL, navLayout(UiLayout.DESKTOP, desktop = false, 800.dp, 1280.dp))
         assertEquals(NavLayout.TOP, navLayout(UiLayout.DESKTOP, desktop = false, 1280.dp, 800.dp))
-        assertEquals(NavLayout.BOTTOM, navLayout(UiLayout.MOBILE, desktop = true, 1600.dp, 900.dp))
+        assertEquals(NavLayout.BOTTOM, navLayout(UiLayout.PHONE, desktop = true, 1600.dp, 900.dp))
+        assertEquals(NavLayout.RAIL, navLayout(UiLayout.TABLET, desktop = true, 1600.dp, 900.dp))
+        assertEquals(NavLayout.RAIL, navLayout(UiLayout.TABLET, desktop = false, 800.dp, 1280.dp))
     }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
@@ -51,8 +53,8 @@ class InterfaceSettingsTest {
         show(library, SettingsSection.LAYOUT)
         onNodeWithTag("ui-layout").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.appearance_interface_mobile)).onLast().performClick()
-        waitUntil { runBlocking { library.uiLayout().first() } == UiLayout.MOBILE }
+        onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
+        waitUntil { runBlocking { library.uiLayout().first() } == UiLayout.PHONE }
     }
 
     @Test

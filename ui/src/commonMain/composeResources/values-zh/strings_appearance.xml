@@ -27,5 +27,6 @@
     <string name="appearance_interface_hint">自动：手机和竖屏平板显示底部导航栏，较宽的屏幕显示侧边或顶部导航</string>
     <string name="appearance_interface_auto">自动</string>
     <string name="appearance_interface_desktop">桌面</string>
-    <string name="appearance_interface_mobile">移动</string>
+    <string name="appearance_interface_tablet">平板</string>
+    <string name="appearance_interface_phone">手机</string>
 </resources>

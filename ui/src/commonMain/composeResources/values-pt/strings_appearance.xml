@@ -27,5 +27,6 @@
     <string name="appearance_interface_hint">Automático mostra a barra inferior em celulares e tablets na vertical, e a navegação lateral ou superior em telas mais largas</string>
     <string name="appearance_interface_auto">Automático</string>
     <string name="appearance_interface_desktop">Desktop</string>
-    <string name="appearance_interface_mobile">Celular</string>
+    <string name="appearance_interface_tablet">Tablet</string>
+    <string name="appearance_interface_phone">Celular</string>
 </resources>
