@@ -19,8 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.core.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
@@ -33,12 +35,20 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
     val r = rememberActionRunner()
-    var pending by remember { mutableStateOf<UnsignedExtension?>(null) }
+    // why: several files can be picked at once; each still gets its own unsigned-code approval, one dialog after the other
+    var pending by remember { mutableStateOf<List<UnsignedExtension>>(emptyList()) }
     var pasting by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf<String?>(null) }
+    var done by remember { mutableStateOf<List<String>>(emptyList()) }
+    var rejected by remember { mutableStateOf<List<String>>(emptyList()) }
+    fun reset() { done = emptyList(); rejected = emptyList() }
     // why: Android reports .tar.gz and .jar under assorted MIME types, so the picker takes any file and the archive is sniffed by its bytes
-    val picker = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
-        if (file != null) r.run { done = null; pending = readExtensionArchive(file.readBytes()) }
+    val picker = rememberFilePickerLauncher(type = FileKitType.File(), mode = FileKitMode.Multiple()) { files ->
+        if (!files.isNullOrEmpty()) r.run {
+            reset()
+            val read = files.map { f -> f.name to runCatching { readExtensionArchive(f.readBytes()) } }
+            rejected = read.mapNotNull { (name, res) -> res.exceptionOrNull()?.let { "$name: ${it.message ?: it::class.simpleName}" } }
+            pending = read.mapNotNull { it.second.getOrNull() }
+        }
     }
 
     Section(SettingsSection.MANUAL_INSTALL, shown) {
@@ -46,20 +56,21 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
         ActionRow(
             stringResource(Res.string.ext_manual_title), stringResource(Res.string.ext_manual_formats),
             action = stringResource(Res.string.ext_manual_file), enabled = !r.busy,
-            secondary = stringResource(Res.string.ext_manual_paste), onSecondary = { done = null; pasting = true },
+            secondary = stringResource(Res.string.ext_manual_paste), onSecondary = { reset(); pasting = true },
         ) { picker.launch() }
         r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
-        done?.let { SettingNote(stringResource(Res.string.ext_manual_done, it)) }
+        rejected.forEach { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        if (done.isNotEmpty()) SettingNote(stringResource(Res.string.ext_manual_done, done.joinToString(", ")))
     }
 
     if (pasting) PasteDialog(onDismiss = { pasting = false }) { manifest, code ->
         pasting = false
-        r.run { pending = parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()) }
+        r.run { pending = listOf(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray())) }
     }
-    pending?.let { ext ->
+    pending.firstOrNull()?.let { ext ->
         val m = ext.manifest
         AlertDialog(
-            onDismissRequest = { pending = null },
+            onDismissRequest = { pending = pending.drop(1) },
             title = { Text(stringResource(Res.string.ext_manual_confirm_title, m.name, m.version), Modifier.semantics { heading() }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -70,9 +81,9 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
                 }
             },
             confirmButton = {
-                TextButton({ pending = null; r.run { library.installUnsigned(ext, approved = true); done = m.name } }) { Text(stringResource(Res.string.ext_install)) }
+                TextButton({ pending = pending.drop(1); r.run { library.installUnsigned(ext, approved = true); done = done + m.name } }) { Text(stringResource(Res.string.ext_install)) }
             },
-            dismissButton = { TextButton({ pending = null }) { Text(stringResource(Res.string.common_cancel)) } },
+            dismissButton = { TextButton({ pending = pending.drop(1) }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 }
