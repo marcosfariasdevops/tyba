@@ -62,7 +62,7 @@ class ChatTest {
 
     @Test fun apiGate() {
         requireLoadable(manifest(minApi = "1.9.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.12.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.13.0")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(chatManifest(minApi = "1.8.0")) }
         requireLoadable(chatManifest(minApi = "1.9.0"))
         val m = lenientJson.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"1.9.0","domains":[],"capabilities":["chat"]}""")

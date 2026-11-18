@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.11.0"
+public const val API_VERSION: String = "1.12.0"
 
 @Serializable
 public enum class Capability {
@@ -37,13 +37,27 @@ public data class Manifest(
     /** Extensions with the same idSpace use the same item ids (e.g. two YouTube front ends), so the host shows one result per id. Null: the extension's own ids. */
     val idSpace: String? = null,
     val settings: List<SettingSpec> = emptyList(),
+    // why: the bundle stays English; the host translates the texts it shows (section titles, categories, setting labels) by language tag, then by English text
+    val strings: Map<String, Map<String, String>> = emptyMap(),
 )
 
 // why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
 @Serializable
-public data class SettingSpec(val key: String, val type: String)
+public data class SettingSpec(
+    val key: String,
+    val type: String,
+    val title: String? = null,
+    val hint: String? = null,
+    val options: List<SettingOption> = emptyList(),
+    val default: String? = null,
+)
+
+@Serializable
+public data class SettingOption(val value: String, val title: String)
 
 public const val SETTING_REGION: String = "region"
+public const val SETTING_CHOICE: String = "choice"
+public const val SETTING_TOGGLE: String = "toggle"
 
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)

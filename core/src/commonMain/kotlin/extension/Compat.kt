@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 
 public open class ExtensionRejected(message: String) : Exception(message)
 
@@ -31,9 +33,16 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (Capability.CHAT in m.capabilities && semver(m.minApi) < semver("1.9.0")) throw ExtensionRejected("${m.id} declares chat but targets API ${m.minApi}; chat needs 1.9.0")
     m.settings.forEach { if (!SETTING_KEY.matches(it.key)) throw ExtensionRejected("${m.id}: bad setting key: ${it.key}") }
     if (m.settings.map { it.key }.toSet().size != m.settings.size) throw ExtensionRejected("${m.id}: duplicate setting key")
+    m.settings.forEach { s ->
+        if (s.type in setOf(SETTING_CHOICE, SETTING_TOGGLE) && s.title.isNullOrBlank()) throw ExtensionRejected("${m.id}: setting ${s.key} needs a title")
+        if (s.type == SETTING_CHOICE && s.options.isEmpty()) throw ExtensionRejected("${m.id}: choice ${s.key} lists no options")
+        if (s.type == SETTING_CHOICE && s.default != null && s.options.none { it.value == s.default }) throw ExtensionRejected("${m.id}: choice ${s.key} default is not an option")
+    }
+    m.strings.keys.forEach { if (!LANGUAGE_TAG.matches(it)) throw ExtensionRejected("${m.id}: bad language tag in strings: $it") }
 }
 
 private val SETTING_KEY = Regex("[a-z][a-zA-Z0-9]{0,31}")
+private val LANGUAGE_TAG = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 
 public fun requireDomain(domain: String) {
     if (!DOMAIN.matches(domain)) throw ExtensionRejected("bad domain: $domain")
