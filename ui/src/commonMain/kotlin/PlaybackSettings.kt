@@ -23,6 +23,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.ui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.defaultQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.musicAudioOnly
+import io.gitlab.marcosfariasdev.tyba.core.player.setMusicAudioOnly
 import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultQuality
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -47,6 +49,10 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.QUALITY, shown) {
         ChoiceRow(stringResource(Res.string.playback_quality), stringResource(Res.string.playback_quality_hint), qualityOptions(), quality) {
             scope.launch { library.setDefaultQuality(it) }
+        }
+        val music by remember { library.musicAudioOnly() }.collectAsState(false)
+        SwitchRow(stringResource(Res.string.playback_music_audio_only), stringResource(Res.string.playback_music_audio_only_hint), music) {
+            scope.launch { library.setMusicAudioOnly(it) }
         }
     }
     Section(SettingsSection.CAPTIONS, shown) {

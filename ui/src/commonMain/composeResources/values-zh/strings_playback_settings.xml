@@ -23,4 +23,6 @@
     <string name="gestures_swipe_down">下滑退出全屏</string>
     <string name="gestures_volume">音量</string>
     <string name="gestures_volume_hint">全屏时在视频右半部分上下拖动</string>
+    <string name="playback_music_audio_only">音乐仅播放音频</string>
+    <string name="playback_music_audio_only_hint">音乐（如 YouTube Music 的歌曲或“音乐”类别的视频）默认不加载视频。仍可在播放器中开启视频。</string>
 </resources>

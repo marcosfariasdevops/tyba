@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -34,6 +36,14 @@ import kotlinx.coroutines.launch
 
 public const val SPEED_SETTING: String = "player.speed"
 public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
+/** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
+public const val MUSIC_AUDIO_ONLY_SETTING: String = "player.musicAudioOnly"
+
+public fun Library.musicAudioOnly(): Flow<Boolean> = db.settings().observe(MUSIC_AUDIO_ONLY_SETTING).map { it == "true" }
+public suspend fun Library.setMusicAudioOnly(on: Boolean): Unit = db.settings().put(Setting(MUSIC_AUDIO_ONLY_SETTING, on.toString()))
+
+internal fun isMusic(item: PlayItem, detail: Detail?): Boolean =
+    item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
 /** The language of the last captions picked; empty means off. */
 public const val SUBTITLES_SETTING: String = "player.subtitles"
 /** The audio last picked: [ORIGINAL_AUDIO], a language tag, or unset (the system's language, else the original). */
@@ -149,7 +159,8 @@ public class PlayerController(
             val language = pickAudioLanguage(
                 audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams), library.db.settings().get(AUDIO_SETTING),
             )
-            val audioOnly = local?.audioOnly == true || library.db.settings().get(AUDIO_ONLY_SETTING) == "true"
+            val audioOnly = local?.audioOnly == true || library.db.settings().get(AUDIO_ONLY_SETTING) == "true" ||
+                (isMusic(item, detail) && library.db.settings().get(MUSIC_AUDIO_ONLY_SETTING) == "true")
             subtitleLanguage = when (val want = library.db.settings().get(CAPTIONS_SETTING)?.ifEmpty { null }) {
                 null -> library.db.settings().get(SUBTITLES_SETTING).orEmpty()
                 else -> {

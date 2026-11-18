@@ -1,5 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.foundation.layout.size
+import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
+import io.gitlab.marcosfariasdev.tyba.ui.Scrim
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -254,7 +261,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         )
                         .pointerInput(Unit) { detectTapGestures { if (controlsVisible && playing) controlsVisible = false else poke() } },
                 ) {
-                    platform.VideoSurface(Modifier.fillMaxSize())
+                    // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
+                    if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
+                    else platform.VideoSurface(Modifier.fillMaxSize())
                     dragVolume?.let { VolumeBadge(it, Modifier.align(Alignment.CenterEnd).padding(Spacing.lg)) }
                     if (n != null) {
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -571,3 +580,25 @@ private fun Details(
 }
 
 private fun shortError(s: String) = s.lineSequence().first().trim().take(160)
+
+@Composable
+private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
+    Box(modifier) {
+        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Fit, alpha = 0.6f)
+        AudioOnlyBadge(Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
+    }
+}
+
+/** A "headphones · Audio only" chip, shown wherever the player draws the cover instead of the video. */
+@Composable
+internal fun AudioOnlyBadge(modifier: Modifier = Modifier, label: Boolean = true) {
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val text = stringResource(Res.string.player_audio_only)
+        Icon(Icons.Default.Headphones, if (label) null else text, Modifier.size(if (label) 18.dp else 14.dp), tint = OnScrim)
+        if (label) Text(text, color = OnScrim, style = MaterialTheme.typography.labelLarge)
+    }
+}

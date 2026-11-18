@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.ui.player.AudioOnlyBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -263,8 +264,9 @@ private fun SearchField(onSearch: (String) -> Unit, focus: FocusRequester, modif
     )
 }
 
+/** The mini-player as a card over the content: the top-bar and rail layouts. */
 @Composable
-private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
+internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     if (player.expanded) return
     val np = player.controller.nowPlaying.collectAsState().value ?: return
     val st by player.platform.engine.state.collectAsState()
@@ -279,6 +281,7 @@ private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                 // why: the desktop renderer needs a composed surface to keep drawing video
                 if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
                 else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
                 IconAction(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd), tint = OnScrim)
             }
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
