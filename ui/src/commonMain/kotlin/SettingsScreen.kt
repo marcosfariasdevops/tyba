@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Storage
@@ -62,7 +63,8 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint),
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint),
     DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint),
-    LANGUAGE(Icons.Default.Language, Res.string.lang_title, Res.string.settings_language_hint);
+    LANGUAGE(Icons.Default.Language, Res.string.lang_title, Res.string.settings_language_hint),
+    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint);
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
 }
@@ -84,6 +86,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
     BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
     LANGUAGE(SettingsCategory.LANGUAGE, Res.string.lang_title),
+    ABOUT(SettingsCategory.ABOUT, Res.string.about_title),
 }
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
@@ -103,6 +106,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)
     SettingsCategory.DATA -> DataSettings(library, shown)
     SettingsCategory.LANGUAGE -> LanguageSettings(library, shown)
+    SettingsCategory.ABOUT -> AboutSettings(shown)
 }
 
 /** [section] null: a phone lists the categories; a wide window shows the first section. A phone shows [section]'s whole category. */

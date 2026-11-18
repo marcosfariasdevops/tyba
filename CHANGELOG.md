@@ -1,0 +1,157 @@
+# Changelog
+
+## 0.1.0 - 2026-11-17
+
+### Added
+
+- cards: show content type at a glance; music type (API 1.7.0)
+- feed: category chips and the video category switch
+- categories: channel by its recent items, feed filter per item
+- settings: Group by category switch under Data > Subscriptions
+- groups: auto-group subscriptions by the source's category
+- ui: language picker (system, English, pt-BR, Chinese), settings gear on extensions, manual install section
+- extensions: install an unsigned extension from a .zip/.jar, .tar(.gz) or pasted files
+- i18n: Brazilian Portuguese and Simplified Chinese strings
+- browse: Explore pane with each source's feed sections when no search is typed
+- api: feed sections, feeds() and feed(cursor, section) (API 1.5.0)
+- player: like count on the Like button; liked/disliked buttons fill and read Liked/Disliked
+- player: side panel keeps all three tabs, greys out the ones the item lacks
+- api: optional Detail.likes (API 1.4.0)
+- player: side panel uses segmented buttons; chapters show thumbnail, length, start and progress
+- player: seek bar splits into one rounded track per chapter
+- api: optional Chapter.thumbnail (API 1.4.0)
+- ui: desktop drops the top-level screen title the selected tab already shows
+- ui: desktop toolbar buttons match the chip height
+- ui: show the extension's manifest icon on thumbnails, source chips and extension settings
+- player: tabbed side panel with Chapters, Up next and Queue
+- player: show Return YouTube Dislike count on the Dislike action
+- ui: desktop toolbar drops repeated titles, labels actions; Library side list
+- ui: dislike in player, item menu and playlists section
+- browse: keep the search across channel, playlist and video back
+- ui: per-extension settings page; instances move there
+- integrations: Return YouTube Dislike client, settings switch and ADR 0008
+- api: extension API 1.3.0 with manifest icon and Detail.related
+- core: Disliked built-in playlist, exclusive with Liked
+- settings: each section is its own sub-page in the wide settings rail
+- ui: wordmark goes to Feed; five quick taps explain the name
+- player: loop, theater, screenshot and stats move into the gear menu
+- player: loop toggle; captions keep the last picked language across items
+- ui: third-party integrations settings, DeArrow titles and thumbnails, segment colours and hover label on the seek bar
+- core: SponsorBlock segments, DeArrow branding and segment colour settings
+- channel-polish: large skeletons, members-only post cards, channel shots
+- channel: channel tabs, cached first paint, sized skeletons, remote playlist page
+- ui: skeletons sized like cards, rows and chip bar; search shows skeletons
+- ui: members-only outline, lock badge and player message
+- subscribe: pick or create groups in one subscribe dialog
+- shots: seed the signed fake-channel extension, a subscription and members-only items
+- core: channel tabs, tab pages, remote playlists, persistent cache, members-only mapping
+- api: extension API 1.2.0 with members-only, creator tabs, playlists and posts
+- db: v5 with members-only feed items and channel_cache table
+- ui: header search keeps its text; Escape clears it
+- ui: Browse searches every source, with source and channel chips
+- player: like, watch later and save to playlist in the action row
+- playlists: like, watch later and save to playlist in the item menu
+- playlists: strings and Save to playlist dialog
+- ui: open channel from subscription cards and the player
+- ui: channel page route
+- ui: creator links and source badge on media cards and rows
+- library: Playlists tab; tighter tab padding so four segments fit at 360dp
+- library: playlists section with detail, play all, create, rename, delete
+- library: playlists strings
+- core: channel info, uploads, local fallback and unsubscribe
+- core: FeedDao.observeByCreator
+- core: playlists in the backup
+- player: one bottom control bar, gear menu, action row under the title
+- core: playlists API with built-in Liked and Watch later
+- desktop: undecorated window with WindowControls; fullscreen restores the earlier placement
+- desktop: DesktopWindowControls and app-drawn resize edges
+- core: playlists and playlist_items tables, database v4
+- ui: App takes WindowControls; title bar on rail, bottom bar and expanded player
+- ui: WindowControls seam, window buttons in the header, slim title bar
+- player: strings for the bottom control bar
+- core: searchAll searches every source in parallel and interleaves results
+- ui: desktop top-navigation shell
+- ui: Material 3 Expressive theme, motion, navigation and indicators
+- ui: four destinations, Library hub, two-pane Settings, shared media grid
+- core: per-screen layout setting (feed, history, downloads, browse)
+- ui: design tokens, shared media components, feed grid with selectable density
+- core: feed density model (enum, parse, column maths) with a device-only setting
+- ui: app icon, always-dark Tyba theme, Extensions tab lists only installed and available
+- ui: Mihon-style layout: Feed, Library, History, Browse, More tabs with top bars
+- ui: Browse tab searches installed extensions; play, queue or subscribe from results
+- core: search an extension, subscribe to a creator with an immediate uploads fetch
+- android: WorkManager foreground worker with download progress notification
+- ui: Downloads tab under Library, drop Downloads nav placeholder
+- ui: Settings > Downloads section
+- ui: player Download button; Always archive in subscription menu
+- downloads: download in feed, history and queue menus, badge, archive card
+- downloads: download manager, playback watcher, app wiring
+- player: play finished downloads offline without extension calls
+- download: archive rules (transitions, backoff, 30s trigger, eviction, always-archive)
+- backup: keep download metadata and always-archive flags; restored rows without file are MISSING
+- downloads: stream choice, subtitle pick and resumable fetch
+- downloads: desktop download host with ffmpeg mux and manifests
+- android: AndroidDownloadHost with Media3 muxer; Media3Engine plays local files
+- downloads: foundation - deps, schema v3, settings, host interface
+- player: full player screen, queue panel, notices, shortcuts
+- player: mini-player with video, progress and controls
+- ui: feed opens in-app player, thumbnails, watched marks, item menu
+- player: PlayerUi, stub screens and app wiring
+- player: PlayerController and tests
+- player: shortcut map, key adapter and stats overlay
+- player: pickers and Playback settings
+- ui: History tab under Library
+- player: seek bar with chapters, skip segments, buffer and live window
+- player: skip segments core - fetch, per-category action, skip decision
+- player: stream selection, quality setting, audio language pick
+- player: Android Media3 engine, service, PiP, fullscreen, screenshot
+- player: desktop libmpv engine, platform, screenshot permission
+- core: history rules, recording, day grouping, backup of history
+- player: queue core (enqueue, playNext, move, remove, clear, takeNext)
+- player: foundation - deps, segments API 1.1.0, history/queue schema v2, engine interface
+- ui: Subscriptions feed with group and type/source chips
+- ui: extension repos, installs and instance grants in Settings
+- ui: data settings (import, OPML export, backup/restore, auto-backup folder)
+- ui: subscriptions pane with groups, unsubscribe, add RSS by URL
+- ui: Groups screen with editor, reorder and delete
+- library: feed filtering and refresh
+- extension: repos, installs, grants, DB store, persistent runtimes
+- ui: wire Library into App, add screen shell and stubs
+- library: RSS/Atom parsing, add feed by URL, OPML import/export
+- library: groups API (CRUD, ordering, membership, also-in)
+- library: Takeout, FreeTube and NewPipe imports
+- library: gzipped versioned backup/restore and auto-backup core
+- library: Room schema, DAOs, Library facade, mergeImport Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_01D87Tccac83Cq7GbBs4kfW5
+- extension-host: user-granted domains for federated sources (ADR 0005), harness records grants
+- harness: record/replay extension calls against saved HTTP, keygen and signed index.json
+- extension-host: manifest and API checks, Ed25519 repo signing with TOFU, allowlisted HTTP, QuickJS runtime with http/html/store
+- flatpak: Flatpak manifest, desktop entry, icon, metainfo and build script
+- ui: adaptive Material 3 shell with five placeholder destinations, Android app builds
+- build: Gradle project with extension-api, core and desktop modules
+
+### Changed
+
+- shots: condition waits on the virtual clock, one class per size, seed once
+- shots: run the shot classes in parallel forks, filter with -Pshots, keep the daemon warm
+
+### Fixed
+
+- player: show the loading spinner while mpv opens and seeks, above the controls
+- ui: loading bar overlays content; chip skeletons take the chips' touch height
+- ui: search holds chip rows and shows skeletons at once; load more appends skeletons in search and channel
+- ui: skeleton thumbnails match the real ones; no icon while an image loads
+- shots: clear test pointer hover after click; tab label colours
+- channel: banner height, single-line name, tab row, dialog spacing
+- player: error block clear of controls, one short message
+- ui: use the full width on desktop; floating player opens from the whole card
+- player: route every load through one cancelling path
+- download: path guard, post-download archive cap, targeted pause/pin updates, drop dead code
+- extension: https-only repos, grants only with userDomains, 30s call timeout
+- ui: thumbnail fallback hidden once loaded, card meta full width, larger type on the single wide card
+- desktop: fetch streams in bounded 10 MiB ranges; googlevideo 403s open-ended ones
+- desktop: initialize libmpv via LocalMpvPlayer.setup() before rendering or commands
+- desktop: add kotlinx-coroutines-swing so the app has a Main dispatcher at startup
+- downloads: no getSampleSize below API 28 in the Android mux
+- player: Material icons for the player controls
+- gate: find the Android SDK in worktrees without local.properties
+- ci: stop yes from failing the job with SIGPIPE under pipefail
