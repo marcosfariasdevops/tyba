@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
@@ -68,6 +75,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
     val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val shell = LocalShell.current
     var groupId by rememberSaveable { mutableStateOf<Long?>(null) }
     var groupsFor by remember { mutableStateOf<Subscription?>(null) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
@@ -110,7 +118,22 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         Column(
-                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable { menu = true }.padding(Spacing.sm),
+                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+                                .pointerInput(sub) {
+                                    awaitEachGesture {
+                                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                                            e.changes.forEach { it.consume() }
+                                            menu = true
+                                        }
+                                    }
+                                }
+                                .combinedClickable(
+                                    onLongClickLabel = stringResource(Res.string.common_more),
+                                    onLongClick = { menu = true },
+                                    onClick = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) },
+                                )
+                                .padding(Spacing.sm),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box {

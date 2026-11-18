@@ -47,7 +47,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.toRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -112,6 +114,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             restoreState = true
         }
         fun select(d: Destination) {
+            // why: otherwise restoreState would bring a channel page back when switching destinations
+            while (nav.currentBackStackEntry?.destination?.hasRoute<ChannelRoute>() == true) nav.popBackStack()
             // why: leaving Settings through the nav drops it from the stack, or it would be saved and restored as part of the destination under it
             if (inSettings) nav.popBackStack()
             val at = nav.currentBackStackEntry?.destination?.route
@@ -132,6 +136,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         settingsCategory = category
                         if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
                     },
+                    openChannel = { r -> player.expanded = false; nav.navigate(r) },
                 )
             }
             val icon: @Composable (Destination) -> Unit = { d ->
@@ -150,6 +155,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, editedGroup, onBack = back) }
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
                                 composable(Routes.BROWSE) { BrowseScreen(library) }
+                                composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, settingsCategory, { settingsCategory = it }, onBack = if (rail) null else back) }
                             }
                         }

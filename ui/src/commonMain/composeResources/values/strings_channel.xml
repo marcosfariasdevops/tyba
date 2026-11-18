@@ -1,0 +1,13 @@
+<resources>
+    <string name="channel_subscribers">%1$s subscribers</string>
+    <string name="channel_subscribe">Subscribe</string>
+    <string name="channel_unsubscribe">Unsubscribe</string>
+    <string name="channel_uploads">Uploads</string>
+    <string name="channel_local_note">This source has no channel page. Showing videos from your feed.</string>
+    <string name="channel_failed">Could not load the channel: %1$s</string>
+    <string name="channel_empty">No videos yet</string>
+    <string name="channel_open">Go to channel</string>
+    <string name="channel_load_more">Load more</string>
+    <string name="channel_show_more">Show more</string>
+    <string name="channel_show_less">Show less</string>
+</resources>
