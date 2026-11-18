@@ -22,6 +22,9 @@
   "waves": {
     "001": {
       "status": "merged"
+    },
+    "002": {
+      "status": "merged"
     }
   }
 }
