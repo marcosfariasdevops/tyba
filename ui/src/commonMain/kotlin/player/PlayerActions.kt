@@ -22,18 +22,22 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
@@ -42,6 +46,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.ui.SaveToPlaylistDialog
+import io.gitlab.marcosfariasdev.tyba.ui.compactCount
+import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.core.integrations.Votes
+import io.gitlab.marcosfariasdev.tyba.core.integrations.dislikeVotes
+import io.gitlab.marcosfariasdev.tyba.core.integrations.integrationSwitch
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +67,7 @@ internal class PlayerActionsHost(
 
 internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
 
-private class Action(val icon: ImageVector, val label: StringResource, val enabled: Boolean, val onClick: () -> Unit)
+private class Action(val icon: ImageVector, val label: StringResource, val enabled: Boolean, val count: String? = null, val countLabel: String? = null, val onClick: () -> Unit)
 
 @Composable
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
@@ -72,6 +81,11 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             if (library.toggleBuiltin(b, n.item)) host.snackbar.showSnackbar(getString(Res.string.playlists_saved, getString(label)))
         }
     }
+    val ryd by remember(library) { library.integrationSwitch(IntegrationSwitch.RYD) }.collectAsState(false)
+    val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.dislikeVotes(n.item) else null }
+    val dislikes = votes?.dislikes
+    val dislikeCount = dislikes?.let(::compactCount)
+    val dislikeLabel = dislikes?.let { stringResource(Res.string.ryd_dislikes, compactCount(it)) }
     val liked = BuiltinPlaylist.LIKED in builtins
     val disliked = BuiltinPlaylist.DISLIKED in builtins
     val later = BuiltinPlaylist.WATCH_LATER in builtins
@@ -82,7 +96,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             },
         )
         add(
-            Action(if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike, true) {
+            Action(if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike, true, dislikeCount, dislikeLabel) {
                 toggle(BuiltinPlaylist.DISLIKED, Res.string.playlists_disliked)
             },
         )
@@ -116,13 +130,20 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
         }
     }
     if (compact) Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        actions.forEach { a -> IconButton(a.onClick, enabled = a.enabled) { Icon(a.icon, stringResource(a.label)) } }
+        actions.forEach { a ->
+            IconButton(a.onClick, enabled = a.enabled) { Icon(a.icon, stringResource(a.label)) }
+            if (a.count != null) Text(a.count, style = MaterialTheme.typography.labelMedium, modifier = Modifier.semantics { contentDescription = a.countLabel.orEmpty() })
+        }
     } else Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         actions.forEach { a ->
             FilledTonalButton(a.onClick, enabled = a.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                 Icon(a.icon, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(a.label))
+                if (a.count != null) {
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(a.count, Modifier.semantics { contentDescription = a.countLabel.orEmpty() })
+                }
             }
         }
     }
