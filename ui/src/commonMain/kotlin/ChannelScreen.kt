@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -119,7 +118,7 @@ private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHe
 
 /** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */
 @Composable
-private fun ChannelHeaderSkeleton(layout: GridLayout) {
+private fun ChannelHeaderSkeleton(layout: GridLayout, compact: Boolean) {
     val t = MaterialTheme.typography
     Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -129,8 +128,9 @@ private fun ChannelHeaderSkeleton(layout: GridLayout) {
                 SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.3f).height(lineDp(t.bodyMedium)))
                 SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.2f).height(lineDp(t.bodySmall)))
             }
-            SkeletonBox(Modifier.size(width = 112.dp, height = 40.dp).clip(CircleShape))
+            if (!compact) SkeletonBox(Modifier.size(width = 112.dp, height = 40.dp).clip(CircleShape))
         }
+        if (compact) SkeletonBox(Modifier.padding(top = Spacing.sm).size(width = 112.dp, height = 40.dp).clip(CircleShape))
     }
 }
 
@@ -197,6 +197,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
+        val compact = width < Sizes.railWindow
         Column(Modifier.fillMaxSize()) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
             if (state?.loading == true) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
@@ -204,29 +205,34 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                     val c = info
-                    if (c == null) return@item ChannelHeaderSkeleton(layout)
+                    if (c == null) return@item ChannelHeaderSkeleton(layout, compact)
                     val name = c.name
                     val sourceName = if (route.source == RSS_SOURCE) stringResource(Res.string.source_rss)
                     else extensions.firstOrNull { it.id == route.source }?.name ?: route.source
+                    val bannerHeight = ((width - layout.inset * 2) / 6).coerceAtMost(120.dp)
+                    val subButton: @Composable () -> Unit = {
+                        if (sub == null) FilledTonalButton({ subscribing = true }) {
+                            Text(stringResource(Res.string.channel_subscribe))
+                        } else OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                    }
                     Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
                         c.banner?.let {
-                            Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().aspectRatio(6f).heightIn(max = 180.dp).clip(MaterialTheme.shapes.large)) {
+                            Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                                 AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge)
                             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                                Text(name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 c.subscribers?.let {
                                     Text(stringResource(Res.string.channel_subscribers, compactCount(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (sub == null) FilledTonalButton({ subscribing = true }) {
-                                Text(stringResource(Res.string.channel_subscribe))
-                            } else OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                            if (!compact) subButton()
                         }
+                        if (compact) Box(Modifier.padding(top = Spacing.sm)) { subButton() }
                         c.description?.takeIf { it.isNotBlank() }?.let {
                             Text(it, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                             TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
@@ -246,8 +252,15 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     }
                     !remote -> sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
                     tabs.size > 1 -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
-                        PrimaryScrollableTabRow(tabs.indexOf(tab).coerceAtLeast(0), edgePadding = layout.inset) {
-                            tabs.forEach { t -> Tab(t == tab, { savedTab = t.name }, text = { Text(t.label()) }) }
+                        PrimaryScrollableTabRow(
+                            tabs.indexOf(tab).coerceAtLeast(0), minTabWidth = 0.dp,
+                            edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
+                        ) {
+                            tabs.forEach { t ->
+                                Tab(t == tab, { savedTab = t.name }, Modifier.height(48.dp)) {
+                                    Text(t.label(), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
                         }
                     }
                     else -> sectionHeader("tab", layout) { tabs.first().label() }

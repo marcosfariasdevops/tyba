@@ -60,20 +60,20 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
                     groups.forEach { g ->
                         val on = g.allChannels || g.id in ticked
                         Row(
-                            Modifier.fillMaxWidth().clickable(enabled = !g.allChannels) { ticked = if (on) ticked - g.id else ticked + g.id },
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !g.allChannels) { ticked = if (on) ticked - g.id else ticked + g.id },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(on, null, enabled = !g.allChannels)
-                            Column {
+                            Column(Modifier.padding(start = Spacing.md)) {
                                 Text(g.name)
                                 if (g.allChannels) Text(stringResource(Res.string.groups_all_channels), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                     pending.toList().forEach { p ->
-                        Row(Modifier.fillMaxWidth().clickable { pending -= p }, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { pending -= p }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(true, null)
-                            Text(p)
+                            Text(p, Modifier.padding(start = Spacing.md))
                         }
                     }
                 }
