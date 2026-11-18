@@ -90,6 +90,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val nav = rememberNavController()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
+        val search = remember { SearchSession(scope) }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.inPictureInPicture.collectAsState()
         if (pip) {
@@ -156,7 +157,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.GROUPS) { GroupsScreen(library, onEdit = { editedGroup = it; nav.navigate(Routes.GROUP_EDITOR) }, onBack = back) }
                                 composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, editedGroup, onBack = back) }
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
-                                composable(Routes.BROWSE) { BrowseScreen(library) }
+                                composable(Routes.BROWSE) { BrowseScreen(library, search) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = { nav.navigate(it) }) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, settingsSection, { settingsSection = it }, onBack = if (rail) null else back) }

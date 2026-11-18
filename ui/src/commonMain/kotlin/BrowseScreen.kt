@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -49,33 +48,46 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
+/** Browse's search, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
+internal class SearchSession(val scope: CoroutineScope) {
+    var query by mutableStateOf("")
+    var results by mutableStateOf<List<SourcedItem>?>(null)
+    var cursors by mutableStateOf<Map<String, String>>(emptyMap())
+    var failed by mutableStateOf<Map<String, String>>(emptyMap())
+    var loading by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var filter by mutableStateOf<String?>(null)
+    var searched by mutableStateOf("")
+    val grid = LazyGridState()
+}
+
 @Composable
-fun BrowseScreen(library: Library) {
+internal fun BrowseScreen(library: Library, session: SearchSession) {
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(null)
     val searchable = installed.orEmpty().filter { runCatching { Capability.SEARCH in it.parsedManifest().capabilities }.getOrDefault(false) }
     val names = searchable.associate { it.id to it.name }
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
-    var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<SourcedItem>?>(null) }
-    var cursors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var failed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var filter by rememberSaveable { mutableStateOf<String?>(null) }
-    var searched by remember { mutableStateOf("") }
+    var query by session::query
+    var results by session::results
+    var cursors by session::cursors
+    var failed by session::failed
+    var loading by session::loading
+    var error by session::error
+    var filter by session::filter
+    var searched by session::searched
     var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val player = LocalPlayerUi.current
     val shell = LocalShell.current
-    val gridState = rememberLazyGridState()
-    ScrollToTopOnReselect(Routes.BROWSE, gridState)
+    ScrollToTopOnReselect(Routes.BROWSE, session.grid)
 
     fun run(more: Boolean) {
         if (searchable.isEmpty() || loading || query.isBlank()) return
@@ -89,7 +101,8 @@ fun BrowseScreen(library: Library) {
         // why: set before the next frame, so the skeletons show at once and not "use the search field" first
         loading = true
         error = null
-        scope.launch {
+        if (!more) session.scope.launch { session.grid.scrollToItem(0) }
+        session.scope.launch {
             try {
                 val page = library.searchAll(searched, sources, if (more) cursors else null)
                 results = if (more) (results.orEmpty() + page.items).distinctBy { it.source to it.item.id } else page.items
@@ -171,7 +184,7 @@ fun BrowseScreen(library: Library) {
                 layout == null -> {}
                 list == null -> if (loading) MediaGrid(layout) { loadingSkeletons(layout) }
                 list.isEmpty() && !loading && error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
-                else -> MediaGrid(layout, gridState) {
+                else -> MediaGrid(layout, session.grid) {
                     items(list, key = { "${it.source}/${it.item.id}" }, contentType = { "item" }) { (source, item) ->
                         val creator = item.creator
                         val subscribed = creator != null && subs.any { it.source == source && it.creatorId == creator.id }
