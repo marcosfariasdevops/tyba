@@ -1,0 +1,16 @@
+<resources>
+    <string name="appearance_title">Appearance</string>
+    <string name="settings_appearance_hint">Layout of each screen</string>
+    <string name="appearance_layout">Layout</string>
+    <string name="appearance_layout_hint">The layout button on each screen changes the same setting</string>
+    <string name="appearance_screen_feed">Feed</string>
+    <string name="appearance_screen_history">History</string>
+    <string name="appearance_screen_downloads">Downloads</string>
+    <string name="appearance_screen_browse">Browse</string>
+    <string name="appearance_screen_channel">Channel pages</string>
+    <string name="appearance_screen_remote_playlist">Online playlists</string>
+    <string name="appearance_screen_playlists">Your playlists</string>
+    <string name="appearance_screen_playlist">Playlist contents</string>
+    <string name="appearance_screen_subscriptions">Subscriptions</string>
+    <string name="appearance_screen_groups">Groups</string>
+</resources>

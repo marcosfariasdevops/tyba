@@ -1,0 +1,108 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_GRID
+import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_LIST
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.density
+import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+internal val LayoutScreen.label: StringResource
+    get() = when (this) {
+        LayoutScreen.FEED -> Res.string.appearance_screen_feed
+        LayoutScreen.HISTORY -> Res.string.appearance_screen_history
+        LayoutScreen.DOWNLOADS -> Res.string.appearance_screen_downloads
+        LayoutScreen.BROWSE -> Res.string.appearance_screen_browse
+        LayoutScreen.CHANNEL -> Res.string.appearance_screen_channel
+        LayoutScreen.REMOTE_PLAYLIST -> Res.string.appearance_screen_remote_playlist
+        LayoutScreen.PLAYLISTS -> Res.string.appearance_screen_playlists
+        LayoutScreen.PLAYLIST -> Res.string.appearance_screen_playlist
+        LayoutScreen.SUBSCRIPTIONS -> Res.string.appearance_screen_subscriptions
+        LayoutScreen.GROUPS -> Res.string.appearance_screen_groups
+    }
+
+@Composable
+internal fun AppearanceSettings(library: Library, shown: SettingsSection?) =
+    Section(SettingsSection.LAYOUT, shown) {
+        SettingNote(stringResource(Res.string.appearance_layout_hint))
+        LayoutScreen.entries.forEach { LayoutRow(library, it) }
+    }
+
+@Composable
+private fun LayoutRow(library: Library, screen: LayoutScreen) {
+    val d by remember(screen) { library.density(screen) }.collectAsState(screen.default)
+    val scope = rememberCoroutineScope()
+    val set: (FeedDensity) -> Unit = { n -> scope.launch { library.setDensity(screen, n) } }
+    // why: no window-width cap here (grill assumption); columnsFor already clamps a stored count that does not fit
+    val counts = listOf<Int?>(null) + (1..(if (d.list) FEED_MAX_LIST else FEED_MAX_GRID))
+    SettingRow(stringResource(screen.label), modifier = Modifier.testTag("layout-row-${screen.name}")) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            InlinePicker(
+                "layout-mode-${screen.name}",
+                listOf(false to stringResource(Res.string.layout_grid), true to stringResource(Res.string.layout_list)),
+                d.list, { if (it) "list" else "grid" },
+            ) { if (it != d.list) set(FeedDensity(list = it, columns = null)) }
+            InlinePicker(
+                "layout-columns-${screen.name}",
+                counts.map { it to (if (it == null) stringResource(Res.string.layout_auto) else columnCount(it)) },
+                d.columns, { it?.toString() ?: "auto" },
+            ) { set(d.copy(columns = it)) }
+        }
+    }
+}
+
+@Composable
+private fun <T> InlinePicker(tag: String, options: List<Pair<T, String>>, selected: T, key: (T) -> String, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.DropdownList) { open = true }.testTag(tag),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(open, { open = false }) {
+            options.forEach { (value, label) ->
+                DropdownMenuItem(
+                    { Text(label) }, { open = false; onPick(value) },
+                    Modifier.testTag("$tag-${key(value)}").semantics { this.selected = value == selected },
+                    leadingIcon = { if (value == selected) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
+                )
+            }
+        }
+    }
+}
