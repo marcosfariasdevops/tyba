@@ -1,7 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Badge
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -126,6 +130,13 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
             CategoryMode.VIDEO -> Res.string.data_category_video_hint
         }
+        val failed by remember { library.db.subscriptions().observeFailed() }.collectAsState(emptyList())
+        SettingRow(
+            stringResource(Res.string.failed_title),
+            hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),
+            modifier = Modifier.testTag("failed-entry"),
+            onClick = LocalShell.current.openFailedSubscriptions,
+        ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
         ChoiceRow(
             stringResource(Res.string.data_category_mode), stringResource(modeHint),
             listOf(

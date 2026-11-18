@@ -13,14 +13,24 @@
       "status": "merged"
     },
     "002.1": {
-      "status": "planned"
+      "status": "merged"
     },
     "002.2": {
-      "status": "planned"
+      "status": "merged"
     },
     "003.1": {
-      "status": "planned"
+      "status": "merged"
     }
   },
-  "waves": {}
+  "waves": {
+    "001": {
+      "status": "merged"
+    },
+    "002": {
+      "status": "merged"
+    },
+    "003": {
+      "status": "merged"
+    }
+  }
 }
