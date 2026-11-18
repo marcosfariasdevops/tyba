@@ -149,13 +149,18 @@ public data class QueueEntry(
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 
 /** [builtin] null = a user playlist; built-ins are created on first read and cannot be renamed or deleted. */
-@Entity(tableName = "playlists", indices = [Index("builtin", unique = true)])
+@Entity(tableName = "playlists", indices = [Index("builtin", unique = true), Index("remoteSource", "remoteId", unique = true)])
 public data class Playlist(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val builtin: BuiltinPlaylist? = null,
     val createdAtMillis: Long = 0,
-)
+    val remoteSource: String? = null,
+    val remoteId: String? = null,
+    val syncedAtMillis: Long? = null,
+) {
+    val synced: Boolean get() = remoteSource != null
+}
 
 @Entity(
     tableName = "playlist_items",

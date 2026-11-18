@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.minutes
+import io.gitlab.marcosfariasdev.tyba.core.library.syncDuePlaylists
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Box
@@ -101,6 +104,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
         val search = remember { SearchSession(scope) }
+        // why: synced playlists follow their source while the app is open; syncDuePlaylists skips those synced in the last 6 hours
+        LaunchedEffect(library) {
+            while (true) {
+                library.syncDuePlaylists()
+                delay(30.minutes)
+            }
+        }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.inPictureInPicture.collectAsState()
         if (pip) {

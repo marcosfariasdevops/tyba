@@ -55,7 +55,7 @@ internal fun SaveToPlaylistDialog(item: PlayItem, onDismiss: () -> Unit) {
         title = { Text(stringResource(Res.string.playlists_save_to), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                playlists.forEach { s ->
+                playlists.filterNot { it.playlist.synced }.forEach { s ->
                     val id = s.playlist.id
                     val on = id in containing
                     Row(

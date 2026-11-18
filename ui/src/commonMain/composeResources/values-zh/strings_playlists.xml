@@ -24,4 +24,20 @@
     <string name="playlists_save_to">保存到播放列表…</string>
     <string name="playlists_saved">已保存到 %1$s</string>
     <string name="playlists_done">完成</string>
+    <string name="playlists_shuffle">随机播放</string>
+    <string name="playlists_clone">复制为新播放列表</string>
+    <string name="playlists_clone_name">%1$s（副本）</string>
+    <string name="playlists_import">通过链接添加</string>
+    <string name="playlists_import_title">通过链接添加播放列表</string>
+    <string name="playlists_import_hint">粘贴公开播放列表的链接。它会保持同步：新视频会自动出现在这里。</string>
+    <string name="playlists_import_link">播放列表链接</string>
+    <string name="playlists_import_add">添加</string>
+    <string name="playlists_import_unknown">没有已安装的扩展能识别此链接</string>
+    <string name="playlists_import_failed">无法添加播放列表：%1$s</string>
+    <string name="playlists_synced">已同步</string>
+    <string name="playlists_synced_at">已同步 · %1$s</string>
+    <string name="playlists_sync_now">立即同步</string>
+    <string name="playlists_sync_failed">同步失败：%1$s</string>
+    <string name="playlists_read_only">从来源同步：复制后可编辑</string>
+    <string name="playlists_save_synced">保存到媒体库</string>
 </resources>
