@@ -56,7 +56,7 @@ internal data class RemotePlaylistRoute(val source: String, val playlistId: Stri
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
-    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.REMOTE_PLAYLIST) }.collectAsState(null)
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var items by remember(route) { mutableStateOf<List<Item>?>(null) }
@@ -88,7 +88,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            AppBar(route.title, onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+            AppBar(route.title, onBack = onBack) { LayoutAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
             if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             MediaGrid(layout) {

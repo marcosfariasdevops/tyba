@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FeedDensityTest {
     private fun grid(n: Int) = FeedDensity(columns = n)
@@ -51,5 +54,34 @@ class FeedDensityTest {
         assertEquals(FeedDensity.AUTO, parseFeedDensity("nonsense"))
         assertEquals(FeedDensity.AUTO, parseFeedDensity("GRID:0"))
         assertEquals(FeedDensity.LIST, parseFeedDensity(null, FeedDensity.LIST))
+    }
+
+    @Test
+    fun everyScreenHasItsOwnDeviceKey() {
+        val keys = LayoutScreen.entries.map { it.setting }
+        assertTrue(keys.all { it.startsWith("device.") })
+        assertEquals(keys.size, keys.toSet().size)
+        assertEquals(FeedDensity.LIST, LayoutScreen.PLAYLIST.default)
+    }
+
+    @Test
+    fun channelAndRemotePlaylistFollowBrowseUntilSet() = runTest {
+        val lib = testLibrary()
+        for (screen in listOf(LayoutScreen.CHANNEL, LayoutScreen.REMOTE_PLAYLIST)) {
+            lib.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
+            assertEquals(FeedDensity.LIST, lib.density(screen).first())
+            lib.setDensity(screen, FeedDensity.AUTO)
+            lib.setDensity(LayoutScreen.BROWSE, grid(3))
+            assertEquals(FeedDensity.AUTO, lib.density(screen).first())
+            assertEquals(grid(3), lib.density(LayoutScreen.BROWSE).first())
+        }
+    }
+
+    @Test
+    fun perScreenCardSizes() {
+        assertEquals(3, LayoutScreen.SUBSCRIPTIONS.columnsFor(FeedDensity.AUTO, 411))
+        assertEquals(4, LayoutScreen.PLAYLISTS.columnsFor(FeedDensity.AUTO, 1360))
+        assertEquals(5, LayoutScreen.PLAYLISTS.maxColumnsFor(false, 1360))
+        for (d in listOf(FeedDensity.AUTO, FeedDensity.LIST, grid(4))) for (w in listOf(0, 411, 1360)) assertEquals(feedColumns(d, w), LayoutScreen.FEED.columnsFor(d, w))
     }
 }
