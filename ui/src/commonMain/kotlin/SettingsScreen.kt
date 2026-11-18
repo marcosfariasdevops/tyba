@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -241,7 +240,7 @@ internal fun <T> ChoiceRow(title: String, hint: String? = null, options: List<Pa
                 Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DropdownMenu(open, { open = false }) {
+            ScrollMenu(open, { open = false }, options.indexOfFirst { it.first == selected }) {
                 options.forEach { (value, label) ->
                     DropdownMenuItem(
                         { Text(label) }, { open = false; onPick(value) }, Modifier.semantics { this.selected = value == selected },

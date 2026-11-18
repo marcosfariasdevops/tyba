@@ -8,13 +8,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.Track
+import io.gitlab.marcosfariasdev.tyba.ui.ScrollMenu
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -32,7 +32,7 @@ private fun PickerMenu(
     entries: List<Triple<String, Boolean, () -> Unit>>,
     footer: @Composable ColumnScope.() -> Unit = {},
 ) {
-    DropdownMenu(expanded, onDismiss) {
+    ScrollMenu(expanded, onDismiss, entries.indexOfFirst { it.second }) {
         entries.forEach { (label, current, pick) ->
             DropdownMenuItem(
                 text = { Text(label) },

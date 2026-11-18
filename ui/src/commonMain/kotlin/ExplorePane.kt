@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -12,9 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -30,10 +30,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
@@ -160,13 +160,18 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
     val label = stringResource(Res.string.explore_section)
     val current = view.section
     val texts = LocalExtensionTexts.current
+    val expandedLabel = stringResource(Res.string.common_expanded)
+    val collapsedLabel = stringResource(Res.string.common_collapsed)
     FilterChip(
         true, { open = true }, { Text(current?.title?.ifEmpty { null }?.let { texts.of(parseSourceKey(view.source).first, it) } ?: mix) }, Modifier.semantics { contentDescription = label },
         leadingIcon = { Icon(current?.let { feedSectionIcon(it.title) } ?: Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
-    DropdownMenu(open, { open = false }) {
-        if (view.sources.size > 1) DropdownMenuItem(
+    val grouped = view.sources.size > 1
+    // why: under All every source's categories stacked made a menu taller than the window; one source's list opens at a time
+    var openGroup by remember(open) { mutableStateOf<String?>(view.source) }
+    ScrollMenu(open, { open = false }) {
+        if (grouped) DropdownMenuItem(
             { Text(mix) }, { open = false; view.pickSource(ALL_SOURCES) },
             leadingIcon = { Icon(Icons.Default.Schedule, null) },
             trailingIcon = { if (current == null) Icon(Icons.Default.Check, null) },
@@ -174,15 +179,19 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
         view.sections.orEmpty().forEach { (e, secs) ->
             val named = secs.filter { it.title.isNotEmpty() }
             if (named.isEmpty()) return@forEach
-            if (view.sources.size > 1) {
+            val expanded = !grouped || openGroup == e.key
+            if (grouped) {
                 HorizontalDivider()
-                Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    val name = texts.of(e.extensionId, e.name)
-                    ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize)
-                    Text(name, Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
+                val name = texts.of(e.extensionId, e.name)
+                DropdownMenuItem(
+                    { Text("$name (${named.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
+                    { openGroup = if (expanded) null else e.key },
+                    Modifier.semantics { stateDescription = if (expanded) expandedLabel else collapsedLabel },
+                    leadingIcon = { ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize) },
+                    trailingIcon = { Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) },
+                )
             }
-            named.forEach { s ->
+            if (expanded) named.forEach { s ->
                 DropdownMenuItem(
                     { Text(texts.of(e.extensionId, s.title)) }, { open = false; view.pickSection(e.key, s.id) },
                     leadingIcon = { Icon(feedSectionIcon(s.title), null) },
@@ -204,7 +213,7 @@ private fun SourceMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = B
         leadingIcon = { if (picked != null) ExtensionIcon(pickedName!!, icons[picked.key], FilterChipDefaults.IconSize) else Icon(Icons.Default.Apps, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
-    DropdownMenu(open, { open = false }) {
+    ScrollMenu(open, { open = false }, if (view.source == ALL_SOURCES) 0 else view.sources.indexOfFirst { it.key == view.source } + 1) {
         DropdownMenuItem(
             { Text(stringResource(Res.string.common_all)) }, { open = false; view.pickSource(ALL_SOURCES) },
             leadingIcon = { Icon(Icons.Default.Apps, null) },
