@@ -59,6 +59,14 @@ class HarnessTest {
         replay(seg, json.decodeFromString(json.encodeToString(rec)))
     }
 
+    @Test fun fakeChannelFixtureReplays() = runTest {
+        val dir = File("fixtures/fake-channel")
+        val ext = ExtensionDir(dir).load()
+        val cases = dir.resolve("tests").listFiles { f -> f.extension == "json" }.orEmpty()
+        assertTrue(cases.size >= 10, "only ${cases.size} recordings")
+        cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
+    }
+
     @Test fun indexIsSignedAndVerifiable() {
         val root = createTempDirectory().toFile()
         val dir = File(root, "ext").apply { File(this, "dist").mkdirs() }

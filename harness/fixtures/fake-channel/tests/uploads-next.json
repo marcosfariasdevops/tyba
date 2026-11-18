@@ -1,0 +1,51 @@
+{
+    "call": "uploads",
+    "args": [
+        "fc-full",
+        "p2"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "up7",
+                "type": "video",
+                "title": "Upload 7",
+                "url": "https://fake-channel.example.com/watch/up7",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up7.jpg",
+                "durationSeconds": 727,
+                "publishedAtMillis": 1763274800000
+            },
+            {
+                "id": "up8",
+                "type": "video",
+                "title": "Upload 8",
+                "url": "https://fake-channel.example.com/watch/up8",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up8.jpg",
+                "durationSeconds": 788,
+                "publishedAtMillis": 1763271200000
+            },
+            {
+                "id": "up9",
+                "type": "video",
+                "title": "Upload 9",
+                "url": "https://fake-channel.example.com/watch/up9",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up9.jpg",
+                "durationSeconds": 849,
+                "publishedAtMillis": 1763267600000
+            }
+        ]
+    }
+}

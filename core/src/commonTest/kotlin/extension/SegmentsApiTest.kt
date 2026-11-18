@@ -14,7 +14,7 @@ class SegmentsApiTest {
     @Test fun manifestNeedsSegmentSources() {
         requireLoadable(m)
         assertFailsWith<ExtensionRejected> { requireLoadable(m.copy(segmentSources = emptyList())) }
-        assertFailsWith<ExtensionRejected> { requireLoadable(m.copy(minApi = "1.2.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(m.copy(minApi = "1.3.0")) }
     }
 
     @Test fun runtimeCallsSegments() = runTest {

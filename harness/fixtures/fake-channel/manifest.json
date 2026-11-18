@@ -1,0 +1,1 @@
+{"id":"fake-channel","name":"Fake Channel","version":"1.0.0","minApi":"1.2.0","domains":["fake-channel.example.com"],"capabilities":["search","creator","detail","streams"]}

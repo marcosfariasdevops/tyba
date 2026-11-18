@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.core.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -54,6 +55,10 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "feed" -> json.encodeToJsonElement(feed(args.getOrNull(0)))
         "creator" -> json.encodeToJsonElement(creator(arg(0)))
         "uploads" -> json.encodeToJsonElement(uploads(arg(0), args.getOrNull(1)))
+        "tabItems" -> json.encodeToJsonElement(tabItems(arg(0), json.decodeFromString<CreatorTab>("\"${arg(1)}\""), args.getOrNull(2)))
+        "playlists" -> json.encodeToJsonElement(playlists(arg(0), args.getOrNull(1)))
+        "playlist" -> json.encodeToJsonElement(playlist(arg(0), args.getOrNull(1)))
+        "posts" -> json.encodeToJsonElement(posts(arg(0), args.getOrNull(1)))
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
         "segments" -> json.encodeToJsonElement(segments(arg(0), arg(1), arg(2)))

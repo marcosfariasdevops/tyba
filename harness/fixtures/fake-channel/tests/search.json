@@ -1,0 +1,65 @@
+{
+    "call": "search",
+    "args": [
+        "cats",
+        null
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "search1",
+                "type": "video",
+                "title": "cats 1",
+                "url": "https://fake-channel.example.com/watch/search1",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/search1.jpg",
+                "durationSeconds": 361,
+                "publishedAtMillis": 1763296400000
+            },
+            {
+                "id": "search2",
+                "type": "video",
+                "title": "cats 2",
+                "url": "https://fake-channel.example.com/watch/search2",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/search2.jpg",
+                "durationSeconds": 422,
+                "publishedAtMillis": 1763292800000
+            },
+            {
+                "id": "search3",
+                "type": "video",
+                "title": "cats 3",
+                "url": "https://fake-channel.example.com/watch/search3",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/search3.jpg",
+                "durationSeconds": 483,
+                "publishedAtMillis": 1763289200000,
+                "membersOnly": true
+            },
+            {
+                "id": "search4",
+                "type": "video",
+                "title": "cats 4",
+                "url": "https://fake-channel.example.com/watch/search4",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/search4.jpg",
+                "durationSeconds": 544,
+                "publishedAtMillis": 1763285600000
+            }
+        ]
+    }
+}
