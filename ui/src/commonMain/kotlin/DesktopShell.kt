@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.ui.player.AudioOnlyBadge
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -296,8 +301,10 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                 // why: the desktop renderer needs a composed surface to keep drawing video
                 if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
                 else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
                 if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
-                IconAction(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd), tint = OnScrim)
+                ScrimIcon(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd))
             }
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
             Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -314,5 +321,14 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                 IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
             }
         }
+    }
+}
+
+/** White icon button with a soft dark shadow copy beneath it, for controls drawn over the picture. */
+@Composable
+private fun ScrimIcon(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        Icon(icon, null, Modifier.align(Alignment.Center).offset(1.dp, 1.dp).clearAndSetSemantics {}, tint = Color.Black.copy(alpha = 0.5f))
+        IconAction(icon, label, onClick, tint = OnScrim)
     }
 }
