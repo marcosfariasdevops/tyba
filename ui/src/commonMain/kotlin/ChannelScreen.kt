@@ -1,5 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import io.gitlab.marcosfariasdev.tyba.core.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.core.library.cachedChannelInfo
+import io.gitlab.marcosfariasdev.tyba.core.library.cachedTab
+import io.gitlab.marcosfariasdev.tyba.core.library.channelTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
-import io.gitlab.marcosfariasdev.tyba.core.library.channelUploads
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.localChannelItems
 import io.gitlab.marcosfariasdev.tyba.core.library.subscription
@@ -71,76 +92,133 @@ internal fun compactCount(n: Long): String {
 
 private class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
 
+private class TabState {
+    var page by mutableStateOf<TabPage?>(null)
+    var cursor by mutableStateOf<String?>(null)
+    var loading by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var started = false
+}
+
 @Composable
-internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit) {
-    val info by produceState<ChannelInfo?>(null, route) { value = library.channelInfo(route.source, route.creatorId, route.name) }
+private fun CreatorTab.label() = stringResource(
+    when (this) {
+        CreatorTab.VIDEOS -> Res.string.channel_tab_videos
+        CreatorTab.SHORTS -> Res.string.channel_tab_shorts
+        CreatorTab.LIVE -> Res.string.channel_tab_live
+        CreatorTab.PLAYLISTS -> Res.string.channel_tab_playlists
+        CreatorTab.COMMUNITY -> Res.string.channel_tab_community
+    },
+)
+
+@Composable
+private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
+
+@Composable
+private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHeight.toDp() }
+
+/** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */
+@Composable
+private fun ChannelHeaderSkeleton(layout: GridLayout) {
+    val t = MaterialTheme.typography
+    Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SkeletonBox(Modifier.size(Sizes.avatarLarge).clip(CircleShape))
+            Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                SkeletonBox(Modifier.fillMaxWidth(0.5f).height(lineDp(t.headlineSmall)))
+                SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.3f).height(lineDp(t.bodyMedium)))
+                SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.2f).height(lineDp(t.bodySmall)))
+            }
+            SkeletonBox(Modifier.size(width = 112.dp, height = 40.dp).clip(CircleShape))
+        }
+    }
+}
+
+@Composable
+internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
+    val info by produceState<ChannelInfo?>(null, route) {
+        value = library.cachedChannelInfo(route.source, route.creatorId)
+        value = library.channelInfo(route.source, route.creatorId, route.name)
+    }
     val sub by remember(route) { library.subscription(route.source, route.creatorId) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
     val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    var items by remember(route) { mutableStateOf<List<ChannelItem>?>(null) }
-    var cursor by remember(route) { mutableStateOf<String?>(null) }
-    var loading by remember(route) { mutableStateOf(false) }
-    var error by remember(route) { mutableStateOf<String?>(null) }
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
+    var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
+    val states = remember(route) { CreatorTab.entries.associateWith { TabState() } }
 
-    fun load(more: Boolean) {
-        if (loading) return
+    val remote = info?.hasUploads == true
+    val tabs = info?.tabs.orEmpty()
+    val tab = if (!remote) null else CreatorTab.entries.firstOrNull { it.name == savedTab && it in tabs } ?: tabs.firstOrNull { it == CreatorTab.VIDEOS } ?: tabs.firstOrNull()
+    val state = tab?.let { states.getValue(it) }
+
+    fun load(t: CreatorTab, more: Boolean) {
+        val st = states.getValue(t)
+        if (st.loading) return
         scope.launch {
-            loading = true
-            error = null
+            st.loading = true
+            st.error = null
             try {
-                val page = library.channelUploads(route.source, route.creatorId, if (more) cursor else null)
-                val loaded = page.items.map { ChannelItem(it.toPlayItem(route.source), it.publishedAtMillis) }
-                items = if (more) (items.orEmpty() + loaded).distinctBy { it.play.itemId } else loaded
-                cursor = page.nextCursor
+                val next = library.channelTab(route.source, route.creatorId, t, if (more) st.cursor else null)
+                val old = st.page
+                st.page = if (more && old != null) TabPage(
+                    (old.items + next.items).distinctBy { it.id }, (old.playlists + next.playlists).distinctBy { it.id },
+                    (old.posts + next.posts).distinctBy { it.id }, next.nextCursor,
+                ) else next
+                st.cursor = next.nextCursor
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: e::class.simpleName
-                if (items == null) items = emptyList()
+                st.error = e.message ?: e::class.simpleName
+                if (st.page == null) st.page = TabPage()
             } finally {
-                loading = false
+                st.loading = false
             }
         }
     }
 
-    val remote = info?.hasUploads == true
-    LaunchedEffect(remote) { if (remote) load(more = false) }
+    // why: the cached first page is drawn at once, then replaced in place by the fetch
+    LaunchedEffect(route, tab) {
+        val t = tab ?: return@LaunchedEffect
+        val st = states.getValue(t)
+        if (st.started) return@LaunchedEffect
+        st.started = true
+        st.page = library.cachedTab(route.source, route.creatorId, t)
+        load(t, more = false)
+    }
     val local by remember(route, info) {
         if (info == null || remote) flowOf(null)
         else library.localChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
     }.collectAsState(null)
-    val shown = if (remote) items else local
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
-            if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            if (state?.loading == true) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                     val c = info
-                    val name = c?.name ?: route.name.orEmpty()
+                    if (c == null) return@item ChannelHeaderSkeleton(layout)
+                    val name = c.name
                     val sourceName = if (route.source == RSS_SOURCE) stringResource(Res.string.source_rss)
                     else extensions.firstOrNull { it.id == route.source }?.name ?: route.source
                     Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
-                        c?.banner?.let {
-                            AsyncImage(
-                                it, null,
-                                Modifier.padding(bottom = Spacing.md).fillMaxWidth().heightIn(max = 180.dp).clip(MaterialTheme.shapes.large),
-                                contentScale = ContentScale.Crop,
-                            )
+                        c.banner?.let {
+                            Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().aspectRatio(6f).heightIn(max = 180.dp).clip(MaterialTheme.shapes.large)) {
+                                AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(name, c?.avatar ?: route.avatar, Sizes.avatarLarge)
+                            Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge)
                             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                                 Text(name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                c?.subscribers?.let {
+                                c.subscribers?.let {
                                     Text(stringResource(Res.string.channel_subscribers, compactCount(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -149,35 +227,82 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                 Text(stringResource(Res.string.channel_subscribe))
                             } else OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
                         }
-                        c?.description?.takeIf { it.isNotBlank() }?.let {
+                        c.description?.takeIf { it.isNotBlank() }?.let {
                             Text(it, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                             TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
                         }
-                        c?.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-                        error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-                        if (c != null && !c.hasUploads) Text(
+                        c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                        if (!c.hasUploads) Text(
                             stringResource(Res.string.channel_local_note), Modifier.padding(top = Spacing.sm),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
-                val list = shown
                 when {
-                    list == null -> loadingSkeletons(layout)
-                    list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
+                    info == null -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
+                        Row(Modifier.height(48.dp).padding(horizontal = layout.inset), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                            repeat(3) { SkeletonBox(Modifier.size(width = 72.dp, height = 24.dp).clip(CircleShape)) }
+                        }
                     }
-                    else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
-                        MediaEntry(
-                            c.play, { player.open(c.play) }, layout,
-                            meta = c.publishedAtMillis?.let { relativeTime(it) },
-                            creatorLink = false,
-                        )
+                    !remote -> sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
+                    tabs.size > 1 -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
+                        PrimaryScrollableTabRow(tabs.indexOf(tab).coerceAtLeast(0), edgePadding = layout.inset) {
+                            tabs.forEach { t -> Tab(t == tab, { savedTab = t.name }, text = { Text(t.label()) }) }
+                        }
+                    }
+                    else -> sectionHeader("tab", layout) { tabs.first().label() }
+                }
+                state?.error?.let { msg ->
+                    item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
                     }
                 }
-                if (remote && cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                    TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                if (tab == null) {
+                    val list = local
+                    when {
+                        list == null -> if (info != null) loadingSkeletons(layout)
+                        list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
+                        }
+                        else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
+                            MediaEntry(c.play, { player.open(c.play) }, layout, meta = c.publishedAtMillis?.let { relativeTime(it) }, creatorLink = false)
+                        }
+                    }
+                } else if (state != null) {
+                    val page = state.page
+                    val empty = page != null && when (tab) {
+                        CreatorTab.PLAYLISTS -> page.playlists.isEmpty()
+                        CreatorTab.COMMUNITY -> page.posts.isEmpty()
+                        else -> page.items.isEmpty()
+                    }
+                    when {
+                        page == null && tab == CreatorTab.COMMUNITY -> items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
+                            SkeletonBox(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs).height(160.dp))
+                        }
+                        page == null -> loadingSkeletons(layout)
+                        empty -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            EmptyState(
+                                Icons.Outlined.VideoLibrary,
+                                stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else Res.string.channel_tab_empty),
+                                Modifier.heightIn(max = 320.dp),
+                            )
+                        }
+                        tab == CreatorTab.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
+                            PlaylistCell(ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title)) }
+                        }
+                        tab == CreatorTab.COMMUNITY -> items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
+                            Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
+                                PostCard(post, route.source, Modifier.widthIn(max = Sizes.listMax))
+                            }
+                        }
+                        else -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
+                            val play = it.toPlayItem(route.source)
+                            MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
+                        }
+                    }
+                    if (state.cursor != null && !state.loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                        TextButton({ load(tab, more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                    }
                 }
             }
         }
@@ -194,5 +319,17 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             onConfirm = { scope.launch { library.unsubscribe(route.source, route.creatorId) } },
             onDismiss = { confirmUnsub = false },
         )
+    }
+}
+
+@Composable
+private fun PlaylistCell(ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
+    val badge = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
+    if (layout.list) Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.rowThumbnail), shape = MaterialTheme.shapes.medium, badge = badge)
+        Text(ref.title, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    } else Column(Modifier.clickable(onClick = onClick).padding(Spacing.sm)) {
+        Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.fillMaxWidth(), badge = badge)
+        Text(ref.title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
