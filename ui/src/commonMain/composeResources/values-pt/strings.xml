@@ -34,6 +34,7 @@
     <string name="layout_auto">Auto</string>
     <string name="layout_one">1 coluna</string>
     <string name="layout_columns">%1$d colunas</string>
+    <string name="layout_grid">Grade</string>
     <string name="layout_list">Lista</string>
     <string name="common_move_up">Mover para cima</string>
     <string name="common_move_down">Mover para baixo</string>

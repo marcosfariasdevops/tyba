@@ -82,6 +82,7 @@ internal object Spacing {
 
 internal object Sizes {
     val rowThumbnail = 128.dp // width; height follows 16:9
+    val rowThumbnailMax = 240.dp // a media list's artwork grows with its column up to this
     val chapterThumbnail = 112.dp // width; height follows 16:9
     val avatar = 40.dp
     val avatarLarge = 80.dp
@@ -94,7 +95,7 @@ internal object Sizes {
     val singleCardMax = 960.dp
     val bannerMax = 720.dp
     val listMax = 960.dp // a list row never grows wider than this
-    val listTwoColumns = 1400.dp // from this grid width a list shows two columns of rows
+    val listColumn = 480.dp // a media list adds a column of rows (up to three) for each of these the window is wide; from this column width rows become cards
     val twoPane = 1100.dp // from this content width a screen splits into two panes (Library Queue, group editor)
     val sidePanel = 360.dp // the expanded player's side panel on wide windows
     val postColumn = 440.dp // minimum width of a column of community posts
