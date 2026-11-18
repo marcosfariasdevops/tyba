@@ -29,6 +29,8 @@ kotlin {
             // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
             implementation(libs.navigation.compose)
             implementation(libs.sqlite.bundled)
+            // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
+            implementation(libs.bouncycastle)
         }
     }
 }
@@ -45,6 +47,7 @@ tasks.register<Test>("shots") {
     maxParallelForks = 3
     // -Pshots=feed-* renders only the shots whose name matches the glob
     providers.gradleProperty("shots").orNull?.let { systemProperty("shots.only", it) }
+    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
     systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true

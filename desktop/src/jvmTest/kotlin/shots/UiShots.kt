@@ -38,7 +38,11 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.download.ARCHIVE_CARD_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
+import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.core.library.*
+import org.bouncycastle.math.ec.rfc8032.Ed25519
+import java.security.SecureRandom
 import io.gitlab.marcosfariasdev.tyba.core.player.*
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.App
@@ -282,10 +286,13 @@ private suspend fun seed(lib: Library, thumbs: File) {
     )
     val subs = names.flatMap { (src, ns) -> ns.mapIndexed { i, n -> Subscription(src, "$src-$i", n, "https://example.com/$src/$i", null, now - 30 * 24 * h, now - h) } }
     db.subscriptions().insertIgnore(subs)
-    val groups = listOf("Retro" to setOf("fake-tube-1", "fake-tube-2", "fake-live-1"), "Podcasts" to setOf("rss-0", "rss-1", "rss-2"), "Night shift" to setOf("fake-live-0", "fake-live-2"))
+    // why: a real signed, runnable fake extension (channel features), subscribed without the network
+    val chan = Subscription("fake-channel", "fc-full", "Fake Channel", "https://fake-channel.example.com/c/fc-full", null, now - 5 * 24 * h, now - h)
+    db.subscriptions().insertIgnore(listOf(chan))
+    val groups = listOf("Retro" to setOf("fake-tube-1", "fake-tube-2", "fake-live-1", "fc-full"), "Podcasts" to setOf("rss-0", "rss-1", "rss-2"), "Night shift" to setOf("fake-live-0", "fake-live-2"))
     groups.forEachIndexed { i, (n, ids) ->
         val id = db.groups().insert(Group(name = n, position = i, allChannels = false))
-        db.groups().addMembers(subs.filter { it.creatorId in ids || (it.source == RSS_SOURCE && "rss-${it.creatorId.substringAfterLast('-')}" in ids) }.map { GroupMember(id, it.source, it.creatorId) })
+        db.groups().addMembers((subs + chan).filter { it.creatorId in ids || (it.source == RSS_SOURCE && "rss-${it.creatorId.substringAfterLast('-')}" in ids) }.map { GroupMember(id, it.source, it.creatorId) })
     }
     val titles = listOf(
         "Why our build takes 40 minutes and what we did about it", "Short", "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
@@ -298,6 +305,7 @@ private suspend fun seed(lib: Library, thumbs: File) {
         FeedItem(
             s.source, "i$i", s.creatorId, s.name, t, titles[i % titles.size] + if (i >= 8) " #${i / 8 + 1}" else "", "https://example.com/v/$i",
             if (t == ContentType.PODCAST) thumbs.square(i) else thumbs.thumb(i), if (t == ContentType.LIVE) null else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
+            membersOnly = i % 7 == 3 && t != ContentType.PODCAST,
         )
     }
     db.feed().upsertAll(items)
@@ -331,6 +339,18 @@ private suspend fun seed(lib: Library, thumbs: File) {
         db.extensions().upsertInstalled(InstalledExtension(id, repo, n, "1.2.0", m, "", "sig", now - 10 * 24 * h))
         db.extensions().addGrants(listOf(Grant(id, "$id.example.com")))
     }
+    val dir = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktop:shots task" }, "fake-channel")
+    val manifest = File(dir, "manifest.json").readBytes()
+    val bundle = File(dir, "dist/index.js").readBytes()
+    val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
+    val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
+    val msg = signedMessage(manifest, bundle)
+    val sig = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(secret, 0, msg, 0, msg.size, it, 0) }
+    val b64 = java.util.Base64.getEncoder()
+    val fcRepo = "https://fixtures.example.org/index.json"
+    db.extensions().insertRepos(listOf(Repo(fcRepo, b64.encodeToString(public), now - 20 * 24 * h)))
+    db.extensions().upsertInstalled(InstalledExtension("fake-channel", fcRepo, "Fake Channel", "1.0.0", manifest.decodeToString(), bundle.decodeToString(), b64.encodeToString(sig), now - 10 * 24 * h))
+    lib.openRuntime("fake-channel")!!.use { check(it.creator("fc-full").tabs.size == 5) }
 }
 
 private fun File.thumb(i: Int) = "file://" + File(this, "t${i % 8}.png").absolutePath
