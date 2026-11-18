@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +52,7 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
     fun add() { if (canAdd) { pending += trimmed; name = "" } }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.subscribe_title, creator.name)) },
+        title = { Text(stringResource(Res.string.subscribe_title, creator.name), Modifier.semantics { heading() }) },
         text = {
             Column {
                 Text(stringResource(Res.string.subscribe_groups), style = MaterialTheme.typography.labelLarge)
@@ -60,7 +64,7 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
                     groups.forEach { g ->
                         val on = g.allChannels || g.id in ticked
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !g.allChannels) { ticked = if (on) ticked - g.id else ticked + g.id },
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, !g.allChannels, Role.Checkbox) { ticked = if (on) ticked - g.id else ticked + g.id },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(on, null, enabled = !g.allChannels)
@@ -71,7 +75,7 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
                         }
                     }
                     pending.toList().forEach { p ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { pending -= p }, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(true, role = Role.Checkbox) { pending -= p }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(true, null)
                             Text(p, Modifier.padding(start = Spacing.md))
                         }

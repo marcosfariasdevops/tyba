@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,7 +60,7 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
         val m = ext.manifest
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text(stringResource(Res.string.ext_manual_confirm_title, m.name, m.version)) },
+            title = { Text(stringResource(Res.string.ext_manual_confirm_title, m.name, m.version), Modifier.semantics { heading() }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(Res.string.ext_manual_warning), color = MaterialTheme.colorScheme.error)
@@ -82,7 +84,7 @@ private fun PasteDialog(onDismiss: () -> Unit, onSubmit: (manifest: String, code
     val mono = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.ext_manual_paste_title)) },
+        title = { Text(stringResource(Res.string.ext_manual_paste_title), Modifier.semantics { heading() }) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(manifest, { manifest = it }, Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 160.dp), label = { Text("manifest.json") }, textStyle = mono)

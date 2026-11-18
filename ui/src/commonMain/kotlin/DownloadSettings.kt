@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +73,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         downloads.locations().forEachIndexed { i, loc ->
             SettingRow(
                 if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path, loc.path.takeIf { i == 0 || loc.label != null },
-                onClick = { pending = loc }, enabled = !moving,
+                Modifier.selectable(loc.path == current?.path, !moving, role = Role.RadioButton) { pending = loc }, enabled = !moving,
                 leading = { RadioButton(loc.path == current?.path, null, enabled = !moving) },
             )
         }
