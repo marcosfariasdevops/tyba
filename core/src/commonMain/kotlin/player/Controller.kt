@@ -38,6 +38,12 @@ public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 public const val SUBTITLES_SETTING: String = "player.subtitles"
 /** The audio last picked: [ORIGINAL_AUDIO], a language tag, or unset (the system's language, else the original). */
 public const val AUDIO_SETTING: String = "player.audio"
+/**
+ * Captions turned on, in this language, for every video spoken in another one: a language tag, or [APP_LANGUAGE].
+ * Unset: the last captions picked carry over instead ([SUBTITLES_SETTING]).
+ */
+public const val CAPTIONS_SETTING: String = "player.captionsLanguage"
+public const val APP_LANGUAGE: String = "app"
 public val SPEEDS: List<Float> = (1..12).map { it * 0.25f }
 
 public data class NowPlaying(
@@ -144,7 +150,15 @@ public class PlayerController(
                 audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams), library.db.settings().get(AUDIO_SETTING),
             )
             val audioOnly = local?.audioOnly == true || library.db.settings().get(AUDIO_ONLY_SETTING) == "true"
-            subtitleLanguage = library.db.settings().get(SUBTITLES_SETTING).orEmpty()
+            subtitleLanguage = when (val want = library.db.settings().get(CAPTIONS_SETTING)?.ifEmpty { null }) {
+                null -> library.db.settings().get(SUBTITLES_SETTING).orEmpty()
+                else -> {
+                    val target = if (want == APP_LANGUAGE) systemLanguage() else want
+                    val spoken = spokenLanguage(streams, language)
+                    // why: an unknown spoken language is more often the user's own than not; captions stay off
+                    if (spoken != null && primary(spoken) != primary(target)) target else ""
+                }
+            }
             val start = if (live) 0 else library.resumePosition(item)
             // why: the remembered captions language follows the user to sources that only offer it machine-translated
             val translation = subtitleLanguage.takeIf { it.isNotEmpty() && !hasSubtitle(streams, it) }

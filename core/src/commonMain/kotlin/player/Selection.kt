@@ -81,6 +81,10 @@ public fun translatedSubtitle(streams: Streams, language: String, label: String?
     return Subtitle(from.translateUrl!!.replace("{lang}", tag), tag, label, auto = true)
 }
 
+/** The language spoken: the audio playing, else the source's speech-recognised captions; null when unknown. */
+public fun spokenLanguage(streams: Streams, audioLanguage: String?): String? =
+    audioLanguage ?: streams.subtitles.firstOrNull { it.auto }?.language
+
 /** True when [streams] has captions of their own in [language]. */
 public fun hasSubtitle(streams: Streams, language: String): Boolean =
     streams.subtitles.any { primary(it.language) == primary(language) }
