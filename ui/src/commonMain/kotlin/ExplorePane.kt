@@ -1,26 +1,30 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,11 +34,20 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -103,7 +116,7 @@ internal class ExploreSession(private val scope: CoroutineScope) {
 internal class ExploreView(
     val sources: List<BrowseSource>, val source: String, val sections: List<Pair<BrowseSource, List<FeedSection>>>?, val section: FeedSection?,
     val sectionsError: String?, val state: FeedState?, val loadMore: (() -> Unit)?,
-    val pickSource: (String) -> Unit, val pickSection: (String, String) -> Unit,
+    val resetScope: () -> Unit, val pickSection: (String, String) -> Unit,
 )
 
 @Composable
@@ -137,98 +150,84 @@ internal fun rememberExplore(library: Library, session: ExploreSession, sources:
     return ExploreView(
         sources, source, loaded.takeIf { it.isNotEmpty() }?.map { (s, l) -> byId.getValue(s) to l }, section, sectionsError, state,
         loadMore = { states.filter { it.second.cursor != null }.forEach { (k, _) -> session.load(library, k.first, k.second, more = true) } },
-        pickSource = { scope.picked = if (it == ALL_SOURCES) emptySet() else setOf(it) },
+        resetScope = { scope.picked = emptySet() },
         pickSection = { s, id -> session.picked[s] = id; if (ids.size > 1) scope.picked = setOf(s) },
     )
 }
 
-internal val ExploreView.hasBar get() = sources.size > 1 || namedSections.size > 1
+internal val ExploreView.hasBar get() = (source != ALL_SOURCES && sources.size > 1) || namedSections.isNotEmpty()
 
 private val ExploreView.namedSections get() = sections.orEmpty().flatMap { it.second }.filter { it.title.isNotEmpty() }
 
+/** One source in scope: its "source x" chip and its sections inline. Two or more: one "Sections" chip with a popup grouped by source. */
 @Composable
 internal fun ExploreBar(
     view: ExploreView, icons: Map<String, ByteArray>, modifier: Modifier = Modifier, searching: Boolean = false, onLeaveSearch: () -> Unit = {},
 ) = ChipRow(modifier) {
-    if (view.sources.size > 1) SourceMenuChip(view, icons)
-    if (view.sources.size > 1 || view.namedSections.size > 1) SectionMenuChip(view, icons, searching, onLeaveSearch)
-}
-
-/** One chip for the feed sections, grouped by source in its menu: under All every source's categories would not fit a chip row. */
-@Composable
-private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>, searching: Boolean, onLeaveSearch: () -> Unit) = Box {
-    var open by remember { mutableStateOf(false) }
-    val mix = stringResource(Res.string.explore_mix)
-    val label = stringResource(Res.string.explore_section)
-    // why: while searching the feed is not what is on screen, so no section reads as picked
-    val current = view.section.takeUnless { searching }
     val texts = LocalExtensionTexts.current
-    val expandedLabel = stringResource(Res.string.common_expanded)
-    val collapsedLabel = stringResource(Res.string.common_collapsed)
-    FilterChip(
-        true, { open = true }, { Text(current?.title?.ifEmpty { null }?.let { texts.of(parseSourceKey(view.source).first, it) } ?: if (searching) label else mix) }, Modifier.semantics { contentDescription = label },
-        leadingIcon = { Icon(current?.let { feedSectionIcon(it.title) } ?: Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
-        trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
-    )
-    val grouped = view.sources.size > 1
-    // why: under All every source's categories stacked made a menu taller than the window; one source's list opens at a time
-    var openGroup by remember(open) { mutableStateOf<String?>(view.source) }
-    ScrollMenu(open, { open = false }) {
-        if (grouped) DropdownMenuItem(
-            { Text(mix) }, { open = false; view.pickSource(ALL_SOURCES) },
-            leadingIcon = { Icon(Icons.Default.Schedule, null) },
-            trailingIcon = { if (current == null && !searching) Icon(Icons.Default.Check, null) },
+    if (view.source == ALL_SOURCES) {
+        SectionsPopupChip(view, icons, onLeaveSearch)
+        return@ChipRow
+    }
+    val src = view.sources.first { it.key == view.source }
+    val name = texts.of(src.extensionId, src.name)
+    if (view.sources.size > 1) {
+        val label = stringResource(Res.string.explore_show_all_sources)
+        FilterChip(
+            true, view.resetScope, { Text(name) }, Modifier.semantics { contentDescription = label },
+            leadingIcon = { ExtensionIcon(name, icons[src.key], FilterChipDefaults.IconSize) },
+            trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
-        view.sections.orEmpty().forEach { (e, secs) ->
-            val named = secs.filter { it.title.isNotEmpty() }
-            if (named.isEmpty()) return@forEach
-            val expanded = !grouped || openGroup == e.key
-            if (grouped) {
-                HorizontalDivider()
-                val name = texts.of(e.extensionId, e.name)
-                DropdownMenuItem(
-                    { Text("$name (${named.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
-                    { openGroup = if (expanded) null else e.key },
-                    Modifier.semantics { stateDescription = if (expanded) expandedLabel else collapsedLabel },
-                    leadingIcon = { ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize) },
-                    trailingIcon = { Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) },
-                )
-            }
-            if (expanded) named.forEach { s ->
-                DropdownMenuItem(
-                    { Text(texts.of(e.extensionId, s.title)) }, { open = false; onLeaveSearch(); view.pickSection(e.key, s.id) },
-                    leadingIcon = { Icon(feedSectionIcon(s.title), null) },
-                    trailingIcon = { if (view.source == e.key && current?.id == s.id) Icon(Icons.Default.Check, null) },
-                )
-            }
-        }
+    }
+    view.sections.orEmpty().firstOrNull { it.first.key == src.key }?.second.orEmpty().filter { it.title.isNotEmpty() }.forEach { sec ->
+        // why: while searching the feed is not what is on screen, so no section reads as picked
+        FilterChip(
+            !searching && view.section?.id == sec.id, { onLeaveSearch(); view.pickSection(src.key, sec.id) }, { Text(texts.of(src.extensionId, sec.title)) },
+            leadingIcon = { Icon(feedSectionIcon(sec.title), null, Modifier.size(FilterChipDefaults.IconSize)) },
+        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourceMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = Box {
+private fun SectionsPopupChip(view: ExploreView, icons: Map<String, ByteArray>, onLeaveSearch: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val texts = LocalExtensionTexts.current
-    val picked = view.sources.firstOrNull { it.key == view.source }
-    val pickedName = picked?.let { texts.of(it.extensionId, it.name) }
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val below = remember(gap) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+                IntOffset(anchorBounds.left, anchorBounds.bottom + gap)
+        }
+    }
     FilterChip(
-        true, { open = true }, { Text(pickedName ?: stringResource(Res.string.common_all)) },
-        leadingIcon = { if (picked != null) ExtensionIcon(pickedName!!, icons[picked.key], FilterChipDefaults.IconSize) else Icon(Icons.Default.Apps, null, Modifier.size(FilterChipDefaults.IconSize)) },
+        open, { open = true }, { Text(stringResource(Res.string.explore_sections)) },
+        leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
-    ScrollMenu(open, { open = false }, if (view.source == ALL_SOURCES) 0 else view.sources.indexOfFirst { it.key == view.source } + 1) {
-        DropdownMenuItem(
-            { Text(stringResource(Res.string.common_all)) }, { open = false; view.pickSource(ALL_SOURCES) },
-            leadingIcon = { Icon(Icons.Default.Apps, null) },
-            trailingIcon = { if (view.source == ALL_SOURCES) Icon(Icons.Default.Check, null) },
-        )
-        view.sources.forEach { e ->
-            val name = texts.of(e.extensionId, e.name)
-            DropdownMenuItem(
-                { Text(name) }, { open = false; view.pickSource(e.key) },
-                leadingIcon = { ExtensionIcon(name, icons[e.key], 24.dp) },
-                trailingIcon = { if (view.source == e.key) Icon(Icons.Default.Check, null) },
-            )
+    if (!open) return@Box
+    Popup(below, { open = false }, properties = PopupProperties(focusable = true, dismissOnClickOutside = true)) {
+        val shape = MaterialTheme.shapes.large
+        Surface(Modifier.widthIn(max = 520.dp).heightIn(max = 420.dp).shadow(8.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                view.sections.orEmpty().forEach { (e, secs) ->
+                    val named = secs.filter { it.title.isNotEmpty() }
+                    if (named.isEmpty()) return@forEach
+                    val name = texts.of(e.extensionId, e.name)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize)
+                        Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        named.forEach { sec ->
+                            FilterChip(
+                                false, { open = false; onLeaveSearch(); view.pickSection(e.key, sec.id) }, { Text(texts.of(e.extensionId, sec.title)) },
+                                leadingIcon = { Icon(feedSectionIcon(sec.title), null, Modifier.size(FilterChipDefaults.IconSize)) },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

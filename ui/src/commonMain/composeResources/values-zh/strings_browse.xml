@@ -13,6 +13,4 @@
     <string name="explore_none">没有已安装的扩展提供可探索的内容。请改用搜索。</string>
     <string name="explore_empty">暂时没有内容</string>
     <string name="explore_failed">无法加载：%1$s</string>
-    <string name="explore_mix">全部，最新优先</string>
-    <string name="explore_section">栏目</string>
 </resources>
