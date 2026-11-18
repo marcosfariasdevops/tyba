@@ -1,6 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -169,8 +176,13 @@ internal fun EmptyState(
 }
 
 @Composable
-private fun SkeletonBlock(modifier: Modifier) =
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
+private fun SkeletonBlock(modifier: Modifier, shape: Shape = MaterialTheme.shapes.small) =
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
+
+// why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
+@Composable
+private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape) =
+    Box(modifier.aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {
@@ -191,7 +203,7 @@ private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: F
 internal fun SkeletonRow() {
     val type = MaterialTheme.typography
     Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        SkeletonBlock(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f))
+        ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium)
         Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
             SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
             SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
@@ -205,7 +217,7 @@ internal fun SkeletonRow() {
 internal fun SkeletonCard(large: Boolean = false) {
     val type = MaterialTheme.typography
     Column(Modifier.padding(Spacing.sm)) {
-        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large)
         SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
         SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
     }
@@ -213,9 +225,20 @@ internal fun SkeletonCard(large: Boolean = false) {
 
 /** Measures like [FilterBar]'s [ChipRow]; keep in step when it changes. */
 @Composable
-internal fun ChipBarSkeleton() = ChipRow {
-    repeat(4) { SkeletonBlock(Modifier.size(width = 72.dp, height = 32.dp)) }
+internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = ChipRow(modifier) {
+    // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
+    repeat(4) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
 }
+
+/** A progress bar laid over the top of what follows, so content does not move when loading starts or ends. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun LoadingBar(visible: Boolean) = Box(
+    Modifier.fillMaxWidth().zIndex(1f).layout { m, c ->
+        val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(p.width, 0) { p.place(0, 0) }
+    },
+) { if (visible) LinearWavyProgressIndicator(Modifier.fillMaxWidth()) }
 
 @Composable
 internal fun ConfirmDialog(

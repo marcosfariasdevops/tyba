@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -95,6 +94,7 @@ private class TabState {
     var page by mutableStateOf<TabPage?>(null)
     var cursor by mutableStateOf<String?>(null)
     var loading by mutableStateOf(false)
+    var loadingMore by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var started = false
 }
@@ -161,6 +161,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         if (st.loading) return
         scope.launch {
             st.loading = true
+            st.loadingMore = more
             st.error = null
             try {
                 val next = library.channelTab(route.source, route.creatorId, t, if (more) st.cursor else null)
@@ -177,6 +178,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 if (st.page == null) st.page = TabPage()
             } finally {
                 st.loading = false
+                st.loadingMore = false
             }
         }
     }
@@ -200,7 +202,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val compact = width < Sizes.railWindow
         Column(Modifier.fillMaxSize()) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
-            if (state?.loading == true) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            LoadingBar(state?.loading == true)
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
@@ -314,7 +316,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
                         }
                     }
-                    if (state.cursor != null && !state.loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                    if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
+                    else if (state.cursor != null && !state.loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                         TextButton({ load(tab, more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                     }
                 }

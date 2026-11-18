@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -87,9 +86,10 @@ fun BrowseScreen(library: Library) {
             searched = query.trim()
             results = null
         }
+        // why: set before the next frame, so the skeletons show at once and not "use the search field" first
+        loading = true
+        error = null
         scope.launch {
-            loading = true
-            error = null
             try {
                 val page = library.searchAll(searched, sources, if (more) cursors else null)
                 results = if (more) (results.orEmpty() + page.items).distinctBy { it.source to it.item.id } else page.items
@@ -141,11 +141,16 @@ fun BrowseScreen(library: Library) {
                 keyboardActions = KeyboardActions(onSearch = { run(more = false) }),
                 trailingIcon = { IconAction(Icons.Default.Search, stringResource(Res.string.browse_search), { run(more = false) }) },
             )
-            if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            LoadingBar(loading)
             val all = results
             if (all == null && !loading && error == null && shell.topNav) {
                 EmptyState(Icons.Default.Search, stringResource(Res.string.browse_use_header))
                 return@Column
+            }
+            // why: the chip rows' space is held while the first page loads, so the results fill the skeletons without moving
+            if (all == null && loading) {
+                if (searchable.size > 1) ChipBarSkeleton(Modifier.padding(vertical = Spacing.xs))
+                ChipBarSkeleton(Modifier.padding(vertical = Spacing.xs))
             }
             if (searchable.size > 1 && !all.isNullOrEmpty()) ChipRow(Modifier.padding(vertical = Spacing.xs)) {
                 FilterChip(filter == null, { filter = null }, { Text(stringResource(Res.string.browse_all)) })
@@ -186,7 +191,8 @@ fun BrowseScreen(library: Library) {
                             badge = names[source] ?: source,
                         )
                     }
-                    if (cursors.isNotEmpty() && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                    if (loading) moreSkeletons(layout)
+                    else if (cursors.isNotEmpty()) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                         TextButton({ run(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.browse_load_more)) }
                     }
                 }

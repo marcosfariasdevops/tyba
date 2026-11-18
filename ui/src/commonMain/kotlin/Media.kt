@@ -176,7 +176,6 @@ internal fun Thumbnail(
     membersOnly: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
-    var loaded by remember(url) { mutableStateOf(false) }
     Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
         val fallback = when {
             failed -> Icons.Outlined.BrokenImage
@@ -184,8 +183,8 @@ internal fun Thumbnail(
             type == ContentType.LIVE -> Icons.Default.Sensors
             else -> Icons.Default.PlayArrow
         }
-        // why: hidden once the image is in, or it would show through dimmed (watched) and letterboxed art
-        if (!loaded) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+        // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
+        if (url == null || failed) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
         // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
         if (url != null && !failed && type == ContentType.PODCAST) AsyncImage(
             url, null, Modifier.fillMaxSize().blur(Spacing.lg),
@@ -196,7 +195,6 @@ internal fun Thumbnail(
             url, null, Modifier.fillMaxSize(),
             contentScale = if (type == ContentType.PODCAST) ContentScale.Fit else ContentScale.Crop,
             alpha = if (watched) 0.4f else 1f,
-            onSuccess = { loaded = true },
             onError = { failed = true },
         )
         if (badge != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -466,7 +464,11 @@ internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @C
         Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-internal fun LazyGridScope.loadingSkeletons(layout: GridLayout) = items(12) { if (layout.list) SkeletonRow() else SkeletonCard(large = layout.large) }
+internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12) =
+    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow() else SkeletonCard(large = layout.large) }
+
+/** Two rows of skeletons under a page that is loading more. */
+internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, if (layout.list) 3 else layout.columns * 2)
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable
