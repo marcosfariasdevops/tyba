@@ -32,7 +32,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Storage
@@ -76,7 +76,7 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val overviewGroup: Int) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, 0),
     APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, 0),
-    LANGUAGE(Icons.Default.Language, Res.string.lang_title, Res.string.settings_language_hint, 0),
+    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, 0),
     ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, 0),
     INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, 1),
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, 1),
@@ -89,8 +89,6 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
 
 internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
-    AUDIO(SettingsCategory.PLAYBACK, Res.string.player_audio_language),
-    CAPTIONS(SettingsCategory.PLAYBACK, Res.string.player_subtitles),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
@@ -109,6 +107,8 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
     BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
     LANGUAGE(SettingsCategory.LANGUAGE, Res.string.lang_title),
+    AUDIO(SettingsCategory.LANGUAGE, Res.string.player_audio_language),
+    CAPTIONS(SettingsCategory.LANGUAGE, Res.string.player_subtitles),
     ACCESSIBILITY(SettingsCategory.ACCESSIBILITY, Res.string.a11y_title),
     ABOUT(SettingsCategory.ABOUT, Res.string.about_title),
 }
