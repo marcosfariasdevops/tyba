@@ -29,8 +29,12 @@ class DesktopPlayerPlatform(scope: CoroutineScope, private val window: () -> Win
 
     private val _fullscreen = MutableStateFlow(false)
     override val fullscreen: StateFlow<Boolean> = _fullscreen
+    private var placementBeforeFullscreen = WindowPlacement.Floating
     override fun setFullscreen(on: Boolean) {
-        window()?.placement = if (on) WindowPlacement.Fullscreen else WindowPlacement.Floating
+        window()?.let { w ->
+            if (on && w.placement != WindowPlacement.Fullscreen) placementBeforeFullscreen = w.placement
+            w.placement = if (on) WindowPlacement.Fullscreen else placementBeforeFullscreen
+        }
         _fullscreen.value = on
     }
 
