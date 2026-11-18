@@ -288,6 +288,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings") { settings() }
         shot("settings-playback") { settings("Playback") }
         shot("settings-playback-choice") { settings("Playback"); click("Default quality") }
+        if (sizeName == "phone") shot("settings-playback-captions") { settings("Playback"); click("Preferred language") }
         shot("settings-integrations") { settings("Third-party integrations") }
         shot("settings-integrations-on") { e ->
             kotlinx.coroutines.runBlocking {

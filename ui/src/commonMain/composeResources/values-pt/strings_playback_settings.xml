@@ -13,4 +13,7 @@
     <string name="segment_preview">Prévia</string>
     <string name="segment_filler">Enrolação</string>
     <string name="playback_pause_history_hint">Enquanto pausado, nada é adicionado ao Histórico e as posições não são salvas.</string>
+    <string name="playback_captions">Idioma preferido</string>
+    <string name="playback_captions_hint">Ligadas em vídeos falados em outro idioma, com as legendas da plataforma ou a tradução automática dela. Desligado: as últimas legendas escolhidas continuam.</string>
+    <string name="playback_captions_app">Idioma do app (%1$s)</string>
 </resources>

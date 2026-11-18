@@ -13,4 +13,7 @@
     <string name="segment_preview">预告</string>
     <string name="segment_filler">填充内容</string>
     <string name="playback_pause_history_hint">暂停期间，不会向历史记录添加内容，也不会保存播放位置。</string>
+    <string name="playback_captions">首选语言</string>
+    <string name="playback_captions_hint">视频使用其他语言时自动开启，使用平台自带字幕或其自动翻译。关闭：沿用上次选择的字幕。</string>
+    <string name="playback_captions_app">应用语言（%1$s）</string>
 </resources>
