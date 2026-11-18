@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 - 2026-11-18
+
+### Added
+
+- dist: mst dist also puts each extension in extension-zips/ as a .zip for Install from files
+- Windows MSI installer built on Linux with wixl
+
+### Fixed
+
+- desktop: file picker works in the Flatpak: the bundled runtime gets jdk.security.auth (and the other modules suggestRuntimeModules lists)
+
 ## 0.3.0 - 2026-11-18
 
 ### Added
