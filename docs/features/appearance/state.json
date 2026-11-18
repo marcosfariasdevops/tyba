@@ -7,8 +7,7 @@
       "status": "in progress"
     },
     "001.3": {
-      "reason": "mst finish failed: next: fix what failed (the gate, or the CI whose log is above), commit, then: mst finish feat/appearance-001.3  (if the output says dev is already merged, do it on a new branch)",
-      "status": "blocked"
+      "status": "in progress"
     },
     "002.1": {
       "status": "planned"
