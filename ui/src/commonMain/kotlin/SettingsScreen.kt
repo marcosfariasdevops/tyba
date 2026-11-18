@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -64,6 +65,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint),
     DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint),
     LANGUAGE(Icons.Default.Language, Res.string.lang_title, Res.string.settings_language_hint),
+    ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint),
     ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint);
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
@@ -86,6 +88,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
     BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
     LANGUAGE(SettingsCategory.LANGUAGE, Res.string.lang_title),
+    ACCESSIBILITY(SettingsCategory.ACCESSIBILITY, Res.string.a11y_title),
     ABOUT(SettingsCategory.ABOUT, Res.string.about_title),
 }
 
@@ -106,6 +109,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)
     SettingsCategory.DATA -> DataSettings(library, shown)
     SettingsCategory.LANGUAGE -> LanguageSettings(library, shown)
+    SettingsCategory.ACCESSIBILITY -> AccessibilitySettings(library, shown)
     SettingsCategory.ABOUT -> AboutSettings(shown)
 }
 
