@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -152,7 +154,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
-                if (d == Destination.Library && activeDownloads > 0) BadgedBox({ Badge { Text("$activeDownloads") } }) { Icon(d.icon, null) }
+                if (d == Destination.Library && activeDownloads > 0) BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { Icon(d.icon, null) }
                 else Icon(d.icon, null)
             }
             val content: @Composable (Modifier) -> Unit = { modifier ->

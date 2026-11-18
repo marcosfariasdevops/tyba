@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -217,11 +222,11 @@ private fun PlaylistCard(s: PlaylistSummary, onClick: () -> Unit, onRename: () -
     val interaction = remember { MutableInteractionSource() }
     Column(
         Modifier.testTag("playlist-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
-            .clickable(interaction, LocalIndication.current, onClick = onClick).padding(Spacing.sm),
+            .clickable(interaction, LocalIndication.current, onClick = onClick).playlistSemantics(s).padding(Spacing.sm),
     ) {
-        PlaylistArt(s, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+        PlaylistArt(s, Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
         Row(Modifier.padding(top = Spacing.sm)) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clearAndSetSemantics {}) {
                 Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     PlaylistLine(s),
@@ -240,17 +245,23 @@ private fun PlaylistCard(s: PlaylistSummary, onClick: () -> Unit, onRename: () -
 private fun PlaylistRow(s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Row(
-        Modifier.testTag("playlist-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick)
+        Modifier.testTag("playlist-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).playlistSemantics(s)
             .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlaylistArt(s, Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+        PlaylistArt(s, Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+        Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
             Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(PlaylistLine(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (s.playlist.builtin == null) PlaylistMenu(onRename, onDelete) else Spacer(Modifier.width(Spacing.gutter))
     }
+}
+
+@Composable
+private fun Modifier.playlistSemantics(s: PlaylistSummary): Modifier {
+    val description = "${playlistLabel(s.playlist)}, ${stringResource(Res.string.playlists_count, s.count)}"
+    return semantics(mergeDescendants = true) { contentDescription = description; role = Role.Button }
 }
 
 @Composable

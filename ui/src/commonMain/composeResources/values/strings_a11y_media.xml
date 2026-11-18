@@ -1,0 +1,5 @@
+<resources>
+    <string name="a11y_media_live">Live</string>
+    <string name="a11y_media_more">More options</string>
+    <string name="a11y_media_downloads_active">%1$d downloads in progress</string>
+</resources>

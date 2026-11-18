@@ -102,6 +102,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -356,6 +360,7 @@ private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteract
         tracked.combinedClickable(
             interactionSource = interaction,
             indication = androidx.compose.foundation.LocalIndication.current,
+            onClickLabel = stringResource(Res.string.player_play),
             onLongClickLabel = stringResource(Res.string.common_more),
             onLongClick = { menu.openAt(menu.lastPress) },
             onClick = onClick,
@@ -371,11 +376,12 @@ private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean
     Box(Modifier.offset { IntOffset(menu.anchor.x.toInt(), menu.anchor.y.toInt()) }) { content(menu.atPointer) { menu.atPointer = false } }
 }
 
-// why: its own click target, so a click on the creator does not also play the item
+// why: its own click target, so a click on the creator does not also play the item; screen readers get the card's custom action instead, so the node is cleared
 @Composable
 private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
-    val open = (if (enabled) creatorLink(item) else null) ?: return this
-    return clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = open)
+    val cleared = clearAndSetSemantics {}
+    val open = (if (enabled) creatorLink(item) else null) ?: return cleared
+    return cleared.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = open)
 }
 
 @Composable
@@ -384,6 +390,32 @@ internal fun hoverTone(interaction: MutableInteractionSource): Color {
     val target = if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
     val animated = animateColorAsState(target).value
     return if (reduceMotion()) target else animated
+}
+
+/** What a screen reader says for a card or row: the non-empty parts, comma-separated. */
+@Composable
+internal fun mediaDescription(title: String, meta: String?, durationSeconds: Long?, live: Boolean, watched: Boolean, downloaded: Boolean, status: String?): String = listOfNotNull(
+    title, meta,
+    if (live) stringResource(Res.string.a11y_media_live) else durationSeconds?.let(::duration),
+    if (watched) stringResource(Res.string.media_watched) else null,
+    if (downloaded) stringResource(Res.string.dlmenu_badge) else null,
+    status,
+).joinToString(", ")
+
+@Composable
+private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean): Modifier {
+    val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status)
+    val channel = if (creatorLink) creatorLink(item) else null
+    val channelLabel = stringResource(Res.string.channel_open)
+    val moreLabel = stringResource(Res.string.a11y_media_more)
+    return semantics(mergeDescendants = true) {
+        contentDescription = description
+        if (clickable) role = Role.Button
+        customActions = listOfNotNull(
+            channel?.let { open -> CustomAccessibilityAction(channelLabel) { open(); true } },
+            CustomAccessibilityAction(moreLabel) { menu.atButton = true; true },
+        )
+    }
 }
 
 /** Grid card: artwork over a two-line title and one meta line. [large] is the single wide card; [compact] hides the overflow button (the menu stays on long-press and right-click). */
@@ -412,12 +444,12 @@ internal fun MediaCard(
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
             Row(Modifier.padding(top = Spacing.sm)) {
                 Text(
-                    shown.title, Modifier.weight(1f),
+                    shown.title, Modifier.weight(1f).clearAndSetSemantics {},
                     style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
@@ -429,7 +461,7 @@ internal fun MediaCard(
             }
             // below the title row, so the meta line gets the card's full width
             if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (status != null) Text(status, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions, creatorLink) }
     }
@@ -464,21 +496,21 @@ internal fun MediaRow(
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
         // why: the overflow button's own 12dp inset completes the end gutter; a large row sits in the grid's 8dp edge padding, like a card
         Row(
             Modifier.padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
             verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
         ) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
             Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
-                Text(shown.title, style = if (large) type.titleMedium else type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(shown.title, Modifier.clearAndSetSemantics {}, style = if (large) type.titleMedium else type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
                     meta, Modifier.padding(top = if (large) Spacing.xs else 2.dp).channelClick(item, creatorLink),
                     style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (status != null) Text(status, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             trailing()
             Box {
