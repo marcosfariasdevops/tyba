@@ -192,11 +192,14 @@ private fun SearchField(onSearch: (String) -> Unit, focus: FocusRequester, modif
     fun submit() {
         if (query.isBlank()) return
         onSearch(query.trim())
-        query = ""
     }
     BasicTextField(
         query, { query = it },
-        modifier.height(48.dp).focusRequester(focus),
+        modifier.height(48.dp).focusRequester(focus).onPreviewKeyEvent {
+            val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && query.isNotEmpty()
+            if (escape) query = ""
+            escape
+        },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
         cursorBrush = SolidColor(c.primary),

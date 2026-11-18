@@ -9,7 +9,7 @@ The same four on every size: a bottom bar under 600dp of window width, a rail fr
 1. **Feed**: the merged feed.
 2. **Subscriptions**: the channels grid with group chips. "Manage groups" in the top bar opens the groups list; the group editor is its own route, so Back returns to the list and asks before dropping unsaved edits.
 3. **Library**: Queue, History, Playlists and Downloads behind one segmented control. Playlists lists Liked and Watch later first, then the user's. It reopens on the last section (`device.library.section`). The nav item carries a badge with the number of running or queued downloads.
-4. **Browse**: search in installed extensions.
+4. **Browse**: one query searches every installed searchable extension at once; the results are merged, each card carries a source badge, and source chips (default All) filter them. Above the grid, channel chips list the creators in the results plus the subscriptions whose name matches the query; a chip opens the channel page.
 
 Selecting the destination that is already showing scrolls its list to the top; from one of its sub-screens it goes back to its root.
 
@@ -21,8 +21,12 @@ Not a destination: a gear in the top bar of the four top-level screens on a phon
 
 History, Downloads and Browse results share the Feed's grid and layout menu (`MediaGrid`, `LayoutAction`), each with its own `device.*.density` setting. The Queue is always a list, because it is reordered. A list row is capped at 960dp.
 
+## Channel page
+
+Opened from any creator name, a subscription card, a Browse channel chip or the player. Banner, avatar, subscriber count, description, Subscribe/Unsubscribe, then the uploads. Sources without a creator page show the channel's feed items instead.
+
 ## Desktop header
 
-From 1100dp of window width the desktop build shows one header: wordmark, the four destinations as a connected button group, a search field and Settings. The search field runs its query in Browse (with the first searchable extension); Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Narrower desktop windows fall back to the rail.
+From 1100dp of window width the desktop build shows one header: wordmark, the four destinations as a connected button group, a search field and Settings. Its search field is the only search bar there: it runs its query in Browse across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Narrower desktop windows fall back to the rail.
 
 The desktop window is undecorated: the header is its title bar (below 1100dp, and over the expanded player, a slim title bar with the wordmark takes its place). Drag it to move the window, double-click it to maximize or restore; minimize, maximize/restore and close sit at its right end. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.

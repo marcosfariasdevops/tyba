@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,16 +33,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.search
+import io.gitlab.marcosfariasdev.tyba.core.library.searchAll
 import io.gitlab.marcosfariasdev.tyba.core.library.subscribe
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
@@ -54,15 +59,17 @@ fun BrowseScreen(library: Library) {
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(null)
     val searchable = installed.orEmpty().filter { runCatching { Capability.SEARCH in it.parsedManifest().capabilities }.getOrDefault(false) }
+    val names = searchable.associate { it.id to it.name }
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val source = searchable.firstOrNull { it.id == picked } ?: searchable.firstOrNull()
     var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<Item>?>(null) }
-    var cursor by remember { mutableStateOf<String?>(null) }
+    var results by remember { mutableStateOf<List<SourcedItem>?>(null) }
+    var cursors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var failed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var searched by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val player = LocalPlayerUi.current
@@ -71,15 +78,24 @@ fun BrowseScreen(library: Library) {
     ScrollToTopOnReselect(Routes.BROWSE, gridState)
 
     fun run(more: Boolean) {
-        val src = source?.id ?: return
-        if (loading || query.isBlank()) return
+        if (searchable.isEmpty() || loading || query.isBlank()) return
+        val sources = searchable.map { it.id }
+        val asked = if (more) sources.count { it in cursors } else sources.size
+        if (!more) {
+            filter = null
+            searched = query.trim()
+        }
         scope.launch {
             loading = true
             error = null
             try {
-                val page = library.search(src, query.trim(), if (more) cursor else null)
-                results = if (more) results.orEmpty() + page.items else page.items
-                cursor = page.nextCursor
+                val page = library.searchAll(searched, sources, if (more) cursors else null)
+                results = if (more) (results.orEmpty() + page.items).distinctBy { it.source to it.item.id } else page.items
+                cursors = page.cursors
+                if (page.failed.size >= asked) {
+                    error = page.failed.values.joinToString("; ")
+                    failed = emptyMap()
+                } else failed = page.failed
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -90,53 +106,68 @@ fun BrowseScreen(library: Library) {
         }
     }
 
-    LaunchedEffect(shell.pendingSearch, source) {
+    LaunchedEffect(shell.pendingSearch, searchable.isNotEmpty()) {
         val q = shell.pendingSearch ?: return@LaunchedEffect
-        if (source == null) return@LaunchedEffect
+        if (searchable.isEmpty()) return@LaunchedEffect
         shell.pendingSearch = null
         query = q
         results = null
-        cursor = null
+        cursors = emptyMap()
+        failed = emptyMap()
         run(more = false)
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            AppBar(stringResource(Res.string.nav_browse)) { if (source != null) LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+            AppBar(stringResource(Res.string.nav_browse)) { if (searchable.isNotEmpty()) LayoutAction(library, LayoutScreen.BROWSE, density, width) }
             if (installed == null) return@Column
-            if (source == null) {
+            if (searchable.isEmpty()) {
                 EmptyState(
                     Icons.Default.Explore, stringResource(Res.string.browse_no_extensions),
                     actionLabel = stringResource(Res.string.browse_open_extensions), onAction = { shell.openSettings(SettingsCategory.EXTENSIONS) },
                 )
                 return@Column
             }
-            if (searchable.size > 1) ChipRow {
-                searchable.forEach { e -> FilterChip(e.id == source.id, { picked = e.id; results = null; cursor = null }, { Text(e.name) }) }
-            }
-            OutlinedTextField(
+            if (!shell.topNav) OutlinedTextField(
                 query,
                 { query = it },
                 Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.formMax).fillMaxWidth(),
-                placeholder = { Text(stringResource(Res.string.browse_hint, source.name)) },
+                placeholder = { Text(stringResource(Res.string.browse_hint_all)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { run(more = false) }),
                 trailingIcon = { IconAction(Icons.Default.Search, stringResource(Res.string.browse_search), { run(more = false) }) },
             )
             if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            val all = results
+            if (all == null && !loading && error == null && shell.topNav) {
+                EmptyState(Icons.Default.Search, stringResource(Res.string.browse_use_header))
+                return@Column
+            }
+            if (searchable.size > 1 && !all.isNullOrEmpty()) ChipRow(Modifier.padding(vertical = Spacing.xs)) {
+                FilterChip(filter == null, { filter = null }, { Text(stringResource(Res.string.browse_all)) })
+                searchable.forEach { e -> FilterChip(filter == e.id, { filter = e.id }, { Text(e.name) }) }
+            }
+            failed.forEach { (s, msg) ->
+                Text(
+                    stringResource(Res.string.browse_source_failed, names[s] ?: s, msg),
+                    Modifier.padding(horizontal = Spacing.gutter),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                )
+            }
             error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
-            val list = results
+            val list = all?.filter { filter == null || it.source == filter }
+            if (list != null) ChannelChips(list, subs, searched, filter)
             val layout = density?.let { GridLayout(it, width) }
             when {
                 list == null || layout == null -> {}
                 list.isEmpty() && !loading && error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
                 else -> MediaGrid(layout, gridState) {
-                    items(list, key = { it.id }, contentType = { "item" }) { item ->
+                    items(list, key = { "${it.source}/${it.item.id}" }, contentType = { "item" }) { (source, item) ->
                         val creator = item.creator
-                        val subscribed = creator != null && subs.any { it.source == source.id && it.creatorId == creator.id }
-                        val play = remember(item, source.id) { item.toPlayItem(source.id) }
+                        val subscribed = creator != null && subs.any { it.source == source && it.creatorId == creator.id }
+                        val play = remember(item, source) { item.toPlayItem(source) }
                         MediaEntry(
                             play, { player.open(play) }, layout,
                             meta = metaLine(creator?.name, item.publishedAtMillis), compactMeta = creator?.name,
@@ -146,16 +177,35 @@ fun BrowseScreen(library: Library) {
                                         stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, it.name),
                                         if (subscribed) Icons.Default.Check else Icons.Default.Add,
                                         enabled = !subscribed,
-                                    ) { scope.launch { library.subscribe(source.id, it); notices.show(getString(Res.string.browse_subscribed, it.name)) } }
+                                    ) { scope.launch { library.subscribe(source, it); notices.show(getString(Res.string.browse_subscribed, it.name)) } }
                                 },
                             ),
+                            badge = names[source] ?: source,
                         )
                     }
-                    if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                    if (cursors.isNotEmpty() && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                         TextButton({ run(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.browse_load_more)) }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ChannelChips(items: List<SourcedItem>, subs: List<Subscription>, query: String, filter: String?) {
+    val shell = LocalShell.current
+    val matchingSubs = if (query.isEmpty()) emptyList() else subs
+        .filter { (filter == null || it.source == filter) && it.name.contains(query, ignoreCase = true) }
+        .map { ChannelRoute(it.source, it.creatorId, it.name, it.avatar) }
+    val resultCreators = items.mapNotNull { (s, item) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
+    val channels = (matchingSubs + resultCreators).distinctBy { it.source to it.creatorId }.take(20)
+    if (channels.isEmpty()) return
+    val label = stringResource(Res.string.browse_channels)
+    ChipRow(Modifier.padding(vertical = Spacing.xs).semantics { contentDescription = label }) {
+        channels.forEach { r ->
+            val name = r.name ?: r.creatorId
+            AssistChip({ shell.openChannel(r) }, { Text(name) }, leadingIcon = { Avatar(name, r.avatar, 24.dp) })
         }
     }
 }
