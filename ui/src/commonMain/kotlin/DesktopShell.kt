@@ -22,9 +22,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CropSquare
+import androidx.compose.material.icons.filled.FilterNone
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
@@ -44,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -73,6 +77,45 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+/** The undecorated desktop window's frame controls; null on Android and when the window keeps its system frame. */
+interface WindowControls {
+    /** Compose state: reading it recomposes when the window is maximized or restored. */
+    val maximized: Boolean
+    fun minimize()
+    fun toggleMaximize()
+    fun close()
+    /** Drag moves the window, double-click toggles maximize; children that consume the press (buttons, fields) keep working. */
+    @Composable fun DragArea(modifier: Modifier, content: @Composable () -> Unit)
+}
+
+internal val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }
+
+@Composable
+private fun WindowButtons(controls: WindowControls) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    IconAction(Icons.Default.Remove, stringResource(Res.string.shell_minimize), controls::minimize, tint = tint)
+    if (controls.maximized) IconAction(Icons.Default.FilterNone, stringResource(Res.string.shell_restore), controls::toggleMaximize, tint = tint)
+    else IconAction(Icons.Default.CropSquare, stringResource(Res.string.shell_maximize), controls::toggleMaximize, tint = tint)
+    IconAction(Icons.Default.Close, stringResource(Res.string.shell_close), controls::close, tint = tint)
+}
+
+/** The title bar where there is no header: the rail and bottom-bar layouts, and over the expanded player. */
+@Composable
+internal fun WindowTitleBar(modifier: Modifier = Modifier) {
+    val controls = LocalWindowControls.current ?: return
+    val c = MaterialTheme.colorScheme
+    controls.DragArea(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().height(40.dp).background(c.surfaceContainer).padding(horizontal = Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(Res.string.shell_wordmark), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = c.primary)
+            Spacer(Modifier.weight(1f))
+            WindowButtons(controls)
+        }
+    }
+}
+
 internal class NavEntry(val label: String, val icon: @Composable () -> Unit, val selected: Boolean, val onClick: () -> Unit)
 
 @Composable
@@ -100,6 +143,13 @@ internal fun TopNavShell(
 
 @Composable
 private fun Header(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, search: FocusRequester) {
+    val controls = LocalWindowControls.current
+    if (controls == null) HeaderRow(entries, settings, onSearch, search, null)
+    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, onSearch, search, controls) }
+}
+
+@Composable
+private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, search: FocusRequester, controls: WindowControls?) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
@@ -128,6 +178,10 @@ private fun Header(entries: List<NavEntry>, settings: NavEntry, onSearch: (Strin
         }
         Spacer(Modifier.width(Spacing.sm))
         IconAction(Icons.Default.Settings, settings.label, settings.onClick, tint = if (settings.selected) c.primary else c.onSurfaceVariant)
+        if (controls != null) {
+            Spacer(Modifier.width(Spacing.sm))
+            WindowButtons(controls)
+        }
     }
 }
 
