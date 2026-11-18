@@ -167,7 +167,10 @@ internal fun AppBar(
         },
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
         actions = {
-            actions()
+            // why: a sub-screen under the desktop header gets the same labelled toolbar buttons as a top-level screen
+            CompositionLocalProvider(LocalToolbar provides shell.topNav) {
+                Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically, actions)
+            }
             if (onBack == null) AccessibilityAction()
             // why: a top-level screen on a phone has no rail to hold Settings
             if (onBack == null && !shell.rail) IconAction(Icons.Default.Settings, stringResource(Res.string.nav_settings), { shell.openSettings(null) })

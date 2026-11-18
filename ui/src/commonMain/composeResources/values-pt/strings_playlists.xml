@@ -24,4 +24,20 @@
     <string name="playlists_save_to">Salvar na playlist…</string>
     <string name="playlists_saved">Salvo em %1$s</string>
     <string name="playlists_done">Concluído</string>
+    <string name="playlists_shuffle">Aleatório</string>
+    <string name="playlists_clone">Copiar para nova playlist</string>
+    <string name="playlists_clone_name">%1$s (cópia)</string>
+    <string name="playlists_import">Adicionar por link</string>
+    <string name="playlists_import_title">Adicionar playlist por link</string>
+    <string name="playlists_import_hint">Cole o link de uma playlist pública. Ela fica sincronizada: vídeos novos aparecem aqui sozinhos.</string>
+    <string name="playlists_import_link">Link da playlist</string>
+    <string name="playlists_import_add">Adicionar</string>
+    <string name="playlists_import_unknown">Nenhuma extensão instalada reconhece este link</string>
+    <string name="playlists_import_failed">Não foi possível adicionar a playlist: %1$s</string>
+    <string name="playlists_synced">Sincronizada</string>
+    <string name="playlists_synced_at">Sincronizada · %1$s</string>
+    <string name="playlists_sync_now">Sincronizar agora</string>
+    <string name="playlists_sync_failed">Falha ao sincronizar: %1$s</string>
+    <string name="playlists_read_only">Sincronizada da origem: copie para editar</string>
+    <string name="playlists_save_synced">Salvar na biblioteca</string>
 </resources>

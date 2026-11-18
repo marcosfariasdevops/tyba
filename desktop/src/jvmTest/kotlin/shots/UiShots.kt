@@ -26,6 +26,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.test.isRoot
+import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -354,9 +356,16 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-like-toggle") { e -> fcPlayer(e); click("Like"); expectText("Liked") }
         shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Disliked") }
         // why: a playlist card's text is cleared for its merged description, so cards are found by description
-        fun ComposeUiTest.playlist(name: String) = tap(hasContentDescription(name, substring = true) and hasClickAction(), false)
+        fun ComposeUiTest.playlist(name: String) {
+            val card = hasContentDescription(name, substring = true) and hasClickAction()
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Liked", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasScrollAction()).onLast().performScrollToNode(card)
+            tap(card, false)
+        }
         shot("library-playlists") { library("Playlists"); waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Disliked", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
-        shot("library-playlist-open") { library("Playlists"); playlist("Retro computing"); expectText("Retro computing") }
+        shot("library-playlist-open") { library("Playlists"); playlist("Retro computing"); expectText("Shuffle") }
+        shot("library-playlist-synced") { library("Playlists"); playlist("Synced starters"); expectText("Sync now") }
+        shot("library-playlist-import") { library("Playlists"); clickDesc("Add from link"); expectText("Add a playlist from a link") }
         shot("settings-integrations-ryd") { e ->
             runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
             settings("Third-party integrations")
@@ -430,6 +439,9 @@ private suspend fun seed(lib: Library, thumbs: File) {
     lib.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.addToPlaylist(p, items[it].toPlayItem()) } }
     lib.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.addToPlaylist(p, it.toPlayItem()) } }
     lib.createPlaylist("Empty for later")
+    lib.db.playlists().insert(Playlist(name = "Synced starters", createdAtMillis = now, remoteSource = "fake-channel", remoteId = "starters", syncedAtMillis = now)).let { p ->
+        lib.db.playlists().insertEntries(listOf(4, 12, 20).mapIndexed { i, n -> items[n].let { f -> PlaylistEntry(p, f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, f.durationSeconds, i, now) } })
+    }
     // history: finished, partial and a podcast
     items.take(6).forEachIndexed { i, f ->
         val dur = (f.durationSeconds ?: 600) * 1000

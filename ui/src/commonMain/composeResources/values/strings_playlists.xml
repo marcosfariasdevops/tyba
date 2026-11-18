@@ -24,4 +24,20 @@
     <string name="playlists_save_to">Save to playlist…</string>
     <string name="playlists_saved">Saved to %1$s</string>
     <string name="playlists_done">Done</string>
+    <string name="playlists_shuffle">Shuffle</string>
+    <string name="playlists_clone">Copy to new playlist</string>
+    <string name="playlists_clone_name">%1$s (copy)</string>
+    <string name="playlists_import">Add from link</string>
+    <string name="playlists_import_title">Add a playlist from a link</string>
+    <string name="playlists_import_hint">Paste the link of a public playlist. It stays in sync: new videos show up here on their own.</string>
+    <string name="playlists_import_link">Playlist link</string>
+    <string name="playlists_import_add">Add</string>
+    <string name="playlists_import_unknown">No installed extension knows this link</string>
+    <string name="playlists_import_failed">Could not add the playlist: %1$s</string>
+    <string name="playlists_synced">Synced</string>
+    <string name="playlists_synced_at">Synced · %1$s</string>
+    <string name="playlists_sync_now">Sync now</string>
+    <string name="playlists_sync_failed">Sync failed: %1$s</string>
+    <string name="playlists_read_only">Synced from the source: copy it to edit</string>
+    <string name="playlists_save_synced">Save to library</string>
 </resources>

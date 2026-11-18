@@ -89,6 +89,17 @@ import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.LinearWavyProgressIndicator
+import io.gitlab.marcosfariasdev.tyba.core.library.SYNC_ON_OPEN_MILLIS
+import io.gitlab.marcosfariasdev.tyba.core.library.clonePlaylist
+import io.gitlab.marcosfariasdev.tyba.core.library.syncPlaylist
+import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -123,6 +134,8 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
+    var cloning by remember { mutableStateOf<Playlist?>(null) }
+    var importing by remember { mutableStateOf(false) }
     val density by remember { library.density(LayoutScreen.PLAYLISTS) }.collectAsState(null)
     val d = density ?: LayoutScreen.PLAYLISTS.default
     val contentsDensity by remember { library.density(LayoutScreen.PLAYLIST) }.collectAsState(null)
@@ -134,6 +147,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         AppBar(stringResource(Res.string.nav_library)) {
             LayoutAction(library, LayoutScreen.PLAYLISTS, density, width)
+            BarAction(Icons.Default.Link, stringResource(Res.string.playlists_import), { importing = true })
             BarAction(Icons.Default.Add, stringResource(Res.string.playlists_new), { creating = true }, primary = true)
         }
         tabs()
@@ -146,38 +160,80 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             }
         }
     } else {
-        val playlist = summaries?.firstOrNull { it.playlist.id == id }?.playlist
+        val summary = summaries?.firstOrNull { it.playlist.id == id }
+        val playlist = summary?.playlist
         LaunchedEffect(summaries, id) { if (summaries != null && playlist == null) open = null }
         BackHandler { open = null }
         val entries by remember(id) { library.playlistEntries(id) }.collectAsState(null)
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+        var syncing by remember(id) { mutableStateOf(false) }
+        var syncError by remember(id) { mutableStateOf<String?>(null) }
+        val sync: () -> Unit = {
+            if (!syncing) scope.launch {
+                syncing = true
+                syncError = null
+                try {
+                    library.syncPlaylist(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    syncError = e.shortMessage()
+                } finally {
+                    syncing = false
+                }
+            }
+        }
+        val synced = playlist?.synced == true
+        LaunchedEffect(id, synced) {
+            val at = playlist?.syncedAtMillis
+            if (synced && (at == null || System.currentTimeMillis() - at >= SYNC_ON_OPEN_MILLIS)) sync()
+        }
+        val play: (Boolean) -> Unit = { shuffle ->
+            val all = entries.orEmpty().map { it.toPlayItem() }
+            if (all.isNotEmpty()) scope.launch { playAll(library, if (shuffle) all.shuffled() else all, onPlay) }
+        }
         Column(Modifier.fillMaxSize()) {
             AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { open = null }) {
                 LayoutAction(library, LayoutScreen.PLAYLIST, contentsDensity, width)
-                IconAction(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), {
-                    val all = entries.orEmpty()
-                    if (all.isNotEmpty()) scope.launch {
-                        all.drop(1).asReversed().forEach { library.playNext(it.toPlayItem()) }
-                        onPlay(all.first().toPlayItem())
-                    }
-                }, enabled = !entries.isNullOrEmpty())
-                if (playlist != null && playlist.builtin == null) {
-                    IconAction(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { renaming = playlist })
-                    IconAction(Icons.Default.Delete, stringResource(Res.string.playlists_delete), { deleting = playlist })
-                }
             }
+            if (syncing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val current = entries
-            when {
-                current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
-                current.isEmpty() -> EmptyState(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(Res.string.playlists_empty))
-                else -> MediaGrid(layout, gridState) {
-                    items(current, key = { "${it.source}/${it.itemId}" }) { e ->
+            MediaGrid(layout, gridState) {
+                if (summary != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    val p = summary.playlist
+                    val lines = listOfNotNull(
+                        stringResource(Res.string.playlists_count, summary.count),
+                        if (p.synced) p.syncedAtMillis?.let { stringResource(Res.string.playlists_synced_at, relativeTime(it)) } ?: stringResource(Res.string.playlists_synced) else null,
+                    )
+                    PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout, width, playlistIcon(p.builtin)) {
+                        val any = !current.isNullOrEmpty()
+                        HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
+                        HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
+                        if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), sync, enabled = !syncing)
+                        HeaderButton(Icons.Default.ContentCopy, stringResource(Res.string.playlists_clone), { cloning = p }, enabled = any)
+                        if (p.builtin == null) {
+                            HeaderButton(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { renaming = p })
+                            HeaderButton(Icons.Default.Delete, stringResource(Res.string.playlists_delete), { deleting = p })
+                        }
+                    }
+                }
+                syncError?.let { msg ->
+                    item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(Res.string.playlists_sync_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                when {
+                    current == null -> loadingSkeletons(layout)
+                    current.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(Res.string.playlists_empty), Modifier.heightIn(max = 320.dp))
+                    }
+                    else -> items(current, key = { "${it.source}/${it.itemId}" }) { e ->
                         val item = remember(e) { e.toPlayItem() }
                         Box(itemMotion()) {
                             MediaEntry(
                                 item, { onPlay(item) }, layout,
-                                actions = listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
+                                actions = if (synced) emptyList() else listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
                                     scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
                                 }),
                             )
@@ -188,6 +244,13 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         }
     }
 
+    cloning?.let { p ->
+        PlaylistNameDialog(
+            stringResource(Res.string.playlists_clone), stringResource(Res.string.playlists_clone_name, playlistLabel(p)), stringResource(Res.string.playlists_create),
+            { name -> scope.launch { open = library.clonePlaylist(p.id, name) } }, { cloning = null },
+        )
+    }
+    if (importing) ImportPlaylistDialog(library, onAdded = { open = it }, onDismiss = { importing = false })
     if (creating) PlaylistNameDialog(
         stringResource(Res.string.playlists_new), "", stringResource(Res.string.playlists_create),
         { name -> scope.launch { library.createPlaylist(name) } }, { creating = false },
@@ -267,7 +330,8 @@ private fun Modifier.playlistSemantics(s: PlaylistSummary): Modifier {
 @Composable
 private fun PlaylistLine(s: PlaylistSummary): String {
     val creators = s.previews.mapNotNull { it.creatorName }.distinct()
-    return if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · ")
+    val line = if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · ")
+    return if (s.playlist.synced) stringResource(Res.string.playlists_synced) + " · " + line else line
 }
 
 @Composable
@@ -314,15 +378,17 @@ internal fun Mosaic(thumbnails: List<String?>, emptyIcon: ImageVector, modifier:
     }
 }
 
+private fun playlistIcon(b: BuiltinPlaylist?): ImageVector = when (b) {
+    BuiltinPlaylist.LIKED -> Icons.Default.ThumbUp
+    BuiltinPlaylist.DISLIKED -> Icons.Default.ThumbDown
+    BuiltinPlaylist.WATCH_LATER -> Icons.Default.WatchLater
+    null -> Icons.AutoMirrored.Filled.PlaylistPlay
+}
+
 @Composable
 private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
     s.previews.map { it.thumbnail },
-    when (s.playlist.builtin) {
-        BuiltinPlaylist.LIKED -> Icons.Default.ThumbUp
-        BuiltinPlaylist.DISLIKED -> Icons.Default.ThumbDown
-        BuiltinPlaylist.WATCH_LATER -> Icons.Default.WatchLater
-        null -> Icons.AutoMirrored.Filled.PlaylistPlay
-    },
+    playlistIcon(s.playlist.builtin),
     Modifier.fillMaxSize(),
 )
 
