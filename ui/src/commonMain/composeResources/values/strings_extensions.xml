@@ -28,7 +28,10 @@
     <string name="ext_no_repos">No repos yet. Add the URL of a repo you trust to install its extensions.</string>
     <string name="ext_none_installed">No extensions installed yet</string>
     <string name="ext_none_available">Every extension your repos offer is installed</string>
-    <string name="ext_no_instances">None of your extensions take instance hosts</string>
     <string name="ext_none_offered">The trusted repos offer no extensions</string>
+    <string name="ext_instances_hint">Servers this extension may use, tried in the order added</string>
+    <string name="ext_page_domains_title">Can reach</string>
+    <string name="ext_page_no_domains">Only the servers you add below</string>
+    <string name="ext_page_no_settings">This extension has no settings yet</string>
     <string name="ext_title">Extensions</string>
 </resources>
