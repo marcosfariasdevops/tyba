@@ -4,7 +4,8 @@
       "status": "in progress"
     },
     "001.2": {
-      "status": "done"
+      "reason": "mst finish failed: next: fix what failed (the gate, or the CI whose log is above), commit, then: mst finish feat/channel-polish-001.2  (if the output says dev is already merged, do it on a new branch)",
+      "status": "blocked"
     },
     "002.1": {
       "status": "planned"
