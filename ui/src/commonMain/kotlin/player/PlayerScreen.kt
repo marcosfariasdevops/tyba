@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -118,7 +119,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val fullscreen by platform.fullscreen.collectAsState()
     val inPip by platform.inPictureInPicture.collectAsState()
     var theater by remember { mutableStateOf(false) }
-    var queueOpen by rememberSaveable { mutableStateOf(true) }
+    var panelOpen by rememberSaveable { mutableStateOf(true) }
     var showStats by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
@@ -196,13 +197,6 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
         return
     }
 
-    val queue: @Composable (Modifier) -> Unit = { m ->
-        QueuePanel(
-            player.library,
-            onPlay = { scope.launch { player.library.removeFromQueue(it.id); controller.open(it.toPlayItem()) } },
-            modifier = m,
-        )
-    }
 
     val actionsHost = remember(player) { PlayerActionsHost(player, scope, snackbar) }
 
@@ -225,10 +219,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     }
                     AnimatedVisibility(controlsVisible || !playing, Modifier.fillMaxSize()) {
                         if (n != null) Controls(
-                            n, es, wide, fullscreen, n.error != null, menu, { menu = it }, theater, queueOpen,
+                            n, es, wide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
-                            onQueue = { queueOpen = !queueOpen },
+                            onPanel = { panelOpen = !panelOpen },
                             onShoot = ::shoot, onStats = { showStats = !showStats }, controller = controller, engine = engine, scope = scope,
                         )
                     }
@@ -254,17 +248,17 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                wide && !theater && queueOpen -> Row(Modifier.fillMaxSize()) {
+                wide && !theater && panelOpen -> Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         if (n != null) Details(n, es.positionMillis, controller::seekTo)
                     }
-                    queue(Modifier.width(360.dp).fillMaxSize())
+                    if (n != null) SidePanel(player, n, es.positionMillis, controller::seekTo, Modifier.width(360.dp).fillMaxHeight())
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                     if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                    if (queueOpen) queue(Modifier.fillMaxWidth().heightIn(max = 480.dp))
+                    if (panelOpen && n != null) SidePanel(player, n, es.positionMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
                 }
             }
         }
@@ -282,11 +276,11 @@ private fun Controls(
     menu: Menu?,
     setMenu: (Menu?) -> Unit,
     theater: Boolean,
-    queueOpen: Boolean,
+    panelOpen: Boolean,
     onCollapse: () -> Unit,
     onTheater: () -> Unit,
     onFullscreen: () -> Unit,
-    onQueue: () -> Unit,
+    onPanel: () -> Unit,
     onShoot: () -> Unit,
     onStats: () -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
@@ -395,10 +389,10 @@ private fun Controls(
                             controller.setAudioLanguage(it.id.ifEmpty { null })
                         }
                     }
-                    IconButton(onQueue) {
+                    IconButton(onPanel) {
                         Icon(
                             Icons.AutoMirrored.Filled.QueueMusic,
-                            stringResource(if (queueOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
+                            stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
                         )
                     }
                     IconButton(onFullscreen) {
@@ -442,8 +436,6 @@ private fun Details(
     onSeek: (Long) -> Unit,
 ) {
     var expanded by remember(n.item) { mutableStateOf(false) }
-    val chapters = n.detail?.chapters.orEmpty()
-    val current = chapterAt(position, chapters)
     Column(Modifier.padding(16.dp)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
@@ -459,18 +451,6 @@ private fun Details(
             Text(it, Modifier.padding(top = 8.dp), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
             TextButton({ expanded = !expanded }) {
                 Text(stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more))
-            }
-        }
-        if (chapters.isNotEmpty()) {
-            Text(stringResource(Res.string.player_chapters), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-            chapters.forEach { c ->
-                val on = c == current
-                Row(
-                    Modifier.fillMaxWidth().clickable { onSeek((c.startSeconds * 1000).toLong()) }.padding(vertical = 6.dp),
-                ) {
-                    Text(formatTime((c.startSeconds * 1000).toLong()), Modifier.width(64.dp), color = if (on) MaterialTheme.colorScheme.primary else Color.Unspecified)
-                    Text(c.title, color = if (on) MaterialTheme.colorScheme.primary else Color.Unspecified)
-                }
             }
         }
     }
