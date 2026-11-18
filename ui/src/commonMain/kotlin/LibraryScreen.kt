@@ -177,7 +177,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                         MediaRow(
                             item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, Modifier.animateItem(),
                             actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
-                            queueActions = false,
+                            queueActions = false, thumbnail = l.thumbnail, large = l.cardRows,
                             trailing = {
                                 ReorderButtons(
                                     canUp = i > 0, canDown = i < entries.lastIndex,
@@ -205,6 +205,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                         MediaRow(
                             current, { player.expanded = true },
                             status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
+                            thumbnail = layout.thumbnail, large = layout.cardRows,
                         )
                     }
                     upNext(layout)

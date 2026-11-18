@@ -4,29 +4,52 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FeedDensityTest {
+    private fun grid(n: Int) = FeedDensity(columns = n)
+    private fun list(n: Int) = FeedDensity(list = true, columns = n)
+
     @Test
     fun autoFitsCardsToTheWidth() {
         assertEquals(1, feedColumns(FeedDensity.AUTO, 411))
         assertEquals(2, feedColumns(FeedDensity.AUTO, 600))
         assertEquals(5, feedColumns(FeedDensity.AUTO, 1360))
         assertEquals(1, feedColumns(FeedDensity.AUTO, 0))
+        assertEquals(FEED_MAX_GRID, feedColumns(FeedDensity.AUTO, 4000))
     }
 
     @Test
-    fun fixedCountIsClampedToTheMinimumCardWidth() {
-        assertEquals(2, feedColumns(FeedDensity.TWO, 411))
-        assertEquals(2, feedColumns(FeedDensity.FOUR, 411))
-        assertEquals(4, feedColumns(FeedDensity.FOUR, 1360))
-        assertEquals(1, feedColumns(FeedDensity.ONE, 1360))
-        assertEquals(1, feedColumns(FeedDensity.THREE, 100))
-        assertEquals(1, feedColumns(FeedDensity.LIST, 1360))
+    fun autoListAddsAColumnPer480dpUpToThree() {
+        assertEquals(1, feedColumns(FeedDensity.LIST, 411))
+        assertEquals(2, feedColumns(FeedDensity.LIST, 1000))
+        assertEquals(3, feedColumns(FeedDensity.LIST, 4000))
     }
 
     @Test
-    fun parseFallsBackToTheDefault() {
+    fun aFixedCountNeverGoesPastTheComfortableMaximum() {
+        assertEquals(2, feedColumns(grid(4), 411))
+        assertEquals(4, feedColumns(grid(4), 1360))
+        assertEquals(1, feedColumns(grid(1), 1360))
+        assertEquals(1, feedColumns(grid(3), 100))
+        assertEquals(1, feedColumns(list(3), 411))
+        assertEquals(3, feedColumns(list(3), 1360))
+        assertEquals(FEED_MAX_LIST, feedColumns(list(9), 4000))
+    }
+
+    @Test
+    fun maxColumnsFollowsTheWidth() {
+        assertEquals(2, maxColumns(false, 411))
+        assertEquals(6, maxColumns(false, 1360))
+        assertEquals(1, maxColumns(true, 411))
+        assertEquals(3, maxColumns(true, 1360))
+    }
+
+    @Test
+    fun roundTripsAndReadsTheOldNames() {
+        listOf(FeedDensity.AUTO, FeedDensity.LIST, grid(3), list(2)).forEach { assertEquals(it, parseFeedDensity(it.encode())) }
         assertEquals(FeedDensity.LIST, parseFeedDensity("LIST"))
+        assertEquals(grid(4), parseFeedDensity("FOUR"))
         assertEquals(FeedDensity.AUTO, parseFeedDensity(null))
         assertEquals(FeedDensity.AUTO, parseFeedDensity("nonsense"))
+        assertEquals(FeedDensity.AUTO, parseFeedDensity("GRID:0"))
         assertEquals(FeedDensity.LIST, parseFeedDensity(null, FeedDensity.LIST))
     }
 }

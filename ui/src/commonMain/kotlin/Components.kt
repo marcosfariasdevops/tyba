@@ -120,7 +120,7 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
 }
 
 /** True inside the desktop toolbar row, where a [BarAction] shows its label. */
-private val LocalToolbar = staticCompositionLocalOf { false }
+internal val LocalToolbar = staticCompositionLocalOf { false }
 
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
@@ -272,13 +272,16 @@ private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: F
 
 /** Measures like [MediaRow]; keep in step when MediaRow changes. */
 @Composable
-internal fun SkeletonRow() {
+internal fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false) {
     val type = MaterialTheme.typography
-    Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium)
-        Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
-            SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
-            SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
+    ) {
+        ThumbnailSkeleton(Modifier.width(thumbnail), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium)
+        Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
+            SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier, 1f, 0.6f)
+            SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = if (large) Spacing.xs else 2.dp), 0.5f)
         }
         Spacer(Modifier.size(48.dp))
     }

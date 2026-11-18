@@ -34,6 +34,9 @@
     <string name="layout_auto">自动</string>
     <string name="layout_one">1 列</string>
     <string name="layout_columns">%1$d 列</string>
+    <string name="layout_grid">网格</string>
+    <string name="layout_columns_title">列数</string>
+    <string name="layout_fit">适应窗口</string>
     <string name="layout_list">列表</string>
     <string name="common_move_up">上移</string>
     <string name="common_move_down">下移</string>

@@ -161,6 +161,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                         val item = remember(e) { e.toPlayItem() }
                         MediaRow(
                             item, { onPlay(item) }, Modifier.animateItem(),
+                            thumbnail = layout.thumbnail, large = layout.cardRows,
                             actions = listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
                                 scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
                             }),
