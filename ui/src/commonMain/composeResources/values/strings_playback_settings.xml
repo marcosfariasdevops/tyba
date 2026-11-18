@@ -16,4 +16,11 @@
     <string name="playback_captions">Preferred language</string>
     <string name="playback_captions_hint">Turned on for videos spoken in another language, from the platform's own subtitles or its automatic translation. Off: the last subtitles you picked carry over.</string>
     <string name="playback_captions_app">App language (%1$s)</string>
+    <string name="gestures_title">Gestures</string>
+    <string name="gestures_enabled">Player gestures</string>
+    <string name="gestures_enabled_hint">Touch gestures on the video. Off turns all of them off.</string>
+    <string name="gestures_swipe_up">Swipe up for fullscreen</string>
+    <string name="gestures_swipe_down">Swipe down to leave fullscreen</string>
+    <string name="gestures_volume">Volume</string>
+    <string name="gestures_volume_hint">In fullscreen, drag up or down on the right half of the video</string>
 </resources>

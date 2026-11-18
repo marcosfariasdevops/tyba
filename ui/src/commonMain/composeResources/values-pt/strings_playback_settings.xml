@@ -16,4 +16,11 @@
     <string name="playback_captions">Idioma preferido</string>
     <string name="playback_captions_hint">Ligadas em vídeos falados em outro idioma, com as legendas da plataforma ou a tradução automática dela. Desligado: as últimas legendas escolhidas continuam.</string>
     <string name="playback_captions_app">Idioma do app (%1$s)</string>
+    <string name="gestures_title">Gestos</string>
+    <string name="gestures_enabled">Gestos no player</string>
+    <string name="gestures_enabled_hint">Gestos de toque no vídeo. Desligado desativa todos.</string>
+    <string name="gestures_swipe_up">Deslizar para cima: tela cheia</string>
+    <string name="gestures_swipe_down">Deslizar para baixo: sair da tela cheia</string>
+    <string name="gestures_volume">Volume</string>
+    <string name="gestures_volume_hint">Em tela cheia, arraste para cima ou para baixo na metade direita do vídeo</string>
 </resources>

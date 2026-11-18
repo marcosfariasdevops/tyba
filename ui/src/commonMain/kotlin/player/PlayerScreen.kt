@@ -125,6 +125,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -141,6 +144,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val es by engine.state.collectAsState()
     val fullscreen by platform.fullscreen.collectAsState()
     val inPip by platform.inPictureInPicture.collectAsState()
+    val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
+    var dragVolume by remember { mutableStateOf<Float?>(null) }
     var theater by remember { mutableStateOf(false) }
     var panelOpen by rememberSaveable { mutableStateOf(true) }
     var showStats by remember { mutableStateOf(false) }
@@ -237,9 +242,20 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         .pointerInput(Unit) {
                             awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); poke() } }
                         }
+                        .playerGestures(
+                            gestures, fullscreen, platform::setFullscreen,
+                            onVolumeByHeightFraction = { f ->
+                                val v = ((dragVolume ?: if (es.muted) 0f else es.volume) + f).coerceIn(0f, 1f)
+                                dragVolume = v
+                                engine.setMuted(false)
+                                engine.setVolume(v)
+                            },
+                            onVolumeEnd = { dragVolume = null },
+                        )
                         .pointerInput(Unit) { detectTapGestures { if (controlsVisible && playing) controlsVisible = false else poke() } },
                 ) {
                     platform.VideoSurface(Modifier.fillMaxSize())
+                    dragVolume?.let { VolumeBadge(it, Modifier.align(Alignment.CenterEnd).padding(Spacing.lg)) }
                     if (n != null) {
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
@@ -477,6 +493,18 @@ private fun Controls(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VolumeBadge(volume: Float, modifier: Modifier) {
+    Row(
+        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Icon(if (volume == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null, tint = Color.White)
+        Text("${(volume * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 

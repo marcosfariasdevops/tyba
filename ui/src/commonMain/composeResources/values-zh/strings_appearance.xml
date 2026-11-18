@@ -1,6 +1,6 @@
 <resources>
     <string name="appearance_title">外观</string>
-    <string name="settings_appearance_hint">主题、各页面的布局</string>
+    <string name="settings_appearance_hint">主题、界面、各页面的布局</string>
     <string name="appearance_theme">主题</string>
     <string name="appearance_palette">颜色</string>
     <string name="appearance_palette_hint">动态：在 Android 12+ 和 Linux 上使用系统颜色，没有时使用 Tyba 颜色</string>
@@ -23,4 +23,9 @@
     <string name="appearance_screen_playlist">播放列表内容</string>
     <string name="appearance_screen_subscriptions">订阅</string>
     <string name="appearance_screen_groups">分组</string>
+    <string name="appearance_interface">界面</string>
+    <string name="appearance_interface_hint">自动：手机和竖屏平板显示底部导航栏，较宽的屏幕显示侧边或顶部导航</string>
+    <string name="appearance_interface_auto">自动</string>
+    <string name="appearance_interface_desktop">桌面</string>
+    <string name="appearance_interface_mobile">移动</string>
 </resources>

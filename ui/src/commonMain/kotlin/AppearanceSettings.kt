@@ -35,6 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.setUiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.uiLayout
 import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
 import io.gitlab.marcosfariasdev.tyba.core.library.setThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.setThemePalette
@@ -65,6 +68,7 @@ internal val LayoutScreen.label: StringResource
 internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.THEME, shown) { ThemeRows(library) }
     Section(SettingsSection.LAYOUT, shown) {
+        InterfaceRow(library)
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
     }
@@ -94,6 +98,23 @@ private fun ThemeRows(library: Library) {
             ),
             mode,
         ) { scope.launch { library.setThemeMode(it) } }
+    }
+}
+
+@Composable
+private fun InterfaceRow(library: Library) {
+    val layout by remember { library.uiLayout() }.collectAsState(UiLayout.AUTO)
+    val scope = rememberCoroutineScope()
+    Box(Modifier.testTag("ui-layout")) {
+        ChoiceRow(
+            stringResource(Res.string.appearance_interface), stringResource(Res.string.appearance_interface_hint),
+            listOf(
+                UiLayout.AUTO to stringResource(Res.string.appearance_interface_auto),
+                UiLayout.DESKTOP to stringResource(Res.string.appearance_interface_desktop),
+                UiLayout.MOBILE to stringResource(Res.string.appearance_interface_mobile),
+            ),
+            layout,
+        ) { scope.launch { library.setUiLayout(it) } }
     }
 }
 

@@ -65,6 +65,9 @@ import io.gitlab.marcosfariasdev.tyba.core.integrations.deArrowConfig
 import io.gitlab.marcosfariasdev.tyba.core.library.Animations
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.uiLayout
+import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
@@ -98,6 +101,20 @@ internal enum class Destination(val route: String, val icon: ImageVector, val la
     Browse(Routes.BROWSE, Icons.Default.Explore, Res.string.nav_browse),
 }
 
+internal enum class NavLayout { BOTTOM, RAIL, TOP }
+
+// why: a portrait tablet is wide enough for the rail but holds like a phone, so it gets the bottom bar
+internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp): NavLayout = when (mode) {
+    UiLayout.MOBILE -> NavLayout.BOTTOM
+    UiLayout.DESKTOP -> if (width >= Sizes.topNavWindow) NavLayout.TOP else NavLayout.RAIL
+    UiLayout.AUTO -> when {
+        desktop && width >= Sizes.topNavWindow -> NavLayout.TOP
+        width < Sizes.railWindow -> NavLayout.BOTTOM
+        !desktop && height > width -> NavLayout.BOTTOM
+        else -> NavLayout.RAIL
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
@@ -105,6 +122,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
     val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
     val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
     val mode by remember { library.themeMode() }.collectAsState(ThemeMode.SYSTEM)
+    val uiLayout by remember { library.uiLayout() }.collectAsState(UiLayout.AUTO)
     val colors = themeColors(palette, mode, systemTheme())
     TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion())), colors) {
         SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
@@ -159,8 +177,9 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         }
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val topNav = desktop && maxWidth >= Sizes.topNavWindow
-            val rail = maxWidth >= Sizes.railWindow
+            val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
+            val topNav = layout == NavLayout.TOP
+            val rail = layout == NavLayout.RAIL
             val shell = remember(rail, maxWidth >= Sizes.wideWindow, topNav) {
                 Shell(
                     rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, topNav = topNav,

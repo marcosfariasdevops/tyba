@@ -1,6 +1,6 @@
 <resources>
     <string name="appearance_title">Appearance</string>
-    <string name="settings_appearance_hint">Theme, layout of each screen</string>
+    <string name="settings_appearance_hint">Theme, interface, layout of each screen</string>
     <string name="appearance_theme">Theme</string>
     <string name="appearance_palette">Colours</string>
     <string name="appearance_palette_hint">Dynamic uses the system's colours on Android 12+ and Linux, or Tyba's where there are none</string>
@@ -23,4 +23,9 @@
     <string name="appearance_screen_playlist">Playlist contents</string>
     <string name="appearance_screen_subscriptions">Subscriptions</string>
     <string name="appearance_screen_groups">Groups</string>
+    <string name="appearance_interface">Interface</string>
+    <string name="appearance_interface_hint">Automatic shows the bottom bar on phones and portrait tablets, and the side or top navigation on wider screens</string>
+    <string name="appearance_interface_auto">Automatic</string>
+    <string name="appearance_interface_desktop">Desktop</string>
+    <string name="appearance_interface_mobile">Mobile</string>
 </resources>
