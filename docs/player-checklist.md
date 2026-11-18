@@ -28,7 +28,11 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Quality: Auto vs fixed; the default-quality setting | [ ] | [ ] |
 | Audio track: system language, then original | [ ] | [ ] |
 | Subtitles on/off (and `c`) | [ ] | [ ] |
-| Chapters on the seek bar and in the list | [ ] | [ ] |
+| Chapters on the seek bar and in the Chapters tab | [ ] | [ ] |
+| Side panel tabs: hidden when empty; Queue by default when the queue has items, else Up next | [ ] | [ ] |
+| Up next: tap plays the suggestion; nothing autoplays at the end | [ ] | [ ] |
+| Like / Dislike exclude each other; Disliked playlist in Library | [ ] | [ ] |
+| Return YouTube Dislike on: count next to Dislike on a YouTube video, none on PeerTube | [ ] | [ ] |
 | Segments (fixture extension): skip toast + Undo, ask, ignore | [ ] | [ ] |
 | Speed 0.25-3x, remembered | [ ] | [ ] |
 | Resume; History tab: grouping, search, remove, clear with confirm | [ ] | [ ] |
