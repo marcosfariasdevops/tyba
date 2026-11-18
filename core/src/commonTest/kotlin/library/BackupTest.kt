@@ -82,7 +82,7 @@ class BackupTest {
         val lib = testLibrary()
         fill(lib)
         lib.restoreBackup(out.toByteArray())
-        assertEquals(listOf("Liked", "Watch later", "Mix"), lib.db.playlists().list().map { it.name })
+        assertEquals(listOf("Liked", "Disliked", "Watch later", "Mix"), lib.db.playlists().list().map { it.name })
         assertEquals(setOf("p1", "v1"), lib.db.playlists().listEntries().map { it.itemId }.toSet())
     }
 

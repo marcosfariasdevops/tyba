@@ -88,8 +88,8 @@ class PlaylistsTest {
         lib.addToPlaylist(id, item("b", "t2"))
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, item("c"))
         val s = lib.playlists().first()
-        assertEquals(listOf("Liked" to 1, "Watch later" to 0, "Mix" to 2), s.map { it.playlist.name to it.count })
-        assertEquals(listOf(null, null, "t1"), s.map { it.thumbnail })
+        assertEquals(listOf("Liked" to 1, "Disliked" to 0, "Watch later" to 0, "Mix" to 2), s.map { it.playlist.name to it.count })
+        assertEquals(listOf(null, null, null, "t1"), s.map { it.thumbnail })
         lib.removeFromPlaylist(id, "rss", "a")
         assertEquals("t2", lib.playlists().first().last().thumbnail)
     }

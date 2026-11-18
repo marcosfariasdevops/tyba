@@ -50,9 +50,11 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.DropdownMenu
@@ -228,7 +230,7 @@ internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
-/** The one item menu: [extra], channel, like, watch later, save to playlist, then play next, add to queue, download, download audio, open in browser. */
+/** The one item menu: [extra], channel, like, dislike, watch later, save to playlist, then play next, add to queue, download, download audio, open in browser. */
 @Composable
 internal fun ItemMenu(
     expanded: Boolean,
@@ -254,11 +256,16 @@ internal fun ItemMenu(
         if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
         val builtins by remember(player.library, item) { player.library.builtinsContaining(item) }.collectAsState(emptySet())
         val liked = BuiltinPlaylist.LIKED in builtins
+        val disliked = BuiltinPlaylist.DISLIKED in builtins
         val later = BuiltinPlaylist.WATCH_LATER in builtins
         entry(
             stringResource(if (liked) Res.string.playlists_unlike else Res.string.playlists_like),
             if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
         ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.LIKED, item) } }
+        entry(
+            stringResource(if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike),
+            if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
+        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item) } }
         entry(
             stringResource(if (later) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add),
             if (later) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
