@@ -243,6 +243,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= Sizes.wideWindow
             val n = np
+            if (n != null && !fullscreen && protoIsMusic(n)) { ProtoMusicPlayer(player, n, es, ::collapse); return@BoxWithConstraints }
             val video: @Composable (Modifier) -> Unit = { m ->
                 Box(
                     m.background(Color.Black)
