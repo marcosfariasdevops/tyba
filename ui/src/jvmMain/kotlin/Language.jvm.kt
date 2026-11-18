@@ -5,6 +5,9 @@ import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.util.Locale
 
+internal actual fun regionNames(): List<Pair<String, String>> =
+    Locale.getISOCountries().map { it to Locale.Builder().setRegion(it).build().displayCountry }.sortedBy { it.second }
+
 internal actual object LocalAppLocale {
     private val system: Locale = Locale.getDefault()
     private val local = staticCompositionLocalOf { system.toLanguageTag() }

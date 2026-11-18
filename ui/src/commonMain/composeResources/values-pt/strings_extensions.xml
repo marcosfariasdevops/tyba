@@ -32,7 +32,6 @@
     <string name="ext_instances_hint">Servidores que esta extensão pode usar, tentados na ordem de adição</string>
     <string name="ext_page_domains_title">Pode acessar</string>
     <string name="ext_page_no_domains">Apenas os servidores que você adicionar abaixo</string>
-    <string name="ext_page_no_settings">Esta extensão ainda não tem configurações</string>
     <string name="ext_title">Extensões</string>
     <string name="ext_settings">Configurações da extensão</string>
     <string name="ext_manual_section">Instalar manualmente</string>
@@ -48,4 +47,13 @@
     <string name="ext_manual_code">Bundle (.js)</string>
     <string name="ext_manual_origin">Instalada manualmente</string>
     <string name="ext_manual_review">Revisar</string>
+    <string name="ext_settings_title">Configurações</string>
+    <string name="ext_rate_limit">Limite de requisições</string>
+    <string name="ext_rate_limit_hint">No automático, desacelera quando o servidor pede</string>
+    <string name="ext_rate_auto">Automático</string>
+    <string name="ext_rate_off">Sem limite</string>
+    <string name="ext_rate_per_minute">%1$d por minuto</string>
+    <string name="ext_region">Região</string>
+    <string name="ext_region_hint">Em alta e paradas deste país</string>
+    <string name="ext_region_auto">Automática (pela sua conexão)</string>
 </resources>

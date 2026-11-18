@@ -42,6 +42,7 @@ data class Recording(
     val grants: List<String> = emptyList(),
     val chatBatches: List<List<String>> = emptyList(),
     val chatOutputs: List<JsonElement> = emptyList(),
+    val settings: Map<String, String> = emptyMap(),
 )
 
 class ExtensionDir(val dir: File) {
@@ -77,11 +78,14 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
     }
 }
 
-suspend fun record(ext: VerifiedExtension, call: String, args: List<String?>, live: HttpFetcher, grants: List<String> = emptyList()): Recording {
+suspend fun record(
+    ext: VerifiedExtension, call: String, args: List<String?>, live: HttpFetcher,
+    grants: List<String> = emptyList(), settings: Map<String, String> = emptyMap(),
+): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { exchanges += Exchange(req, it) } }
-    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants).use { it.invoke(call, args) }
-    return Recording(call, args, exchanges, output, grants)
+    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings).use { it.invoke(call, args) }
+    return Recording(call, args, exchanges, output, grants, settings = settings)
 }
 
 private suspend fun recordChat(
@@ -135,7 +139,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording) {
         unused.remove(hit)
         hit.response
     }
-    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants).use { rt ->
+    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings).use { rt ->
         val output = rt.invoke(rec.call, rec.args)
         if (output != rec.output) {
             throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")

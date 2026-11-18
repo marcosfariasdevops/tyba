@@ -32,7 +32,6 @@
     <string name="ext_instances_hint">Servers this extension may use, tried in the order added</string>
     <string name="ext_page_domains_title">Can reach</string>
     <string name="ext_page_no_domains">Only the servers you add below</string>
-    <string name="ext_page_no_settings">This extension has no settings yet</string>
     <string name="ext_title">Extensions</string>
     <string name="ext_settings">Extension settings</string>
     <string name="ext_manual_section">Install manually</string>
@@ -48,4 +47,13 @@
     <string name="ext_manual_code">Bundle (.js)</string>
     <string name="ext_manual_origin">Installed manually</string>
     <string name="ext_manual_review">Review</string>
+    <string name="ext_settings_title">Settings</string>
+    <string name="ext_rate_limit">Request limit</string>
+    <string name="ext_rate_limit_hint">Automatic slows down when a server asks it to</string>
+    <string name="ext_rate_auto">Automatic</string>
+    <string name="ext_rate_off">No limit</string>
+    <string name="ext_rate_per_minute">%1$d per minute</string>
+    <string name="ext_region">Region</string>
+    <string name="ext_region_hint">Trending and charts for this country</string>
+    <string name="ext_region_auto">Automatic (from your connection)</string>
 </resources>

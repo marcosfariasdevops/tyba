@@ -23,6 +23,9 @@ internal val Languages = listOf("en" to "English", "pt-BR" to "Português (Brasi
 // why: the new language rebuilds the whole tree, navigation included, so the app reopens the page the language was picked on
 internal var reopenLanguageSettings: Boolean = false
 
+// why: every ISO 3166 country, named in the app's language and sorted by that name
+internal expect fun regionNames(): List<Pair<String, String>>
+
 internal expect object LocalAppLocale {
     @Composable infix fun provides(tag: String?): ProvidedValue<*>
 }
