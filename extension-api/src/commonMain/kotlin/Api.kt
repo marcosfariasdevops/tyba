@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.13.0"
+public const val API_VERSION: String = "1.14.0"
 
 @Serializable
 public enum class Capability {
@@ -20,6 +20,7 @@ public enum class Capability {
     @SerialName("live") LIVE,
     @SerialName("segments") SEGMENTS,
     @SerialName("chat") CHAT,
+    @SerialName("timed-comments") TIMED_COMMENTS,
 }
 
 @Serializable
@@ -39,6 +40,21 @@ public data class Manifest(
     val settings: List<SettingSpec> = emptyList(),
     // why: the bundle stays English; the host translates the texts it shows (section titles, categories, setting labels) by language tag, then by English text
     val strings: Map<String, Map<String, String>> = emptyMap(),
+    val sources: List<SourceSpec> = emptyList(),
+)
+
+/**
+ * One of several sources an extension offers (API 1.14.0), shown by the host as its own entry in Browse, search and filters.
+ * [id]: `[a-z][a-z0-9-]{0,31}`, unique in the manifest; the host passes it as the last argument of every call.
+ * [name]: English; translated through [Manifest.strings]. [icon]: same rules as [Manifest.icon]; null or invalid uses the manifest's.
+ * [capabilities]: a subset of the manifest's; empty means all of them.
+ */
+@Serializable
+public data class SourceSpec(
+    val id: String,
+    val name: String,
+    val icon: String? = null,
+    val capabilities: Set<Capability> = emptySet(),
 )
 
 // why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
@@ -69,6 +85,21 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
     override fun deserialize(decoder: Decoder): ContentType =
         decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
 }
+
+// why: an unknown kind from a newer extension must not fail the detail on an older host
+@Serializable(with = PartsKindSerializer::class)
+public enum class PartsKind { PARTS, EPISODES }
+
+public object PartsKindSerializer : KSerializer<PartsKind> {
+    override val descriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: PartsKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): PartsKind =
+        decoder.decodeString().let { s -> PartsKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: PartsKind.PARTS }
+}
+
+/** One part or episode of an item (API 1.14.0). [id] is what `streams(id)` and `timedComments(id, ...)` take. */
+@Serializable
+public data class Part(val id: String, val title: String, val durationSeconds: Long? = null, val thumbnail: String? = null)
 
 @Serializable
 public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
@@ -135,6 +166,9 @@ public data class Detail(
     val chapters: List<Chapter> = emptyList(),
     /** Suggested items to watch next, in the source's order ("Up next" in the player). Empty when the source has none. */
     val related: List<Item> = emptyList(),
+    /** The item's parts or episodes in play order (API 1.14.0). Non-empty: the host plays `streams(part.id)`, never `streams(item.id)`. */
+    val parts: List<Part> = emptyList(),
+    val partsKind: PartsKind = PartsKind.PARTS,
 )
 
 @Serializable
@@ -171,7 +205,11 @@ public data class Subtitle(
     val label: String? = null,
     val auto: Boolean = false,
     val translateUrl: String? = null,
+    /** The file's format (API 1.14.0): one of SUBTITLE_FORMATS or another name; null: the host works it out from the URL and the content. */
+    val format: String? = null,
 )
+
+public val SUBTITLE_FORMATS: List<String> = listOf("vtt", "srt", "ass", "ttml", "bcc")
 
 @Serializable
 public data class Streams(
@@ -202,7 +240,13 @@ public data class Segment(val startSeconds: Double, val endSeconds: Double, val 
  * Exactly one of [url] or [unavailable]: [unavailable] is a reason shown in the chat tab when chat is declared but switched off; no socket is opened.
  */
 @Serializable
-public data class ChatEndpoint(val url: String? = null, val send: List<String> = emptyList(), val unavailable: String? = null)
+public data class ChatEndpoint(
+    val url: String? = null,
+    val send: List<String> = emptyList(),
+    val unavailable: String? = null,
+    /** API 1.14.0: every received frame reaches chatParse base64-encoded, and every `send`/`reply` entry is base64 sent as a binary frame. */
+    val binary: Boolean = false,
+)
 
 /** A user badge (moderator, subscriber, ...). [image]: a URL the host loads like a thumbnail; null shows [name] as a small label. */
 @Serializable
@@ -261,3 +305,28 @@ public data class Post(
     val poll: Poll? = null,
     val membersOnly: Boolean = false,
 )
+
+@Serializable(with = CommentPositionSerializer::class)
+public enum class CommentPosition { SCROLL, TOP, BOTTOM }
+
+public object CommentPositionSerializer : KSerializer<CommentPosition> {
+    override val descriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: CommentPosition): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): CommentPosition =
+        decoder.decodeString().let { s -> CommentPosition.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: CommentPosition.SCROLL }
+}
+
+/** A comment shown at a point of the video (API 1.14.0). [color]: `#RRGGBB`, null for white. */
+@Serializable
+public data class TimedComment(
+    val id: String,
+    val text: String,
+    val atSeconds: Double,
+    val color: String? = null,
+    val author: String? = null,
+    val position: CommentPosition = CommentPosition.SCROLL,
+)
+
+/** What `timedComments(id, fromSeconds)` returns: comments with atSeconds in [fromSeconds, untilSeconds); [untilSeconds] null = to the end. */
+@Serializable
+public data class TimedComments(val comments: List<TimedComment> = emptyList(), val untilSeconds: Double? = null)

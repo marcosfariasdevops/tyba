@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 public class ChatUrlRejected(message: String) : ExtensionRejected(message)
 
@@ -32,27 +35,41 @@ public fun isAllowedChatUrl(url: Url, domains: List<String>): Boolean {
     return domains.any { host == it || host.endsWith(".$it") }
 }
 
-/** An open chat socket: [frames] are the text frames received (closed when the socket drops); binary frames are ignored. */
+/**
+ * An open chat socket: [frames] are the frames received (closed when the socket drops). Text sockets deliver text frames and ignore binary ones;
+ * a binary socket (API 1.14.0, [ChatEndpoint.binary]) delivers every frame base64-encoded and sends with [sendBinary].
+ */
 public interface ChatConnection {
     public val frames: ReceiveChannel<String>
     public suspend fun send(frame: String)
+    public suspend fun sendBinary(frame: ByteArray): Unit = throw UnsupportedOperationException("binary frames")
     public suspend fun close()
 }
 
 public fun interface ChatConnector {
     public suspend fun connect(url: String): ChatConnection
+    public suspend fun connect(url: String, binary: Boolean): ChatConnection =
+        if (binary) throw UnsupportedOperationException("binary frames") else connect(url)
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
 public class KtorChatConnector(client: () -> HttpClient = { HttpClient { install(WebSockets) } }) : ChatConnector {
     private val client by lazy(client)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override suspend fun connect(url: String): ChatConnection {
+    override suspend fun connect(url: String): ChatConnection = connect(url, false)
+
+    @OptIn(ExperimentalCoroutinesApi::class, ExperimentalEncodingApi::class)
+    override suspend fun connect(url: String, binary: Boolean): ChatConnection {
         val s = client.webSocketSession(url)
         return object : ChatConnection {
-            override val frames: ReceiveChannel<String> = s.produce { for (f in s.incoming) if (f is Frame.Text) send(f.readText()) }
+            override val frames: ReceiveChannel<String> = s.produce {
+                for (f in s.incoming) when {
+                    binary && (f is Frame.Binary || f is Frame.Text) -> send(Base64.encode(f.data))
+                    f is Frame.Text -> send(f.readText())
+                }
+            }
             override suspend fun send(frame: String) = s.send(Frame.Text(frame))
+            override suspend fun sendBinary(frame: ByteArray) = s.send(Frame.Binary(true, frame))
             override suspend fun close() = s.close()
         }
     }
@@ -102,14 +119,14 @@ public fun chatSession(
         try {
             val ep = rt.chat(itemId)
             ep.unavailable?.let { send(ChatEvent.Unavailable(it)); return@channelFlow }
-            val conn = connector.connect(ep.url!!)
+            val conn = connector.connect(ep.url!!, ep.binary)
             try {
-                ep.send.forEach { conn.send(it) }
+                ep.send.forEach { conn.sendFrame(it, ep.binary) }
                 send(ChatEvent.Connected)
                 while (true) {
                     val batch = conn.frames.nextBatch() ?: break
                     val parsed = rt.chatParse(batch)
-                    parsed.reply.forEach { conn.send(it) }
+                    parsed.reply.forEach { conn.sendFrame(it, ep.binary) }
                     delivered = true
                     if (parsed.messages.isNotEmpty()) send(ChatEvent.Messages(parsed.messages))
                 }
@@ -136,12 +153,18 @@ public fun chatSession(
     }
 }
 
-/** True when [source] is installed and declares [Capability.CHAT]. */
-public suspend fun Library.hasChat(source: String): Boolean =
-    db.extensions().installed(source)?.parsedManifest()?.capabilities?.contains(Capability.CHAT) == true
+/** Sends [frame] as text, or, for a binary endpoint, as the bytes it holds base64-encoded. */
+@OptIn(ExperimentalEncodingApi::class)
+public suspend fun ChatConnection.sendFrame(frame: String, binary: Boolean) {
+    if (binary) sendBinary(Base64.decode(frame)) else send(frame)
+}
+
+/** True when [source] (under [sourceId], API 1.14.0) is installed and declares [Capability.CHAT]. */
+public suspend fun Library.hasChat(source: String, sourceId: String? = null): Boolean =
+    db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 
 /** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed. */
-public fun Library.chat(source: String, itemId: String): Flow<ChatEvent> = flow {
-    val rt = openRuntime(source) ?: run { emit(ChatEvent.Failed("extension not installed: $source")); return@flow }
+public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
+    val rt = openRuntime(source, sourceId) ?: run { emit(ChatEvent.Failed("extension not installed: $source")); return@flow }
     rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
 }

@@ -37,6 +37,7 @@ class ChatTest {
         if (id === "other") return { url: "wss://other.net" };
         if (id === "off") return { unavailable: "no realtime key" };
         if (id === "empty") return {};
+        if (id === "bin") return { url: "wss://chat.example.org/bin", send: ["SEk="], binary: true };
         if (id === "peer") return { url: "wss://peer.example/c" };
         return { url: "wss://chat.example.org/" + id, send: ["HI " + id] };
       },
@@ -62,7 +63,7 @@ class ChatTest {
 
     @Test fun apiGate() {
         requireLoadable(manifest(minApi = "1.9.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.14.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.15.0")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(chatManifest(minApi = "1.8.0")) }
         requireLoadable(chatManifest(minApi = "1.9.0"))
         val m = lenientJson.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"1.9.0","domains":[],"capabilities":["chat"]}""")
@@ -166,6 +167,34 @@ class ChatTest {
             assertEquals(listOf("HI lv1", "PONG"), c.sent)
             assertEquals(1, c.closed)
         }
+    }
+
+    @Test fun sessionBinaryEndpointSendsDecodedBytes() = runTest {
+        runtime().use { rt ->
+            val sent = mutableListOf<ByteArray>()
+            val binaryFlags = mutableListOf<Boolean>()
+            val inbox = Channel<String>(10).also { it.trySend("AAE="); it.close() }
+            val c = object : ChatConnector {
+                override suspend fun connect(url: String): ChatConnection = error("text connect used")
+                override suspend fun connect(url: String, binary: Boolean): ChatConnection {
+                    binaryFlags += binary
+                    return object : ChatConnection {
+                        override val frames: ReceiveChannel<String> = inbox
+                        override suspend fun send(frame: String) = error("text send used")
+                        override suspend fun sendBinary(frame: ByteArray) { sent += frame }
+                        override suspend fun close() {}
+                    }
+                }
+            }
+            chatSession(rt, "bin", c, maxFailures = 0).toList()
+            assertEquals(listOf(true), binaryFlags)
+            assertEquals(listOf("HI"), sent.map { it.decodeToString() })
+        }
+    }
+
+    @Test fun textConnectorRefusesBinaryEndpoint() = runTest {
+        val text = ChatConnector { error("unused") }
+        assertFailsWith<UnsupportedOperationException> { text.connect("wss://x", true) }
     }
 
     @Test fun sessionReconnectsThenFails() = runTest {

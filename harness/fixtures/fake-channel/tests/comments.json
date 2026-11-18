@@ -1,0 +1,58 @@
+{
+    "call": "timedComments",
+    "args": [
+        "pt1-1",
+        "60"
+    ],
+    "exchanges": [],
+    "output": {
+        "comments": [
+            {
+                "id": "pt1-1-c6",
+                "text": "Comment 6",
+                "atSeconds": 60.0,
+                "color": "#55ff55",
+                "author": "viewer1"
+            },
+            {
+                "id": "pt1-1-c7",
+                "text": "Comment 7",
+                "atSeconds": 70.0,
+                "color": "#5599ff",
+                "author": "viewer2",
+                "position": "top"
+            },
+            {
+                "id": "pt1-1-c8",
+                "text": "Comment 8",
+                "atSeconds": 80.0,
+                "author": "viewer3",
+                "position": "bottom"
+            },
+            {
+                "id": "pt1-1-c9",
+                "text": "Comment 9",
+                "atSeconds": 90.0,
+                "color": "#ff5555",
+                "author": "viewer4"
+            },
+            {
+                "id": "pt1-1-c10",
+                "text": "Comment 10",
+                "atSeconds": 100.0,
+                "color": "#55ff55",
+                "author": "viewer0",
+                "position": "top"
+            },
+            {
+                "id": "pt1-1-c11",
+                "text": "Comment 11",
+                "atSeconds": 110.0,
+                "color": "#5599ff",
+                "author": "viewer1",
+                "position": "bottom"
+            }
+        ],
+        "untilSeconds": 120.0
+    }
+}

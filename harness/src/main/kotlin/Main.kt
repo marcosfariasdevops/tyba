@@ -14,11 +14,12 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """usage: tyba-harness <command>
   replay <ext-dir>...                       run every tests/*.json recording offline
-  record [--grant=<host>]... [--setting=<key>=<value>]... <ext-dir> <name> <call> [arg...]
+  record [--grant=<host>]... [--setting=<key>=<value>]... [--source=<id>] <ext-dir> <name> <call> [arg...]
                                             run a call live and save tests/<name>.json ("-" is a null arg)
-  record-chat [--grant=<host>]... [--seconds=<n>] [--frames=<file>] <ext-dir> <name> <item-id>
+  record-chat [--grant=<host>]... [--source=<id>] [--seconds=<n>] [--frames=<file>] <ext-dir> <name> <item-id>
                                             connect to the item's chat and record what arrives for n seconds (default 30),
-                                            or parse the frames in <file> instead (one per line, a blank line ends a batch);
+                                            or parse the frames in <file> instead (one per line, a blank line ends a batch;
+                                            for a binary endpoint every line is base64);
                                             saves tests/<name>.json
   keygen <secret-file>                      write a new repo key and print the public key
   index <out-dir> <secret-file> <ext-dir>...  sign the extensions and write <out-dir>/index.json
@@ -37,13 +38,14 @@ private suspend fun run(args: List<String>): Int {
     when (args.firstOrNull()) {
         "replay" -> if (rest.isNotEmpty()) return replayAll(rest.map { ExtensionDir(File(it)) })
         "record" -> {
-            val opts = rest.takeWhile { it.startsWith("--grant=") || it.startsWith("--setting=") }
+            val opts = rest.takeWhile { it.startsWith("--grant=") || it.startsWith("--setting=") || it.startsWith("--source=") }
             val grants = opts.filter { it.startsWith("--grant=") }.map { it.removePrefix("--grant=") }
             val settings = opts.filter { it.startsWith("--setting=") }.associate { it.removePrefix("--setting=").substringBefore('=') to it.substringAfter('=').substringAfter('=') }
+            val source = opts.lastOrNull { it.startsWith("--source=") }?.removePrefix("--source=")
             val pos = rest.drop(opts.size)
             if (pos.size < 3) return usage()
             val ext = ExtensionDir(File(pos[0]))
-            val rec = record(ext.load(), pos[2], pos.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher(), grants, settings)
+            val rec = record(ext.load(), pos[2], pos.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher(), grants, settings, source)
             val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
             file.writeText(json.encodeToString(rec) + "\n")
             println("wrote $file (${rec.exchanges.size} requests)")
@@ -63,9 +65,9 @@ private suspend fun run(args: List<String>): Int {
                     if (l.isEmpty()) acc.add(mutableListOf()) else acc.last().add(l)
                     acc
                 }.filter { it.isNotEmpty() }
-                recordChatFrames(ext.load(), pos[2], batches, KtorFetcher(), grants)
+                recordChatFrames(ext.load(), pos[2], batches, KtorFetcher(), grants, opt("source").lastOrNull())
             } else {
-                recordChatLive(ext.load(), pos[2], seconds, KtorChatConnector(), KtorFetcher(), grants)
+                recordChatLive(ext.load(), pos[2], seconds, KtorChatConnector(), KtorFetcher(), grants, opt("source").lastOrNull())
             }
             val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
             file.writeText(json.encodeToString(rec) + "\n")

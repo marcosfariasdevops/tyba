@@ -11,6 +11,19 @@
                 "kind": "progressive",
                 "height": 720
             }
+        ],
+        "subtitles": [
+            {
+                "url": "https://fake-channel.example.com/up1.en.vtt",
+                "language": "en",
+                "label": "English"
+            },
+            {
+                "url": "https://fake-channel.example.com/up1.zh.json",
+                "language": "zh",
+                "label": "Chinese",
+                "format": "bcc"
+            }
         ]
     }
 }
