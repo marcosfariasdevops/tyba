@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -67,7 +68,12 @@ public data class FeedItem(
     val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
     val fetchedAtMillis: Long = 0,
+    @ColumnInfo(defaultValue = "0") val membersOnly: Boolean = false,
 )
+
+/** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
+@Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
+public data class ChannelCacheEntry(val source: String, val creatorId: String, val key: String, val json: String, val fetchedAtMillis: Long)
 
 @Entity(tableName = "repos")
 public data class Repo(@PrimaryKey val url: String, val publicKey: String, val addedAtMillis: Long = 0)

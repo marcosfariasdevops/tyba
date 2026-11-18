@@ -13,10 +13,11 @@ public data class PlayItem(
     val creatorName: String? = null,
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
+    val membersOnly: Boolean = false,
 )
 
 public fun FeedItem.toPlayItem(): PlayItem =
-    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly)
 
 public fun HistoryEntry.toPlayItem(): PlayItem =
     PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationMillis?.let { it / 1000 })

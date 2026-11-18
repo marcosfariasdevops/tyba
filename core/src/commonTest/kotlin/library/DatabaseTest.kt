@@ -26,4 +26,17 @@ class DatabaseTest {
         assertEquals(0, db.feed().observe().first().size)
         db.close()
     }
+
+    @Test fun membersOnlyAndChannelCache() = runTest {
+        val db = testLibrary().db
+        db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://a/feed", "A")))
+        db.feed().upsertAll(listOf(FeedItem(RSS_SOURCE, "1", "https://a/feed", "A", ContentType.PODCAST, "t", "u", membersOnly = true)))
+        assertEquals(true, db.feed().observe().first().single().toPlayItem().membersOnly)
+        for ((c, k) in listOf("a" to "creator", "a" to "tab:videos", "b" to "creator")) db.channelCache().put(ChannelCacheEntry(RSS_SOURCE, c, k, "{}", 1))
+        db.channelCache().deleteChannel(RSS_SOURCE, "a")
+        assertEquals(null, db.channelCache().get(RSS_SOURCE, "a", "creator"))
+        assertEquals(null, db.channelCache().get(RSS_SOURCE, "a", "tab:videos"))
+        assertEquals("{}", db.channelCache().get(RSS_SOURCE, "b", "creator")?.json)
+        db.close()
+    }
 }
