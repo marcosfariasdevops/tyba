@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -142,7 +141,7 @@ fun BrowseScreen(library: Library) {
                 keyboardActions = KeyboardActions(onSearch = { run(more = false) }),
                 trailingIcon = { IconAction(Icons.Default.Search, stringResource(Res.string.browse_search), { run(more = false) }) },
             )
-            if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            LoadingBar(loading)
             val all = results
             if (all == null && !loading && error == null && shell.topNav) {
                 EmptyState(Icons.Default.Search, stringResource(Res.string.browse_use_header))

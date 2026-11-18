@@ -1,6 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -220,8 +226,19 @@ internal fun SkeletonCard(large: Boolean = false) {
 /** Measures like [FilterBar]'s [ChipRow]; keep in step when it changes. */
 @Composable
 internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = ChipRow(modifier) {
-    repeat(4) { SkeletonBlock(Modifier.size(width = 72.dp, height = 32.dp)) }
+    // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
+    repeat(4) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
 }
+
+/** A progress bar laid over the top of what follows, so content does not move when loading starts or ends. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun LoadingBar(visible: Boolean) = Box(
+    Modifier.fillMaxWidth().zIndex(1f).layout { m, c ->
+        val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(p.width, 0) { p.place(0, 0) }
+    },
+) { if (visible) LinearWavyProgressIndicator(Modifier.fillMaxWidth()) }
 
 @Composable
 internal fun ConfirmDialog(

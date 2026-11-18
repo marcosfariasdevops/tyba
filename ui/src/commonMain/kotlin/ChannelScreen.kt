@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -203,7 +202,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val compact = width < Sizes.railWindow
         Column(Modifier.fillMaxSize()) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
-            if (state?.loading == true) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            LoadingBar(state?.loading == true)
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
