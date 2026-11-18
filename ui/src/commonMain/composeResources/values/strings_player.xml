@@ -24,7 +24,7 @@
     <string name="player_undo">Undo</string>
     <string name="player_ask_skip">Skip %1$s?</string>
     <string name="player_screenshot_saved">Saved to %1$s</string>
-    <string name="player_screenshot_failed">Couldn\'t save the screenshot</string>
+    <string name="player_screenshot_failed">Couldn't save the screenshot</string>
     <string name="queue_up_next">Up next</string>
     <string name="queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
     <string name="queue_remove">Remove from queue</string>

@@ -5,7 +5,7 @@
     <string name="a11y_high_contrast">High contrast</string>
     <string name="a11y_high_contrast_hint">Yellow on black, with visible outlines; overrides the theme</string>
     <string name="a11y_animations">Animations</string>
-    <string name="a11y_animations_hint">Follow system turns them off when your system\'s animations are off</string>
+    <string name="a11y_animations_hint">Follow system turns them off when your system's animations are off</string>
     <string name="a11y_animations_system">Follow system</string>
     <string name="a11y_animations_on">On</string>
     <string name="a11y_animations_off">Off</string>
