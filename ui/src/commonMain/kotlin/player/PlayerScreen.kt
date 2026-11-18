@@ -8,7 +8,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
+import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -150,7 +154,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         )
                         if (r == SnackbarResult.ActionPerformed) controller.acceptSkip(n.segment)
                     }
-                    is PlayerNotice.Failed -> snackbar.showSnackbar(n.message)
+                    is PlayerNotice.Failed -> if (controller.nowPlaying.value?.error != n.message) snackbar.showSnackbar(shortError(n.message))
                 }
             }
         }
@@ -213,25 +217,33 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     if (n != null) {
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                         if (n.loading || es.buffering) LoadingIndicator(Modifier.align(Alignment.Center))
-                        n.error?.let { err ->
-                            Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (n.item.membersOnly) {
-                                    Icon(Icons.Default.Lock, null, tint = Color.White)
-                                    Text(stringResource(Res.string.members_only_player), style = MaterialTheme.typography.titleSmall, color = Color.White)
-                                    Text(err, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
-                                } else Text(err, color = Color.White)
-                                Button({ controller.open(n.item) }) { Text(stringResource(Res.string.player_retry)) }
-                            }
-                        }
                     }
                     AnimatedVisibility(controlsVisible || !playing, Modifier.fillMaxSize()) {
                         if (n != null) Controls(
-                            n, es, wide, fullscreen, menu, { menu = it }, theater, queueOpen,
+                            n, es, wide, fullscreen, n.error != null, menu, { menu = it }, theater, queueOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
                             onQueue = { queueOpen = !queueOpen },
                             onSubtitle = engine::selectSubtitle, controller = controller, engine = engine, scope = scope,
                         )
+                    }
+                    n?.error?.let { err ->
+                        Column(
+                            Modifier.align(Alignment.Center).widthIn(max = 480.dp)
+                                .padding(horizontal = Spacing.lg, vertical = 48.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        ) {
+                            if (n.item.membersOnly) {
+                                Icon(Icons.Default.Lock, null, tint = Color.White)
+                                Text(stringResource(Res.string.members_only_player), style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Text(
+                                    shortError(err), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                                )
+                            } else Text(shortError(err), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            Button({ controller.open(n.item) }) { Text(stringResource(Res.string.player_retry)) }
+                        }
                     }
                 }
             }
@@ -261,6 +273,7 @@ private fun Controls(
     es: io.gitlab.marcosfariasdev.tyba.core.player.EngineState,
     wide: Boolean,
     fullscreen: Boolean,
+    failed: Boolean,
     menu: Menu?,
     setMenu: (Menu?) -> Unit,
     theater: Boolean,
@@ -290,7 +303,7 @@ private fun Controls(
                 Text(n.item.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (fullscreen) PlayerActions(n, compact = true)
             }
-            Column(
+            if (!failed) Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
                     .padding(start = 8.dp, end = 8.dp, top = 32.dp),
@@ -432,3 +445,5 @@ private fun Details(
         }
     }
 }
+
+private fun shortError(s: String) = s.lineSequence().first().trim().take(160)
