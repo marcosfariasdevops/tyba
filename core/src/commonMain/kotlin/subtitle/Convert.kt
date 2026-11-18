@@ -158,7 +158,8 @@ private fun ttml(t: String): List<Cue> {
     val root = doc.children().firstOrNull()
     val frameRate = root?.attr("ttp:frameRate")?.toDoubleOrNull() ?: 30.0
     val tickRate = root?.attr("ttp:tickRate")?.toDoubleOrNull() ?: 1.0
-    return doc.select("p").mapNotNull { p ->
+    // why: a prefixed document (<tt:p>) is not matched by the "p" selector
+    return doc.getAllElements().filter { it.tagName().substringAfter(':').equals("p", true) }.mapNotNull { p ->
         val b = p.attr("begin").takeIf { it.isNotBlank() }?.let { ttmlTime(it, frameRate, tickRate) } ?: return@mapNotNull null
         val e = p.attr("end").takeIf { it.isNotBlank() }?.let { ttmlTime(it, frameRate, tickRate) }
             ?: p.attr("dur").takeIf { it.isNotBlank() }?.let { ttmlTime(it, frameRate, tickRate) }?.plus(b)
