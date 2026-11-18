@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.extensionapi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-public const val API_VERSION: String = "1.2.0"
+public const val API_VERSION: String = "1.3.0"
 
 @Serializable
 public enum class Capability {
@@ -26,6 +26,8 @@ public data class Manifest(
     val capabilities: Set<Capability>,
     val userDomains: Boolean = false,
     val segmentSources: List<String> = emptyList(),
+    /** Optional source icon: a `data:image/png;base64,...` URI, square, at most 64 KiB decoded. Signed with the manifest; the host never fetches icons. */
+    val icon: String? = null,
 )
 
 @Serializable
@@ -85,6 +87,8 @@ public data class Detail(
     val description: String? = null,
     val views: Long? = null,
     val chapters: List<Chapter> = emptyList(),
+    /** Suggested items to watch next, in the source's order ("Up next" in the player). Empty when the source has none. */
+    val related: List<Item> = emptyList(),
 )
 
 @Serializable
