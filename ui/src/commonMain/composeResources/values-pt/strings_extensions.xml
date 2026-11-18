@@ -34,4 +34,18 @@
     <string name="ext_page_no_domains">Apenas os servidores que você adicionar abaixo</string>
     <string name="ext_page_no_settings">Esta extensão ainda não tem configurações</string>
     <string name="ext_title">Extensões</string>
+    <string name="ext_settings">Configurações da extensão</string>
+    <string name="ext_manual_section">Instalar manualmente</string>
+    <string name="ext_manual_hint">Para uma extensão que você tem em arquivos, fora de um repositório. Ela não é assinada e não atualiza sozinha: instale de novo para atualizar.</string>
+    <string name="ext_manual_title">Instalar de arquivos</string>
+    <string name="ext_manual_formats">.zip, .jar, .tar ou .tar.gz com manifest.json e o bundle .js, ou cole os dois</string>
+    <string name="ext_manual_file">Escolher arquivo</string>
+    <string name="ext_manual_paste">Colar</string>
+    <string name="ext_manual_done">%1$s instalada</string>
+    <string name="ext_manual_confirm_title">Instalar %1$s %2$s?</string>
+    <string name="ext_manual_warning">Esta extensão não é assinada por um repositório. Só instale código de alguém em quem você confia.</string>
+    <string name="ext_manual_paste_title">Colar extensão</string>
+    <string name="ext_manual_code">Bundle (.js)</string>
+    <string name="ext_manual_origin">Instalada manualmente</string>
+    <string name="ext_manual_review">Revisar</string>
 </resources>

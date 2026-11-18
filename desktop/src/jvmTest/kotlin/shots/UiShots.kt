@@ -331,6 +331,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-extension-page") { settings("Extensions"); if (sizeName != "phone") click("Installed"); click("Fake Channel"); expectText("Can reach") }
         shot("settings-extension-instances") { settings("Extensions"); if (sizeName != "phone") click("Installed"); click("Fake Live"); expectText("mirror-one.example.net") }
         shot("settings-extensions-no-instances-section") { settings("Extensions"); check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" } }
+        shot("settings-language") { settings("Language") }
+        if (sizeName != "phone") shot("settings-extensions-manual") { settings("Extensions"); click("Install manually") }
+        fun lang(tag: String): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.library.db.settings().put(io.gitlab.marcosfariasdev.tyba.core.library.Setting("device.language", tag)) }; settle() }
+        shot("feed-pt-br", steps = lang("pt-BR"))
+        shot("feed-zh", steps = lang("zh-CN"))
+        shot("settings-extensions-pt-br") { e -> lang("pt-BR")(this, e); if (onAllNodes(hasContentDescription("Configurações"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Configurações") else click("Configurações"); click("Extensões"); expectText("Instalar manualmente") }
+        shot("settings-language-switch") { settings("Language"); click("Language of the app"); click("简体中文"); settle(); expectText("语言") }
         shot("feed-members-only", steps = density(FeedDensity.TWO))
         shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }

@@ -41,7 +41,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
             ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() })
             Column {
                 Text(ext.name, style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SectionHeader(stringResource(Res.string.ext_page_domains_title))

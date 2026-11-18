@@ -34,4 +34,18 @@
     <string name="ext_page_no_domains">仅限你在下方添加的服务器</string>
     <string name="ext_page_no_settings">此扩展暂无设置</string>
     <string name="ext_title">扩展</string>
+    <string name="ext_settings">扩展设置</string>
+    <string name="ext_manual_section">手动安装</string>
+    <string name="ext_manual_hint">用于以文件形式获得、不在仓库中的扩展。它没有签名，也不会自动更新：重新安装即可更新。</string>
+    <string name="ext_manual_title">从文件安装</string>
+    <string name="ext_manual_formats">包含 manifest.json 和 .js 包的 .zip、.jar、.tar 或 .tar.gz，或直接粘贴两者</string>
+    <string name="ext_manual_file">选择文件</string>
+    <string name="ext_manual_paste">粘贴</string>
+    <string name="ext_manual_done">已安装 %1$s</string>
+    <string name="ext_manual_confirm_title">安装 %1$s %2$s？</string>
+    <string name="ext_manual_warning">此扩展未经仓库签名。只安装你信任的人提供的代码。</string>
+    <string name="ext_manual_paste_title">粘贴扩展</string>
+    <string name="ext_manual_code">代码包 (.js)</string>
+    <string name="ext_manual_origin">手动安装</string>
+    <string name="ext_manual_review">检查</string>
 </resources>
