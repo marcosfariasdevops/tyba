@@ -7,14 +7,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
@@ -24,7 +20,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,18 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -193,39 +179,27 @@ internal fun ExploreBar(
 private fun SectionsPopupChip(view: ExploreView, icons: Map<String, ByteArray>, onLeaveSearch: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val texts = LocalExtensionTexts.current
-    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
-    val below = remember(gap) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                IntOffset(anchorBounds.left, anchorBounds.bottom + gap)
-        }
-    }
     FilterChip(
         open, { open = true }, { Text(stringResource(Res.string.explore_sections)) },
         leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
     if (!open) return@Box
-    Popup(below, { open = false }, properties = PopupProperties(focusable = true, dismissOnClickOutside = true)) {
-        val shape = MaterialTheme.shapes.large
-        Surface(Modifier.widthIn(max = 520.dp).heightIn(max = 420.dp).shadow(8.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                view.sections.orEmpty().forEach { (e, secs) ->
-                    val named = secs.filter { it.title.isNotEmpty() }
-                    if (named.isEmpty()) return@forEach
-                    val name = texts.of(e.extensionId, e.name)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize)
-                        Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        named.forEach { sec ->
-                            FilterChip(
-                                false, { open = false; onLeaveSearch(); view.pickSection(e.key, sec.id) }, { Text(texts.of(e.extensionId, sec.title)) },
-                                leadingIcon = { Icon(feedSectionIcon(sec.title), null, Modifier.size(FilterChipDefaults.IconSize)) },
-                            )
-                        }
-                    }
+    ChipPopup({ open = false }) {
+        view.sections.orEmpty().forEach { (e, secs) ->
+            val named = secs.filter { it.title.isNotEmpty() }
+            if (named.isEmpty()) return@forEach
+            val name = texts.of(e.extensionId, e.name)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize)
+                Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                named.forEach { sec ->
+                    FilterChip(
+                        false, { open = false; onLeaveSearch(); view.pickSection(e.key, sec.id) }, { Text(texts.of(e.extensionId, sec.title)) },
+                        leadingIcon = { Icon(feedSectionIcon(sec.title), null, Modifier.size(FilterChipDefaults.IconSize)) },
+                    )
                 }
             }
         }

@@ -220,7 +220,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     }
 }
 
-/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any) in one scrolling row. */
+/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any, the long tail behind "More") in one scrolling row. */
 @Composable
 private fun FilterBar(groups: List<Group>, categories: List<String>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
     ChipRow {
@@ -236,7 +236,7 @@ private fun FilterBar(groups: List<Group>, categories: List<String>, filter: Fee
             )
         }
         if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-        categories.forEach { c -> CategoryChip(c, c in filter.categories) { onChange(filter.copy(categories = filter.categories.toggle(c))) } }
+        CategoryChips(categories, filter.categories) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) }
     }
 }
 
