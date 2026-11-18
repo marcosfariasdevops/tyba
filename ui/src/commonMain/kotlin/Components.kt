@@ -112,7 +112,12 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
 @Composable
 internal fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val shell = LocalShell.current
-    // why: under the desktop header the screen title sits on the content surface, or two chrome bands stack
+    // why: under the desktop header the selected tab already names a top-level screen, so only its actions stay
+    if (shell.topNav && onBack == null) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+        return
+    }
+    // why: under the desktop header a sub-screen's title sits on the content surface, or two chrome bands stack
     val chrome = if (shell.topNav) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     TopAppBar(
         title = { Text(title, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current) },
