@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.DropdownMenu
@@ -63,6 +64,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint),
+    APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint),
     INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint),
     DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint),
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint),
@@ -78,6 +80,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
 internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
+    LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
     RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
@@ -107,6 +110,7 @@ internal fun Section(section: SettingsSection, shown: SettingsSection?, content:
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?) = when (category) {
     SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
+    SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
     SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library, shown)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)

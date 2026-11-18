@@ -1,0 +1,16 @@
+<resources>
+    <string name="appearance_title">外观</string>
+    <string name="settings_appearance_hint">各页面的布局</string>
+    <string name="appearance_layout">布局</string>
+    <string name="appearance_layout_hint">各页面上的布局按钮修改的是同一设置</string>
+    <string name="appearance_screen_feed">动态</string>
+    <string name="appearance_screen_history">历史记录</string>
+    <string name="appearance_screen_downloads">下载</string>
+    <string name="appearance_screen_browse">浏览</string>
+    <string name="appearance_screen_channel">频道页面</string>
+    <string name="appearance_screen_remote_playlist">在线播放列表</string>
+    <string name="appearance_screen_playlists">你的播放列表</string>
+    <string name="appearance_screen_playlist">播放列表内容</string>
+    <string name="appearance_screen_subscriptions">订阅</string>
+    <string name="appearance_screen_groups">分组</string>
+</resources>
