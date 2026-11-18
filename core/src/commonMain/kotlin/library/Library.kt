@@ -10,6 +10,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.sync.Mutex
 
@@ -27,5 +28,6 @@ public class Library(
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
     internal val categorizing: Mutex = Mutex()
+    @Volatile internal var avatarJob: Job? = null
     public val pacers: Pacers = Pacers()
 }

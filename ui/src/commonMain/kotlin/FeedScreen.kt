@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.feed
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
+import io.gitlab.marcosfariasdev.tyba.core.library.fetchMissingAvatarsLater
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.watched
@@ -151,6 +152,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
         if (!refreshedOnStart) {
             refreshedOnStart = true
             refresh()
+            library.fetchMissingAvatarsLater()
         }
     }
 
