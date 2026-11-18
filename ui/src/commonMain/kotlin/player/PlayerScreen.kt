@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
@@ -214,7 +215,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         if (n.loading || es.buffering) LoadingIndicator(Modifier.align(Alignment.Center))
                         n.error?.let { err ->
                             Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(err, color = Color.White)
+                                if (n.item.membersOnly) {
+                                    Icon(Icons.Default.Lock, null, tint = Color.White)
+                                    Text(stringResource(Res.string.members_only_player), style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                    Text(err, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+                                } else Text(err, color = Color.White)
                                 Button({ controller.open(n.item) }) { Text(stringResource(Res.string.player_retry)) }
                             }
                         }
