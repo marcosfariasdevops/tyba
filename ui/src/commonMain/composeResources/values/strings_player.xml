@@ -41,6 +41,6 @@
     <string name="player_mute">Mute</string>
     <string name="player_unmute">Unmute</string>
     <string name="player_settings">Settings</string>
-    <string name="player_queue_show">Show queue</string>
-    <string name="player_queue_hide">Hide queue</string>
+    <string name="player_queue_show">Show panel</string>
+    <string name="player_queue_hide">Hide panel</string>
 </resources>

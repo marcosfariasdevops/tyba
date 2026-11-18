@@ -77,6 +77,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     @Composable fun server(s: IntegrationServer) = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
     val sponsorBlock = switch(IntegrationSwitch.SPONSORBLOCK)
     val deArrow = switch(IntegrationSwitch.DEARROW)
+    val ryd = switch(IntegrationSwitch.RYD)
 
     // why: the note applies to both services, so it heads whichever page shows them
     SettingNote(stringResource(Res.string.integrations_privacy))
@@ -109,6 +110,16 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
             ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default) {
                 library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
             }
+        }
+    }
+
+    Section(SettingsSection.RYD, shown) {
+        SwitchRow(stringResource(Res.string.ryd_enable), stringResource(Res.string.ryd_enable_hint), ryd) {
+            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.RYD, it) }
+        }
+        SettingNote(stringResource(Res.string.ryd_privacy))
+        if (ryd) ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default) {
+            library.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
 }

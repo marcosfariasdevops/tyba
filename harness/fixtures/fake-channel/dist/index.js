@@ -40,7 +40,7 @@
   };
 
   const find = (id) => {
-    const m = /^(up|sh|lv|pv|search)(\d+)$/.exec(id);
+    const m = /^(up|sh|lv|pv|rel|search)(\d+)$/.exec(id);
     return m ? video(id, "Item " + id, Number(m[2])) : video(id, "Item " + id, 1);
   };
 
@@ -69,7 +69,11 @@
     search: (query, cursor) => ({ items: [1, 2, 3, 4].map((n) => video("search" + n, query + " " + n, n, {
       creator: { id: "fc-shorts", name: "Shorts Only" }, membersOnly: n === 3,
     })) }),
-    detail: (id) => ({ item: find(id), description: "Fixture item", views: 1234 }),
+    detail: (id) => ({
+      item: find(id), description: "Fixture item", views: 1234,
+      chapters: [{ title: "Intro", startSeconds: 0 }, { title: "Main part", startSeconds: 95 }, { title: "Wrap-up", startSeconds: 380 }],
+      related: [1, 2, 3, 4, 5, 6].map((n) => video("rel" + n, "Related video " + n, n, n === 4 || n === 5 ? { creator: { id: "fc-shorts", name: "Shorts Only" } } : {})).filter((v) => v.id !== id),
+    }),
     streams(id) {
       if (id === "up2" || id === "up5" || id === "pv2" || id === "search3") throw new Error(MEMBERS);
       return { streams: [{ url: BASE + id + ".mp4", kind: "progressive", height: 720 }] };

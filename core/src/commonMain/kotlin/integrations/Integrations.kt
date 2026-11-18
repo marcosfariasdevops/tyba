@@ -30,6 +30,7 @@ public enum class IntegrationServer(public val key: String, public val default: 
     SPONSORBLOCK("integrations.sponsorblock.server", "https://sponsor.ajay.app"),
     DEARROW("integrations.dearrow.server", "https://sponsor.ajay.app"),
     DEARROW_THUMBNAILS("integrations.dearrow.thumbnails_server", "https://dearrow-thumb.ajay.app"),
+    RYD("integrations.ryd.server", "https://returnyoutubedislikeapi.com"),
 }
 
 /** An on/off setting with its default. */
@@ -38,6 +39,7 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
     DEARROW("integrations.dearrow.enabled", false),
     DEARROW_TITLES("integrations.dearrow.titles", true),
     DEARROW_THUMBNAILS("integrations.dearrow.thumbnails", true),
+    RYD("integrations.ryd.enabled", false),
 }
 
 public fun Library.integrationSwitch(s: IntegrationSwitch): Flow<Boolean> =
@@ -186,5 +188,31 @@ public class BrandingCache(private val library: Library) {
         throw e
     } catch (e: Exception) {
         Branding(null, null)
+    }
+}
+
+/** Return YouTube Dislike counts; null fields are counts the server did not give. */
+public data class Votes(val likes: Long?, val dislikes: Long?)
+
+@Serializable private class RydVotes(val likes: Long? = null, val dislikes: Long? = null)
+
+/** The counts in a `/votes` response, or null when it has neither. */
+internal fun parseVotes(body: String): Votes? =
+    json.decodeFromString<RydVotes>(body).let { if (it.likes == null && it.dislikes == null) null else Votes(it.likes, it.dislikes) }
+
+/** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0008). */
+public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
+    if (!integrationSwitch(IntegrationSwitch.RYD).first()) return null
+    val id = youtubeVideoId(item.url) ?: return null
+    val server = integrationServer(IntegrationServer.RYD).first()
+    return try {
+        withTimeoutOrNull(10_000) {
+            parseVotes(http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // why: RYD answers 404 for unknown ids and 400 for invalid ones
+        null
     }
 }

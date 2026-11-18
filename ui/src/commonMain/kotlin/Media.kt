@@ -51,9 +51,11 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.DropdownMenu
@@ -161,6 +163,8 @@ internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier =
 @Composable
 internal fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(Res.string.members_only)) }
 
+internal class SourceBadge(val name: String, val icon: ByteArray?)
+
 /** 16:9 artwork with its overlays. Square podcast art is letterboxed; a missing or broken image falls back to an icon. */
 @Composable
 internal fun Thumbnail(
@@ -174,6 +178,7 @@ internal fun Thumbnail(
     shape: Shape = MaterialTheme.shapes.large,
     indeterminate: Boolean = false,
     badge: String? = null,
+    source: SourceBadge? = null,
     membersOnly: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
@@ -198,7 +203,8 @@ internal fun Thumbnail(
             alpha = if (watched) 0.4f else 1f,
             onError = { failed = true },
         )
-        if (badge != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            if (source != null) ExtensionIcon(source.name, source.icon, 20.dp, label = true)
             if (membersOnly) MembersOnlyBadge()
             if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
             if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
@@ -229,7 +235,7 @@ internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
-/** The one item menu: [extra], channel, like, watch later, save to playlist, then play next, add to queue, download, download audio, open in browser. */
+/** The one item menu: [extra], channel, like, dislike, watch later, save to playlist, then play next, add to queue, download, download audio, open in browser. */
 @Composable
 internal fun ItemMenu(
     expanded: Boolean,
@@ -255,11 +261,16 @@ internal fun ItemMenu(
         if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
         val builtins by remember(player.library, item) { player.library.builtinsContaining(item) }.collectAsState(emptySet())
         val liked = BuiltinPlaylist.LIKED in builtins
+        val disliked = BuiltinPlaylist.DISLIKED in builtins
         val later = BuiltinPlaylist.WATCH_LATER in builtins
         entry(
             stringResource(if (liked) Res.string.playlists_unlike else Res.string.playlists_like),
             if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
         ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.LIKED, item) } }
+        entry(
+            stringResource(if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike),
+            if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
+        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item) } }
         entry(
             stringResource(if (later) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add),
             if (later) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
@@ -362,6 +373,7 @@ internal fun MediaCard(
     downloadActions: Boolean = item.type != ContentType.LIVE,
     creatorLink: Boolean = true,
     badge: String? = null,
+    source: SourceBadge? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val shown = rememberBranded(item)
@@ -369,7 +381,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, membersOnly = item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
             Row(Modifier.padding(top = Spacing.sm)) {
                 Text(
                     shown.title, Modifier.weight(1f),
@@ -408,6 +420,7 @@ internal fun MediaRow(
     downloadActions: Boolean = item.type != ContentType.LIVE,
     creatorLink: Boolean = true,
     badge: String? = null,
+    source: SourceBadge? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val shown = rememberBranded(item)
@@ -416,7 +429,7 @@ internal fun MediaRow(
     Box(modifier.fillMaxWidth().background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         // why: the overflow button's own 12dp inset completes the end gutter
         Row(Modifier.padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate, badge, item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
             Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
                 Text(shown.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
@@ -493,17 +506,18 @@ internal fun MediaEntry(
     downloadActions: Boolean = item.type != ContentType.LIVE,
     creatorLink: Boolean = true,
     badge: String? = null,
+    source: SourceBadge? = null,
 ) {
     if (layout.list) MediaRow(
         item, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
         watched = watched, downloaded = downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
-        creatorLink = creatorLink, badge = badge,
+        creatorLink = creatorLink, badge = badge, source = source,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
         compact = layout.compact, large = layout.large, progress = progress, indeterminate = indeterminate,
         watched = watched, downloaded = downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
-        creatorLink = creatorLink, badge = badge,
+        creatorLink = creatorLink, badge = badge, source = source,
     )
 }
 

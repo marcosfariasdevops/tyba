@@ -1,33 +1,42 @@
 {
   "features": {
     "001.1": {
-      "reason": "mst finish failed: next: fix what failed (the gate, or the CI whose log is above), commit, then: mst finish feat/player-library-polish-001.1  (if the output says dev is already merged, do it on a new branch)",
-      "status": "blocked"
+      "status": "merged"
     },
     "001.2": {
-      "status": "in progress"
+      "status": "merged"
     },
     "001.3": {
-      "status": "in progress"
+      "status": "merged"
     },
     "001.4": {
-      "status": "in progress"
+      "status": "merged"
     },
     "001.5": {
-      "status": "in progress"
+      "status": "merged"
     },
     "002.1": {
-      "status": "planned"
+      "status": "merged"
     },
     "002.2": {
-      "status": "planned"
+      "status": "merged"
     },
     "002.3": {
-      "status": "planned"
+      "status": "merged"
     },
     "003.1": {
-      "status": "planned"
+      "status": "merged"
     }
   },
-  "waves": {}
+  "waves": {
+    "001": {
+      "status": "merged"
+    },
+    "002": {
+      "status": "merged"
+    },
+    "003": {
+      "status": "merged"
+    }
+  }
 }

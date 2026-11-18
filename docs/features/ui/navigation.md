@@ -8,14 +8,14 @@ The same four on every size: a bottom bar under 600dp of window width, a rail fr
 
 1. **Feed**: the merged feed.
 2. **Subscriptions**: the channels grid with group chips. "Manage groups" in the top bar opens the groups list; the group editor is its own route, so Back returns to the list and asks before dropping unsaved edits.
-3. **Library**: Queue, History, Playlists and Downloads behind one segmented control. Playlists lists Liked and Watch later first, then the user's. It reopens on the last section (`device.library.section`). The nav item carries a badge with the number of running or queued downloads.
-4. **Browse**: one query searches every installed searchable extension at once; the results are merged, each card carries a source badge, and source chips (default All) filter them. Above the grid, channel chips list the creators in the results plus the subscriptions whose name matches the query; a chip opens the channel page.
+3. **Library**: Queue, History, Playlists and Downloads behind one segmented control. Playlists lists Liked, Disliked and Watch later first, then the user's. It reopens on the last section (`device.library.section`). The nav item carries a badge with the number of running or queued downloads.
+4. **Browse**: one query searches every installed searchable extension at once; the results are merged, each card carries a source badge and its source's icon (letter avatar when the extension has none), and source chips (default All) filter them. Above the grid, channel chips list the creators in the results plus the subscriptions whose name matches the query; a chip opens the channel page. Opening a channel, playlist or video from the results and going back returns to the same query, results and scroll position.
 
 Selecting the destination that is already showing scrolls its list to the top; from one of its sub-screens it goes back to its root.
 
 ## Settings
 
-Not a destination: a gear in the top bar of the four top-level screens on a phone, an item pinned to the bottom of the rail elsewhere. Categories: Playback, Downloads, Extensions (repos, install, instances), Data & backup. From 840dp of window width it is two-pane (categories left, content right); below that it drills down. Content is capped at 720dp.
+Not a destination: a gear in the top bar of the four top-level screens on a phone, an item pinned to the bottom of the rail elsewhere. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. From 840dp of window width it is two-pane (categories left, content right); below that it drills down. Content is capped at 720dp.
 
 ## Lists
 

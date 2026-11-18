@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,12 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.core.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.core.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoPreview
-import io.gitlab.marcosfariasdev.tyba.core.extension.addGrant
 import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.core.extension.install
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.extension.previewRepo
-import io.gitlab.marcosfariasdev.tyba.core.extension.removeGrant
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.trustRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.uninstall
@@ -47,7 +46,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private class ActionRunner(private val scope: CoroutineScope) {
+internal class ActionRunner(private val scope: CoroutineScope) {
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 
@@ -69,7 +68,7 @@ private class ActionRunner(private val scope: CoroutineScope) {
 }
 
 @Composable
-private fun rememberActionRunner(): ActionRunner {
+internal fun rememberActionRunner(): ActionRunner {
     val scope = rememberCoroutineScope()
     return remember { ActionRunner(scope) }
 }
@@ -88,6 +87,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
     var message by remember { mutableStateOf<StringResource?>(null) }
     var input by remember { mutableStateOf("") }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
     var removeRepoUrl by remember { mutableStateOf<String?>(null) }
 
@@ -106,6 +106,14 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         }
     }
 
+    val open = installed.firstOrNull { it.id == openId }
+    if (open != null) {
+        ExtensionPage(library, open, grants.filter { it.extensionId == open.id }, onBack = { openId = null })
+        return
+    }
+    // why: the extension was uninstalled while its page was open
+    LaunchedEffect(open) { if (open == null) openId = null }
+
     fun doInstall(repoUrl: String, entry: IndexEntry, approved: Boolean) = r.run {
         when (val res = library.install(repoUrl, entry, approved)) {
             InstallResult.Installed -> approval = null
@@ -114,7 +122,6 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     }
 
     val available = offered.orEmpty().filter { a -> installed.none { it.id == a.entry.id } }
-    val federated = installed.filter { runCatching { it.parsedManifest().userDomains }.getOrDefault(false) }
     // why: on a phone the empty sections hide; in a wide window each is its own page and says why it is empty
     val alone = shown != null
     val loaded = offered != null || repos.isEmpty()
@@ -143,7 +150,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
         installed.forEach { ext ->
             val update = offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
-            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { Avatar(ext.name) }) {
+            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
                 if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
                     Text(stringResource(Res.string.ext_update))
                 }
@@ -167,22 +174,6 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         }))
     }
     if (!alone && offered != null && repos.isNotEmpty() && installed.isEmpty() && available.isEmpty()) SettingNote(stringResource(Res.string.ext_none_offered))
-
-    if (alone || federated.isNotEmpty()) Section(SettingsSection.INSTANCES, shown) {
-        federated.forEach { ext ->
-            var host by remember(ext.id) { mutableStateOf("") }
-            Text(ext.name, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.titleSmall)
-            grants.filter { it.extensionId == ext.id }.forEach { g ->
-                SettingRow(g.domain) {
-                    IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
-                r.run { library.addGrant(ext.id, host); host = "" }
-            }
-        }
-        if (federated.isEmpty()) SettingNote(stringResource(Res.string.ext_no_instances))
-    }
 
     uninstallId?.let { id ->
         ConfirmDialog(
@@ -236,7 +227,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 }
 
 @Composable
-private fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
+internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
@@ -247,4 +238,4 @@ private fun InputRow(value: String, onValue: (String) -> Unit, label: String, ac
     }
 }
 
-private fun host(url: String) = url.substringAfter("://").substringBefore('/')
+internal fun host(url: String) = url.substringAfter("://").substringBefore('/')

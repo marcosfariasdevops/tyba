@@ -1,6 +1,7 @@
 <resources>
     <string name="playlists_title">Playlists</string>
     <string name="playlists_liked">Liked</string>
+    <string name="playlists_disliked">Disliked</string>
     <string name="playlists_watch_later">Watch later</string>
     <string name="playlists_new">New playlist</string>
     <string name="playlists_name">Name</string>
@@ -16,6 +17,8 @@
     <string name="playlists_save">Save</string>
     <string name="playlists_like">Like</string>
     <string name="playlists_unlike">Remove from Liked</string>
+    <string name="playlists_dislike">Dislike</string>
+    <string name="playlists_undislike">Remove from Disliked</string>
     <string name="playlists_watch_later_add">Save to Watch later</string>
     <string name="playlists_watch_later_remove">Remove from Watch later</string>
     <string name="playlists_save_to">Save to playlist…</string>

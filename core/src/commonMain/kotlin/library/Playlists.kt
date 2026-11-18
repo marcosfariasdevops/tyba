@@ -9,14 +9,14 @@ import kotlinx.coroutines.flow.onStart
 
 public data class PlaylistSummary(val playlist: Playlist, val count: Int, val thumbnail: String?)
 
-private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlaylist.WATCH_LATER to "Watch later")
+private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlaylist.DISLIKED to "Disliked", BuiltinPlaylist.WATCH_LATER to "Watch later")
 
 /** Idempotent: the unique index on builtin makes a second insert a no-op. */
 internal suspend fun Library.ensureBuiltins() {
     db.playlists().insertIgnore(BuiltinPlaylist.entries.map { Playlist(name = builtinNames.getValue(it), builtin = it, createdAtMillis = clock()) })
 }
 
-/** Built-ins first (LIKED, WATCH_LATER), then user playlists oldest first. */
+/** Built-ins first (LIKED, DISLIKED, WATCH_LATER), then user playlists oldest first. */
 // shortcut: counts are computed in memory over all entries; move to SQL if playlists grow large.
 public fun Library.playlists(): Flow<List<PlaylistSummary>> =
     combine(db.playlists().observe(), db.playlists().observeAllEntries()) { ps, es ->
@@ -104,6 +104,13 @@ private suspend fun Library.requireUserPlaylist(id: Long) {
 
 /** Call inside a transaction. */
 private suspend fun Library.add(id: Long, item: PlayItem) {
+    // why: like and dislike are mutually exclusive (grill Q6).
+    val opposite = when (db.playlists().get(id)?.builtin) {
+        BuiltinPlaylist.LIKED -> BuiltinPlaylist.DISLIKED
+        BuiltinPlaylist.DISLIKED -> BuiltinPlaylist.LIKED
+        else -> null
+    }
+    opposite?.let { o -> db.playlists().builtin(o)?.let { db.playlists().deleteEntry(it.id, item.source, item.itemId) } }
     val position = (db.playlists().maxPosition(id) ?: -1) + 1
     db.playlists().insertEntry(
         PlaylistEntry(id, item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, item.durationSeconds, position, clock()),

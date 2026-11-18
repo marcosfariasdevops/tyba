@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 public interface PlaylistDao {
-    @Query("SELECT * FROM playlists ORDER BY builtin IS NULL, builtin, createdAtMillis, id") public fun observe(): Flow<List<Playlist>>
-    @Query("SELECT * FROM playlists ORDER BY builtin IS NULL, builtin, createdAtMillis, id") public suspend fun list(): List<Playlist>
+    @Query("SELECT * FROM playlists ORDER BY builtin IS NULL, CASE builtin WHEN 'LIKED' THEN 0 WHEN 'DISLIKED' THEN 1 WHEN 'WATCH_LATER' THEN 2 ELSE 3 END, createdAtMillis, id") public fun observe(): Flow<List<Playlist>>
+    @Query("SELECT * FROM playlists ORDER BY builtin IS NULL, CASE builtin WHEN 'LIKED' THEN 0 WHEN 'DISLIKED' THEN 1 WHEN 'WATCH_LATER' THEN 2 ELSE 3 END, createdAtMillis, id") public suspend fun list(): List<Playlist>
     @Query("SELECT * FROM playlists WHERE id = :id") public suspend fun get(id: Long): Playlist?
     @Query("SELECT * FROM playlists WHERE builtin = :b") public suspend fun builtin(b: BuiltinPlaylist): Playlist?
     @Insert public suspend fun insert(p: Playlist): Long
