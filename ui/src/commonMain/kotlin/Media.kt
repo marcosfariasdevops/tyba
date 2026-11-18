@@ -1,0 +1,565 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.WatchLater
+import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.WatchLater
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
+import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
+import io.gitlab.marcosfariasdev.tyba.core.library.playNext
+import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** "5m ago", "3h ago", "2d ago", "3w ago", then a date. */
+@Composable
+internal fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()): String {
+    val minutes = ((now - millis).coerceAtLeast(0) / 60_000).toInt()
+    val hours = minutes / 60
+    val days = hours / 24
+    return when {
+        minutes < 1 -> stringResource(Res.string.time_now)
+        hours < 1 -> stringResource(Res.string.time_minutes, minutes)
+        days < 1 -> stringResource(Res.string.time_hours, hours)
+        days < 7 -> stringResource(Res.string.time_days, days)
+        days < 56 -> stringResource(Res.string.time_weeks, days / 7)
+        else -> Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    }
+}
+
+/** "Creator · 3h ago", either part optional. */
+@Composable
+internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? =
+    listOfNotNull(creator, publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
+
+internal fun watchProgress(finished: Boolean, positionMillis: Long, durationMillis: Long?): Float? = when {
+    finished -> 1f
+    durationMillis != null && durationMillis > 0 && positionMillis > 0 -> (positionMillis.toFloat() / durationMillis).coerceIn(0f, 1f)
+    else -> null
+}
+
+@Composable
+internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
+    Box(
+        modifier.background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 5.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+internal fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) =
+    BadgeBox(Modifier.align(alignment).padding(6.dp), color, content)
+
+@Composable
+internal fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
+
+/** Outline for members-only items; @Composable because it reads the theme's tertiary colour. */
+@Composable
+internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier =
+    if (on) border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else this
+
+@Composable
+internal fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(Res.string.members_only)) }
+
+internal class SourceBadge(val name: String, val icon: ByteArray?)
+
+@Composable
+internal fun Thumbnail(
+    url: String?,
+    type: ContentType,
+    modifier: Modifier = Modifier,
+    durationSeconds: Long? = null,
+    progress: Float? = null,
+    watched: Boolean = false,
+    downloaded: Boolean = false,
+    shape: Shape = MaterialTheme.shapes.large,
+    indeterminate: Boolean = false,
+    badge: String? = null,
+    source: SourceBadge? = null,
+    membersOnly: Boolean = false,
+) {
+    var failed by remember(url) { mutableStateOf(false) }
+    Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
+        val fallback = when {
+            failed -> Icons.Outlined.BrokenImage
+            type == ContentType.PODCAST -> Icons.Default.Mic
+            type == ContentType.MUSIC -> Icons.Default.MusicNote
+            type == ContentType.LIVE -> Icons.Default.Sensors
+            else -> Icons.Default.PlayArrow
+        }
+        // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
+        if (url == null || failed) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+        val artAlpha = if (watched) 0.4f else 1f
+        val squareArt = type == ContentType.PODCAST || type == ContentType.MUSIC
+        // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
+        if (url != null && !failed && squareArt) AsyncImage(
+            url, null, Modifier.fillMaxSize().blur(Spacing.lg),
+            contentScale = ContentScale.Crop,
+            alpha = if (watched) 0.15f else 0.35f,
+        )
+        if (url != null && !failed) when (type) {
+            ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha) { failed = true }
+            ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha) { failed = true }
+            else -> AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
+        }
+        if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.copy(alpha = 0.55f), Color.Transparent))))
+        if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            if (source != null) ExtensionIcon(source.name, source.icon, 20.dp, label = true)
+            if (membersOnly) MembersOnlyBadge()
+            if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
+            if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
+        }
+        if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge)) }
+        if (squareArt) Badge(Alignment.BottomStart) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
+                Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+            }
+        }
+        if (type == ContentType.LIVE) Badge(Alignment.TopEnd, LiveRed) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PulsingLiveDot()
+                Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
+            }
+        } else if (durationSeconds != null) Badge(Alignment.BottomEnd) {
+            Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+        }
+        if (indeterminate) LinearProgressIndicator(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar),
+            trackColor = OnScrim.copy(alpha = 0.3f), gapSize = 0.dp,
+        ) else if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
+            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        }
+    }
+}
+
+/** A screen's own entry in the item menu, listed above the shared ones. */
+internal class ItemAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
+
+@Composable
+internal fun creatorLink(item: PlayItem): (() -> Unit)? {
+    val id = item.creatorId ?: return null
+    val shell = LocalShell.current
+    return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
+}
+
+/** The one item menu: [extra], channel, like, dislike, watch later, save to playlist, then play next, add to queue, download, download audio, open in browser. */
+@Composable
+internal fun ItemMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    item: PlayItem,
+    extra: List<ItemAction> = emptyList(),
+    queueActions: Boolean = true,
+    downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
+) {
+    val player = LocalPlayerUi.current
+    val notices = LocalNotices.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val channel = if (creatorLink) creatorLink(item) else null
+    var saving by remember { mutableStateOf(false) }
+    DropdownMenu(expanded, onDismiss) {
+        @Composable
+        fun entry(label: String, icon: ImageVector, enabled: Boolean = true, run: () -> Unit) =
+            DropdownMenuItem({ Text(label) }, { onDismiss(); run() }, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+        extra.forEach { entry(it.label, it.icon, it.enabled, it.onClick) }
+        if (extra.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
+        val builtins by remember(player.library, item) { player.library.builtinsContaining(item) }.collectAsState(emptySet())
+        val liked = BuiltinPlaylist.LIKED in builtins
+        val disliked = BuiltinPlaylist.DISLIKED in builtins
+        val later = BuiltinPlaylist.WATCH_LATER in builtins
+        entry(
+            stringResource(if (liked) Res.string.playlists_unlike else Res.string.playlists_like),
+            if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
+        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.LIKED, item) } }
+        entry(
+            stringResource(if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike),
+            if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
+        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item) } }
+        entry(
+            stringResource(if (later) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add),
+            if (later) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
+        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.WATCH_LATER, item) } }
+        entry(stringResource(Res.string.playlists_save_to), Icons.Default.BookmarkAdd) { saving = true }
+        if (queueActions) {
+            entry(stringResource(Res.string.feed_play_next), Icons.AutoMirrored.Filled.PlaylistPlay) {
+                scope.launch { player.library.playNext(item); notices.show(getString(Res.string.feed_playing_next)) }
+            }
+            entry(stringResource(Res.string.feed_add_to_queue), Icons.AutoMirrored.Filled.PlaylistAdd) {
+                scope.launch { player.library.enqueue(item); notices.show(getString(Res.string.feed_added_to_queue)) }
+            }
+        }
+        if (downloadActions) {
+            entry(stringResource(Res.string.dlmenu_download), Icons.Default.Download) {
+                scope.launch { player.downloads.download(item, audioOnly = false); notices.show(getString(Res.string.dlmenu_added)) }
+            }
+            entry(stringResource(Res.string.dlmenu_download_audio), Icons.Default.Headphones) {
+                scope.launch { player.downloads.download(item, audioOnly = true); notices.show(getString(Res.string.dlmenu_added)) }
+            }
+        }
+        entry(stringResource(Res.string.feed_open_in_browser), Icons.AutoMirrored.Filled.OpenInNew) { runCatching { uriHandler.openUri(item.url) } }
+    }
+    if (saving) SaveToPlaylistDialog(item) { saving = false }
+}
+
+/** Where an item's menu is open: under the overflow button, or at the pointer after a right-click or long-press. */
+private class MenuState {
+    var atButton by mutableStateOf(false)
+    var atPointer by mutableStateOf(false)
+    var anchor by mutableStateOf(Offset.Zero)
+    var lastPress = Offset.Zero
+    fun openAt(position: Offset) { anchor = position; atPointer = true }
+}
+
+/** Click plays, long-press and right-click open the menu where the pointer is. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteractionSource, onClick: (() -> Unit)?): Modifier {
+    val tracked = pointerInput(menu) {
+        awaitEachGesture {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.type != PointerEventType.Press) return@awaitEachGesture
+            menu.lastPress = e.changes.first().position
+            if (e.buttons.isSecondaryPressed) {
+                e.changes.forEach { it.consume() }
+                menu.openAt(menu.lastPress)
+            }
+        }
+    }
+    return if (onClick != null) {
+        tracked.combinedClickable(
+            interactionSource = interaction,
+            indication = androidx.compose.foundation.LocalIndication.current,
+            onLongClickLabel = stringResource(Res.string.common_more),
+            onLongClick = { menu.openAt(menu.lastPress) },
+            onClick = onClick,
+        )
+    } else {
+        tracked.pointerInput(menu) { detectTapGestures(onLongPress = menu::openAt) }
+    }
+}
+
+@Composable
+private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean, onDismiss: () -> Unit) -> Unit) {
+    // why: a zero-size anchor at the pointer makes the popup open there instead of under the whole row
+    Box(Modifier.offset { IntOffset(menu.anchor.x.toInt(), menu.anchor.y.toInt()) }) { content(menu.atPointer) { menu.atPointer = false } }
+}
+
+// why: its own click target, so a click on the creator does not also play the item
+@Composable
+private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
+    val open = (if (enabled) creatorLink(item) else null) ?: return this
+    return clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = open)
+}
+
+@Composable
+internal fun hoverTone(interaction: MutableInteractionSource): Color {
+    val hovered by interaction.collectIsHoveredAsState()
+    return animateColorAsState(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent).value
+}
+
+/** Grid card: artwork over a two-line title and one meta line. [large] is the single wide card; [compact] hides the overflow button (the menu stays on long-press and right-click). */
+@Composable
+internal fun MediaCard(
+    item: PlayItem,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    meta: String? = item.creatorName,
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    compact: Boolean = false,
+    large: Boolean = false,
+    progress: Float? = null,
+    indeterminate: Boolean = false,
+    watched: Boolean = false,
+    downloaded: Boolean = false,
+    actions: List<ItemAction> = emptyList(),
+    queueActions: Boolean = true,
+    downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
+    badge: String? = null,
+    source: SourceBadge? = null,
+) {
+    val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
+    val shown = rememberBranded(item)
+    val menu = remember { MenuState() }
+    val interaction = remember { MutableInteractionSource() }
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
+        Column(Modifier.padding(Spacing.sm)) {
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
+            Row(Modifier.padding(top = Spacing.sm)) {
+                Text(
+                    shown.title, Modifier.weight(1f),
+                    style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
+                if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+                    IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions, creatorLink)
+                }
+            }
+            // below the title row, so the meta line gets the card's full width
+            if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status != null) Text(status, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions, creatorLink) }
+    }
+}
+
+/** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. */
+@Composable
+internal fun MediaRow(
+    item: PlayItem,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    meta: String? = item.creatorName,
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    progress: Float? = null,
+    indeterminate: Boolean = false,
+    watched: Boolean = false,
+    downloaded: Boolean = false,
+    actions: List<ItemAction> = emptyList(),
+    queueActions: Boolean = true,
+    downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
+    badge: String? = null,
+    source: SourceBadge? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val shown = rememberBranded(item)
+    val menu = remember { MenuState() }
+    val interaction = remember { MutableInteractionSource() }
+    Box(modifier.fillMaxWidth().background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
+        // why: the overflow button's own 12dp inset completes the end gutter
+        Row(Modifier.padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Thumbnail(shown.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
+            Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
+                Text(shown.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (meta != null) Text(
+                    meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (status != null) Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            trailing()
+            Box {
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions, creatorLink)
+            }
+        }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions, creatorLink) }
+    }
+}
+
+internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true) {
+    val list = density == FeedDensity.LIST
+    val columns = if (list) (if (multiColumnList && width >= Sizes.listTwoColumns) 2 else 1) else feedColumns(density, width.value.toInt())
+    // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
+    val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
+    val large = !list && columns == 1 && width >= Sizes.largeCard
+    // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the gutter to line up with the artwork
+    val inset = if (list) Spacing.gutter else Spacing.sm
+}
+
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes to two columns on wide windows
+@Composable
+internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
+    val centred = maxOf(Spacing.sm, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
+    val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
+    val padding = when {
+        layout.list -> PaddingValues(start = listSide, end = listSide, bottom = Spacing.lg)
+        layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
+        else -> PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg)
+    }
+    LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+}
+
+internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, text: @Composable () -> String) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset) }
+
+internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable () -> String) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+        Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12) =
+    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow() else SkeletonCard(large = layout.large) }
+
+/** Two rows of skeletons under a page that is loading more. */
+internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, if (layout.list) 3 else layout.columns * 2)
+
+// why: a card has no room for a trailing button, so [primary] leads its menu instead
+@Composable
+internal fun MediaEntry(
+    item: PlayItem,
+    onClick: (() -> Unit)?,
+    layout: GridLayout,
+    meta: String? = item.creatorName,
+    compactMeta: String? = meta,
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    progress: Float? = null,
+    indeterminate: Boolean = false,
+    watched: Boolean = false,
+    downloaded: Boolean = false,
+    actions: List<ItemAction> = emptyList(),
+    primary: ItemAction? = null,
+    queueActions: Boolean = true,
+    downloadActions: Boolean = item.type != ContentType.LIVE,
+    creatorLink: Boolean = true,
+    badge: String? = null,
+    source: SourceBadge? = null,
+) {
+    if (layout.list) MediaRow(
+        item, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
+        watched = watched, downloaded = downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
+        creatorLink = creatorLink, badge = badge, source = source,
+        trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
+    ) else MediaCard(
+        item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
+        compact = layout.compact, large = layout.large, progress = progress, indeterminate = indeterminate,
+        watched = watched, downloaded = downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
+        creatorLink = creatorLink, badge = badge, source = source,
+    )
+}
+
+@Composable
+internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    @Composable
+    fun label(d: FeedDensity) = when (d) {
+        FeedDensity.AUTO -> stringResource(Res.string.layout_auto)
+        FeedDensity.ONE -> stringResource(Res.string.layout_one)
+        FeedDensity.LIST -> stringResource(Res.string.layout_list)
+        else -> stringResource(Res.string.layout_columns, d.columns!!)
+    }
+    Box {
+        BarAction(
+            if (current == FeedDensity.LIST) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
+            text = current?.let { label(it) } ?: stringResource(Res.string.layout_title), trailingIcon = Icons.Default.ArrowDropDown,
+        )
+        DropdownMenu(open, { open = false }) {
+            FeedDensity.entries.forEach { d ->
+                val label = label(d)
+                DropdownMenuItem(
+                    { Text(label) }, { open = false; scope.launch { library.setDensity(screen, d) } },
+                    leadingIcon = { if (d == current) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
+                    // why: a column count this window is too narrow for would silently fall back, so it is not offered
+                    enabled = d.columns == null || feedColumns(d, width.value.toInt()) == d.columns,
+                )
+            }
+        }
+    }
+}

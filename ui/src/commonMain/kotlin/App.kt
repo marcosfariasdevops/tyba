@@ -1,0 +1,235 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.toRoute
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import io.gitlab.marcosfariasdev.tyba.core.integrations.deArrowConfig
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreen
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.flow.MutableSharedFlow
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+internal object Routes {
+    const val FEED = "feed"
+    const val SUBSCRIPTIONS = "subscriptions"
+    const val GROUPS = "subscriptions/groups"
+    const val GROUP_EDITOR = "subscriptions/groups/edit"
+    const val LIBRARY = "library"
+    const val BROWSE = "browse"
+    const val SETTINGS = "settings"
+}
+
+internal enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
+    Feed(Routes.FEED, Icons.Default.Home, Res.string.nav_feed),
+    Subscriptions(Routes.SUBSCRIPTIONS, Icons.Default.Subscriptions, Res.string.nav_subscriptions),
+    Library(Routes.LIBRARY, Icons.Default.VideoLibrary, Res.string.nav_library),
+    Browse(Routes.BROWSE, Icons.Default.Explore, Res.string.nav_browse),
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
+    TybaTheme {
+        val nav = rememberNavController()
+        val scope = rememberCoroutineScope()
+        val notices = remember { Notices(SnackbarHostState(), scope) }
+        val search = remember { SearchSession(scope) }
+        val chrome = MaterialTheme.colorScheme.surfaceContainer
+        val pip by player.platform.inPictureInPicture.collectAsState()
+        if (pip) {
+            player.platform.VideoSurface(Modifier.fillMaxSize())
+            return@TybaTheme
+        }
+        val nowPlaying by player.controller.nowPlaying.collectAsState()
+        val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
+        val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
+        val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
+        AutoBackupEffect(library)
+        val current = nav.currentBackStackEntryAsState().value?.destination?.route
+        val reselected = remember { MutableSharedFlow<String>(extraBufferCapacity = 1) }
+        var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+        var editedGroup by rememberSaveable { mutableStateOf<Long?>(null) }
+        // why: Settings on a phone is pushed over a destination, and the bottom bar keeps showing which one
+        var lastDestination by rememberSaveable { mutableStateOf(Destination.Feed) }
+        Destination.entries.firstOrNull { current == it.route || current?.startsWith(it.route + "/") == true }?.let { lastDestination = it }
+        val inSettings = current == Routes.SETTINGS
+
+        fun switchTo(route: String) = nav.navigate(route) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+        fun select(d: Destination) {
+            // why: otherwise restoreState would bring a channel page back when switching destinations
+            while (nav.currentBackStackEntry?.destination?.let { it.hasRoute<ChannelRoute>() || it.hasRoute<RemotePlaylistRoute>() } == true) nav.popBackStack()
+            // why: leaving Settings through the nav drops it from the stack, or it would be saved and restored as part of the destination under it
+            if (inSettings) nav.popBackStack()
+            val at = nav.currentBackStackEntry?.destination?.route
+            when {
+                at == d.route -> if (!inSettings) reselected.tryEmit(d.route)
+                at?.startsWith(d.route + "/") == true -> if (!inSettings) nav.popBackStack(d.route, inclusive = false)
+                else -> switchTo(d.route)
+            }
+        }
+
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val topNav = desktop && maxWidth >= Sizes.topNavWindow
+            val rail = maxWidth >= Sizes.railWindow
+            val shell = remember(rail, maxWidth >= Sizes.wideWindow, topNav) {
+                Shell(
+                    rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, topNav = topNav,
+                    openSettings = { category ->
+                        if (category != settingsSection?.category) settingsSection = category?.sections?.first()
+                        if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                    },
+                    openChannel = { r -> player.expanded = false; nav.navigate(r) },
+                )
+            }
+            LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
+            val icon: @Composable (Destination) -> Unit = { d ->
+                if (d == Destination.Library && activeDownloads > 0) BadgedBox({ Badge { Text("$activeDownloads") } }) { Icon(d.icon, null) }
+                else Icon(d.icon, null)
+            }
+            val content: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    Box(Modifier.weight(1f)) {
+                        Surface(Modifier.fillMaxSize()) {
+                            NavHost(nav, startDestination = Routes.FEED) {
+                                val back: () -> Unit = { nav.popBackStack() }
+                                composable(Routes.FEED) { FeedScreen(library, onOpenSubscriptions = { switchTo(Routes.SUBSCRIPTIONS) }) }
+                                composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { nav.navigate(Routes.GROUPS) }) }
+                                composable(Routes.GROUPS) { GroupsScreen(library, onEdit = { editedGroup = it; nav.navigate(Routes.GROUP_EDITOR) }, onBack = back) }
+                                composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, editedGroup, onBack = back) }
+                                composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
+                                composable(Routes.BROWSE) { BrowseScreen(library, search) }
+                                composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = { nav.navigate(it) }) }
+                                composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
+                                composable(Routes.SETTINGS) { SettingsScreen(library, settingsSection, { settingsSection = it }, onBack = if (rail) null else back) }
+                            }
+                        }
+                        // why: the app's one snackbar sits above the mini-player and the bottom bar
+                        SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
+                    }
+                    if (!topNav && nowPlaying != null && !player.expanded) MiniPlayer(player)
+                }
+            }
+            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window) {
+                if (topNav) TopNavShell(
+                    Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
+                    NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },
+                    onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
+                    onHome = { select(Destination.Feed) },
+                    player = player,
+                    content = content,
+                ) else if (rail) Column(Modifier.fillMaxSize()) {
+                    WindowTitleBar(onHome = { select(Destination.Feed) })
+                    Row(Modifier.weight(1f)) {
+                        WideNavigationRail(
+                            Modifier.width(Sizes.rail).fillMaxHeight(),
+                            colors = WideNavigationRailDefaults.colors(containerColor = chrome),
+                        ) {
+                            Column(Modifier.fillMaxHeight()) {
+                                for (d in Destination.entries) WideNavigationRailItem(
+                                    selected = !inSettings && d == lastDestination,
+                                    onClick = { select(d) },
+                                    icon = { icon(d) },
+                                    label = { Text(stringResource(d.label), maxLines = 1) },
+                                    railExpanded = false,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                WideNavigationRailItem(
+                                    selected = inSettings,
+                                    onClick = { if (!inSettings) shell.openSettings(settingsSection?.category) },
+                                    icon = { Icon(Icons.Default.Settings, null) },
+                                    label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
+                                    railExpanded = false,
+                                )
+                            }
+                        }
+                        // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+                        content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
+                    }
+                } else Column(Modifier.fillMaxSize()) {
+                    WindowTitleBar(onHome = { select(Destination.Feed) })
+                    content(Modifier.weight(1f))
+                    ShortNavigationBar(containerColor = chrome) {
+                        for (d in Destination.entries) ShortNavigationBarItem(
+                            selected = d == lastDestination,
+                            onClick = { select(d) },
+                            icon = { icon(d) },
+                            label = { Text(stringResource(d.label), maxLines = 1) },
+                        )
+                    }
+                }
+                if (player.expanded && nowPlaying != null) {
+                    BackHandler(enabled = true) { player.expanded = false }
+                    val fullscreen by player.platform.fullscreen.collectAsState()
+                    Surface(Modifier.fillMaxSize()) {
+                        if (window != null && !fullscreen) Column {
+                            WindowTitleBar()
+                            Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
+                        } else PlayerScreen(player, onCollapse = { player.expanded = false })
+                    }
+                }
+            }
+        }
+    }
+}

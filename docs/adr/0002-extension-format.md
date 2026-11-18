@@ -1,0 +1,62 @@
+# 0002: Sources are sandboxed TypeScript/JS extensions
+
+Status: accepted, 2026-11-17.
+
+## Context
+Sources live outside the app (as in Mihon), so the app ships no scraping code. Mihon's format is Android APKs loaded via a classloader, which can't run in a Flatpak or be sandboxed. YouTube extraction also needs to run the site's player JS, so a JS engine is needed anyway. No compatibility with other apps' plugins is required.
+
+## Decision
+- An extension is one bundled `.js` file plus `manifest.json`:
+  - `id`, `name`, `version`, `minApi`
+  - `domains`: the allowlist
+  - `capabilities`: search, feed, creator, detail, streams, live
+- Extensions are written in TypeScript against a typed SDK published to npm (Apache-2.0). The SDK is generated from `:extension-api`.
+- They run in QuickJS (quickjs-kt). The host exposes only `http` (Ktor, limited to the manifest's `domains`), `html`, `json` and a per-extension store. Nothing else is reachable.
+- The API is versioned with semver. The app refuses an extension whose `minApi` is newer than the app's API. Changes within a major version are additive only. Only a major version bump drops old extensions.
+- Podcasts over RSS/OPML are native, not an extension: RSS is an open standard.
+
+## Alternatives
+- **Compiled Kotlin (dex + jar).** It's the most powerful, but has no sandbox, so the domain allowlist would only be advisory.
+- **WASM.** Sandboxed and works with any language, but the authoring toolchain is heavy and the host still has to provide HTML parsing.
+
+## Consequences
+- One artifact runs on both platforms, and updates are a download, not an app release.
+- JS is slower than native code. That's fine for scraping, but hot paths such as HTML parsing must be host functions.
+
+## Bundle contract (v1.0.0, implemented in `:core` `ExtensionRuntime`)
+- The bundle is a script, not a module. It sets `globalThis.extension` to an object with any of `search(query, cursor)`, `feed(cursor)`, `creator(id)`, `uploads(creatorId, cursor)`, `detail(id)`, `streams(id)`. Each may be async and returns plain JSON matching the `:extension-api` models.
+- Globals: `http.fetch(url, {method, headers, body})` and `http.get(url, {headers})` resolve to `{url, status, headers, body}`. Redirects are followed by the host, and each hop is checked against `domains`. `html.select(source, css)` returns `[{text, html, attrs}]`. `store.get(key)` and `store.set(key, value)` take strings. JSON is the JS built-in.
+- `grants.domains` lists the hosts the user granted ([ADR 0005](0005-user-granted-domains.md)).
+- Limits: 64 MB of memory. Response bodies are text.
+
+## API 1.1.0 (additive)
+- Capability `segments` and manifest field `segmentSources` (source ids it covers; required when `segments` is declared).
+- The bundle may implement `segments(source, itemId, url)` returning `[{startSeconds, endSeconds, category}]`, category one of sponsor, intro, outro, selfpromo, interaction, preview, filler.
+- 1.0.0 extensions still load (minor bump).
+
+## API 1.2.0 (additive)
+- `Item.membersOnly` (default false): the item needs a membership to play.
+- `Creator.tabs`: the tabs the creator has content in, in display order (videos, shorts, live, playlists, community). Empty (1.0/1.1 extensions) means Videos only, from `uploads`. No new capability.
+- The bundle may implement, each returning a `Page` and taking an optional cursor: `tabItems(creatorId, tab, cursor)` -> `Page<Item>` (`tab` is `"shorts"` or `"live"`; Videos stays `uploads`), `playlists(creatorId, cursor)` -> `Page<PlaylistRef>`, `playlist(playlistId, cursor)` -> `Page<Item>`, `posts(creatorId, cursor)` -> `Page<Post>`. An extension lists a tab only when it implements the function and the creator has content there.
+- `PlaylistRef`: `id`, `title`, `url`, `thumbnail?`, `itemCount?`, `creator?`.
+- `Post`: read-only community post: `id`, `url`, `creator?`, `text`, `publishedAtMillis?`, `images`, `likes?`, `comments?`, `video?` (an `Item`), `poll?`, `membersOnly`.
+- `Poll`: `choices`, `totalVotes?`. `PollChoice`: `text`, `votePercent?` (0..100, null when hidden), `image?`.
+- 1.0.0 and 1.1.0 extensions still load.
+
+## API 1.3.0 (additive)
+- `Manifest.icon` (optional): a `data:image/png;base64,` URI, square, at most 64 KiB decoded, 64x64 or larger recommended. It is covered by the signature because it is in the manifest. The host never fetches an icon, and ignores an invalid one and shows a letter avatar.
+- `Detail.related`: items suggested next, in the source's order, shown as "Up next" in the player. Tap to play, no autoplay. Empty when the source has none.
+- 1.0.0, 1.1.0 and 1.2.0 extensions still load. An extension needs `minApi` 1.3.0 only if it relies on the host reading these fields.
+
+## API 1.6.0 (additive)
+- `Detail.category` (optional): the source's own category name for the item, as the source writes it (YouTube: "Gaming", "Music"...). The host can group subscriptions by it (opt-in setting).
+- Older extensions still load; the host treats a missing category as none.
+
+## API 1.7.0 (additive)
+- `ContentType` gains `music`: a song or album track. The host draws it as a record with the cover as its label, and the feed and groups can filter on it.
+- A type the host does not know reads as `video`, so a later type never fails a page on an older host. An extension that sends `music` needs `minApi` 1.7.0: a 1.6 host cannot read the type, and the minApi gate keeps the extension off it.
+- Older extensions still load.
+
+## API 1.8.0 (additive)
+- `Manifest.idSpace` (optional): extensions that share item ids (YouTube and YouTube Music both use bare YouTube ids) set the same value. Search then shows one result per (idSpace, id): the first source to list it keeps its place, and a more specific type (`music`) from another source replaces a plain `video`.
+- Without it an extension's ids are its own, as before. Older hosts ignore the field, so it needs no `minApi` bump.

@@ -1,0 +1,4 @@
+<resources>
+    <string name="pickers_unknown_language">Desconhecido</string>
+    <string name="pickers_normal">Normal</string>
+</resources>

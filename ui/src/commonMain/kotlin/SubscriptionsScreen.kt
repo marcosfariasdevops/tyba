@@ -1,0 +1,288 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
+import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
+import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
+import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
+import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
+import io.gitlab.marcosfariasdev.tyba.core.library.key
+import io.gitlab.marcosfariasdev.tyba.core.library.setGroupsOf
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
+    // why: null until loaded, so the first frame is not "no subscriptions"
+    val loaded by remember { library.db.subscriptions().observe() }.collectAsState(null)
+    val groups by remember { library.db.groups().observe() }.collectAsState(null)
+    val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
+    val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
+    val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
+    var pickedCategories by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val scope = rememberCoroutineScope()
+    val shell = LocalShell.current
+    var groupId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var groupsFor by remember { mutableStateOf<Subscription?>(null) }
+    var unsubFor by remember { mutableStateOf<Subscription?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(Routes.SUBSCRIPTIONS, gridState)
+
+    // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
+    groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
+    val group = groups.orEmpty().firstOrNull { it.id == groupId }
+    val subs = loaded.orEmpty()
+    val inGroup = when {
+        group == null -> subs
+        group.allChannels -> subs.filter { group.sources.isEmpty() || it.source in group.sources }
+        else -> subs.filter { s -> memberships[s.key].orEmpty().any { it.id == group.id } }
+    }
+    val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
+
+    Column(Modifier.fillMaxSize()) {
+        AppBar(
+            stringResource(Res.string.nav_subscriptions),
+            filters = {
+                if (!groups.isNullOrEmpty() || categories.isNotEmpty()) ChipRow {
+                    if (!groups.isNullOrEmpty()) GroupChips(groups.orEmpty(), groupId) { groupId = it }
+                    if (!groups.isNullOrEmpty() && categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
+                    categories.forEach { c -> CategoryChip(c, c in pickedCategories) { pickedCategories = pickedCategories.toggle(c) } }
+                }
+            },
+        ) {
+            BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups, text = stringResource(Res.string.subs_groups_short))
+            BarAction(Icons.Default.Add, stringResource(Res.string.subs_add), { adding = true }, primary = true, text = stringResource(Res.string.subs_add_short))
+        }
+        when {
+            loaded == null -> {}
+            subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.subs_add), onAction = { adding = true })
+            shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
+            else -> LazyVerticalGrid(
+                GridCells.Adaptive(Sizes.channelCell),
+                Modifier.fillMaxSize(),
+                gridState,
+                contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
+            ) {
+                items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
+                    val label = when (sub.source) {
+                        RSS_SOURCE -> stringResource(Res.string.source_rss)
+                        else -> extensions.firstOrNull { it.id == sub.source }?.name
+                            ?: stringResource(Res.string.subs_source_missing, sub.source)
+                    }
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        Column(
+                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+                                .pointerInput(sub) {
+                                    awaitEachGesture {
+                                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                                            e.changes.forEach { it.consume() }
+                                            menu = true
+                                        }
+                                    }
+                                }
+                                .combinedClickable(
+                                    onLongClickLabel = stringResource(Res.string.common_more),
+                                    onLongClick = { menu = true },
+                                    onClick = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) },
+                                )
+                                .padding(Spacing.sm),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box {
+                                Avatar(sub.name, sub.avatar, Sizes.avatarLarge)
+                                if (sub.alwaysArchiveSinceMillis != null) Icon(
+                                    Icons.Default.DownloadForOffline,
+                                    stringResource(Res.string.subs_always_archive_on),
+                                    Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                            Text(sub.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            categoriesOf[sub.key]?.let { CategoryIcons(it) }
+                        }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(
+                                { Text(stringResource(Res.string.subs_groups_menu)) },
+                                { menu = false; groupsFor = sub },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+                            )
+                            DropdownMenuItem(
+                                { Text(stringResource(Res.string.subs_always_archive)) },
+                                { menu = false; scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
+                                leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
+                                trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
+                            )
+                            DropdownMenuItem(
+                                { Text(stringResource(Res.string.subs_unsubscribe)) },
+                                { menu = false; unsubFor = sub },
+                                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (categoryMode == CategoryMode.OFF && pickedCategories.isNotEmpty()) pickedCategories = emptySet()
+
+    groupsFor?.let { sub ->
+        var selected by remember(sub) { mutableStateOf(memberships[sub.key].orEmpty().map { it.id }.toSet()) }
+        AlertDialog(
+            onDismissRequest = { groupsFor = null },
+            title = { Text(stringResource(Res.string.subs_groups_title)) },
+            text = {
+                if (groups.isNullOrEmpty()) Text(stringResource(Res.string.subs_groups_none))
+                else Column {
+                    groups.orEmpty().forEach { g ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(g.id in selected, { on -> selected = if (on) selected + g.id else selected - g.id })
+                            Text(g.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton({ scope.launch { library.setGroupsOf(sub.key, selected) }; groupsFor = null }) {
+                    Text(stringResource(Res.string.common_save))
+                }
+            },
+            dismissButton = { TextButton({ groupsFor = null }) { Text(stringResource(Res.string.common_cancel)) } },
+        )
+    }
+
+    unsubFor?.let { sub ->
+        ConfirmDialog(
+            title = stringResource(Res.string.subs_unsub_title),
+            text = stringResource(Res.string.subs_unsub_body, sub.name),
+            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            destructive = true,
+            onConfirm = { scope.launch { library.db.subscriptions().delete(sub.source, sub.creatorId) } },
+            onDismiss = { unsubFor = null },
+        )
+    }
+
+    if (adding) {
+        var url by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { if (!busy) adding = false },
+            title = { Text(stringResource(Res.string.subs_add_title)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        url, { url = it }, Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(Res.string.subs_add_url)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    )
+                    if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.md))
+                    error?.let {
+                        Text(
+                            stringResource(Res.string.subs_add_error, it),
+                            Modifier.padding(top = Spacing.sm),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    {
+                        busy = true; error = null
+                        scope.launch {
+                            try {
+                                library.addRssFeed(url.trim())
+                                adding = false
+                            } catch (e: Exception) {
+                                error = e.message ?: e.toString()
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = url.isNotBlank() && !busy,
+                ) { Text(stringResource(Res.string.subs_add_button)) }
+            },
+            dismissButton = { TextButton({ adding = false }, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
+        )
+    }
+}
+
+// why: a 120dp card fits about four icons; the names are in the chips above, so the icons carry them as descriptions
+@Composable
+private fun CategoryIcons(categories: Set<String>) {
+    Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        categories.take(4).forEach { c ->
+            Icon(categoryIcon(c), categoryLabelOrSourceName(c), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}

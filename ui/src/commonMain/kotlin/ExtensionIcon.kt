@@ -1,0 +1,36 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import kotlinx.coroutines.flow.map
+
+/** An extension's manifest icon, or its letter avatar when it has none or the image fails to decode. [name] is the accessible label when [label] is true. */
+@Composable
+internal fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avatar, label: Boolean = false) {
+    var failed by remember(icon) { mutableStateOf(false) }
+    val mod = if (label) Modifier.semantics { contentDescription = name } else Modifier
+    if (icon == null || failed) androidx.compose.foundation.layout.Box(mod) { Avatar(name, null, size) }
+    else AsyncImage(icon, null, mod.size(size).clip(RoundedCornerShape(size * 0.22f)), contentScale = ContentScale.Fit, onError = { failed = true })
+}
+
+/** Icon bytes of every installed extension that has a valid one, by extension id (= item source). */
+@Composable
+internal fun rememberExtensionIcons(library: Library): Map<String, ByteArray> =
+    remember(library) {
+        library.db.extensions().observeInstalled().map { list -> list.mapNotNull { e -> e.iconBytes()?.let { e.id to it } }.toMap() }
+    }.collectAsState(emptyMap()).value

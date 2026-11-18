@@ -1,0 +1,14 @@
+<resources>
+    <string name="about_title">关于</string>
+    <string name="settings_about_hint">版本、更新内容、许可证</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_changelog">更新内容</string>
+    <string name="about_changelog_hint">每个版本的全部变更</string>
+    <string name="about_license">许可证</string>
+    <string name="about_license_hint">GPL-3.0：可自由使用、研究、修改和分享</string>
+    <string name="about_libraries">开源项目</string>
+    <string name="about_libraries_hint">tyba 所使用的库和项目及其许可证</string>
+    <string name="about_source">源代码</string>
+    <string name="about_native">播放器与运行时</string>
+    <string name="about_gradle">库</string>
+</resources>

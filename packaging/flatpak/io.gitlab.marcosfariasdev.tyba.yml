@@ -1,0 +1,71 @@
+app-id: io.gitlab.marcosfariasdev.tyba
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: tyba
+finish-args:
+  - --share=network
+  - --socket=pulseaudio
+  - --device=dri
+  # why: JDK 21 AWT is X11-only, so Compose Desktop needs XWayland; fallback-x11 would hide X11 on a Wayland session.
+  - --socket=x11
+  - --share=ipc
+  # why: screenshots (grill §8); only ~/Pictures/tyba, still no home access.
+  - --filesystem=xdg-pictures/tyba:create
+  # why: "Move downloads to ~/Videos/tyba" (downloads grill §7); only that folder, still no home access.
+  - --filesystem=xdg-videos/tyba:create
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+  - '*.a'
+  - '*.la'
+modules:
+  # FFmpeg comes from the runtime (full build via org.freedesktop.Platform.codecs-extra): dash, hls, h264, aac, mp3, https; the ffmpeg CLI (/usr/bin/ffmpeg) remuxes downloads.
+  - name: libass
+    buildsystem: meson
+    config-opts: [-Ddefault_library=shared, -Dtest=disabled, -Dcompare=disabled, -Dprofile=disabled, -Dfuzz=disabled, -Dcheckasm=disabled]
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz
+        sha256: 2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts: [-Dvulkan=disabled, -Ddemos=false, -Dtests=false, -Dbench=false, -Dfuzz=false]
+    sources:
+      - type: git
+        url: https://code.videolan.org/videolan/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: mpv
+    buildsystem: meson
+    config-opts: [-Dlibmpv=true, -Dcplayer=false, -Dlua=disabled, -Djavascript=disabled, -Dmanpage-build=disabled,
+                  -Dhtml-build=disabled, -Dvulkan=disabled, -Dpulse=enabled]
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+
+  - name: tyba
+    buildsystem: simple
+    build-commands:
+      - cp -a app /app/tyba
+      - install -Dm755 tyba.sh /app/bin/tyba
+      - install -Dm644 io.gitlab.marcosfariasdev.tyba.desktop /app/share/applications/io.gitlab.marcosfariasdev.tyba.desktop
+      - install -Dm644 io.gitlab.marcosfariasdev.tyba.metainfo.xml /app/share/metainfo/io.gitlab.marcosfariasdev.tyba.metainfo.xml
+      - install -Dm644 io.gitlab.marcosfariasdev.tyba.svg /app/share/icons/hicolor/scalable/apps/io.gitlab.marcosfariasdev.tyba.svg
+    sources:
+      # why: run `./gradlew :desktop:createDistributable` first (scripts/flatpak.sh does).
+      - type: dir
+        path: ../../desktop/build/compose/binaries/main/app/tyba
+        dest: app
+      - type: dir
+        path: .
+        dest: .
+      - type: script
+        dest-filename: tyba.sh
+        commands:
+          - exec /app/tyba/bin/tyba "$@"

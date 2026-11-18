@@ -1,0 +1,16 @@
+<resources>
+    <string name="playback_title">Playback</string>
+    <string name="playback_quality">Default quality</string>
+    <string name="playback_quality_hint">Best quality up to this height. Auto adapts to the connection where the stream allows it.</string>
+    <string name="player_skip">Skip</string>
+    <string name="playback_ask">Ask</string>
+    <string name="playback_ignore">Ignore</string>
+    <string name="segment_sponsor">Sponsor</string>
+    <string name="segment_intro">Intro</string>
+    <string name="segment_outro">Outro</string>
+    <string name="segment_selfpromo">Self-promotion</string>
+    <string name="segment_interaction">Interaction reminder</string>
+    <string name="segment_preview">Preview</string>
+    <string name="segment_filler">Filler</string>
+    <string name="playback_pause_history_hint">While paused, nothing is added to History and positions are not saved.</string>
+</resources>

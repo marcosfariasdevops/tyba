@@ -1,0 +1,27 @@
+<resources>
+    <string name="playlists_title">Playlists</string>
+    <string name="playlists_liked">Curtidos</string>
+    <string name="playlists_disliked">Não curtidos</string>
+    <string name="playlists_watch_later">Assistir depois</string>
+    <string name="playlists_new">Nova playlist</string>
+    <string name="playlists_name">Nome</string>
+    <string name="playlists_create">Criar</string>
+    <string name="playlists_rename">Renomear</string>
+    <string name="playlists_delete">Excluir playlist</string>
+    <string name="playlists_delete_title">Excluir %1$s?</string>
+    <string name="playlists_delete_body">A playlist será removida. Os vídeos continuam onde estão.</string>
+    <string name="playlists_count">%1$d itens</string>
+    <string name="playlists_empty">Nada por aqui ainda</string>
+    <string name="playlists_play_all">Reproduzir tudo</string>
+    <string name="playlists_remove">Remover da playlist</string>
+    <string name="playlists_save">Salvar</string>
+    <string name="playlists_like">Curtir</string>
+    <string name="playlists_unlike">Remover de Curtidos</string>
+    <string name="playlists_dislike">Não curtir</string>
+    <string name="playlists_undislike">Remover de Não curtidos</string>
+    <string name="playlists_watch_later_add">Salvar em Assistir depois</string>
+    <string name="playlists_watch_later_remove">Remover de Assistir depois</string>
+    <string name="playlists_save_to">Salvar na playlist…</string>
+    <string name="playlists_saved">Salvo em %1$s</string>
+    <string name="playlists_done">Concluído</string>
+</resources>

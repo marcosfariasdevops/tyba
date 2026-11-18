@@ -1,0 +1,13 @@
+<resources>
+    <string name="shell_wordmark">tyba</string>
+    <string name="shell_search_hint">Buscar nas suas fontes</string>
+    <string name="shell_search_shortcut">Ctrl K</string>
+    <string name="shell_open_player">Abrir player</string>
+    <string name="shell_minimize">Minimizar</string>
+    <string name="shell_maximize">Maximizar</string>
+    <string name="shell_restore">Restaurar</string>
+    <string name="shell_close">Fechar</string>
+    <string name="shell_name_title">Por que tyba?</string>
+    <string name="shell_name_meaning">No tupi antigo, tyba (também tiba, tuba, tuva) vem do verbo tyb, “estar ali, existir”. Posposto a uma palavra, transforma o um em muitos: uma reunião, um lugar onde algo abunda. Curitiba é onde os pinheiros se reúnem. Este tyba é onde os seus vídeos se reúnem.</string>
+    <string name="shell_name_close">Legal</string>
+</resources>

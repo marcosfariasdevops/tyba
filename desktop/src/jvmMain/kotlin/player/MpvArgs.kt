@@ -1,0 +1,40 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.player
+
+// why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
+internal fun edlOf(vararg urls: String) =
+    "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
+
+/** The User-Agent value (key matched ignoring case) and the other headers as "Key: Value". */
+internal fun headerArgs(headers: Map<String, String>): Pair<String?, List<String>> {
+    val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+    val rest = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }.map { "${it.key}: ${it.value}" }
+    return ua to rest
+}
+
+internal data class MpvTrack(
+    val id: String,
+    val type: String,
+    val lang: String?,
+    val title: String?,
+    val height: Int?,
+    val externalFilename: String?,
+)
+
+internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
+    val n = get("track-list/count")?.toIntOrNull() ?: return emptyList()
+    return (0 until n).mapNotNull { i ->
+        val p = "track-list/$i/"
+        val id = get(p + "id") ?: return@mapNotNull null
+        MpvTrack(id, get(p + "type") ?: "", get(p + "lang"), get(p + "title"), get(p + "demux-h")?.toIntOrNull(), get(p + "external-filename"))
+    }
+}
+
+internal fun pickVideoTrack(tracks: List<MpvTrack>, maxHeight: Int?): String? {
+    val video = tracks.filter { it.type == "video" }.sortedByDescending { it.height ?: 0 }
+    if (video.isEmpty()) return null
+    if (maxHeight == null) return video.first().id
+    return (video.firstOrNull { (it.height ?: 0) <= maxHeight } ?: video.last()).id
+}
+
+/** mpv command-line quoting. */
+internal fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""

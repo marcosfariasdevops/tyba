@@ -1,0 +1,266 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
+import io.gitlab.marcosfariasdev.tyba.core.download.key
+import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
+import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.Group
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.density
+import io.gitlab.marcosfariasdev.tyba.core.library.feed
+import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
+import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
+import io.gitlab.marcosfariasdev.tyba.core.library.refresh
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.watched
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import java.time.LocalDate
+import java.time.ZoneId
+
+private var refreshedOnStart = false
+
+internal fun typeLabel(t: ContentType): StringResource = when (t) {
+    ContentType.VIDEO -> Res.string.type_video
+    ContentType.LIVE -> Res.string.type_live
+    ContentType.PODCAST -> Res.string.type_podcast
+    ContentType.MUSIC -> Res.string.type_music
+}
+
+internal fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
+
+internal fun duration(s: Long): String {
+    val h = s / 3600
+    val m = s / 60 % 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
+@Suppress("UNCHECKED_CAST")
+private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
+    save = { listOf(it.groupId, it.types.map(ContentType::name), it.sources.toList(), it.categories.toList()) },
+    restore = {
+        FeedFilter(it[0] as Long?, (it[1] as List<String>).map(ContentType::valueOf).toSet(), (it[2] as List<String>).toSet(), (it[3] as List<String>).toSet())
+    },
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
+    var filter by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
+    // why: null until the first query answers, so the first frame is a skeleton and not "nothing here"
+    val items by remember(filter) { library.feed(filter) }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
+    val groups by remember { library.db.groups().observe() }.collectAsState(null)
+    val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
+    val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
+    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val watched by remember { library.watched() }.collectAsState(emptyMap())
+    val player = LocalPlayerUi.current
+    val allDownloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
+    val downloaded = remember(allDownloads) { allDownloads.filter { it.status == DownloadStatus.DONE }.map { it.key }.toSet() }
+    val cardDone by remember { library.archiveCardDone() }.collectAsState(true)
+    var refreshing by remember { mutableStateOf(false) }
+    var sourceSheet by remember { mutableStateOf(false) }
+    val notices = LocalNotices.current
+    val scope = rememberCoroutineScope()
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(Routes.FEED, gridState)
+
+    // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
+    groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
+    if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
+
+    fun refresh() {
+        if (refreshing) return
+        scope.launch {
+            refreshing = true
+            try {
+                val r = library.refresh()
+                if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size))
+                if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!refreshedOnStart) {
+            refreshedOnStart = true
+            refresh()
+        }
+    }
+
+    val sources = subs.orEmpty().map { it.source }.distinct()
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        Column(Modifier.fillMaxSize()) {
+            AppBar(
+                stringResource(Res.string.nav_feed),
+                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), categories, filter) { filter = it } },
+            ) {
+                if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.sources.isNotEmpty())
+                LayoutAction(library, LayoutScreen.FEED, density, width)
+                // why: touch layouts refresh by pulling; a mouse cannot pull
+                if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+            }
+            if (!cardDone) ArchiveBanner(
+                onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
+                onLater = { scope.launch { library.setArchiveCardDone() } },
+            )
+            val pull = rememberPullToRefreshState()
+            PullToRefreshBox(
+                refreshing, ::refresh, Modifier.fillMaxSize(), state = pull,
+                indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
+            ) {
+                val current = items
+                val layout = density?.let { GridLayout(it, width) }
+                when {
+                    current == null || layout == null || subs == null ->
+                        (layout ?: GridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l) { loadingSkeletons(l) } }
+                    current.isEmpty() && subs.orEmpty().isEmpty() ->
+                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+                    current.isEmpty() && filter != FeedFilter() ->
+                        EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { filter = FeedFilter() })
+                    current.isEmpty() ->
+                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                    else -> {
+                        val zone = remember { ZoneId.systemDefault() }
+                        val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                        MediaGrid(layout, gridState) {
+                            days.forEach { (day, dayItems) ->
+                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
+                                    val play = remember(item) { item.toPlayItem() }
+                                    val history = watched["${item.source}/${item.itemId}"]
+                                    MediaEntry(
+                                        play, { player.open(play) }, layout,
+                                        meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        progress = history?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
+                                        watched = history?.finished == true, downloaded = "${item.source}/${item.itemId}" in downloaded,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (sourceSheet) ModalBottomSheet({ sourceSheet = false }) {
+        Column(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.xxl)) {
+            Text(stringResource(Res.string.feed_filter_sources), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                sources.forEach { s ->
+                    val label = if (s == RSS_SOURCE) stringResource(Res.string.source_rss) else installed.firstOrNull { it.id == s }?.name ?: s
+                    FilterChip(s in filter.sources, { filter = filter.copy(sources = filter.sources.toggle(s)) }, { Text(label) })
+                }
+            }
+        }
+    }
+}
+
+/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any) in one scrolling row. */
+@Composable
+private fun FilterBar(groups: List<Group>, categories: List<String>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
+    ChipRow {
+        if (groups.isNotEmpty()) {
+            GroupChips(groups, filter.groupId) { onChange(filter.copy(groupId = it)) }
+            VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
+        }
+        ContentType.entries.forEach { t ->
+            val on = t in filter.types
+            FilterChip(
+                on, { onChange(filter.copy(types = filter.types.toggle(t))) }, { Text(stringResource(typeLabel(t))) },
+                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+            )
+        }
+        if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
+        categories.forEach { c -> CategoryChip(c, c in filter.categories) { onChange(filter.copy(categories = filter.categories.toggle(c))) } }
+    }
+}
+
+/** The one-time archive offer, as an inline banner that never stretches across a wide window. */
+@Composable
+private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
+    Surface(
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.bannerMax).fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(Modifier.padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.sm, bottom = Spacing.sm)) {
+            Icon(Icons.Outlined.Inventory2, null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.padding(start = Spacing.md)) {
+                Text(stringResource(Res.string.dlmenu_card_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(Res.string.dlmenu_card_body), Modifier.padding(top = Spacing.xs, end = Spacing.sm),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(Modifier.align(Alignment.End).padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    TextButton(onLater) { Text(stringResource(Res.string.dlmenu_card_later)) }
+                    FilledTonalButton(onEnable) { Text(stringResource(Res.string.dlmenu_card_on)) }
+                }
+            }
+        }
+    }
+}

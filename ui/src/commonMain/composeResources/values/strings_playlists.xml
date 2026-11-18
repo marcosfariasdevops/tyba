@@ -1,0 +1,27 @@
+<resources>
+    <string name="playlists_title">Playlists</string>
+    <string name="playlists_liked">Liked</string>
+    <string name="playlists_disliked">Disliked</string>
+    <string name="playlists_watch_later">Watch later</string>
+    <string name="playlists_new">New playlist</string>
+    <string name="playlists_name">Name</string>
+    <string name="playlists_create">Create</string>
+    <string name="playlists_rename">Rename</string>
+    <string name="playlists_delete">Delete playlist</string>
+    <string name="playlists_delete_title">Delete %1$s?</string>
+    <string name="playlists_delete_body">The playlist is removed. Its videos stay where they are.</string>
+    <string name="playlists_count">%1$d items</string>
+    <string name="playlists_empty">Nothing here yet</string>
+    <string name="playlists_play_all">Play all</string>
+    <string name="playlists_remove">Remove from playlist</string>
+    <string name="playlists_save">Save</string>
+    <string name="playlists_like">Like</string>
+    <string name="playlists_unlike">Remove from Liked</string>
+    <string name="playlists_dislike">Dislike</string>
+    <string name="playlists_undislike">Remove from Disliked</string>
+    <string name="playlists_watch_later_add">Save to Watch later</string>
+    <string name="playlists_watch_later_remove">Remove from Watch later</string>
+    <string name="playlists_save_to">Save to playlist…</string>
+    <string name="playlists_saved">Saved to %1$s</string>
+    <string name="playlists_done">Done</string>
+</resources>

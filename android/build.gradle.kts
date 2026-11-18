@@ -1,0 +1,36 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+kotlin { jvmToolchain(21) }
+
+android {
+    namespace = "io.gitlab.marcosfariasdev.tyba"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "io.gitlab.marcosfariasdev.tyba"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = project.version.toString()
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // TODO: signingConfig from a CI variable (keystore + passwords); unsigned until then.
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":ui"))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.session)
+    implementation(libs.media3.muxer)
+    implementation(libs.work.runtime)
+}

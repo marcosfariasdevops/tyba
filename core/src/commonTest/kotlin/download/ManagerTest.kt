@@ -1,0 +1,326 @@
+package io.gitlab.marcosfariasdev.tyba.core.download
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.core.library.toDownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.core.player.PlaybackStats
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// Room flows run on real time, outside the test scheduler.
+private suspend fun until(cond: suspend () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
+
+private fun item(id: String, type: ContentType = ContentType.VIDEO) = PlayItem("ext", id, type, "Title $id", "https://e/$id")
+private fun prog(url: String, h: Int = 720) = Stream(url, StreamKind.PROGRESSIVE, "video/mp4", h)
+
+private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
+    var now = 1_000_000L
+    val lib = Library(
+        Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
+        scope = CoroutineScope(Dispatchers.Unconfined), clock = { now },
+    )
+    val dir: File = Files.createTempDirectory("mgr").toFile().also { it.deleteOnExit() }
+    val host = FakeHost(dir, manifests)
+    val requests = mutableListOf<Pair<String, String?>>()
+    var status = HttpStatusCode.OK
+    val bodies = mutableMapOf<String, ByteArray>()
+    var streams = Streams(listOf(prog("https://m/v.mp4")), playerHeaders = mapOf("Referer" to "r"))
+    val detail = Detail(Item("x", ContentType.VIDEO, "T", "u"), description = "d")
+    val http = HttpClient(MockEngine { req ->
+        val u = req.url.toString()
+        requests += u to req.headers["Referer"]
+        if (status != HttpStatusCode.OK) respond("", status)
+        else { val b = bodies[u] ?: u.encodeToByteArray(); respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString())) }
+    })
+    val m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
+    val dao get() = lib.db.downloads()
+    suspend fun row(id: String) = dao.get("ext", id)!!
+    fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
+}
+
+class ManagerTest {
+    @Test fun manualProgressive() = runTest {
+        val t = Env()
+        t.bodies["https://m/v.mp4"] = ByteArray(1000) { it.toByte() }
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val r = t.row("1")
+        assertEquals(DownloadStatus.DONE, r.status)
+        assertTrue(r.path!!.endsWith(".mp4") && File(r.path!!).parentFile.path == File(t.dir, "a").path)
+        assertContentEquals(t.bodies["https://m/v.mp4"], File(r.path!!).readBytes())
+        assertEquals(1000, r.sizeBytes)
+        assertEquals(t.detail, decodeDetail(r.detailJson))
+        assertEquals("r", t.requests.single().second)
+        assertTrue(t.files().none { it.endsWith(".part") })
+        assertFalse(t.m.runNext())
+    }
+
+    @Test fun separateAv() = runTest {
+        val t = Env()
+        t.streams = Streams(listOf(Stream("https://m/v", StreamKind.VIDEO_ONLY, "video/mp4", 1080), Stream("https://m/a", StreamKind.AUDIO_ONLY, "audio/mp4")))
+        t.m.download(item("1")); t.m.runNext()
+        val r = t.row("1")
+        assertEquals(DownloadStatus.DONE, r.status)
+        assertTrue(r.path!!.endsWith(".mkv"))
+        assertEquals(1, t.host.muxed.size)
+        assertTrue(t.files().none { it.endsWith(".part") })
+    }
+
+    @Test fun manifestOnly() = runTest {
+        val manifest = Streams(listOf(Stream("https://m/x.m3u8", StreamKind.HLS)))
+        val no = Env().apply { streams = manifest }
+        no.m.download(item("1")); no.m.runNext()
+        assertEquals(DownloadStatus.FAILED, no.row("1").status)
+        assertEquals(UNAVAILABLE_ERROR, no.row("1").error)
+        assertFalse(no.m.runNext())
+        val yes = Env(manifests = true).apply { streams = manifest }
+        yes.m.download(item("1")); yes.m.runNext()
+        assertEquals(DownloadStatus.DONE, yes.row("1").status)
+        assertTrue(yes.row("1").path!!.endsWith(".mkv"))
+        assertEquals("manifest:https://m/x.m3u8:1080:false", yes.host.manifests.single())
+    }
+
+    @Test fun retries() = runTest {
+        val t = Env()
+        t.status = HttpStatusCode.InternalServerError
+        t.m.download(item("1"))
+        for ((i, delay) in listOf(30_000L, 60_000L, 120_000L).withIndex()) {
+            assertTrue(t.m.runNext())
+            val r = t.row("1")
+            assertEquals(DownloadStatus.QUEUED, r.status)
+            assertEquals(i + 1, r.attempts)
+            assertEquals(t.now + delay, r.retryAtMillis)
+            assertFalse(t.m.runNext())
+            t.now = r.retryAtMillis
+        }
+        assertTrue(t.m.runNext())
+        assertEquals(DownloadStatus.FAILED, t.row("1").status)
+        assertNotNull(t.row("1").error)
+        t.status = HttpStatusCode.OK
+        t.m.resume("ext", "1")
+        assertEquals(0, t.row("1").attempts)
+        assertTrue(t.m.runNext())
+        assertEquals(DownloadStatus.DONE, t.row("1").status)
+    }
+
+    @Test fun pauseResume() = runTest {
+        val t = Env()
+        t.m.download(item("1"))
+        t.m.pause("ext", "1")
+        assertEquals(DownloadStatus.PAUSED, t.row("1").status)
+        assertFalse(t.m.runNext())
+        t.m.resume("ext", "1")
+        assertTrue(t.m.runNext())
+        assertEquals(DownloadStatus.DONE, t.row("1").status)
+    }
+
+    @Test fun wifiOnly() = runTest {
+        val t = Env()
+        t.host.metered = true
+        t.m.archive(item("a"), null, false)
+        assertFalse(t.m.runNext())
+        t.m.download(item("m"))
+        assertTrue(t.m.runNext())
+        assertEquals(DownloadStatus.DONE, t.row("m").status)
+        assertEquals(DownloadStatus.QUEUED, t.row("a").status)
+        assertFalse(t.m.runNext())
+        t.lib.setArchiveWifiOnly(false)
+        assertTrue(t.m.runNext())
+    }
+
+    @Test fun eviction() = runTest {
+        val t = Env()
+        t.lib.setArchiveCapBytes(100)
+        val adir = File(t.dir, "a").apply { mkdirs() }
+        suspend fun put(id: String, kind: DownloadKind, size: Long, at: Long, pinned: Boolean = false) {
+            val f = File(adir, "$id.mp4").apply { writeBytes(ByteArray(size.toInt())) }
+            t.dao.upsert(item(id).toDownloadEntry(kind, false, null, at).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = size, completedAtMillis = at, pinned = pinned))
+        }
+        put("old", DownloadKind.ARCHIVE, 60, 1); put("new", DownloadKind.ARCHIVE, 60, 2)
+        put("man", DownloadKind.MANUAL, 500, 3); put("pin", DownloadKind.ARCHIVE, 500, 4, pinned = true)
+        t.m.archive(item("incoming"), null, false)
+        assertTrue(t.m.runNext())
+        assertNull(t.dao.get("ext", "old"))
+        assertFalse(File(adir, "old.mp4").exists())
+        assertEquals(setOf("new", "man", "pin", "incoming"), t.dao.list().map { it.itemId }.toSet())
+        assertTrue(File(adir, "new.mp4").exists())
+    }
+
+    @Test fun evictsAfterDownload() = runTest {
+        val t = Env()
+        t.lib.setArchiveCapBytes(100)
+        val adir = File(t.dir, "a").apply { mkdirs() }
+        val f = File(adir, "old.mp4").apply { writeBytes(ByteArray(60)) }
+        t.dao.upsert(item("old").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = 60, completedAtMillis = 1))
+        t.bodies["https://m/v.mp4"] = ByteArray(60)
+        t.m.archive(item("new"), null, false)
+        assertTrue(t.m.runNext())
+        assertNull(t.dao.get("ext", "old"))
+        assertFalse(f.exists())
+        val r = t.row("new")
+        assertEquals(DownloadStatus.DONE, r.status)
+        assertTrue(File(r.path!!).exists())
+    }
+
+    @Test fun deleteLeavesOutsideFile() = runTest {
+        val t = Env()
+        val f = Files.createTempFile("outside", ".mp4").toFile().also { it.deleteOnExit() }
+        suspend fun put() = t.dao.upsert(item("1").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(
+            status = DownloadStatus.DONE, path = f.path, sizeBytes = 1, subtitlesJson = encodeSubtitles(listOf(Subtitle(f.path, "en")))))
+        put()
+        t.m.moveTo(t.m.locations()[1])
+        assertTrue(f.exists())
+        assertEquals(f.path, t.row("1").path)
+        t.m.delete("ext", "1")
+        assertNull(t.dao.get("ext", "1"))
+        assertTrue(f.exists())
+    }
+
+    @Test fun pauseDoneIsNoop() = runTest {
+        val t = Env()
+        t.m.download(item("1")); t.m.runNext()
+        val path = t.row("1").path
+        t.m.pause("ext", "1")
+        assertEquals(DownloadStatus.DONE, t.row("1").status)
+        t.m.setPinned("ext", "1", true)
+        assertTrue(t.row("1").pinned)
+        assertEquals(path, t.row("1").path)
+    }
+
+    @Test fun archiveRules() = runTest {
+        val t = Env()
+        t.m.archiveWatched(item("1"), 480, true)
+        assertNull(t.dao.get("ext", "1"))
+        t.lib.setArchiveEnabled(true)
+        t.m.archiveWatched(item("1"), 480, true)
+        val r = t.row("1")
+        assertEquals(DownloadKind.ARCHIVE, r.kind); assertEquals(480, r.height); assertTrue(r.audioOnly)
+        t.m.archiveWatched(item("live", ContentType.LIVE), 480, false)
+        assertNull(t.dao.get("ext", "live"))
+        t.m.download(item("1"))
+        assertEquals(DownloadKind.MANUAL, t.row("1").kind)
+    }
+
+    @Test fun alwaysArchive() = runTest {
+        val t = Env()
+        t.lib.db.subscriptions().upsert(Subscription("ext", "c", "C", alwaysArchiveSinceMillis = 1000))
+        fun f(id: String, at: Long) = FeedItem("ext", id, "c", "C", ContentType.VIDEO, "T$id", "u$id", publishedAtMillis = at)
+        t.lib.db.feed().upsertAll(listOf(f("new", 2000), f("old", 500)))
+        t.m.queueAlwaysArchive(t.lib.db.feed().observe().first())
+        val rows = t.dao.list()
+        assertEquals(listOf("new"), rows.map { it.itemId })
+        assertEquals(DownloadKind.ARCHIVE, rows.single().kind)
+    }
+
+    @Test fun subtitlesAndCancel() = runTest {
+        val t = Env()
+        t.streams = Streams(listOf(prog("https://m/v.mp4")), subtitles = listOf(Subtitle("https://m/en.srt", "en"), Subtitle("https://m/de.vtt", "de")))
+        t.m.download(item("1")); t.m.runNext()
+        val r = t.row("1")
+        val subs = decodeSubtitles(r.subtitlesJson)
+        assertEquals(setOf("en", "de"), subs.map { it.language }.toSet())
+        assertTrue(subs.all { File(it.url).exists() && it.url.startsWith(File(t.dir, "a").path) })
+        t.m.delete("ext", "1")
+        assertNull(t.dao.get("ext", "1"))
+        assertEquals(emptyList(), t.files())
+    }
+
+    @Test fun cancelRemovesPart() = runTest {
+        val t = Env()
+        t.m.download(item("1"))
+        val e = t.row("1")
+        val base = DownloadManager::class.java.getDeclaredMethod("fileBase", DownloadEntry::class.java).apply { isAccessible = true }.invoke(t.m, e) as String
+        val part = File(File(t.dir, "a").apply { mkdirs() }, "$base.part").apply { writeText("x") }
+        t.m.cancel("ext", "1")
+        assertNull(t.dao.get("ext", "1"))
+        assertFalse(part.exists())
+    }
+
+    @Test fun move() = runTest {
+        val t = Env()
+        t.m.download(item("1")); t.m.runNext()
+        val old = t.row("1").path!!
+        t.m.moveTo(t.m.locations()[1])
+        val p = t.row("1").path!!
+        assertEquals(File(t.dir, "b").path, File(p).parent)
+        assertTrue(File(p).exists()); assertFalse(File(old).exists())
+        assertEquals(t.m.locations()[1], t.m.currentLocation())
+    }
+
+    @Test fun startRecovers() = runTest {
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val t = Env(scope = scope)
+        t.dao.upsert(item("run").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING))
+        t.dao.upsert(item("gone").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = File(t.dir, "nope.mp4").path))
+        t.m.start(); t.m.start()
+        until { t.row("run").status == DownloadStatus.DONE && t.row("gone").status == DownloadStatus.MISSING }
+        scope.cancel()
+    }
+
+    @Test fun watcher() = runTest {
+        val t = Env()
+        t.lib.setArchiveEnabled(true)
+        val engine = FakeEngine()
+        val c = PlayerController(t.lib, engine, backgroundScope)
+        t.m.watchPlayback(c, backgroundScope) { t.now }
+        val rss = PlayItem(RSS_SOURCE, "p", ContentType.PODCAST, "P", "https://x/p.mp3")
+        suspend fun listen() {
+            c.play(rss)
+            runCurrent()
+            for (i in 0..30) {
+                engine.state.value = EngineState(loaded = true, playing = true, positionMillis = i * 1000L, stats = PlaybackStats(height = 480))
+                runCurrent()
+                t.now += 1000
+            }
+        }
+        listen()
+        until { t.dao.get(RSS_SOURCE, "p") != null }
+        val r = t.dao.get(RSS_SOURCE, "p")!!
+        assertEquals(DownloadKind.ARCHIVE, r.kind); assertEquals(480, r.height)
+        listen()
+        delay(200)
+        assertEquals(1, t.dao.list().size)
+    }
+}

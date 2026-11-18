@@ -1,0 +1,1 @@
+{"commands": {"desktop": {"run": "./gradlew :desktop:run", "help": "run the desktop app"}, "flatpak": {"run": "sh scripts/flatpak.sh", "help": "build, install and run the Flatpak"}, "portable": {"run": "sh scripts/portable.sh", "help": "portable Windows (zip) and macOS (.app tar.gz) packages in build/portable"}}}

@@ -1,0 +1,20 @@
+<resources>
+    <string name="cat_tech">Science &amp; tech</string>
+    <string name="cat_gaming">Gaming</string>
+    <string name="cat_music">Music</string>
+    <string name="cat_education">Education</string>
+    <string name="cat_entertainment">Entertainment</string>
+    <string name="cat_comedy">Comedy</string>
+    <string name="cat_news">News &amp; politics</string>
+    <string name="cat_howto">How-to &amp; style</string>
+    <string name="cat_sports">Sports</string>
+    <string name="cat_film">Film &amp; animation</string>
+    <string name="cat_vehicles">Cars &amp; vehicles</string>
+    <string name="cat_animals">Pets &amp; animals</string>
+    <string name="cat_travel">Travel &amp; events</string>
+    <string name="cat_people">People &amp; blogs</string>
+    <string name="cat_activism">Nonprofits &amp; activism</string>
+    <string name="cat_art">Art</string>
+    <string name="cat_kids">Kids</string>
+    <string name="cat_food">Food</string>
+</resources>

@@ -1,0 +1,25 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.integrations.BrandingCache
+import io.gitlab.marcosfariasdev.tyba.core.extension.KtorFetcher
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+
+public class Library(
+    public val db: TybaDatabase,
+    public val http: HttpClient = HttpClient {
+        expectSuccess = true
+        install(HttpTimeout) { requestTimeoutMillis = 30_000 }
+    },
+    public val extensionHttp: HttpFetcher = KtorFetcher(),
+    public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    public val clock: () -> Long = { System.currentTimeMillis() },
+) {
+    public val branding: BrandingCache by lazy { BrandingCache(this) }
+    internal val categorizing: Mutex = Mutex()
+}

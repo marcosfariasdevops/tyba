@@ -1,0 +1,23 @@
+{
+    "call": "creator",
+    "args": [
+        "fc-full"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "fc-full",
+        "name": "Fake Channel",
+        "url": "https://fake-channel.example.com/c/fc-full",
+        "avatar": "https://fake-channel.example.com/avatar.jpg",
+        "banner": "https://fake-channel.example.com/banner.jpg",
+        "description": "A fixture channel with every tab.",
+        "subscribers": 1250000,
+        "tabs": [
+            "videos",
+            "shorts",
+            "live",
+            "playlists",
+            "community"
+        ]
+    }
+}

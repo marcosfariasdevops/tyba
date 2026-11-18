@@ -1,0 +1,77 @@
+{
+    "call": "tabItems",
+    "args": [
+        "fc-full",
+        "live",
+        null
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "lv0",
+                "type": "live",
+                "title": "Live now",
+                "url": "https://fake-channel.example.com/watch/lv0",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/lv0.jpg",
+                "publishedAtMillis": 1763300000000
+            },
+            {
+                "id": "lv1",
+                "type": "video",
+                "title": "Past stream 1",
+                "url": "https://fake-channel.example.com/watch/lv1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/lv1.jpg",
+                "durationSeconds": 1764,
+                "publishedAtMillis": 1763213600000
+            },
+            {
+                "id": "lv2",
+                "type": "video",
+                "title": "Past stream 2",
+                "url": "https://fake-channel.example.com/watch/lv2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/lv2.jpg",
+                "durationSeconds": 3228,
+                "publishedAtMillis": 1763127200000
+            },
+            {
+                "id": "lv3",
+                "type": "video",
+                "title": "Past stream 3",
+                "url": "https://fake-channel.example.com/watch/lv3",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/lv3.jpg",
+                "durationSeconds": 4692,
+                "publishedAtMillis": 1763040800000
+            },
+            {
+                "id": "lv4",
+                "type": "video",
+                "title": "Past stream 4",
+                "url": "https://fake-channel.example.com/watch/lv4",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/lv4.jpg",
+                "durationSeconds": 6156,
+                "publishedAtMillis": 1762954400000
+            }
+        ]
+    }
+}

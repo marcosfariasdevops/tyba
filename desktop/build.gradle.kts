@@ -1,0 +1,90 @@
+@file:OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose)
+}
+
+kotlin {
+    jvmToolchain(21)
+    jvm()
+    sourceSets {
+        jvmMain.dependencies {
+            implementation(project(":ui"))
+            implementation(compose.desktop.currentOs)
+            // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
+            implementation(libs.coroutines.swing)
+            // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.
+            implementation(libs.mpv.kmp.core)
+            implementation(libs.mpv.kmp.compose)
+            implementation(libs.jna)
+        }
+        jvmTest.dependencies {
+            implementation(libs.kotlin.test)
+            // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
+            implementation(compose.uiTest)
+            implementation(libs.room.runtime)
+            implementation(libs.coroutines.test)
+            // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
+            implementation(libs.navigation.compose)
+            implementation(libs.sqlite.bundled)
+            // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
+            implementation(libs.bouncycastle)
+        }
+    }
+}
+
+// why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktop:shots` (scripts/shots.sh)
+tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { filter.excludeTestsMatching("*.shots.*") }
+tasks.register<Test>("shots") {
+    group = "verification"
+    val t = kotlin.jvm().compilations["test"]
+    classpath = t.runtimeDependencyFiles + t.output.allOutputs
+    testClassesDirs = t.output.classesDirs
+    filter.includeTestsMatching("*.shots.*")
+    // why: one class per size (PhoneShots, TabletShots, DesktopShots), each in its own JVM
+    maxParallelForks = 3
+    // -Pshots=feed-* renders only the shots whose name matches the glob
+    providers.gradleProperty("shots").orNull?.let { systemProperty("shots.only", it) }
+    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
+    systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+    outputs.upToDateWhen { false }
+    testLogging.showStandardStreams = true
+}
+
+compose.desktop {
+    application {
+        mainClass = "io.gitlab.marcosfariasdev.tyba.desktop.MainKt"
+        // why: the Flatpak builds libmpv into /app/lib (player comes in a later step).
+        jvmArgs("-Djna.library.path=/app/lib", "-Dmpv.kmp.native.dir=/app/lib")
+        nativeDistributions {
+            packageName = "tyba"
+            packageVersion = project.version.toString()
+            // why: a macOS package refuses a 0.x version, so the DMG/PKG lifts the major to 1
+            macOS { packageVersion = project.version.toString().replace(Regex("^0\\."), "1.") }
+            modules("java.desktop", "jdk.unsupported")
+        }
+    }
+}
+
+// scripts/portable.sh: the app's jars for another OS, with that OS's Skia in place of this host's (jpackage builds only for its own OS)
+listOf("windows-x64", "macos-arm64", "macos-x64").forEach { target ->
+    val runtime = configurations.named("jvmRuntimeClasspath")
+    val skia = configurations.create("portableSkia-$target") {
+        isCanBeConsumed = false
+        isTransitive = false
+        withDependencies {
+            val host = runtime.get().resolvedConfiguration.resolvedArtifacts.first { it.name.startsWith("skiko-awt-runtime-") }
+            add(project.dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-$target:${host.moduleVersion.id.version}"))
+        }
+    }
+    tasks.register<Sync>("portableJars-$target") {
+        from(tasks.named("jvmJar"))
+        from(runtime.map { c -> c.filter { "linux-x64" !in it.name } })
+        from(skia)
+        into(layout.buildDirectory.dir("portable/$target/app"))
+        // why: androidx and org.jetbrains.androidx publish jars with the same file name, so a cached jar takes its group as a prefix
+        eachFile { file.parentFile?.parentFile?.parentFile?.parentFile?.takeIf { it.parentFile?.name == "files-2.1" }?.let { name = "${it.name}-$name" } }
+    }
+}

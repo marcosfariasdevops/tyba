@@ -1,0 +1,51 @@
+package io.gitlab.marcosfariasdev.tyba.desktop
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.loadSvgPainter
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.core.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.core.library.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.core.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
+import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import kotlinx.coroutines.MainScope
+
+fun main() {
+    val library = openLibrary(desktopDataDir())
+    val scope = MainScope()
+    var windowState: WindowState? = null
+    val platform = DesktopPlayerPlatform(scope) { windowState }
+    val controller = PlayerController(library, platform.engine, scope)
+    // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
+    val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir())).apply { start(); watchPlayback(controller, scope, library.clock) }
+    val player = PlayerUi(library, controller, platform, downloads)
+    // why: escape hatch for window managers where the app-drawn frame misbehaves
+    val decorated = System.getenv("TYBA_DECORATED") == "1"
+    application {
+        val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
+        val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
+        val quit = { platform.engine.release(); exitApplication() }
+        Window(onCloseRequest = quit, state = state, title = "Tyba", icon = icon, undecorated = !decorated) {
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(640, 480) }
+            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, quit) }
+            Box(Modifier.fillMaxSize()) {
+                App(library, player, desktop = true, window = controls)
+                if (controls != null) ResizeEdges(state)
+            }
+        }
+    }
+}

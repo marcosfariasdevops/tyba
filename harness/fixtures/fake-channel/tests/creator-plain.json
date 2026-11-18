@@ -1,0 +1,15 @@
+{
+    "call": "creator",
+    "args": [
+        "fc-plain"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "fc-plain",
+        "name": "Plain Channel",
+        "url": "https://fake-channel.example.com/c/fc-plain",
+        "avatar": "https://fake-channel.example.com/avatar.jpg",
+        "description": "No tabs reported.",
+        "subscribers": 1000
+    }
+}

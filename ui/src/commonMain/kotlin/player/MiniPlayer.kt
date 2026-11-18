@@ -1,0 +1,73 @@
+package io.gitlab.marcosfariasdev.tyba.ui.player
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_close
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_next
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_pause
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_play
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+// material-icons-extended is not a dependency; these are the Material "pause" and "skip_next" paths.
+
+@Composable
+fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
+    val np = player.controller.nowPlaying.collectAsState().value ?: return
+    val st by player.platform.engine.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    Surface(modifier, tonalElevation = 3.dp) {
+        Column {
+            if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), onSeek = {}, compact = true)
+            Row(Modifier.fillMaxWidth().height(64.dp).clickable { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
+                    // The desktop renderer needs a composed surface to keep drawing video.
+                    if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
+                    else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
+                }
+                IconButton({ player.controller.togglePlay() }) {
+                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp))
+                    else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+                    else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                }
+                IconButton({ scope.launch { player.controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next)) }
+                IconButton({ scope.launch { player.controller.close() } }) { Icon(Icons.Default.Close, stringResource(Res.string.miniplayer_close)) }
+            }
+        }
+    }
+}

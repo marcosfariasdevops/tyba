@@ -1,0 +1,123 @@
+package io.gitlab.marcosfariasdev.tyba.harness
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpRequest
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.core.extension.IndexEntry
+import io.gitlab.marcosfariasdev.tyba.core.extension.MemoryStore
+import io.gitlab.marcosfariasdev.tyba.core.extension.RepoIndex
+import io.gitlab.marcosfariasdev.tyba.core.extension.VerifiedExtension
+import io.gitlab.marcosfariasdev.tyba.core.extension.requireLoadable
+import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
+import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import org.bouncycastle.math.ec.rfc8032.Ed25519
+import java.io.File
+import java.security.SecureRandom
+import kotlin.io.encoding.Base64
+
+internal val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+
+@Serializable
+data class Exchange(val request: HttpRequest, val response: HttpResponse)
+
+@Serializable
+data class Recording(
+    val call: String,
+    val args: List<String?>,
+    val exchanges: List<Exchange>,
+    val output: JsonElement,
+    val grants: List<String> = emptyList(),
+)
+
+class ExtensionDir(val dir: File) {
+    val manifestFile = File(dir, "manifest.json")
+    val bundleFile = File(dir, "dist/index.js")
+    val testsDir = File(dir, "tests")
+
+    fun load(): VerifiedExtension {
+        val manifest = json.decodeFromString<Manifest>(manifestFile.readText())
+        requireLoadable(manifest)
+        return VerifiedExtension(manifest, bundleFile.readText())
+    }
+}
+
+suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElement {
+    fun arg(i: Int) = requireNotNull(args.getOrNull(i)) { "$call: argument ${i + 1} is required" }
+    return when (call) {
+        "search" -> json.encodeToJsonElement(search(arg(0), args.getOrNull(1)))
+        "feed" -> json.encodeToJsonElement(feed(args.getOrNull(0), args.getOrNull(1)))
+        "feeds" -> json.encodeToJsonElement(feeds())
+        "creator" -> json.encodeToJsonElement(creator(arg(0)))
+        "uploads" -> json.encodeToJsonElement(uploads(arg(0), args.getOrNull(1)))
+        "tabItems" -> json.encodeToJsonElement(tabItems(arg(0), json.decodeFromString<CreatorTab>("\"${arg(1)}\""), args.getOrNull(2)))
+        "playlists" -> json.encodeToJsonElement(playlists(arg(0), args.getOrNull(1)))
+        "playlist" -> json.encodeToJsonElement(playlist(arg(0), args.getOrNull(1)))
+        "posts" -> json.encodeToJsonElement(posts(arg(0), args.getOrNull(1)))
+        "detail" -> json.encodeToJsonElement(detail(arg(0)))
+        "streams" -> json.encodeToJsonElement(streams(arg(0)))
+        "segments" -> json.encodeToJsonElement(segments(arg(0), arg(1), arg(2)))
+        else -> throw IllegalArgumentException("unknown call: $call")
+    }
+}
+
+suspend fun record(ext: VerifiedExtension, call: String, args: List<String?>, live: HttpFetcher, grants: List<String> = emptyList()): Recording {
+    val exchanges = mutableListOf<Exchange>()
+    val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { exchanges += Exchange(req, it) } }
+    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants).use { it.invoke(call, args) }
+    return Recording(call, args, exchanges, output, grants)
+}
+
+class ReplayFailure(message: String) : Exception(message)
+
+suspend fun replay(ext: VerifiedExtension, rec: Recording) {
+    val unused = rec.exchanges.toMutableList()
+    val offline = HttpFetcher { req ->
+        val hit = unused.firstOrNull { it.request == req }
+            ?: throw ReplayFailure("unrecorded request: ${req.method} ${req.url}")
+        unused.remove(hit)
+        hit.response
+    }
+    val output = ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants).use { it.invoke(rec.call, rec.args) }
+    if (output != rec.output) {
+        throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")
+    }
+}
+
+fun keygen(): Pair<ByteArray, ByteArray> {
+    val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
+    val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
+    return secret to public
+}
+
+fun publicKeyOf(secret: ByteArray): ByteArray =
+    ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
+
+fun sign(secret: ByteArray, manifest: ByteArray, bundle: ByteArray): String {
+    val msg = signedMessage(manifest, bundle)
+    val sig = ByteArray(Ed25519.SIGNATURE_SIZE)
+    Ed25519.sign(secret, 0, msg, 0, msg.size, sig, 0)
+    return Base64.encode(sig)
+}
+
+fun buildIndex(out: File, secret: ByteArray, extensions: List<ExtensionDir>): RepoIndex {
+    val public = publicKeyOf(secret)
+    val entries = extensions.map { ext ->
+        val manifest = ext.manifestFile.readBytes()
+        val bundle = ext.bundleFile.readBytes()
+        val signature = sign(secret, manifest, bundle)
+        val verified = verifyExtension(public, manifest, bundle, signature)
+        val id = verified.manifest.id
+        File(out, id).mkdirs()
+        File(out, "$id/manifest.json").writeBytes(manifest)
+        File(out, "$id/index.js").writeBytes(bundle)
+        IndexEntry(id, verified.manifest.name, verified.manifest.version, "$id/manifest.json", "$id/index.js", signature)
+    }
+    return RepoIndex(Base64.encode(public), entries).also { File(out, "index.json").writeText(json.encodeToString(it)) }
+}

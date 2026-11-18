@@ -1,0 +1,83 @@
+# Player manual checklist
+
+Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/features/player/grill.md` §9.
+
+## How to run
+
+- Desktop: `mst flatpak` (or `sh scripts/flatpak.sh`).
+- Android: `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew :android:installDebug`.
+- Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; the public test streams named in `spikes/desktop-player-mpv/src/main/kotlin/Main.kt` (GPAC separate A/V, Akamai DASH, Unified Streaming live HLS), reached through a dev extension or a local fixture.
+
+## Core cases
+
+| Case | Desktop Flatpak | Android |
+|---|---|---|
+| DASH separate A/V in sync (`avsync` small; no 7 s offset on desktop, EDL path) | [ ] | [ ] |
+| Live HLS opens at the edge | [ ] | [ ] |
+| Live HLS: DVR seek back, "Live" returns to the edge | [ ] | [ ] |
+| Live HLS: no speed control, no resume | [ ] | [ ] |
+| Podcast MP3 plays the enclosure | [ ] | [ ] |
+| Podcast MP3 resumes after 10 s | [ ] | [ ] |
+| Podcast MP3 marked finished in the last 5 % | [ ] | [ ] |
+
+## Features
+
+| Feature | Desktop Flatpak | Android |
+|---|---|---|
+| Entry from the feed and the item menu | [ ] | [ ] |
+| Quality: Auto vs fixed; the default-quality setting | [ ] | [ ] |
+| Audio track: system language, then original | [ ] | [ ] |
+| Subtitles on/off (and `c`) | [ ] | [ ] |
+| Chapters on the seek bar and in the Chapters tab | [ ] | [ ] |
+| Side panel tabs: hidden when empty; Queue by default when the queue has items, else Up next | [ ] | [ ] |
+| Up next: tap plays the suggestion; nothing autoplays at the end | [ ] | [ ] |
+| Like / Dislike exclude each other; Disliked playlist in Library | [ ] | [ ] |
+| Return YouTube Dislike on: count next to Dislike on a YouTube video, none on PeerTube | [ ] | [ ] |
+| Segments (fixture extension): skip toast + Undo, ask, ignore | [ ] | [ ] |
+| Speed 0.25-3x, remembered | [ ] | [ ] |
+| Resume; History tab: grouping, search, remove, clear with confirm | [ ] | [ ] |
+| Pause history records nothing | [ ] | [ ] |
+| Queue: add, play next, reorder, clear, auto-advance | [ ] | [ ] |
+| Queue: Shift+N / Shift+P; notification next/previous | [ ] | [ ] |
+| Background audio and mini-player | [ ] | [ ] |
+| Lock-screen/notification controls | n/a | [ ] |
+| Auto PiP on Home with video | n/a | [ ] |
+| Audio-only mode | [ ] | [ ] |
+| Every shortcut of grill §9 | [ ] | [ ] (hardware keyboard) |
+| Screenshot: `~/Pictures/tyba/` inside the Flatpak (xdg-pictures) / `Pictures/tyba` | [ ] | [ ] |
+| Theater and fullscreen | [ ] | [ ] |
+| Stats overlay values | [ ] | [ ] |
+
+## Downloads
+
+| Case | Desktop Flatpak | Android |
+|---|---|---|
+| Manual download from the feed menu, history menu, queue button and player button; "Download audio only" | [ ] | [ ] |
+| Download quality setting ("Same as playback" by default) is honoured | [ ] | [ ] |
+| Separate A/V (DASH test stream through an extension) muxes into one file that plays in sync (desktop `.mkv` via ffmpeg, Android `.mp4` via the Media3 muxer) | [ ] | [ ] |
+| HLS/DASH manifest-only item: desktop downloads it; Android shows "Download unavailable" | [ ] | [ ] |
+| Live item: no download entry | [ ] | [ ] |
+| Archive as you go: off by default; the feed card's Turn on / Not now shows once; after 30 s of playing (pauses and seeks don't count) the item appears under Archive at the height being played; audio-only mode archives audio | [ ] | [ ] |
+| "Always archive" on a subscription: a later refresh queues only newly published items, with the toggle off | [ ] | [ ] |
+| Wi-Fi only: an archive download waits on mobile data; a manual one runs | n/a | [ ] |
+| Pause, resume, cancel, delete (file removed), pin; a failed download retries, then shows Failed with Retry | [ ] | [ ] |
+| Offline playback: airplane mode / network off, a downloaded item plays from the file with title, chapters, description and sidecar subtitles; the feed shows "Downloaded" | [ ] | [ ] |
+| Eviction: with a small cap (Settings › Downloads), the oldest-watched archive item goes first; pinned and manual items stay; the header shows space used and the cap | [ ] | [ ] |
+| Location: desktop "Move to ~/Videos/tyba" works inside the Flatpak (`xdg-videos/tyba`); Android moves to the SD card volume | [ ] | [ ] |
+| Background: Android keeps downloading with the app in the background and shows a progress notification; desktop resumes unfinished downloads at the next launch | [ ] | [ ] |
+| Backup restore on another device: downloads show "File missing" with "Download again"; always-archive flags and pinned state survive | [ ] | [ ] |
+
+## Hardware (open from ADR 0001)
+
+Not blocking step 5 (grill §10).
+
+- [ ] VA-API hwdec with `--device=dri`
+- [ ] An OpenGL render path
+- [ ] 1080p CPU cost
+- [ ] HiDPI and fractional scaling
+
+## Result log
+
+| Date | Device | Build | Pass/fail | Notes |
+|---|---|---|---|---|
+| | | | | |

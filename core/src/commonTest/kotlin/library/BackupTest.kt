@@ -1,0 +1,155 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class BackupTest {
+    private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5, alwaysArchiveSinceMillis = 7)
+    private val b = Subscription(RSS_SOURCE, "http://b", "B", url = "http://b", avatar = "av")
+
+    private suspend fun fill(lib: Library) {
+        lib.db.subscriptions().insertIgnore(listOf(a, b))
+        val g1 = lib.db.groups().insert(Group(name = "One", position = 0, types = setOf(ContentType.VIDEO), sources = setOf("rss")))
+        val g2 = lib.db.groups().insert(Group(name = "Two", position = 1))
+        lib.db.groups().insert(Group(name = "All", position = 2, allChannels = true))
+        lib.db.groups().addMembers(listOf(GroupMember(g1, a.source, a.creatorId), GroupMember(g2, a.source, a.creatorId), GroupMember(g2, b.source, b.creatorId)))
+        lib.db.extensions().insertRepos(listOf(Repo("http://repo", "key")))
+        lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
+        lib.db.settings().put(Setting("theme", "dark"))
+        lib.db.settings().put(Setting("device.x", "1"))
+        lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false))
+        lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
+        val mix = lib.createPlaylist("Mix")
+        lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
+        lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
+    }
+
+    private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
+        "rss", id, ContentType.VIDEO, "T", "http://d", kind = DownloadKind.ARCHIVE, status = status, pinned = true, path = path,
+        sizeBytes = 3, detailJson = "{}", createdAtMillis = 1, completedAtMillis = 2,
+    )
+
+    private suspend fun snapshot(lib: Library) = listOf(
+        lib.db.subscriptions().list().map { it.copy(lastRefreshMillis = null) },
+        lib.db.groups().list().map { it.copy(id = 0) },
+        lib.db.groups().list().flatMap { g -> lib.db.groups().listMembers().filter { it.groupId == g.id }.map { g.name to it.source + it.creatorId } }.toSet(),
+        lib.db.extensions().listRepos().map { it.url to it.publicKey },
+        lib.db.extensions().listGrants(),
+        lib.db.settings().list().filter { !it.key.startsWith("device.") },
+        lib.db.history().list(),
+        lib.db.downloads().list(),
+        lib.db.playlists().list().map { it.name to it.builtin },
+        lib.db.playlists().listEntries().map { e ->
+            val p = lib.db.playlists().get(e.playlistId)!!
+            Triple(p.builtin?.name ?: p.name, e.itemId, e.position)
+        }.toSet(),
+    )
+
+    @Test fun roundTrip() = runTest {
+        val src = testLibrary()
+        fill(src)
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(snapshot(src), snapshot(dst))
+        assertNull(dst.db.settings().get("device.x"))
+        assertEquals("dark", dst.db.settings().get("theme"))
+    }
+
+    @Test fun restoresBackupWithoutHistoryKey() = runTest {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
+        val lib = testLibrary()
+        fill(lib)
+        lib.restoreBackup(out.toByteArray())
+        assertTrue(lib.db.history().list().isEmpty())
+    }
+
+    @Test fun restoreWithoutPlaylistsKeepsLocal() = runTest {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
+        val lib = testLibrary()
+        fill(lib)
+        lib.restoreBackup(out.toByteArray())
+        assertEquals(listOf("Liked", "Disliked", "Watch later", "Mix"), lib.db.playlists().list().map { it.name })
+        assertEquals(setOf("p1", "v1"), lib.db.playlists().listEntries().map { it.itemId }.toSet())
+    }
+
+    @Test fun restoreMarksMissingFiles() = runTest {
+        val src = testLibrary()
+        src.db.downloads().upsert(download("gone", "/nonexistent/x.mp4"))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        val d = dst.db.downloads().get("rss", "gone")!!
+        assertEquals(DownloadStatus.MISSING, d.status)
+        assertTrue(d.pinned)
+        assertEquals(DownloadKind.ARCHIVE, d.kind)
+    }
+
+    @Test fun restoreKeepsLocalDownloads() = runTest {
+        val src = testLibrary()
+        fill(src)
+        val dst = testLibrary()
+        dst.db.downloads().upsert(download("X", null, DownloadStatus.QUEUED))
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(setOf("X", "d1"), dst.db.downloads().list().map { it.itemId }.toSet())
+    }
+
+    @Test fun restoreReplaces() = runTest {
+        val src = testLibrary()
+        fill(src)
+        val dst = testLibrary()
+        dst.db.subscriptions().insertIgnore(listOf(Subscription("rss", "old", "Old")))
+        dst.db.groups().insert(Group(name = "Old", position = 0))
+        dst.db.settings().put(Setting("stale", "1"))
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(setOf("A", "B"), dst.db.subscriptions().list().map { it.name }.toSet())
+        assertEquals(listOf("One", "Two", "All"), dst.db.groups().list().map { it.name })
+        assertNull(dst.db.settings().get("stale"))
+    }
+
+    @Test fun rejectsBadInput() = runTest {
+        val lib = testLibrary()
+        fill(lib)
+        val before = snapshot(lib)
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":99,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
+        assertFailsWith<BackupRejected> { lib.restoreBackup(out.toByteArray()) }
+        assertFailsWith<BackupRejected> { lib.restoreBackup("not gzip".encodeToByteArray()) }
+        assertEquals(before, snapshot(lib))
+    }
+
+    @Test fun autoBackup() = runTest {
+        var now = 1_000_000L
+        val lib = Library(
+            Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
+            scope = CoroutineScope(Dispatchers.Unconfined), clock = { now },
+        )
+        val written = mutableListOf<String>()
+        val write: suspend (String, ByteArray) -> Unit = { n, _ -> written += n }
+        assertFalse(lib.autoBackupIfDue(write))
+        lib.db.settings().put(Setting(AUTO_BACKUP_FOLDER, "f"))
+        assertTrue(lib.autoBackupIfDue(write))
+        now += AUTO_BACKUP_INTERVAL_MILLIS - 1
+        assertFalse(lib.autoBackupIfDue(write))
+        now += 1
+        assertTrue(lib.autoBackupIfDue(write))
+        assertEquals(2, written.size)
+        assertTrue(written[0].matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.json\\.gz")))
+        now += AUTO_BACKUP_INTERVAL_MILLIS
+        val last = lib.db.settings().get(AUTO_BACKUP_LAST)
+        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue { _, _ -> error("disk") } }
+        assertEquals(last, lib.db.settings().get(AUTO_BACKUP_LAST))
+    }
+}

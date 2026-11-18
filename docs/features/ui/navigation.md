@@ -1,0 +1,34 @@
+# Navigation
+
+Owner decision, 2026-11-17. Before it the app had five tabs (Feed, Library, History, Browse, More); Downloads and Groups sat behind "More" and the Queue could only be seen inside the player.
+
+## Destinations
+
+The same four on every size: a bottom bar under 600dp of window width, a rail from there up, and on the desktop build from 1100dp a header instead of the rail (picked from the `prototype/desktop-shell` tag, variant B).
+
+1. **Feed**: the merged feed.
+2. **Subscriptions**: the channels grid with group chips. "Manage groups" in the top bar opens the groups list; the group editor is its own route, so Back returns to the list and asks before dropping unsaved edits.
+3. **Library**: Queue, History, Playlists and Downloads behind one segmented control. Playlists lists Liked, Disliked and Watch later first, then the user's. It reopens on the last section (`device.library.section`). The nav item carries a badge with the number of running or queued downloads.
+4. **Browse**: one query searches every installed searchable extension at once; the results are merged, each card carries a source badge and its source's icon (letter avatar when the extension has none), and source chips (default All) filter them. Above the grid, channel chips list the creators in the results plus the subscriptions whose name matches the query; a chip opens the channel page. Opening a channel, playlist or video from the results and going back returns to the same query, results and scroll position.
+
+Selecting the destination that is already showing scrolls its list to the top; from one of its sub-screens it goes back to its root.
+
+## Settings
+
+Not a destination: a gear in the top bar of the four top-level screens on a phone, an item pinned to the bottom of the rail elsewhere. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. From 840dp of window width it is two-pane (categories left, content right); below that it drills down. Content is capped at 720dp.
+
+## Lists
+
+History, Downloads and Browse results share the Feed's grid and layout menu (`MediaGrid`, `LayoutAction`), each with its own `device.*.density` setting. The Queue is always a list, because it is reordered. A list row is capped at 960dp.
+
+## Channel page
+
+Opened from any creator name, a subscription card, a Browse channel chip or the player. Banner, avatar, subscriber count, description, Subscribe/Unsubscribe (opens the subscribe dialog: groups multi-select, inline new group; the same dialog from every entry point, including the Browse result menu), then a tab row. Only the tabs the source reports show, Videos first; one tab means no row. Sources without a creator page show the channel's feed items instead.
+
+Playlists opens a source playlist page. Community posts are read-only (text, images, counts, embedded video, poll results; no voting or comments); a card opens the post in the browser. Members-only items get an outline and a lock everywhere (cards, posts, lists), and the player says the video is for members. The page opens from cache, then refreshes in place.
+
+## Desktop header
+
+From 1100dp of window width the desktop build shows one header: wordmark, the four destinations as a connected button group, a search field and Settings. Its search field is the only search bar there: it runs its query in Browse across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Narrower desktop windows fall back to the rail.
+
+The desktop window is undecorated: the header is its title bar (below 1100dp, and over the expanded player, a slim title bar with the wordmark takes its place). Drag it to move the window, double-click it to maximize or restore; minimize, maximize/restore and close sit at its right end. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.

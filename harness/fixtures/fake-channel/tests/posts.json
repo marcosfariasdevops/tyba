@@ -1,0 +1,96 @@
+{
+    "call": "posts",
+    "args": [
+        "fc-full",
+        null
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "po1",
+                "url": "https://fake-channel.example.com/post/po1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "text": "A long post.\n\nIt has several paragraphs and lines.\nLine three of the first paragraph goes here, long enough to wrap in a narrow column.\n\nLast paragraph.",
+                "publishedAtMillis": 1763296400000,
+                "likes": 200,
+                "comments": 20,
+                "membersOnly": true
+            },
+            {
+                "id": "po2",
+                "url": "https://fake-channel.example.com/post/po2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "text": "Two pictures",
+                "publishedAtMillis": 1763292800000,
+                "images": [
+                    "https://fake-channel.example.com/img/1.jpg",
+                    "https://fake-channel.example.com/img/2.jpg"
+                ],
+                "likes": 300,
+                "comments": 30
+            },
+            {
+                "id": "po3",
+                "url": "https://fake-channel.example.com/post/po3",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "text": "Watch this",
+                "publishedAtMillis": 1763289200000,
+                "likes": 400,
+                "comments": 40,
+                "video": {
+                    "id": "emb1",
+                    "type": "video",
+                    "title": "Embedded video",
+                    "url": "https://fake-channel.example.com/watch/emb1",
+                    "creator": {
+                        "id": "fc-full",
+                        "name": "Fake Channel"
+                    },
+                    "thumbnail": "https://fake-channel.example.com/thumb/emb1.jpg",
+                    "durationSeconds": 483,
+                    "publishedAtMillis": 1763289200000
+                }
+            },
+            {
+                "id": "po4",
+                "url": "https://fake-channel.example.com/post/po4",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "text": "Pick one",
+                "publishedAtMillis": 1763285600000,
+                "likes": 500,
+                "comments": 50,
+                "poll": {
+                    "choices": [
+                        {
+                            "text": "Cats",
+                            "votePercent": 52.5
+                        },
+                        {
+                            "text": "Dogs",
+                            "votePercent": 30.0
+                        },
+                        {
+                            "text": "Birds",
+                            "votePercent": 17.5
+                        }
+                    ],
+                    "totalVotes": 2048
+                }
+            }
+        ],
+        "nextCursor": "p2"
+    }
+}

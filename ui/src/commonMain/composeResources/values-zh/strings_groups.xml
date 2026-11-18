@@ -1,0 +1,24 @@
+<resources>
+    <string name="groups_title">分组</string>
+    <string name="groups_empty">分组可将频道归类，方便筛选动态。创建一个开始使用吧。</string>
+    <string name="groups_new">新建分组</string>
+    <string name="groups_all_channels">所有频道</string>
+    <string name="groups_no_channels">没有频道</string>
+    <string name="groups_n_channels">%1$d 个频道</string>
+    <string name="groups_one_channel">1 个频道</string>
+    <string name="groups_types_summary">类型：%1$s</string>
+    <string name="groups_sources_summary">来源：%1$s</string>
+    <string name="groups_edit">编辑分组</string>
+    <string name="groups_delete">删除分组</string>
+    <string name="groups_delete_title">删除分组？</string>
+    <string name="groups_delete_body">删除“%1$s”？其中的频道仍保持订阅。</string>
+    <string name="groups_name">名称</string>
+    <string name="groups_content_types">内容类型</string>
+    <string name="groups_sources">来源</string>
+    <string name="groups_no_selection_any">未选择即表示全部。</string>
+    <string name="groups_channels">频道</string>
+    <string name="groups_also_in">同时属于：%1$s</string>
+    <string name="groups_all_channels_hint">所有符合上述类型和来源的订阅</string>
+    <string name="groups_discard_title">放弃更改？</string>
+    <string name="groups_discard_confirm">放弃</string>
+</resources>

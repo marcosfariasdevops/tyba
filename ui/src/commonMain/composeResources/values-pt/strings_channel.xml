@@ -1,0 +1,26 @@
+<resources>
+    <string name="channel_subscribers">%1$s inscritos</string>
+    <string name="channel_subscribe">Inscrever-se</string>
+    <string name="channel_unsubscribe">Cancelar inscrição</string>
+    <string name="channel_uploads">Envios</string>
+    <string name="channel_local_note">Esta fonte não tem página de canal. Mostrando vídeos do seu feed.</string>
+    <string name="channel_failed">Não foi possível carregar o canal: %1$s</string>
+    <string name="channel_empty">Nenhum vídeo ainda</string>
+    <string name="channel_open">Ir para o canal</string>
+    <string name="channel_load_more">Carregar mais</string>
+    <string name="channel_show_more">Mostrar mais</string>
+    <string name="channel_show_less">Mostrar menos</string>
+    <string name="channel_tab_videos">Vídeos</string>
+    <string name="channel_tab_shorts">Shorts</string>
+    <string name="channel_tab_live">Ao vivo</string>
+    <string name="channel_tab_playlists">Playlists</string>
+    <string name="channel_tab_community">Comunidade</string>
+    <string name="channel_tab_empty">Nada por aqui ainda</string>
+    <string name="channel_playlist_count">%1$d vídeos</string>
+    <string name="channel_post_likes">%1$s curtidas</string>
+    <string name="channel_post_comments">%1$s comentários</string>
+    <string name="channel_poll_votes">%1$s votos</string>
+    <string name="channel_post_show_more">Ler mais</string>
+    <string name="channel_post_image">Imagem da postagem</string>
+    <string name="playlist_remote_empty">Esta playlist está vazia</string>
+</resources>

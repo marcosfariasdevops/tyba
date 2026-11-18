@@ -1,0 +1,19 @@
+<resources>
+    <string name="dlset_archive">Arquivar automaticamente</string>
+    <string name="dlset_archive_hint">Guarda uma cópia de tudo que você assiste por 30 segundos, na qualidade assistida.</string>
+    <string name="dlset_cap">Espaço do arquivo</string>
+    <string name="dlset_cap_hint">Os itens arquivados assistidos há mais tempo são removidos primeiro. Itens fixados e downloads manuais nunca são removidos.</string>
+    <string name="dlset_wifi">Arquivar só no Wi-Fi</string>
+    <string name="dlset_quality">Qualidade do download</string>
+    <string name="dlset_quality_hint">Para downloads que você inicia.</string>
+    <string name="dlset_quality_follow">Igual à reprodução</string>
+    <string name="dlset_location">Local</string>
+    <string name="dlset_location_default">Armazenamento do app</string>
+    <string name="dlset_move_title">Mover downloads?</string>
+    <string name="dlset_move_body">Os arquivos existentes serão copiados para %1$s.</string>
+    <string name="dlset_move_confirm">Mover</string>
+    <string name="dlset_moving">Movendo…</string>
+    <string name="dlset_move_failed">Falha ao mover: %1$s</string>
+    <string name="pickers_auto">Auto</string>
+    <string name="dlset_cap_value">%1$d GB</string>
+</resources>

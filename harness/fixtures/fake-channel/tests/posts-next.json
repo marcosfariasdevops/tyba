@@ -1,0 +1,46 @@
+{
+    "call": "posts",
+    "args": [
+        "fc-full",
+        "p2"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "po5",
+                "url": "https://fake-channel.example.com/post/po5",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "text": "One more text post.",
+                "publishedAtMillis": 1763282000000,
+                "likes": 600,
+                "comments": 60
+            },
+            {
+                "id": "po6",
+                "url": "https://fake-channel.example.com/post/po6",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "text": "Poll without results",
+                "publishedAtMillis": 1763278400000,
+                "likes": 700,
+                "comments": 70,
+                "poll": {
+                    "choices": [
+                        {
+                            "text": "Yes"
+                        },
+                        {
+                            "text": "No"
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+}

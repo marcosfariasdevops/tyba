@@ -1,0 +1,103 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.Room
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+
+private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
+    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase/$version.json").readText())
+        .jsonObject.getValue("database").jsonObject
+    val file = File.createTempFile("tyba-v$version", ".db").also { it.delete() }
+    BundledSQLiteDriver().open(file.path).apply {
+        for (e in schema.getValue("entities").jsonArray) {
+            val o = e.jsonObject
+            val table = o.getValue("tableName").jsonPrimitive.content
+            execSQL(o.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table))
+            o["indices"]?.jsonArray?.forEach { execSQL(it.jsonObject.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", table)) }
+        }
+        schema.getValue("setupQueries").jsonArray.forEach { execSQL(it.jsonPrimitive.content) }
+        seed()
+        execSQL("PRAGMA user_version = $version")
+        close()
+    }
+    return file
+}
+
+class MigrationTest {
+    // why: builds a real v1 file from the exported schema, so the auto-migrations run on existing users' data
+    @Test fun v1To2KeepsData() = runBlocking<Unit> {
+        val file = fileAt(1) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf("A"), db.subscriptions().list().map { it.name })
+        db.history().upsert(HistoryEntry("rss", "i", ContentType.PODCAST, "t", "u", lastWatchedAtMillis = 2))
+        assertEquals(1, db.history().list().size)
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v2To3KeepsData() = runBlocking<Unit> {
+        val file = fileAt(2) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'PODCAST', 't', 'u', 5, 2, 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf<Long?>(null), db.subscriptions().list().map { it.alwaysArchiveSinceMillis })
+        assertEquals(1, db.history().list().size)
+        db.downloads().upsert(DownloadEntry("rss", "i", ContentType.PODCAST, "t", "u", kind = DownloadKind.ARCHIVE, createdAtMillis = 3))
+        assertEquals(DownloadStatus.QUEUED, db.downloads().get("rss", "i")?.status)
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v4To5KeepsData() = runBlocking<Unit> {
+        val file = fileAt(4) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'https://a/feed', 'A', 'PODCAST', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf(false), db.feed().observe().first().map { it.membersOnly })
+        val entry = ChannelCacheEntry("rss", "https://a/feed", "creator", "{}", 7)
+        db.channelCache().put(entry)
+        assertEquals(entry, db.channelCache().get("rss", "https://a/feed", "creator"))
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v5To6KeepsData() = runBlocking<Unit> {
+        val file = fileAt(5) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('youtube', 'UCa', 'A', 1)")
+            execSQL("INSERT INTO user_groups (name, position, types, sources, allChannels) VALUES ('G', 0, '', '', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf(null), db.subscriptions().list().map { it.category })
+        assertEquals(listOf(null), db.groups().list().map { it.autoCategory })
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v6To7AddsItemCategories() = runBlocking<Unit> {
+        val file = fileAt(6) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, category) VALUES ('youtube', 'UCa', 'A', 1, 'Music')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf("Music"), db.subscriptions().list().map { it.category })
+        db.itemCategories().put(ItemCategory("youtube", "v", "Gaming"))
+        assertEquals("Gaming", db.itemCategories().get("youtube", "v"))
+        db.close()
+        file.delete()
+    }
+}

@@ -1,0 +1,15 @@
+<resources>
+    <string name="feed_refresh">Refresh</string>
+    <string name="feed_failed">%1$d feeds failed</string>
+    <string name="feed_no_extension">%1$d subscriptions need an extension</string>
+    <string name="feed_empty_no_subs">No subscriptions yet. Add some in Subscriptions, or import them in Settings › Data &amp; backup.</string>
+    <string name="feed_empty_no_items">Nothing here yet.</string>
+    <string name="feed_play_next">Play next</string>
+    <string name="feed_add_to_queue">Add to queue</string>
+    <string name="feed_open_in_browser">Open in browser</string>
+    <string name="feed_added_to_queue">Added to queue</string>
+    <string name="feed_playing_next">Playing next</string>
+    <string name="feed_empty_filtered">Nothing matches these filters.</string>
+    <string name="feed_empty_open_subscriptions">Go to Subscriptions</string>
+    <string name="feed_clear_filters">Clear filters</string>
+</resources>

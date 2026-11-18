@@ -1,0 +1,26 @@
+<resources>
+    <string name="channel_subscribers">%1$s subscribers</string>
+    <string name="channel_subscribe">Subscribe</string>
+    <string name="channel_unsubscribe">Unsubscribe</string>
+    <string name="channel_uploads">Uploads</string>
+    <string name="channel_local_note">This source has no channel page. Showing videos from your feed.</string>
+    <string name="channel_failed">Could not load the channel: %1$s</string>
+    <string name="channel_empty">No videos yet</string>
+    <string name="channel_open">Go to channel</string>
+    <string name="channel_load_more">Load more</string>
+    <string name="channel_show_more">Show more</string>
+    <string name="channel_show_less">Show less</string>
+    <string name="channel_tab_videos">Videos</string>
+    <string name="channel_tab_shorts">Shorts</string>
+    <string name="channel_tab_live">Live</string>
+    <string name="channel_tab_playlists">Playlists</string>
+    <string name="channel_tab_community">Community</string>
+    <string name="channel_tab_empty">Nothing here yet</string>
+    <string name="channel_playlist_count">%1$d videos</string>
+    <string name="channel_post_likes">%1$s likes</string>
+    <string name="channel_post_comments">%1$s comments</string>
+    <string name="channel_poll_votes">%1$s votes</string>
+    <string name="channel_post_show_more">Read more</string>
+    <string name="channel_post_image">Post image</string>
+    <string name="playlist_remote_empty">This playlist is empty</string>
+</resources>

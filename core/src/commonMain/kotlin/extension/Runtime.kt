@@ -1,0 +1,156 @@
+package io.gitlab.marcosfariasdev.tyba.core.extension
+
+import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.binding.asyncFunction
+import com.dokar.quickjs.binding.define
+import com.dokar.quickjs.binding.function
+import com.fleeksoft.ksoup.Ksoup
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+
+public interface ExtensionStore {
+    public fun get(key: String): String?
+    public fun set(key: String, value: String?)
+}
+
+public class MemoryStore : ExtensionStore {
+    private val map = mutableMapOf<String, String>()
+    override fun get(key: String): String? = map[key]
+    override fun set(key: String, value: String?) {
+        if (value == null) map.remove(key) else map[key] = value
+    }
+}
+
+@Serializable
+internal data class HtmlNode(val text: String, val html: String, val attrs: Map<String, String>)
+
+internal fun htmlSelect(source: String, css: String): List<HtmlNode> =
+    Ksoup.parse(source).select(css).map { el ->
+        HtmlNode(el.text(), el.outerHtml(), el.attributes().associate { it.key to it.value })
+    }
+
+private val PRELUDE = """
+(() => {
+  const h = globalThis.__host;
+  delete globalThis.__host;
+  const http = Object.freeze({
+    async fetch(url, opts = {}) {
+      const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
+      return JSON.parse(await h.fetch(JSON.stringify(req)));
+    },
+    get(url, opts = {}) { return http.fetch(url, { ...opts, method: "GET" }); },
+  });
+  const html = Object.freeze({ select: (source, css) => JSON.parse(h.select(String(source), String(css))) });
+  const store = Object.freeze({
+    get: (k) => h.storeGet(String(k)) ?? null,
+    set: (k, v) => { h.storeSet(String(k), v == null ? null : String(v)); },
+  });
+  const grants = Object.freeze({ domains: Object.freeze(JSON.parse(h.grants())) });
+  Object.defineProperties(globalThis, { http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants } });
+  globalThis.__tybaCall = async (fn, args) => {
+    const ext = globalThis.extension;
+    if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
+    return JSON.stringify(await ext[fn](...args));
+  };
+})();
+"""
+
+private const val MEMORY_LIMIT = 64L * 1024 * 1024
+
+public const val CALL_TIMEOUT_MILLIS: Long = 30_000
+
+public class ExtensionRuntime private constructor(
+    public val manifest: Manifest,
+    private val js: QuickJs,
+    private val dispatcher: CoroutineDispatcher,
+    private val callTimeoutMillis: Long,
+) : AutoCloseable {
+
+    public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
+    /** [section]: a [FeedSection.id] from [feeds]; null for an extension without sections (1.0-1.4), which ignores it. */
+    public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = call("feed", cursor.js(), section.js())
+    /** The extension's feed sections; empty when it predates API 1.5.0 and has only the one unnamed feed. */
+    public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
+
+    private suspend fun implements(fn: String): Boolean = withContext(dispatcher) {
+        js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+    }
+    public suspend fun creator(id: String): Creator = call("creator", JsonPrimitive(id))
+    public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {
+        require(tab == CreatorTab.SHORTS || tab == CreatorTab.LIVE) { "tabItems: $tab is not a paged item tab" }
+        return call("tabItems", JsonPrimitive(creatorId), lenientJson.encodeToJsonElement(CreatorTab.serializer(), tab), cursor.js())
+    }
+    public suspend fun playlists(creatorId: String, cursor: String? = null): Page<PlaylistRef> = call("playlists", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = call("playlist", JsonPrimitive(playlistId), cursor.js())
+    public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
+    public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
+    public suspend fun segments(source: String, itemId: String, url: String): List<Segment> =
+        call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
+
+    private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
+
+    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement): T {
+        val argv = lenientJson.encodeToString(args.toList())
+        // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
+        val out = withContext(dispatcher) {
+            withTimeoutOrNull(callTimeoutMillis) { js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js") }
+        } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
+        return runCatching { lenientJson.decodeFromString<T>(out) }
+            .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
+    }
+
+    override fun close(): Unit = js.close()
+
+    public companion object {
+        public suspend fun load(
+            ext: VerifiedExtension,
+            http: HttpFetcher,
+            store: ExtensionStore,
+            grantedDomains: List<String> = emptyList(),
+            dispatcher: CoroutineDispatcher = Dispatchers.Default,
+            callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
+        ): ExtensionRuntime {
+            grantedDomains.forEach { requireGrantable(ext.manifest, it) }
+            val guarded = AllowlistedHttp(ext.manifest.domains + grantedDomains, http)
+            val js = QuickJs.create(dispatcher)
+            try {
+                js.memoryLimit = MEMORY_LIMIT
+                js.define("__host") {
+                    asyncFunction("fetch") { args ->
+                        lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String)))
+                    }
+                    function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
+                    function("grants") { lenientJson.encodeToString(grantedDomains) }
+                    function("storeGet") { args -> store.get(args[0] as String) }
+                    function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
+                }
+                js.evaluate<Any?>(PRELUDE, "prelude.js")
+                js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis)
+            } catch (e: Throwable) {
+                js.close()
+                throw e
+            }
+        }
+    }
+}

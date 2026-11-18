@@ -1,0 +1,45 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.AutoMigration
+import androidx.room.ConstructedBy
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+import androidx.room.TypeConverters
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.coroutines.Dispatchers
+
+@Database(
+    entities = [
+        Subscription::class, Group::class, GroupMember::class, FeedItem::class,
+        Repo::class, InstalledExtension::class, Grant::class, StoredValue::class, Setting::class,
+        HistoryEntry::class, QueueEntry::class, DownloadEntry::class, Playlist::class, PlaylistEntry::class,
+        ChannelCacheEntry::class, ItemCategory::class,
+    ],
+    version = 7,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
+)
+@TypeConverters(Converters::class)
+@ConstructedBy(TybaDatabaseConstructor::class)
+public abstract class TybaDatabase : RoomDatabase() {
+    public abstract fun subscriptions(): SubscriptionDao
+    public abstract fun groups(): GroupDao
+    public abstract fun feed(): FeedDao
+    public abstract fun extensions(): ExtensionDao
+    public abstract fun settings(): SettingsDao
+    public abstract fun history(): HistoryDao
+    public abstract fun queue(): QueueDao
+    public abstract fun downloads(): DownloadDao
+    public abstract fun playlists(): PlaylistDao
+    public abstract fun channelCache(): ChannelCacheDao
+    public abstract fun itemCategories(): ItemCategoryDao
+}
+
+// why: Room's KSP processor generates the actual for each target
+@Suppress("KotlinNoActualForExpect")
+public expect object TybaDatabaseConstructor : RoomDatabaseConstructor<TybaDatabase> {
+    override fun initialize(): TybaDatabase
+}
+
+internal fun RoomDatabase.Builder<TybaDatabase>.tyba(): TybaDatabase =
+    setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()

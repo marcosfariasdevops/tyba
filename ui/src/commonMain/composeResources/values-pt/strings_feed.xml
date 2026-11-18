@@ -1,0 +1,15 @@
+<resources>
+    <string name="feed_refresh">Atualizar</string>
+    <string name="feed_failed">%1$d feeds falharam</string>
+    <string name="feed_no_extension">%1$d inscrições precisam de uma extensão</string>
+    <string name="feed_empty_no_subs">Nenhuma inscrição ainda. Adicione em Inscrições ou importe em Configurações › Dados e backup.</string>
+    <string name="feed_empty_no_items">Nada por aqui ainda.</string>
+    <string name="feed_play_next">Reproduzir a seguir</string>
+    <string name="feed_add_to_queue">Adicionar à fila</string>
+    <string name="feed_open_in_browser">Abrir no navegador</string>
+    <string name="feed_added_to_queue">Adicionado à fila</string>
+    <string name="feed_playing_next">Será reproduzido a seguir</string>
+    <string name="feed_empty_filtered">Nada corresponde a estes filtros.</string>
+    <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
+    <string name="feed_clear_filters">Limpar filtros</string>
+</resources>

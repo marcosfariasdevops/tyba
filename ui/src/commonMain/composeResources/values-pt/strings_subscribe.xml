@@ -1,0 +1,10 @@
+<resources>
+    <string name="subscribe_title">Inscrever-se em %1$s</string>
+    <string name="subscribe_groups">Adicionar a grupos</string>
+    <string name="subscribe_no_groups">Nenhum grupo ainda. Crie um abaixo ou inscreva-se sem grupo.</string>
+    <string name="subscribe_new_group">Novo grupo</string>
+    <string name="subscribe_add">Adicionar</string>
+    <string name="subscribe_name_taken">Já existe um grupo com este nome</string>
+    <string name="subscribe_confirm">Inscrever-se</string>
+    <string name="subscribe_cancel">Cancelar</string>
+</resources>

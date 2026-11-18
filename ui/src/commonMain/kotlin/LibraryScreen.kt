@@ -1,0 +1,223 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Setting
+import io.gitlab.marcosfariasdev.tyba.core.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.moveInQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
+    QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
+    HISTORY(Res.string.history_title, Icons.Default.History),
+    PLAYLISTS(Res.string.playlists_title, Icons.AutoMirrored.Filled.PlaylistPlay),
+    DOWNLOADS(Res.string.downloads_title, Icons.Default.Download),
+}
+
+// why: `device.` keeps it out of backups, like the layout choices
+private const val SECTION_SETTING = "device.library.section"
+
+@Composable
+fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
+    val scope = rememberCoroutineScope()
+    // why: null until the stored section is read, so the screen never opens on Queue and then jumps
+    val stored by remember {
+        library.db.settings().observe(SECTION_SETTING).map { v -> LibrarySection.entries.firstOrNull { it.name == v } ?: LibrarySection.QUEUE }
+    }.collectAsState(null)
+    val section = stored
+    if (section == null) {
+        Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
+        return
+    }
+    val sectionState = rememberSaveableStateHolder()
+    val select = { s: LibrarySection -> scope.launch { library.db.settings().put(Setting(SECTION_SETTING, s.name)) }; Unit }
+    // why: under the desktop header the sections are a side list, so each section's filters and actions get the full row
+    val side = LocalShell.current.topNav
+    Row(Modifier.fillMaxSize()) {
+        if (side) {
+            SectionList(section, select)
+            VerticalDivider()
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val width = maxWidth
+            val tabs = @Composable { if (!side) SectionTabs(section, select) }
+            sectionState.SaveableStateProvider(section.name) {
+                when (section) {
+                    LibrarySection.QUEUE -> QueueSection(library, width, tabs)
+                    LibrarySection.HISTORY -> HistorySection(library, onPlay, width, tabs)
+                    LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, tabs)
+                    LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, tabs)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionList(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
+    Column(
+        Modifier.width(Sizes.sideNav).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.md).selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        LibrarySection.entries.forEach { s ->
+            NavigationDrawerItem(
+                label = { Text(stringResource(s.label)) }, selected = s == selected, onClick = { onSelect(s) },
+                icon = { Icon(s.icon, null) }, modifier = Modifier.semantics { role = Role.RadioButton },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
+    Row(
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        val last = LibrarySection.entries.lastIndex
+        LibrarySection.entries.forEachIndexed { i, s ->
+            ToggleButton(
+                s == selected, { onSelect(s) }, Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                // why: four segments at 360dp leave no room for the default 16dp side padding around "Downloads"
+                contentPadding = PaddingValues(horizontal = Spacing.xs),
+            ) { Text(stringResource(s.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
+
+@Composable
+private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Unit) {
+    val player = LocalPlayerUi.current
+    // why: null until the first query answers, so the first frame is a skeleton and not "the queue is empty"
+    val loaded by remember { library.queue() }.collectAsState(null)
+    val nowPlaying by player.controller.nowPlaying.collectAsState()
+    val scope = rememberCoroutineScope()
+    var confirmClear by remember { mutableStateOf(false) }
+    val layout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+
+    Column(Modifier.fillMaxSize()) {
+        AppBar(stringResource(Res.string.nav_library)) {
+            BarAction(Icons.Default.ClearAll, stringResource(Res.string.queue_clear), { confirmClear = true }, enabled = !loaded.isNullOrEmpty())
+        }
+        tabs()
+        val entries = loaded
+        val current = nowPlaying?.item
+        when {
+            entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+            entries.isEmpty() && current == null -> EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty))
+            else -> {
+                // why: both layouts show the same Up next rows, so one lambda keeps header, reorder and remove identical
+                val upNext: LazyGridScope.(GridLayout) -> Unit = { l ->
+                    sectionHeader("next", l) { stringResource(Res.string.queue_up_next) }
+                    if (entries.isEmpty()) sectionNote("none", l) { stringResource(Res.string.queue_empty) }
+                    itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
+                        val item = remember(e) { e.toPlayItem() }
+                        MediaRow(
+                            item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, Modifier.animateItem(),
+                            actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
+                            queueActions = false,
+                            trailing = {
+                                ReorderButtons(
+                                    canUp = i > 0, canDown = i < entries.lastIndex,
+                                    onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
+                                    onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
+                                )
+                            },
+                        )
+                    }
+                }
+                if (current != null && width >= Sizes.twoPane) Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
+                        SectionHeader(stringResource(Res.string.queue_now_playing))
+                        MediaCard(
+                            current, { player.expanded = true }, Modifier.widthIn(max = Sizes.singleCardMax),
+                            large = true, queueActions = false,
+                        )
+                    }
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                        val l = GridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
+                        MediaGrid(l, gridState) { upNext(l) }
+                    }
+                } else MediaGrid(layout, gridState) {
+                    if (current != null) item(key = "now") {
+                        MediaRow(
+                            current, { player.expanded = true },
+                            status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
+                        )
+                    }
+                    upNext(layout)
+                }
+            }
+        }
+    }
+
+    if (confirmClear) ConfirmDialog(
+        title = stringResource(Res.string.queue_clear_title),
+        confirmLabel = stringResource(Res.string.common_clear),
+        destructive = true,
+        onConfirm = { scope.launch { library.clearQueue() } },
+        onDismiss = { confirmClear = false },
+    )
+}

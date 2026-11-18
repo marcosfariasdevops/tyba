@@ -1,0 +1,69 @@
+package io.gitlab.marcosfariasdev.tyba.core.extension
+
+import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private const val CODE = """globalThis.extension = { async uploads(id) { return { items: [] }; } };"""
+
+class ManualTest {
+    private val manifestBytes = lenientJson.encodeToString(manifest()).encodeToByteArray()
+
+    private fun zip(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { z -> files.forEach { (n, c) -> z.putNextEntry(ZipEntry(n)); z.write(c.encodeToByteArray()); z.closeEntry() } }
+    }.toByteArray()
+
+    private fun tar(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
+        files.forEach { (n, c) ->
+            val body = c.encodeToByteArray()
+            val h = ByteArray(512)
+            n.encodeToByteArray().copyInto(h)
+            "%011o\u0000".format(body.size).encodeToByteArray().copyInto(h, 124)
+            h[156] = '0'.code.toByte()
+            "ustar\u0000".encodeToByteArray().copyInto(h, 257)
+            out.write(h)
+            out.write(body)
+            out.write(ByteArray((512 - body.size % 512) % 512))
+        }
+        out.write(ByteArray(1024))
+    }.toByteArray()
+
+    private fun gzip(b: ByteArray) = ByteArrayOutputStream().also { GZIPOutputStream(it).use { g -> g.write(b) } }.toByteArray()
+
+    private val m = manifestBytes.decodeToString()
+
+    @Test fun readsArchives() {
+        assertEquals(CODE, readExtensionArchive(zip("manifest.json" to m, "index.js" to CODE)).bundleBytes.decodeToString())
+        val folder = arrayOf("ext/manifest.json" to m, "ext/src/index.js" to "src", "ext/dist/index.js" to CODE)
+        assertEquals(CODE, readExtensionArchive(zip(*folder)).bundleBytes.decodeToString())
+        assertEquals(CODE, readExtensionArchive(tar(*folder)).bundleBytes.decodeToString())
+        assertEquals("test.ext", readExtensionArchive(gzip(tar("./manifest.json" to m, "./bundle.js" to CODE))).manifest.id)
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(zip("index.js" to CODE)) }
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(zip("manifest.json" to m, "a.js" to CODE, "b.js" to CODE)) }
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(CODE.encodeToByteArray()) }
+        assertFailsWith<ExtensionRejected> { parseUnsignedExtension("{".encodeToByteArray(), CODE.encodeToByteArray()) }
+    }
+
+    @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {
+        val l = testLibrary()
+        val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.installUnsigned(ext))
+        assertEquals(InstallResult.Installed, l.installUnsigned(ext, approved = true))
+        assertTrue(l.db.extensions().installed("test.ext")!!.isLocal)
+        l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
+        assertEquals(InstallResult.Installed, l.installUnsigned(ext))
+        assertFalse(LOCAL_REPO in l.exportBackup().decodeToString())
+        l.uninstall("test.ext")
+        assertEquals(null, l.openRuntime("test.ext"))
+    }
+}

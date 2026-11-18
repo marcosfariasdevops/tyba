@@ -1,0 +1,275 @@
+package io.gitlab.marcosfariasdev.tyba.core.player
+
+import io.gitlab.marcosfariasdev.tyba.core.download.encodeDetail
+import io.gitlab.marcosfariasdev.tyba.core.download.encodeSubtitles
+import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.Repo
+import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.TestScope
+import kotlinx.serialization.encodeToString
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private fun rss(id: String, type: ContentType = ContentType.PODCAST) = PlayItem(RSS_SOURCE, id, type, "T$id", "https://x/$id.mp3")
+
+private const val SEG_BUNDLE = """globalThis.extension = {
+  detail(id) { return { item: { id, type: "video", title: "D", url: "https://e/" + id }, description: "desc", chapters: [{ title: "Ch", startSeconds: 0 }] }; },
+  streams(id) { return { streams: [{ url: "https://e/v.mp4", kind: "progressive", height: 720 }] }; },
+  segments() { return [{ startSeconds: 10, endSeconds: 20, category: "sponsor" }]; } };"""
+
+// Room flows and the extension timeout run on real time, outside the test scheduler.
+private suspend fun until(cond: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
+
+class ControllerTest {
+    private val sponsor = SegmentCategory.SPONSOR
+
+    private fun TestScope.setup(): Triple<Library, FakeEngine, PlayerController> {
+        val l = testLibrary()
+        val e = FakeEngine()
+        return Triple(l, e, PlayerController(l, e, backgroundScope))
+    }
+
+    private suspend fun Library.row(id: String) = db.history().get(RSS_SOURCE, id)
+
+    @Test fun resumeFromHistory() = runTest {
+        val (l, e, c) = setup()
+        l.db.history().upsert(HistoryEntry(RSS_SOURCE, "a", ContentType.PODCAST, "t", "u", null, null, null, 60_000, 600_000, 1, false))
+        l.db.history().upsert(HistoryEntry(RSS_SOURCE, "b", ContentType.PODCAST, "t", "u", null, null, null, 590_000, 600_000, 1, true))
+        c.play(rss("a"))
+        assertEquals(60_000, e.loaded.last().startMillis)
+        assertEquals(StreamKind.PROGRESSIVE, e.loaded.last().kind)
+        assertEquals("https://x/a.mp3", e.loaded.last().url)
+        c.play(rss("b"))
+        assertEquals(0, e.loaded.last().startMillis)
+        assertEquals(false, c.nowPlaying.value!!.loading)
+    }
+
+    @Test fun progressOnPause() = runTest {
+        val (l, _, c) = setup()
+        c.play(rss("a"))
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 30_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
+        assertEquals(31_000, l.row("a")!!.positionMillis)
+        l.db.history().deleteAll()
+        l.setHistoryPaused(true)
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
+        assertNull(l.row("a"))
+    }
+
+    @Test fun endedAdvancesQueueAndPreviousGoesBack() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        until { e.navigation == (false to true) }
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, playing = true, positionMillis = 600_000, durationMillis = 600_000)
+        c.onEvent(EngineEvent.Ended)
+        assertEquals(true, l.row("a")!!.finished)
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
+        until { e.navigation == (true to false) }
+        c.previous() // b is at ~0 s
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+    }
+
+    @Test fun loopReplaysInsteadOfNext() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        c.play(rss("a"))
+        c.setLoop(true)
+        e.state.value = EngineState(loaded = true, playing = false, positionMillis = 600_000, durationMillis = 600_000)
+        c.onEvent(EngineEvent.Ended)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertEquals(0, e.seeks.last())
+        assertTrue(e.state.value.playing)
+        assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+    }
+
+    @Test fun captionLanguageCarriesToNextItem() = runTest {
+        val (l, e, c) = setup()
+        val tracks = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de-DE"))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "de-DE") delay(10) } }
+        c.play(rss("b"))
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        c.toggleSubtitles()
+        assertNull(e.state.value.selectedSubtitle)
+    }
+
+    private suspend fun Library.insertDownload(file: java.io.File, sub: java.io.File) = db.downloads().upsert(
+        DownloadEntry(
+            source = "ext.none", itemId = "v1", type = ContentType.VIDEO, title = "T", url = "https://e/v1", kind = DownloadKind.MANUAL,
+            status = DownloadStatus.DONE, path = file.path,
+            detailJson = encodeDetail(Detail(Item("v1", ContentType.VIDEO, "D", "https://e/v1"), description = "desc", chapters = listOf(Chapter("Ch", 0.0)))),
+            subtitlesJson = encodeSubtitles(listOf(Subtitle(sub.path, "en"))), createdAtMillis = 1,
+        ),
+    )
+
+    private val localItem = PlayItem("ext.none", "v1", ContentType.VIDEO, "T", "https://e/v1")
+
+    @Test fun playsLocalFileWithoutExtension() = runTest {
+        val (l, e, c) = setup()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val file = java.io.File(dir, "v.mp4").apply { writeText("x") }
+        val sub = java.io.File(dir, "v.en.vtt").apply { writeText("x") }
+        l.insertDownload(file, sub)
+        withContext(Dispatchers.Default) { c.play(localItem) }
+        assertEquals(file.path, e.loaded.last().url)
+        assertEquals(StreamKind.PROGRESSIVE, e.loaded.last().kind)
+        assertEquals(sub.path, e.loaded.last().subtitles.single().url)
+        val np = c.nowPlaying.value!!
+        assertEquals(true, np.offline)
+        assertNull(np.error)
+        assertEquals("desc", np.detail?.description)
+        assertEquals(1, np.detail?.chapters?.size)
+    }
+
+    @Test fun missingFileFallsBackToStreams() = runTest {
+        val (l, _, c) = setup()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        l.insertDownload(java.io.File(dir, "v.mp4"), java.io.File(dir, "v.en.vtt"))
+        withContext(Dispatchers.Default) { c.play(localItem) }
+        assertTrue(c.nowPlaying.value!!.error!!.contains("No extension for ext.none"))
+        assertEquals(false, c.nowPlaying.value!!.offline)
+    }
+
+    @Test fun extensionItemSegments() = runTest {
+        // Real-time scope: fetchSegments' 10s timeout must not run on the test scheduler's virtual time.
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try { extensionItemSegmentsBody(l, e, c) } finally { realScope.cancel() }
+    }
+
+    private suspend fun TestScope.extensionItemSegmentsBody(l: Library, e: FakeEngine, c: PlayerController) {
+        val keys = Keys()
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        val mb = lenientJson.encodeToString(
+            manifest().copy(id = "seg.ext", capabilities = setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), segmentSources = listOf("seg.ext")),
+        )
+        l.db.extensions().upsertInstalled(
+            InstalledExtension("seg.ext", "https://repo.test/index.json", "S", "1.0.0", mb, SEG_BUNDLE, keys.sign(mb.encodeToByteArray(), SEG_BUNDLE.encodeToByteArray())),
+        )
+        val item = PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
+        withContext(Dispatchers.Default) { c.play(item) }
+        val np = c.nowPlaying.value!!
+        assertEquals("desc", np.detail?.description)
+        assertEquals(1, np.detail?.chapters?.size)
+        assertEquals(1, np.segments.size)
+        val seg = np.segments.single()
+        val notices = mutableListOf<PlayerNotice>()
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { c.notices.collect { notices += it } }
+        advanceUntilIdle()
+
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        assertEquals(20_000, e.seeks.last())
+        advanceUntilIdle()
+        assertEquals(PlayerNotice.Skipped(seg), notices.single())
+        c.undoSkip(seg)
+        assertEquals(10_000, e.seeks.last())
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        assertEquals(2, e.seeks.size) // handled: does not fire again
+
+        l.setSegmentAction(sponsor, SegmentAction.ASK)
+        until { c.actions[sponsor] == SegmentAction.ASK }
+        withContext(Dispatchers.Default) { c.play(item) }
+        advanceUntilIdle()
+        val seeks = e.seeks.size
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        advanceUntilIdle()
+        assertIs<PlayerNotice.AskSkip>(notices.last())
+        assertEquals(2, notices.size)
+        assertEquals(seeks, e.seeks.size)
+    }
+
+    @Test fun liveAndSpeed() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("live", ContentType.LIVE))
+        assertEquals(0, e.loaded.last().startMillis)
+        c.setSpeed(2f)
+        advanceUntilIdle()
+        assertEquals(1f, e.state.value.speed)
+        c.play(rss("a"))
+        c.setSpeed(2f)
+        advanceUntilIdle()
+        c.play(rss("b"))
+        assertEquals(2f, e.state.value.speed)
+        assertNotNull(l.db.settings().get(SPEED_SETTING))
+        repeat(20) { c.stepSpeed(false) }
+        assertEquals(0.25f, e.state.value.speed)
+        repeat(20) { c.stepSpeed(true) }
+        assertEquals(3f, e.state.value.speed)
+    }
+
+    @Test fun laterOpenWinsOverSlowNext() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var fetched = false
+        val l = testLibrary(extensionHttp = HttpFetcher { req ->
+            if (req.url.endsWith("/b")) { fetched = true; gate.await() }
+            HttpResponse(req.url, 200, emptyMap(), "")
+        })
+        val e = FakeEngine()
+        val c = PlayerController(l, e, backgroundScope)
+        val keys = Keys()
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        val bundle = """globalThis.extension = { async streams(id) { await http.get("https://example.org/" + id); return { streams: [{ url: "https://e/" + id + ".mp4", kind: "progressive" }] }; } };"""
+        val mb = lenientJson.encodeToString(manifest().copy(id = "slow.ext", capabilities = setOf(Capability.STREAMS)))
+        l.db.extensions().upsertInstalled(
+            InstalledExtension("slow.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+        )
+        l.enqueue(PlayItem("slow.ext", "b", ContentType.VIDEO, "Tb", "https://e/b"))
+        backgroundScope.launch { c.next() }
+        until { fetched }
+        c.open(rss("c"))
+        until { c.nowPlaying.value?.let { it.item.itemId == "c" && !it.loading } == true }
+        gate.complete(Unit)
+        withContext(Dispatchers.Default) { delay(300) }
+        assertEquals("c", c.nowPlaying.value!!.item.itemId)
+        assertTrue(e.loaded.none { it.url == "https://e/b.mp4" })
+        assertEquals("https://x/c.mp3", e.loaded.last().url)
+    }
+}

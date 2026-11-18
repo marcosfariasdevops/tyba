@@ -1,0 +1,71 @@
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose)
+    alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.aboutlibraries)
+}
+
+kotlin {
+    jvmToolchain(21)
+    jvm()
+    android {
+        namespace = "io.gitlab.marcosfariasdev.tyba.ui"
+        compileSdk = 37
+        minSdk = 26
+        androidResources { enable = true }
+    }
+    sourceSets {
+        all { languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi") }
+        commonMain.dependencies {
+            api(project(":core"))
+            implementation(compose.runtime)
+            // why: :android and :desktop draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
+            api(compose.foundation)
+            implementation(libs.material3)
+            implementation(compose.components.resources)
+            implementation(libs.navigation.compose)
+            implementation(libs.material.icons.core)
+            implementation(libs.material.icons.extended)
+            implementation(libs.filekit.dialogs.compose)
+            implementation(libs.room.runtime)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
+            implementation(libs.compose.ui.backhandler)
+            implementation(libs.aboutlibraries.compose.m3)
+        }
+    }
+}
+
+compose.resources {
+    packageOfResClass = "io.gitlab.marcosfariasdev.tyba.ui.resources"
+}
+
+// Settings > About reads these from composeResources/files (gitignored, rebuilt on every build).
+val aboutDir = layout.projectDirectory.dir("src/commonMain/composeResources/files/about")
+
+aboutLibraries {
+    export {
+        outputFile = aboutDir.file("libraries.json")
+        excludeFields.addAll("developers", "funding")
+    }
+}
+
+val aboutFiles = tasks.register("aboutFiles") {
+    val version = project.version.toString()
+    val sources = listOf(rootProject.file("CHANGELOG.md"), rootProject.file("LICENSE"))
+    val out = aboutDir.asFile
+    inputs.property("version", version)
+    inputs.files(sources)
+    outputs.files(sources.map { out.resolve(it.name) } + out.resolve("version.txt"))
+    doLast {
+        out.mkdirs()
+        sources.forEach { it.copyTo(out.resolve(it.name), overwrite = true) }
+        out.resolve("version.txt").writeText(version)
+    }
+}
+
+// why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
+tasks.matching { it.name != "aboutFiles" && it.name != "exportLibraryDefinitions" && ("Resource" in it.name || "ResClass" in it.name) }
+    .configureEach { dependsOn(aboutFiles, "exportLibraryDefinitions") }

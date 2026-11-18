@@ -1,0 +1,20 @@
+<resources>
+    <string name="cat_tech">科学与技术</string>
+    <string name="cat_gaming">游戏</string>
+    <string name="cat_music">音乐</string>
+    <string name="cat_education">教育</string>
+    <string name="cat_entertainment">娱乐</string>
+    <string name="cat_comedy">喜剧</string>
+    <string name="cat_news">新闻与政治</string>
+    <string name="cat_howto">技巧与时尚</string>
+    <string name="cat_sports">体育</string>
+    <string name="cat_film">电影与动画</string>
+    <string name="cat_vehicles">汽车与交通</string>
+    <string name="cat_animals">宠物与动物</string>
+    <string name="cat_travel">旅行与活动</string>
+    <string name="cat_people">人物与博客</string>
+    <string name="cat_activism">公益与社会活动</string>
+    <string name="cat_art">艺术</string>
+    <string name="cat_kids">儿童</string>
+    <string name="cat_food">美食</string>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="history_title">History</string>
+    <string name="history_search">Search history</string>
+    <string name="playback_pause_history">Pause history</string>
+    <string name="history_paused_notice">History is paused.</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_title">Clear all watch history?</string>
+    <string name="history_clear_body">This cannot be undone.</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_remove">Remove from history</string>
+    <string name="history_empty">Nothing watched yet.</string>
+    <string name="history_no_matches">No matches.</string>
+</resources>
