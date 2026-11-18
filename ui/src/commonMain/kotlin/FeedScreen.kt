@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.key
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
@@ -155,7 +156,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) IconAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
             }
-            if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), filter) { filter = it }
+            if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), filter) { filter = it }
             if (!cardDone) ArchiveBanner(
                 onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
                 onLater = { scope.launch { library.setArchiveCardDone() } },
@@ -168,7 +169,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 val current = items
                 val layout = density?.let { GridLayout(it, width) }
                 when {
-                    current == null || layout == null || subs == null -> if (layout != null) MediaGrid(layout) { loadingSkeletons(layout) }
+                    current == null || layout == null || subs == null ->
+                        (layout ?: GridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l) { loadingSkeletons(l) } }
                     current.isEmpty() && subs.orEmpty().isEmpty() ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
                     current.isEmpty() && filter != FeedFilter() ->
