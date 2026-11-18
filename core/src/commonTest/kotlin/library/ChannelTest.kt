@@ -5,6 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -24,6 +27,16 @@ private const val CREATOR_BUNDLE = """globalThis.extension = {
     ? { items: [{ id: "u2", type: "video", title: "U2", url: "https://e/2" }] }
     : { items: [{ id: "u1", type: "video", title: "U1", url: "https://e/1" }], nextCursor: "p2" }; } };"""
 
+private const val TABS_BUNDLE = """globalThis.extension = {
+  async creator(id) {
+    if (id === "flaky") { const n = Number(store.get("n") ?? 0); store.set("n", String(n + 1)); if (n > 0) throw new Error("boom"); }
+    return { id, name: "T", url: "https://e/t", tabs: ["videos","shorts","live","playlists","community"] }; },
+  async uploads(id, cursor) { return { items: [{ id: "m1", type: "video", title: "M", url: "https://e/m", membersOnly: true }], nextCursor: cursor ? undefined : "p2" }; },
+  async tabItems(id, tab, cursor) { return { items: [{ id: tab + "1", type: "video", title: tab, url: "https://e/" + tab, membersOnly: true }] }; },
+  async playlists(id, cursor) { return { items: [{ id: "pl1", title: "PL", url: "https://e/pl" }] }; },
+  async playlist(pid, cursor) { return cursor ? { items: [{ id: pid + "b", type: "video", title: "B", url: "https://e/b" }] } : { items: [{ id: pid + "a", type: "video", title: "A", url: "https://e/a" }], nextCursor: "p2" }; },
+  async posts(id, cursor) { return cursor ? { items: [{ id: "post2", url: "https://e/p2" }] } : { items: [{ id: "post1", url: "https://e/p1", text: "hi" }], nextCursor: "p2" }; } };"""
+
 private const val SEARCH_BUNDLE = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
 
 private const val REPO = "https://repo.test/index.json"
@@ -38,6 +51,7 @@ class ChannelTest {
             l.db.extensions().upsertInstalled(InstalledExtension(id, REPO, id, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())))
         }
         install("c.ext", setOf(Capability.CREATOR), CREATOR_BUNDLE)
+        install("t.ext", setOf(Capability.CREATOR), TABS_BUNDLE)
         install("s.ext", setOf(Capability.SEARCH), SEARCH_BUNDLE)
         return l
     }
@@ -49,7 +63,7 @@ class ChannelTest {
         val l = library()
         assertTrue(l.supportsCreator("c.ext"))
         assertEquals(
-            ChannelInfo("c.ext", "ch1", "Chan", "https://e/c", "a", "b", "d", 1200, hasUploads = true),
+            ChannelInfo("c.ext", "ch1", "Chan", "https://e/c", "a", "b", "d", 1200, hasUploads = true, tabs = listOf(CreatorTab.VIDEOS)),
             l.channelInfo("c.ext", "ch1"),
         )
         val first = l.channelUploads("c.ext", "ch1")
@@ -95,5 +109,58 @@ class ChannelTest {
         assertNull(l.subscription("s.ext", "a").first())
         assertEquals(emptyList(), l.localChannelItems("s.ext", "a").first())
         assertEquals(listOf("b1"), l.db.feed().observe().first().map { it.itemId })
+    }
+
+    @Test fun tabsFromCreator() = runBlocking<Unit> {
+        val l = library()
+        l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
+        assertEquals(
+            listOf(CreatorTab.VIDEOS, CreatorTab.SHORTS, CreatorTab.LIVE, CreatorTab.PLAYLISTS, CreatorTab.COMMUNITY),
+            l.channelInfo("t.ext", "tabs").tabs,
+        )
+        assertEquals(listOf(CreatorTab.VIDEOS), l.channelInfo("c.ext", "ch1").tabs)
+        assertEquals(emptyList(), l.channelInfo(RSS_SOURCE, "https://p/feed").tabs)
+    }
+
+    @Test fun channelTabRoutes() = runBlocking<Unit> {
+        val l = library()
+        assertEquals(listOf("m1"), l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS).items.map { it.id })
+        assertEquals("p2", l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS).nextCursor)
+        assertEquals(listOf("shorts1"), l.channelTab("t.ext", "tabs", CreatorTab.SHORTS).items.map { it.id })
+        assertEquals(listOf("live1"), l.channelTab("t.ext", "tabs", CreatorTab.LIVE).items.map { it.id })
+        assertEquals(listOf("pl1"), l.channelTab("t.ext", "tabs", CreatorTab.PLAYLISTS).playlists.map { it.id })
+        val posts = l.channelTab("t.ext", "tabs", CreatorTab.COMMUNITY)
+        assertEquals(listOf("post1"), posts.posts.map { it.id })
+        assertEquals("p2", posts.nextCursor)
+        assertNull(l.channelTab("t.ext", "tabs", CreatorTab.COMMUNITY, "p2").nextCursor)
+        val pl = l.remotePlaylist("t.ext", "x")
+        assertEquals(listOf("xa"), pl.items.map { it.id })
+        assertEquals(listOf("xb"), l.remotePlaylist("t.ext", "x", pl.nextCursor).items.map { it.id })
+        assertFailsWith<ExtensionRejected> { l.channelTab("missing", "tabs", CreatorTab.VIDEOS) }
+    }
+
+    @Test fun cacheStaleWhileRevalidate() = runBlocking<Unit> {
+        val l = library()
+        assertNull(l.cachedChannelInfo("t.ext", "tabs"))
+        assertNull(l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
+        val info = l.channelInfo("t.ext", "tabs")
+        val first = l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS)
+        assertEquals(info, l.cachedChannelInfo("t.ext", "tabs"))
+        assertEquals(first, l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
+        l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS, "p2")
+        assertEquals(first, l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
+
+        val ok = l.channelInfo("t.ext", "flaky")
+        val failed = l.channelInfo("t.ext", "flaky")
+        assertNotNull(failed.error)
+        assertEquals(ok, failed.copy(error = null))
+        assertEquals(5, failed.tabs.size)
+    }
+
+    @Test fun membersOnlyMapping() = runBlocking<Unit> {
+        val l = library()
+        l.subscribe("t.ext", CreatorRef("tabs", "T"))
+        assertTrue(l.db.feed().observeByCreator("t.ext", "tabs").first().single().membersOnly)
+        assertTrue(Item("i", ContentType.VIDEO, "t", "https://e/i", membersOnly = true).toPlayItem("s").membersOnly)
     }
 }

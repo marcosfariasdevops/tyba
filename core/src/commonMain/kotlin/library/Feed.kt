@@ -37,7 +37,7 @@ public fun Library.feed(filter: FeedFilter): Flow<List<FeedItem>> =
     }
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now,
+    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly,
 )
 
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int)
