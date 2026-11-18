@@ -219,7 +219,7 @@ internal fun SkeletonCard(large: Boolean = false) {
 
 /** Measures like [FilterBar]'s [ChipRow]; keep in step when it changes. */
 @Composable
-internal fun ChipBarSkeleton() = ChipRow {
+internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = ChipRow(modifier) {
     repeat(4) { SkeletonBlock(Modifier.size(width = 72.dp, height = 32.dp)) }
 }
 
