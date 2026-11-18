@@ -321,10 +321,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-playlists") { library("Playlists"); expectText("Disliked") }
         shot("settings-integrations-ryd") { e ->
             runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
-            settings("Third-party integrations"); onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Return YouTube Dislike")); expectText("Show dislike counts")
+            settings("Third-party integrations")
+            // why: beside the rail each section is its own page; on a phone they share one list
+            if (sizeName != "phone") click("Return YouTube Dislike") else onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Return YouTube Dislike"))
+            expectText("Show dislike counts")
         }
-        shot("settings-extension-page") { settings("Extensions"); click("Fake Channel"); expectText("Can reach") }
-        shot("settings-extension-instances") { settings("Extensions"); click("Fake Live"); expectText("mirror-one.example.net") }
+        shot("settings-extension-page") { settings("Extensions"); if (sizeName != "phone") click("Installed"); click("Fake Channel"); expectText("Can reach") }
+        shot("settings-extension-instances") { settings("Extensions"); if (sizeName != "phone") click("Installed"); click("Fake Live"); expectText("mirror-one.example.net") }
         shot("settings-extensions-no-instances-section") { settings("Extensions"); check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" } }
         shot("feed-members-only", steps = density(FeedDensity.TWO))
         shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
