@@ -81,7 +81,7 @@ class PlaylistsTest {
         assertEquals(BuiltinPlaylist.LIKED, lib.db.playlists().get(liked)!!.builtin)
     }
 
-    @Test fun summaryCountsAndThumbnail() = runTest {
+    @Test fun summaryCountsAndPreviews() = runTest {
         val lib = testLibrary()
         val id = lib.createPlaylist("Mix")
         lib.addToPlaylist(id, item("a", "t1"))
@@ -89,8 +89,11 @@ class PlaylistsTest {
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, item("c"))
         val s = lib.playlists().first()
         assertEquals(listOf("Liked" to 1, "Disliked" to 0, "Watch later" to 0, "Mix" to 2), s.map { it.playlist.name to it.count })
-        assertEquals(listOf(null, null, null, "t1"), s.map { it.thumbnail })
+        assertEquals(listOf(listOf("c"), emptyList(), emptyList(), listOf("a", "b")), s.map { p -> p.previews.map { it.itemId } })
+        lib.addToPlaylist(id, item("d"))
+        lib.addToPlaylist(id, item("e"))
+        assertEquals(listOf("a", "b", "d"), lib.playlists().first().last().previews.map { it.itemId })
         lib.removeFromPlaylist(id, "rss", "a")
-        assertEquals("t2", lib.playlists().first().last().thumbnail)
+        assertEquals(listOf("t2", null, null), lib.playlists().first().last().previews.map { it.thumbnail })
     }
 }

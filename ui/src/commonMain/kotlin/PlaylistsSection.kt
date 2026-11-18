@@ -1,6 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistEntry
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,10 +125,10 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         }
         tabs()
         val list = summaries
-        if (list == null) MediaGrid(layout) { loadingSkeletons(layout) }
-        else MediaGrid(layout, gridState) {
-            items(list, key = { it.playlist.id }) { s ->
-                PlaylistRow(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
+        PlaylistGrid(gridState) {
+            if (list == null) items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) { SkeletonCard() }
+            else items(list, key = { it.playlist.id }) { s ->
+                PlaylistCard(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
             }
         }
     } else {
@@ -178,40 +193,80 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     }
 }
 
+// why: unlike media lists the grid is not capped, so on a wide window playlists fill the width instead of a centred strip
 @Composable
-private fun PlaylistRow(s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun PlaylistGrid(state: LazyGridState, content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
+    GridCells.Adaptive(Sizes.playlistCard), Modifier.fillMaxSize(), state,
+    contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg), content = content,
+)
+
+@Composable
+private fun PlaylistCard(s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+            .clickable(interaction, LocalIndication.current, onClick = onClick).padding(Spacing.sm),
     ) {
-        val thumb = Modifier.width(Sizes.rowThumbnail)
-        if (s.thumbnail != null) Thumbnail(s.thumbnail, ContentType.VIDEO, thumb, shape = MaterialTheme.shapes.medium)
-        else Box(
-            thumb.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
+            PlaylistMosaic(s)
+            Badge(Alignment.BottomEnd) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    BadgeIcon(Icons.AutoMirrored.Filled.PlaylistPlay, null)
+                    Text("${s.count}", style = MaterialTheme.typography.labelSmall, color = OnScrim)
+                }
+            }
+        }
+        Row(Modifier.padding(top = Spacing.sm)) {
+            Column(Modifier.weight(1f)) {
+                Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val creators = s.previews.mapNotNull { it.creatorName }.distinct()
+                Text(
+                    if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card, as in MediaCard
+            if (s.playlist.builtin == null) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 24.dp), contentAlignment = Alignment.Center) {
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, { menu = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                    DropdownMenuItem({ Text(stringResource(Res.string.playlists_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+                }
+            }
+        }
+    }
+}
+
+/** One video fills the art; from three on, the first takes two thirds and the next two stack beside it. */
+@Composable
+private fun PlaylistMosaic(s: PlaylistSummary) {
+    val p = s.previews
+    val gap = 2.dp
+    when {
+        p.isEmpty() -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             val icon = when (s.playlist.builtin) {
                 BuiltinPlaylist.LIKED -> Icons.Default.ThumbUp
                 BuiltinPlaylist.DISLIKED -> Icons.Default.ThumbDown
                 BuiltinPlaylist.WATCH_LATER -> Icons.Default.WatchLater
                 null -> Icons.AutoMirrored.Filled.PlaylistPlay
             }
-            Icon(icon, null, Modifier.fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+            Icon(icon, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
         }
-        Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
-            Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                stringResource(Res.string.playlists_count, s.count),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            )
-        }
-        if (s.playlist.builtin == null) Box {
-            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, { menu = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-                DropdownMenuItem({ Text(stringResource(Res.string.playlists_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+        p.size < PREVIEW_COUNT -> MosaicTile(p[0], Modifier.fillMaxSize())
+        else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            MosaicTile(p[0], Modifier.weight(2f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                MosaicTile(p[1], Modifier.weight(1f).fillMaxWidth())
+                MosaicTile(p[2], Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
 }
+
+@Composable
+private fun MosaicTile(e: PlaylistEntry, modifier: Modifier) =
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+        if (e.thumbnail != null) AsyncImage(e.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Icon(Icons.Default.PlayArrow, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+    }

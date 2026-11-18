@@ -88,6 +88,7 @@ internal object Sizes {
     val channelCell = 120.dp // minimum width of a cell in the channels grid
     val emptyIcon = 56.dp
     val progressBar = 3.dp
+    val playlistCard = 300.dp // minimum width of a cell in the playlists grid
     val compactCard = 170.dp // below this a card drops its meta extras
     val largeCard = 600.dp // from this width a single-column card uses the larger type
     val singleCardMax = 960.dp

@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
-public data class PlaylistSummary(val playlist: Playlist, val count: Int, val thumbnail: String?)
+/** [previews]: the first [PREVIEW_COUNT] entries in playlist order. */
+public data class PlaylistSummary(val playlist: Playlist, val count: Int, val previews: List<PlaylistEntry>)
+
+public const val PREVIEW_COUNT: Int = 3
 
 private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlaylist.DISLIKED to "Disliked", BuiltinPlaylist.WATCH_LATER to "Watch later")
 
@@ -23,7 +26,7 @@ public fun Library.playlists(): Flow<List<PlaylistSummary>> =
         val byList = es.groupBy { it.playlistId }
         ps.map { p ->
             val items = byList[p.id].orEmpty()
-            PlaylistSummary(p, items.size, items.minByOrNull { it.position }?.thumbnail)
+            PlaylistSummary(p, items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
         }
     }.onStart { ensureBuiltins() }
 

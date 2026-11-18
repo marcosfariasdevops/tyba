@@ -144,7 +144,7 @@ internal fun watchProgress(finished: Boolean, positionMillis: Long, durationMill
 }
 
 @Composable
-private fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
+internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
     Box(
         modifier.background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 5.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
@@ -152,11 +152,11 @@ private fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, conten
 }
 
 @Composable
-private fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) =
+internal fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) =
     BadgeBox(Modifier.align(alignment).padding(6.dp), color, content)
 
 @Composable
-private fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
+internal fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
 
 /** Outline for members-only items; @Composable because it reads the theme's tertiary colour. */
 @Composable
@@ -361,7 +361,7 @@ private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
 }
 
 @Composable
-private fun hoverTone(interaction: MutableInteractionSource): Color {
+internal fun hoverTone(interaction: MutableInteractionSource): Color {
     val hovered by interaction.collectIsHoveredAsState()
     return animateColorAsState(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent).value
 }
