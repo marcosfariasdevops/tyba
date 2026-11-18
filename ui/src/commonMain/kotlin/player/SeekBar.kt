@@ -16,9 +16,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,6 +51,12 @@ internal fun formatTime(ms: Long): String {
 /** [chapters] must be sorted by start. */
 internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? =
     chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
+
+/** The chapters' [starts] (fractions of the bar, any order) as contiguous (from, to) spans covering 0..1; starts at or past an end are dropped. */
+internal fun chapterSpans(starts: List<Float>): List<Pair<Float, Float>> {
+    val cuts = (listOf(0f, 1f) + starts.filter { it > 0f && it < 1f }).distinct().sorted()
+    return cuts.zipWithNext()
+}
 
 internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? =
     segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
@@ -98,7 +108,6 @@ fun SeekBar(
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
     val buffered = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
     val played = MaterialTheme.colorScheme.primary
-    val gap = MaterialTheme.colorScheme.surface
     val desc = stringResource(Res.string.seekbar_description)
 
     var m = modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)
@@ -142,26 +151,35 @@ fun SeekBar(
     Box(m) {
         Canvas(Modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)) {
             widthPx = size.width.toInt()
-            val h = (if (compact) 2.dp else 4.dp).toPx()
-            val y = (size.height - h) / 2
             val w = size.width
-            fun bar(from: Float, to: Float, c: Color) {
-                if (to > from) drawRect(c, Offset(from * w, y), Size((to - from) * w, h))
-            }
-            bar(0f, 1f, inactive)
-            if (enabled) {
-                bar(0f, frac(bufferedMillis), buffered)
-                bar(0f, shown, played)
-                if (durationMillis != null) segments.forEach {
-                    bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: segmentColor(it.category))
+            val hover = dragFraction ?: hoverFraction
+            val spans = if (enabled) chapterSpans(chapters.map { frac((it.startSeconds * 1000).toLong()) }) else listOf(0f to 1f)
+            val gapPx = 4.dp.toPx()
+            spans.forEachIndexed { i, (a, b) ->
+                // why: the hovered chapter grows, so the span a click lands in is plain before it is clicked
+                val h = (if (compact) 2.dp else if (hover != null && hover >= a && hover <= b) 8.dp else 4.dp).toPx()
+                val y = (size.height - h) / 2
+                val x0 = a * w + if (i > 0) gapPx / 2 else 0f
+                val x1 = b * w - if (i < spans.lastIndex) gapPx / 2 else 0f
+                if (x1 <= x0) return@forEachIndexed
+                val track = Path().apply { addRoundRect(RoundRect(x0, y, x1, y + h, CornerRadius(h / 2))) }
+                clipPath(track) {
+                    fun bar(from: Float, to: Float, c: Color) {
+                        val l = maxOf(from * w, x0); val r = minOf(to * w, x1)
+                        if (r > l) drawRect(c, Offset(l, y), Size(r - l, h))
+                    }
+                    bar(0f, 1f, inactive)
+                    if (enabled) {
+                        bar(0f, frac(bufferedMillis), buffered)
+                        bar(0f, shown, played)
+                        // why: a segment that crosses a chapter boundary is drawn in each span it covers, so its colour, not a gap, marks it
+                        if (durationMillis != null) segments.forEach {
+                            bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: segmentColor(it.category))
+                        }
+                    }
                 }
-                val g = 3.dp.toPx()
-                chapters.forEach {
-                    val x = frac((it.startSeconds * 1000).toLong()) * w
-                    if (it.startSeconds > 0 && x > 0f) drawRect(gap, Offset(x - g / 2, y), Size(g, h))
-                }
-                if (!compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
             }
+            if (enabled && !compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
         }
         val d = dragFraction ?: hoverFraction
         if (d != null && widthPx > 0) {
