@@ -56,4 +56,5 @@
     <string name="ext_region">地区</string>
     <string name="ext_region_hint">该国家/地区的热门与排行</string>
     <string name="ext_region_auto">自动（根据网络连接）</string>
+    <string name="extension_sources">来源：%1$s</string>
 </resources>

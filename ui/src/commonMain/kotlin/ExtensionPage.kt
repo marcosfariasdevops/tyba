@@ -58,6 +58,10 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
                 Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (m != null && m.sources.isNotEmpty()) {
+            val texts = LocalExtensionTexts.current
+            SettingNote(stringResource(Res.string.extension_sources, m.sources.joinToString { texts.of(ext.id, it.name) }))
+        }
         SectionHeader(stringResource(Res.string.ext_page_domains_title))
         m?.domains.orEmpty().forEach { SettingRow(it) }
         if (m?.domains.isNullOrEmpty()) SettingNote(stringResource(Res.string.ext_page_no_domains))

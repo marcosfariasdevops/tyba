@@ -335,6 +335,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("channel-subscribe-dialog") { search(); clickDesc("More"); click("Subscribe to Shorts Only") }
         shot("channel-single-tab") { search(); click("Shorts Only") }
         fun ComposeUiTest.expectText(t: String) = waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty() }
+        shot("browse-sources") { click("Browse"); click("All"); expectText("Fake Videos"); expectText("Fake Live") }
+        shot("browse-sources-search") { search(); expectText("Fake Videos"); expectText("Fake Live") }
         shot("browse-back-from-channel") { search(); click("Shorts Only"); clickDesc("Back"); expectText("cats 1") }
         shot("browse-back-from-video") { e -> search(); click("cats 1"); e.ui.expanded = false; settle(); expectText("cats 1") }
         shot("browse-back-from-playlist") {
@@ -476,17 +478,22 @@ private suspend fun seed(lib: Library, thumbs: File) {
         db.extensions().addGrants(listOf(Grant(id, "$id.example.com")))
         if (id == "fake-live") db.extensions().addGrants(listOf(Grant(id, "mirror-one.example.net"), Grant(id, "mirror-two.example.net")))
     }
-    val dir = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktop:shots task" }, "fake-channel")
-    val manifest = File(dir, "manifest.json").readBytes()
-    val bundle = File(dir, "dist/index.js").readBytes()
-    val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
-    val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
-    val msg = signedMessage(manifest, bundle)
-    val sig = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(secret, 0, msg, 0, msg.size, it, 0) }
-    val b64 = java.util.Base64.getEncoder()
-    val fcRepo = "https://fixtures.example.org/index.json"
-    db.extensions().insertRepos(listOf(Repo(fcRepo, b64.encodeToString(public), now - 20 * 24 * h)))
-    db.extensions().upsertInstalled(InstalledExtension("fake-channel", fcRepo, "Fake Channel", "1.0.0", manifest.decodeToString(), bundle.decodeToString(), b64.encodeToString(sig), now - 10 * 24 * h))
+    val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktop:shots task" })
+    // why: each fixture is a real signed extension with its own repo row and key
+    suspend fun install(id: String, name: String, repoUrl: String) {
+        val dir = File(fixtures, id)
+        val manifest = File(dir, "manifest.json").readBytes()
+        val bundle = File(dir, "dist/index.js").readBytes()
+        val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
+        val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
+        val msg = signedMessage(manifest, bundle)
+        val sig = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(secret, 0, msg, 0, msg.size, it, 0) }
+        val b64 = java.util.Base64.getEncoder()
+        db.extensions().insertRepos(listOf(Repo(repoUrl, b64.encodeToString(public), now - 20 * 24 * h)))
+        db.extensions().upsertInstalled(InstalledExtension(id, repoUrl, name, "1.0.0", manifest.decodeToString(), bundle.decodeToString(), b64.encodeToString(sig), now - 10 * 24 * h))
+    }
+    install("fake-channel", "Fake Channel", "https://fixtures.example.org/index.json")
+    install("fake-sources", "Fake Sources", "https://fixtures-sources.example.org/index.json")
     lib.openRuntime("fake-channel")!!.use { check(it.creator("fc-full").tabs.size == 5) }
 }
 

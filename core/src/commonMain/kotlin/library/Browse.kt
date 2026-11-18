@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.core.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -14,20 +16,22 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-private suspend fun Library.runtime(source: String): ExtensionRuntime =
-    openRuntime(source) ?: throw ExtensionRejected("extension not installed: $source")
+private suspend fun Library.runtime(source: String, sourceId: String? = null): ExtensionRuntime =
+    openRuntime(source, sourceId) ?: throw ExtensionRejected("extension not installed: $source")
 
-public suspend fun Library.search(source: String, query: String, cursor: String? = null): Page<Item> =
-    runtime(source).use { it.search(query, cursor) }
+public suspend fun Library.search(source: String, query: String, cursor: String? = null, sourceId: String? = null): Page<Item> =
+    runtime(source, sourceId).use { it.search(query, cursor) }
 
 /** The source's feed sections; one unnamed section (id "") for an extension without them (API 1.0-1.4). */
-public suspend fun Library.feeds(source: String): List<FeedSection> =
-    runtime(source).use { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
+public suspend fun Library.feeds(source: String, sourceId: String? = null): List<FeedSection> =
+    runtime(source, sourceId).use { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
-public suspend fun Library.feed(source: String, section: String, cursor: String? = null): Page<Item> =
-    runtime(source).use { it.feed(cursor, section.ifEmpty { null }) }
+public suspend fun Library.feed(source: String, section: String, cursor: String? = null, sourceId: String? = null): Page<Item> =
+    runtime(source, sourceId).use { it.feed(cursor, section.ifEmpty { null }) }
 
-public data class SourcedItem(val source: String, val item: Item)
+public data class SourcedItem(val source: String, val item: Item, val sourceId: String? = null) {
+    val key: String get() = sourceKey(source, sourceId)
+}
 
 /** [cursors]: next cursor per source that has more; [failed]: error message per source that failed this round. */
 public data class SearchPage(val items: List<SourcedItem>, val cursors: Map<String, String>, val failed: Map<String, String>)
@@ -54,10 +58,10 @@ internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List
     return kept.values.toList()
 }
 
-private class SourceResult(val source: String, val items: List<Item>, val cursor: String?, val error: String?)
+private class SourceResult(val key: String, val source: String, val sourceId: String?, val items: List<Item>, val cursor: String?, val error: String?)
 
 /**
- * Searches [sources] in parallel. [cursors] null = first page from every source; otherwise only the sources in [cursors], each from its cursor.
+ * Searches [sources] (source keys; a plain extension id is one) in parallel. [cursors] null = first page from every source; otherwise only the sources in [cursors], each from its cursor.
  * Results are interleaved in [sources] order and de-duplicated by (id space, id): the first source to list an id keeps the spot,
  * and a more specific type (e.g. music) from a later one replaces a plain video.
  */
@@ -67,28 +71,29 @@ public suspend fun Library.searchAll(query: String, sources: List<String>, curso
     val results = coroutineScope {
         targets.map { (s, c) ->
             async {
+                val (ext, sid) = parseSourceKey(s)
                 try {
-                    val page = search(s, query, c)
-                    SourceResult(s, page.items, page.nextCursor, null)
+                    val page = search(ext, query, c, sid)
+                    SourceResult(s, ext, sid, page.items, page.nextCursor, null)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    SourceResult(s, emptyList(), null, e.message ?: e::class.simpleName ?: "error")
+                    SourceResult(s, ext, sid, emptyList(), null, e.message ?: e::class.simpleName ?: "error")
                 }
             }
         }.awaitAll()
     }
-    val spaces = targets.associate { (s, _) -> s to (db.extensions().installed(s)?.parsedManifest()?.idSpace ?: s) }
-    val items = dedupe(interleave(results.map { r -> r.items.map { SourcedItem(r.source, it) } })) { spaces.getValue(it.source) to it.item.id }
+    val spaces = targets.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.parsedManifest()?.idSpace ?: it }
+    val items = dedupe(interleave(results.map { r -> r.items.map { SourcedItem(r.source, it, r.sourceId) } })) { spaces.getValue(it.source) to it.item.id }
     return SearchPage(
         items,
-        results.mapNotNull { r -> r.cursor?.let { r.source to it } }.toMap(),
-        results.mapNotNull { r -> r.error?.let { r.source to it } }.toMap(),
+        results.mapNotNull { r -> r.cursor?.let { r.key to it } }.toMap(),
+        results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
     )
 }
 
-public fun Item.toPlayItem(source: String): PlayItem =
-    PlayItem(source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly)
+public fun Item.toPlayItem(source: String, sourceId: String? = null): PlayItem =
+    PlayItem(source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly, sourceId = sourceId)
 
 // why: without fetching uploads now, a new subscription shows nothing in the feed until the next full refresh
 public suspend fun Library.subscribe(source: String, creator: CreatorRef) {

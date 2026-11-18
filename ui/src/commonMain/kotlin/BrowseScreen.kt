@@ -41,7 +41,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.core.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
@@ -87,10 +88,13 @@ internal class SearchSession(val scope: CoroutineScope) {
 internal fun BrowseScreen(library: Library, session: SearchSession) {
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(null)
-    val searchable = installed.orEmpty().filter { runCatching { Capability.SEARCH in it.parsedManifest().capabilities }.getOrDefault(false) }
-    val feedable = installed.orEmpty().filter { runCatching { Capability.FEED in it.parsedManifest().capabilities }.getOrDefault(false) }
-    val icons = rememberExtensionIcons(library)
-    val names = installed.orEmpty().associate { it.id to it.name }
+    val browse = rememberBrowseSources(library).orEmpty()
+    val searchable = browse.filter { Capability.SEARCH in it.capabilities }
+    val feedable = browse.filter { Capability.FEED in it.capabilities }
+    val icons = rememberSourceIcons(library)
+    val texts = LocalExtensionTexts.current
+    // why: by source key; a plain extension id also resolves, for items listed without a source id
+    val names = installed.orEmpty().associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
     var query by session::query
@@ -109,7 +113,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
 
     fun run(more: Boolean) {
         if (searchable.isEmpty() || loading || query.isBlank()) return
-        val sources = searchable.map { it.id }
+        val sources = searchable.map { it.key }
         val asked = if (more) sources.count { it in cursors } else sources.size
         if (!more) {
             filter = null
@@ -123,7 +127,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
         session.scope.launch {
             try {
                 val page = library.searchAll(searched, sources, if (more) cursors else null)
-                results = if (more) (results.orEmpty() + page.items).distinctBy { it.source to it.item.id } else page.items
+                results = if (more) (results.orEmpty() + page.items).distinctBy { it.key to it.item.id } else page.items
                 cursors = page.cursors
                 if (page.failed.size >= asked) {
                     error = page.failed.values.joinToString("; ")
@@ -205,7 +209,10 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
             }
             if (searchable.size > 1 && !all.isNullOrEmpty()) ChipRow(Modifier.padding(vertical = Spacing.xs)) {
                 FilterChip(filter == null, { filter = null }, { Text(stringResource(Res.string.browse_all)) })
-                searchable.forEach { e -> FilterChip(filter == e.id, { filter = e.id }, { Text(e.name) }, leadingIcon = { ExtensionIcon(e.name, icons[e.id], FilterChipDefaults.IconSize) }) }
+                searchable.forEach { e ->
+                    val name = names.getValue(e.key)
+                    FilterChip(filter == e.key, { filter = e.key }, { Text(name) }, leadingIcon = { ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize) })
+                }
             }
             failed.forEach { (s, msg) ->
                 Text(
@@ -215,7 +222,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
                 )
             }
             error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
-            val list = all?.filter { filter == null || it.source == filter }
+            val list = all?.filter { filter == null || it.key == filter }
             if (list != null) ChannelChips(list, subs, searched, filter)
             val layout = density?.let { GridLayout(it, width) }
             when {
@@ -243,9 +250,9 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
 private fun ChannelChips(items: List<SourcedItem>, subs: List<Subscription>, query: String, filter: String?) {
     val shell = LocalShell.current
     val matchingSubs = if (query.isEmpty()) emptyList() else subs
-        .filter { (filter == null || it.source == filter) && it.name.contains(query, ignoreCase = true) }
+        .filter { (filter == null || it.source == parseSourceKey(filter).first) && it.name.contains(query, ignoreCase = true) }
         .map { ChannelRoute(it.source, it.creatorId, it.name, it.avatar) }
-    val resultCreators = items.mapNotNull { (s, item) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
+    val resultCreators = items.mapNotNull { (s, item, _) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
     val channels = (matchingSubs + resultCreators).distinctBy { it.source to it.creatorId }.take(20)
     if (channels.isEmpty()) return
     val label = stringResource(Res.string.browse_channels)
@@ -261,11 +268,12 @@ private fun ChannelChips(items: List<SourcedItem>, subs: List<Subscription>, que
 internal fun LazyGridScope.sourcedItems(
     list: List<SourcedItem>, layout: GridLayout, subs: List<Subscription>, names: Map<String, String>, icons: Map<String, ByteArray>,
     onSubscribe: (Pair<String, CreatorRef>) -> Unit,
-) = items(list, key = { "${it.source}/${it.item.id}" }, contentType = { "item" }) { (source, item) ->
+) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { (source, item, sourceId) ->
+    val key = sourceKey(source, sourceId)
     val player = LocalPlayerUi.current
     val creator = item.creator
     val subscribed = creator != null && subs.any { it.source == source && it.creatorId == creator.id }
-    val play = remember(item, source) { item.toPlayItem(source) }
+    val play = remember(item, source, sourceId) { item.toPlayItem(source, sourceId) }
     MediaEntry(
         play, { player.open(play) }, layout,
         meta = metaLine(creator?.name, item.publishedAtMillis), compactMeta = creator?.name,
@@ -278,6 +286,6 @@ internal fun LazyGridScope.sourcedItems(
                 ) { onSubscribe(source to it) }
             },
         ),
-        source = SourceBadge(names[source] ?: source, icons[source]),
+        source = SourceBadge(names[key] ?: source, icons[key]),
     )
 }
