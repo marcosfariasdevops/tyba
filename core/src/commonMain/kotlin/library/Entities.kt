@@ -25,6 +25,8 @@ public data class Subscription(
     val lastError: String? = null,
     /** When "always archive" was set (grill §5); null = off. */
     val alwaysArchiveSinceMillis: Long? = null,
+    /** The source's category of the newest item, set once by auto-grouping (AutoCategory.kt); null = not looked at yet, "" = the source has none. */
+    val category: String? = null,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)
@@ -37,6 +39,8 @@ public data class Group(
     val types: Set<ContentType> = emptySet(),
     val sources: Set<String> = emptySet(),
     val allChannels: Boolean = false,
+    /** The source category this group collects when auto-grouping is on; it survives a rename. */
+    val autoCategory: String? = null,
 )
 
 @Entity(

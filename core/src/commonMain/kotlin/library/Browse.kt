@@ -86,4 +86,5 @@ public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
         e.message ?: e::class.simpleName ?: "error"
     }
     db.subscriptions().setRefreshed(source, creator.id, now, error)
+    if (error == null) categorizeLater()
 }

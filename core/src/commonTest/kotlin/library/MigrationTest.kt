@@ -76,4 +76,16 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v5To6KeepsData() = runBlocking<Unit> {
+        val file = fileAt(5) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('youtube', 'UCa', 'A', 1)")
+            execSQL("INSERT INTO user_groups (name, position, types, sources, allChannels) VALUES ('G', 0, '', '', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf(null), db.subscriptions().list().map { it.category })
+        assertEquals(listOf(null), db.groups().list().map { it.autoCategory })
+        db.close()
+        file.delete()
+    }
 }
