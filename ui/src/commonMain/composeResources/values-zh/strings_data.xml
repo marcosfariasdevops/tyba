@@ -18,10 +18,6 @@
     <string name="data_backed_up">备份已保存</string>
     <string name="data_restored">备份已恢复</string>
     <string name="data_folder_set">文件夹已保存</string>
-    <string name="data_auto_category">按分类分组</string>
-    <string name="data_auto_category_hint">按每个频道最近视频在来源上最常见的分类（如 Gaming、Music）放入同名分组。每个频道只检查一次，你的修改会保留。</string>
-    <string name="data_video_category">按视频分类筛选动态</string>
-    <string name="data_video_category_hint">查询最近 30 天每个视频的分类，多主题的频道会按视频区分。每个视频多一次请求。</string>
     <string name="data_section_subscriptions">订阅</string>
     <string name="data_section_backup">备份</string>
     <string name="data_choose_file">选择文件</string>
@@ -32,4 +28,11 @@
     <string name="data_auto_hint">已关闭。选择一个文件夹，即可在其中保留最近的备份。</string>
     <string name="data_auto_off">自动备份已关闭</string>
     <string name="data_change_folder">更改</string>
+    <string name="data_category_mode">自动分类</string>
+    <string name="data_category_off">关闭</string>
+    <string name="data_category_channel">按频道</string>
+    <string name="data_category_video">按视频</string>
+    <string name="data_category_off_hint">按来源的分类（如游戏、音乐）整理动态和订阅。</string>
+    <string name="data_category_channel_hint">每个频道取其最近视频中最常见的分类，并加入同名分组。每个频道只检查一次，你的修改会保留。</string>
+    <string name="data_category_video_hint">最近 30 天的每个视频保留自己的分类，所以一个频道可以属于多个分类。每个视频多一次请求。</string>
 </resources>

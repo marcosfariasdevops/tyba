@@ -4,12 +4,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -35,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,7 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
+import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
+import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
@@ -74,6 +80,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     val groups by remember { library.db.groups().observe() }.collectAsState(null)
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
     val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
+    val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
+    var pickedCategories by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var groupId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -87,16 +96,23 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
     val group = groups.orEmpty().firstOrNull { it.id == groupId }
     val subs = loaded.orEmpty()
-    val shown = when {
+    val inGroup = when {
         group == null -> subs
         group.allChannels -> subs.filter { group.sources.isEmpty() || it.source in group.sources }
         else -> subs.filter { s -> memberships[s.key].orEmpty().any { it.id == group.id } }
     }
+    val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
 
     Column(Modifier.fillMaxSize()) {
         AppBar(
             stringResource(Res.string.nav_subscriptions),
-            filters = { if (!groups.isNullOrEmpty()) ChipRow { GroupChips(groups.orEmpty(), groupId) { groupId = it } } },
+            filters = {
+                if (!groups.isNullOrEmpty() || categories.isNotEmpty()) ChipRow {
+                    if (!groups.isNullOrEmpty()) GroupChips(groups.orEmpty(), groupId) { groupId = it }
+                    if (!groups.isNullOrEmpty() && categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
+                    categories.forEach { c -> CategoryChip(c, c in pickedCategories) { pickedCategories = pickedCategories.toggle(c) } }
+                }
+            },
         ) {
             BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups, text = stringResource(Res.string.subs_groups_short))
             BarAction(Icons.Default.Add, stringResource(Res.string.subs_add), { adding = true }, primary = true, text = stringResource(Res.string.subs_add_short))
@@ -149,6 +165,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                             }
                             Text(sub.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            categoriesOf[sub.key]?.let { CategoryIcons(it) }
                         }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(
@@ -173,6 +190,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
             }
         }
     }
+
+    if (categoryMode == CategoryMode.OFF && pickedCategories.isNotEmpty()) pickedCategories = emptySet()
 
     groupsFor?.let { sub ->
         var selected by remember(sub) { mutableStateOf(memberships[sub.key].orEmpty().map { it.id }.toSet()) }
@@ -255,5 +274,15 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
             },
             dismissButton = { TextButton({ adding = false }, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
         )
+    }
+}
+
+// why: a 120dp card fits about four icons; the names are in the chips above, so the icons carry them as descriptions
+@Composable
+private fun CategoryIcons(categories: Set<String>) {
+    Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        categories.take(4).forEach { c ->
+            Icon(categoryIcon(c), categoryLabelOrSourceName(c), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }

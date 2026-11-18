@@ -8,6 +8,12 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,7 +123,7 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
 private val LocalToolbar = staticCompositionLocalOf { false }
 
 /**
- * A screen's bar: [title], back, [actions], then its [filters] row.
+ * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
  * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,8 +146,15 @@ internal fun AppBar(
     }
     // why: under the desktop header a sub-screen's title sits on the content surface, or two chrome bands stack
     val chrome = if (shell.topNav) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
+    val filtersBesideTitle = filters != null && shell.rail
     TopAppBar(
-        title = { Text(title, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current)
+                if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
+            }
+        },
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
         actions = {
             actions()
@@ -150,7 +163,7 @@ internal fun AppBar(
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
     )
-    filters?.invoke()
+    if (!filtersBesideTitle) filters?.invoke()
 }
 
 /**
@@ -352,12 +365,23 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
 }
 
 @Composable
-internal fun ChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
-    modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter),
-    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    verticalAlignment = Alignment.CenterVertically,
-    content = content,
-)
+internal fun ChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Row(
+        modifier.fillMaxWidth().fadeScrolledEdges(scroll).horizontalScroll(scroll).padding(horizontal = Spacing.gutter),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+// why: a chip cut at the row's edge reads as a layout bug; a fade says the row scrolls
+private fun Modifier.fadeScrolledEdges(scroll: ScrollState) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val fade = Spacing.xxl.toPx().coerceAtMost(size.width / 4)
+    if (scroll.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
+    if (scroll.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
+}
 
 @Composable
 internal fun GroupChips(groups: List<Group>, selected: Long?, onSelect: (Long?) -> Unit) {

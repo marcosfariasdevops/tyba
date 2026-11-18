@@ -6,6 +6,9 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -28,6 +31,36 @@ public suspend fun Library.setVideoCategories(on: Boolean): Unit = setCategorySw
 private suspend fun Library.setCategorySwitch(key: String, on: Boolean) {
     if (on) db.settings().put(Setting(key, "true")) else db.settings().delete(key)
     if (on) categorizeLater()
+}
+
+public enum class CategoryMode { OFF, CHANNEL, VIDEO }
+
+// why: kept as the two switches, so settings and backups from before the choice keep working; per video wins when both are on
+public fun Library.categoryMode(): Flow<CategoryMode> = combine(autoCategory(), videoCategories()) { channel, video ->
+    when { video -> CategoryMode.VIDEO; channel -> CategoryMode.CHANNEL; else -> CategoryMode.OFF }
+}
+
+public suspend fun Library.setCategoryMode(mode: CategoryMode) {
+    setCategorySwitch(AUTO_CATEGORY_SETTING, mode == CategoryMode.CHANNEL)
+    setCategorySwitch(VIDEO_CATEGORY_SETTING, mode == CategoryMode.VIDEO)
+}
+
+public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, Set<String>>> = when (mode) {
+    CategoryMode.OFF -> flowOf(emptyMap())
+    CategoryMode.CHANNEL -> db.subscriptions().observe().map { subs ->
+        subs.filter { !it.category.isNullOrEmpty() }.associate { it.key to setOf(it.category!!) }
+    }
+    CategoryMode.VIDEO -> db.itemCategories().observeByCreator().map { rows ->
+        rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.category }).mapValues { it.value.toSet() }
+    }
+}
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+public fun Library.filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
+    when (mode) {
+        CategoryMode.VIDEO -> feedCategories()
+        else -> subscriptionCategories(mode).map { byKey -> byKey.values.flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
+    }.map { mode to it }
 }
 
 // why: one detail call per item; the feed refresh and the subscribe button must not wait for it

@@ -9,6 +9,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -16,7 +17,7 @@ public data class FeedFilter(
     val groupId: Long? = null,
     val types: Set<ContentType> = emptySet(),
     val sources: Set<String> = emptySet(),
-    /** Source categories (API 1.6.0) to keep; an item whose category is not known yet is left out. */
+    /** Source categories (API 1.6.0) to keep, matched per item or per channel by the [CategoryMode]; an item whose category is not known yet is left out. */
     val categories: Set<String> = emptySet(),
 )
 
@@ -25,7 +26,7 @@ public fun filterFeed(
     group: Group?,
     members: Set<SubKey>,
     filter: FeedFilter,
-    categories: Map<Pair<String, String>, String> = emptyMap(),
+    categoryOf: (FeedItem) -> String? = { null },
 ): List<FeedItem> =
     items.filter { i ->
         (group == null ||
@@ -34,15 +35,27 @@ public fun filterFeed(
                 (group.sources.isEmpty() || i.source in group.sources))) &&
             (filter.types.isEmpty() || i.type in filter.types) &&
             (filter.sources.isEmpty() || i.source in filter.sources) &&
-            (filter.categories.isEmpty() || categories[i.source to i.itemId] in filter.categories)
+            (filter.categories.isEmpty() || categoryOf(i) in filter.categories)
     }
 
 // shortcut: filters in memory over the whole cache; move to SQL if the cache grows past a few thousand rows
 public fun Library.feed(filter: FeedFilter): Flow<List<FeedItem>> =
-    combine(db.feed().observe(), db.groups().observe(), db.groups().observeMembers(), db.itemCategories().observe()) { items, groups, members, cats ->
+    combine(db.feed().observe(), db.groups().observe(), db.groups().observeMembers(), itemCategoryMap(filter)) { items, groups, members, cats ->
         val group = filter.groupId?.let { id -> groups.firstOrNull { it.id == id } }
         val keys = members.filter { it.groupId == group?.id }.map { SubKey(it.source, it.creatorId) }.toSet()
-        filterFeed(items, group, keys, filter, if (filter.categories.isEmpty()) emptyMap() else cats.associate { (it.source to it.itemId) to it.category })
+        filterFeed(items, group, keys, filter, cats)
+    }
+
+// why: by channel an item takes its subscription's category, by video its own
+private fun Library.itemCategoryMap(filter: FeedFilter): Flow<(FeedItem) -> String?> =
+    if (filter.categories.isEmpty()) flowOf { _ -> null }
+    else combine(categoryMode(), db.itemCategories().observe(), db.subscriptions().observe()) { mode, cats, subs ->
+        if (mode == CategoryMode.CHANNEL) {
+            val bySub = subs.associate { it.key to it.category }
+            return@combine { i: FeedItem -> bySub[SubKey(i.source, i.creatorId)] }
+        }
+        val byItem = cats.associate { (it.source to it.itemId) to it.category }
+        return@combine { i: FeedItem -> byItem[i.source to i.itemId] }
     }
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(

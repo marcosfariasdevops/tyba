@@ -119,4 +119,30 @@ class AutoCategoryTest {
         assertEquals(listOf("a:Gaming:1", "b:Gaming:0"), l.feed(FeedFilter(categories = setOf("Gaming"))).first().map { it.itemId }.sorted())
         assertEquals(4, l.feed(FeedFilter()).first().size)
     }
+
+    @Test fun byVideoAChannelIsInEveryCategoryOfItsItems() = runBlocking<Unit> {
+        val l = library(on = false, videos = true)
+        l.subWith("a", "Music", "Gaming"); l.subWith("b", "none")
+        l.categorizePending()
+        assertEquals(CategoryMode.VIDEO, l.categoryMode().first())
+        assertEquals(mapOf(SubKey("test.ext", "a") to setOf("Music", "Gaming")), l.subscriptionCategories(CategoryMode.VIDEO).first())
+    }
+
+    @Test fun byChannelTheFeedFiltersByTheChannelsCategory() = runBlocking<Unit> {
+        val l = library()
+        l.subWith("a", "Music", "Gaming", "Gaming"); l.subWith("b", "Music")
+        l.categorizePending()
+        assertEquals(CategoryMode.CHANNEL to listOf("Gaming", "Music"), l.filterCategoriesMostUsedFirst().first())
+        assertEquals(mapOf(SubKey("test.ext", "a") to setOf("Gaming"), SubKey("test.ext", "b") to setOf("Music")), l.subscriptionCategories(CategoryMode.CHANNEL).first())
+        assertEquals(3, l.feed(FeedFilter(categories = setOf("Gaming"))).first().size)
+    }
+
+    @Test fun choosingAModeSetsExactlyOneSwitch() = runBlocking<Unit> {
+        val l = library(on = false)
+        l.setCategoryMode(CategoryMode.VIDEO)
+        assertEquals(false, l.autoCategory().first())
+        assertEquals(true, l.videoCategories().first())
+        l.setCategoryMode(CategoryMode.OFF)
+        assertEquals(CategoryMode.OFF, l.categoryMode().first())
+    }
 }
