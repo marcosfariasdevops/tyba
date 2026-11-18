@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
+import io.gitlab.marcosfariasdev.tyba.ui.Sizes
+import io.gitlab.marcosfariasdev.tyba.ui.Avatar
+import io.gitlab.marcosfariasdev.tyba.ui.compactCount
+import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -202,7 +207,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= 840.dp
+            val wide = maxWidth >= Sizes.wideWindow
             val n = np
             val video: @Composable (Modifier) -> Unit = { m ->
                 Box(
@@ -254,7 +259,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         if (n != null) Details(n, es.positionMillis, controller::seekTo)
                     }
-                    if (n != null) SidePanel(player, n, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(360.dp).fillMaxHeight())
+                    if (n != null) SidePanel(player, n, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(Sizes.sidePanel).fillMaxHeight())
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
@@ -442,16 +447,27 @@ private fun Details(
         PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
         val openChannel = creatorLink(n.item)
         n.item.creatorName?.let {
-            if (openChannel == null) Text(it, style = MaterialTheme.typography.bodyMedium)
-            else Text(
-                it, Modifier.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
-            )
+            Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(it, null, Sizes.avatar)
+                Text(
+                    it,
+                    Modifier.padding(start = Spacing.md).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (openChannel == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                )
+            }
         }
+        val meta = listOfNotNull(
+            n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
+            n.detail?.category?.let { categoryLabelOrSourceName(it) },
+        ).joinToString(" · ")
+        if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         n.detail?.description?.takeIf { it.isNotBlank() }?.let {
-            Text(it, Modifier.padding(top = 8.dp), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-            TextButton({ expanded = !expanded }) {
-                Text(stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more))
+            Column(Modifier.fillMaxWidth().padding(top = Spacing.md).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md)) {
+                Text(it, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                TextButton({ expanded = !expanded }) {
+                    Text(stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more))
+                }
             }
         }
     }

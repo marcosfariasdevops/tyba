@@ -43,4 +43,5 @@
     <string name="player_settings">设置</string>
     <string name="player_queue_show">显示面板</string>
     <string name="player_queue_hide">隐藏面板</string>
+    <string name="player_views">%1$s 次观看</string>
 </resources>

@@ -43,4 +43,5 @@
     <string name="player_settings">Configurações</string>
     <string name="player_queue_show">Mostrar painel</string>
     <string name="player_queue_hide">Ocultar painel</string>
+    <string name="player_views">%1$s visualizações</string>
 </resources>
