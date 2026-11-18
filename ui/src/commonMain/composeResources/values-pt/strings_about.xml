@@ -1,0 +1,14 @@
+<resources>
+    <string name="about_title">Sobre</string>
+    <string name="settings_about_hint">Versão, novidades, licenças</string>
+    <string name="about_version">Versão %1$s</string>
+    <string name="about_changelog">Novidades</string>
+    <string name="about_changelog_hint">Todas as mudanças, versão por versão</string>
+    <string name="about_license">Licença</string>
+    <string name="about_license_hint">GPL-3.0: livre para usar, estudar, mudar e compartilhar</string>
+    <string name="about_libraries">Projetos de código aberto</string>
+    <string name="about_libraries_hint">As bibliotecas e projetos em que o tyba se apoia, com suas licenças</string>
+    <string name="about_source">Código-fonte</string>
+    <string name="about_native">Player e runtime</string>
+    <string name="about_gradle">Bibliotecas</string>
+</resources>

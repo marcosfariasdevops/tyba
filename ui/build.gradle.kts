@@ -66,5 +66,6 @@ val aboutFiles = tasks.register("aboutFiles") {
     }
 }
 
-tasks.matching { "ComposeResources" in it.name || "ResourceAccessors" in it.name || "ResourceCollectors" in it.name || it.name == "generateComposeResClass" }
+// why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
+tasks.matching { it.name != "aboutFiles" && it.name != "exportLibraryDefinitions" && ("Resource" in it.name || "ResClass" in it.name) }
     .configureEach { dependsOn(aboutFiles, "exportLibraryDefinitions") }
