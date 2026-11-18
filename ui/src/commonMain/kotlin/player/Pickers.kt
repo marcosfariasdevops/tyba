@@ -1,10 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -15,13 +18,20 @@ import io.gitlab.marcosfariasdev.tyba.core.player.Track
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-@Composable
-internal fun languageLabel(tag: String?): String =
-    if (tag.isNullOrBlank()) stringResource(Res.string.pickers_unknown_language)
-    else java.util.Locale.forLanguageTag(tag).getDisplayLanguage().replaceFirstChar { it.uppercase() }
+internal fun displayLanguage(tag: String): String =
+    java.util.Locale.forLanguageTag(tag).getDisplayLanguage().ifEmpty { tag }.replaceFirstChar { it.uppercase() }
 
 @Composable
-private fun PickerMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<Triple<String, Boolean, () -> Unit>>) {
+internal fun languageLabel(tag: String?): String =
+    if (tag.isNullOrBlank()) stringResource(Res.string.pickers_unknown_language) else displayLanguage(tag)
+
+@Composable
+private fun PickerMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    entries: List<Triple<String, Boolean, () -> Unit>>,
+    footer: @Composable ColumnScope.() -> Unit = {},
+) {
     DropdownMenu(expanded, onDismiss) {
         entries.forEach { (label, current, pick) ->
             DropdownMenuItem(
@@ -31,6 +41,7 @@ private fun PickerMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<T
                 trailingIcon = if (current) ({ Icon(Icons.Default.Check, null) }) else null,
             )
         }
+        footer()
     }
 }
 
@@ -50,15 +61,32 @@ data class AudioOption(val id: String, val label: String)
 fun AudioMenu(expanded: Boolean, onDismiss: () -> Unit, options: List<AudioOption>, selected: String?, onPick: (AudioOption) -> Unit) =
     PickerMenu(expanded, onDismiss, options.map { o -> Triple(o.label, o.id == selected) { onPick(o) } })
 
+/** [onTranslate]: opens the machine-translation languages; null when the source offers none. */
 @Composable
-fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, selected: String?, onPick: (String?) -> Unit) {
+fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, selected: String?, onPick: (String?) -> Unit, onTranslate: (() -> Unit)? = null) {
     val off = stringResource(Res.string.common_off)
     val labels = tracks.map { it.label ?: languageLabel(it.language) }
     PickerMenu(
         expanded, onDismiss,
         listOf(Triple(off, selected == null) { onPick(null) }) +
             tracks.mapIndexed { i, t -> Triple(labels[i], t.id == selected) { onPick(t.id) } },
-    )
+    ) {
+        if (onTranslate != null) DropdownMenuItem(
+            text = { Text(stringResource(Res.string.player_subtitles_translate)) },
+            onClick = onTranslate,
+            leadingIcon = { Icon(Icons.Default.Translate, null) },
+            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+        )
+    }
+}
+
+/** Machine-translation targets, the app's language first, then by name. */
+@Composable
+fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<String>, current: String?, onPick: (String) -> Unit) {
+    val mine = java.util.Locale.getDefault().language
+    val sorted = languages.map { it to displayLanguage(it) }
+        .sortedWith(compareBy<Pair<String, String>> { it.first.substringBefore('-') != mine }.thenBy { it.second })
+    PickerMenu(expanded, onDismiss, sorted.map { (tag, name) -> Triple(name, tag == current) { onPick(tag) } })
 }
 
 @Composable
