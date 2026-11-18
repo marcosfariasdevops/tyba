@@ -87,6 +87,9 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -178,7 +181,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                 PlayerAction.ToggleMute -> engine.setMuted(!es.muted)
                 PlayerAction.ToggleFullscreen -> platform.setFullscreen(!fullscreen)
                 PlayerAction.ToggleTheater -> theater = !theater
-                PlayerAction.ToggleSubtitles -> engine.selectSubtitle(if (es.selectedSubtitle != null) null else es.subtitleTracks.firstOrNull()?.id)
+                PlayerAction.ToggleSubtitles -> controller.toggleSubtitles()
                 is PlayerAction.FrameStep -> if (!playing) engine.frameStep(a.forward)
                 is PlayerAction.Speed -> controller.stepSpeed(a.up)
                 PlayerAction.Next -> scope.launch { controller.next() }
@@ -201,7 +204,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
         )
     }
 
-    val actionsHost = remember(player) { PlayerActionsHost(player, scope, snackbar, ::shoot) { showStats = !showStats } }
+    val actionsHost = remember(player) { PlayerActionsHost(player, scope, snackbar) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -226,7 +229,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
                             onQueue = { queueOpen = !queueOpen },
-                            onSubtitle = engine::selectSubtitle, controller = controller, engine = engine, scope = scope,
+                            onShoot = ::shoot, onStats = { showStats = !showStats }, controller = controller, engine = engine, scope = scope,
                         )
                     }
                     n?.error?.let { err ->
@@ -284,7 +287,8 @@ private fun Controls(
     onTheater: () -> Unit,
     onFullscreen: () -> Unit,
     onQueue: () -> Unit,
-    onSubtitle: (String?) -> Unit,
+    onShoot: () -> Unit,
+    onStats: () -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
     engine: PlayerEngine,
     scope: kotlinx.coroutines.CoroutineScope,
@@ -293,6 +297,7 @@ private fun Controls(
     val library = LocalPlayerUi.current.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val live = n.live || es.live
+    val loop by controller.loop.collectAsState()
     val audio = n.streams?.let(::audioLanguagesOf).orEmpty()
         .ifEmpty { es.audioTracks.map { it.language } }
         .map { AudioOption(it.orEmpty(), languageLabel(it)) }
@@ -334,7 +339,7 @@ private fun Controls(
                     } ?: Spacer(Modifier.weight(1f))
                     if (es.subtitleTracks.isNotEmpty()) Box {
                         IconButton({ setMenu(Menu.Subtitles) }) { Icon(Icons.Default.ClosedCaption, stringResource(Res.string.player_subtitles)) }
-                        SubtitleMenu(menu == Menu.Subtitles, { setMenu(null) }, es.subtitleTracks, es.selectedSubtitle, onSubtitle)
+                        SubtitleMenu(menu == Menu.Subtitles, { setMenu(null) }, es.subtitleTracks, es.selectedSubtitle, controller::selectSubtitle)
                     }
                     Box {
                         IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) }
@@ -361,6 +366,28 @@ private fun Controls(
                                 leadingIcon = { Icon(Icons.Default.Headphones, null) },
                                 trailingIcon = { Checkbox(n.audioOnly, null) },
                             )
+                            if (!live) DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_loop)) },
+                                onClick = { controller.setLoop(!loop) },
+                                leadingIcon = { Icon(Icons.Default.Repeat, null) },
+                                trailingIcon = { Checkbox(loop, null) },
+                            )
+                            if (wide && !fullscreen) DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_theater)) },
+                                onClick = { onTheater(); setMenu(null) },
+                                leadingIcon = { Icon(Icons.Default.Crop169, null) },
+                                trailingIcon = { Checkbox(theater, null) },
+                            )
+                            if (!n.audioOnly) DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_screenshot)) },
+                                onClick = { onShoot(); setMenu(null) },
+                                leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_stats)) },
+                                onClick = { onStats(); setMenu(null) },
+                                leadingIcon = { Icon(Icons.Default.Info, null) },
+                            )
                         }
                         if (!live) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
                         QualityMenu(menu == Menu.Quality, { setMenu(null) }, qualityChoices(n, es), n.quality, controller::setQuality)
@@ -374,7 +401,6 @@ private fun Controls(
                             stringResource(if (queueOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
                         )
                     }
-                    if (wide && !fullscreen) IconButton(onTheater) { Icon(Icons.Default.Crop169, stringResource(Res.string.player_theater)) }
                     IconButton(onFullscreen) {
                         if (fullscreen) Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
                         else Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))

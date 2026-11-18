@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
 
 public const val SPEED_SETTING: String = "player.speed"
 public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
+/** The language of the last captions picked; empty means off. */
+public const val SUBTITLES_SETTING: String = "player.subtitles"
 public val SPEEDS: List<Float> = (1..12).map { it * 0.25f }
 
 public data class NowPlaying(
@@ -80,6 +82,11 @@ public class PlayerController(
     private var wasPlaying = false
     private var lastRecordMillis = 0L
     private var loadJob: Job? = null
+    private val _loop = MutableStateFlow(false)
+    /** Replay the current item when it ends instead of moving on in the queue. */
+    public val loop: StateFlow<Boolean> = _loop.asStateFlow()
+    private var subtitleLanguage = ""
+    private var subtitleApplied = false
 
     init {
         scope.launch { engine.state.collect { onState(it) } }
@@ -111,6 +118,7 @@ public class PlayerController(
         _nowPlaying.value = NowPlaying(item)
         handled.clear()
         wasPlaying = false
+        subtitleApplied = false
         lastRecordMillis = library.clock()
         try {
             val local = library.localMedia(item.source, item.itemId)
@@ -128,6 +136,7 @@ public class PlayerController(
             val quality = library.defaultQuality().first()
             val language = pickAudioLanguage(audioLanguagesOf(streams), systemLanguage())
             val audioOnly = local?.audioOnly == true || library.db.settings().get(AUDIO_ONLY_SETTING) == "true"
+            subtitleLanguage = library.db.settings().get(SUBTITLES_SETTING).orEmpty()
             val start = if (live) 0 else library.resumePosition(item)
             val source = buildSource(item, streams, quality, language, audioOnly, start)
             engine.load(source)
@@ -204,11 +213,32 @@ public class PlayerController(
         val s = engine.state.value
         runCatching { buildSource(np.item, streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis) }
             .onSuccess {
+                subtitleApplied = false
                 engine.load(it)
                 engine.setSpeed(if (np.live) 1f else s.speed)
                 if (s.playing) engine.play() else engine.pause()
             }
             .onFailure { scope.launch { _notices.emit(PlayerNotice.Failed(it.message ?: it.toString())) } }
+    }
+
+    public fun setLoop(on: Boolean) { _loop.value = on }
+
+    /** Shows captions [trackId] (null: off) and remembers its language for the next items. */
+    public fun selectSubtitle(trackId: String?) {
+        engine.selectSubtitle(trackId)
+        subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
+        scope.launch { library.db.settings().put(Setting(SUBTITLES_SETTING, subtitleLanguage)) }
+    }
+
+    /** `c`: captions off, or on in the remembered language (else the first track). */
+    public fun toggleSubtitles() {
+        val s = engine.state.value
+        selectSubtitle(if (s.selectedSubtitle != null) null else (subtitleTrack(s) ?: s.subtitleTracks.firstOrNull())?.id)
+    }
+
+    private fun subtitleTrack(s: EngineState): Track? {
+        val want = subtitleLanguage.substringBefore('-').lowercase().ifEmpty { return null }
+        return s.subtitleTracks.firstOrNull { it.language?.substringBefore('-')?.lowercase() == want }
     }
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
@@ -232,7 +262,12 @@ public class PlayerController(
 
     internal suspend fun onState(s: EngineState) {
         val np = _nowPlaying.value ?: return
-        if (np.loading || np.error != null || !s.loaded || np.live) return
+        if (np.loading || np.error != null || !s.loaded) return
+        if (!subtitleApplied && s.subtitleTracks.isNotEmpty()) {
+            subtitleApplied = true
+            subtitleTrack(s)?.let { engine.selectSubtitle(it.id) }
+        }
+        if (np.live) return
         val now = library.clock()
         val paused = wasPlaying && !s.playing
         wasPlaying = s.playing
@@ -251,6 +286,7 @@ public class PlayerController(
         when (e) {
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
+                if (_loop.value && !np.live) { engine.seekTo(0); engine.play(); return }
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
                 library.recordProgress(np.item, d, d, false)

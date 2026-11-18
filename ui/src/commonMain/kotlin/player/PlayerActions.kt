@@ -12,8 +12,6 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Downloading
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -54,8 +52,6 @@ internal class PlayerActionsHost(
     val player: PlayerUi,
     val scope: CoroutineScope,
     val snackbar: SnackbarHostState,
-    val onShoot: () -> Unit,
-    val onStats: () -> Unit,
 )
 
 internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
@@ -110,8 +106,6 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
                 },
             )
         }
-        if (!n.audioOnly) add(Action(Icons.Default.PhotoCamera, Res.string.player_screenshot, true, host.onShoot))
-        add(Action(Icons.Default.Info, Res.string.player_stats, true, host.onStats))
     }
     if (compact) Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         actions.forEach { a -> IconButton(a.onClick, enabled = a.enabled) { Icon(a.icon, stringResource(a.label)) } }
