@@ -244,7 +244,7 @@ private fun About(n: NowPlaying, tint: Color) {
 
 @Composable
 private fun BoxScope.PhonePlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit, maxH: Dp) {
-    val peek = when (ProtoMusic.variant) { "C1" -> 196.dp; "C2" -> 76.dp; else -> 188.dp }
+    val peek = when (ProtoMusic.variant) { "C1" -> 196.dp; "C2" -> 76.dp; else -> 196.dp }
     Column(Modifier.fillMaxSize().padding(bottom = peek)) {
         TopBar(n, onCollapse)
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.sm), contentAlignment = Alignment.Center) { Cover(n, Modifier) }
@@ -310,8 +310,8 @@ private fun Peek() {
             Text("Up next", Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 queue.take(3).forEach { (_, item) ->
-                    Column(Modifier.weight(1f).clickable(onClick = open)) {
-                        AsyncImage(item.thumbnail, null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                    Column(Modifier.width(96.dp).clickable(onClick = open)) {
+                        AsyncImage(item.thumbnail, null, Modifier.size(96.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
                         Text(item.title, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(item.creatorName ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
@@ -355,7 +355,7 @@ private fun WideC1(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse:
                         Icon(Icons.Default.GraphicEq, null, tint = MaterialTheme.colorScheme.primary)
                         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = OnDark, maxLines = 2)
                         Text(n.item.creatorName ?: "", style = MaterialTheme.typography.titleLarge, color = OnDark.copy(alpha = 0.75f))
-                        PlayerActions(n, compact = false)
+                        PlayerActions(n, compact = true)
                     }
                 }
                 if (!desktop) Column(Modifier.padding(top = Spacing.md)) { Title(n); PlayerActions(n, compact = true) }
