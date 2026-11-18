@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,14 +52,14 @@ internal fun SaveToPlaylistDialog(item: PlayItem, onDismiss: () -> Unit) {
     var naming by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.playlists_save_to)) },
+        title = { Text(stringResource(Res.string.playlists_save_to), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 playlists.forEach { s ->
                     val id = s.playlist.id
                     val on = id in containing
                     Row(
-                        Modifier.fillMaxWidth().clickable { scope.launch { library.setInPlaylist(id, item, !on) } },
+                        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { scope.launch { library.setInPlaylist(id, item, !on) } },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(on, null)

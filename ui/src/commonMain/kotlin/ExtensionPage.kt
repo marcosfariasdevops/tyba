@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,7 +42,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
             IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
             ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() })
             Column {
-                Text(ext.name, style = MaterialTheme.typography.titleLarge)
+                Text(ext.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

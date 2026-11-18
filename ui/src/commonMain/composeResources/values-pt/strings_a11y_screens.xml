@@ -1,0 +1,7 @@
+<resources>
+    <string name="a11y_sr_loading">Carregando</string>
+    <string name="a11y_sr_playlist_open">Abrir playlist</string>
+    <string name="a11y_sr_color_option">Cor %1$d</string>
+    <string name="a11y_sr_seek_state">%1$s de %2$s</string>
+    <string name="a11y_sr_chapter_go">Ir para o capítulo</string>
+</resources>

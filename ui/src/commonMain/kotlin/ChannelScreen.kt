@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -230,7 +233,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge)
                             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                                Text(name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 c.subscribers?.let {
                                     Text(stringResource(Res.string.channel_subscribers, compactCount(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -354,10 +357,11 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 @Composable
 private fun PlaylistCell(ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
     val badge = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
-    if (layout.list) Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    val open = stringResource(Res.string.a11y_sr_playlist_open)
+    if (layout.list) Row(Modifier.fillMaxWidth().clickable(onClickLabel = open, role = Role.Button, onClick = onClick).padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.rowThumbnail), shape = MaterialTheme.shapes.medium, badge = badge)
         Text(ref.title, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    } else Column(Modifier.clickable(onClick = onClick).padding(Spacing.sm)) {
+    } else Column(Modifier.clickable(onClickLabel = open, role = Role.Button, onClick = onClick).padding(Spacing.sm)) {
         Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.fillMaxWidth(), badge = badge)
         Text(ref.title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -135,7 +137,7 @@ private fun PlaylistHeader(route: RemotePlaylistRoute, items: List<Item>?, curso
             Mosaic(thumbs, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f).padding(start = Spacing.lg)) {
-            Text(route.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(route.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             count?.let { Text(stringResource(Res.string.channel_playlist_count, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Button({ onPlayAll(loaded) }, Modifier.padding(top = Spacing.md), enabled = loaded.isNotEmpty()) {
                 Icon(Icons.Default.PlayArrow, null)

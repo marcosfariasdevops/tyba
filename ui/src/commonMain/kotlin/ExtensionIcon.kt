@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -23,7 +24,7 @@ import kotlinx.coroutines.flow.map
 @Composable
 internal fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avatar, label: Boolean = false) {
     var failed by remember(icon) { mutableStateOf(false) }
-    val mod = if (label) Modifier.semantics { contentDescription = name } else Modifier
+    val mod = if (label) Modifier.semantics { contentDescription = name } else Modifier.clearAndSetSemantics {}
     if (icon == null || failed) androidx.compose.foundation.layout.Box(mod) { Avatar(name, null, size) }
     else AsyncImage(icon, null, mod.size(size).clip(RoundedCornerShape(size * 0.22f)), contentScale = ContentScale.Fit, onError = { failed = true })
 }

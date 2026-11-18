@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +38,8 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_close
+import io.gitlab.marcosfariasdev.tyba.ui.resources.a11y_sr_loading
+import io.gitlab.marcosfariasdev.tyba.ui.resources.shell_open_player
 import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_next
 import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_pause
 import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_play
@@ -47,10 +53,11 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
     val np = player.controller.nowPlaying.collectAsState().value ?: return
     val st by player.platform.engine.state.collectAsState()
     val scope = rememberCoroutineScope()
-    Surface(modifier, tonalElevation = 3.dp) {
+    val loading = stringResource(Res.string.a11y_sr_loading)
+    Surface(modifier.semantics { isTraversalGroup = true }, tonalElevation = 3.dp) {
         Column {
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), onSeek = {}, compact = true)
-            Row(Modifier.fillMaxWidth().height(64.dp).clickable { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(64.dp).clickable(onClickLabel = stringResource(Res.string.shell_open_player), role = Role.Button) { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
                     // The desktop renderer needs a composed surface to keep drawing video.
                     if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
@@ -61,7 +68,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
                 }
                 IconButton({ player.controller.togglePlay() }) {
-                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp))
+                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
                     else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
                 }

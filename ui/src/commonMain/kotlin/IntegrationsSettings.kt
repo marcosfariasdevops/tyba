@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -149,7 +152,7 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
         Swatch(color, Modifier.semantics { contentDescription = desc }) { open = true }
         DropdownMenu(open, { open = false }) {
             FlowRow(Modifier.width(200.dp).padding(Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SWATCHES.forEach { s -> Swatch(s, selected = s == color) { open = false; onPick(s) } }
+                SWATCHES.forEachIndexed { i, s -> val d = stringResource(Res.string.a11y_sr_color_option, i + 1); Swatch(s, Modifier.semantics { contentDescription = d; selected = s == color }, selected = s == color) { open = false; onPick(s) } }
             }
             DropdownMenuItem({ Text(stringResource(Res.string.segment_color_default)) }, { open = false; onPick(null) })
         }
@@ -160,14 +163,14 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
 private fun Swatch(color: Color, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) = Box(
     modifier.size(28.dp).background(color, CircleShape)
         .border(if (selected) 3.dp else 1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-        .clickable(onClick = onClick),
+        .clickable(role = Role.Button, onClick = onClick),
 )
 
 @Composable
 private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clickable(role = Role.DropdownList) { open = true }, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(actionLabel(selected)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

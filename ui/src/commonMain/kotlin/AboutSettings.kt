@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +63,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
 
     Section(SettingsSection.ABOUT, shown) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.lg)) {
-            Text("tyba", style = MaterialTheme.typography.headlineMedium)
+            Text("tyba", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(Res.string.about_version, version), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         SettingRow(stringResource(Res.string.about_changelog), stringResource(Res.string.about_changelog_hint), onClick = { page = AboutPage.CHANGELOG }) { chevron() }

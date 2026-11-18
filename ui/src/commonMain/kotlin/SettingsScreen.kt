@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,6 +137,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             NavigationDrawerItem(
                                 label = { Text(stringResource(c.title), color = if (open) tint else Color.Unspecified) }, selected = false,
                                 onClick = { if (!open) onSection(c.sections.first()) }, icon = { Icon(c.icon, null, tint = tint) },
+                                modifier = Modifier.semantics { selected = open },
                             )
                             // why: only the open category's sections show, so the rail stays a short list of categories; a lone section would only repeat the category
                             if (open && c.sections.size > 1) c.sections.forEach { s ->
@@ -177,7 +181,7 @@ internal fun SettingsPage(heading: String? = null, content: @Composable ColumnSc
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(vertical = Spacing.sm)) {
             if (heading != null) Text(
-                heading, Modifier.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
+                heading, Modifier.semantics { heading() }.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
                 style = MaterialTheme.typography.titleLarge,
             )
             content()
@@ -196,7 +200,7 @@ internal fun SettingRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled, onClick = onClick) else Modifier)
+        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = 56.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -232,7 +236,7 @@ internal fun <T> ChoiceRow(title: String, hint: String? = null, options: List<Pa
             DropdownMenu(open, { open = false }) {
                 options.forEach { (value, label) ->
                     DropdownMenuItem(
-                        { Text(label) }, { open = false; onPick(value) },
+                        { Text(label) }, { open = false; onPick(value) }, Modifier.semantics { this.selected = value == selected },
                         leadingIcon = { if (value == selected) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
                     )
                 }
