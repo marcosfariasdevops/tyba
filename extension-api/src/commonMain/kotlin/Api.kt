@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.extensionapi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-public const val API_VERSION: String = "1.1.0"
+public const val API_VERSION: String = "1.2.0"
 
 @Serializable
 public enum class Capability {
@@ -51,7 +51,17 @@ public data class Item(
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
+    val membersOnly: Boolean = false,
 )
+
+@Serializable
+public enum class CreatorTab {
+    @SerialName("videos") VIDEOS,
+    @SerialName("shorts") SHORTS,
+    @SerialName("live") LIVE,
+    @SerialName("playlists") PLAYLISTS,
+    @SerialName("community") COMMUNITY,
+}
 
 @Serializable
 public data class Creator(
@@ -62,6 +72,8 @@ public data class Creator(
     val banner: String? = null,
     val description: String? = null,
     val subscribers: Long? = null,
+    /** Tabs this creator has content in, in display order. Empty (1.0/1.1 extensions): the host shows Videos only, from uploads(). */
+    val tabs: List<CreatorTab> = emptyList(),
 )
 
 @Serializable
@@ -118,3 +130,35 @@ public enum class SegmentCategory {
 
 @Serializable
 public data class Segment(val startSeconds: Double, val endSeconds: Double, val category: SegmentCategory)
+
+@Serializable
+public data class PlaylistRef(
+    val id: String,
+    val title: String,
+    val url: String,
+    val thumbnail: String? = null,
+    val itemCount: Long? = null,
+    val creator: CreatorRef? = null,
+)
+
+@Serializable
+public data class PollChoice(val text: String, val votePercent: Double? = null, val image: String? = null)
+
+@Serializable
+public data class Poll(val choices: List<PollChoice>, val totalVotes: Long? = null)
+
+/** A read-only community post. [video]: an embedded video, opened like any item. [votePercent] is 0..100, null when the source hides results. */
+@Serializable
+public data class Post(
+    val id: String,
+    val url: String,
+    val creator: CreatorRef? = null,
+    val text: String = "",
+    val publishedAtMillis: Long? = null,
+    val images: List<String> = emptyList(),
+    val likes: Long? = null,
+    val comments: Long? = null,
+    val video: Item? = null,
+    val poll: Poll? = null,
+    val membersOnly: Boolean = false,
+)

@@ -1,0 +1,55 @@
+{
+    "call": "playlists",
+    "args": [
+        "fc-full",
+        null
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "pl1",
+                "title": "Starters",
+                "url": "https://fake-channel.example.com/playlist/pl1",
+                "thumbnail": "https://fake-channel.example.com/thumb/pl1.jpg",
+                "itemCount": 3,
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                }
+            },
+            {
+                "id": "pl2",
+                "title": "Deep dives",
+                "url": "https://fake-channel.example.com/playlist/pl2",
+                "thumbnail": "https://fake-channel.example.com/thumb/pl2.jpg",
+                "itemCount": 12,
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                }
+            },
+            {
+                "id": "pl3",
+                "title": "Archive",
+                "url": "https://fake-channel.example.com/playlist/pl3",
+                "thumbnail": "https://fake-channel.example.com/thumb/pl3.jpg",
+                "itemCount": 40,
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                }
+            },
+            {
+                "id": "pl4",
+                "title": "Empty-ish",
+                "url": "https://fake-channel.example.com/playlist/pl4",
+                "thumbnail": "https://fake-channel.example.com/thumb/pl4.jpg",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                }
+            }
+        ]
+    }
+}

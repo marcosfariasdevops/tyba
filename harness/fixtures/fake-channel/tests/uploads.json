@@ -1,0 +1,93 @@
+{
+    "call": "uploads",
+    "args": [
+        "fc-full",
+        null
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "up1",
+                "type": "video",
+                "title": "Upload 1",
+                "url": "https://fake-channel.example.com/watch/up1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up1.jpg",
+                "durationSeconds": 361,
+                "publishedAtMillis": 1763296400000
+            },
+            {
+                "id": "up2",
+                "type": "video",
+                "title": "Upload 2",
+                "url": "https://fake-channel.example.com/watch/up2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up2.jpg",
+                "durationSeconds": 422,
+                "publishedAtMillis": 1763292800000,
+                "membersOnly": true
+            },
+            {
+                "id": "up3",
+                "type": "video",
+                "title": "Upload 3",
+                "url": "https://fake-channel.example.com/watch/up3",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up3.jpg",
+                "durationSeconds": 483,
+                "publishedAtMillis": 1763289200000
+            },
+            {
+                "id": "up4",
+                "type": "video",
+                "title": "Upload 4",
+                "url": "https://fake-channel.example.com/watch/up4",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up4.jpg",
+                "durationSeconds": 544,
+                "publishedAtMillis": 1763285600000
+            },
+            {
+                "id": "up5",
+                "type": "video",
+                "title": "Upload 5",
+                "url": "https://fake-channel.example.com/watch/up5",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up5.jpg",
+                "durationSeconds": 605,
+                "publishedAtMillis": 1763282000000,
+                "membersOnly": true
+            },
+            {
+                "id": "up6",
+                "type": "video",
+                "title": "Upload 6",
+                "url": "https://fake-channel.example.com/watch/up6",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/up6.jpg",
+                "durationSeconds": 666,
+                "publishedAtMillis": 1763278400000
+            }
+        ],
+        "nextCursor": "p2"
+    }
+}

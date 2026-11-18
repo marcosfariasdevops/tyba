@@ -1,0 +1,16 @@
+{
+    "call": "streams",
+    "args": [
+        "up1"
+    ],
+    "exchanges": [],
+    "output": {
+        "streams": [
+            {
+                "url": "https://fake-channel.example.com/up1.mp4",
+                "kind": "progressive",
+                "height": 720
+            }
+        ]
+    }
+}

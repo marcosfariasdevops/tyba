@@ -33,3 +33,12 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - Capability `segments` and manifest field `segmentSources` (source ids it covers; required when `segments` is declared).
 - The bundle may implement `segments(source, itemId, url)` returning `[{startSeconds, endSeconds, category}]`, category one of sponsor, intro, outro, selfpromo, interaction, preview, filler.
 - 1.0.0 extensions still load (minor bump).
+
+## API 1.2.0 (additive)
+- `Item.membersOnly` (default false): the item needs a membership to play.
+- `Creator.tabs`: the tabs the creator has content in, in display order (videos, shorts, live, playlists, community). Empty (1.0/1.1 extensions) means Videos only, from `uploads`. No new capability.
+- The bundle may implement, each returning a `Page` and taking an optional cursor: `tabItems(creatorId, tab, cursor)` -> `Page<Item>` (`tab` is `"shorts"` or `"live"`; Videos stays `uploads`), `playlists(creatorId, cursor)` -> `Page<PlaylistRef>`, `playlist(playlistId, cursor)` -> `Page<Item>`, `posts(creatorId, cursor)` -> `Page<Post>`. An extension lists a tab only when it implements the function and the creator has content there.
+- `PlaylistRef`: `id`, `title`, `url`, `thumbnail?`, `itemCount?`, `creator?`.
+- `Post`: read-only community post: `id`, `url`, `creator?`, `text`, `publishedAtMillis?`, `images`, `likes?`, `comments?`, `video?` (an `Item`), `poll?`, `membersOnly`.
+- `Poll`: `choices`, `totalVotes?`. `PollChoice`: `text`, `votePercent?` (0..100, null when hidden), `image?`.
+- 1.0.0 and 1.1.0 extensions still load.
