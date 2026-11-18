@@ -115,4 +115,43 @@ class IntegrationsTest {
         lib.setSegmentColor(SegmentCategory.SPONSOR, null)
         assertEquals(emptyMap(), lib.segmentColors().first())
     }
+
+    private val rydBody = """{"id":"$id","dateCreated":"2021","likes":18000000,"dislikes":500000,"rating":4.8,"viewCount":1600000000,"deleted":false}"""
+
+    @Test fun votesParse() {
+        assertEquals(Votes(18000000, 500000), parseVotes(rydBody))
+        assertNull(parseVotes("""{"id":"x"}"""))
+    }
+
+    @Test fun votesOnlyWhenOnAndYouTube() = runBlocking {
+        var calls = 0
+        val lib = testLibrary(HttpClient(MockEngine { req ->
+            calls++
+            assertEquals("/votes", req.url.encodedPath)
+            assertEquals(id, req.url.parameters["videoId"])
+            respond(rydBody)
+        }))
+        assertNull(lib.dislikeVotes(item))
+        assertEquals(0, calls)
+        lib.setIntegrationSwitch(IntegrationSwitch.RYD, true)
+        assertEquals(Votes(18000000, 500000), lib.dislikeVotes(item))
+        assertNull(lib.dislikeVotes(item.copy(url = "https://peertube.test/w/abc")))
+        assertEquals(1, calls)
+    }
+
+    @Test fun votesServerSetting() = runBlocking {
+        var host = ""
+        val lib = testLibrary(HttpClient(MockEngine { req -> host = req.url.host; respond(rydBody) }))
+        assertEquals("https://returnyoutubedislikeapi.com", lib.integrationServer(IntegrationServer.RYD).first())
+        lib.setIntegrationSwitch(IntegrationSwitch.RYD, true)
+        assertTrue(lib.setIntegrationServer(IntegrationServer.RYD, "https://ryd.test/"))
+        lib.dislikeVotes(item)
+        assertEquals("ryd.test", host)
+    }
+
+    @Test fun votesNotFoundIsNull() = runBlocking {
+        val lib = testLibrary(HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) }) { expectSuccess = true })
+        lib.setIntegrationSwitch(IntegrationSwitch.RYD, true)
+        assertNull(lib.dislikeVotes(item))
+    }
 }

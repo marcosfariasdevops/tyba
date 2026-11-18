@@ -1,7 +1,7 @@
 <resources>
     <string name="integrations_title">Third-party integrations</string>
-    <string name="settings_integrations_hint">SponsorBlock and DeArrow, off until you turn them on</string>
-    <string name="integrations_privacy">Only the first 4 characters of a hash of each YouTube video id are sent to these servers, never the id. The server still learns roughly what you browse and watch.</string>
+    <string name="settings_integrations_hint">SponsorBlock, DeArrow and Return YouTube Dislike, off until you turn them on</string>
+    <string name="integrations_privacy">SponsorBlock and DeArrow get only the first 4 characters of a hash of each YouTube video id are sent to these servers, never the id. The server still learns roughly what you browse and watch.</string>
     <string name="integrations_server">Server</string>
     <string name="integrations_save">Save</string>
     <string name="integrations_reset">Reset</string>
@@ -18,4 +18,8 @@
     <string name="dearrow_titles">Replace titles</string>
     <string name="dearrow_thumbnails">Replace thumbnails</string>
     <string name="dearrow_thumbnail_server">Thumbnail server</string>
+    <string name="ryd_title">Return YouTube Dislike</string>
+    <string name="ryd_enable">Show dislike counts</string>
+    <string name="ryd_enable_hint">Estimated dislike counts for YouTube videos, shown in the player</string>
+    <string name="ryd_privacy">Unlike the others, this sends the id of each YouTube video you open in the player to the server.</string>
 </resources>

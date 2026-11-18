@@ -71,6 +71,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
+    RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
