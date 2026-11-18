@@ -78,7 +78,6 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
     INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
     AVAILABLE(SettingsCategory.EXTENSIONS, Res.string.ext_available_title),
-    INSTANCES(SettingsCategory.EXTENSIONS, Res.string.ext_instances_title),
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
     BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
 }
