@@ -8,6 +8,7 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
 
 public class Library(
     public val db: TybaDatabase,
@@ -20,4 +21,5 @@ public class Library(
     public val clock: () -> Long = { System.currentTimeMillis() },
 ) {
     public val branding: BrandingCache by lazy { BrandingCache(this) }
+    internal val categorizing: Mutex = Mutex()
 }

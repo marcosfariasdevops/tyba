@@ -96,5 +96,6 @@ public suspend fun Library.refresh(): RefreshResult {
             }
         jobs.awaitAll()
     }
+    categorizeLater()
     return RefreshResult(refreshed, failed, noExtension)
 }

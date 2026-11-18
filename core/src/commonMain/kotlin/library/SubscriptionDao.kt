@@ -20,4 +20,6 @@ public interface SubscriptionDao {
     @Query("UPDATE subscriptions SET alwaysArchiveSinceMillis = :since WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setAlwaysArchive(source: String, creatorId: String, since: Long?)
     @Query("DELETE FROM subscriptions") public suspend fun deleteAll()
+    @Query("UPDATE subscriptions SET category = :category WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setCategory(source: String, creatorId: String, category: String)
 }

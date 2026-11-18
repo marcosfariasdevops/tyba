@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.extensionapi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-public const val API_VERSION: String = "1.5.0"
+public const val API_VERSION: String = "1.6.0"
 
 @Serializable
 public enum class Capability {
@@ -97,6 +97,8 @@ public data class Detail(
     val views: Long? = null,
     /** Like count (API 1.4.0); null when the source hides it. */
     val likes: Long? = null,
+    /** The source's own category for the item, e.g. "Gaming" (API 1.6.0); null when it has none. */
+    val category: String? = null,
     val chapters: List<Chapter> = emptyList(),
     /** Suggested items to watch next, in the source's order ("Up next" in the player). Empty when the source has none. */
     val related: List<Item> = emptyList(),

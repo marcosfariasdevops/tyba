@@ -23,7 +23,7 @@ private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 public class BackupRejected(message: String) : Exception(message)
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
-@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null)
+@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null)
 @Serializable internal data class BGroup(
     val name: String,
     val position: Int,
@@ -31,6 +31,7 @@ public class BackupRejected(message: String) : Exception(message)
     val sources: Set<String> = emptySet(),
     val allChannels: Boolean = false,
     val members: List<BKey> = emptyList(),
+    val autoCategory: String? = null,
 )
 @Serializable internal data class BRepo(val url: String, val publicKey: String)
 @Serializable internal data class BGrant(val extensionId: String, val domain: String)
@@ -110,9 +111,9 @@ public suspend fun Library.exportBackup(): ByteArray {
     val backup = Backup(
         BACKUP_VERSION,
         clock(),
-        db.subscriptions().list().map { BSub(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, it.alwaysArchiveSinceMillis) },
+        db.subscriptions().list().map { BSub(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, it.alwaysArchiveSinceMillis, it.category) },
         db.groups().list().map { g ->
-            BGroup(g.name, g.position, g.types, g.sources, g.allChannels, members[g.id].orEmpty().map { BKey(it.source, it.creatorId) })
+            BGroup(g.name, g.position, g.types, g.sources, g.allChannels, members[g.id].orEmpty().map { BKey(it.source, it.creatorId) }, g.autoCategory)
         },
         db.extensions().listRepos().filter { !it.isLocal }.map { BRepo(it.url, it.publicKey) },
         db.extensions().listGrants().map { BGrant(it.extensionId, it.domain) },
@@ -162,10 +163,10 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
         tx.immediateTransaction {
             db.subscriptions().deleteAll()
             db.groups().deleteAll()
-            db.subscriptions().insertIgnore(b.subscriptions.map { Subscription(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, alwaysArchiveSinceMillis = it.alwaysArchiveSinceMillis) })
+            db.subscriptions().insertIgnore(b.subscriptions.map { Subscription(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, alwaysArchiveSinceMillis = it.alwaysArchiveSinceMillis, category = it.category) })
             val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
             for (g in b.groups) {
-                val id = db.groups().insert(Group(name = g.name, position = g.position, types = g.types, sources = g.sources, allChannels = g.allChannels))
+                val id = db.groups().insert(Group(name = g.name, position = g.position, types = g.types, sources = g.sources, allChannels = g.allChannels, autoCategory = g.autoCategory))
                 db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(id, it.source, it.creatorId) })
             }
             db.extensions().deleteAllGrants()

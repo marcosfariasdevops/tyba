@@ -47,3 +47,7 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - `Manifest.icon` (optional): a `data:image/png;base64,` URI, square, at most 64 KiB decoded, 64x64 or larger recommended. It is covered by the signature because it is in the manifest. The host never fetches an icon, and ignores an invalid one and shows a letter avatar.
 - `Detail.related`: items suggested next, in the source's order, shown as "Up next" in the player. Tap to play, no autoplay. Empty when the source has none.
 - 1.0.0, 1.1.0 and 1.2.0 extensions still load. An extension needs `minApi` 1.3.0 only if it relies on the host reading these fields.
+
+## API 1.6.0 (additive)
+- `Detail.category` (optional): the source's own category name for the item, as the source writes it (YouTube: "Gaming", "Music"...). The host can group subscriptions by it (opt-in setting).
+- Older extensions still load; the host treats a missing category as none.
