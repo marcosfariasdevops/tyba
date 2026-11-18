@@ -1,0 +1,15 @@
+<resources>
+    <string name="feed_refresh">刷新</string>
+    <string name="feed_failed">%1$d 个订阅源失败</string>
+    <string name="feed_no_extension">%1$d 个订阅需要扩展</string>
+    <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 数据与备份 中导入。</string>
+    <string name="feed_empty_no_items">这里还没有内容。</string>
+    <string name="feed_play_next">下一个播放</string>
+    <string name="feed_add_to_queue">添加到队列</string>
+    <string name="feed_open_in_browser">在浏览器中打开</string>
+    <string name="feed_added_to_queue">已添加到队列</string>
+    <string name="feed_playing_next">将接着播放</string>
+    <string name="feed_empty_filtered">没有符合筛选条件的内容。</string>
+    <string name="feed_empty_open_subscriptions">前往订阅</string>
+    <string name="feed_clear_filters">清除筛选</string>
+</resources>

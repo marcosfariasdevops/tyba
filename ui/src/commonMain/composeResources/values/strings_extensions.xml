@@ -34,4 +34,18 @@
     <string name="ext_page_no_domains">Only the servers you add below</string>
     <string name="ext_page_no_settings">This extension has no settings yet</string>
     <string name="ext_title">Extensions</string>
+    <string name="ext_settings">Extension settings</string>
+    <string name="ext_manual_section">Install manually</string>
+    <string name="ext_manual_hint">For an extension you have as files rather than in a repo. It is not signed and does not update: install it again to update.</string>
+    <string name="ext_manual_title">Install from files</string>
+    <string name="ext_manual_formats">.zip, .jar, .tar or .tar.gz with manifest.json and the bundle .js, or paste both</string>
+    <string name="ext_manual_file">Choose file</string>
+    <string name="ext_manual_paste">Paste</string>
+    <string name="ext_manual_done">%1$s installed</string>
+    <string name="ext_manual_confirm_title">Install %1$s %2$s?</string>
+    <string name="ext_manual_warning">This extension is not signed by a repo. Only install code from someone you trust.</string>
+    <string name="ext_manual_paste_title">Paste extension</string>
+    <string name="ext_manual_code">Bundle (.js)</string>
+    <string name="ext_manual_origin">Installed manually</string>
+    <string name="ext_manual_review">Review</string>
 </resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="dlmenu_download">Baixar</string>
+    <string name="dlmenu_download_audio">Baixar só o áudio</string>
+    <string name="dlmenu_added">Adicionado aos downloads</string>
+    <string name="dlmenu_badge">Baixado</string>
+    <string name="dlmenu_card_title">Arquivar o que você assiste?</string>
+    <string name="dlmenu_card_body">Guarda uma cópia de tudo que você assiste por 30 segundos, até 10 GB. Você pode mudar isso em Configurações › Downloads.</string>
+    <string name="dlmenu_card_on">Ativar</string>
+    <string name="dlmenu_card_later">Agora não</string>
+</resources>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -34,10 +35,12 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.core.extension.install
+import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.core.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.trustRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.uninstall
+import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
@@ -78,7 +81,8 @@ private data class Available(val repoUrl: String, val entry: IndexEntry)
 @Composable
 internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     val dao = library.db.extensions()
-    val repos by remember { dao.observeRepos() }.collectAsState(emptyList())
+    val allRepos by remember { dao.observeRepos() }.collectAsState(emptyList())
+    val repos = allRepos.filter { !it.isLocal }
     val installed by remember { dao.observeInstalled() }.collectAsState(emptyList())
     val grants by remember { dao.observeGrants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
@@ -149,11 +153,12 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 
     if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
         installed.forEach { ext ->
-            val update = offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
-            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
+            val update = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
+            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
                 if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
                     Text(stringResource(Res.string.ext_update))
                 }
+                IconAction(Icons.Default.Settings, stringResource(Res.string.ext_settings), { openId = ext.id }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconAction(Icons.Default.Delete, stringResource(Res.string.ext_uninstall), { uninstallId = ext.id }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -173,6 +178,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
             else -> Res.string.ext_none_available
         }))
     }
+    ManualInstallSection(library, shown)
     if (!alone && offered != null && repos.isNotEmpty() && installed.isEmpty() && available.isEmpty()) SettingNote(stringResource(Res.string.ext_none_offered))
 
     uninstallId?.let { id ->
@@ -239,3 +245,6 @@ internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, a
 }
 
 internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
+
+@Composable
+internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)

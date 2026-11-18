@@ -1,0 +1,19 @@
+<resources>
+    <string name="dlset_archive">边看边归档</string>
+    <string name="dlset_archive_hint">观看超过 30 秒的内容将按观看时的画质保留一份副本。</string>
+    <string name="dlset_cap">归档空间</string>
+    <string name="dlset_cap_hint">最早观看的归档项目会先被移除。已固定的项目和手动下载的内容不会被移除。</string>
+    <string name="dlset_wifi">仅在 Wi-Fi 下归档</string>
+    <string name="dlset_quality">下载画质</string>
+    <string name="dlset_quality_hint">适用于你自己发起的下载。</string>
+    <string name="dlset_quality_follow">与播放一致</string>
+    <string name="dlset_location">位置</string>
+    <string name="dlset_location_default">应用存储</string>
+    <string name="dlset_move_title">移动下载内容？</string>
+    <string name="dlset_move_body">现有文件将复制到 %1$s。</string>
+    <string name="dlset_move_confirm">移动</string>
+    <string name="dlset_moving">正在移动…</string>
+    <string name="dlset_move_failed">移动失败：%1$s</string>
+    <string name="pickers_auto">自动</string>
+    <string name="dlset_cap_value">%1$d GB</string>
+</resources>

@@ -1,0 +1,16 @@
+<resources>
+    <string name="playback_title">Reprodução</string>
+    <string name="playback_quality">Qualidade padrão</string>
+    <string name="playback_quality_hint">A melhor qualidade até esta altura. Auto se adapta à conexão quando o stream permite.</string>
+    <string name="player_skip">Pular</string>
+    <string name="playback_ask">Perguntar</string>
+    <string name="playback_ignore">Ignorar</string>
+    <string name="segment_sponsor">Patrocínio</string>
+    <string name="segment_intro">Introdução</string>
+    <string name="segment_outro">Encerramento</string>
+    <string name="segment_selfpromo">Autopromoção</string>
+    <string name="segment_interaction">Lembrete de interação</string>
+    <string name="segment_preview">Prévia</string>
+    <string name="segment_filler">Enrolação</string>
+    <string name="playback_pause_history_hint">Enquanto pausado, nada é adicionado ao Histórico e as posições não são salvas.</string>
+</resources>

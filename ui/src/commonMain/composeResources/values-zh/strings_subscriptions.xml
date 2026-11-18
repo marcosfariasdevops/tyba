@@ -1,0 +1,21 @@
+<resources>
+    <string name="subs_add">添加播客或 RSS 订阅源</string>
+    <string name="subs_add_short">添加订阅源</string>
+    <string name="subs_empty">还没有订阅。可在此添加订阅源、在“浏览”中搜索，或在 设置 › 数据与备份 中导入。</string>
+    <string name="subs_source_missing">%1$s · 未安装扩展</string>
+    <string name="subs_groups_menu">分组…</string>
+    <string name="subs_unsubscribe">取消订阅</string>
+    <string name="subs_groups_title">分组</string>
+    <string name="subs_groups_none">还没有分组。请通过“管理分组”创建。</string>
+    <string name="subs_unsub_title">取消订阅？</string>
+    <string name="subs_unsub_body">取消订阅 %1$s？其订阅内容和分组关系将被移除。</string>
+    <string name="subs_add_title">添加播客或 RSS 订阅源</string>
+    <string name="subs_add_url">订阅源地址</string>
+    <string name="subs_add_button">添加</string>
+    <string name="subs_add_error">无法添加订阅源：%1$s</string>
+    <string name="subs_always_archive">始终归档</string>
+    <string name="subs_always_archive_on">已始终归档</string>
+    <string name="subs_group_empty">此分组中还没有频道。</string>
+    <string name="subs_manage_groups">管理分组</string>
+    <string name="subs_groups_short">分组</string>
+</resources>

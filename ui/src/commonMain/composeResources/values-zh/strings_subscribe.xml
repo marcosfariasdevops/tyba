@@ -1,0 +1,10 @@
+<resources>
+    <string name="subscribe_title">订阅 %1$s</string>
+    <string name="subscribe_groups">添加到分组</string>
+    <string name="subscribe_no_groups">还没有分组。可在下方创建，或不加入分组直接订阅。</string>
+    <string name="subscribe_new_group">新建分组</string>
+    <string name="subscribe_add">添加</string>
+    <string name="subscribe_name_taken">已存在同名分组</string>
+    <string name="subscribe_confirm">订阅</string>
+    <string name="subscribe_cancel">取消</string>
+</resources>

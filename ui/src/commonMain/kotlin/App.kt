@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +86,7 @@ internal enum class Destination(val route: String, val icon: ImageVector, val la
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
     TybaTheme {
         val nav = rememberNavController()
         val scope = rememberCoroutineScope()
@@ -142,6 +143,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     openChannel = { r -> player.expanded = false; nav.navigate(r) },
                 )
             }
+            LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
                 if (d == Destination.Library && activeDownloads > 0) BadgedBox({ Badge { Text("$activeDownloads") } }) { Icon(d.icon, null) }
                 else Icon(d.icon, null)

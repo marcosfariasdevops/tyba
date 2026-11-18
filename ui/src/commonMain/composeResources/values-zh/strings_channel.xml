@@ -1,0 +1,26 @@
+<resources>
+    <string name="channel_subscribers">%1$s 位订阅者</string>
+    <string name="channel_subscribe">订阅</string>
+    <string name="channel_unsubscribe">取消订阅</string>
+    <string name="channel_uploads">上传</string>
+    <string name="channel_local_note">此来源没有频道页面，正在显示你的动态中的视频。</string>
+    <string name="channel_failed">无法加载频道：%1$s</string>
+    <string name="channel_empty">暂无视频</string>
+    <string name="channel_open">前往频道</string>
+    <string name="channel_load_more">加载更多</string>
+    <string name="channel_show_more">展开</string>
+    <string name="channel_show_less">收起</string>
+    <string name="channel_tab_videos">视频</string>
+    <string name="channel_tab_shorts">Shorts</string>
+    <string name="channel_tab_live">直播</string>
+    <string name="channel_tab_playlists">播放列表</string>
+    <string name="channel_tab_community">社区</string>
+    <string name="channel_tab_empty">暂无内容</string>
+    <string name="channel_playlist_count">%1$d 个视频</string>
+    <string name="channel_post_likes">%1$s 个赞</string>
+    <string name="channel_post_comments">%1$s 条评论</string>
+    <string name="channel_poll_votes">%1$s 票</string>
+    <string name="channel_post_show_more">阅读更多</string>
+    <string name="channel_post_image">帖子图片</string>
+    <string name="playlist_remote_empty">此播放列表为空</string>
+</resources>

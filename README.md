@@ -1,6 +1,12 @@
 # tyba
 
+English · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md)
+
 A content aggregator for video, live and podcasts. Sources come from external, signed extensions. Android and Linux (Flatpak), Kotlin with Compose Multiplatform.
+
+The interface is in English, Brazilian Portuguese and Simplified Chinese: it follows the system language, or pick one in Settings › Language.
+
+Extensions come from a repo you add in Settings › Extensions, or by hand under Install manually: a `.zip`, `.jar`, `.tar` or `.tar.gz` with `manifest.json` and the bundle `.js`, or both pasted. Manual installs are not signed and do not update ([ADR 0009](docs/adr/0009-manual-install.md)).
 
 Design: [docs/PRD.md](docs/PRD.md), decisions in [docs/adr/](docs/adr/). License: GPL-3.0 (the extension API is Apache-2.0).
 

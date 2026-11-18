@@ -1,0 +1,14 @@
+<resources>
+    <string name="history_title">历史记录</string>
+    <string name="history_search">搜索历史记录</string>
+    <string name="playback_pause_history">暂停历史记录</string>
+    <string name="history_paused_notice">历史记录已暂停。</string>
+    <string name="history_clear">清除历史记录</string>
+    <string name="history_clear_title">清除所有观看历史？</string>
+    <string name="history_clear_body">此操作无法撤销。</string>
+    <string name="history_today">今天</string>
+    <string name="history_yesterday">昨天</string>
+    <string name="history_remove">从历史记录中移除</string>
+    <string name="history_empty">还没有观看记录。</string>
+    <string name="history_no_matches">没有匹配项。</string>
+</resources>
