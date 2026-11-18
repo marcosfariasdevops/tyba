@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.15.0"
+public const val API_VERSION: String = "1.16.0"
 
 @Serializable
 public enum class Capability {
@@ -108,8 +108,18 @@ public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
 @Serializable
 public data class FeedSection(val id: String, val title: String)
 
+/** One size of an image (API 1.16.0). [width]/[height] in pixels when known. */
 @Serializable
-public data class CreatorRef(val id: String, val name: String, val avatar: String? = null)
+public data class SizedImage(val url: String, val width: Int? = null, val height: Int? = null)
+
+@Serializable
+public data class CreatorRef(
+    val id: String,
+    val name: String,
+    val avatar: String? = null,
+    /** Sizes of [avatar] (API 1.16.0); the host picks one by the user's setting. Empty: [avatar] is used. */
+    val avatars: List<SizedImage> = emptyList(),
+)
 
 @Serializable
 public data class Item(
@@ -122,6 +132,8 @@ public data class Item(
     val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
     val membersOnly: Boolean = false,
+    /** Sizes of [thumbnail] (API 1.16.0). Empty: [thumbnail] is used. */
+    val thumbnails: List<SizedImage> = emptyList(),
 )
 
 @Serializable
@@ -144,6 +156,8 @@ public data class Creator(
     val subscribers: Long? = null,
     /** Tabs this creator has content in, in display order. Empty (1.0/1.1 extensions): the host shows Videos only, from uploads(). */
     val tabs: List<CreatorTab> = emptyList(),
+    val avatars: List<SizedImage> = emptyList(),
+    val banners: List<SizedImage> = emptyList(),
 )
 
 @Serializable

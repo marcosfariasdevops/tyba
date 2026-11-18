@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.core.extension.imagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.density
@@ -24,7 +27,7 @@ class AppearanceSettingsTest {
         setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
 
     @Test
-    fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT), SettingsCategory.APPEARANCE.sections)
+    fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.IMAGES), SettingsCategory.APPEARANCE.sections)
 
     @Test
     fun everyScreenHasARow() = runComposeUiTest {
@@ -97,5 +100,16 @@ class AppearanceSettingsTest {
         runBlocking { library.setHighContrast(true) }
         showTheme(library)
         waitUntil { onAllNodesWithText(str(Res.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun imageQualityRowsWriteTheSetting() = runComposeUiTest {
+        val library = testLibrary()
+        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.IMAGES, {}, null) } }
+        ImageKind.entries.forEach { onNodeWithTag("image-quality-${it.name}").assertExists() }
+        onNodeWithTag("image-quality-THUMBNAIL").performScrollTo()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_images_thumbnails))) and hasAnyAncestor(hasTestTag("image-quality-THUMBNAIL")), useUnmergedTree = true).performClick()
+        onAllNodesWithText(str(Res.string.appearance_quality_original)).onLast().performClick()
+        waitUntil { runBlocking { library.imagePrefs().first() }[ImageKind.THUMBNAIL] == ImageQuality.ORIGINAL }
     }
 }
