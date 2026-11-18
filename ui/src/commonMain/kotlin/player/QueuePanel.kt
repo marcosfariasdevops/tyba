@@ -44,8 +44,7 @@ fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifie
     val scope = rememberCoroutineScope()
     val downloads = LocalPlayerUi.current.downloads
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(stringResource(Res.string.queue_up_next), style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.End, Alignment.CenterVertically) {
             TextButton({ scope.launch { library.clearQueue() } }, enabled = entries.isNotEmpty()) {
                 Text(stringResource(Res.string.common_clear))
             }
