@@ -24,3 +24,5 @@ History, Downloads and Browse results share the Feed's grid and layout menu (`Me
 ## Desktop header
 
 From 1100dp of window width the desktop build shows one header: wordmark, the four destinations as a connected button group, a search field and Settings. The search field runs its query in Browse (with the first searchable extension); Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Narrower desktop windows fall back to the rail.
+
+The desktop window is undecorated: the header is its title bar (below 1100dp, and over the expanded player, a slim title bar with the wordmark takes its place). Drag it to move the window, double-click it to maximize or restore; minimize, maximize/restore and close sit at its right end. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.
