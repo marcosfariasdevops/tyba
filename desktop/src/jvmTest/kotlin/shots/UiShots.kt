@@ -317,7 +317,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-tabs-up-next") { e -> fcPlayer(e); click("Up next"); expectText("Related video 1") }
         shot("player-tabs-chapters") { e -> fcPlayer(e); click("Chapters"); expectText("Main part") }
         shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); expectText("Related video 1") }
-        shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Remove from Disliked") }
+        shot("player-like-toggle") { e -> fcPlayer(e); click("Like"); expectText("Liked") }
+        shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Disliked") }
         shot("library-playlists") { library("Playlists"); expectText("Disliked") }
         shot("settings-integrations-ryd") { e ->
             runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }

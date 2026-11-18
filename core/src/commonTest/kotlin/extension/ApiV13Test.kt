@@ -20,7 +20,7 @@ class ApiV13Test {
     globalThis.extension = {
       detail(id) {
         if (id === "none") return { item: item(id) };
-        return { item: item(id), related: [item("r1"), item("r2")], chapters: [{ title: "a", startSeconds: 0, thumbnail: "https://example.org/a.jpg" }, { title: "b", startSeconds: 9 }] };
+        return { item: item(id), likes: 42, related: [item("r1"), item("r2")], chapters: [{ title: "a", startSeconds: 0, thumbnail: "https://example.org/a.jpg" }, { title: "b", startSeconds: 9 }] };
       },
     };
     """
@@ -56,6 +56,8 @@ class ApiV13Test {
         ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.3.0"), code), { error("no http") }, MemoryStore()).use {
             assertEquals(listOf("r1", "r2"), it.detail("x").related.map { r -> r.id })
             assertEquals(emptyList(), it.detail("none").related)
+            assertEquals(42, it.detail("x").likes)
+            assertNull(it.detail("none").likes)
             assertEquals(listOf("https://example.org/a.jpg", null), it.detail("x").chapters.map { c -> c.thumbnail })
         }
     }

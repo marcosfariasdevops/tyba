@@ -91,6 +91,8 @@ public data class Detail(
     val item: Item,
     val description: String? = null,
     val views: Long? = null,
+    /** Like count (API 1.4.0); null when the source hides it. */
+    val likes: Long? = null,
     val chapters: List<Chapter> = emptyList(),
     /** Suggested items to watch next, in the source's order ("Up next" in the player). Empty when the source has none. */
     val related: List<Item> = emptyList(),

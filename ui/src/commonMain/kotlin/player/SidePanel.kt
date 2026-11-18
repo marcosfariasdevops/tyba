@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class PanelTab { CHAPTERS, UP_NEXT, QUEUE }
 
-/** Visible tabs in display order; QUEUE alone when nothing has content. */
+/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled. */
 internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean): List<PanelTab> =
     listOfNotNull(
         PanelTab.CHAPTERS.takeIf { chapters },
@@ -86,13 +86,14 @@ internal fun SidePanel(
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier) {
-        // why: segmented buttons fit a narrow panel better than a tab row, and label each choice with its icon
-        if (tabs.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            tabs.forEachIndexed { i, tab ->
+        // why: every tab stays in place, greyed out when this item has none, so the panel looks the same from video to video
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+            PanelTab.entries.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
                     onClick = { picked = tab },
-                    shape = SegmentedButtonDefaults.itemShape(i, tabs.size),
+                    enabled = tab in tabs,
+                    shape = SegmentedButtonDefaults.itemShape(i, PanelTab.entries.size),
                     icon = {
                         SegmentedButtonDefaults.Icon(shown == tab) {
                             Icon(
@@ -108,10 +109,7 @@ internal fun SidePanel(
                     label = { Text(stringResource(tabLabel(tab)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
-        } else Text(
-            stringResource(tabLabel(shown)), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.md),
-            style = MaterialTheme.typography.titleMedium,
-        )
+        }
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
             PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
