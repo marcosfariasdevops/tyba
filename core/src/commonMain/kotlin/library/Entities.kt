@@ -132,6 +132,38 @@ public data class QueueEntry(
     val durationSeconds: Long? = null,
 )
 
+public enum class BuiltinPlaylist { LIKED, WATCH_LATER }
+
+/** [builtin] null = a user playlist; built-ins are created on first read and cannot be renamed or deleted. */
+@Entity(tableName = "playlists", indices = [Index("builtin", unique = true)])
+public data class Playlist(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val builtin: BuiltinPlaylist? = null,
+    val createdAtMillis: Long = 0,
+)
+
+@Entity(
+    tableName = "playlist_items",
+    primaryKeys = ["playlistId", "source", "itemId"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("playlistId", "position"), Index("source", "itemId")],
+)
+public data class PlaylistEntry(
+    val playlistId: Long,
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val position: Int,
+    val addedAtMillis: Long,
+)
+
 public enum class DownloadKind { MANUAL, ARCHIVE }
 
 /** QUEUED -> RUNNING -> DONE; PAUSED and FAILED wait for the user; MISSING = the row survived (backup restore) but the file did not. */

@@ -1,0 +1,30 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+public interface PlaylistDao {
+    @Query("SELECT * FROM playlists ORDER BY builtin IS NULL, builtin, createdAtMillis, id") public fun observe(): Flow<List<Playlist>>
+    @Query("SELECT * FROM playlists ORDER BY builtin IS NULL, builtin, createdAtMillis, id") public suspend fun list(): List<Playlist>
+    @Query("SELECT * FROM playlists WHERE id = :id") public suspend fun get(id: Long): Playlist?
+    @Query("SELECT * FROM playlists WHERE builtin = :b") public suspend fun builtin(b: BuiltinPlaylist): Playlist?
+    @Insert public suspend fun insert(p: Playlist): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertIgnore(ps: List<Playlist>)
+    @Query("UPDATE playlists SET name = :name WHERE id = :id") public suspend fun rename(id: Long, name: String)
+    @Query("DELETE FROM playlists WHERE id = :id") public suspend fun delete(id: Long)
+    @Query("DELETE FROM playlists") public suspend fun deleteAll()
+
+    @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY position") public fun observeEntries(playlistId: Long): Flow<List<PlaylistEntry>>
+    @Query("SELECT * FROM playlist_items ORDER BY playlistId, position") public fun observeAllEntries(): Flow<List<PlaylistEntry>>
+    @Query("SELECT * FROM playlist_items ORDER BY playlistId, position") public suspend fun listEntries(): List<PlaylistEntry>
+    @Query("SELECT playlistId FROM playlist_items WHERE source = :source AND itemId = :itemId") public fun observeContaining(source: String, itemId: String): Flow<List<Long>>
+    @Query("SELECT EXISTS(SELECT 1 FROM playlist_items WHERE playlistId = :playlistId AND source = :source AND itemId = :itemId)") public suspend fun contains(playlistId: Long, source: String, itemId: String): Boolean
+    @Query("SELECT MAX(position) FROM playlist_items WHERE playlistId = :playlistId") public suspend fun maxPosition(playlistId: Long): Int?
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertEntry(e: PlaylistEntry)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertEntries(es: List<PlaylistEntry>)
+    @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId AND source = :source AND itemId = :itemId") public suspend fun deleteEntry(playlistId: Long, source: String, itemId: String)
+}
