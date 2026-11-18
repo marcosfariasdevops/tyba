@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.10.0"
+public const val API_VERSION: String = "1.11.0"
 
 @Serializable
 public enum class Capability {
@@ -36,7 +36,14 @@ public data class Manifest(
     val icon: String? = null,
     /** Extensions with the same idSpace use the same item ids (e.g. two YouTube front ends), so the host shows one result per id. Null: the extension's own ids. */
     val idSpace: String? = null,
+    val settings: List<SettingSpec> = emptyList(),
 )
+
+// why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
+@Serializable
+public data class SettingSpec(val key: String, val type: String)
+
+public const val SETTING_REGION: String = "region"
 
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)

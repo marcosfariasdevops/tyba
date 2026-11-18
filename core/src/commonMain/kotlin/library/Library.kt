@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.Pacers
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
@@ -25,4 +26,5 @@ public class Library(
 ) {
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     internal val categorizing: Mutex = Mutex()
+    public val pacers: Pacers = Pacers()
 }

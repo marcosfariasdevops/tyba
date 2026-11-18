@@ -29,7 +29,11 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     m.domains.forEach(::requireDomain)
     if (Capability.SEGMENTS in m.capabilities && m.segmentSources.isEmpty()) throw ExtensionRejected("${m.id} lists no segmentSources")
     if (Capability.CHAT in m.capabilities && semver(m.minApi) < semver("1.9.0")) throw ExtensionRejected("${m.id} declares chat but targets API ${m.minApi}; chat needs 1.9.0")
+    m.settings.forEach { if (!SETTING_KEY.matches(it.key)) throw ExtensionRejected("${m.id}: bad setting key: ${it.key}") }
+    if (m.settings.map { it.key }.toSet().size != m.settings.size) throw ExtensionRejected("${m.id}: duplicate setting key")
 }
+
+private val SETTING_KEY = Regex("[a-z][a-zA-Z0-9]{0,31}")
 
 public fun requireDomain(domain: String) {
     if (!DOMAIN.matches(domain)) throw ExtensionRejected("bad domain: $domain")

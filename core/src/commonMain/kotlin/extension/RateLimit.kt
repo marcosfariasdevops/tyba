@@ -1,0 +1,95 @@
+package io.gitlab.marcosfariasdev.tyba.core.extension
+
+import io.ktor.http.Url
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+public sealed interface RateLimit {
+    public data object Auto : RateLimit
+    public data object Off : RateLimit
+    public data class Fixed(val perMinute: Int) : RateLimit
+
+    public fun encode(): String = when (this) {
+        Auto -> "auto"
+        Off -> "off"
+        is Fixed -> perMinute.toString()
+    }
+
+    public companion object {
+        public fun parse(s: String?): RateLimit = when (s) {
+            null, "auto" -> Auto
+            "off" -> Off
+            else -> s.toIntOrNull()?.takeIf { it > 0 }?.let(::Fixed) ?: Auto
+        }
+    }
+}
+
+private const val MAX_GAP_MILLIS = 60_000L
+private const val MIN_BACKOFF_MILLIS = 500L
+private const val SPEED_UP_AFTER_SUCCESSES = 10
+private const val MAX_RETRY_WAIT_MILLIS = 10_000L
+private const val RETRIES = 2
+
+// why: in Auto the server sets the pace: a refusal doubles the gap between call starts, ten successes in a row shrink it by a quarter
+public class Pacer(private val now: () -> Long) {
+    private val lock = Mutex()
+    private var nextAt = 0L
+    internal var autoGap = 0L
+        private set
+    private var streak = 0
+
+    internal suspend fun acquire(limit: RateLimit) {
+        val spacing = if (limit is RateLimit.Fixed) 60_000L / limit.perMinute else autoGap
+        val wait = lock.withLock {
+            val t = maxOf(now(), nextAt)
+            nextAt = t + spacing
+            t - now()
+        }
+        if (wait > 0) delay(wait)
+    }
+
+    internal suspend fun waitAskedBy(limit: RateLimit, res: HttpResponse): Long? = lock.withLock {
+        val refused = res.status == 429 || res.status == 503
+        if (!refused) {
+            if (limit == RateLimit.Auto && res.status < 400 && autoGap > 0 && ++streak >= SPEED_UP_AFTER_SUCCESSES) {
+                streak = 0
+                autoGap = (autoGap * 3 / 4).takeIf { it >= 50 } ?: 0
+            }
+            return@withLock null
+        }
+        streak = 0
+        val asked = res.headers["retry-after"]?.trim()?.toLongOrNull()?.times(1000)
+        if (limit == RateLimit.Auto) autoGap = maxOf(autoGap * 2, MIN_BACKOFF_MILLIS, asked ?: 0).coerceAtMost(MAX_GAP_MILLIS)
+        val wait = asked ?: autoGap
+        nextAt = maxOf(nextAt, now() + wait)
+        wait
+    }
+}
+
+// why: runtimes are opened per call, so the pace lives here, one pacer per (extension, host), for the app's lifetime
+public class Pacers(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private val map = ConcurrentHashMap<Pair<String, String>, Pacer>()
+    public fun of(extensionId: String, host: String): Pacer = map.getOrPut(extensionId to host) { Pacer(now) }
+}
+
+public class RateLimitedHttp(
+    private val inner: HttpFetcher,
+    private val extensionId: String,
+    private val limit: RateLimit,
+    private val pacers: Pacers,
+) : HttpFetcher {
+    override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
+        if (limit == RateLimit.Off) return inner.fetchWithoutRedirects(request)
+        val pacer = pacers.of(extensionId, Url(request.url).host.lowercase())
+        var attempt = 0
+        while (true) {
+            pacer.acquire(limit)
+            val res = inner.fetchWithoutRedirects(request)
+            val wait = pacer.waitAskedBy(limit, res) ?: return res
+            // why: only Auto retries, and only a short wait, so a call still fits the 30 s call timeout
+            if (limit != RateLimit.Auto || attempt++ >= RETRIES || wait > MAX_RETRY_WAIT_MILLIS) return res
+        }
+    }
+}
