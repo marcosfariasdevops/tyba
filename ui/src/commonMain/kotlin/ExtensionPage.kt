@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -37,7 +38,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
     Column {
         Row(Modifier.padding(Spacing.gutter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.lg)) {
             IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
-            Avatar(ext.name)
+            ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() })
             Column {
                 Text(ext.name, style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

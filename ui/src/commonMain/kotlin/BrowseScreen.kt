@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(null)
     val searchable = installed.orEmpty().filter { runCatching { Capability.SEARCH in it.parsedManifest().capabilities }.getOrDefault(false) }
+    val icons = rememberExtensionIcons(library)
     val names = searchable.associate { it.id to it.name }
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
@@ -167,7 +169,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
             }
             if (searchable.size > 1 && !all.isNullOrEmpty()) ChipRow(Modifier.padding(vertical = Spacing.xs)) {
                 FilterChip(filter == null, { filter = null }, { Text(stringResource(Res.string.browse_all)) })
-                searchable.forEach { e -> FilterChip(filter == e.id, { filter = e.id }, { Text(e.name) }) }
+                searchable.forEach { e -> FilterChip(filter == e.id, { filter = e.id }, { Text(e.name) }, leadingIcon = { ExtensionIcon(e.name, icons[e.id], FilterChipDefaults.IconSize) }) }
             }
             failed.forEach { (s, msg) ->
                 Text(
@@ -201,7 +203,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
                                     ) { subscribeTo = source to it }
                                 },
                             ),
-                            badge = names[source] ?: source,
+                            source = SourceBadge(names[source] ?: source, icons[source]),
                         )
                     }
                     if (loading) moreSkeletons(layout)
