@@ -1,6 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.core.library.gestures
+import io.gitlab.marcosfariasdev.tyba.core.library.setGestureEnabled
+import io.gitlab.marcosfariasdev.tyba.core.library.setGesturesEnabled
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +60,26 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.HISTORY, shown) {
         SwitchRow(stringResource(Res.string.playback_pause_history), stringResource(Res.string.playback_pause_history_hint), paused) {
             scope.launch { library.setHistoryPaused(it) }
+        }
+    }
+    Section(SettingsSection.GESTURES, shown) {
+        val g by remember { library.gestures() }.collectAsState(GestureSettings())
+        Box(Modifier.testTag("gestures-all")) {
+            SwitchRow(stringResource(Res.string.gestures_enabled), stringResource(Res.string.gestures_enabled_hint), g.enabled) {
+                scope.launch { library.setGesturesEnabled(it) }
+            }
+        }
+        if (g.enabled) Gesture.entries.forEach { gesture ->
+            val (title, hint) = when (gesture) {
+                Gesture.SWIPE_UP_FULLSCREEN -> Res.string.gestures_swipe_up to null
+                Gesture.SWIPE_DOWN_EXIT_FULLSCREEN -> Res.string.gestures_swipe_down to null
+                Gesture.DRAG_VOLUME -> Res.string.gestures_volume to Res.string.gestures_volume_hint
+            }
+            Box(Modifier.testTag("gesture-${gesture.name}")) {
+                SwitchRow(stringResource(title), hint?.let { stringResource(it) }, gesture !in g.off) {
+                    scope.launch { library.setGestureEnabled(gesture, it) }
+                }
+            }
         }
     }
 }

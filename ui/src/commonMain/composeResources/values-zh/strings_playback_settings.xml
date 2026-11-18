@@ -16,4 +16,11 @@
     <string name="playback_captions">首选语言</string>
     <string name="playback_captions_hint">视频使用其他语言时自动开启，使用平台自带字幕或其自动翻译。关闭：沿用上次选择的字幕。</string>
     <string name="playback_captions_app">应用语言（%1$s）</string>
+    <string name="gestures_title">手势</string>
+    <string name="gestures_enabled">播放器手势</string>
+    <string name="gestures_enabled_hint">视频上的触摸手势。关闭后全部停用。</string>
+    <string name="gestures_swipe_up">上滑进入全屏</string>
+    <string name="gestures_swipe_down">下滑退出全屏</string>
+    <string name="gestures_volume">音量</string>
+    <string name="gestures_volume_hint">全屏时在视频右半部分上下拖动</string>
 </resources>

@@ -1,6 +1,6 @@
 <resources>
     <string name="appearance_title">Aparência</string>
-    <string name="settings_appearance_hint">Tema, layout de cada tela</string>
+    <string name="settings_appearance_hint">Tema, interface, layout de cada tela</string>
     <string name="appearance_theme">Tema</string>
     <string name="appearance_palette">Cores</string>
     <string name="appearance_palette_hint">Dinâmico usa as cores do sistema no Android 12+ e no Linux, ou as do Tyba onde não houver</string>
@@ -23,4 +23,9 @@
     <string name="appearance_screen_playlist">Conteúdo da playlist</string>
     <string name="appearance_screen_subscriptions">Inscrições</string>
     <string name="appearance_screen_groups">Grupos</string>
+    <string name="appearance_interface">Interface</string>
+    <string name="appearance_interface_hint">Automático mostra a barra inferior em celulares e tablets na vertical, e a navegação lateral ou superior em telas mais largas</string>
+    <string name="appearance_interface_auto">Automático</string>
+    <string name="appearance_interface_desktop">Desktop</string>
+    <string name="appearance_interface_mobile">Celular</string>
 </resources>
