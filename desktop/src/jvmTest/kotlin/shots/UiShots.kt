@@ -234,10 +234,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             if (category != null) click(category)
         }
         shot("feed-auto")
-        shot("feed-1", steps = density(FeedDensity.ONE))
-        shot("feed-2", steps = density(FeedDensity.TWO))
-        shot("feed-3", steps = density(FeedDensity.THREE))
-        shot("feed-4", steps = density(FeedDensity.FOUR))
+        shot("feed-1", steps = density(FeedDensity(columns = 1)))
+        shot("feed-2", steps = density(FeedDensity(columns = 2)))
+        shot("feed-3", steps = density(FeedDensity(columns = 3)))
+        shot("feed-4", steps = density(FeedDensity(columns = 4)))
         shot("feed-list", steps = density(FeedDensity.LIST))
         shot("feed-layout-menu") { clickDesc("Layout") }
         shot("feed-archive-card") { e -> runBlocking { e.library.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
@@ -370,7 +370,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-zh", steps = lang("zh-CN"))
         shot("settings-extensions-pt-br") { e -> lang("pt-BR")(this, e); if (onAllNodes(hasContentDescription("Configurações"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Configurações") else click("Configurações"); click("Extensões"); expectText("Instalar manualmente") }
         shot("settings-language-switch") { settings("Language"); click("Language of the app"); click("简体中文"); settle(); expectText("语言") }
-        shot("feed-members-only", steps = density(FeedDensity.TWO))
+        shot("feed-members-only", steps = density(FeedDensity(columns = 2)))
         shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }
         work.deleteRecursively()

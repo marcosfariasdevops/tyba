@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -68,8 +69,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -93,7 +97,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -110,6 +113,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
+import io.gitlab.marcosfariasdev.tyba.core.library.maxColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
@@ -120,6 +124,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -479,11 +484,11 @@ internal fun MediaRow(
 }
 
 internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true) {
-    val list = density == FeedDensity.LIST
-    val columns = if (list) (if (multiColumnList) (width / Sizes.listColumn).toInt().coerceIn(1, 3) else 1) else feedColumns(density, width.value.toInt())
+    val list = density.list
+    val columns = if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
-    // why: a wide list column has room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
-    val cardRows = list && rowWidth >= Sizes.listColumn
+    // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
+    val cardRows = list && (columns > 1 || rowWidth >= Sizes.listCardRow)
     val thumbnail = if (list) (rowWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax) else Sizes.rowThumbnail
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
     val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
@@ -554,61 +559,61 @@ internal fun MediaEntry(
     )
 }
 
-/** Grid or list as a connected button pair; the grid half opens its column choices. Icon-only outside the desktop toolbar. */
+/** The bar's layout button: a panel with grid or list, a column slider up to what fits the window comfortably, and fit-to-window. */
 @Composable
 internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     fun set(d: FeedDensity) { scope.launch { library.setDensity(screen, d) } }
     @Composable
-    fun label(d: FeedDensity) = when (d) {
-        FeedDensity.AUTO -> stringResource(Res.string.layout_auto)
-        FeedDensity.ONE -> stringResource(Res.string.layout_one)
-        FeedDensity.LIST -> stringResource(Res.string.layout_list)
-        else -> stringResource(Res.string.layout_columns, d.columns!!)
-    }
-    val toolbar = LocalToolbar.current
-    val list = current == FeedDensity.LIST
-    val grid = current != null && !list
-    // why: chip height in the toolbar, so the pair lines up with the filter chips on the same row
-    val h = if (toolbar) ButtonDefaults.ExtraSmallContainerHeight else ButtonDefaults.MinHeight
-    val iconSize = ButtonDefaults.iconSizeFor(h)
-    val padding = if (toolbar) ButtonDefaults.contentPaddingFor(h) else PaddingValues(horizontal = Spacing.md)
-    val gridLabel = stringResource(Res.string.layout_grid)
-    val listLabel = stringResource(Res.string.layout_list)
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        Box {
-            ToggleButton(
-                grid, { open = true }, Modifier.height(h).semantics { role = Role.RadioButton; contentDescription = gridLabel },
-                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(), contentPadding = padding,
-            ) {
-                Icon(Icons.Default.GridView, null, Modifier.size(iconSize))
-                if (toolbar) {
-                    Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(h)))
-                    Text(if (grid) label(current!!) else gridLabel, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+    fun count(n: Int) = if (n == 1) stringResource(Res.string.layout_one) else stringResource(Res.string.layout_columns, n)
+    val d = current ?: screen.default
+    val w = width.value.toInt()
+    val shown = feedColumns(d, w)
+    Box {
+        BarAction(
+            if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
+            text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else count(shown),
+            trailingIcon = Icons.Default.ArrowDropDown,
+        )
+        DropdownMenu(open, { open = false }) {
+            Column(Modifier.width(Sizes.layoutPanel).padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                    // why: a column count means something else in the other mode, so switching starts from fit-to-window
+                    ModeToggle(!d.list, Icons.Default.GridView, stringResource(Res.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }
+                    ModeToggle(d.list, Icons.AutoMirrored.Filled.ViewList, stringResource(Res.string.layout_list), ButtonGroupDefaults.connectedTrailingButtonShapes()) { set(FeedDensity.LIST) }
                 }
-                Icon(Icons.Default.ArrowDropDown, null, Modifier.size(iconSize))
-            }
-            DropdownMenu(open, { open = false }) {
-                FeedDensity.entries.filter { it != FeedDensity.LIST }.forEach { d ->
-                    DropdownMenuItem(
-                        { Text(label(d)) }, { open = false; set(d) },
-                        leadingIcon = { if (d == current) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
-                        // why: a column count this window is too narrow for would silently fall back, so it is not offered
-                        enabled = d.columns == null || feedColumns(d, width.value.toInt()) == d.columns,
-                    )
+                val max = maxColumns(d.list, w)
+                // why: the slider follows the finger at once; the stored value catches up a frame later
+                var drag by remember(d.list) { mutableStateOf<Float?>(null) }
+                Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.layout_columns_title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Text(count(drag?.roundToInt() ?: shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-        }
-        ToggleButton(
-            list, { set(FeedDensity.LIST) }, Modifier.height(h).semantics { role = Role.RadioButton; contentDescription = listLabel },
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(), contentPadding = padding,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ViewList, null, Modifier.size(iconSize))
-            if (toolbar) {
-                Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(h)))
-                Text(listLabel, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    drag ?: shown.toFloat(),
+                    { v -> drag = v; v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) } },
+                    Modifier.fillMaxWidth(), enabled = max > 1,
+                    valueRange = 1f..maxOf(2, max).toFloat(), steps = maxOf(0, max - 2), onValueChangeFinished = { drag = null },
+                )
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                        .toggleable(d.columns == null, role = Role.Switch) { on -> set(d.copy(columns = if (on) null else shown)) }
+                        .padding(vertical = Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(Res.string.layout_fit), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Switch(d.columns == null, null)
+                }
             }
         }
     }
 }
+
+@Composable
+private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: String, shapes: ToggleButtonShapes, onClick: () -> Unit) =
+    ToggleButton(checked, { onClick() }, Modifier.weight(1f).semantics { role = Role.RadioButton }, shapes = shapes) {
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(label, maxLines = 1)
+    }
