@@ -24,7 +24,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 
 ### Extensions
 - Capabilities: search, home feed, creator page (info, tabs: videos, shorts, live, playlists, community posts; members-only flag), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
-- An optional icon in the manifest, shown on search results; suggested items with the detail (API 1.3.0).
+- An optional icon in the manifest, shown on search results; suggested items with the detail (API 1.3.0); chapter thumbnails (API 1.4.0).
 - Later: comments, live chat, login.
 
 ### Library

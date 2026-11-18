@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.extensionapi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-public const val API_VERSION: String = "1.3.0"
+public const val API_VERSION: String = "1.4.0"
 
 @Serializable
 public enum class Capability {
@@ -79,7 +79,12 @@ public data class Creator(
 )
 
 @Serializable
-public data class Chapter(val title: String, val startSeconds: Double)
+public data class Chapter(
+    val title: String,
+    val startSeconds: Double,
+    /** Optional still for the chapter (API 1.4.0); the side panel falls back to the item's thumbnail. */
+    val thumbnail: String? = null,
+)
 
 @Serializable
 public data class Detail(

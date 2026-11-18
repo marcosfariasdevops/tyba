@@ -18,15 +18,19 @@ class ApiV13Test {
     private val code = """
     const item = (id) => ({ id, type: "video", title: id, url: "https://example.org/" + id });
     globalThis.extension = {
-      detail(id) { return id === "none" ? { item: item(id) } : { item: item(id), related: [item("r1"), item("r2")] }; },
+      detail(id) {
+        if (id === "none") return { item: item(id) };
+        return { item: item(id), related: [item("r1"), item("r2")], chapters: [{ title: "a", startSeconds: 0, thumbnail: "https://example.org/a.jpg" }, { title: "b", startSeconds: 9 }] };
+      },
     };
     """
 
     @Test fun apiVersionGate() {
+        requireLoadable(manifest(minApi = "1.4.0"))
         requireLoadable(manifest(minApi = "1.3.0"))
         requireLoadable(manifest(minApi = "1.2.0"))
         requireLoadable(manifest(minApi = "1.0.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.4.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.99.0")) }
     }
 
     @Test fun iconBytes() {
@@ -52,6 +56,7 @@ class ApiV13Test {
         ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.3.0"), code), { error("no http") }, MemoryStore()).use {
             assertEquals(listOf("r1", "r2"), it.detail("x").related.map { r -> r.id })
             assertEquals(emptyList(), it.detail("none").related)
+            assertEquals(listOf("https://example.org/a.jpg", null), it.detail("x").chapters.map { c -> c.thumbnail })
         }
     }
 }

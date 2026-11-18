@@ -1,18 +1,30 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,16 +32,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.MediaRow
+import io.gitlab.marcosfariasdev.tyba.ui.Sizes
+import io.gitlab.marcosfariasdev.tyba.ui.Spacing
+import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class PanelTab { CHAPTERS, UP_NEXT, QUEUE }
@@ -53,6 +74,7 @@ internal fun SidePanel(
     player: PlayerUi,
     n: NowPlaying,
     positionMillis: Long,
+    durationMillis: Long?,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -64,35 +86,35 @@ internal fun SidePanel(
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier) {
-        SecondaryTabRow(selectedTabIndex = tabs.indexOf(shown)) {
-            tabs.forEach { tab ->
-                Tab(shown == tab, { picked = tab }, text = {
-                    Text(
-                        stringResource(
-                            when (tab) {
-                                PanelTab.CHAPTERS -> Res.string.player_chapters
-                                PanelTab.UP_NEXT -> Res.string.queue_up_next
-                                PanelTab.QUEUE -> Res.string.queue_title
-                            },
-                        ),
-                    )
-                })
+        // why: segmented buttons fit a narrow panel better than a tab row, and label each choice with its icon
+        if (tabs.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+            tabs.forEachIndexed { i, tab ->
+                SegmentedButton(
+                    selected = shown == tab,
+                    onClick = { picked = tab },
+                    shape = SegmentedButtonDefaults.itemShape(i, tabs.size),
+                    icon = {
+                        SegmentedButtonDefaults.Icon(shown == tab) {
+                            Icon(
+                                when (tab) {
+                                    PanelTab.CHAPTERS -> Icons.AutoMirrored.Filled.List
+                                    PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
+                                    PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
+                                },
+                                null, Modifier.size(SegmentedButtonDefaults.IconSize),
+                            )
+                        }
+                    },
+                    label = { Text(stringResource(tabLabel(tab)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
             }
-        }
+        } else Text(
+            stringResource(tabLabel(shown)), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+            style = MaterialTheme.typography.titleMedium,
+        )
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
-            PanelTab.CHAPTERS -> {
-                val current = chapterAt(positionMillis, chapters)
-                LazyColumn(content.padding(horizontal = 16.dp)) {
-                    items(chapters) { c ->
-                        val color = if (c == current) MaterialTheme.colorScheme.primary else Color.Unspecified
-                        Row(Modifier.fillMaxWidth().clickable { onSeek((c.startSeconds * 1000).toLong()) }.padding(vertical = 6.dp)) {
-                            Text(formatTime((c.startSeconds * 1000).toLong()), Modifier.width(64.dp), color = color)
-                            Text(c.title, color = color)
-                        }
-                    }
-                }
-            }
+            PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
@@ -104,6 +126,65 @@ internal fun SidePanel(
                 onPlay = { scope.launch { player.library.removeFromQueue(it.id); player.controller.open(it.toPlayItem()) } },
                 modifier = content,
             )
+        }
+    }
+}
+
+private fun tabLabel(tab: PanelTab): StringResource = when (tab) {
+    PanelTab.CHAPTERS -> Res.string.player_chapters
+    PanelTab.UP_NEXT -> Res.string.queue_up_next
+    PanelTab.QUEUE -> Res.string.queue_title
+}
+
+/** End of chapter [i] in ms: the next chapter's start, else [durationMillis], else null. */
+internal fun chapterEndMillis(chapters: List<Chapter>, i: Int, durationMillis: Long?): Long? =
+    chapters.getOrNull(i + 1)?.let { (it.startSeconds * 1000).toLong() } ?: durationMillis
+
+@Composable
+private fun ChapterList(
+    chapters: List<Chapter>,
+    fallbackThumbnail: String?,
+    positionMillis: Long,
+    durationMillis: Long?,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier,
+) {
+    val current = chapterAt(positionMillis, chapters)
+    val currentIndex = chapters.indexOf(current)
+    val list = rememberLazyListState()
+    // why: opening the tab mid-video lands on the chapter playing now, not the first one
+    LaunchedEffect(Unit) { if (currentIndex > 0) list.scrollToItem(currentIndex) }
+    LazyColumn(modifier, list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
+        itemsIndexed(chapters) { i, c ->
+            val start = (c.startSeconds * 1000).toLong()
+            val end = chapterEndMillis(chapters, i, durationMillis)
+            val playing = c == current
+            val progress = if (playing && end != null && end > start) ((positionMillis - start).toFloat() / (end - start)).coerceIn(0f, 1f) else null
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                    .background(if (playing) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .clickable { onSeek(start) }
+                    .padding(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Thumbnail(
+                    c.thumbnail ?: fallbackThumbnail, ContentType.VIDEO, Modifier.width(Sizes.chapterThumbnail),
+                    durationSeconds = end?.let { (it - start) / 1000 }, progress = progress, shape = MaterialTheme.shapes.small,
+                )
+                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                    Text(
+                        c.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        color = if (playing) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        formatTime(start), Modifier.padding(top = Spacing.xs).clip(MaterialTheme.shapes.extraSmall)
+                            .background(if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (playing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

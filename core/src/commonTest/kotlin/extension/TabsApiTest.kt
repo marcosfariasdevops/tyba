@@ -39,7 +39,7 @@ class TabsApiTest {
     @Test fun apiVersionGate() {
         requireLoadable(manifest(minApi = "1.2.0"))
         requireLoadable(manifest(minApi = "1.0.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.4.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.99.0")) }
     }
 
     @Test fun creatorTabs() = runTest {
