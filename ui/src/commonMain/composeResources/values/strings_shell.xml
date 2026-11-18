@@ -3,4 +3,8 @@
     <string name="shell_search_hint">Search your sources</string>
     <string name="shell_search_shortcut">Ctrl K</string>
     <string name="shell_open_player">Open player</string>
+    <string name="shell_minimize">Minimize</string>
+    <string name="shell_maximize">Maximize</string>
+    <string name="shell_restore">Restore</string>
+    <string name="shell_close">Close</string>
 </resources>
