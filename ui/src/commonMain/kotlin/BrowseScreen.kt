@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -22,7 +23,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -147,10 +150,17 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
         run(more = false)
     }
 
+    val explore = rememberExplore(library, session.explore, feedable)
+    val exploreBar = explore?.takeIf { it.hasBar && results == null && !loading && error == null && searchable.isNotEmpty() }
+    // why: on a phone the bar sits under the search field; from rail width it shares the app bar's row
+    val barInAppBar = shell.topNav || shell.rail
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            AppBar(stringResource(Res.string.nav_browse)) {
+            AppBar(
+                stringResource(Res.string.nav_browse),
+                filters = if (exploreBar != null && barInAppBar) ({ ExploreBar(exploreBar, icons) }) else null,
+            ) {
                 if (results != null || loading || error != null) IconAction(Icons.Default.Close, stringResource(Res.string.browse_back_to_explore), session::clear)
                 if (searchable.isNotEmpty()) LayoutAction(library, LayoutScreen.BROWSE, density, width)
             }
@@ -162,20 +172,30 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
                 )
                 return@Column
             }
-            if (!shell.topNav) OutlinedTextField(
+            // why: the same pill as the desktop header's search, so the field reads alike on every form factor
+            if (!shell.topNav) TextField(
                 query,
                 { query = it; if (it.isBlank() && !loading) session.clear() },
                 Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.formMax).fillMaxWidth(),
                 placeholder = { Text(stringResource(Res.string.browse_hint_all)) },
+                leadingIcon = { IconAction(Icons.Default.Search, stringResource(Res.string.browse_search), { run(more = false) }) },
+                trailingIcon = if (query.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(Res.string.browse_back_to_explore), session::clear) }),
                 singleLine = true,
+                shape = CircleShape,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { run(more = false) }),
-                trailingIcon = { IconAction(Icons.Default.Search, stringResource(Res.string.browse_search), { run(more = false) }) },
             )
             LoadingBar(loading)
             val all = results
             if (all == null && !loading && error == null) {
-                ExplorePane(library, session.explore, feedable, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
+                if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs))
+                ExplorePane(explore, session.explore, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
             // why: the chip rows' space is held while the first page loads, so the results fill the skeletons without moving
