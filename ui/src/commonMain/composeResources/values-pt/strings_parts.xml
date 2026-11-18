@@ -1,0 +1,7 @@
+<resources>
+    <string name="player_parts">Partes</string>
+    <string name="player_episodes">Episódios</string>
+    <string name="parts_position">Parte %1$d de %2$d</string>
+    <string name="episodes_position">Episódio %1$d de %2$d</string>
+    <string name="a11y_part_play">Reproduzir esta parte</string>
+</resources>

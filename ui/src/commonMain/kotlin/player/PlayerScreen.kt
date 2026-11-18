@@ -513,6 +513,7 @@ private fun Details(
     var expanded by remember(n.item) { mutableStateOf(false) }
     Column(Modifier.padding(16.dp)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
+        partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
         val openChannel = creatorLink(n.item)
         n.item.creatorName?.let {

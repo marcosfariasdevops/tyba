@@ -1,0 +1,7 @@
+<resources>
+    <string name="player_parts">Parts</string>
+    <string name="player_episodes">Episodes</string>
+    <string name="parts_position">Part %1$d of %2$d</string>
+    <string name="episodes_position">Episode %1$d of %2$d</string>
+    <string name="a11y_part_play">Play this part</string>
+</resources>
