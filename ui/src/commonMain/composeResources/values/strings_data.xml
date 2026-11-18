@@ -18,6 +18,8 @@
     <string name="data_backed_up">Backup saved</string>
     <string name="data_restored">Backup restored</string>
     <string name="data_folder_set">Folder saved</string>
+    <string name="data_auto_category">Group by category</string>
+    <string name="data_auto_category_hint">Puts each channel in a group named after its latest video\'s category on the source, like Gaming or Music. Each channel is checked once, so your changes stay.</string>
     <string name="data_section_subscriptions">Subscriptions</string>
     <string name="data_section_backup">Backup</string>
     <string name="data_choose_file">Choose file</string>
