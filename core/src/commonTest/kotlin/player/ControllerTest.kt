@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
+import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
@@ -264,6 +265,37 @@ class ControllerTest {
             assertEquals("ja", c.nowPlaying.value?.subtitleTranslation)
             val tracks = listOf(Track("1", "English", "en"), Track("2", "ja (auto)", "ja"))
             c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+            assertEquals("2", e.state.value.selectedSubtitle)
+        } finally { realScope.cancel() }
+    }
+
+    @Test fun preferredCaptionsOnlyForOtherLanguages() = runTest {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(manifest().copy(id = "lang.ext", capabilities = setOf(Capability.STREAMS)))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("lang.ext", "https://repo.test/index.json", "L", "1.0.0", mb, LANG_BUNDLE, keys.sign(mb.encodeToByteArray(), LANG_BUNDLE.encodeToByteArray())),
+            )
+            val item = PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
+            l.db.settings().put(Setting(SUBTITLES_SETTING, "ja"))
+            l.db.settings().put(Setting(CAPTIONS_SETTING, APP_LANGUAGE))
+            // the Portuguese dub plays: no captions, and the remembered "ja" is ignored
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
+            assertNull(c.nowPlaying.value?.subtitleTranslation)
+            c.onState(EngineState(loaded = true, subtitleTracks = listOf(Track("1", "English", "en"))))
+            assertNull(e.state.value.selectedSubtitle)
+            // the English original plays: Portuguese captions, machine-translated
+            l.db.settings().put(Setting(AUDIO_SETTING, ORIGINAL_AUDIO))
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("pt", c.nowPlaying.value?.subtitleTranslation)
+            assertEquals("https://e/en.vtt?tlang=pt", e.loaded.last().subtitles.last().url)
+            c.onState(EngineState(loaded = true, subtitleTracks = listOf(Track("1", "English", "en"), Track("2", "pt", "pt"))))
             assertEquals("2", e.state.value.selectedSubtitle)
         } finally { realScope.cancel() }
     }

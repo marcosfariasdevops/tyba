@@ -98,6 +98,9 @@ class SelectionTest {
         assertNull(translatedSubtitle(st, "fr", null))
         assertNull(translatedSubtitle(st.copy(subtitles = listOf(Subtitle("x", "en"))), "pt", null))
         assertTrue(hasSubtitle(st, "de-DE"))
+        assertEquals("en", spokenLanguage(st, null))
+        assertEquals("pt", spokenLanguage(st, "pt"))
+        assertNull(spokenLanguage(st.copy(subtitles = listOf(Subtitle("x", "en"))), null))
     }
 
     @Test fun choices() {

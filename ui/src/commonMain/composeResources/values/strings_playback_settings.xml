@@ -13,4 +13,7 @@
     <string name="segment_preview">Preview</string>
     <string name="segment_filler">Filler</string>
     <string name="playback_pause_history_hint">While paused, nothing is added to History and positions are not saved.</string>
+    <string name="playback_captions">Preferred language</string>
+    <string name="playback_captions_hint">Turned on for videos spoken in another language, from the platform's own subtitles or its automatic translation. Off: the last subtitles you picked carry over.</string>
+    <string name="playback_captions_app">App language (%1$s)</string>
 </resources>
