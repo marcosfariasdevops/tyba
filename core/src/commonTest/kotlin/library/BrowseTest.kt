@@ -13,21 +13,57 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val BUNDLE = """globalThis.extension = {
   async search(q, cursor) { return { items: [{ id: "v-" + q, type: "video", title: "T", url: "https://e/v", creator: { id: "ch1", name: "Chan" } }], nextCursor: cursor ? null : "p2" }; },
   async uploads(id) { if (id === "dead") throw new Error("gone"); return { items: [{ id: "u1", type: "video", title: "U1", url: "https://e/1" }] }; } };"""
 
+private fun item(id: String) = """{ id: "$id", type: "video", title: "$id", url: "https://e/$id" }"""
+
+private val A_BUNDLE = """globalThis.extension = { async search(q, cursor) {
+  return cursor === "p2" ? { items: [${item("a3")}] } : { items: [${item("a0")}, ${item("a1")}, ${item("a2")}], nextCursor: "p2" }; } };"""
+private val B_BUNDLE = """globalThis.extension = { async search(q, cursor) { return { items: [${item("b0")}] }; } };"""
+private const val C_BUNDLE = """globalThis.extension = { async search(q, cursor) { throw new Error("down"); } };"""
+private val DUP_BUNDLE = """globalThis.extension = { async search(q, cursor) { return { items: [${item("x")}, ${item("x")}] }; } };"""
+
 class BrowseTest {
-    private suspend fun library(): Library {
+    private suspend fun library(vararg exts: Pair<String, String> = arrayOf("test.ext" to BUNDLE)): Library {
         val keys = Keys()
-        val mb = lenientJson.encodeToString(manifest())
         val l = testLibrary()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
-        l.db.extensions().upsertInstalled(
-            InstalledExtension("test.ext", "https://repo.test/index.json", "Test", "1.0.0", mb, BUNDLE, keys.sign(mb.encodeToByteArray(), BUNDLE.encodeToByteArray())),
-        )
+        for ((id, bundle) in exts) {
+            val mb = lenientJson.encodeToString(manifest().copy(id = id))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension(id, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+            )
+        }
         return l
+    }
+
+    @Test fun interleaveRoundRobin() {
+        assertEquals(listOf(1, 10, 20, 2, 21, 3), interleave(listOf(listOf(1, 2, 3), listOf(10), emptyList(), listOf(20, 21))))
+    }
+
+    @Test fun searchAllMergesPagesAndFailures() = runBlocking<Unit> {
+        val l = library("a.ext" to A_BUNDLE, "b.ext" to B_BUNDLE, "c.ext" to C_BUNDLE)
+        val sources = listOf("a.ext", "b.ext", "c.ext")
+        val page = l.searchAll("q", sources)
+        assertEquals(listOf("a0", "b0", "a1", "a2"), page.items.map { it.item.id })
+        assertEquals(listOf("a.ext", "b.ext", "a.ext", "a.ext"), page.items.map { it.source })
+        assertEquals(mapOf("a.ext" to "p2"), page.cursors)
+        assertTrue("c.ext" in page.failed)
+
+        val next = l.searchAll("q", sources, page.cursors)
+        assertEquals(listOf(SourcedItem("a.ext", next.items.single().item)), next.items)
+        assertEquals("a3", next.items.single().item.id)
+        assertEquals(emptyMap(), next.cursors)
+        assertEquals(emptyMap(), next.failed)
+    }
+
+    @Test fun searchAllDeduplicates() = runBlocking<Unit> {
+        val l = library("d.ext" to DUP_BUNDLE)
+        assertEquals(listOf("x"), l.searchAll("q", listOf("d.ext")).items.map { it.item.id })
     }
 
     @Test fun searchPagesAndMapsToPlayItem() = runBlocking<Unit> {
