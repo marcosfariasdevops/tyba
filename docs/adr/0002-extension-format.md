@@ -76,3 +76,8 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - Type `region`: an ISO 3166-1 alpha-2 code, or unset for "automatic" (the extension works out the country from the user's connection, as the source sees it).
 - Global `settings.get(key)` returns the user's pick or null. An extension that also runs on older hosts checks `typeof settings !== "undefined"`; then it needs no `minApi` bump.
 - The host paces every extension's requests per host, outside the API: automatic by default (a 429 or 503 doubles the gap between calls and is retried when `Retry-After` asks for 10 s or less; ten successes in a row shrink the gap by a quarter), or a fixed rate per minute, or none. The pick is per device.
+
+## API 1.12.0 (additive)
+- `Manifest.strings` (optional): `{"<language tag>": {"<English text>": "<translation>"}}`. The bundle keeps returning English; the host shows the translation for the app's language (exact tag, else the same language, e.g. pt-PT reads pt-BR), else the text as is. It covers feed section titles, categories (before the host's own category names) and setting labels. What the host stores stays English, so a new language never splits groups or filters.
+- `SettingSpec` gains `title`, `hint`, `options` (`[{value, title}]`) and `default`. New types: `choice` (one of `options`; needs `title` and `options`, `default` must be one of them) and `toggle` (`"true"` or `"false"`; needs `title`). An unset setting reads its `default`.
+- An extension that relies on these needs no `minApi` bump: an older host ignores the fields and shows English, or no row for a type it does not know.
