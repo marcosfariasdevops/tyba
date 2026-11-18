@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private fun item(id: String, source: String = "a", creator: String = "c1", type: ContentType = ContentType.VIDEO, at: Long? = 1) =
     FeedItem(source, id, creator, "n", type, id, "https://x/$id", publishedAtMillis = at)
@@ -55,7 +56,7 @@ class FeedTest {
         assertEquals(4, l.feed(FeedFilter(groupId = 99)).first().size) // deleted group acts as no group
     }
 
-    @Test fun refreshMixed() = runBlocking<Unit> {
+    private suspend fun mixedLibrary(): Library {
         val keys = Keys()
         val man = manifest()
         val mb = lenientJson.encodeToString(man)
@@ -70,6 +71,21 @@ class FeedTest {
             Subscription(RSS_SOURCE, "https://h/good", "Good"), Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
             Subscription("youtube", "yt1", "Yt"), Subscription("test.ext", "ch1", "Chan"),
         ))
+        return l
+    }
+
+    @Test fun refreshReportsProgress() = runBlocking<Unit> {
+        val seen = java.util.Collections.synchronizedList(mutableListOf<RefreshProgress>())
+        mixedLibrary().refresh { seen += it }
+        val all = seen.toList()
+        assertEquals(RefreshProgress(0, 4), all.first())
+        assertEquals(RefreshProgress(4, 4), all.last())
+        assertTrue(all.all { it.total == 4 })
+        assertTrue(all.zipWithNext().all { (a, b) -> a.done <= b.done })
+    }
+
+    @Test fun refreshMixed() = runBlocking<Unit> {
+        val l = mixedLibrary()
         val r = l.refresh()
         assertEquals(2, r.refreshed)
         assertEquals(1, r.noExtension)
