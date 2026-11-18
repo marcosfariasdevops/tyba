@@ -181,6 +181,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
             val topNav = layout == NavLayout.TOP
             val rail = layout == NavLayout.RAIL
+            // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card (the top bar draws its own)
+            val floatingPlayer = !topNav && maxWidth >= Sizes.railWindow
             val shell = remember(rail, maxWidth >= Sizes.wideWindow, topNav) {
                 Shell(
                     rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, topNav = topNav,
@@ -219,9 +221,9 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
                         SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
+                        if (floatingPlayer) FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
                     }
-                    // why: wide layouts float the player as a card (FloatingPlayer); only the bottom-bar layout docks it as a bar
-                    if (!topNav && !rail && nowPlaying != null && !player.expanded) MiniPlayer(player)
+                    if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
             CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window) {
@@ -258,10 +260,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             }
                         }
                         // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                        Box(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))) {
-                            content(Modifier.fillMaxSize())
-                            FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
-                        }
+                        content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
                     }
                 } else Column(Modifier.fillMaxSize()) {
                     WindowTitleBar(onHome = { select(Destination.Feed) })

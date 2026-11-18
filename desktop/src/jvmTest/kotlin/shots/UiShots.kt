@@ -312,6 +312,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-about-libraries") { settings("About"); click("Open source projects") }
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
         shot("player") { e -> e.ui.open(item("rss", "p1")) }
+        shot("mini-player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.controller.open(item("rss", "p1")) }
+        shot("player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.open(item("rss", "p1")) }
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
         shot("player-queue") { e -> e.ui.open(item("rss", "p1")) }
         shot("empty-feed", seed = false)
