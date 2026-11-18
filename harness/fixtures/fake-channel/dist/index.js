@@ -66,6 +66,10 @@
     }) }),
     playlist: (id, cursor) => ({ items: [1, 2, 3].map((n) => video("pv" + n, "Playlist video " + n, n, n === 2 ? { membersOnly: true } : {})) }),
     posts: (id, cursor) => posts(cursor),
+    feeds: () => [{ id: "trending", title: "Trending" }, { id: "recent", title: "Recent" }, { id: "views", title: "Most viewed" }],
+    feed: (cursor, section) => cursor === "p2"
+      ? { items: [7, 8, 9].map((n) => video(section + n, "More " + section + " " + n, n)) }
+      : { items: [1, 2, 3, 4, 5, 6].map((n) => video(section + n, (section === "recent" ? "New upload " : section === "views" ? "Most viewed " : "Trending ") + n, n)), nextCursor: "p2" },
     search: (query, cursor) => ({ items: [1, 2, 3, 4].map((n) => video("search" + n, query + " " + n, n, {
       creator: { id: "fc-shorts", name: "Shorts Only" }, membersOnly: n === 3,
     })) }),

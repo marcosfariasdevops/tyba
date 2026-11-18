@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
@@ -65,6 +67,17 @@ internal class SearchSession(val scope: CoroutineScope) {
     var filter by mutableStateOf<String?>(null)
     var searched by mutableStateOf("")
     val grid = LazyGridState()
+    val explore = ExploreSession(scope)
+
+    /** Back to Explore: an empty query shows the feeds, not stale results. */
+    fun clear() {
+        query = ""
+        searched = ""
+        results = null
+        cursors = emptyMap()
+        failed = emptyMap()
+        error = null
+    }
 }
 
 @Composable
@@ -72,8 +85,9 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(null)
     val searchable = installed.orEmpty().filter { runCatching { Capability.SEARCH in it.parsedManifest().capabilities }.getOrDefault(false) }
+    val feedable = installed.orEmpty().filter { runCatching { Capability.FEED in it.parsedManifest().capabilities }.getOrDefault(false) }
     val icons = rememberExtensionIcons(library)
-    val names = searchable.associate { it.id to it.name }
+    val names = installed.orEmpty().associate { it.id to it.name }
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
     var query by session::query
@@ -87,7 +101,6 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    val player = LocalPlayerUi.current
     val shell = LocalShell.current
     ScrollToTopOnReselect(Routes.BROWSE, session.grid)
 
@@ -137,7 +150,10 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            AppBar(stringResource(Res.string.nav_browse)) { if (searchable.isNotEmpty()) LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+            AppBar(stringResource(Res.string.nav_browse)) {
+                if (results != null || loading || error != null) IconAction(Icons.Default.Close, stringResource(Res.string.browse_back_to_explore), session::clear)
+                if (searchable.isNotEmpty()) LayoutAction(library, LayoutScreen.BROWSE, density, width)
+            }
             if (installed == null) return@Column
             if (searchable.isEmpty()) {
                 EmptyState(
@@ -148,7 +164,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
             }
             if (!shell.topNav) OutlinedTextField(
                 query,
-                { query = it },
+                { query = it; if (it.isBlank() && !loading) session.clear() },
                 Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.formMax).fillMaxWidth(),
                 placeholder = { Text(stringResource(Res.string.browse_hint_all)) },
                 singleLine = true,
@@ -158,8 +174,8 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
             )
             LoadingBar(loading)
             val all = results
-            if (all == null && !loading && error == null && shell.topNav) {
-                EmptyState(Icons.Default.Search, stringResource(Res.string.browse_use_header))
+            if (all == null && !loading && error == null) {
+                ExplorePane(library, session.explore, feedable, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
             // why: the chip rows' space is held while the first page loads, so the results fill the skeletons without moving
@@ -187,25 +203,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
                 list == null -> if (loading) MediaGrid(layout) { loadingSkeletons(layout) }
                 list.isEmpty() && !loading && error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
                 else -> MediaGrid(layout, session.grid) {
-                    items(list, key = { "${it.source}/${it.item.id}" }, contentType = { "item" }) { (source, item) ->
-                        val creator = item.creator
-                        val subscribed = creator != null && subs.any { it.source == source && it.creatorId == creator.id }
-                        val play = remember(item, source) { item.toPlayItem(source) }
-                        MediaEntry(
-                            play, { player.open(play) }, layout,
-                            meta = metaLine(creator?.name, item.publishedAtMillis), compactMeta = creator?.name,
-                            actions = listOfNotNull(
-                                creator?.let {
-                                    ItemAction(
-                                        stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, it.name),
-                                        if (subscribed) Icons.Default.Check else Icons.Default.Add,
-                                        enabled = !subscribed,
-                                    ) { subscribeTo = source to it }
-                                },
-                            ),
-                            source = SourceBadge(names[source] ?: source, icons[source]),
-                        )
-                    }
+                    sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
                     if (loading) moreSkeletons(layout)
                     else if (cursors.isNotEmpty()) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                         TextButton({ run(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.browse_load_more)) }
@@ -237,4 +235,29 @@ private fun ChannelChips(items: List<SourcedItem>, subs: List<Subscription>, que
             AssistChip({ shell.openChannel(r) }, { Text(name) }, leadingIcon = { Avatar(name, r.avatar, 24.dp) })
         }
     }
+}
+
+/** Search results and Explore feeds: one card per item, with a Subscribe action for its channel. */
+internal fun LazyGridScope.sourcedItems(
+    list: List<SourcedItem>, layout: GridLayout, subs: List<Subscription>, names: Map<String, String>, icons: Map<String, ByteArray>,
+    onSubscribe: (Pair<String, CreatorRef>) -> Unit,
+) = items(list, key = { "${it.source}/${it.item.id}" }, contentType = { "item" }) { (source, item) ->
+    val player = LocalPlayerUi.current
+    val creator = item.creator
+    val subscribed = creator != null && subs.any { it.source == source && it.creatorId == creator.id }
+    val play = remember(item, source) { item.toPlayItem(source) }
+    MediaEntry(
+        play, { player.open(play) }, layout,
+        meta = metaLine(creator?.name, item.publishedAtMillis), compactMeta = creator?.name,
+        actions = listOfNotNull(
+            creator?.let {
+                ItemAction(
+                    stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, it.name),
+                    if (subscribed) Icons.Default.Check else Icons.Default.Add,
+                    enabled = !subscribed,
+                ) { onSubscribe(source to it) }
+            },
+        ),
+        source = SourceBadge(names[source] ?: source, icons[source]),
+    )
 }
