@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -113,7 +114,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         db.groups().list().map { g ->
             BGroup(g.name, g.position, g.types, g.sources, g.allChannels, members[g.id].orEmpty().map { BKey(it.source, it.creatorId) })
         },
-        db.extensions().listRepos().map { BRepo(it.url, it.publicKey) },
+        db.extensions().listRepos().filter { !it.isLocal }.map { BRepo(it.url, it.publicKey) },
         db.extensions().listGrants().map { BGrant(it.extensionId, it.domain) },
         db.settings().list().filter { !it.key.startsWith("device.") }.associate { it.key to it.value },
         db.history().list().map { BHistory(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) },
