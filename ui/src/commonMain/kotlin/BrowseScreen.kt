@@ -85,6 +85,7 @@ fun BrowseScreen(library: Library) {
         if (!more) {
             filter = null
             searched = query.trim()
+            results = null
         }
         scope.launch {
             loading = true
@@ -162,7 +163,8 @@ fun BrowseScreen(library: Library) {
             if (list != null) ChannelChips(list, subs, searched, filter)
             val layout = density?.let { GridLayout(it, width) }
             when {
-                list == null || layout == null -> {}
+                layout == null -> {}
+                list == null -> if (loading) MediaGrid(layout) { loadingSkeletons(layout) }
                 list.isEmpty() && !loading && error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
                 else -> MediaGrid(layout, gridState) {
                     items(list, key = { "${it.source}/${it.item.id}" }, contentType = { "item" }) { (source, item) ->

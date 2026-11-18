@@ -59,6 +59,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
@@ -168,26 +172,49 @@ internal fun EmptyState(
 private fun SkeletonBlock(modifier: Modifier) =
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
 
-/** Stand-in for a [MediaRow] while its list loads, so the first frame is never the empty state. */
 @Composable
-internal fun SkeletonRow() {
-    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        SkeletonBlock(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f))
-        Column(Modifier.padding(start = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(14.dp))
-            SkeletonBlock(Modifier.fillMaxWidth(0.4f).height(12.dp))
-        }
+private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {
+    (if (style.lineHeight.isSpecified) style.lineHeight else style.fontSize * 1.4f).toDp()
+}
+
+/** A box of [lines] lines of [style] holding bars of the given width fractions, each a bit shorter than a line. */
+@Composable
+private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: Float) {
+    val line = lineHeight(style)
+    Column(modifier.fillMaxWidth().height(line * widths.size)) {
+        widths.forEach { w -> Box(Modifier.fillMaxWidth().height(line), Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(w).height(line - 4.dp)) } }
     }
 }
 
-/** Stand-in for a [MediaCard]. */
+/** Measures like [MediaRow]; keep in step when MediaRow changes. */
 @Composable
-internal fun SkeletonCard() {
-    Column(Modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        SkeletonBlock(Modifier.fillMaxWidth(0.8f).height(14.dp))
-        SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(12.dp))
+internal fun SkeletonRow() {
+    val type = MaterialTheme.typography
+    Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        SkeletonBlock(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f))
+        Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
+            SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
+            SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+        }
+        Spacer(Modifier.size(48.dp))
     }
+}
+
+/** Measures like [MediaCard]; keep in step when MediaCard changes. */
+@Composable
+internal fun SkeletonCard(large: Boolean = false) {
+    val type = MaterialTheme.typography
+    Column(Modifier.padding(Spacing.sm)) {
+        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
+        SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+    }
+}
+
+/** Measures like [FilterBar]'s [ChipRow]; keep in step when it changes. */
+@Composable
+internal fun ChipBarSkeleton() = ChipRow {
+    repeat(4) { SkeletonBlock(Modifier.size(width = 72.dp, height = 32.dp)) }
 }
 
 @Composable
