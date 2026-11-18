@@ -239,6 +239,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-3", steps = density(FeedDensity(columns = 3)))
         shot("feed-4", steps = density(FeedDensity(columns = 4)))
         shot("feed-list", steps = density(FeedDensity.LIST))
+        // PROTOTYPE (proto/layout-picker)
+        listOf("A", "B", "C").forEach { v -> shot("layout-$v") { e -> io.gitlab.marcosfariasdev.tyba.ui.LayoutProto.variant = v; density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("Layout") } }
         shot("feed-layout-menu") { clickDesc("Layout") }
         shot("feed-archive-card") { e -> runBlocking { e.library.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
         shot("feed-type-filter") { click("Podcast") }

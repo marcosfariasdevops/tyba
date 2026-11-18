@@ -61,17 +61,23 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
@@ -102,6 +108,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -559,54 +566,97 @@ internal fun MediaEntry(
     )
 }
 
-/** The bar's layout button: a panel with grid or list, a column slider up to what fits the window comfortably, and fit-to-window. */
+// PROTOTYPE (proto/layout-picker): which panel the layout button opens; switched by the floating ProtoBar
+object LayoutProto { var variant by mutableStateOf("A") }
+
+@Composable
+internal fun ProtoBar(modifier: Modifier) = Surface(modifier.padding(Spacing.lg), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
+    Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text("Layout proto", color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelLarge)
+        listOf("A" to "Popover", "B" to "Dialog", "C" to "Sheet").forEach { (v, n) ->
+            FilterChip(LayoutProto.variant == v, { LayoutProto.variant = v }, { Text("$v $n") })
+        }
+    }
+}
+
+/** The bar's layout button: opens grid or list, a column slider up to what fits the window comfortably, and Auto. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
-    fun set(d: FeedDensity) { scope.launch { library.setDensity(screen, d) } }
-    @Composable
-    fun count(n: Int) = if (n == 1) stringResource(Res.string.layout_one) else stringResource(Res.string.layout_columns, n)
+    val set: (FeedDensity) -> Unit = { d -> scope.launch { library.setDensity(screen, d) } }
     val d = current ?: screen.default
     val w = width.value.toInt()
     val shown = feedColumns(d, w)
     Box {
         BarAction(
             if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
-            text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else count(shown),
+            text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else columnCount(shown),
             trailingIcon = Icons.Default.ArrowDropDown,
         )
-        DropdownMenu(open, { open = false }) {
-            Column(Modifier.width(Sizes.layoutPanel).padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                    // why: a column count means something else in the other mode, so switching starts from fit-to-window
-                    ModeToggle(!d.list, Icons.Default.GridView, stringResource(Res.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }
-                    ModeToggle(d.list, Icons.AutoMirrored.Filled.ViewList, stringResource(Res.string.layout_list), ButtonGroupDefaults.connectedTrailingButtonShapes()) { set(FeedDensity.LIST) }
+        when (LayoutProto.variant) {
+            "A" -> DropdownMenu(
+                open, { open = false }, offset = DpOffset(0.dp, Spacing.xs),
+                shape = MaterialTheme.shapes.extraLarge, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 3.dp,
+            ) { LayoutPanel(d, w, set, Modifier.width(Sizes.layoutPanel).padding(horizontal = Spacing.xl, vertical = Spacing.md)) }
+            "B" -> if (open) BasicAlertDialog({ open = false }) {
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
+                    Column(Modifier.width(Sizes.layoutDialog).padding(Spacing.xl)) {
+                        Text(stringResource(Res.string.layout_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = Spacing.lg))
+                        LayoutPanel(d, w, set, Modifier.fillMaxWidth())
+                        Box(Modifier.fillMaxWidth().padding(top = Spacing.lg), contentAlignment = Alignment.CenterEnd) {
+                            TextButton({ open = false }) { Text(stringResource(Res.string.common_done)) }
+                        }
+                    }
                 }
-                val max = maxColumns(d.list, w)
-                // why: the slider follows the finger at once; the stored value catches up a frame later
-                var drag by remember(d.list) { mutableStateOf<Float?>(null) }
-                Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Res.string.layout_columns_title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text(count(drag?.roundToInt() ?: shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Slider(
-                    drag ?: shown.toFloat(),
-                    { v -> drag = v; v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) } },
-                    Modifier.fillMaxWidth(), enabled = max > 1,
-                    valueRange = 1f..maxOf(2, max).toFloat(), steps = maxOf(0, max - 2), onValueChangeFinished = { drag = null },
-                )
-                Row(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                        .toggleable(d.columns == null, role = Role.Switch) { on -> set(d.copy(columns = if (on) null else shown)) }
-                        .padding(vertical = Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(Res.string.layout_fit), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    Switch(d.columns == null, null)
+            }
+            else -> if (open) ModalBottomSheet({ open = false }, sheetMaxWidth = Sizes.layoutDialog + Spacing.xxl * 2) {
+                Column(Modifier.fillMaxWidth().padding(start = Spacing.xl, end = Spacing.xl, bottom = Spacing.xxl)) {
+                    Text(stringResource(Res.string.layout_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = Spacing.lg))
+                    LayoutPanel(d, w, set, Modifier.fillMaxWidth())
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun columnCount(n: Int) = if (n == 1) stringResource(Res.string.layout_one) else stringResource(Res.string.layout_columns, n)
+
+@Composable
+private fun LayoutPanel(d: FeedDensity, w: Int, set: (FeedDensity) -> Unit, modifier: Modifier) = Column(modifier) {
+    val shown = feedColumns(d, w)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        // why: a column count means something else in the other mode, so switching starts from Auto
+        ModeToggle(!d.list, Icons.Default.GridView, stringResource(Res.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }
+        ModeToggle(d.list, Icons.AutoMirrored.Filled.ViewList, stringResource(Res.string.layout_list), ButtonGroupDefaults.connectedTrailingButtonShapes()) { set(FeedDensity.LIST) }
+    }
+    val max = maxColumns(d.list, w)
+    // why: the slider follows the finger at once; the stored value catches up a frame later
+    var drag by remember(d.list) { mutableStateOf<Float?>(null) }
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(Res.string.layout_columns_title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text(columnCount(drag?.roundToInt() ?: shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Slider(
+        drag ?: shown.toFloat(),
+        { v -> drag = v; v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) } },
+        Modifier.fillMaxWidth(), enabled = max > 1,
+        valueRange = 1f..maxOf(2, max).toFloat(), steps = maxOf(0, max - 2), onValueChangeFinished = { drag = null },
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = Spacing.sm).clip(MaterialTheme.shapes.large)
+            .toggleable(d.columns == null, role = Role.Switch) { on -> set(d.copy(columns = if (on) null else shown)) }
+            .padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.layout_auto), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(Res.string.layout_fit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(d.columns == null, null)
     }
 }
 
