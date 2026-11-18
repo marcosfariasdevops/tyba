@@ -9,34 +9,26 @@ public const val UI_LAYOUT_SETTING: String = "device.ui.layout"
 public const val GESTURES_SETTING: String = "device.gestures"
 public const val GESTURE_SETTING_PREFIX: String = "device.gestures."
 
-/** AUTO picks from the window's size and orientation; DESKTOP keeps the side rail or top header; MOBILE keeps the bottom bar. */
 public enum class UiLayout { AUTO, DESKTOP, MOBILE }
 
-/** The player's touch gestures. */
 public enum class Gesture {
-    /** Swipe up on the video: enter fullscreen. */
     SWIPE_UP_FULLSCREEN,
-    /** Swipe down on the fullscreen video: leave fullscreen. */
     SWIPE_DOWN_EXIT_FULLSCREEN,
-    /** Vertical drag on the right half of the fullscreen video: volume. */
     DRAG_VOLUME,
 }
 
-/** [enabled] is the master switch; a gesture works only when it is on and the gesture is not in [off]. */
+// why: the master switch keeps each gesture's own choice, so turning it back on restores them
 public data class GestureSettings(val enabled: Boolean = true, val off: Set<Gesture> = emptySet()) {
     public fun on(g: Gesture): Boolean = enabled && g !in off
 }
 
-/** Unset or unknown = AUTO. */
 public fun Library.uiLayout(): Flow<UiLayout> =
     db.settings().observe(UI_LAYOUT_SETTING).map { v -> UiLayout.entries.firstOrNull { it.name == v } ?: UiLayout.AUTO }
 
-/** AUTO deletes the key. */
 public suspend fun Library.setUiLayout(l: UiLayout) {
     if (l == UiLayout.AUTO) db.settings().delete(UI_LAYOUT_SETTING) else db.settings().put(Setting(UI_LAYOUT_SETTING, l.name))
 }
 
-/** Everything defaults to on; only "false" turns a switch off. */
 public fun Library.gestures(): Flow<GestureSettings> {
     val s = db.settings()
     return combine(listOf(s.observe(GESTURES_SETTING)) + Gesture.entries.map { s.observe(GESTURE_SETTING_PREFIX + it.name) }) { v ->
@@ -44,7 +36,7 @@ public fun Library.gestures(): Flow<GestureSettings> {
     }
 }
 
-/** On deletes the key; off stores "false". */
+// why: the default (on) stores nothing, like the theme settings
 public suspend fun Library.setGesturesEnabled(on: Boolean): Unit = putFlag(GESTURES_SETTING, on)
 
 public suspend fun Library.setGestureEnabled(g: Gesture, on: Boolean): Unit = putFlag(GESTURE_SETTING_PREFIX + g.name, on)

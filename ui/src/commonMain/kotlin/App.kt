@@ -103,7 +103,7 @@ internal enum class Destination(val route: String, val icon: ImageVector, val la
 
 internal enum class NavLayout { BOTTOM, RAIL, TOP }
 
-/** AUTO: a portrait tablet keeps the bottom bar like a phone; the top header is the desktop build's alone. */
+// why: a portrait tablet is wide enough for the rail but holds like a phone, so it gets the bottom bar
 internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp): NavLayout = when (mode) {
     UiLayout.MOBILE -> NavLayout.BOTTOM
     UiLayout.DESKTOP -> if (width >= Sizes.topNavWindow) NavLayout.TOP else NavLayout.RAIL
