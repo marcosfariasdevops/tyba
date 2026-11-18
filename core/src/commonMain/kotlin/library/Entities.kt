@@ -170,6 +170,10 @@ public data class Playlist(
     val remoteSource: String? = null,
     val remoteId: String? = null,
     val syncedAtMillis: Long? = null,
+    /** The channel a synced playlist belongs to, from the source; null for local playlists and when the source did not say. */
+    val remoteCreatorId: String? = null,
+    val remoteCreatorName: String? = null,
+    val remoteCreatorAvatar: String? = null,
 ) {
     val synced: Boolean get() = remoteSource != null
 }

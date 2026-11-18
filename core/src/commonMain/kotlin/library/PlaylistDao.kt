@@ -18,6 +18,8 @@ public interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE remoteSource = :source AND remoteId = :remoteId") public suspend fun byRemote(source: String, remoteId: String): Playlist?
     @Query("SELECT * FROM playlists WHERE remoteSource IS NOT NULL") public suspend fun listSynced(): List<Playlist>
     @Query("UPDATE playlists SET syncedAtMillis = :at WHERE id = :id") public suspend fun setSynced(id: Long, at: Long)
+    @Query("UPDATE playlists SET remoteCreatorId = :creatorId, remoteCreatorName = :name, remoteCreatorAvatar = :avatar WHERE id = :id")
+    public suspend fun setRemoteCreator(id: Long, creatorId: String, name: String?, avatar: String?)
     @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId") public suspend fun deleteEntries(playlistId: Long)
     @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY position") public suspend fun entries(playlistId: Long): List<PlaylistEntry>
     @Query("DELETE FROM playlists WHERE id = :id") public suspend fun delete(id: Long)
