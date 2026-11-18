@@ -239,7 +239,7 @@ internal fun Thumbnail(
                 Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
             }
         }
-        if (type == ContentType.LIVE) Badge(Alignment.TopEnd, LiveRed) {
+        if (type == ContentType.LIVE) Badge(Alignment.TopEnd, LiveBadge) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PulsingLiveDot()
                 Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
@@ -410,7 +410,7 @@ internal fun MediaCard(
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         Column(Modifier.padding(Spacing.sm)) {
             Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
             Row(Modifier.padding(top = Spacing.sm)) {
@@ -461,7 +461,7 @@ internal fun MediaRow(
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
-    val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased) else Modifier
+    val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
         // why: the overflow button's own 12dp inset completes the end gutter; a large row sits in the grid's 8dp edge padding, like a card
         Row(

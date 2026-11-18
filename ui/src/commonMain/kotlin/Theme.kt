@@ -11,6 +11,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +50,46 @@ private val TybaDark = darkColorScheme(
     surfaceDim = Color(0xFF0B0A10),
     outline = Color(0xFF938EA0),
     outlineVariant = Color(0xFF47444F),
+    scrim = Color.Black,
+)
+
+// why: light containers with black text so tonal and filled buttons stand out from the black page without needing a border (grill 2)
+internal val TybaHighContrast = darkColorScheme(
+    primary = Color(0xFFD4CCFF),
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFFD4CCFF),
+    onPrimaryContainer = Color.Black,
+    secondary = Color.White,
+    onSecondary = Color.Black,
+    secondaryContainer = Color(0xFFE6E6E6),
+    onSecondaryContainer = Color.Black,
+    tertiary = Color(0xFFFFC2D4),
+    onTertiary = Color.Black,
+    tertiaryContainer = Color(0xFFFFC2D4),
+    onTertiaryContainer = Color.Black,
+    error = Color(0xFFFFB4AB),
+    onError = Color.Black,
+    errorContainer = Color(0xFFFFB4AB),
+    onErrorContainer = Color.Black,
+    background = Color.Black,
+    onBackground = Color.White,
+    surface = Color.Black,
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF1F1F1F),
+    onSurfaceVariant = Color(0xFFE6E6E6),
+    surfaceTint = Color(0xFFD4CCFF),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF121212),
+    surfaceContainerHigh = Color(0xFF1A1A1A),
+    surfaceContainerHighest = Color(0xFF242424),
+    surfaceBright = Color(0xFF2E2E2E),
+    surfaceDim = Color.Black,
+    outline = Color.White,
+    outlineVariant = Color(0xFFE0E0E0),
+    inverseSurface = Color.White,
+    inverseOnSurface = Color.Black,
+    inversePrimary = Color(0xFF3E2FA0),
     scrim = Color.Black,
 )
 
@@ -121,6 +162,15 @@ internal val Scrim = Color(0xC7000000)
 internal val OnScrim = Color.White
 internal val LiveRed = Color(0xFFD7334A)
 
+// why: white on LiveRed is under 7:1
+internal val LiveBadge: Color @Composable get() = if (LocalAccessibility.current.highContrast) Color.Black else LiveRed
+
+/** WCAG 2 contrast ratio, lighter over darker. */
+internal fun contrastRatio(a: Color, b: Color): Double {
+    val (hi, lo) = a.luminance().toDouble().let { x -> b.luminance().toDouble().let { y -> maxOf(x, y) to minOf(x, y) } }
+    return (hi + 0.05) / (lo + 0.05)
+}
+
 // why: grill 3, reduced motion means no transitions at all, not a softer spring
 private object NoMotion : MotionScheme {
     override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
@@ -134,5 +184,5 @@ private object NoMotion : MotionScheme {
 @Composable
 internal fun TybaTheme(accessibility: Accessibility = Accessibility(), content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalAccessibility provides accessibility) {
-        MaterialExpressiveTheme(TybaDark, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else TybaDark, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
     }
