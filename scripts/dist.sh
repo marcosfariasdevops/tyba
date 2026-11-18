@@ -44,5 +44,9 @@ for dir in "$EXT_SRC"/extensions/*/; do
   (cd "$dir" && zip -qX "$OUT/extension-zips/$(basename "$dir")-$ver.zip" manifest.json dist/index.js)
 done
 
+# why: the whole folder also ships as one zip beside it, to hand out in one file
+rm -f "$OUT.zip" && (cd "$(dirname "$OUT")" && zip -qr "$OUT.zip" "$(basename "$OUT")")
+
 ls -1 "$OUT" "$OUT/extensions" "$OUT/extension-zips"
 echo "$OUT"
+echo "$OUT.zip"
