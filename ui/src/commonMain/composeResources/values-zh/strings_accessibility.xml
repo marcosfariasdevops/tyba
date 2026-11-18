@@ -3,7 +3,7 @@
     <string name="a11y_open">无障碍选项</string>
     <string name="a11y_settings_hint">高对比度和动画</string>
     <string name="a11y_high_contrast">高对比度</string>
-    <string name="a11y_high_contrast_hint">黑色背景、白色文字和清晰的轮廓</string>
+    <string name="a11y_high_contrast_hint">黑底黄字，轮廓清晰；优先于主题</string>
     <string name="a11y_animations">动画</string>
     <string name="a11y_animations_hint">选择“跟随系统”时，系统关闭动画后应用也会关闭</string>
     <string name="a11y_animations_system">跟随系统</string>

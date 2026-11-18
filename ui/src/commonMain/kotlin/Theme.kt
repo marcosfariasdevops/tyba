@@ -7,7 +7,9 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
@@ -15,9 +17,13 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
 
 // why: content sits on `surface`; the chrome (app bar, rail, bottom bar) is `surfaceContainer`, and `background` is the darker well behind both
-private val TybaDark = darkColorScheme(
+internal val TybaDark = darkColorScheme(
     primary = Color(0xFFB9ADFF),
     onPrimary = Color(0xFF26186E),
     primaryContainer = Color(0xFF3E2FA0),
@@ -53,19 +59,61 @@ private val TybaDark = darkColorScheme(
     scrim = Color.Black,
 )
 
-// why: light containers with black text so tonal and filled buttons stand out from the black page without needing a border (grill 2)
+// why: same layering as TybaDark: content on `surface`, chrome on `surfaceContainer`, `background` the darker well
+internal val TybaLight = lightColorScheme(
+    primary = Color(0xFF5847C2),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE5DFFF),
+    onPrimaryContainer = Color(0xFF1A0B66),
+    secondary = Color(0xFF5E5A71),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE4DFF9),
+    onSecondaryContainer = Color(0xFF1B1A2C),
+    tertiary = Color(0xFF8E3A5C),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFD9E3),
+    onTertiaryContainer = Color(0xFF3A0720),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+    background = Color(0xFFECE9F1),
+    onBackground = Color(0xFF1C1B22),
+    surface = Color(0xFFFDF9FF),
+    onSurface = Color(0xFF1C1B22),
+    surfaceVariant = Color(0xFFE6E1EF),
+    onSurfaceVariant = Color(0xFF48454F),
+    surfaceTint = Color(0xFF5847C2),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF8F4FC),
+    surfaceContainer = Color(0xFFF2EEF7),
+    surfaceContainerHigh = Color(0xFFECE8F1),
+    surfaceContainerHighest = Color(0xFFE6E2EB),
+    surfaceBright = Color(0xFFFDF9FF),
+    surfaceDim = Color(0xFFDDD9E2),
+    outline = Color(0xFF79757F),
+    outlineVariant = Color(0xFFCAC4D0),
+    inverseSurface = Color(0xFF313036),
+    inverseOnSurface = Color(0xFFF4EFF7),
+    inversePrimary = Color(0xFFB9ADFF),
+    scrim = Color(0xFF000000),
+)
+
+private val Yellow = Color(0xFFFFE500)
+
+// why: yellow on black, a common low-vision preference (grill 3); light containers with black text so buttons stand out without borders
 internal val TybaHighContrast = darkColorScheme(
-    primary = Color(0xFFD4CCFF),
+    primary = Yellow,
     onPrimary = Color.Black,
-    primaryContainer = Color(0xFFD4CCFF),
+    primaryContainer = Yellow,
     onPrimaryContainer = Color.Black,
     secondary = Color.White,
     onSecondary = Color.Black,
-    secondaryContainer = Color(0xFFE6E6E6),
+    secondaryContainer = Yellow,
     onSecondaryContainer = Color.Black,
-    tertiary = Color(0xFFFFC2D4),
+    tertiary = Yellow,
     onTertiary = Color.Black,
-    tertiaryContainer = Color(0xFFFFC2D4),
+    tertiaryContainer = Yellow,
     onTertiaryContainer = Color.Black,
     error = Color(0xFFFFB4AB),
     onError = Color.Black,
@@ -77,7 +125,7 @@ internal val TybaHighContrast = darkColorScheme(
     onSurface = Color.White,
     surfaceVariant = Color(0xFF1F1F1F),
     onSurfaceVariant = Color(0xFFE6E6E6),
-    surfaceTint = Color(0xFFD4CCFF),
+    surfaceTint = Yellow,
     surfaceContainerLowest = Color.Black,
     surfaceContainerLow = Color(0xFF0A0A0A),
     surfaceContainer = Color(0xFF121212),
@@ -89,7 +137,7 @@ internal val TybaHighContrast = darkColorScheme(
     outlineVariant = Color(0xFFE0E0E0),
     inverseSurface = Color.White,
     inverseOnSurface = Color.Black,
-    inversePrimary = Color(0xFF3E2FA0),
+    inversePrimary = Color(0xFF5C5300),
     scrim = Color.Black,
 )
 
@@ -181,8 +229,21 @@ private object NoMotion : MotionScheme {
     override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
 }
 
+/** What the OS offers: [dark] is its light/dark preference (null = none, which means dark), [dynamic] builds its colours for a given darkness (null = none). */
+internal class SystemTheme(val dark: Boolean? = null, val dynamic: ((dark: Boolean) -> ColorScheme)? = null) { companion object { val NONE = SystemTheme() } }
+
+internal fun themeColors(palette: ThemePalette, mode: ThemeMode, system: SystemTheme): ColorScheme {
+    val dark = when (mode) { ThemeMode.LIGHT -> false; ThemeMode.DARK -> true; ThemeMode.SYSTEM -> system.dark ?: true }
+    val dynamic = system.dynamic
+    return if (palette == ThemePalette.DYNAMIC && dynamic != null) dynamic(dark) else if (dark) TybaDark else TybaLight
+}
+
+// why: TonalSpot is what Android 12+ uses for wallpaper colours, so the two platforms look alike
+internal fun seedScheme(seed: Color, dark: Boolean): ColorScheme =
+    dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = PaletteStyle.TonalSpot)
+
 @Composable
-internal fun TybaTheme(accessibility: Accessibility = Accessibility(), content: @Composable () -> Unit) =
+internal fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalAccessibility provides accessibility) {
-        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else TybaDark, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else colors, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
     }

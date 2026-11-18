@@ -60,3 +60,7 @@ The player keeps the spike's software render path (libmpv render API into a Comp
 - Downloads can move to `~/Videos/tyba` through a static `--filesystem=xdg-videos/tyba:create`, not the FileChooser portal: a fixed folder is simpler and keeps the sandbox as tight as the screenshot folder.
 - The ffmpeg CLI from the runtime remuxes downloads with stream copy (separate A/V into Matroska, HLS/DASH manifests).
 - yt-dlp stays out: it needs `--talk-name=org.freedesktop.Flatpak`, which escapes the sandbox. A later ADR can revisit it.
+
+## Addendum 2026-11-18: theme
+- materialkolor (MIT) generates a Material 3 scheme from a seed colour, for the Linux accent.
+- The desktop reads `org.freedesktop.appearance` (`accent-color`, `color-scheme`) from the xdg-desktop-portal Settings interface by running `gdbus` from the runtime: no DBus library and no new Flatpak permission (the portal is reachable from every sandbox).
