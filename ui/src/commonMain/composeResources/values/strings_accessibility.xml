@@ -3,7 +3,7 @@
     <string name="a11y_open">Accessibility options</string>
     <string name="a11y_settings_hint">High contrast and animations</string>
     <string name="a11y_high_contrast">High contrast</string>
-    <string name="a11y_high_contrast_hint">Black background, white text and visible outlines</string>
+    <string name="a11y_high_contrast_hint">Yellow on black, with visible outlines; overrides the theme</string>
     <string name="a11y_animations">Animations</string>
     <string name="a11y_animations_hint">Follow system turns them off when your system\'s animations are off</string>
     <string name="a11y_animations_system">Follow system</string>
