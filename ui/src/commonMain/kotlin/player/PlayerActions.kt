@@ -19,6 +19,8 @@ import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,7 +69,16 @@ internal class PlayerActionsHost(
 
 internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
 
-private class Action(val icon: ImageVector, val label: StringResource, val enabled: Boolean, val count: String? = null, val countLabel: String? = null, val onClick: () -> Unit)
+private class Action(
+    val icon: ImageVector,
+    val label: StringResource,
+    val enabled: Boolean,
+    val count: String? = null,
+    val countLabel: String? = null,
+    /** On: drawn filled, so a toggled like or dislike reads at a glance. */
+    val selected: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 @Composable
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
@@ -83,6 +94,9 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     }
     val ryd by remember(library) { library.integrationSwitch(IntegrationSwitch.RYD) }.collectAsState(false)
     val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.dislikeVotes(n.item) else null }
+    val likes = n.detail?.likes ?: votes?.likes
+    val likeCount = likes?.let(::compactCount)
+    val likeLabel = likes?.let { stringResource(Res.string.player_likes, compactCount(it)) }
     val dislikes = votes?.dislikes
     val dislikeCount = dislikes?.let(::compactCount)
     val dislikeLabel = dislikes?.let { stringResource(Res.string.ryd_dislikes, compactCount(it)) }
@@ -91,12 +105,12 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     val later = BuiltinPlaylist.WATCH_LATER in builtins
     val actions = buildList {
         add(
-            Action(if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, if (liked) Res.string.playlists_unlike else Res.string.playlists_like, true) {
+            Action(if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, if (liked) Res.string.playlists_liked else Res.string.playlists_like, true, likeCount, likeLabel, liked) {
                 toggle(BuiltinPlaylist.LIKED, Res.string.playlists_liked)
             },
         )
         add(
-            Action(if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike, true, dislikeCount, dislikeLabel) {
+            Action(if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, if (disliked) Res.string.playlists_disliked else Res.string.playlists_dislike, true, dislikeCount, dislikeLabel, disliked) {
                 toggle(BuiltinPlaylist.DISLIKED, Res.string.playlists_disliked)
             },
         )
@@ -136,7 +150,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
         }
     } else Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         actions.forEach { a ->
-            FilledTonalButton(a.onClick, enabled = a.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+            val content: @Composable RowScope.() -> Unit = {
                 Icon(a.icon, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(a.label))
@@ -145,6 +159,8 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
                     Text(a.count, Modifier.semantics { contentDescription = a.countLabel.orEmpty() })
                 }
             }
+            if (a.selected) Button(a.onClick, enabled = a.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
+            else FilledTonalButton(a.onClick, enabled = a.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
         }
     }
     if (saving) SaveToPlaylistDialog(n.item) { saving = false }
