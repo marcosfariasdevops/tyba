@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.8.0"
+public const val API_VERSION: String = "1.15.0"
 
 @Serializable
 public enum class Capability {
@@ -19,6 +19,8 @@ public enum class Capability {
     @SerialName("streams") STREAMS,
     @SerialName("live") LIVE,
     @SerialName("segments") SEGMENTS,
+    @SerialName("chat") CHAT,
+    @SerialName("timed-comments") TIMED_COMMENTS,
 }
 
 @Serializable
@@ -35,7 +37,43 @@ public data class Manifest(
     val icon: String? = null,
     /** Extensions with the same idSpace use the same item ids (e.g. two YouTube front ends), so the host shows one result per id. Null: the extension's own ids. */
     val idSpace: String? = null,
+    val settings: List<SettingSpec> = emptyList(),
+    // why: the bundle stays English; the host translates the texts it shows (section titles, categories, setting labels) by language tag, then by English text
+    val strings: Map<String, Map<String, String>> = emptyMap(),
+    val sources: List<SourceSpec> = emptyList(),
 )
+
+/**
+ * One of several sources an extension offers (API 1.14.0), shown by the host as its own entry in Browse, search and filters.
+ * [id]: `[a-z][a-z0-9-]{0,31}`, unique in the manifest; the host passes it as the last argument of every call.
+ * [name]: English; translated through [Manifest.strings]. [icon]: same rules as [Manifest.icon]; null or invalid uses the manifest's.
+ * [capabilities]: a subset of the manifest's; empty means all of them.
+ */
+@Serializable
+public data class SourceSpec(
+    val id: String,
+    val name: String,
+    val icon: String? = null,
+    val capabilities: Set<Capability> = emptySet(),
+)
+
+// why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
+@Serializable
+public data class SettingSpec(
+    val key: String,
+    val type: String,
+    val title: String? = null,
+    val hint: String? = null,
+    val options: List<SettingOption> = emptyList(),
+    val default: String? = null,
+)
+
+@Serializable
+public data class SettingOption(val value: String, val title: String)
+
+public const val SETTING_REGION: String = "region"
+public const val SETTING_CHOICE: String = "choice"
+public const val SETTING_TOGGLE: String = "toggle"
 
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)
@@ -47,6 +85,21 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
     override fun deserialize(decoder: Decoder): ContentType =
         decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
 }
+
+// why: an unknown kind from a newer extension must not fail the detail on an older host
+@Serializable(with = PartsKindSerializer::class)
+public enum class PartsKind { PARTS, EPISODES }
+
+public object PartsKindSerializer : KSerializer<PartsKind> {
+    override val descriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: PartsKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): PartsKind =
+        decoder.decodeString().let { s -> PartsKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: PartsKind.PARTS }
+}
+
+/** One part or episode of an item (API 1.14.0). [id] is what `streams(id)` and `timedComments(id, ...)` take. */
+@Serializable
+public data class Part(val id: String, val title: String, val durationSeconds: Long? = null, val thumbnail: String? = null)
 
 @Serializable
 public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
@@ -113,6 +166,9 @@ public data class Detail(
     val chapters: List<Chapter> = emptyList(),
     /** Suggested items to watch next, in the source's order ("Up next" in the player). Empty when the source has none. */
     val related: List<Item> = emptyList(),
+    /** The item's parts or episodes in play order (API 1.14.0). Non-empty: the host plays `streams(part.id)`, never `streams(item.id)`. */
+    val parts: List<Part> = emptyList(),
+    val partsKind: PartsKind = PartsKind.PARTS,
 )
 
 @Serializable
@@ -132,15 +188,35 @@ public data class Stream(
     val height: Int? = null,
     val bitrate: Long? = null,
     val language: String? = null,
+    /** Audio track name as the source shows it, e.g. "English (original)" (API 1.13.0). */
+    val label: String? = null,
+    /** The source's original audio, as opposed to a dub (API 1.13.0). */
+    val original: Boolean = false,
 )
 
+/**
+ * [translateUrl] (API 1.13.0): this track machine-translated into any of [Streams.translations],
+ * with `{lang}` standing for the target language tag.
+ */
 @Serializable
-public data class Subtitle(val url: String, val language: String, val label: String? = null, val auto: Boolean = false)
+public data class Subtitle(
+    val url: String,
+    val language: String,
+    val label: String? = null,
+    val auto: Boolean = false,
+    val translateUrl: String? = null,
+    /** The file's format (API 1.14.0): one of SUBTITLE_FORMATS or another name; null: the host works it out from the URL and the content. */
+    val format: String? = null,
+)
+
+public val SUBTITLE_FORMATS: List<String> = listOf("vtt", "srt", "ass", "ttml", "bcc")
 
 @Serializable
 public data class Streams(
     val streams: List<Stream>,
     val subtitles: List<Subtitle> = emptyList(),
+    /** Language tags a [Subtitle.translateUrl] can produce (API 1.13.0). */
+    val translations: List<String> = emptyList(),
     val playerHeaders: Map<String, String> = emptyMap(),
     val live: Boolean = false,
 )
@@ -159,6 +235,45 @@ public enum class SegmentCategory {
 @Serializable
 public data class Segment(val startSeconds: Double, val endSeconds: Double, val category: SegmentCategory)
 
+/**
+ * Where the host opens the chat socket (API 1.9.0): a `wss://` URL on an allowed host, and text frames to send right after connecting.
+ * Exactly one of [url] or [unavailable]: [unavailable] is a reason shown in the chat tab when chat is declared but switched off; no socket is opened.
+ */
+@Serializable
+public data class ChatEndpoint(
+    val url: String? = null,
+    val send: List<String> = emptyList(),
+    val unavailable: String? = null,
+    /** API 1.14.0: every received frame reaches chatParse base64-encoded, and every `send`/`reply` entry is base64 sent as a binary frame. */
+    val binary: Boolean = false,
+)
+
+/** A user badge (moderator, subscriber, ...). [image]: a URL the host loads like a thumbnail; null shows [name] as a small label. */
+@Serializable
+public data class ChatBadge(val name: String, val image: String? = null)
+
+@Serializable
+public data class ChatEmote(val name: String, val image: String)
+
+/** One run of a message: exactly one of [text] or [emote] is set. */
+@Serializable
+public data class ChatPart(val text: String? = null, val emote: ChatEmote? = null)
+
+/** [color]: the author's colour as `#RRGGBB`, null for the host's default. */
+@Serializable
+public data class ChatMessage(
+    val id: String,
+    val author: String,
+    val color: String? = null,
+    val badges: List<ChatBadge> = emptyList(),
+    val parts: List<ChatPart> = emptyList(),
+    val timeMillis: Long,
+)
+
+/** What `chatParse(frames)` returns: the messages in those frames, and text frames to send back (e.g. an IRC PONG). */
+@Serializable
+public data class ChatBatch(val messages: List<ChatMessage> = emptyList(), val reply: List<String> = emptyList())
+
 @Serializable
 public data class PlaylistRef(
     val id: String,
@@ -167,6 +282,8 @@ public data class PlaylistRef(
     val thumbnail: String? = null,
     val itemCount: Long? = null,
     val creator: CreatorRef? = null,
+    /** Up to the first few item thumbnails, for the playlist's mosaic (API 1.15.0). Empty: the host fetches the first page itself. */
+    val thumbnails: List<String> = emptyList(),
 )
 
 @Serializable
@@ -190,3 +307,28 @@ public data class Post(
     val poll: Poll? = null,
     val membersOnly: Boolean = false,
 )
+
+@Serializable(with = CommentPositionSerializer::class)
+public enum class CommentPosition { SCROLL, TOP, BOTTOM }
+
+public object CommentPositionSerializer : KSerializer<CommentPosition> {
+    override val descriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: CommentPosition): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): CommentPosition =
+        decoder.decodeString().let { s -> CommentPosition.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: CommentPosition.SCROLL }
+}
+
+/** A comment shown at a point of the video (API 1.14.0). [color]: `#RRGGBB`, null for white. */
+@Serializable
+public data class TimedComment(
+    val id: String,
+    val text: String,
+    val atSeconds: Double,
+    val color: String? = null,
+    val author: String? = null,
+    val position: CommentPosition = CommentPosition.SCROLL,
+)
+
+/** What `timedComments(id, fromSeconds)` returns: comments with atSeconds in [fromSeconds, untilSeconds); [untilSeconds] null = to the end. */
+@Serializable
+public data class TimedComments(val comments: List<TimedComment> = emptyList(), val untilSeconds: Double? = null)

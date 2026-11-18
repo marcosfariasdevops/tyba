@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -25,7 +26,7 @@ private fun Double.fixed(digits: Int): String {
 
 @Composable
 fun StatsOverlay(stats: PlaybackStats, modifier: Modifier = Modifier) {
-    Column(modifier.background(Color(0xB3000000), RoundedCornerShape(8.dp)).padding(8.dp)) {
+    Column(modifier.semantics(mergeDescendants = true) {}.background(Color(0xB3000000), RoundedCornerShape(8.dp)).padding(8.dp)) {
         val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, color = Color.White)
         @Composable fun line(text: String) = Text(text, style = style)
         if (stats.width != null && stats.height != null) line(stringResource(Res.string.stats_resolution, "${stats.width}×${stats.height}"))

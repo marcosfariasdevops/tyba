@@ -35,6 +35,46 @@ public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, 
     )
 }
 
+/** Where an item's parts stand: [index] (1-based, as in "Part 3 of 12") of [count], kind "parts"/"episodes". */
+public data class PartRef(val id: String, val index: Int, val count: Int, val kind: String)
+
+/** No-op while history is paused. Upserts the part's row and the item's history row (partId/index/count/kind set;
+ *  finished = this is the last part and it is finished, so feeds show the whole item watched only at the end). */
+public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
+    if (db.settings().get(HISTORY_PAUSED) == "true") return
+    val done = isFinished(positionMillis, durationMillis)
+    val now = clock()
+    db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))
+    db.history().upsert(
+        HistoryEntry(
+            item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
+            positionMillis, durationMillis, now, done && part.index == part.count,
+            part.id, part.index, part.count, part.kind,
+        ),
+    )
+}
+
+/** partId -> progress for one item. */
+public suspend fun Library.partProgress(source: String, itemId: String): Map<String, PartProgress> =
+    db.partProgress().forItem(source, itemId).associateBy { it.partId }
+
+public fun Library.observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>> =
+    db.partProgress().observeForItem(source, itemId).map { rows -> rows.associateBy { it.partId } }
+
+/** The part to resume: the history row's partId; if that part is finished, the next id in [partIds]; null when there is no row or the id is gone. */
+public suspend fun Library.resumePart(item: PlayItem, partIds: List<String>): String? {
+    val id = db.history().get(item.source, item.itemId)?.partId ?: return null
+    val i = partIds.indexOf(id)
+    if (i < 0) return null
+    return if (db.partProgress().get(item.source, item.itemId, id)?.finished == true) partIds.getOrElse(i + 1) { id } else id
+}
+
+/** Like resumePositionOf, for one part (0 when finished or under RESUME_MIN_MILLIS). */
+public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): Long {
+    val row = db.partProgress().get(item.source, item.itemId, partId) ?: return 0
+    return if (row.finished || row.positionMillis <= RESUME_MIN_MILLIS) 0 else row.positionMillis
+}
+
 public suspend fun Library.resumePosition(item: PlayItem): Long =
     if (item.type == ContentType.LIVE) 0 else resumePositionOf(db.history().get(item.source, item.itemId))
 
@@ -63,6 +103,12 @@ public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: ZoneId, mill
 public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
     db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }
 
-public suspend fun Library.removeFromHistory(source: String, itemId: String): Unit = db.history().delete(source, itemId)
+public suspend fun Library.removeFromHistory(source: String, itemId: String) {
+    db.history().delete(source, itemId)
+    db.partProgress().deleteForItem(source, itemId)
+}
 
-public suspend fun Library.clearHistory(): Unit = db.history().deleteAll()
+public suspend fun Library.clearHistory() {
+    db.history().deleteAll()
+    db.partProgress().deleteAll()
+}

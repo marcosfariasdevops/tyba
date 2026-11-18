@@ -2,7 +2,6 @@
     <string name="browse_search">Buscar</string>
     <string name="browse_no_extensions">Nenhuma extensão instalada pode buscar. Instale uma em Configurações › Extensões.</string>
     <string name="browse_hint_all">Buscar em todas as fontes</string>
-    <string name="browse_all">Tudo</string>
     <string name="browse_source_failed">%1$s: %2$s</string>
     <string name="browse_channels">Canais</string>
     <string name="browse_no_results">Nenhum resultado</string>
@@ -11,7 +10,6 @@
     <string name="browse_subscribe">Inscrever-se em %1$s</string>
     <string name="browse_subscribed">Inscrito em %1$s</string>
     <string name="browse_open_extensions">Abrir Extensões</string>
-    <string name="browse_back_to_explore">Voltar para Explorar</string>
     <string name="explore_none">Nenhuma extensão instalada tem feeds para explorar. Use a busca.</string>
     <string name="explore_empty">Nada por aqui agora</string>
     <string name="explore_failed">Não foi possível carregar: %1$s</string>

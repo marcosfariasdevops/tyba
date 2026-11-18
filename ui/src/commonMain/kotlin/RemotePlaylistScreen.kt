@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -48,21 +50,33 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.Shuffle
+import io.gitlab.marcosfariasdev.tyba.core.library.addSyncedPlaylist
+import io.gitlab.marcosfariasdev.tyba.core.library.playlists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
 @Serializable
-internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L)
+internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L,
+    val creatorId: String? = null, val creatorName: String? = null, val creatorAvatar: String? = null)
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
-    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.REMOTE_PLAYLIST) }.collectAsState(null)
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var items by remember(route) { mutableStateOf<List<Item>?>(null) }
     var cursor by remember(route) { mutableStateOf<String?>(null) }
     var loading by remember(route) { mutableStateOf(false) }
     var error by remember(route) { mutableStateOf<String?>(null) }
+    var saving by remember(route) { mutableStateOf(false) }
+    val savedPlaylist by remember(route) { library.playlists().map { ps -> ps.firstOrNull { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId }?.playlist } }.collectAsState(null)
+    val saved = savedPlaylist != null
 
     fun load(more: Boolean) {
         if (loading) return
@@ -88,17 +102,38 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            AppBar(route.title, onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+            AppBar(route.title, onBack = onBack) { LayoutAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
             if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    PlaylistHeader(route, items, cursor, layout, width) { all ->
-                        scope.launch {
-                            val play = all.map { it.toPlayItem(route.source) }
-                            play.drop(1).asReversed().forEach { library.playNext(it) }
-                            player.open(play.first())
-                        }
+                    val loaded = items.orEmpty()
+                    val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
+                    val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
+                    val play: (Boolean) -> Unit = { shuffle ->
+                        val all = loaded.map { it.toPlayItem(route.source) }
+                        scope.launch { playAll(library, if (shuffle) all.shuffled() else all, player::open) }
+                    }
+                    PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), layout, width, chips = {
+                        OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
+                    }) {
+                        HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
+                        HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
+                        if (saved) HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
+                        else HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
+                            if (!saving) scope.launch {
+                                saving = true
+                                try {
+                                    library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    error = e.shortMessage()
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        }, enabled = !saving)
                     }
                 }
                 error?.let { msg ->
@@ -120,26 +155,6 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                 if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                     TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaylistHeader(route: RemotePlaylistRoute, items: List<Item>?, cursor: String?, layout: GridLayout, width: Dp, onPlayAll: (List<Item>) -> Unit) {
-    val loaded = items.orEmpty()
-    val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
-    val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
-    Row(Modifier.padding(horizontal = layout.inset, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(if (width >= Sizes.railWindow) Sizes.playlistCard else width * 0.4f).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
-            Mosaic(thumbs, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize())
-        }
-        Column(Modifier.weight(1f).padding(start = Spacing.lg)) {
-            Text(route.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            count?.let { Text(stringResource(Res.string.channel_playlist_count, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Button({ onPlayAll(loaded) }, Modifier.padding(top = Spacing.md), enabled = loaded.isNotEmpty()) {
-                Icon(Icons.Default.PlayArrow, null)
-                Text(stringResource(Res.string.playlists_play_all))
             }
         }
     }

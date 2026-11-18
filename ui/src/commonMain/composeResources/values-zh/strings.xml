@@ -6,11 +6,12 @@
     <string name="nav_back">返回</string>
     <string name="common_all">全部</string>
     <string name="settings_data_hint">导入、导出、备份</string>
-    <string name="settings_playback_hint">画质、历史记录</string>
+    <string name="settings_playback_hint">画质、历史记录、手势</string>
     <string name="settings_downloads_hint">归档、画质、位置</string>
     <string name="feed_filter">筛选</string>
     <string name="feed_filter_sources">来源</string>
     <string name="history_search_close">关闭搜索</string>
+    <string name="common_done">完成</string>
     <string name="common_cancel">取消</string>
     <string name="common_search">搜索</string>
     <string name="common_more">更多</string>
@@ -34,10 +35,15 @@
     <string name="layout_auto">自动</string>
     <string name="layout_one">1 列</string>
     <string name="layout_columns">%1$d 列</string>
+    <string name="layout_grid">网格</string>
+    <string name="layout_columns_title">列数</string>
+    <string name="layout_fit">随窗口宽度调整</string>
     <string name="layout_list">列表</string>
     <string name="common_move_up">上移</string>
     <string name="common_move_down">下移</string>
     <string name="common_save">保存</string>
     <string name="common_clear">清除</string>
     <string name="nav_subscriptions">订阅</string>
+    <string name="common_expanded">已展开</string>
+    <string name="common_collapsed">已收起</string>
 </resources>

@@ -13,4 +13,20 @@
     <string name="segment_preview">预告</string>
     <string name="segment_filler">填充内容</string>
     <string name="playback_pause_history_hint">暂停期间，不会向历史记录添加内容，也不会保存播放位置。</string>
+    <string name="playback_captions">首选语言</string>
+    <string name="playback_captions_hint">视频使用其他语言时自动开启，使用平台自带字幕或其自动翻译。关闭：沿用上次选择的字幕。</string>
+    <string name="playback_captions_app">应用语言（%1$s）</string>
+    <string name="gestures_title">手势</string>
+    <string name="gestures_enabled">播放器手势</string>
+    <string name="gestures_enabled_hint">视频上的触摸手势。关闭后全部停用。</string>
+    <string name="gestures_swipe_up">上滑进入全屏</string>
+    <string name="gestures_swipe_down">下滑退出全屏</string>
+    <string name="gestures_volume">音量</string>
+    <string name="gestures_volume_hint">全屏时在视频右半部分上下拖动</string>
+    <string name="playback_music_audio_only">音乐仅播放音频</string>
+    <string name="playback_music_audio_only_hint">音乐（如 YouTube Music 的歌曲或“音乐”类别的视频）默认不加载视频。仍可在播放器中开启视频。</string>
+    <string name="playback_audio">首选语言</string>
+    <string name="playback_audio_hint">视频有此语言时使用该语言播放，否则播放原声。在播放器中选择音轨也会更改此项。</string>
+    <string name="playback_audio_auto">自动（应用语言，否则原声）</string>
+    <string name="playback_audio_original">原声</string>
 </resources>

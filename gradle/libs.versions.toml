@@ -3,6 +3,7 @@ kotlin = "2.4.21"
 compose = "1.12.2"
 # why: Material 3 Expressive (MotionScheme.expressive, ButtonGroup, LoadingIndicator) is public only from this line; 1.9.0 is the last stable and keeps it internal
 material3 = "1.12.0-alpha03"
+materialkolor = "5.0.1"
 agp = "9.5.1"
 activity = "1.13.0"
 navigation = "2.10.0"
@@ -27,6 +28,7 @@ aboutlibraries = "15.3.0"
 
 [libraries]
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
+materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
 material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "icons" }

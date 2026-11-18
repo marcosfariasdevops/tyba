@@ -14,6 +14,8 @@ public data class PlayItem(
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
     val membersOnly: Boolean = false,
+    /** The source the item was listed under (API 1.14.0); in memory only, never stored. */
+    val sourceId: String? = null,
 )
 
 public fun FeedItem.toPlayItem(): PlayItem =

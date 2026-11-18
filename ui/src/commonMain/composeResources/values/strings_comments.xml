@@ -1,0 +1,9 @@
+<resources>
+    <string name="player_comments">Comments</string>
+    <string name="comments_off">Off</string>
+    <string name="comments_panel">Side panel</string>
+    <string name="comments_overlay">Over the video</string>
+    <string name="comments_none">No comments yet</string>
+    <string name="comments_failed">Comments could not be loaded</string>
+    <string name="comments_seek">Jump to this moment</string>
+</resources>

@@ -1,6 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import io.gitlab.marcosfariasdev.tyba.core.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.core.library.playlistThumbnails
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,7 +154,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         value = library.channelInfo(route.source, route.creatorId, route.name)
     }
     val sub by remember(route) { library.subscription(route.source, route.creatorId) }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
     val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
@@ -202,7 +214,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val width = maxWidth
         val compact = width < Sizes.railWindow
         Column(Modifier.fillMaxSize()) {
-            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.CHANNEL, density, width) }
             LoadingBar(state?.loading == true)
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             // why: a list is capped per column, a card grid only loses its edge padding
@@ -230,7 +242,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge)
                             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                                Text(name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 c.subscribers?.let {
                                     Text(stringResource(Res.string.channel_subscribers, compactCount(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -310,7 +322,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             )
                         }
                         tab == CreatorTab.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
-                            PlaylistCell(ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L)) }
+                            RemotePlaylistCard(library, route.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: route.creatorId, creatorName = ref.creator?.name ?: info?.name ?: route.name, creatorAvatar = ref.creator?.avatar ?: info?.avatar ?: route.avatar)) }
                         }
                         tab == CreatorTab.COMMUNITY && postColumns > 1 -> items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
@@ -352,13 +364,41 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 }
 
 @Composable
-private fun PlaylistCell(ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
-    val badge = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
-    if (layout.list) Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.rowThumbnail), shape = MaterialTheme.shapes.medium, badge = badge)
-        Text(ref.title, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    } else Column(Modifier.clickable(onClick = onClick).padding(Spacing.sm)) {
-        Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.fillMaxWidth(), badge = badge)
-        Text(ref.title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
+    val thumbs by produceState(library.playlistThumbs.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
+        value = library.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
+    }
+    val count = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
+    val open = stringResource(Res.string.a11y_sr_playlist_open)
+    val description = listOfNotNull(ref.title, count).joinToString(", ")
+    val interaction = remember { MutableInteractionSource() }
+    val art = @Composable { modifier: Modifier ->
+        Box(modifier.clearAndSetSemantics {}) {
+            Mosaic(if (thumbs.size >= PREVIEW_COUNT) thumbs else thumbs.take(1), Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize())
+            if (ref.itemCount != null) Badge(Alignment.BottomEnd) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    BadgeIcon(Icons.AutoMirrored.Filled.PlaylistPlay, null)
+                    Text("${ref.itemCount}", style = MaterialTheme.typography.labelSmall, color = OnScrim)
+                }
+            }
+        }
+    }
+    val semantics = Modifier.semantics(mergeDescendants = true) { contentDescription = description; role = Role.Button }
+    if (layout.list) Row(
+        Modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics)
+            .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        art(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+        Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
+            Text(ref.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (count != null) Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    } else Column(
+        Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+            .clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics).padding(Spacing.sm),
+    ) {
+        art(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+        Text(ref.title, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

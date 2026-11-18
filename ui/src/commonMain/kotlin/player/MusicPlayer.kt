@@ -1,0 +1,424 @@
+package io.gitlab.marcosfariasdev.tyba.ui.player
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOn
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
+import io.gitlab.marcosfariasdev.tyba.ui.Sizes
+import io.gitlab.marcosfariasdev.tyba.ui.Spacing
+import io.gitlab.marcosfariasdev.tyba.ui.compactCount
+import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+private val OnArt = Color.White
+private val ArtPlaceholder = Color(0xFF222428)
+private val SheetPeek = 76.dp
+private const val SheetFullFraction = 0.9f
+// why: below this drag (px) a release snaps the sheet back, so a tap or jitter never toggles it
+private const val SheetDragThreshold = 40f
+
+@Composable
+internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        Backdrop(n)
+        CompositionLocalProvider(LocalContentColor provides OnArt) {
+            if (maxWidth < Sizes.wideWindow) PhoneMusicPlayer(n, es, onCollapse, maxHeight * SheetFullFraction)
+            else WideMusicPlayer(player, n, es, onCollapse, roomy = maxWidth >= Sizes.musicRoomy)
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.Backdrop(n: NowPlaying) {
+    AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().blur(60.dp), contentScale = ContentScale.Crop)
+    Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.75f)))))
+}
+
+@Composable
+private fun TopBar(n: NowPlaying, onCollapse: () -> Unit) {
+    val controller = LocalPlayerUi.current.controller
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(Res.string.music_playing_from).uppercase(), style = MaterialTheme.typography.labelSmall, color = OnArt.copy(alpha = 0.7f))
+            Text(rememberBranded(n.item).creatorName.orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton({ controller.setAudioOnly(false) }) { Icon(Icons.Default.Videocam, stringResource(Res.string.music_play_video)) }
+    }
+}
+
+@Composable
+private fun Cover(n: NowPlaying, modifier: Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    AsyncImage(
+        rememberBranded(n.item).thumbnail, null,
+        modifier.aspectRatio(1f).shadow(20.dp, shape).clip(shape).background(ArtPlaceholder),
+        contentScale = ContentScale.Crop,
+    )
+}
+
+@Composable
+private fun TrackTitle(n: NowPlaying, large: Boolean) {
+    val item = rememberBranded(n.item)
+    Column {
+        Text(
+            item.title, Modifier.semantics { heading() },
+            style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            item.creatorName.orEmpty(), style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            color = LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun Progress(es: EngineState, n: NowPlaying, timesBeside: Boolean) {
+    val controller = LocalPlayerUi.current.controller
+    val dim = LocalContentColor.current.copy(alpha = 0.7f)
+    val bar: @Composable (Modifier) -> Unit = { m -> SeekBar(es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), n.segments, controller::seekTo, m, compact = true) }
+    if (timesBeside) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(formatTime(es.positionMillis), style = MaterialTheme.typography.labelMedium, color = dim)
+        bar(Modifier.weight(1f).padding(horizontal = Spacing.sm))
+        Text(formatTime(es.durationMillis ?: 0), style = MaterialTheme.typography.labelMedium, color = dim)
+    } else Column(Modifier.fillMaxWidth()) {
+        bar(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs)) {
+            Text(formatTime(es.positionMillis), style = MaterialTheme.typography.labelMedium, color = dim)
+            Spacer(Modifier.weight(1f))
+            Text(formatTime(es.durationMillis ?: 0), style = MaterialTheme.typography.labelMedium, color = dim)
+        }
+    }
+}
+
+@Composable
+private fun Transport(es: EngineState, large: Boolean) {
+    val controller = LocalPlayerUi.current.controller
+    val scope = rememberCoroutineScope()
+    val loop by controller.loop.collectAsState()
+    var speedMenu by remember { mutableStateOf(false) }
+    val skip = if (large) 56.dp else 48.dp
+    val skipIcon = if (large) 36.dp else 28.dp
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+        IconButton({ controller.setLoop(!loop) }) {
+            Icon(if (loop) Icons.Default.RepeatOn else Icons.Default.Repeat, stringResource(Res.string.player_loop), tint = if (loop) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+        }
+        IconButton({ scope.launch { controller.previous() } }, Modifier.size(skip)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(skipIcon)) }
+        FilledIconButton({ controller.togglePlay() }, Modifier.size(if (large) 72.dp else 52.dp)) {
+            Icon(
+                if (es.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play),
+                Modifier.size(if (large) 40.dp else 28.dp),
+            )
+        }
+        IconButton({ scope.launch { controller.next() } }, Modifier.size(skip)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(skipIcon)) }
+        Box {
+            val label = stringResource(Res.string.player_speed)
+            TextButton({ speedMenu = true }, Modifier.semantics { contentDescription = label }) {
+                Text("${es.speed}×", color = LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
+            }
+            SpeedMenu(speedMenu, { speedMenu = false }, SPEEDS, es.speed) { controller.setSpeed(it); speedMenu = false }
+        }
+    }
+}
+
+@Composable
+private fun Volume(es: EngineState, modifier: Modifier) {
+    val engine = LocalPlayerUi.current.platform.engine
+    val label = stringResource(Res.string.player_volume)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ engine.setMuted(!es.muted) }) {
+            if (es.muted || es.volume == 0f) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
+            else Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+        }
+        Slider(if (es.muted) 0f else es.volume, { engine.setMuted(false); engine.setVolume(it) }, Modifier.weight(1f).semantics { contentDescription = label })
+    }
+}
+
+private class Queued(val id: Long, val item: PlayItem)
+
+@Composable
+private fun rememberQueue(): List<Queued> {
+    val library = LocalPlayerUi.current.library
+    val entries by remember(library) { library.queue() }.collectAsState(emptyList())
+    return remember(entries) { entries.map { Queued(it.id, it.toPlayItem()) } }
+}
+
+@Composable
+private fun rememberPlayQueued(): (Queued) -> Unit {
+    val player = LocalPlayerUi.current
+    val scope = rememberCoroutineScope()
+    return { q -> scope.launch { player.library.removeFromQueue(q.id); player.controller.open(q.item) } }
+}
+
+@Composable
+private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
+    val dim = LocalContentColor.current.copy(alpha = 0.65f)
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.md, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (number != null) Text("$number", Modifier.width(24.dp), style = MaterialTheme.typography.labelLarge, color = dim)
+        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+        Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+            Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.creatorName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        item.durationSeconds?.let { Text(formatTime(it * 1000), style = MaterialTheme.typography.labelMedium, color = dim) }
+    }
+}
+
+@Composable
+private fun QueueList(modifier: Modifier) {
+    val queue = rememberQueue()
+    val play = rememberPlayQueued()
+    if (queue.isEmpty()) Text(stringResource(Res.string.queue_empty), modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium)
+    else LazyColumn(modifier) { itemsIndexed(queue, key = { _, q -> q.id }) { i, q -> TrackRow(q.item, i + 1) { play(q) } } }
+}
+
+private fun relatedOf(n: NowPlaying): List<PlayItem> = n.detail?.related.orEmpty().map { it.toPlayItem(n.item.source) }
+
+@Composable
+private fun About(n: NowPlaying) {
+    val meta = listOfNotNull(
+        rememberBranded(n.item).creatorName,
+        n.detail?.category,
+        n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
+    ).joinToString(" · ")
+    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f))
+    n.detail?.description?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+private fun ColumnScope.QueueTabs(n: NowPlaying) {
+    val controller = LocalPlayerUi.current.controller
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val related = remember(n.detail) { relatedOf(n) }
+    val labels = listOf(stringResource(Res.string.music_queue_count, rememberQueue().size), stringResource(Res.string.queue_up_next), stringResource(Res.string.music_about))
+    PrimaryTabRow(tab, containerColor = Color.Transparent, contentColor = LocalContentColor.current) {
+        labels.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
+    }
+    val body = Modifier.weight(1f).fillMaxWidth()
+    when (tab) {
+        0 -> QueueList(body)
+        1 -> LazyColumn(body) { items(related, key = { it.itemId }) { TrackRow(it, null) { controller.open(it) } } }
+        else -> Column(body.verticalScroll(rememberScrollState()).padding(Spacing.md)) { About(n) }
+    }
+}
+
+@Composable
+private fun BoxScope.PhoneMusicPlayer(n: NowPlaying, es: EngineState, onCollapse: () -> Unit, sheetMax: Dp) {
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(bottom = SheetPeek)) {
+        TopBar(n, onCollapse)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.sm), contentAlignment = Alignment.Center) { Cover(n, Modifier) }
+        Column(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            TrackTitle(n, large = true)
+            PlayerActions(n, compact = true)
+            Progress(es, n, timesBeside = false)
+            Transport(es, large = true)
+        }
+    }
+    QueueSheet(queueOpen, { queueOpen = it }, sheetMax) { open ->
+        if (open) QueueTabs(n) else NextUpBar { queueOpen = true }
+    }
+}
+
+@Composable
+private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full: Dp, content: @Composable ColumnScope.(Boolean) -> Unit) {
+    val reduce = reduceMotion()
+    val height by animateDpAsState(if (open) full else SheetPeek, if (reduce) snap() else spring())
+    var drag by remember { mutableFloatStateOf(0f) }
+    if (open) Box(Modifier.matchParentSize().background(Color(0x66000000)).clickable(onClickLabel = stringResource(Res.string.music_close_queue)) { setOpen(false) })
+    Surface(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height).draggable(
+            rememberDraggableState { drag += it }, Orientation.Vertical,
+            onDragStopped = { if (drag < -SheetDragThreshold) setOpen(true) else if (drag > SheetDragThreshold) setOpen(false); drag = 0f },
+        ),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp,
+    ) {
+        Column {
+            Box(
+                Modifier.fillMaxWidth()
+                    .clickable(onClickLabel = stringResource(if (open) Res.string.music_close_queue else Res.string.music_open_queue)) { setOpen(!open) }
+                    .padding(top = Spacing.sm, bottom = Spacing.xs),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+            }
+            content(open)
+        }
+    }
+}
+
+@Composable
+private fun NextUpBar(onOpen: () -> Unit) {
+    val queue = rememberQueue()
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(Res.string.music_open_queue), onClick = onOpen).padding(horizontal = Spacing.md, vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val next = queue.firstOrNull()?.item
+        if (next == null) Text(stringResource(Res.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else {
+            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+            Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                Text(stringResource(Res.string.music_next).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(listOfNotNull(next.title, next.creatorName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (queue.size > 1) Text(stringResource(Res.string.music_more_queued, queue.size - 1), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Default.KeyboardArrowUp, null)
+    }
+}
+
+@Composable
+private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)) { Column(content = content) }
+}
+
+@Composable
+private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit, roomy: Boolean) {
+    val related = remember(n.detail) { relatedOf(n) }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(n, onCollapse)
+        Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                    Cover(n, Modifier.weight(1f, fill = false))
+                    if (roomy) Card(Modifier.weight(0.8f).fillMaxHeight(0.9f)) {
+                        Column(Modifier.padding(Spacing.md).verticalScroll(rememberScrollState())) {
+                            TrackTitle(n, large = true)
+                            PlayerActions(n, compact = true)
+                            HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
+                            Text(stringResource(Res.string.music_about), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            About(n)
+                        }
+                    }
+                }
+                if (!roomy) Column { TrackTitle(n, large = true); PlayerActions(n, compact = true) }
+                if (related.isNotEmpty()) {
+                    Text(stringResource(Res.string.music_more_like_this), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        items(related, key = { it.itemId }) { r ->
+                            Column(Modifier.width(112.dp).clickable { player.controller.open(r) }) {
+                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(RoundedCornerShape(10.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+                                Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            Card(Modifier.width(Sizes.sidePanel).fillMaxHeight().padding(bottom = Spacing.md)) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                    Text(stringResource(Res.string.queue_title), Modifier.padding(Spacing.md), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    QueueList(Modifier.weight(1f))
+                }
+            }
+        }
+        Dock(n, es, roomy)
+    }
+}
+
+@Composable
+private fun Dock(n: NowPlaying, es: EngineState, roomy: Boolean) {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
+        Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+                Column(Modifier.padding(horizontal = Spacing.md)) { TrackTitle(n, large = false) }
+            }
+            Column(Modifier.weight(1.3f)) {
+                Transport(es, large = false)
+                Progress(es, n, timesBeside = true)
+            }
+            if (roomy) Volume(es, Modifier.weight(0.7f).padding(start = Spacing.lg))
+        }
+    }
+}

@@ -1,0 +1,63 @@
+{
+    "call": "chat",
+    "args": [
+        "lvb"
+    ],
+    "exchanges": [],
+    "output": {
+        "url": "wss://chat.fake-channel.example.com/lvb",
+        "send": [
+            "Sk9JTiBsdmI="
+        ],
+        "binary": true
+    },
+    "chatBatches": [
+        [
+            "UElORw==",
+            "TVNHIG0xIDEgYSAjMTEyMjMzIGhpIDp3YXZlOg=="
+        ],
+        [
+            "TVNHIG0yIDIgYiAtIHlv"
+        ]
+    ],
+    "chatOutputs": [
+        {
+            "messages": [
+                {
+                    "id": "m1",
+                    "author": "a",
+                    "color": "#112233",
+                    "parts": [
+                        {
+                            "text": "hi "
+                        },
+                        {
+                            "emote": {
+                                "name": "wave",
+                                "image": "https://fake-channel.example.com/emote/wave.png"
+                            }
+                        }
+                    ],
+                    "timeMillis": 1
+                }
+            ],
+            "reply": [
+                "UE9ORw=="
+            ]
+        },
+        {
+            "messages": [
+                {
+                    "id": "m2",
+                    "author": "b",
+                    "parts": [
+                        {
+                            "text": "yo"
+                        }
+                    ],
+                    "timeMillis": 2
+                }
+            ]
+        }
+    ]
+}

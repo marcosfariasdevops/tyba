@@ -77,6 +77,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.CompositionLocalProvider
@@ -116,11 +121,14 @@ internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not pro
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
     val reselected = LocalShell.current.reselectedRoutes
-    LaunchedEffect(reselected, state) { reselected.collect { if (it == route) state.animateScrollToItem(0) } }
+    val reduce = reduceMotion()
+    LaunchedEffect(reselected, state, reduce) {
+        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+    }
 }
 
 /** True inside the desktop toolbar row, where a [BarAction] shows its label. */
-private val LocalToolbar = staticCompositionLocalOf { false }
+internal val LocalToolbar = staticCompositionLocalOf { false }
 
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
@@ -149,15 +157,19 @@ internal fun AppBar(
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail
     TopAppBar(
+        modifier = Modifier.semantics { isTraversalGroup = true },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current)
+                Text(title, Modifier.semantics { heading() }, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current)
                 if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
             }
         },
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
         actions = {
-            actions()
+            // why: a sub-screen under the desktop header gets the same labelled toolbar buttons as a top-level screen
+            CompositionLocalProvider(LocalToolbar provides shell.topNav) {
+                Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically, actions)
+            }
             // why: a top-level screen on a phone has no rail to hold Settings
             if (onBack == null && !shell.rail) IconAction(Icons.Default.Settings, stringResource(Res.string.nav_settings), { shell.openSettings(null) })
         },
@@ -238,7 +250,7 @@ internal fun EmptyState(
         ) { Icon(icon, null, Modifier.size(Sizes.emptyIcon), tint = MaterialTheme.colorScheme.primary) }
         Text(
             message,
-            Modifier.padding(top = Spacing.xl).widthIn(max = Sizes.textMax),
+            Modifier.padding(top = Spacing.xl).widthIn(max = Sizes.textMax).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -272,13 +284,16 @@ private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: F
 
 /** Measures like [MediaRow]; keep in step when MediaRow changes. */
 @Composable
-internal fun SkeletonRow() {
+internal fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false) {
     val type = MaterialTheme.typography
-    Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium)
-        Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
-            SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
-            SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
+    ) {
+        ThumbnailSkeleton(Modifier.width(thumbnail), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium)
+        Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
+            SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier, 1f, 0.6f)
+            SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = if (large) Spacing.xs else 2.dp), 0.5f)
         }
         Spacer(Modifier.size(48.dp))
     }
@@ -338,7 +353,7 @@ internal fun ConfirmDialog(
 internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter) {
     Text(
         text,
-        Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs),
+        Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs).semantics { heading() },
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
     )
@@ -353,6 +368,7 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
     ) {
         Text(
             name.trim().take(1).uppercase(),
+            Modifier.clearAndSetSemantics {},
             style = when {
                 size < Sizes.avatar -> MaterialTheme.typography.labelMedium
                 size > Sizes.avatar -> MaterialTheme.typography.headlineSmall
@@ -368,7 +384,7 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
 internal fun ChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val scroll = rememberScrollState()
     Row(
-        modifier.fillMaxWidth().fadeScrolledEdges(scroll).horizontalScroll(scroll).padding(horizontal = Spacing.gutter),
+        modifier.fillMaxWidth().semantics { isTraversalGroup = true }.fadeScrolledEdges(scroll).horizontalScroll(scroll).padding(horizontal = Spacing.gutter),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

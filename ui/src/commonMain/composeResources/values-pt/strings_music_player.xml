@@ -1,0 +1,11 @@
+<resources>
+    <string name="music_playing_from">Tocando de</string>
+    <string name="music_play_video">Ver vídeo</string>
+    <string name="music_next">Próxima</string>
+    <string name="music_more_queued">+%1$d</string>
+    <string name="music_open_queue">Abrir fila</string>
+    <string name="music_close_queue">Fechar fila</string>
+    <string name="music_more_like_this">Mais como esta</string>
+    <string name="music_about">Sobre</string>
+    <string name="music_queue_count">Fila (%1$d)</string>
+</resources>

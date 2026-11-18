@@ -1,0 +1,11 @@
+<resources>
+    <string name="a11y_title">Acessibilidade</string>
+    <string name="a11y_settings_hint">Alto contraste e animações</string>
+    <string name="a11y_high_contrast">Alto contraste</string>
+    <string name="a11y_high_contrast_hint">Amarelo sobre preto, com contornos visíveis; substitui o tema</string>
+    <string name="a11y_animations">Animações</string>
+    <string name="a11y_animations_hint">“Seguir o sistema” desliga as animações quando o sistema as desliga</string>
+    <string name="a11y_animations_system">Seguir o sistema</string>
+    <string name="a11y_animations_on">Ativadas</string>
+    <string name="a11y_animations_off">Desativadas</string>
+</resources>

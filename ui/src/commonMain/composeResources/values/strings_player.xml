@@ -24,7 +24,7 @@
     <string name="player_undo">Undo</string>
     <string name="player_ask_skip">Skip %1$s?</string>
     <string name="player_screenshot_saved">Saved to %1$s</string>
-    <string name="player_screenshot_failed">Couldn\'t save the screenshot</string>
+    <string name="player_screenshot_failed">Couldn't save the screenshot</string>
     <string name="queue_up_next">Up next</string>
     <string name="queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
     <string name="queue_remove">Remove from queue</string>
@@ -44,4 +44,8 @@
     <string name="player_queue_show">Show panel</string>
     <string name="player_queue_hide">Hide panel</string>
     <string name="player_views">%1$s views</string>
+    <string name="player_audio_language">Audio language</string>
+    <string name="player_subtitles_translate">Auto-translate</string>
+    <string name="player_subtitles_translated">%1$s (auto-translated)</string>
+    <string name="player_audio_original">%1$s (original)</string>
 </resources>

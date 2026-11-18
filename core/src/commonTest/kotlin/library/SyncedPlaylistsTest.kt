@@ -1,0 +1,146 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// why: the playlist's contents come from the extension store, so a test can change them between syncs
+private const val PLAYLIST_BUNDLE = """globalThis.extension = {
+  async resolvePlaylist(url) {
+    if (url.includes("private")) throw new Error("playlist is private");
+    const m = /list=([\w-]+)/.exec(url);
+    return m ? { id: m[1], title: "Remote " + m[1], url } : null;
+  },
+  async playlist(pid, cursor) {
+    const ids = (store.get("ids") ?? "a,b,c").split(",");
+    const creators = JSON.parse(store.get("cr") ?? "{}");
+    const half = Math.ceil(ids.length / 2);
+    const page = cursor ? ids.slice(half) : ids.slice(0, half);
+    return { items: page.map((id) => ({ id, type: "video", title: id.toUpperCase(), url: "https://e/" + id, creator: creators[id] })), nextCursor: cursor || ids.length <= half ? undefined : "p2" };
+  } };"""
+
+private const val OLD_BUNDLE = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
+
+class SyncedPlaylistsTest {
+    private var now = 1_000_000L
+
+    private suspend fun library(): Library {
+        val l = Library(
+            Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
+            HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }), HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
+            CoroutineScope(Dispatchers.Unconfined), { now },
+        )
+        val keys = Keys()
+        val repo = "https://repo.test/index.json"
+        l.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(keys.public))))
+        for ((id, code) in listOf("a.old" to OLD_BUNDLE, "p.ext" to PLAYLIST_BUNDLE)) {
+            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.CREATOR)))
+            l.db.extensions().upsertInstalled(InstalledExtension(id, repo, id, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())))
+        }
+        return l
+    }
+
+    private suspend fun Library.setRemote(ids: String) = db.extensions().putStore(StoredValue("p.ext", "ids", ids))
+
+    private suspend fun Library.titles(id: Long) = playlistEntries(id).first().map { it.title }
+
+    @Test fun linkResolvesThroughTheExtensionThatKnowsIt() = runTest {
+        val lib = library()
+        val (source, ref) = lib.resolvePlaylistLink("  https://e/playlist?list=PL1 ")!!
+        assertEquals("p.ext", source)
+        assertEquals("PL1", ref.id)
+        assertNull(lib.resolvePlaylistLink("https://nothing.test/x"))
+        assertTrue("playlist is private" in assertFailsWith<Exception> { lib.resolvePlaylistLink("https://e/private") }.message.orEmpty())
+    }
+
+    @Test fun importFillsAllPagesAndIsReadOnly() = runTest {
+        val lib = library()
+        val (source, ref) = lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!
+        val id = lib.addSyncedPlaylist(source, ref)
+        val p = lib.db.playlists().get(id)!!
+        assertEquals("Remote PL1", p.name)
+        assertTrue(p.synced)
+        assertEquals(now, p.syncedAtMillis)
+        assertEquals(listOf("A", "B", "C"), lib.titles(id))
+        assertEquals(id, lib.addSyncedPlaylist(source, ref))
+        val a = PlayItem("p.ext", "a", ContentType.VIDEO, "A", "https://e/a")
+        assertFailsWith<IllegalArgumentException> { lib.addToPlaylist(id, a) }
+        assertFailsWith<IllegalArgumentException> { lib.removeFromPlaylist(id, "p.ext", "a") }
+        assertFailsWith<IllegalArgumentException> { lib.renamePlaylist(id, "Mine now") }
+        val local = lib.clonePlaylist(id, "Local")
+        lib.renamePlaylist(local, "Mine now")
+        assertEquals("Mine now", lib.db.playlists().get(local)!!.name)
+    }
+
+    private val chan = CreatorRef("UC1", "Chan", "https://a")
+
+    @Test fun savingStoresTheCreatorAndAnExistingRowGetsIt() = runTest {
+        val lib = library()
+        val ref = lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
+        val id = lib.addSyncedPlaylist("p.ext", ref)
+        assertNull(lib.db.playlists().get(id)!!.remoteCreatorId)
+        lib.addSyncedPlaylist("p.ext", ref.copy(creator = chan))
+        assertEquals(listOf("UC1", "Chan", "https://a"), lib.db.playlists().get(id)!!.let { listOf(it.remoteCreatorId, it.remoteCreatorName, it.remoteCreatorAvatar) })
+        val other = lib.addSyncedPlaylist("p.ext", ref.copy(id = "PL2", creator = chan))
+        assertEquals("UC1", lib.db.playlists().get(other)!!.remoteCreatorId)
+    }
+
+    @Test fun syncGuessesTheCommonCreatorButKeepsAStoredOne() = runTest {
+        val lib = library()
+        lib.db.extensions().putStore(StoredValue("p.ext", "cr", """{"a":{"id":"U1","name":"One"},"b":{"id":"U2","name":"Two"},"c":{"id":"U2","name":"Two"}}"""))
+        val ref = lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
+        val id = lib.addSyncedPlaylist("p.ext", ref)
+        lib.db.playlists().get(id)!!.let { assertEquals(listOf("U2", "Two", null), listOf(it.remoteCreatorId, it.remoteCreatorName, it.remoteCreatorAvatar)) }
+        val saved = lib.addSyncedPlaylist("p.ext", ref.copy(creator = chan))
+        lib.syncPlaylist(saved)
+        assertEquals("UC1", lib.db.playlists().get(saved)!!.remoteCreatorId)
+    }
+
+    @Test fun dueSyncFollowsTheSourceAndKeepsAddedTimes() = runTest {
+        val lib = library()
+        val id = lib.addSyncedPlaylist("p.ext", lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+        val addedB = lib.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis
+        lib.setRemote("d,b")
+        now += SYNC_EVERY_MILLIS - 1
+        lib.syncDuePlaylists()
+        assertEquals(listOf("A", "B", "C"), lib.titles(id))
+        now += 1
+        lib.syncDuePlaylists()
+        assertEquals(listOf("D", "B"), lib.titles(id))
+        assertEquals(addedB, lib.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis)
+        assertEquals(now, lib.db.playlists().get(id)!!.syncedAtMillis)
+    }
+
+    @Test fun cloneIsAnEditableCopy() = runTest {
+        val lib = library()
+        val synced = lib.addSyncedPlaylist("p.ext", lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+        val copy = lib.clonePlaylist(synced, "Copy")
+        assertEquals(listOf("A", "B", "C"), lib.titles(copy))
+        lib.removeFromPlaylist(copy, "p.ext", "a")
+        assertEquals(listOf("B", "C"), lib.titles(copy))
+        assertEquals(listOf("A", "B", "C"), lib.titles(synced))
+        assertEquals(null, lib.db.playlists().get(copy)!!.remoteSource)
+    }
+}

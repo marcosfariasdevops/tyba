@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.minutes
+import io.gitlab.marcosfariasdev.tyba.core.library.syncDuePlaylists
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -47,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -56,8 +63,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.gitlab.marcosfariasdev.tyba.core.integrations.deArrowConfig
+import io.gitlab.marcosfariasdev.tyba.core.library.Animations
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.uiLayout
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.animations
+import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
+import io.gitlab.marcosfariasdev.tyba.core.library.reduced
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreen
@@ -84,14 +102,43 @@ internal enum class Destination(val route: String, val icon: ImageVector, val la
     Browse(Routes.BROWSE, Icons.Default.Explore, Res.string.nav_browse),
 }
 
+internal enum class NavLayout { BOTTOM, RAIL, TOP }
+
+// why: a portrait tablet is wide enough for the rail but holds like a phone, so it gets the bottom bar
+internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp): NavLayout = when (mode) {
+    UiLayout.MOBILE -> NavLayout.BOTTOM
+    UiLayout.DESKTOP -> if (width >= Sizes.topNavWindow) NavLayout.TOP else NavLayout.RAIL
+    UiLayout.AUTO -> when {
+        desktop && width >= Sizes.topNavWindow -> NavLayout.TOP
+        width < Sizes.railWindow -> NavLayout.BOTTOM
+        !desktop && height > width -> NavLayout.BOTTOM
+        else -> NavLayout.RAIL
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
-    TybaTheme {
+    val highContrast by remember { library.highContrast() }.collectAsState(false)
+    val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
+    val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
+    val mode by remember { library.themeMode() }.collectAsState(ThemeMode.SYSTEM)
+    val uiLayout by remember { library.uiLayout() }.collectAsState(UiLayout.AUTO)
+    val colors = themeColors(palette, mode, systemTheme())
+    TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion())), colors) {
+        SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
         val nav = rememberNavController()
+        val reduce = reduceMotion()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
-        val search = remember { SearchSession(scope) }
+        val search = remember { SearchSession(scope, library.clock) }
+        // why: synced playlists follow their source while the app is open; syncDuePlaylists skips those synced in the last 6 hours
+        LaunchedEffect(library) {
+            while (true) {
+                library.syncDuePlaylists()
+                delay(30.minutes)
+            }
+        }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.inPictureInPicture.collectAsState()
         if (pip) {
@@ -131,8 +178,11 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         }
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val topNav = desktop && maxWidth >= Sizes.topNavWindow
-            val rail = maxWidth >= Sizes.railWindow
+            val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
+            val topNav = layout == NavLayout.TOP
+            val rail = layout == NavLayout.RAIL
+            // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card (the top bar draws its own)
+            val floatingPlayer = !topNav && maxWidth >= Sizes.railWindow
             val shell = remember(rail, maxWidth >= Sizes.wideWindow, topNav) {
                 Shell(
                     rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, topNav = topNav,
@@ -145,14 +195,18 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
-                if (d == Destination.Library && activeDownloads > 0) BadgedBox({ Badge { Text("$activeDownloads") } }) { Icon(d.icon, null) }
+                if (d == Destination.Library && activeDownloads > 0) BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { Icon(d.icon, null) }
                 else Icon(d.icon, null)
             }
             val content: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
                     Box(Modifier.weight(1f)) {
                         Surface(Modifier.fillMaxSize()) {
-                            NavHost(nav, startDestination = Routes.FEED) {
+                            NavHost(
+                                nav, startDestination = Routes.FEED,
+                                enterTransition = { navEnter(reduce) }, exitTransition = { navExit(reduce) },
+                                popEnterTransition = { navEnter(reduce) }, popExitTransition = { navExit(reduce) },
+                            ) {
                                 val back: () -> Unit = { nav.popBackStack() }
                                 composable(Routes.FEED) { FeedScreen(library, onOpenSubscriptions = { switchTo(Routes.SUBSCRIPTIONS) }) }
                                 composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { nav.navigate(Routes.GROUPS) }) }
@@ -167,14 +221,17 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
                         SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
+                        if (floatingPlayer) FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
                     }
-                    if (!topNav && nowPlaying != null && !player.expanded) MiniPlayer(player)
+                    if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
             CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },
+                    library = library,
+                    search = search,
                     onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
                     onHome = { select(Destination.Feed) },
                     player = player,

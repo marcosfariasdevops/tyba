@@ -126,13 +126,13 @@ private fun SectionList(selected: LibrarySection, onSelect: (LibrarySection) -> 
 @Composable
 private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
     Row(
-        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth(),
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         val last = LibrarySection.entries.lastIndex
         LibrarySection.entries.forEachIndexed { i, s ->
             ToggleButton(
-                s == selected, { onSelect(s) }, Modifier.weight(1f).semantics { role = Role.RadioButton },
+                s == selected, { onSelect(s) }, Modifier.weight(1f).semantics { role = Role.Tab },
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -175,9 +175,9 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                     itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                         val item = remember(e) { e.toPlayItem() }
                         MediaRow(
-                            item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, Modifier.animateItem(),
+                            item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, itemMotion(),
                             actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
-                            queueActions = false,
+                            queueActions = false, thumbnail = l.thumbnail, large = l.cardRows,
                             trailing = {
                                 ReorderButtons(
                                     canUp = i > 0, canDown = i < entries.lastIndex,
@@ -205,6 +205,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                         MediaRow(
                             current, { player.expanded = true },
                             status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
+                            thumbnail = layout.thumbnail, large = layout.cardRows,
                         )
                     }
                     upNext(layout)

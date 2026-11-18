@@ -29,11 +29,13 @@ class BackupTest {
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
-        lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false))
+        lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false, partId = "p2", partIndex = 2, partCount = 3, partsKind = "parts"))
+        lib.db.partProgress().upsert(PartProgress("rss", "h1", "p2", 20_000, 60_000, false, 9))
         lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
+        lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6))
     }
 
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
@@ -49,8 +51,9 @@ class BackupTest {
         lib.db.extensions().listGrants(),
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
         lib.db.history().list(),
+        lib.db.partProgress().list(),
         lib.db.downloads().list(),
-        lib.db.playlists().list().map { it.name to it.builtin },
+        lib.db.playlists().list().map { it.copy(id = 0) },
         lib.db.playlists().listEntries().map { e ->
             val p = lib.db.playlists().get(e.playlistId)!!
             Triple(p.builtin?.name ?: p.name, e.itemId, e.position)
@@ -82,7 +85,7 @@ class BackupTest {
         val lib = testLibrary()
         fill(lib)
         lib.restoreBackup(out.toByteArray())
-        assertEquals(listOf("Liked", "Disliked", "Watch later", "Mix"), lib.db.playlists().list().map { it.name })
+        assertEquals(listOf("Liked", "Disliked", "Watch later", "Synced", "Mix"), lib.db.playlists().list().map { it.name })
         assertEquals(setOf("p1", "v1"), lib.db.playlists().listEntries().map { it.itemId }.toSet())
     }
 

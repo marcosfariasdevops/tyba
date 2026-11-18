@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -30,6 +31,10 @@ import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.core.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.Track
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.subtitleFormatOf
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import java.io.File
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +53,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     override val state: StateFlow<EngineState> = _state.asStateFlow()
     private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 8)
     override val events = _events
+    override val subtitleFormats = setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.TTML)
 
     private val main = Handler(Looper.getMainLooper())
     private var kind: StreamKind = StreamKind.PROGRESSIVE
@@ -133,8 +139,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
                 }
             }
             .setSubtitleConfigurations(source.subtitles.map {
-                MediaItem.SubtitleConfiguration.Builder(it.url.toUri())
-                    .setMimeType(subtitleMime(it.url))
+                MediaItem.SubtitleConfiguration.Builder(if (it.url.contains("://")) it.url.toUri() else Uri.fromFile(File(it.url)))
+                    .setMimeType(subtitleMime(it))
                     .setLanguage(it.language)
                     .setLabel(it.label)
                     .build()
@@ -165,8 +171,14 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         publish()
     }
 
-    private fun subtitleMime(url: String): String {
-        val path = url.substringBefore('?').lowercase()
+    private fun subtitleMime(sub: Subtitle): String {
+        when (subtitleFormatOf(sub.format)) {
+            SubtitleFormat.VTT -> return MimeTypes.TEXT_VTT
+            SubtitleFormat.SRT -> return MimeTypes.APPLICATION_SUBRIP
+            SubtitleFormat.TTML -> return MimeTypes.APPLICATION_TTML
+            else -> {}
+        }
+        val path = sub.url.substringBefore('?').lowercase()
         return when {
             path.endsWith(".srt") -> MimeTypes.APPLICATION_SUBRIP
             path.endsWith(".ttml") || path.endsWith(".xml") -> MimeTypes.APPLICATION_TTML

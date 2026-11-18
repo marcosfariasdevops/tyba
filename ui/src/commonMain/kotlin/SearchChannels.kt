@@ -1,0 +1,68 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
+
+internal const val CHANNEL_STRIP_MAX = 20
+
+/** Subscriptions whose name contains [query] (ignoring case), then the results' creators; de-duplicated by (source, creator id), in that order. */
+internal fun searchChannels(items: List<SourcedItem>, subs: List<Subscription>, query: String): List<ChannelRoute> {
+    val matchingSubs = if (query.isEmpty()) emptyList() else subs
+        .filter { it.name.contains(query, ignoreCase = true) }
+        .map { ChannelRoute(it.source, it.creatorId, it.name, it.avatar) }
+    val resultCreators = items.mapNotNull { (s, item, _) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
+    return (matchingSubs + resultCreators).distinctBy { it.source to it.creatorId }
+}
+
+@Composable
+internal fun ChannelStrip(channels: List<ChannelRoute>, onSeeAll: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(Res.string.search_channels), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        TextButton(onSeeAll) { Text(stringResource(Res.string.search_channels_see_all, channels.size)) }
+    }
+    LazyRow(contentPadding = PaddingValues(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        items(channels.take(CHANNEL_STRIP_MAX), key = { "${it.source}/${it.creatorId}" }) { ChannelBubble(it, 56.dp) }
+    }
+    HorizontalDivider(Modifier.padding(top = Spacing.md, bottom = Spacing.sm))
+}
+
+@Composable
+internal fun ChannelBubble(channel: ChannelRoute, size: Dp) {
+    val shell = LocalShell.current
+    val name = channel.name ?: channel.creatorId
+    Column(
+        Modifier.width(size + 24.dp).clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = name, role = Role.Button) { shell.openChannel(channel) }.padding(vertical = Spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Avatar(name, channel.avatar, size)
+        Text(name, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}

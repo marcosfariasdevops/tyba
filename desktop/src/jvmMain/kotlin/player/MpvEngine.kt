@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.core.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.Track
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,6 +51,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     override val state: StateFlow<EngineState> = _state.asStateFlow()
     private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 8)
     override val events = _events.asSharedFlow()
+    override val subtitleFormats = setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.ASS)
 
     @Volatile private var source: MediaSource? = null
     @Volatile private var maxHeight: Int? = null

@@ -2,7 +2,6 @@
     <string name="browse_search">搜索</string>
     <string name="browse_no_extensions">没有可搜索的已安装扩展。请在 设置 › 扩展 中安装。</string>
     <string name="browse_hint_all">搜索所有来源</string>
-    <string name="browse_all">全部</string>
     <string name="browse_source_failed">%1$s：%2$s</string>
     <string name="browse_channels">频道</string>
     <string name="browse_no_results">无结果</string>
@@ -11,7 +10,6 @@
     <string name="browse_subscribe">订阅 %1$s</string>
     <string name="browse_subscribed">已订阅 %1$s</string>
     <string name="browse_open_extensions">打开扩展</string>
-    <string name="browse_back_to_explore">返回探索</string>
     <string name="explore_none">没有已安装的扩展提供可探索的内容。请改用搜索。</string>
     <string name="explore_empty">暂时没有内容</string>
     <string name="explore_failed">无法加载：%1$s</string>

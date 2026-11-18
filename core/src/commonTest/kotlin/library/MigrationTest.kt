@@ -100,4 +100,32 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v8To9KeepsHistoryAndAddsPartProgress() = runBlocking<Unit> {
+        val file = fileAt(8) {
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 5, 2, 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val row = db.history().get("rss", "i")!!
+        assertEquals(listOf(null, null, null, null), listOf(row.partId, row.partIndex, row.partCount, row.partsKind))
+        db.partProgress().upsert(PartProgress("rss", "i", "p1", 7, 9, false, 3))
+        assertEquals(7L, db.partProgress().get("rss", "i", "p1")?.positionMillis)
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v9To10KeepsPlaylists() = runBlocking<Unit> {
+        val file = fileAt(9) {
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis, remoteSource, remoteId, syncedAtMillis) VALUES (1, 'P', 1, 'yt', 'PL1', 2)")
+            execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'yt', 'v', 'VIDEO', 't', 'u', 0, 3)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val p = db.playlists().get(1)!!
+        assertEquals(listOf(null, null, null), listOf(p.remoteCreatorId, p.remoteCreatorName, p.remoteCreatorAvatar))
+        assertEquals(1, db.playlists().entries(1).size)
+        db.playlists().setRemoteCreator(1, "UC1", "Chan", "https://a")
+        assertEquals("https://a", db.playlists().get(1)!!.remoteCreatorAvatar)
+        db.close()
+        file.delete()
+    }
 }

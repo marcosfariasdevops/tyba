@@ -44,4 +44,8 @@
     <string name="player_queue_show">显示面板</string>
     <string name="player_queue_hide">隐藏面板</string>
     <string name="player_views">%1$s 次观看</string>
+    <string name="player_audio_language">音频语言</string>
+    <string name="player_subtitles_translate">自动翻译</string>
+    <string name="player_subtitles_translated">%1$s（自动翻译）</string>
+    <string name="player_audio_original">%1$s（原声）</string>
 </resources>

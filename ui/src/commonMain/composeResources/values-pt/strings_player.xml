@@ -44,4 +44,8 @@
     <string name="player_queue_show">Mostrar painel</string>
     <string name="player_queue_hide">Ocultar painel</string>
     <string name="player_views">%1$s visualizações</string>
+    <string name="player_audio_language">Idioma do áudio</string>
+    <string name="player_subtitles_translate">Tradução automática</string>
+    <string name="player_subtitles_translated">%1$s (tradução automática)</string>
+    <string name="player_audio_original">%1$s (original)</string>
 </resources>

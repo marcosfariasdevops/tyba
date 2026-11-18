@@ -60,3 +60,60 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 ## API 1.8.0 (additive)
 - `Manifest.idSpace` (optional): extensions that share item ids (YouTube and YouTube Music both use bare YouTube ids) set the same value. Search then shows one result per (idSpace, id): the first source to list it keeps its place, and a more specific type (`music`) from another source replaces a plain `video`.
 - Without it an extension's ids are its own, as before. Older hosts ignore the field, so it needs no `minApi` bump.
+
+## API 1.9.0 (additive)
+- Capability `chat`. The bundle may implement `chat(id)` -> `{url, send}` and `chatParse(frames)` -> `{messages, reply}`; a message is `{id, author, color?, badges, parts, timeMillis}`, a part is `{text}` or `{emote}`.
+- `chat(id)` may return `{unavailable: "<reason>"}` instead of a URL (`interface ChatEndpoint { url?: string; send?: string[]; unavailable?: string }`): the host opens no socket and the Chat tab shows the reason.
+- Details and gating in [ADR 0010](0010-live-chat.md).
+- An extension that declares `chat` needs `minApi` 1.9.0; older extensions still load.
+
+## API 1.10.0 (additive)
+- Optional `resolvePlaylist(url)` -> `PlaylistRef | null`: the playlist a pasted link (or bare id) names, or null when the link is not this source's. Its `id` is what `playlist(id, cursor)` takes.
+- The host imports it as a synced playlist: read-only, re-fetched page by page every 6 hours and when opened. No capability and no `minApi` bump: the host checks that the function exists.
+
+## API 1.11.0 (additive)
+- `Manifest.settings` (optional): `[{key, type}]`, settings the user picks on the extension's page. `key` is `[a-z][a-zA-Z0-9]{0,31}`, unique. A host skips a `type` it does not know.
+- Type `region`: an ISO 3166-1 alpha-2 code, or unset for "automatic" (the extension works out the country from the user's connection, as the source sees it).
+- Global `settings.get(key)` returns the user's pick or null. An extension that also runs on older hosts checks `typeof settings !== "undefined"`; then it needs no `minApi` bump.
+- The host paces every extension's requests per host, outside the API: automatic by default (a 429 or 503 doubles the gap between calls and is retried when `Retry-After` asks for 10 s or less; ten successes in a row shrink the gap by a quarter), or a fixed rate per minute, or none. The pick is per device.
+
+## API 1.12.0 (additive)
+- `Manifest.strings` (optional): `{"<language tag>": {"<English text>": "<translation>"}}`. The bundle keeps returning English; the host shows the translation for the app's language (exact tag, else the same language, e.g. pt-PT reads pt-BR), else the text as is. It covers feed section titles, categories (before the host's own category names) and setting labels. What the host stores stays English, so a new language never splits groups or filters.
+- `SettingSpec` gains `title`, `hint`, `options` (`[{value, title}]`) and `default`. New types: `choice` (one of `options`; needs `title` and `options`, `default` must be one of them) and `toggle` (`"true"` or `"false"`; needs `title`). An unset setting reads its `default`.
+- An extension that relies on these needs no `minApi` bump: an older host ignores the fields and shows English, or no row for a type it does not know.
+
+## API 1.13.0 (additive)
+- `Stream.label` and `Stream.original` (optional, for `audio-only` streams): the source's name for the audio track ("English (original)", "Portuguese (dubbed)") and which track is the original. The host shows the label in its audio-language picker and treats the original as the fallback when no track matches the user's language; without `original` the first listed track stays the original.
+- `Subtitle.translateUrl` and `Streams.translations` (optional): a captions track the source can machine-translate, `{lang}` standing for one of `translations`' tags. The host offers those languages under Auto-translate and loads the result as one more side-loaded track.
+- No `minApi` bump: an older host ignores the fields.
+
+## API 1.14.0 (additive)
+- `Manifest.sources` (optional): `[{id, name, icon?, capabilities?}]`, several sources of one extension, each its own entry in Browse, search and filters; installed, signed and configured once. `id` is `[a-z][a-z0-9-]{0,31}`, unique; `capabilities` is a subset of the manifest's (empty: all). Item and creator ids stay unique per extension.
+- With `sources`, the host appends the source id as one extra, last argument to **every** call, after all the call's own arguments (optional ones are passed as `null`): `search(query, cursor, source)`, `feeds(source)`, `feed(cursor, section, source)`, `creator(id, source)`, `uploads(creatorId, cursor, source)`, `tabItems(creatorId, tab, cursor, source)`, `playlists(creatorId, cursor, source)`, `playlist(playlistId, cursor, source)`, `resolvePlaylist(url, source)`, `posts(creatorId, cursor, source)`, `detail(id, source)`, `streams(id, source)`, `segments(contentSource, itemId, url, source)`, `chat(id, source)`, `chatParse(frames, source)`, `timedComments(id, fromSeconds, source)`. Without `sources` nothing is appended (unchanged).
+- When the host has no source context (history, subscriptions, the library) it passes the first declared source. An extension must accept its ids under any of its sources. An older host ignores `sources` and appends nothing: an extension that treats a missing source as its first one needs no `minApi` bump for `sources`.
+- `Detail.parts` (`[{id, title, durationSeconds?, thumbnail?}]`) and `Detail.partsKind` (`parts` | `episodes`): non-empty `parts` make the host play `streams(part.id)`, never `streams(item.id)`. An older host ignores them (it plays `streams(item.id)`, so a parts item should still return its first part there).
+- `Subtitle.format` (`vtt`, `srt`, `ass`, `ttml`, `bcc` or another name): see [ADR 0012](0012-subtitle-conversion.md).
+- `ChatEndpoint.binary`: every received frame reaches `chatParse` base64-encoded, and every `send`/`reply` entry is base64 sent as a binary frame ([ADR 0010](0010-live-chat.md)).
+- Capability `timed-comments` and `timedComments(id, fromSeconds)` -> `{comments, untilSeconds}`: comments with `atSeconds` in `[fromSeconds, untilSeconds)`, `untilSeconds` null meaning to the end ([ADR 0011](0011-timed-comments.md)). An older host cannot decode the capability, so it needs `minApi` 1.14.0; `parts`, `format`, `binary` and `binary` HTTP need no bump.
+- HTTP: `http.fetch(url, {binary: true})` (and `http.get`) resolves with `body` as base64 of the raw bytes (protobuf, deflate). Without it bodies stay text.
+- TS block (for `sdk/tyba.d.ts`):
+```ts
+interface SourceSpec { id: string; name: string; icon?: string | null; capabilities?: string[] } // manifest.json "sources"
+type PartsKind = "parts" | "episodes";
+interface Part { id: string; title: string; durationSeconds?: number | null; thumbnail?: string | null }
+// Detail gains: parts?: Part[]; partsKind?: PartsKind
+// Subtitle gains: format?: "vtt" | "srt" | "ass" | "ttml" | "bcc" | string | null
+// ChatEndpoint gains: binary?: boolean
+type CommentPosition = "scroll" | "top" | "bottom";
+interface TimedComment { id: string; text: string; atSeconds: number; color?: string | null; author?: string | null; position?: CommentPosition }
+interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | null }
+// Extension gains: timedComments?(id: string, fromSeconds: number, source?: string): Promise<TimedComments>;
+// every call gains a trailing `source?: string` (see the list above); HttpOptions gains binary?: boolean
+```
+
+## API 1.15.0 (additive)
+- `PlaylistRef.thumbnails` (optional, up to the first 3 item thumbnails in playlist order) lets the host draw the playlist mosaic without fetching the playlist; without it the host fetches the first page of each visible playlist once per session. No `minApi` bump: an older host ignores the field.
+- TS line (for `sdk/tyba.d.ts`):
+```ts
+// PlaylistRef gains: thumbnails?: string[]
+```

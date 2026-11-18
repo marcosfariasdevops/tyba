@@ -126,7 +126,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     }
 
     val available = offered.orEmpty().filter { a -> installed.none { it.id == a.entry.id } }
-    // why: on a phone the empty sections hide; in a wide window each is its own page and says why it is empty
+    // why: a category page hides its empty sections; a section shown alone says why it is empty
     val alone = shown != null
     val loaded = offered != null || repos.isEmpty()
 
@@ -164,6 +164,8 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         }
         if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
     }
+
+    SearchKeysSection(library, shown)
 
     if (alone || available.isNotEmpty()) Section(SettingsSection.AVAILABLE, shown) {
         available.forEach { a ->
@@ -235,7 +237,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 @Composable
 internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedTextField(value, onValue, Modifier.weight(1f), label = { Text(label) }, singleLine = true)

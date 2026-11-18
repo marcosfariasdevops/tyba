@@ -32,7 +32,7 @@
     <string name="data_category_off">Off</string>
     <string name="data_category_channel">By channel</string>
     <string name="data_category_video">By video</string>
-    <string name="data_category_off_hint">Sorts the feed and your subscriptions by the source\'s category, like Gaming or Music.</string>
+    <string name="data_category_off_hint">Sorts the feed and your subscriptions by the source's category, like Gaming or Music.</string>
     <string name="data_category_channel_hint">Each channel takes the most common category of its latest videos and joins a group of that name. Checked once per channel, so your changes stay.</string>
     <string name="data_category_video_hint">Each video from the last 30 days keeps its own category, so a channel can be in several. One extra request per video.</string>
 </resources>

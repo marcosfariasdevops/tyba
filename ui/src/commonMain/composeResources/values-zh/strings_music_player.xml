@@ -1,0 +1,11 @@
+<resources>
+    <string name="music_playing_from">播放自</string>
+    <string name="music_play_video">播放视频</string>
+    <string name="music_next">下一首</string>
+    <string name="music_more_queued">+%1$d</string>
+    <string name="music_open_queue">打开队列</string>
+    <string name="music_close_queue">关闭队列</string>
+    <string name="music_more_like_this">更多类似内容</string>
+    <string name="music_about">简介</string>
+    <string name="music_queue_count">队列 (%1$d)</string>
+</resources>

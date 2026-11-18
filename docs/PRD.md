@@ -16,7 +16,8 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ## v1 scope
 
 ### Platforms
-- Android 8+ (API 26): bottom nav on phones, navigation rail on tablets.
+- Android 8+ (API 26): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
+- Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it, drag the right half of the fullscreen video for volume.
 - Linux desktop: navigation rail plus a side panel, keyboard shortcuts.
 - Four destinations on every size (Feed, Subscriptions, Library, Browse), with Settings on the rail or behind a gear on phones. ([navigation](features/ui/navigation.md))
 - Out of v1: Android TV, Windows, macOS, iOS.

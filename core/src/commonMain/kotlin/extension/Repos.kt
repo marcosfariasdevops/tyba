@@ -114,7 +114,7 @@ internal class DbExtensionStore(
     }
 }
 
-public suspend fun Library.openRuntime(extensionId: String): ExtensionRuntime? {
+public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = null): ExtensionRuntime? {
     val dao = db.extensions()
     val ext = dao.installed(extensionId) ?: return null
     val verified = if (ext.isLocal) {
@@ -123,5 +123,12 @@ public suspend fun Library.openRuntime(extensionId: String): ExtensionRuntime? {
         val repo = dao.repo(ext.repoUrl) ?: return null
         verifyExtension(decodeKey(repo.publicKey), ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray(), ext.signature)
     }
-    return ExtensionRuntime.load(verified, extensionHttp, DbExtensionStore(extensionId, dao.storeOf(extensionId), this), if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList())
+    return ExtensionRuntime.load(
+        verified,
+        RateLimitedHttp(extensionHttp, extensionId, rateLimitOf(extensionId), pacers),
+        DbExtensionStore(extensionId, dao.storeOf(extensionId), this),
+        if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
+        extensionSettings(verified.manifest),
+        sourceId = sourceId,
+    )
 }

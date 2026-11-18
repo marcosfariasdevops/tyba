@@ -18,9 +18,12 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
+import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.core.library.partProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -28,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -37,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -56,6 +61,23 @@ private const val SEG_BUNDLE = """globalThis.extension = {
   detail(id) { return { item: { id, type: "video", title: "D", url: "https://e/" + id }, description: "desc", chapters: [{ title: "Ch", startSeconds: 0 }] }; },
   streams(id) { return { streams: [{ url: "https://e/v.mp4", kind: "progressive", height: 720 }] }; },
   segments() { return [{ startSeconds: 10, endSeconds: 20, category: "sponsor" }]; } };"""
+
+private const val PARTS_BUNDLE = """globalThis.extension = {
+  detail(id, src) { return { item: { id, type: "video", title: "D", url: "https://e/" + id },
+    parts: id === "v1" ? [{ id: "p1", title: "A" }, { id: "p2", title: "B" }, { id: "p3", title: "C" }] : [] }; },
+  streams(id, src) { return { streams: [{ url: "https://e/" + id + "@" + src, kind: "progressive", height: 720 }] }; } };"""
+
+private const val LANG_BUNDLE = """globalThis.extension = {
+  streams(id) { return {
+    streams: [{ url: "https://e/v.mp4", kind: "video-only", height: 720 },
+      { url: "https://e/pt.m4a", kind: "audio-only", language: "pt", label: "Portuguese (dubbed)" },
+      { url: "https://e/en.m4a", kind: "audio-only", language: "en", label: "English (original)", original: true }],
+    subtitles: [{ url: "https://e/en.vtt", language: "en", translateUrl: "https://e/en.vtt?tlang={lang}" }],
+    translations: ["pt", "ja"] }; } };"""
+
+private const val BCC_BUNDLE = """globalThis.extension = {
+  streams(id) { return { streams: [{ url: "https://e/v.mp4", kind: "progressive", height: 720 }],
+    subtitles: [{ url: "https://e/s?id=1", language: "zh", format: "bcc" }, { url: "https://e/en.vtt", language: "en" }] }; } };"""
 
 // Room flows and the extension timeout run on real time, outside the test scheduler.
 private suspend fun until(cond: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
@@ -82,6 +104,18 @@ class ControllerTest {
         c.play(rss("b"))
         assertEquals(0, e.loaded.last().startMillis)
         assertEquals(false, c.nowPlaying.value!!.loading)
+    }
+
+    @Test fun musicStartsAudioOnlyWhenSet() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("m", ContentType.MUSIC))
+        assertEquals(false, e.loaded.last().audioOnly)
+        l.setMusicAudioOnly(true)
+        c.play(rss("m", ContentType.MUSIC))
+        assertEquals(true, e.loaded.last().audioOnly)
+        assertEquals(true, c.nowPlaying.value!!.audioOnly)
+        c.play(rss("p"))
+        assertEquals(false, e.loaded.last().audioOnly)
     }
 
     @Test fun progressOnPause() = runTest {
@@ -226,6 +260,93 @@ class ControllerTest {
         assertEquals(seeks, e.seeks.size)
     }
 
+    @Test fun audioAndTranslatedCaptions() = runTest {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
+        c.translatedLabel = { "$it (auto)" }
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(manifest().copy(id = "lang.ext", capabilities = setOf(Capability.STREAMS)))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("lang.ext", "https://repo.test/index.json", "L", "1.0.0", mb, LANG_BUNDLE, keys.sign(mb.encodeToByteArray(), LANG_BUNDLE.encodeToByteArray())),
+            )
+            val item = PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
+            assertEquals(1, e.loaded.last().subtitles.size)
+
+            withContext(Dispatchers.Default) { c.setAudioLanguage("en"); c.translateSubtitles("ja") }
+            until { e.loaded.size == 3 }
+            assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
+            assertEquals(Subtitle("https://e/en.vtt?tlang=ja", "ja", "ja (auto)", auto = true, format = "vtt"), e.loaded.last().subtitles.last())
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "ja") delay(10) } }
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(AUDIO_SETTING) != ORIGINAL_AUDIO) delay(10) } }
+
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
+            assertEquals("ja", c.nowPlaying.value?.subtitleTranslation)
+            val tracks = listOf(Track("1", "English", "en"), Track("2", "ja (auto)", "ja"))
+            c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+            assertEquals("2", e.state.value.selectedSubtitle)
+        } finally { realScope.cancel() }
+    }
+
+    @Test fun subtitlesAreMadeReadable() = runTest {
+        val body = """{"body":[{"from":1,"to":2,"content":"Hi"}]}"""
+        val l = testLibrary(http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond(body) }))
+        val e = FakeEngine()
+        val dir = java.io.File.createTempFile("subs", "").also { it.delete() }
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope, subtitleDir = dir)
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(manifest().copy(id = "bcc.ext", capabilities = setOf(Capability.STREAMS)))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("bcc.ext", "https://repo.test/index.json", "B", "1.0.0", mb, BCC_BUNDLE, keys.sign(mb.encodeToByteArray(), BCC_BUNDLE.encodeToByteArray())),
+            )
+            withContext(Dispatchers.Default) { c.play(PlayItem("bcc.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            val subs = e.loaded.last().subtitles
+            assertTrue(subs[0].url.startsWith(dir.path) && subs[0].url.endsWith(".vtt"))
+            assertEquals("vtt", subs[0].format)
+            assertEquals("https://e/en.vtt", subs[1].url)
+        } finally { realScope.cancel() }
+    }
+
+    @Test fun preferredCaptionsOnlyForOtherLanguages() = runTest {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(manifest().copy(id = "lang.ext", capabilities = setOf(Capability.STREAMS)))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("lang.ext", "https://repo.test/index.json", "L", "1.0.0", mb, LANG_BUNDLE, keys.sign(mb.encodeToByteArray(), LANG_BUNDLE.encodeToByteArray())),
+            )
+            val item = PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
+            l.db.settings().put(Setting(SUBTITLES_SETTING, "ja"))
+            l.db.settings().put(Setting(CAPTIONS_SETTING, APP_LANGUAGE))
+            // the Portuguese dub plays: no captions, and the remembered "ja" is ignored
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
+            assertNull(c.nowPlaying.value?.subtitleTranslation)
+            c.onState(EngineState(loaded = true, subtitleTracks = listOf(Track("1", "English", "en"))))
+            assertNull(e.state.value.selectedSubtitle)
+            // the English original plays: Portuguese captions, machine-translated
+            l.db.settings().put(Setting(AUDIO_SETTING, ORIGINAL_AUDIO))
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("pt", c.nowPlaying.value?.subtitleTranslation)
+            assertEquals("https://e/en.vtt?tlang=pt", e.loaded.last().subtitles.last().url)
+            c.onState(EngineState(loaded = true, subtitleTracks = listOf(Track("1", "English", "en"), Track("2", "pt", "pt"))))
+            assertEquals("2", e.state.value.selectedSubtitle)
+        } finally { realScope.cancel() }
+    }
+
     @Test fun liveAndSpeed() = runTest {
         val (l, e, c) = setup()
         c.play(rss("live", ContentType.LIVE))
@@ -271,5 +392,58 @@ class ControllerTest {
         assertEquals("c", c.nowPlaying.value!!.item.itemId)
         assertTrue(e.loaded.none { it.url == "https://e/b.mp4" })
         assertEquals("https://x/c.mp3", e.loaded.last().url)
+    }
+
+    @Test fun partsPlayInOrder() = runTest {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(
+                manifest(minApi = "1.14.0").copy(id = "pt.ext", capabilities = setOf(Capability.DETAIL, Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
+            )
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("pt.ext", "https://repo.test/index.json", "P", "1.0.0", mb, PARTS_BUNDLE, keys.sign(mb.encodeToByteArray(), PARTS_BUNDLE.encodeToByteArray())),
+            )
+            val item = PlayItem("pt.ext", "v1", ContentType.VIDEO, "t", "https://e/v1", sourceId = "vid")
+            fun end() = e.state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
+            withContext(Dispatchers.Default) { c.play(item) }
+            assertEquals("https://e/p1@vid", e.loaded.last().url) // part id, and the source id reached the runtime
+            assertEquals("t \u00b7 A", e.loaded.last().title)
+            assertEquals(0, c.nowPlaying.value!!.partIndex)
+
+            end()
+            withContext(Dispatchers.Default) { c.onEvent(EngineEvent.Ended); until { e.loaded.size == 2 } }
+            assertEquals("https://e/p2@vid", e.loaded.last().url)
+            assertEquals(true, l.partProgress("pt.ext", "v1")["p1"]?.finished)
+            assertEquals(false, l.db.history().get("pt.ext", "v1")!!.finished)
+
+            e.state.update { it.copy(positionMillis = 1_000) }
+            withContext(Dispatchers.Default) { c.previous() }
+            assertEquals("https://e/p1@vid", e.loaded.last().url)
+            withContext(Dispatchers.Default) { c.next(); c.next() }
+            assertEquals("https://e/p3@vid", e.loaded.last().url)
+
+            // reopening resumes the last part at its position
+            e.state.update { it.copy(positionMillis = 40_000, durationMillis = 100_000) }
+            withContext(Dispatchers.Default) { c.close(); c.play(item) }
+            assertEquals("https://e/p3@vid", e.loaded.last().url)
+            assertEquals(40_000, e.loaded.last().startMillis)
+
+            // the last part ends: the queue takes over, and the item counts as finished
+            l.enqueue(rss("q"))
+            end()
+            withContext(Dispatchers.Default) { c.onEvent(EngineEvent.Ended) }
+            assertEquals("https://x/q.mp3", e.loaded.last().url)
+            assertEquals(true, l.db.history().get("pt.ext", "v1")!!.finished)
+
+            // a plain item still asks for streams(itemId)
+            withContext(Dispatchers.Default) { c.play(PlayItem("pt.ext", "plain", ContentType.VIDEO, "t", "u", sourceId = "vid")) }
+            assertEquals("https://e/plain@vid", e.loaded.last().url)
+            assertNull(c.nowPlaying.value!!.partIndex)
+        } finally { realScope.cancel() }
     }
 }

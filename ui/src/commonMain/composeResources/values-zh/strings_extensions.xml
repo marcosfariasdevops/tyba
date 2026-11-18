@@ -32,7 +32,6 @@
     <string name="ext_instances_hint">此扩展可使用的服务器，按添加顺序依次尝试</string>
     <string name="ext_page_domains_title">可访问</string>
     <string name="ext_page_no_domains">仅限你在下方添加的服务器</string>
-    <string name="ext_page_no_settings">此扩展暂无设置</string>
     <string name="ext_title">扩展</string>
     <string name="ext_settings">扩展设置</string>
     <string name="ext_manual_section">手动安装</string>
@@ -48,4 +47,14 @@
     <string name="ext_manual_code">代码包 (.js)</string>
     <string name="ext_manual_origin">手动安装</string>
     <string name="ext_manual_review">检查</string>
+    <string name="ext_settings_title">设置</string>
+    <string name="ext_rate_limit">请求频率限制</string>
+    <string name="ext_rate_limit_hint">自动模式会在服务器要求时放慢</string>
+    <string name="ext_rate_auto">自动</string>
+    <string name="ext_rate_off">不限制</string>
+    <string name="ext_rate_per_minute">每分钟 %1$d 次</string>
+    <string name="ext_region">地区</string>
+    <string name="ext_region_hint">该国家/地区的热门与排行</string>
+    <string name="ext_region_auto">自动（根据网络连接）</string>
+    <string name="extension_sources">来源：%1$s</string>
 </resources>

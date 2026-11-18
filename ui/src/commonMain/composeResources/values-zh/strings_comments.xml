@@ -1,0 +1,9 @@
+<resources>
+    <string name="player_comments">弹幕</string>
+    <string name="comments_off">关闭</string>
+    <string name="comments_panel">侧边栏</string>
+    <string name="comments_overlay">显示在视频上</string>
+    <string name="comments_none">暂无弹幕</string>
+    <string name="comments_failed">弹幕加载失败</string>
+    <string name="comments_seek">跳转到此时刻</string>
+</resources>

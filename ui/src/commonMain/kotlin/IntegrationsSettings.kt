@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,7 +89,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
         SwitchRow(stringResource(Res.string.sponsorblock_enable), stringResource(Res.string.sponsorblock_enable_hint), sponsorBlock) {
             scope.launch { library.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, it) }
         }
-        if (sponsorBlock) ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default) {
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock) {
             library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
         SettingNote(stringResource(Res.string.segments_categories_hint))
@@ -97,19 +100,17 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
         SwitchRow(stringResource(Res.string.dearrow_enable), stringResource(Res.string.dearrow_enable_hint), deArrow) {
             scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW, it) }
         }
-        if (deArrow) {
-            SwitchRow(stringResource(Res.string.dearrow_titles), checked = switch(IntegrationSwitch.DEARROW_TITLES)) {
-                scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_TITLES, it) }
-            }
-            SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = switch(IntegrationSwitch.DEARROW_THUMBNAILS)) {
-                scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS, it) }
-            }
-            ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default) {
-                library.setIntegrationServer(IntegrationServer.DEARROW, it)
-            }
-            ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default) {
-                library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
-            }
+        SwitchRow(stringResource(Res.string.dearrow_titles), checked = switch(IntegrationSwitch.DEARROW_TITLES), enabled = deArrow) {
+            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_TITLES, it) }
+        }
+        SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = switch(IntegrationSwitch.DEARROW_THUMBNAILS), enabled = deArrow) {
+            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS, it) }
+        }
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow) {
+            library.setIntegrationServer(IntegrationServer.DEARROW, it)
+        }
+        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow) {
+            library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
 
@@ -118,7 +119,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
             scope.launch { library.setIntegrationSwitch(IntegrationSwitch.RYD, it) }
         }
         SettingNote(stringResource(Res.string.ryd_privacy))
-        if (ryd) ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default) {
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default, ryd) {
             library.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
@@ -149,7 +150,7 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
         Swatch(color, Modifier.semantics { contentDescription = desc }) { open = true }
         DropdownMenu(open, { open = false }) {
             FlowRow(Modifier.width(200.dp).padding(Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SWATCHES.forEach { s -> Swatch(s, selected = s == color) { open = false; onPick(s) } }
+                SWATCHES.forEachIndexed { i, s -> val d = stringResource(Res.string.a11y_sr_color_option, i + 1); Swatch(s, Modifier.semantics { contentDescription = d; selected = s == color }, selected = s == color) { open = false; onPick(s) } }
             }
             DropdownMenuItem({ Text(stringResource(Res.string.segment_color_default)) }, { open = false; onPick(null) })
         }
@@ -160,14 +161,14 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
 private fun Swatch(color: Color, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) = Box(
     modifier.size(28.dp).background(color, CircleShape)
         .border(if (selected) 3.dp else 1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-        .clickable(onClick = onClick),
+        .clickable(role = Role.Button, onClick = onClick),
 )
 
 @Composable
 private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clickable(role = Role.DropdownList) { open = true }, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(actionLabel(selected)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -184,18 +185,18 @@ private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Uni
 
 /** A server URL field: Save applies it, Reset goes back to [default]. [onSave] returns false for a URL it refused. */
 @Composable
-private fun ServerField(label: String, current: String, default: String, onSave: suspend (String) -> Boolean) {
+private fun ServerField(label: String, current: String, default: String, enabled: Boolean, onSave: suspend (String) -> Boolean) {
     val scope = rememberCoroutineScope()
     var text by remember(current) { mutableStateOf(current) }
     var bad by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+    Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                text, { text = it; bad = false }, Modifier.weight(1f), label = { Text(label) }, singleLine = true, isError = bad,
+                text, { text = it; bad = false }, Modifier.weight(1f), enabled, label = { Text(label) }, singleLine = true, isError = bad,
                 supportingText = if (bad) ({ Text(stringResource(Res.string.integrations_bad_url)) }) else null,
             )
-            if (current != default) TextButton({ scope.launch { onSave("") } }) { Text(stringResource(Res.string.integrations_reset)) }
-            FilledTonalButton({ scope.launch { bad = !onSave(text) } }, enabled = text.trim().trimEnd('/') != current) {
+            if (current != default) TextButton({ scope.launch { onSave("") } }, enabled = enabled) { Text(stringResource(Res.string.integrations_reset)) }
+            FilledTonalButton({ scope.launch { bad = !onSave(text) } }, enabled = enabled && text.trim().trimEnd('/') != current) {
                 Text(stringResource(Res.string.integrations_save))
             }
         }

@@ -48,6 +48,19 @@ public class BackupRejected(message: String) : Exception(message)
     val durationMillis: Long? = null,
     val lastWatchedAtMillis: Long,
     val finished: Boolean = false,
+    val partId: String? = null,
+    val partIndex: Int? = null,
+    val partCount: Int? = null,
+    val partsKind: String? = null,
+)
+@Serializable internal data class BPartProgress(
+    val source: String,
+    val itemId: String,
+    val partId: String,
+    val positionMillis: Long = 0,
+    val durationMillis: Long? = null,
+    val finished: Boolean = false,
+    val updatedAtMillis: Long,
 )
 @Serializable internal data class BDownload(
     val source: String,
@@ -88,6 +101,9 @@ public class BackupRejected(message: String) : Exception(message)
     val builtin: BuiltinPlaylist? = null,
     val createdAtMillis: Long = 0,
     val items: List<BPlaylistItem> = emptyList(),
+    val remoteSource: String? = null,
+    val remoteId: String? = null,
+    val syncedAtMillis: Long? = null,
 )
 @Serializable internal data class Backup(
     val version: Int,
@@ -101,6 +117,7 @@ public class BackupRejected(message: String) : Exception(message)
     val downloads: List<BDownload> = emptyList(),
     /** Null in backups made before playlists existed. */
     val playlists: List<BPlaylist>? = null,
+    val partProgress: List<BPartProgress> = emptyList(),
 )
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -118,13 +135,14 @@ public suspend fun Library.exportBackup(): ByteArray {
         db.extensions().listRepos().filter { !it.isLocal }.map { BRepo(it.url, it.publicKey) },
         db.extensions().listGrants().map { BGrant(it.extensionId, it.domain) },
         db.settings().list().filter { !it.key.startsWith("device.") }.associate { it.key to it.value },
-        db.history().list().map { BHistory(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) },
+        db.history().list().map { BHistory(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished, it.partId, it.partIndex, it.partCount, it.partsKind) },
         db.downloads().list().map { BDownload(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.kind, it.audioOnly, it.height, it.pinned, it.path, it.sizeBytes, it.detailJson, it.subtitlesJson, it.createdAtMillis, it.completedAtMillis) },
         db.playlists().list().map { p ->
             BPlaylist(p.name, p.builtin, p.createdAtMillis, entries[p.id].orEmpty().map {
                 BPlaylistItem(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
-            })
+            }, p.remoteSource, p.remoteId, p.syncedAtMillis)
         },
+        db.partProgress().list().map { BPartProgress(it.source, it.itemId, it.partId, it.positionMillis, it.durationMillis, it.finished, it.updatedAtMillis) },
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -175,7 +193,9 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
             db.settings().deleteSynced()
             for ((k, v) in b.settings) if (!k.startsWith("device.")) db.settings().put(Setting(k, v))
             db.history().deleteAll()
-            db.history().insertAll(b.history.map { HistoryEntry(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) })
+            db.history().insertAll(b.history.map { HistoryEntry(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished, it.partId, it.partIndex, it.partCount, it.partsKind) })
+            db.partProgress().deleteAll()
+            db.partProgress().insertAll(b.partProgress.map { PartProgress(it.source, it.itemId, it.partId, it.positionMillis, it.durationMillis, it.finished, it.updatedAtMillis) })
             val local = db.downloads().list().map { it.source to it.itemId }.toSet()
             db.downloads().insertAll(b.downloads.filter { (it.source to it.itemId) !in local }.map {
                 DownloadEntry(
@@ -188,7 +208,7 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
             if (b.playlists != null) {
                 db.playlists().deleteAll()
                 for (p in b.playlists) {
-                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis))
+                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis, remoteSource = p.remoteSource, remoteId = p.remoteId, syncedAtMillis = p.syncedAtMillis))
                     db.playlists().insertEntries(p.items.map {
                         PlaylistEntry(id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
                     })

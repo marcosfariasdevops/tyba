@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -15,7 +16,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
+import io.gitlab.marcosfariasdev.tyba.core.extension.pngDataUriBytes
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import kotlinx.coroutines.flow.map
 
@@ -23,7 +27,7 @@ import kotlinx.coroutines.flow.map
 @Composable
 internal fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avatar, label: Boolean = false) {
     var failed by remember(icon) { mutableStateOf(false) }
-    val mod = if (label) Modifier.semantics { contentDescription = name } else Modifier
+    val mod = if (label) Modifier.semantics { contentDescription = name } else Modifier.clearAndSetSemantics {}
     if (icon == null || failed) androidx.compose.foundation.layout.Box(mod) { Avatar(name, null, size) }
     else AsyncImage(icon, null, mod.size(size).clip(RoundedCornerShape(size * 0.22f)), contentScale = ContentScale.Fit, onError = { failed = true })
 }
@@ -34,3 +38,16 @@ internal fun rememberExtensionIcons(library: Library): Map<String, ByteArray> =
     remember(library) {
         library.db.extensions().observeInstalled().map { list -> list.mapNotNull { e -> e.iconBytes()?.let { e.id to it } }.toMap() }
     }.collectAsState(emptyMap()).value
+
+/** Every Browse entry of the installed extensions; null until loaded. */
+@Composable
+internal fun rememberBrowseSources(library: Library): List<BrowseSource>? =
+    remember(library) { library.db.extensions().observeInstalled().map { list -> list.flatMap { it.browseSources() } } }.collectAsState(null).value
+
+/** Icon bytes by source key: each source's, and the extension's own under its plain id (items listed without a source id). */
+@Composable
+internal fun rememberSourceIcons(library: Library): Map<String, ByteArray> {
+    val ext = rememberExtensionIcons(library)
+    val sources = rememberBrowseSources(library).orEmpty()
+    return remember(ext, sources) { ext + sources.mapNotNull { s -> pngDataUriBytes(s.icon)?.let { s.key to it } } }
+}

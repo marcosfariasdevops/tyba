@@ -12,8 +12,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.STORED_AS_IS
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.forEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.audioLanguagesOf
 import io.gitlab.marcosfariasdev.tyba.core.player.pickAudioLanguage
+import io.gitlab.marcosfariasdev.tyba.core.player.originalAudioOf
 import io.gitlab.marcosfariasdev.tyba.core.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -242,7 +245,7 @@ public class DownloadManager(
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
-                streams, e.type, e.height, e.audioOnly, pickAudioLanguage(audioLanguagesOf(streams), systemLanguage()), host.supportsManifests,
+                streams, e.type, e.height, e.audioOnly, pickAudioLanguage(audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams)), host.supportsManifests,
             )
             if (choice == DownloadChoice.Unavailable) {
                 dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
@@ -278,12 +281,27 @@ public class DownloadManager(
             }
             val subs = pickSubtitles(streams.subtitles, systemLanguage()).mapNotNull { s ->
                 runCatching {
-                    val suffix = s.url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
-                        .takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) } ?: "vtt"
-                    val f = File(dir, "$base.${s.language.replace(Regex("[^A-Za-z0-9-]"), "_")}.$suffix")
-                    f.delete()
-                    fetchTo(http, s.url, streams.playerHeaders, f)
-                    s.copy(url = f.path)
+                    val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
+                    val sub = File(dir, "$base.$lang.sub.part")
+                    sub.delete()
+                    fetchTo(http, s.url, streams.playerHeaders, sub)
+                    // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
+                    if (sub.length() > 10L shl 20) { sub.delete(); return@runCatching null }
+                    val out = runCatching { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
+                    if (out != null) {
+                        val f = File(dir, "$base.$lang.${out.format.extension}")
+                        f.delete()
+                        f.writeText(out.text)
+                        sub.delete()
+                        s.copy(url = f.path, format = out.format.name.lowercase())
+                    } else {
+                        val suffix = s.url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
+                            .takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) } ?: "vtt"
+                        val f = File(dir, "$base.$lang.$suffix")
+                        f.delete()
+                        check(sub.renameTo(f)) { "Cannot write ${f.path}" }
+                        s.copy(url = f.path)
+                    }
                 }.onFailure { if (it is CancellationException) throw it }.getOrNull()
             }
             val file = File(dir, "$base.$ext")

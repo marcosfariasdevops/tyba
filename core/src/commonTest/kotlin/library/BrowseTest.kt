@@ -3,7 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -30,6 +33,10 @@ private val MUSIC_BUNDLE = """globalThis.extension = { async search(q, cursor) {
   return { items: [{ id: "s", type: "music", title: "s", url: "https://m/s" }, { id: "m", type: "music", title: "m", url: "https://m/m" }] }; } };"""
 private val DUP_BUNDLE = """globalThis.extension = { async search(q, cursor) { return { items: [${item("x")}, ${item("x")}] }; } };"""
 
+private val SRC_BUNDLE = """globalThis.extension = {
+  async search(q, cursor, src) { return { items: [{ id: "x", type: "video", title: q + "@" + src, url: "https://e/x" }, { id: src, type: "video", title: src, url: "https://e/" + src }], nextCursor: src === "live" ? "n" : null }; },
+  async feed(cursor, section, src) { return { items: [{ id: "f", type: "video", title: "feed@" + src, url: "https://e/f" }] }; } };"""
+
 class BrowseTest {
     private suspend fun library(vararg exts: Pair<String, String> = arrayOf("test.ext" to BUNDLE), idSpace: String? = null): Library {
         val keys = Keys()
@@ -46,6 +53,14 @@ class BrowseTest {
 
     @Test fun interleaveRoundRobin() {
         assertEquals(listOf(1, 10, 20, 2, 21, 3), interleave(listOf(listOf(1, 2, 3), listOf(10), emptyList(), listOf(20, 21))))
+    }
+
+    @Test fun newestFirstSortsByDateWithUndatedLast() {
+        fun si(src: String, id: String, at: Long?) = SourcedItem(src, Item(id, if (src == "live") ContentType.LIVE else ContentType.VIDEO, id, "https://e/$id", publishedAtMillis = at))
+        val lives = listOf(si("live", "l-old", 100), si("live", "l-new", 300))
+        val videos = listOf(si("vid", "v-mid", 200), si("vid", "v-none", null), si("vid", "v-none2", null))
+        val chart = listOf(si("chart", "c-none", null))
+        assertEquals(listOf("l-new", "v-mid", "l-old", "c-none", "v-none", "v-none2"), newestFirst(listOf(lives, videos, chart)).map { it.item.id })
     }
 
     @Test fun searchAllMergesPagesAndFailures() = runBlocking<Unit> {
@@ -102,5 +117,24 @@ class BrowseTest {
 
         l.subscribe("test.ext", CreatorRef("dead", "Dead"))
         assertNotNull(l.db.subscriptions().get("test.ext", "dead")!!.lastError)
+    }
+
+    @Test fun searchAllCallsEachSourceWithItsId() = runBlocking<Unit> {
+        val m = manifest().copy(id = "x", sources = listOf(SourceSpec("videos", "V"), SourceSpec("live", "L")))
+        val keys = Keys()
+        val l = testLibrary()
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        val mb = lenientJson.encodeToString(m)
+        l.db.extensions().upsertInstalled(InstalledExtension("x", "https://repo.test/index.json", "X", "1.0.0", mb, SRC_BUNDLE, keys.sign(mb.encodeToByteArray(), SRC_BUNDLE.encodeToByteArray())))
+        val page = l.searchAll("q", listOf("x#videos", "x#live"))
+        // the shared id "x" shows once, under the first source
+        assertEquals(listOf("q@videos" to "x#videos", "videos" to "x#videos", "live" to "x#live"), page.items.map { it.item.title to it.key })
+        assertEquals(mapOf("x#live" to "n"), page.cursors)
+        assertEquals(emptyList(), page.items.filter { it.sourceId == null })
+        assertEquals(listOf("q@live", "live"), l.searchAll("q", listOf("x#videos", "x#live"), page.cursors).items.map { it.item.title })
+        assertEquals("feed@live", l.feed("x", "", sourceId = "live").items.single().title)
+        assertEquals("live", page.items.last().item.toPlayItem("x", "live").sourceId)
+        val failing = l.searchAll("q", listOf("x#videos", "missing#a"))
+        assertEquals(setOf("missing#a"), failing.failed.keys)
     }
 }

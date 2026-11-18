@@ -129,6 +129,18 @@ public data class HistoryEntry(
     val durationMillis: Long? = null,
     val lastWatchedAtMillis: Long,
     val finished: Boolean = false,
+    /** The part last watched, for items with parts or episodes; [positionMillis] and [durationMillis] are that part's. */
+    val partId: String? = null,
+    val partIndex: Int? = null,
+    val partCount: Int? = null,
+    /** "parts" or "episodes". */
+    val partsKind: String? = null,
+)
+
+@Entity(tableName = "part_progress", primaryKeys = ["source", "itemId", "partId"])
+public data class PartProgress(
+    val source: String, val itemId: String, val partId: String,
+    val positionMillis: Long = 0, val durationMillis: Long? = null, val finished: Boolean = false, val updatedAtMillis: Long,
 )
 
 @Entity(tableName = "queue", indices = [Index("position")])
@@ -149,13 +161,22 @@ public data class QueueEntry(
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 
 /** [builtin] null = a user playlist; built-ins are created on first read and cannot be renamed or deleted. */
-@Entity(tableName = "playlists", indices = [Index("builtin", unique = true)])
+@Entity(tableName = "playlists", indices = [Index("builtin", unique = true), Index("remoteSource", "remoteId", unique = true)])
 public data class Playlist(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val builtin: BuiltinPlaylist? = null,
     val createdAtMillis: Long = 0,
-)
+    val remoteSource: String? = null,
+    val remoteId: String? = null,
+    val syncedAtMillis: Long? = null,
+    /** The channel a synced playlist belongs to, from the source; null for local playlists and when the source did not say. */
+    val remoteCreatorId: String? = null,
+    val remoteCreatorName: String? = null,
+    val remoteCreatorAvatar: String? = null,
+) {
+    val synced: Boolean get() = remoteSource != null
+}
 
 @Entity(
     tableName = "playlist_items",

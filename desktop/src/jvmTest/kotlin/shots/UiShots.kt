@@ -26,6 +26,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.test.isRoot
+import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -45,6 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.download.ARCHIVE_CARD_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.core.library.*
@@ -58,6 +62,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -94,11 +100,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
 
     private class FakeEngine : PlayerEngine {
         val s = MutableStateFlow(EngineState())
+        var position = 754_000L
         override val state: StateFlow<EngineState> = s
         override val events = emptyFlow<EngineEvent>()
         override fun load(source: MediaSource) {
             s.value = EngineState(
-                loaded = true, positionMillis = 754_000, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
+                loaded = true, positionMillis = position, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
                 videoHeights = listOf(360, 720, 1080), audioTracks = listOf(Track("a1", "English", "en"), Track("a2", "Portuguese", "pt")),
                 selectedAudio = "a1", subtitleTracks = listOf(Track("s1", "English", "en")),
             )
@@ -137,11 +144,22 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         override suspend fun fetchManifest(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (Long) -> Unit) {}
     }
 
+    // why: never closed, so the chat session stays connected and does not reconnect during a shot
+    private val scriptedChat = ChatConnector {
+        val lines = File(System.getProperty("fixtures.dir"), "fake-channel/chat-frames.txt").readLines().filter { it.isNotBlank() }
+        val ch = Channel<String>(Channel.UNLIMITED).also { c -> lines.forEach { c.trySend(it) } }
+        object : ChatConnection {
+            override val frames: ReceiveChannel<String> = ch
+            override suspend fun send(frame: String) {}
+            override suspend fun close() {}
+        }
+    }
+
     private class Env(val library: Library, val ui: PlayerUi)
 
     private fun env(seed: Boolean): Env {
         val builder = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path) else Room.inMemoryDatabaseBuilder<TybaDatabase>()
-        val library = Library(builder.setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        val library = Library(builder.setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), chatConnector = scriptedChat)
         val platform = FakePlatform()
         val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // not started: queued downloads stay as seeded rows and nothing touches the network
@@ -219,11 +237,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             if (category != null) click(category)
         }
         shot("feed-auto")
-        shot("feed-1", steps = density(FeedDensity.ONE))
-        shot("feed-2", steps = density(FeedDensity.TWO))
-        shot("feed-3", steps = density(FeedDensity.THREE))
-        shot("feed-4", steps = density(FeedDensity.FOUR))
+        shot("feed-1", steps = density(FeedDensity(columns = 1)))
+        shot("feed-2", steps = density(FeedDensity(columns = 2)))
+        shot("feed-3", steps = density(FeedDensity(columns = 3)))
+        shot("feed-4", steps = density(FeedDensity(columns = 4)))
         shot("feed-list", steps = density(FeedDensity.LIST))
+        shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("Layout") }
         shot("feed-layout-menu") { clickDesc("Layout") }
         shot("feed-archive-card") { e -> runBlocking { e.library.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
         shot("feed-type-filter") { click("Podcast") }
@@ -257,7 +276,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
         shot("browse") { click("Browse") }
-        shot("browse-explore-recent") { click("Browse"); click("Recent") }
+        shot("browse-explore-section-menu") { click("Browse"); clickDesc("Section") }
+        shot("browse-explore-recent") { click("Browse"); clickDesc("Section"); click("Recent") }
+        shot("browse-explore-source-menu") { click("Browse"); click("All") }
+        shot("browse-explore-one-source") { click("Browse"); click("All"); click("Fake Channel") }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
         if (sizeName == "desktop") shot("browse-header-search") {
             onAllNodes(hasSetTextAction()).onFirst().apply { performTextInput("rust compiler internals"); performImeAction() }
@@ -267,6 +289,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings") { settings() }
         shot("settings-playback") { settings("Playback") }
         shot("settings-playback-choice") { settings("Playback"); click("Default quality") }
+        if (sizeName == "phone") shot("settings-playback-captions") { settings("Playback"); click("Preferred language") }
         shot("settings-integrations") { settings("Third-party integrations") }
         shot("settings-integrations-on") { e ->
             kotlinx.coroutines.runBlocking {
@@ -290,6 +313,19 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-about-libraries") { settings("About"); click("Open source projects") }
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
         shot("player") { e -> e.ui.open(item("rss", "p1")) }
+        shot("mini-player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.controller.open(item("rss", "p1")) }
+        fun ComposeUiTest.musicPlayer(e: Env) {
+            runBlocking {
+                e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true"))
+                e.library.clearQueue()
+                listOf("Paper Lanterns" to "Kite Season", "Glasshouse" to "Mira Vale", "Low Orbit" to "Neon Harbor", "Saltwater Radio" to "The Quiet Fleet", "Northbound" to "Kite Season", "Amber Hours" to "Mira Vale")
+                    .forEachIndexed { i, (t, a) -> e.library.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }
+            }
+            e.ui.open(PlayItem("fake-channel", "up1", ContentType.MUSIC, "Slow Tide", "https://fake-channel.example.com/watch/up1", "fc-full", "Neon Harbor", thumbs.square(1), 214))
+        }
+        shot("music-player") { e -> musicPlayer(e) }
+        shot("music-player-queue") { e -> musicPlayer(e); if (sizeName == "phone") click("NEXT") }
+        shot("player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.open(item("rss", "p1")) }
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
         shot("player-queue") { e -> e.ui.open(item("rss", "p1")) }
         shot("empty-feed", seed = false)
@@ -313,6 +349,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("channel-subscribe-dialog") { search(); clickDesc("More"); click("Subscribe to Shorts Only") }
         shot("channel-single-tab") { search(); click("Shorts Only") }
         fun ComposeUiTest.expectText(t: String) = waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty() }
+        shot("browse-sources") { click("Browse"); click("All"); expectText("Fake Videos"); expectText("Fake Live") }
+        shot("browse-sources-search") { search(); expectText("Fake Videos"); expectText("Fake Live") }
         shot("browse-back-from-channel") { search(); click("Shorts Only"); clickDesc("Back"); expectText("cats 1") }
         shot("browse-back-from-video") { e -> search(); click("cats 1"); e.ui.expanded = false; settle(); expectText("cats 1") }
         shot("browse-back-from-playlist") {
@@ -323,12 +361,40 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         fun ComposeUiTest.fcPlayer(e: Env) = e.ui.open(PlayItem("fake-channel", "up1", ContentType.VIDEO, "Upload 1", "https://fake-channel.example.com/watch/up1", "fc-full", "Fake Channel"))
         shot("player-tabs") { e -> fcPlayer(e); expectText("Queue"); expectText("Up next"); expectText("Chapters") }
+        shot("player-chat") { e ->
+            e.ui.open(PlayItem("fake-channel", "lv0", ContentType.LIVE, "Live now", "https://fake-channel.example.com/watch/lv0", "fc-full", "Fake Channel"))
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("hello chat", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            expectText("Chat")
+        }
+        fun ComposeUiTest.fcOpen(e: Env, id: String, mode: CommentsMode? = null, positionMillis: Long? = null, type: ContentType = ContentType.VIDEO) {
+            mode?.let { runBlocking { e.library.setCommentsMode(it) } }
+            positionMillis?.let { (e.ui.platform.engine as FakeEngine).position = it }
+            e.ui.open(PlayItem("fake-channel", id, type, "Item $id", "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel"))
+        }
+        // why: the overlay's frame loop never lets waitForIdle return while the clock auto-advances, so these shots step virtual time by hand
+        fun ComposeUiTest.drift() { mainClock.autoAdvance = false; settle(3000) }
+        shot("player-parts") { e -> fcOpen(e, "pt1"); expectText("Parts") }
+        shot("player-episodes") { e -> fcOpen(e, "ep1"); expectText("Episodes") }
+        shot("player-comments-panel") { e -> fcOpen(e, "up1", CommentsMode.PANEL, 120_000); expectText("Comments") }
+        shot("player-comments-overlay") { e -> fcOpen(e, "up1", CommentsMode.OVERLAY, 120_000); drift() }
+        shot("player-chat-overlay") { e -> fcOpen(e, "lv0", CommentsMode.OVERLAY, type = ContentType.LIVE); drift() }
+        shot("player-no-chat") { e -> fcPlayer(e); expectText("Up next"); check(onAllNodes(hasText("Chat")).fetchSemanticsNodes().isEmpty()) { "Chat tab on a VOD" } }
         shot("player-tabs-up-next") { e -> fcPlayer(e); click("Up next"); expectText("Related video 1") }
         shot("player-tabs-chapters") { e -> fcPlayer(e); click("Chapters"); expectText("Main part") }
         shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); expectText("Related video 1") }
         shot("player-like-toggle") { e -> fcPlayer(e); click("Like"); expectText("Liked") }
         shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Disliked") }
-        shot("library-playlists") { library("Playlists"); expectText("Disliked") }
+        // why: a playlist card's text is cleared for its merged description, so cards are found by description
+        fun ComposeUiTest.playlist(name: String) {
+            val card = hasContentDescription(name, substring = true) and hasClickAction()
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Liked", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasScrollAction()).onLast().performScrollToNode(card)
+            tap(card, false)
+        }
+        shot("library-playlists") { library("Playlists"); waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Disliked", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
+        shot("library-playlist-open") { library("Playlists"); playlist("Retro computing"); expectText("Shuffle") }
+        shot("library-playlist-synced") { library("Playlists"); playlist("Synced starters"); expectText("Sync now") }
+        shot("library-playlist-import") { library("Playlists"); clickDesc("Add from link"); expectText("Add a playlist from a link") }
         shot("settings-integrations-ryd") { e ->
             runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
             settings("Third-party integrations")
@@ -346,7 +412,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-zh", steps = lang("zh-CN"))
         shot("settings-extensions-pt-br") { e -> lang("pt-BR")(this, e); if (onAllNodes(hasContentDescription("Configurações"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Configurações") else click("Configurações"); click("Extensões"); expectText("Instalar manualmente") }
         shot("settings-language-switch") { settings("Language"); click("Language of the app"); click("简体中文"); settle(); expectText("语言") }
-        shot("feed-members-only", steps = density(FeedDensity.TWO))
+        shot("feed-members-only", steps = density(FeedDensity(columns = 2)))
         shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }
         work.deleteRecursively()
@@ -393,6 +459,9 @@ private suspend fun seed(lib: Library, thumbs: File) {
     items.forEachIndexed { i, f -> if (f.source != RSS_SOURCE) db.itemCategories().put(ItemCategory(f.source, f.itemId, cats[i % cats.size])) }
     subs.forEachIndexed { i, s -> if (s.source != RSS_SOURCE) db.subscriptions().setCategory(s.source, s.creatorId, cats[i % cats.size]) }
     db.settings().put(Setting(VIDEO_CATEGORY_SETTING, "true"))
+    // why: shots must not change with the host's accent or light/dark setting
+    db.settings().put(Setting(THEME_PALETTE_SETTING, "TYBA"))
+    db.settings().put(Setting(THEME_MODE_SETTING, "DARK"))
     lib.setArchiveCardDone()
     lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
@@ -402,6 +471,9 @@ private suspend fun seed(lib: Library, thumbs: File) {
     lib.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.addToPlaylist(p, items[it].toPlayItem()) } }
     lib.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.addToPlaylist(p, it.toPlayItem()) } }
     lib.createPlaylist("Empty for later")
+    lib.db.playlists().insert(Playlist(name = "Synced starters", createdAtMillis = now, remoteSource = "fake-channel", remoteId = "starters", syncedAtMillis = now)).let { p ->
+        lib.db.playlists().insertEntries(listOf(4, 12, 20).mapIndexed { i, n -> items[n].let { f -> PlaylistEntry(p, f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, f.durationSeconds, i, now) } })
+    }
     // history: finished, partial and a podcast
     items.take(6).forEachIndexed { i, f ->
         val dur = (f.durationSeconds ?: 600) * 1000
@@ -432,17 +504,22 @@ private suspend fun seed(lib: Library, thumbs: File) {
         db.extensions().addGrants(listOf(Grant(id, "$id.example.com")))
         if (id == "fake-live") db.extensions().addGrants(listOf(Grant(id, "mirror-one.example.net"), Grant(id, "mirror-two.example.net")))
     }
-    val dir = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktop:shots task" }, "fake-channel")
-    val manifest = File(dir, "manifest.json").readBytes()
-    val bundle = File(dir, "dist/index.js").readBytes()
-    val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
-    val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
-    val msg = signedMessage(manifest, bundle)
-    val sig = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(secret, 0, msg, 0, msg.size, it, 0) }
-    val b64 = java.util.Base64.getEncoder()
-    val fcRepo = "https://fixtures.example.org/index.json"
-    db.extensions().insertRepos(listOf(Repo(fcRepo, b64.encodeToString(public), now - 20 * 24 * h)))
-    db.extensions().upsertInstalled(InstalledExtension("fake-channel", fcRepo, "Fake Channel", "1.0.0", manifest.decodeToString(), bundle.decodeToString(), b64.encodeToString(sig), now - 10 * 24 * h))
+    val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktop:shots task" })
+    // why: each fixture is a real signed extension with its own repo row and key
+    suspend fun install(id: String, name: String, repoUrl: String) {
+        val dir = File(fixtures, id)
+        val manifest = File(dir, "manifest.json").readBytes()
+        val bundle = File(dir, "dist/index.js").readBytes()
+        val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
+        val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
+        val msg = signedMessage(manifest, bundle)
+        val sig = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(secret, 0, msg, 0, msg.size, it, 0) }
+        val b64 = java.util.Base64.getEncoder()
+        db.extensions().insertRepos(listOf(Repo(repoUrl, b64.encodeToString(public), now - 20 * 24 * h)))
+        db.extensions().upsertInstalled(InstalledExtension(id, repoUrl, name, "1.0.0", manifest.decodeToString(), bundle.decodeToString(), b64.encodeToString(sig), now - 10 * 24 * h))
+    }
+    install("fake-channel", "Fake Channel", "https://fixtures.example.org/index.json")
+    install("fake-sources", "Fake Sources", "https://fixtures-sources.example.org/index.json")
     lib.openRuntime("fake-channel")!!.use { check(it.creator("fc-full").tabs.size == 5) }
 }
 

@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -63,6 +64,43 @@ class SelectionTest {
         assertEquals("pt", pickAudioLanguage(listOf("en", "pt"), "pt-BR"))
         assertEquals("de", pickAudioLanguage(listOf("de", "en"), "fr"))
         assertNull(pickAudioLanguage(emptyList(), "fr"))
+        assertEquals("en", pickAudioLanguage(listOf("pt", "en"), "fr", original = "en"))
+        assertEquals("en", pickAudioLanguage(listOf("pt", "en"), "pt-BR", original = "en", saved = ORIGINAL_AUDIO))
+        assertEquals("pt", pickAudioLanguage(listOf("pt", "en", "es"), "fr", original = "en", saved = "pt-BR"))
+        assertEquals("en", pickAudioLanguage(listOf("pt", "en"), "fr", original = "en", saved = "ja"))
+    }
+
+    @Test fun originalAndLabels() {
+        val st = Streams(
+            listOf(
+                Stream("a", StreamKind.AUDIO_ONLY, language = "pt", label = "Portuguese (dubbed)"),
+                Stream("b", StreamKind.AUDIO_ONLY, language = "en", label = "English (original)", original = true),
+            ),
+        )
+        assertEquals("en", originalAudioOf(st))
+        assertEquals("English (original)", audioLabelsOf(st)["en"])
+        assertEquals("pt", originalAudioOf(st.copy(streams = st.streams.map { it.copy(original = false) })))
+    }
+
+    @Test fun translation() {
+        val st = Streams(
+            emptyList(),
+            subtitles = listOf(
+                Subtitle("asr", "en", auto = true, translateUrl = "asr&tlang={lang}"),
+                Subtitle("own", "de", translateUrl = "own&tlang={lang}"),
+            ),
+            translations = listOf("pt", "ja"),
+        )
+        val t = translatedSubtitle(st, "pt-BR", "Portuguese (auto-translated)")!!
+        assertEquals("own&tlang=pt", t.url)
+        assertEquals("pt", t.language)
+        assertTrue(t.auto)
+        assertNull(translatedSubtitle(st, "fr", null))
+        assertNull(translatedSubtitle(st.copy(subtitles = listOf(Subtitle("x", "en"))), "pt", null))
+        assertTrue(hasSubtitle(st, "de-DE"))
+        assertEquals("en", spokenLanguage(st, null))
+        assertEquals("pt", spokenLanguage(st, "pt"))
+        assertNull(spokenLanguage(st.copy(subtitles = listOf(Subtitle("x", "en"))), null))
     }
 
     @Test fun choices() {
