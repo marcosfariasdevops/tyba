@@ -34,6 +34,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.autoBackupIfDue
 import io.gitlab.marcosfariasdev.tyba.core.library.autoCategory
 import io.gitlab.marcosfariasdev.tyba.core.library.setAutoCategory
+import io.gitlab.marcosfariasdev.tyba.core.library.setVideoCategories
+import io.gitlab.marcosfariasdev.tyba.core.library.videoCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
@@ -122,6 +124,10 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         val autoCategory by remember { library.autoCategory() }.collectAsState(false)
         SwitchRow(stringResource(Res.string.data_auto_category), stringResource(Res.string.data_auto_category_hint), autoCategory) {
             scope.launch { library.setAutoCategory(it) }
+        }
+        val videoCategories by remember { library.videoCategories() }.collectAsState(false)
+        SwitchRow(stringResource(Res.string.data_video_category), stringResource(Res.string.data_video_category_hint), videoCategories) {
+            scope.launch { library.setVideoCategories(it) }
         }
         ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
         ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }

@@ -19,7 +19,9 @@
     <string name="data_restored">备份已恢复</string>
     <string name="data_folder_set">文件夹已保存</string>
     <string name="data_auto_category">按分类分组</string>
-    <string name="data_auto_category_hint">按每个频道最新视频在来源上的分类（如 Gaming、Music）放入同名分组。每个频道只检查一次，你的修改会保留。</string>
+    <string name="data_auto_category_hint">按每个频道最近视频在来源上最常见的分类（如 Gaming、Music）放入同名分组。每个频道只检查一次，你的修改会保留。</string>
+    <string name="data_video_category">按视频分类筛选动态</string>
+    <string name="data_video_category_hint">查询最近 30 天每个视频的分类，多主题的频道会按视频区分。每个视频多一次请求。</string>
     <string name="data_section_subscriptions">订阅</string>
     <string name="data_section_backup">备份</string>
     <string name="data_choose_file">选择文件</string>
