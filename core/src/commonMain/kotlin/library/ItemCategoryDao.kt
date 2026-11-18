@@ -17,5 +17,4 @@ public interface ItemCategoryDao {
     public fun observeByCreator(): Flow<List<CreatorCategory>>
 }
 
-/** One category among a channel's cached items. */
 public data class CreatorCategory(val source: String, val creatorId: String, val category: String)

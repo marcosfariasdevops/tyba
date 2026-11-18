@@ -33,7 +33,6 @@ private suspend fun Library.setCategorySwitch(key: String, on: Boolean) {
     if (on) categorizeLater()
 }
 
-/** How the feed and the subscriptions are sorted into categories: off, one per channel, or per video (a channel can be in several). */
 public enum class CategoryMode { OFF, CHANNEL, VIDEO }
 
 // why: kept as the two switches, so settings and backups from before the choice keep working; per video wins when both are on
@@ -46,7 +45,6 @@ public suspend fun Library.setCategoryMode(mode: CategoryMode) {
     setCategorySwitch(VIDEO_CATEGORY_SETTING, mode == CategoryMode.VIDEO)
 }
 
-/** Each subscription's categories for [mode]: its own (by channel) or those of its cached items (by video). Empty when off. */
 public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, Set<String>>> = when (mode) {
     CategoryMode.OFF -> flowOf(emptyMap())
     CategoryMode.CHANNEL -> db.subscriptions().observe().map { subs ->
@@ -57,9 +55,8 @@ public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, 
     }
 }
 
-/** The categories to offer as filters for [mode]: by channel, most channels first; by video, most items first. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-public fun Library.categoryChoices(): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
+public fun Library.filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
     when (mode) {
         CategoryMode.VIDEO -> feedCategories()
         else -> subscriptionCategories(mode).map { byKey -> byKey.values.flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }

@@ -132,7 +132,7 @@ class AutoCategoryTest {
         val l = library()
         l.subWith("a", "Music", "Gaming", "Gaming"); l.subWith("b", "Music")
         l.categorizePending()
-        assertEquals(CategoryMode.CHANNEL to listOf("Gaming", "Music"), l.categoryChoices().first())
+        assertEquals(CategoryMode.CHANNEL to listOf("Gaming", "Music"), l.filterCategoriesMostUsedFirst().first())
         assertEquals(mapOf(SubKey("test.ext", "a") to setOf("Gaming"), SubKey("test.ext", "b") to setOf("Music")), l.subscriptionCategories(CategoryMode.CHANNEL).first())
         assertEquals(3, l.feed(FeedFilter(categories = setOf("Gaming"))).first().size)
     }

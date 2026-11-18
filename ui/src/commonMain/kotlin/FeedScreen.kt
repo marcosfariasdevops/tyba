@@ -60,9 +60,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
-import io.gitlab.marcosfariasdev.tyba.core.library.feedCategories
+import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
-import io.gitlab.marcosfariasdev.tyba.core.library.videoCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.watched
@@ -85,7 +85,7 @@ internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.MUSIC -> Res.string.type_music
 }
 
-private fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
+internal fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
 
 internal fun duration(s: Long): String {
     val h = s / 3600
@@ -110,8 +110,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val items by remember(filter) { library.feed(filter) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val groups by remember { library.db.groups().observe() }.collectAsState(null)
-    val videoCategories by remember { library.videoCategories() }.collectAsState(false)
-    val categories by remember { library.feedCategories() }.collectAsState(emptyList())
+    val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
     val watched by remember { library.watched() }.collectAsState(emptyMap())
@@ -128,7 +127,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
-    if (!videoCategories && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
+    if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
 
     fun refresh() {
         if (refreshing) return
@@ -157,7 +156,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             AppBar(
                 stringResource(Res.string.nav_feed),
-                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), categories.takeIf { videoCategories }.orEmpty(), filter) { filter = it } },
+                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), categories, filter) { filter = it } },
             ) {
                 if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.sources.isNotEmpty())
                 LayoutAction(library, LayoutScreen.FEED, density, width)
@@ -237,13 +236,7 @@ private fun FilterBar(groups: List<Group>, categories: List<String>, filter: Fee
             )
         }
         if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-        categories.forEach { c ->
-            val on = c in filter.categories
-            FilterChip(
-                on, { onChange(filter.copy(categories = filter.categories.toggle(c))) }, { Text(c) },
-                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
-            )
-        }
+        categories.forEach { c -> CategoryChip(c, c in filter.categories) { onChange(filter.copy(categories = filter.categories.toggle(c))) } }
     }
 }
 

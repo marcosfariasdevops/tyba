@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -230,6 +231,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-item-menu") { clickDesc("More") }
         shot("feed-list-item-menu") { e -> density(FeedDensity.LIST)(this, e); clickDesc("More") }
         shot("feed-group") { click("Retro") }
+        shot("feed-category") { onAllNodes(hasText("Gaming") and hasClickAction()).onFirst().performScrollTo(); click("Gaming") }
+        shot("subscriptions-category") { click("Subscriptions"); click("Gaming") }
+        shot("subscriptions-by-channel") { e -> runBlocking { e.library.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.library.db.settings().delete(VIDEO_CATEGORY_SETTING) }; click("Subscriptions") }
+        shot("settings-data-category-mode") { settings("Data & backup"); click("Categorize automatically") }
         shot("subscriptions") { click("Subscriptions") }
         shot("subscriptions-group") { click("Subscriptions"); click("Retro") }
         shot("subscriptions-channel-menu") { click("Subscriptions"); click("Retro Bytes") }
@@ -384,6 +389,10 @@ private suspend fun seed(lib: Library, thumbs: File) {
         )
     }
     db.feed().upsertAll(items)
+    val cats = listOf("Science & Technology", "Gaming", "Music", "Education", "Entertainment", "Science & Technology", "Travel & Events", "Howto & Style")
+    items.forEachIndexed { i, f -> if (f.source != RSS_SOURCE) db.itemCategories().put(ItemCategory(f.source, f.itemId, cats[i % cats.size])) }
+    subs.forEachIndexed { i, s -> if (s.source != RSS_SOURCE) db.subscriptions().setCategory(s.source, s.creatorId, cats[i % cats.size]) }
+    db.settings().put(Setting(VIDEO_CATEGORY_SETTING, "true"))
     lib.setArchiveCardDone()
     lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())

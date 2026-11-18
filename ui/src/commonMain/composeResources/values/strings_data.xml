@@ -18,10 +18,6 @@
     <string name="data_backed_up">Backup saved</string>
     <string name="data_restored">Backup restored</string>
     <string name="data_folder_set">Folder saved</string>
-    <string name="data_auto_category">Group by category</string>
-    <string name="data_auto_category_hint">Puts each channel in a group named after the most common category of its latest videos on the source, like Gaming or Music. Each channel is checked once, so your changes stay.</string>
-    <string name="data_video_category">Filter the feed by video category</string>
-    <string name="data_video_category_hint">Looks up the category of each video from the last 30 days, so a channel with several topics splits by video. One extra request per video.</string>
     <string name="data_section_subscriptions">Subscriptions</string>
     <string name="data_section_backup">Backup</string>
     <string name="data_choose_file">Choose file</string>
@@ -32,4 +28,11 @@
     <string name="data_auto_hint">Off. Choose a folder to keep a recent backup in it.</string>
     <string name="data_auto_off">Automatic backup turned off</string>
     <string name="data_change_folder">Change</string>
+    <string name="data_category_mode">Categorize automatically</string>
+    <string name="data_category_off">Off</string>
+    <string name="data_category_channel">By channel</string>
+    <string name="data_category_video">By video</string>
+    <string name="data_category_off_hint">Sorts the feed and your subscriptions by the source\'s category, like Gaming or Music.</string>
+    <string name="data_category_channel_hint">Each channel takes the most common category of its latest videos and joins a group of that name. Checked once per channel, so your changes stay.</string>
+    <string name="data_category_video_hint">Each video from the last 30 days keeps its own category, so a channel can be in several. One extra request per video.</string>
 </resources>
