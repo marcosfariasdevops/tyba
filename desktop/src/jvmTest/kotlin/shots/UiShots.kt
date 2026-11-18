@@ -100,11 +100,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
 
     private class FakeEngine : PlayerEngine {
         val s = MutableStateFlow(EngineState())
+        var position = 754_000L
         override val state: StateFlow<EngineState> = s
         override val events = emptyFlow<EngineEvent>()
         override fun load(source: MediaSource) {
             s.value = EngineState(
-                loaded = true, positionMillis = 754_000, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
+                loaded = true, positionMillis = position, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
                 videoHeights = listOf(360, 720, 1080), audioTracks = listOf(Track("a1", "English", "en"), Track("a2", "Portuguese", "pt")),
                 selectedAudio = "a1", subtitleTracks = listOf(Track("s1", "English", "en")),
             )
@@ -354,6 +355,18 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("hello chat", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             expectText("Chat")
         }
+        fun ComposeUiTest.fcOpen(e: Env, id: String, mode: CommentsMode? = null, positionMillis: Long? = null, type: ContentType = ContentType.VIDEO) {
+            mode?.let { runBlocking { e.library.setCommentsMode(it) } }
+            positionMillis?.let { (e.ui.platform.engine as FakeEngine).position = it }
+            e.ui.open(PlayItem("fake-channel", id, type, "Item $id", "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel"))
+        }
+        // why: the overlay's frame loop never lets waitForIdle return while the clock auto-advances, so these shots step virtual time by hand
+        fun ComposeUiTest.drift() { mainClock.autoAdvance = false; settle(3000) }
+        shot("player-parts") { e -> fcOpen(e, "pt1"); expectText("Parts") }
+        shot("player-episodes") { e -> fcOpen(e, "ep1"); expectText("Episodes") }
+        shot("player-comments-panel") { e -> fcOpen(e, "up1", CommentsMode.PANEL, 120_000); expectText("Comments") }
+        shot("player-comments-overlay") { e -> fcOpen(e, "up1", CommentsMode.OVERLAY, 120_000); drift() }
+        shot("player-chat-overlay") { e -> fcOpen(e, "lv0", CommentsMode.OVERLAY, type = ContentType.LIVE); drift() }
         shot("player-no-chat") { e -> fcPlayer(e); expectText("Up next"); check(onAllNodes(hasText("Chat")).fetchSemanticsNodes().isEmpty()) { "Chat tab on a VOD" } }
         shot("player-tabs-up-next") { e -> fcPlayer(e); click("Up next"); expectText("Related video 1") }
         shot("player-tabs-chapters") { e -> fcPlayer(e); click("Chapters"); expectText("Main part") }
