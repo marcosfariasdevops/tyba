@@ -35,4 +35,11 @@
     <string name="data_category_off_hint">Organiza o feed e suas inscrições pela categoria da fonte, como Jogos ou Música.</string>
     <string name="data_category_channel_hint">Cada canal fica com a categoria mais comum dos seus vídeos recentes e entra num grupo com esse nome. Cada canal é verificado uma vez, então suas mudanças ficam.</string>
     <string name="data_category_video_hint">Cada vídeo dos últimos 30 dias fica com a própria categoria, então um canal pode estar em várias. Uma requisição a mais por vídeo.</string>
+    <string name="failed_title">Inscrições com falha</string>
+    <string name="failed_empty">Todas as inscrições foram atualizadas.</string>
+    <string name="failed_none">Nenhuma no momento</string>
+    <string name="failed_count">%1$d com falha</string>
+    <string name="failed_retry">Tentar de novo</string>
+    <string name="failed_retry_ok">Atualizada</string>
+    <string name="failed_retry_failed">Ainda com falha: %1$s</string>
 </resources>

@@ -18,4 +18,5 @@
     <string name="subs_group_empty">此分组中还没有频道。</string>
     <string name="subs_manage_groups">管理分组</string>
     <string name="subs_groups_short">分组</string>
+    <string name="subs_failed_badge">上次更新失败</string>
 </resources>

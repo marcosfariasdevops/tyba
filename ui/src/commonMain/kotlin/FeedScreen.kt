@@ -134,13 +134,14 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
 
     var progress by remember { mutableStateOf<RefreshProgress?>(null) }
+    val shell = LocalShell.current
     fun refresh() {
         if (refreshing) return
         scope.launch {
             refreshing = true
             try {
                 val r = library.refresh { progress = it }
-                if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size))
+                if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
                 if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
             } finally {
                 refreshing = false

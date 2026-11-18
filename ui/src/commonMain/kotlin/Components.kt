@@ -62,6 +62,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
@@ -109,7 +110,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The app's one snackbar: [show] returns at once and outlives the screen that called it. */
 internal class Notices(val host: SnackbarHostState, private val scope: CoroutineScope) {
-    fun show(message: String) { scope.launch { host.showSnackbar(message) } }
+    fun show(message: String, action: String? = null, onAction: () -> Unit = {}) {
+        scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
+    }
 }
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
@@ -124,6 +127,7 @@ internal class Shell(
     val openChannel: (ChannelRoute) -> Unit,
     val reselectedRoutes: SharedFlow<String>,
     val topNav: Boolean = false,
+    val openFailedSubscriptions: () -> Unit = {},
 ) {
     var pendingSearch by mutableStateOf<String?>(null)
 }
