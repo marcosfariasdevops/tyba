@@ -35,7 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -65,9 +66,10 @@ internal class ExploreSession(private val scope: CoroutineScope) {
 
     fun loadSections(library: Library, source: String) {
         if (source in sections) return
+        val (ext, sid) = parseSourceKey(source)
         scope.launch {
             sections[source] = try {
-                Result.success(library.feeds(source))
+                Result.success(library.feeds(ext, sid))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -82,10 +84,11 @@ internal class ExploreSession(private val scope: CoroutineScope) {
         if (more && (prev == null || prev.loading || prev.cursor == null)) return
         if (!more && prev != null && (prev.loading || prev.error == null)) return
         feeds[key] = (if (more) prev!! else FeedState()).copy(loading = true, error = null)
+        val (ext, sid) = parseSourceKey(source)
         scope.launch {
             feeds[key] = try {
-                val page = library.feed(source, section, if (more) prev?.cursor else null)
-                val items = page.items.map { SourcedItem(source, it) }
+                val page = library.feed(ext, section, if (more) prev?.cursor else null, sid)
+                val items = page.items.map { SourcedItem(ext, it, sid) }
                 val all = if (more) (prev!!.items + items).distinctBy { it.item.id } else items
                 FeedState(all, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
             } catch (e: CancellationException) {
@@ -99,15 +102,15 @@ internal class ExploreSession(private val scope: CoroutineScope) {
 
 /** [sections]: each feeding source's sections, in source order. [section] null: the All view, every source's first section newest first. */
 internal class ExploreView(
-    val sources: List<InstalledExtension>, val source: String, val sections: List<Pair<InstalledExtension, List<FeedSection>>>?, val section: FeedSection?,
+    val sources: List<BrowseSource>, val source: String, val sections: List<Pair<BrowseSource, List<FeedSection>>>?, val section: FeedSection?,
     val sectionsError: String?, val state: FeedState?, val loadMore: (() -> Unit)?,
     val pickSource: (String) -> Unit, val pickSection: (String, String) -> Unit,
 )
 
 @Composable
-internal fun rememberExplore(library: Library, session: ExploreSession, sources: List<InstalledExtension>): ExploreView? {
+internal fun rememberExplore(library: Library, session: ExploreSession, sources: List<BrowseSource>): ExploreView? {
     if (sources.isEmpty()) return null
-    val ids = sources.map { it.id }
+    val ids = sources.map { it.key }
     val source = session.source?.takeIf { it in ids || (it == ALL_SOURCES && ids.size > 1) } ?: if (ids.size > 1) ALL_SOURCES else ids.first()
     val all = source == ALL_SOURCES
     val members = if (all) ids else listOf(source)
@@ -130,7 +133,7 @@ internal fun rememberExplore(library: Library, session: ExploreSession, sources:
         loading = pending || states.size < feeding.size || states.any { it.second.loading },
         error = states.mapNotNull { it.second.error }.takeIf { it.isNotEmpty() }?.joinToString("; "),
     )
-    val byId = sources.associateBy { it.id }
+    val byId = sources.associateBy { it.key }
     return ExploreView(
         sources, source, loaded.takeIf { it.isNotEmpty() }?.map { (s, l) -> byId.getValue(s) to l }, section, sectionsError, state,
         loadMore = { states.filter { it.second.cursor != null }.forEach { (k, _) -> session.load(library, k.first, k.second, more = true) } },
@@ -158,7 +161,7 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
     val current = view.section
     val texts = LocalExtensionTexts.current
     FilterChip(
-        true, { open = true }, { Text(current?.title?.ifEmpty { null }?.let { texts.of(view.source, it) } ?: mix) }, Modifier.semantics { contentDescription = label },
+        true, { open = true }, { Text(current?.title?.ifEmpty { null }?.let { texts.of(parseSourceKey(view.source).first, it) } ?: mix) }, Modifier.semantics { contentDescription = label },
         leadingIcon = { Icon(current?.let { feedSectionIcon(it.title) } ?: Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
@@ -174,15 +177,16 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
             if (view.sources.size > 1) {
                 HorizontalDivider()
                 Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    ExtensionIcon(e.name, icons[e.id], FilterChipDefaults.IconSize)
-                    Text(e.name, Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    val name = texts.of(e.extensionId, e.name)
+                    ExtensionIcon(name, icons[e.key], FilterChipDefaults.IconSize)
+                    Text(name, Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
             named.forEach { s ->
                 DropdownMenuItem(
-                    { Text(texts.of(e.id, s.title)) }, { open = false; view.pickSection(e.id, s.id) },
+                    { Text(texts.of(e.extensionId, s.title)) }, { open = false; view.pickSection(e.key, s.id) },
                     leadingIcon = { Icon(feedSectionIcon(s.title), null) },
-                    trailingIcon = { if (view.source == e.id && current?.id == s.id) Icon(Icons.Default.Check, null) },
+                    trailingIcon = { if (view.source == e.key && current?.id == s.id) Icon(Icons.Default.Check, null) },
                 )
             }
         }
@@ -192,10 +196,12 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
 @Composable
 private fun SourceMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = Box {
     var open by remember { mutableStateOf(false) }
-    val picked = view.sources.firstOrNull { it.id == view.source }
+    val texts = LocalExtensionTexts.current
+    val picked = view.sources.firstOrNull { it.key == view.source }
+    val pickedName = picked?.let { texts.of(it.extensionId, it.name) }
     FilterChip(
-        true, { open = true }, { Text(picked?.name ?: stringResource(Res.string.common_all)) },
-        leadingIcon = { if (picked != null) ExtensionIcon(picked.name, icons[picked.id], FilterChipDefaults.IconSize) else Icon(Icons.Default.Apps, null, Modifier.size(FilterChipDefaults.IconSize)) },
+        true, { open = true }, { Text(pickedName ?: stringResource(Res.string.common_all)) },
+        leadingIcon = { if (picked != null) ExtensionIcon(pickedName!!, icons[picked.key], FilterChipDefaults.IconSize) else Icon(Icons.Default.Apps, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
     DropdownMenu(open, { open = false }) {
@@ -205,10 +211,11 @@ private fun SourceMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = B
             trailingIcon = { if (view.source == ALL_SOURCES) Icon(Icons.Default.Check, null) },
         )
         view.sources.forEach { e ->
+            val name = texts.of(e.extensionId, e.name)
             DropdownMenuItem(
-                { Text(e.name) }, { open = false; view.pickSource(e.id) },
-                leadingIcon = { ExtensionIcon(e.name, icons[e.id], 24.dp) },
-                trailingIcon = { if (view.source == e.id) Icon(Icons.Default.Check, null) },
+                { Text(name) }, { open = false; view.pickSource(e.key) },
+                leadingIcon = { ExtensionIcon(name, icons[e.key], 24.dp) },
+                trailingIcon = { if (view.source == e.key) Icon(Icons.Default.Check, null) },
             )
         }
     }

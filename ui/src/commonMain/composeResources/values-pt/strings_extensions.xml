@@ -56,4 +56,5 @@
     <string name="ext_region">Região</string>
     <string name="ext_region_hint">Em alta e paradas deste país</string>
     <string name="ext_region_auto">Automática (pela sua conexão)</string>
+    <string name="extension_sources">Fontes: %1$s</string>
 </resources>
