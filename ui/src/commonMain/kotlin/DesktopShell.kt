@@ -34,10 +34,12 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -66,6 +68,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +79,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.SeekBar
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /** The undecorated desktop window's frame controls; null on Android and when the window keeps its system frame. */
 interface WindowControls {
@@ -101,7 +106,7 @@ private fun WindowButtons(controls: WindowControls) {
 
 /** The title bar where there is no header: the rail and bottom-bar layouts, and over the expanded player. */
 @Composable
-internal fun WindowTitleBar(modifier: Modifier = Modifier) {
+internal fun WindowTitleBar(modifier: Modifier = Modifier, onHome: (() -> Unit)? = null) {
     val controls = LocalWindowControls.current ?: return
     val c = MaterialTheme.colorScheme
     controls.DragArea(modifier.fillMaxWidth()) {
@@ -109,11 +114,36 @@ internal fun WindowTitleBar(modifier: Modifier = Modifier) {
             Modifier.fillMaxWidth().height(40.dp).background(c.surfaceContainer).padding(horizontal = Spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(Res.string.shell_wordmark), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = c.primary)
+            Wordmark(MaterialTheme.typography.titleMedium, onHome)
             Spacer(Modifier.weight(1f))
             WindowButtons(controls)
         }
     }
+}
+
+private const val NAME_TAPS = 5
+private val NAME_TAP_GAP = 600.milliseconds
+
+/** The tyba wordmark: a tap goes home, [NAME_TAPS] quick taps tell where the name comes from. */
+@Composable
+private fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
+    val text = @Composable { m: Modifier -> Text(stringResource(Res.string.shell_wordmark), m, style = style, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary) }
+    if (onHome == null) return text(Modifier)
+    var taps by remember { mutableStateOf(0) }
+    var last by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
+    var meaning by remember { mutableStateOf(false) }
+    text(Modifier.clickable(onClickLabel = stringResource(Res.string.nav_feed)) {
+        taps = if (last.elapsedNow() <= NAME_TAP_GAP) taps + 1 else 1
+        last = TimeSource.Monotonic.markNow()
+        if (taps == 1) onHome()
+        if (taps >= NAME_TAPS) { taps = 0; meaning = true }
+    })
+    if (meaning) AlertDialog(
+        onDismissRequest = { meaning = false },
+        confirmButton = { TextButton({ meaning = false }) { Text(stringResource(Res.string.shell_name_close)) } },
+        title = { Text(stringResource(Res.string.shell_name_title)) },
+        text = { Text(stringResource(Res.string.shell_name_meaning)) },
+    )
 }
 
 internal class NavEntry(val label: String, val icon: @Composable () -> Unit, val selected: Boolean, val onClick: () -> Unit)
@@ -123,6 +153,7 @@ internal fun TopNavShell(
     entries: List<NavEntry>,
     settings: NavEntry,
     onSearch: (String) -> Unit,
+    onHome: () -> Unit,
     player: PlayerUi,
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -134,7 +165,7 @@ internal fun TopNavShell(
     }
     Box(Modifier.fillMaxSize().then(ctrlKFocusesSearch)) {
         Column(Modifier.fillMaxSize()) {
-            Header(entries, settings, onSearch, search)
+            Header(entries, settings, onSearch, onHome, search)
             content(Modifier.weight(1f))
         }
         FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
@@ -142,20 +173,20 @@ internal fun TopNavShell(
 }
 
 @Composable
-private fun Header(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, search: FocusRequester) {
+private fun Header(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, onHome: () -> Unit, search: FocusRequester) {
     val controls = LocalWindowControls.current
-    if (controls == null) HeaderRow(entries, settings, onSearch, search, null)
-    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, onSearch, search, controls) }
+    if (controls == null) HeaderRow(entries, settings, onSearch, onHome, search, null)
+    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, onSearch, onHome, search, controls) }
 }
 
 @Composable
-private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, search: FocusRequester, controls: WindowControls?) {
+private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, onHome: () -> Unit, search: FocusRequester, controls: WindowControls?) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(Res.string.shell_wordmark), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = c.primary)
+        Wordmark(MaterialTheme.typography.headlineSmall, onHome)
         Spacer(Modifier.width(Spacing.xxl))
         Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
             entries.forEachIndexed { i, e ->
