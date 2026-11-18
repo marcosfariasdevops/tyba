@@ -215,7 +215,6 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     platform.VideoSurface(Modifier.fillMaxSize())
                     if (n != null) {
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
-                        if (n.loading || es.buffering) LoadingIndicator(Modifier.align(Alignment.Center))
                     }
                     AnimatedVisibility(controlsVisible || !playing, Modifier.fillMaxSize()) {
                         if (n != null) Controls(
@@ -226,6 +225,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             onShoot = ::shoot, onStats = { showStats = !showStats }, controller = controller, engine = engine, scope = scope,
                         )
                     }
+                    // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
+                    if (n != null && n.error == null && (n.loading || es.buffering)) LoadingIndicator(Modifier.align(Alignment.Center))
                     n?.error?.let { err ->
                         Column(
                             Modifier.align(Alignment.Center).widthIn(max = 480.dp)
