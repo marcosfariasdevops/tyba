@@ -44,9 +44,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.searchAll
-import io.gitlab.marcosfariasdev.tyba.core.library.subscribe
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
@@ -70,6 +70,7 @@ fun BrowseScreen(library: Library) {
     var error by remember { mutableStateOf<String?>(null) }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var searched by remember { mutableStateOf("") }
+    var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val player = LocalPlayerUi.current
@@ -177,7 +178,7 @@ fun BrowseScreen(library: Library) {
                                         stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, it.name),
                                         if (subscribed) Icons.Default.Check else Icons.Default.Add,
                                         enabled = !subscribed,
-                                    ) { scope.launch { library.subscribe(source, it); notices.show(getString(Res.string.browse_subscribed, it.name)) } }
+                                    ) { subscribeTo = source to it }
                                 },
                             ),
                             badge = names[source] ?: source,
@@ -188,6 +189,11 @@ fun BrowseScreen(library: Library) {
                     }
                 }
             }
+        }
+    }
+    subscribeTo?.let { (source, creator) ->
+        SubscribeDialog(library, source, creator, { subscribeTo = null }) {
+            scope.launch { notices.show(getString(Res.string.browse_subscribed, creator.name)) }
         }
     }
 }

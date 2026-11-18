@@ -42,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.channelUploads
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.localChannelItems
-import io.gitlab.marcosfariasdev.tyba.core.library.subscribe
 import io.gitlab.marcosfariasdev.tyba.core.library.subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.unsubscribe
@@ -85,6 +84,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var loading by remember(route) { mutableStateOf(false) }
     var error by remember(route) { mutableStateOf<String?>(null) }
     var confirmUnsub by remember { mutableStateOf(false) }
+    var subscribing by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
 
     fun load(more: Boolean) {
@@ -145,7 +145,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                 }
                                 Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (sub == null) FilledTonalButton({ scope.launch { library.subscribe(route.source, CreatorRef(route.creatorId, name, c?.avatar ?: route.avatar)) } }) {
+                            if (sub == null) FilledTonalButton({ subscribing = true }) {
                                 Text(stringResource(Res.string.channel_subscribe))
                             } else OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
                         }
@@ -183,6 +183,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         }
     }
 
+    if (subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { subscribing = false })
     if (confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()
         ConfirmDialog(

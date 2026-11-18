@@ -1,0 +1,10 @@
+<resources>
+    <string name="subscribe_title">Subscribe to %1$s</string>
+    <string name="subscribe_groups">Add to groups</string>
+    <string name="subscribe_no_groups">No groups yet. Create one below, or subscribe without one.</string>
+    <string name="subscribe_new_group">New group</string>
+    <string name="subscribe_add">Add</string>
+    <string name="subscribe_name_taken">A group with this name exists</string>
+    <string name="subscribe_confirm">Subscribe</string>
+    <string name="subscribe_cancel">Cancel</string>
+</resources>
