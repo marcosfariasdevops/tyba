@@ -7,12 +7,59 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 private suspend fun Library.runtime(source: String): ExtensionRuntime =
     openRuntime(source) ?: throw ExtensionRejected("extension not installed: $source")
 
 public suspend fun Library.search(source: String, query: String, cursor: String? = null): Page<Item> =
     runtime(source).use { it.search(query, cursor) }
+
+public data class SourcedItem(val source: String, val item: Item)
+
+/** [cursors]: next cursor per source that has more; [failed]: error message per source that failed this round. */
+public data class SearchPage(val items: List<SourcedItem>, val cursors: Map<String, String>, val failed: Map<String, String>)
+
+/** Round-robin: the first of each list, then the second of each, ... */
+public fun <T> interleave(lists: List<List<T>>): List<T> {
+    val out = ArrayList<T>(lists.sumOf { it.size })
+    val longest = lists.maxOfOrNull { it.size } ?: 0
+    for (i in 0 until longest) for (l in lists) if (i < l.size) out += l[i]
+    return out
+}
+
+private class SourceResult(val source: String, val items: List<Item>, val cursor: String?, val error: String?)
+
+/**
+ * Searches [sources] in parallel. [cursors] null = first page from every source; otherwise only the sources in [cursors], each from its cursor.
+ * Results are interleaved in [sources] order and de-duplicated by (source, id).
+ */
+// shortcut: results are not streamed, so one slow source holds the page until its call timeout
+public suspend fun Library.searchAll(query: String, sources: List<String>, cursors: Map<String, String>? = null): SearchPage {
+    val targets = if (cursors == null) sources.map { it to null } else sources.filter { it in cursors }.map { it to cursors[it] }
+    val results = coroutineScope {
+        targets.map { (s, c) ->
+            async {
+                try {
+                    val page = search(s, query, c)
+                    SourceResult(s, page.items, page.nextCursor, null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    SourceResult(s, emptyList(), null, e.message ?: e::class.simpleName ?: "error")
+                }
+            }
+        }.awaitAll()
+    }
+    val items = interleave(results.map { r -> r.items.map { SourcedItem(r.source, it) } }).distinctBy { it.source to it.item.id }
+    return SearchPage(
+        items,
+        results.mapNotNull { r -> r.cursor?.let { r.source to it } }.toMap(),
+        results.mapNotNull { r -> r.error?.let { r.source to it } }.toMap(),
+    )
+}
 
 public fun Item.toPlayItem(source: String): PlayItem =
     PlayItem(source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds)
