@@ -239,13 +239,18 @@ class ControllerTest {
         backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { c.notices.collect { notices += it } }
         advanceUntilIdle()
 
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        // not started yet, or still seeking: the position is not the video's, so nothing is skipped
+        val before = e.seeks.size
+        c.onState(EngineState(loaded = true, playing = true, buffering = true, positionMillis = 12_000))
+        c.onState(EngineState(loaded = true, playing = true, buffering = true, positionMillis = 12_000, durationMillis = 60_000))
+        assertEquals(before, e.seeks.size)
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(20_000, e.seeks.last())
         advanceUntilIdle()
         assertEquals(PlayerNotice.Skipped(seg), notices.single())
         c.undoSkip(seg)
         assertEquals(10_000, e.seeks.last())
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
         l.setSegmentAction(sponsor, SegmentAction.ASK)
@@ -253,7 +258,7 @@ class ControllerTest {
         withContext(Dispatchers.Default) { c.play(item) }
         advanceUntilIdle()
         val seeks = e.seeks.size
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         advanceUntilIdle()
         assertIs<PlayerNotice.AskSkip>(notices.last())
         assertEquals(2, notices.size)

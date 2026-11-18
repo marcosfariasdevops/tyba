@@ -404,6 +404,8 @@ public class PlayerController(
             lastRecordMillis = now
             record(np, s.positionMillis, s.durationMillis)
         }
+        // why: before the file starts (and while a seek settles) the engine reports 0 or the old position, so a skip there lands at the wrong time
+        if (!s.playing || s.buffering || s.durationMillis == null) return
         when (val d = decideSkip(s.positionMillis, np.segments, actions, handled)) {
             SkipDecision.None -> {}
             is SkipDecision.Skip -> { handled += d.segment; engine.seekTo(d.toMillis); _notices.emit(PlayerNotice.Skipped(d.segment)) }
