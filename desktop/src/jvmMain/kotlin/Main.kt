@@ -27,6 +27,7 @@ import kotlinx.coroutines.MainScope
 fun main() {
     val library = openLibrary(desktopDataDir())
     val scope = MainScope()
+    trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }
     val controller = PlayerController(library, platform.engine, scope)

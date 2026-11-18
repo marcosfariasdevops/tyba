@@ -37,6 +37,19 @@ public suspend fun Library.setDefaultQuality(q: Quality) {
     db.settings().put(Setting(QUALITY_SETTING, q.encode()))
 }
 
+public enum class AudioQuality(public val maxBitrate: Long?) { LOW(64_000), MEDIUM(128_000), HIGH(null) }
+
+public const val AUDIO_QUALITY_SETTING: String = "player.audio_quality"
+
+public fun decodeAudioQuality(v: String?): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == v }
+
+public fun Library.defaultAudioQuality(): Flow<AudioQuality> =
+    db.settings().observe(AUDIO_QUALITY_SETTING).map { decodeAudioQuality(it) ?: AudioQuality.HIGH }
+
+public suspend fun Library.setDefaultAudioQuality(q: AudioQuality) {
+    if (q == AudioQuality.HIGH) db.settings().delete(AUDIO_QUALITY_SETTING) else db.settings().put(Setting(AUDIO_QUALITY_SETTING, q.name))
+}
+
 private val VIDEO = setOf(StreamKind.PROGRESSIVE, StreamKind.VIDEO_ONLY)
 
 public fun heightsOf(streams: Streams): List<Int> =
@@ -89,12 +102,13 @@ public fun spokenLanguage(streams: Streams, audioLanguage: String?): String? =
 public fun hasSubtitle(streams: Streams, language: String): Boolean =
     streams.subtitles.any { primary(it.language) == primary(language) }
 
-internal fun bestAudio(streams: Streams, language: String?): Stream? =
-    streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }
-        .sortedWith(
-            compareByDescending<Stream> { language != null && primary(it.language) == primary(language) }
-                .thenByDescending { it.bitrate ?: Long.MIN_VALUE },
-        ).firstOrNull()
+// why: nothing within the cap falls back to the lowest bitrate, so data saver never picks the biggest stream
+internal fun bestAudio(streams: Streams, language: String?, maxBitrate: Long? = null): Stream? {
+    val audio = streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }
+    val pool = audio.filter { language != null && primary(it.language) == primary(language) }.ifEmpty { audio }
+    val under = pool.filter { maxBitrate == null || (it.bitrate ?: Long.MAX_VALUE) <= maxBitrate }
+    return under.maxByOrNull { it.bitrate ?: Long.MIN_VALUE } ?: pool.minByOrNull { it.bitrate ?: Long.MAX_VALUE }
+}
 
 public fun buildSource(
     item: PlayItem,
@@ -104,16 +118,17 @@ public fun buildSource(
     audioOnly: Boolean,
     startMillis: Long,
     extraSubtitle: Subtitle? = null,
+    audioQuality: AudioQuality = AudioQuality.HIGH,
 ): MediaSource {
     val live = streams.live || item.type == ContentType.LIVE
     fun make(s: Stream, audioUrl: String? = null, maxHeight: Int? = null, audioOnly: Boolean = false) = MediaSource(
         url = s.url, kind = s.kind, audioUrl = audioUrl, headers = streams.playerHeaders,
-        subtitles = streams.subtitles + listOfNotNull(extraSubtitle), live = live, maxHeight = maxHeight, audioLanguage = audioLanguage,
+        subtitles = streams.subtitles + listOfNotNull(extraSubtitle), live = live, maxHeight = maxHeight, maxAudioBitsPerSecond = audioQuality.maxBitrate, audioLanguage = audioLanguage,
         audioOnly = audioOnly, startMillis = if (live) 0 else startMillis,
         title = item.title, artist = item.creatorName, artworkUrl = item.thumbnail,
     )
 
-    val audio = bestAudio(streams, audioLanguage)
+    val audio = bestAudio(streams, audioLanguage, audioQuality.maxBitrate)
     if (audioOnly && audio != null) return make(audio, audioOnly = true)
 
     val adaptive = streams.streams.firstOrNull { it.kind == StreamKind.DASH }

@@ -18,6 +18,7 @@ internal data class MpvTrack(
     val title: String?,
     val height: Int?,
     val externalFilename: String?,
+    val bitsPerSecond: Long? = null,
 )
 
 internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
@@ -25,7 +26,10 @@ internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
     return (0 until n).mapNotNull { i ->
         val p = "track-list/$i/"
         val id = get(p + "id") ?: return@mapNotNull null
-        MpvTrack(id, get(p + "type") ?: "", get(p + "lang"), get(p + "title"), get(p + "demux-h")?.toIntOrNull(), get(p + "external-filename"))
+        MpvTrack(
+            id, get(p + "type") ?: "", get(p + "lang"), get(p + "title"), get(p + "demux-h")?.toIntOrNull(), get(p + "external-filename"),
+            (get(p + "demux-bitrate") ?: get(p + "hls-bitrate"))?.toLongOrNull(),
+        )
     }
 }
 
@@ -34,6 +38,16 @@ internal fun pickVideoTrack(tracks: List<MpvTrack>, maxHeight: Int?): String? {
     if (video.isEmpty()) return null
     if (maxHeight == null) return video.first().id
     return (video.firstOrNull { (it.height ?: 0) <= maxHeight } ?: video.last()).id
+}
+
+// why: mpv picks the first track of the wanted language whatever its size; null keeps that pick (one size, or sizes unknown)
+internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPerSecond: Long?): String? {
+    val audio = tracks.filter { it.type == "audio" }
+    val p = language?.substringBefore('-')?.lowercase()
+    val pool = audio.filter { p != null && it.lang?.substringBefore('-')?.lowercase() == p }.ifEmpty { audio }.filter { it.bitsPerSecond != null }
+    if (pool.map { it.bitsPerSecond }.distinct().size < 2) return null
+    val under = pool.filter { maxBitsPerSecond == null || it.bitsPerSecond!! <= maxBitsPerSecond }
+    return (under.maxByOrNull { it.bitsPerSecond!! } ?: pool.minBy { it.bitsPerSecond!! }).id
 }
 
 /** mpv command-line quoting. */

@@ -93,8 +93,9 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     private fun poll() {
         val src = source ?: return
         val tracks = parseTracks(::prop)
-        if (!capApplied && tracks.any { it.type == "video" }) {
+        if (!capApplied && tracks.any { it.type == "video" || it.type == "audio" }) {
             capApplied = true
+            src.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, src.audioLanguage, cap)?.let { set("aid", it) } }
             applyCap(tracks)
         }
         val posMs = secs("time-pos") ?: 0L

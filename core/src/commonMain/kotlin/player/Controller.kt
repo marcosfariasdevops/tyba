@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.playbackAudioQuality
+import io.gitlab.marcosfariasdev.tyba.core.library.playbackQuality
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
@@ -82,6 +84,7 @@ public data class NowPlaying(
     val subtitleTranslation: String? = null,
     /** 0-based index into [parts] while a parts/episodes item plays; null otherwise. */
     val partIndex: Int? = null,
+    val audioQuality: AudioQuality = AudioQuality.HIGH,
 ) {
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
@@ -213,7 +216,8 @@ public class PlayerController(
             }
             val streams = fetched.copy(subtitles = prepared(fetched.subtitles, fetched.playerHeaders))
             val live = streams.live || item.type == ContentType.LIVE
-            val quality = library.defaultQuality().first()
+            val quality = library.playbackQuality()
+            val audioQuality = library.playbackAudioQuality()
             val language = pickAudioLanguage(
                 audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams), library.db.settings().get(AUDIO_SETTING),
             )
@@ -234,11 +238,11 @@ public class PlayerController(
             val translation = subtitleLanguage.takeIf { it.isNotEmpty() && !hasSubtitle(streams, it) }
                 ?.let { translatedSubtitle(streams, it, translatedLabel(it)) }?.let { prepared(listOf(it), streams.playerHeaders).single() }
             preparedTranslation = translation
-            val source = buildSource(titled(shown), streams, quality, language, audioOnly, start, translation)
+            val source = buildSource(titled(shown), streams, quality, language, audioOnly, start, translation, audioQuality)
             engine.load(source)
             engine.setSpeed(if (live) 1f else savedSpeed())
             engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null, translation?.language, index)
+            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null, translation?.language, index, audioQuality)
             updateNavigation()
             if (live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
@@ -312,7 +316,7 @@ public class PlayerController(
         val streams = np.streams ?: return
         val s = engine.state.value
         val translation = np.subtitleTranslation?.let { preparedTranslation }
-        runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation) }
+        runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation, np.audioQuality) }
             .onSuccess {
                 subtitleApplied = false
                 engine.load(it)
