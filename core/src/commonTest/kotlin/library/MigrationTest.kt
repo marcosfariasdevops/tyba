@@ -88,4 +88,16 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v6To7AddsItemCategories() = runBlocking<Unit> {
+        val file = fileAt(6) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, category) VALUES ('youtube', 'UCa', 'A', 1, 'Music')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf("Music"), db.subscriptions().list().map { it.category })
+        db.itemCategories().put(ItemCategory("youtube", "v", "Gaming"))
+        assertEquals("Gaming", db.itemCategories().get("youtube", "v"))
+        db.close()
+        file.delete()
+    }
 }
