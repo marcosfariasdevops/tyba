@@ -1,0 +1,9 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.runtime.Composable
+
+/** What this OS offers for the theme right now; recomposes when the OS setting changes. */
+@Composable internal expect fun systemTheme(): SystemTheme
+
+/** Makes the OS bars' icons readable on the app's colours (Android); nothing on desktop. */
+@Composable internal expect fun SystemBars(dark: Boolean)

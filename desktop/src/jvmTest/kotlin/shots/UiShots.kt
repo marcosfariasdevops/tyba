@@ -418,6 +418,9 @@ private suspend fun seed(lib: Library, thumbs: File) {
     items.forEachIndexed { i, f -> if (f.source != RSS_SOURCE) db.itemCategories().put(ItemCategory(f.source, f.itemId, cats[i % cats.size])) }
     subs.forEachIndexed { i, s -> if (s.source != RSS_SOURCE) db.subscriptions().setCategory(s.source, s.creatorId, cats[i % cats.size]) }
     db.settings().put(Setting(VIDEO_CATEGORY_SETTING, "true"))
+    // why: shots must not change with the host's accent or light/dark setting
+    db.settings().put(Setting(THEME_PALETTE_SETTING, "TYBA"))
+    db.settings().put(Setting(THEME_MODE_SETTING, "DARK"))
     lib.setArchiveCardDone()
     lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
