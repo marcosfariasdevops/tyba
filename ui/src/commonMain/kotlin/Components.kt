@@ -117,7 +117,10 @@ internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not pro
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
     val reselected = LocalShell.current.reselectedRoutes
-    LaunchedEffect(reselected, state) { reselected.collect { if (it == route) state.animateScrollToItem(0) } }
+    val reduce = reduceMotion()
+    LaunchedEffect(reselected, state, reduce) {
+        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+    }
 }
 
 /** True inside the desktop toolbar row, where a [BarAction] shows its label. */

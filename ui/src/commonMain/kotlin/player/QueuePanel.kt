@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.itemMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +52,7 @@ fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifie
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     val item = remember(e) { e.toPlayItem() }
                     MediaRow(
-                        item, { onPlay(e) }, Modifier.animateItem(),
+                        item, { onPlay(e) }, itemMotion(),
                         actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
                         queueActions = false,
                         trailing = {

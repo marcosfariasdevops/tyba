@@ -169,7 +169,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 else -> MediaGrid(layout, gridState) {
                     items(current, key = { "${it.source}/${it.itemId}" }) { e ->
                         val item = remember(e) { e.toPlayItem() }
-                        Box(Modifier.animateItem()) {
+                        Box(itemMotion()) {
                             MediaEntry(
                                 item, { onPlay(item) }, layout,
                                 actions = listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {

@@ -95,6 +95,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
     val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
     TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion()))) {
         val nav = rememberNavController()
+        val reduce = reduceMotion()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
         val search = remember { SearchSession(scope) }
@@ -158,7 +159,11 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 Column(modifier) {
                     Box(Modifier.weight(1f)) {
                         Surface(Modifier.fillMaxSize()) {
-                            NavHost(nav, startDestination = Routes.FEED) {
+                            NavHost(
+                                nav, startDestination = Routes.FEED,
+                                enterTransition = { navEnter(reduce) }, exitTransition = { navExit(reduce) },
+                                popEnterTransition = { navEnter(reduce) }, popExitTransition = { navExit(reduce) },
+                            ) {
                                 val back: () -> Unit = { nav.popBackStack() }
                                 composable(Routes.FEED) { FeedScreen(library, onOpenSubscriptions = { switchTo(Routes.SUBSCRIPTIONS) }) }
                                 composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { nav.navigate(Routes.GROUPS) }) }
