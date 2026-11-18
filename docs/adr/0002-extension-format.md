@@ -60,3 +60,8 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 ## API 1.8.0 (additive)
 - `Manifest.idSpace` (optional): extensions that share item ids (YouTube and YouTube Music both use bare YouTube ids) set the same value. Search then shows one result per (idSpace, id): the first source to list it keeps its place, and a more specific type (`music`) from another source replaces a plain `video`.
 - Without it an extension's ids are its own, as before. Older hosts ignore the field, so it needs no `minApi` bump.
+
+## API 1.9.0 (additive)
+- Capability `chat`. The bundle may implement `chat(id)` -> `{url, send}` and `chatParse(frames)` -> `{messages, reply}`; a message is `{id, author, color?, badges, parts, timeMillis}`, a part is `{text}` or `{emote}`.
+- Details and gating in [ADR 0010](0010-live-chat.md).
+- An extension that declares `chat` needs `minApi` 1.9.0; older extensions still load.

@@ -5,6 +5,8 @@ import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
 import com.fleeksoft.ksoup.Ksoup
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatBatch
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -16,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,6 +28,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 
 public interface ExtensionStore {
     public fun get(key: String): String?
@@ -82,6 +86,7 @@ public class ExtensionRuntime private constructor(
     private val js: QuickJs,
     private val dispatcher: CoroutineDispatcher,
     private val callTimeoutMillis: Long,
+    public val allowedDomains: List<String>,
 ) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
@@ -107,6 +112,16 @@ public class ExtensionRuntime private constructor(
     public suspend fun segments(source: String, itemId: String, url: String): List<Segment> =
         call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
 
+    public suspend fun chat(id: String): ChatEndpoint {
+        val ep = call<ChatEndpoint>("chat", JsonPrimitive(id))
+        val url = runCatching { Url(ep.url) }.getOrNull()
+        if (url == null || !isAllowedChatUrl(url, allowedDomains)) throw ChatUrlRejected("${manifest.id}.chat: socket not allowed: ${ep.url}")
+        // why: re-serialized from the parse we checked, like AllowlistedHttp
+        return ep.copy(url = url.toString())
+    }
+
+    public suspend fun chatParse(frames: List<String>): ChatBatch = call("chatParse", lenientJson.encodeToJsonElement(frames))
+
     private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
 
     private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement): T {
@@ -131,7 +146,8 @@ public class ExtensionRuntime private constructor(
             callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
         ): ExtensionRuntime {
             grantedDomains.forEach { requireGrantable(ext.manifest, it) }
-            val guarded = AllowlistedHttp(ext.manifest.domains + grantedDomains, http)
+            val allowed = ext.manifest.domains + grantedDomains
+            val guarded = AllowlistedHttp(allowed, http)
             val js = QuickJs.create(dispatcher)
             try {
                 js.memoryLimit = MEMORY_LIMIT
@@ -146,7 +162,7 @@ public class ExtensionRuntime private constructor(
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
                 js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
-                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis)
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed)
             } catch (e: Throwable) {
                 js.close()
                 throw e

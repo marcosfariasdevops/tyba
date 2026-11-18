@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
@@ -13,6 +16,10 @@ private const val USAGE = """usage: tyba-harness <command>
   replay <ext-dir>...                       run every tests/*.json recording offline
   record [--grant=<host>]... <ext-dir> <name> <call> [arg...]
                                             run a call live and save tests/<name>.json ("-" is a null arg)
+  record-chat [--grant=<host>]... [--seconds=<n>] [--frames=<file>] <ext-dir> <name> <item-id>
+                                            connect to the item's chat and record what arrives for n seconds (default 30),
+                                            or parse the frames in <file> instead (one per line, a blank line ends a batch);
+                                            saves tests/<name>.json
   keygen <secret-file>                      write a new repo key and print the public key
   index <out-dir> <secret-file> <ext-dir>...  sign the extensions and write <out-dir>/index.json
 An <ext-dir> holds manifest.json, dist/index.js and tests/."""
@@ -38,6 +45,29 @@ private suspend fun run(args: List<String>): Int {
             val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
             file.writeText(json.encodeToString(rec) + "\n")
             println("wrote $file (${rec.exchanges.size} requests)")
+            return 0
+        }
+        "record-chat" -> {
+            val opts = rest.takeWhile { it.startsWith("--") }
+            val pos = rest.drop(opts.size)
+            if (pos.size != 3) return usage()
+            fun opt(name: String) = opts.filter { it.startsWith("--$name=") }.map { it.substringAfter('=') }
+            val grants = opt("grant")
+            val frames = opt("frames").lastOrNull()
+            val seconds = opt("seconds").lastOrNull()?.toInt() ?: 30
+            val ext = ExtensionDir(File(pos[0]))
+            val rec = if (frames != null) {
+                val batches = File(frames).readLines().fold(mutableListOf(mutableListOf<String>())) { acc, l ->
+                    if (l.isEmpty()) acc.add(mutableListOf()) else acc.last().add(l)
+                    acc
+                }.filter { it.isNotEmpty() }
+                recordChatFrames(ext.load(), pos[2], batches, KtorFetcher(), grants)
+            } else {
+                recordChatLive(ext.load(), pos[2], seconds, KtorChatConnector(), KtorFetcher(), grants)
+            }
+            val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
+            file.writeText(json.encodeToString(rec) + "\n")
+            println("wrote $file (${rec.chatBatches.size} batches, ${rec.chatOutputs.sumOf { it.jsonObject["messages"]?.jsonArray?.size ?: 0 }} messages)")
             return 0
         }
         "keygen" -> if (rest.size == 1) {

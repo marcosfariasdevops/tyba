@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 
-public class ExtensionRejected(message: String) : Exception(message)
+public open class ExtensionRejected(message: String) : Exception(message)
 
 private val ID = Regex("[a-z0-9][a-z0-9.-]{0,63}")
 private val DOMAIN = Regex("([a-z0-9-]+\\.)*[a-z0-9-]+")
@@ -28,6 +28,7 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (m.domains.isEmpty() && !m.userDomains) throw ExtensionRejected("${m.id} lists no domains")
     m.domains.forEach(::requireDomain)
     if (Capability.SEGMENTS in m.capabilities && m.segmentSources.isEmpty()) throw ExtensionRejected("${m.id} lists no segmentSources")
+    if (Capability.CHAT in m.capabilities && semver(m.minApi) < semver("1.9.0")) throw ExtensionRejected("${m.id} declares chat but targets API ${m.minApi}; chat needs 1.9.0")
 }
 
 public fun requireDomain(domain: String) {

@@ -1,0 +1,113 @@
+{
+    "call": "chat",
+    "args": [
+        "lv0"
+    ],
+    "exchanges": [],
+    "output": {
+        "url": "wss://chat.fake-channel.example.com/lv0",
+        "send": [
+            "JOIN lv0"
+        ]
+    },
+    "chatBatches": [
+        [
+            ":tmi.fake welcome",
+            "MSG m1 1763300000000 viewer_one #1E90FF hello chat",
+            "MSG m2 1763300001000 mod_anna #FF4500 welcome everyone :wave:",
+            "PING"
+        ],
+        [
+            "MSG m3 1763300002000 sub_bo - nice stream :heart: :wave:",
+            "MSG m4 1763300003000 viewer_two #9ACD32 what game is this?"
+        ]
+    ],
+    "chatOutputs": [
+        {
+            "messages": [
+                {
+                    "id": "m1",
+                    "author": "viewer_one",
+                    "color": "#1E90FF",
+                    "parts": [
+                        {
+                            "text": "hello chat"
+                        }
+                    ],
+                    "timeMillis": 1763300000000
+                },
+                {
+                    "id": "m2",
+                    "author": "mod_anna",
+                    "color": "#FF4500",
+                    "badges": [
+                        {
+                            "name": "moderator",
+                            "image": "https://fake-channel.example.com/badge/moderator.png"
+                        }
+                    ],
+                    "parts": [
+                        {
+                            "text": "welcome everyone "
+                        },
+                        {
+                            "emote": {
+                                "name": "wave",
+                                "image": "https://fake-channel.example.com/emote/wave.png"
+                            }
+                        }
+                    ],
+                    "timeMillis": 1763300001000
+                }
+            ],
+            "reply": [
+                "PONG"
+            ]
+        },
+        {
+            "messages": [
+                {
+                    "id": "m3",
+                    "author": "sub_bo",
+                    "badges": [
+                        {
+                            "name": "subscriber"
+                        }
+                    ],
+                    "parts": [
+                        {
+                            "text": "nice stream "
+                        },
+                        {
+                            "emote": {
+                                "name": "heart",
+                                "image": "https://fake-channel.example.com/emote/heart.png"
+                            }
+                        },
+                        {
+                            "text": " "
+                        },
+                        {
+                            "emote": {
+                                "name": "wave",
+                                "image": "https://fake-channel.example.com/emote/wave.png"
+                            }
+                        }
+                    ],
+                    "timeMillis": 1763300002000
+                },
+                {
+                    "id": "m4",
+                    "author": "viewer_two",
+                    "color": "#9ACD32",
+                    "parts": [
+                        {
+                            "text": "what game is this?"
+                        }
+                    ],
+                    "timeMillis": 1763300003000
+                }
+            ]
+        }
+    ]
+}

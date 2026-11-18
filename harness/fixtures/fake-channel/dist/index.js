@@ -80,6 +80,27 @@
     }),
     // a sponsor block across the Intro/Main part boundary (95 s): the seek bar colours it in both chapters
     segments: (source, itemId, url) => [{ startSeconds: 80, endSeconds: 140, category: "sponsor" }],
+    chat(id) {
+      if (!/^lv\d+$/.test(id)) throw new Error("fake-channel: no chat for " + id);
+      return { url: "wss://chat.fake-channel.example.com/" + id, send: ["JOIN " + id] };
+    },
+    chatParse(frames) {
+      const messages = [], reply = [];
+      for (const f of frames) {
+        if (f === "PING") { reply.push("PONG"); continue; }
+        const m = /^MSG (\S+) (\d+) (\S+) (\S+) (.*)$/.exec(f);
+        if (!m) continue;
+        const [, id, time, author, color, text] = m;
+        const parts = text.split(/(:[a-z]+:)/).filter((s) => s !== "").map((s) => {
+          const e = /^:([a-z]+):$/.exec(s);
+          return e ? { emote: { name: e[1], image: BASE + "emote/" + e[1] + ".png" } } : { text: s };
+        });
+        const badges = author.startsWith("mod_") ? [{ name: "moderator", image: BASE + "badge/moderator.png" }]
+          : author.startsWith("sub_") ? [{ name: "subscriber" }] : [];
+        messages.push(Object.assign({ id, author, badges, parts, timeMillis: Number(time) }, color === "-" ? {} : { color }));
+      }
+      return { messages, reply };
+    },
     streams(id) {
       if (id === "up2" || id === "up5" || id === "pv2" || id === "search3") throw new Error(MEMBERS);
       return { streams: [{ url: BASE + id + ".mp4", kind: "progressive", height: 720 }] };

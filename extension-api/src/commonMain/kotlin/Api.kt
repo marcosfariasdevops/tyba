@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.8.0"
+public const val API_VERSION: String = "1.9.0"
 
 @Serializable
 public enum class Capability {
@@ -19,6 +19,7 @@ public enum class Capability {
     @SerialName("streams") STREAMS,
     @SerialName("live") LIVE,
     @SerialName("segments") SEGMENTS,
+    @SerialName("chat") CHAT,
 }
 
 @Serializable
@@ -158,6 +159,36 @@ public enum class SegmentCategory {
 
 @Serializable
 public data class Segment(val startSeconds: Double, val endSeconds: Double, val category: SegmentCategory)
+
+/** Where the host opens the chat socket (API 1.9.0): a `wss://` URL on an allowed host, and text frames to send right after connecting. */
+@Serializable
+public data class ChatEndpoint(val url: String, val send: List<String> = emptyList())
+
+/** A user badge (moderator, subscriber, ...). [image]: a URL the host loads like a thumbnail; null shows [name] as a small label. */
+@Serializable
+public data class ChatBadge(val name: String, val image: String? = null)
+
+@Serializable
+public data class ChatEmote(val name: String, val image: String)
+
+/** One run of a message: exactly one of [text] or [emote] is set. */
+@Serializable
+public data class ChatPart(val text: String? = null, val emote: ChatEmote? = null)
+
+/** [color]: the author's colour as `#RRGGBB`, null for the host's default. */
+@Serializable
+public data class ChatMessage(
+    val id: String,
+    val author: String,
+    val color: String? = null,
+    val badges: List<ChatBadge> = emptyList(),
+    val parts: List<ChatPart> = emptyList(),
+    val timeMillis: Long,
+)
+
+/** What `chatParse(frames)` returns: the messages in those frames, and text frames to send back (e.g. an IRC PONG). */
+@Serializable
+public data class ChatBatch(val messages: List<ChatMessage> = emptyList(), val reply: List<String> = emptyList())
 
 @Serializable
 public data class PlaylistRef(
