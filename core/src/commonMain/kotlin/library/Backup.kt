@@ -68,6 +68,25 @@ public class BackupRejected(message: String) : Exception(message)
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
 )
+@Serializable internal data class BPlaylistItem(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val position: Int,
+    val addedAtMillis: Long,
+)
+@Serializable internal data class BPlaylist(
+    val name: String,
+    val builtin: BuiltinPlaylist? = null,
+    val createdAtMillis: Long = 0,
+    val items: List<BPlaylistItem> = emptyList(),
+)
 @Serializable internal data class Backup(
     val version: Int,
     val createdAtMillis: Long,
@@ -78,12 +97,15 @@ public class BackupRejected(message: String) : Exception(message)
     val settings: Map<String, String>,
     val history: List<BHistory> = emptyList(),
     val downloads: List<BDownload> = emptyList(),
+    /** Null in backups made before playlists existed. */
+    val playlists: List<BPlaylist>? = null,
 )
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 public suspend fun Library.exportBackup(): ByteArray {
     val members = db.groups().listMembers().groupBy { it.groupId }
+    val entries = db.playlists().listEntries().groupBy { it.playlistId }
     val backup = Backup(
         BACKUP_VERSION,
         clock(),
@@ -96,6 +118,11 @@ public suspend fun Library.exportBackup(): ByteArray {
         db.settings().list().filter { !it.key.startsWith("device.") }.associate { it.key to it.value },
         db.history().list().map { BHistory(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished) },
         db.downloads().list().map { BDownload(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.kind, it.audioOnly, it.height, it.pinned, it.path, it.sizeBytes, it.detailJson, it.subtitlesJson, it.createdAtMillis, it.completedAtMillis) },
+        db.playlists().list().map { p ->
+            BPlaylist(p.name, p.builtin, p.createdAtMillis, entries[p.id].orEmpty().map {
+                BPlaylistItem(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
+            })
+        },
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -127,7 +154,7 @@ private fun decode(bytes: ByteArray): Backup {
     return backup
 }
 
-/** Replaces subscriptions, groups, grants, watch history and synced settings with the backup's; repos are merged; downloads are merged; a restored download without its file is MISSING. Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, grants, watch history, playlists and synced settings with the backup's; repos are merged; downloads are merged; a restored download without its file is MISSING; a backup without playlists (older) keeps the local ones. Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(bytes: ByteArray) {
     val b = decode(bytes)
     db.useWriterConnection { tx ->
@@ -156,8 +183,18 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
                     createdAtMillis = it.createdAtMillis, completedAtMillis = it.completedAtMillis,
                 )
             })
+            if (b.playlists != null) {
+                db.playlists().deleteAll()
+                for (p in b.playlists) {
+                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis))
+                    db.playlists().insertEntries(p.items.map {
+                        PlaylistEntry(id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
+                    })
+                }
+            }
         }
     }
+    ensureBuiltins()
 }
 
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")

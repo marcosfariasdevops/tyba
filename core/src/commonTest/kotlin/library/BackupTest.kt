@@ -31,6 +31,9 @@ class BackupTest {
         lib.db.settings().put(Setting("device.x", "1"))
         lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false))
         lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
+        val mix = lib.createPlaylist("Mix")
+        lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
+        lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
     }
 
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
@@ -47,6 +50,11 @@ class BackupTest {
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
         lib.db.history().list(),
         lib.db.downloads().list(),
+        lib.db.playlists().list().map { it.name to it.builtin },
+        lib.db.playlists().listEntries().map { e ->
+            val p = lib.db.playlists().get(e.playlistId)!!
+            Triple(p.builtin?.name ?: p.name, e.itemId, e.position)
+        }.toSet(),
     )
 
     @Test fun roundTrip() = runTest {
@@ -66,6 +74,16 @@ class BackupTest {
         fill(lib)
         lib.restoreBackup(out.toByteArray())
         assertTrue(lib.db.history().list().isEmpty())
+    }
+
+    @Test fun restoreWithoutPlaylistsKeepsLocal() = runTest {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
+        val lib = testLibrary()
+        fill(lib)
+        lib.restoreBackup(out.toByteArray())
+        assertEquals(listOf("Liked", "Watch later", "Mix"), lib.db.playlists().list().map { it.name })
+        assertEquals(setOf("p1", "v1"), lib.db.playlists().listEntries().map { it.itemId }.toSet())
     }
 
     @Test fun restoreMarksMissingFiles() = runTest {
