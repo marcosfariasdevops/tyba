@@ -15,4 +15,6 @@
     <string name="explore_none">No installed extension has feeds to explore. Search instead.</string>
     <string name="explore_empty">Nothing here right now</string>
     <string name="explore_failed">Could not load: %1$s</string>
+    <string name="explore_mix">All, newest first</string>
+    <string name="explore_section">Section</string>
 </resources>

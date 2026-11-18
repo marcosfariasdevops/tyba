@@ -40,6 +40,10 @@ public fun <T> interleave(lists: List<List<T>>): List<T> {
     return out
 }
 
+/** Explore's All view: every source's list, newest first by publish or live start time; undated items last, still interleaved by source. */
+public fun newestFirst(lists: List<List<SourcedItem>>): List<SourcedItem> =
+    interleave(lists).sortedByDescending { it.item.publishedAtMillis ?: Long.MIN_VALUE }
+
 internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List<SourcedItem> {
     val kept = LinkedHashMap<K, SourcedItem>()
     for (i in items) {
