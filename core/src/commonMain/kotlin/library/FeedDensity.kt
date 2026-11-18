@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** How a media list lays out: cards in a grid or rows in a [list], in [columns] columns, or as many as fit the window when null. */
@@ -15,13 +16,31 @@ public data class FeedDensity(val list: Boolean = false, val columns: Int? = nul
 }
 
 // why: the `device.` prefix keeps these out of backups, because a phone and a desktop want different layouts
-public enum class LayoutScreen(public val setting: String, public val default: FeedDensity) {
+public enum class LayoutScreen(
+    public val setting: String,
+    public val default: FeedDensity,
+    public val autoCardDp: Int = FEED_AUTO_CARD_DP,
+    public val minCardDp: Int = FEED_MIN_CARD_DP,
+) {
     FEED("device.feed.density", FeedDensity.AUTO),
     HISTORY("device.history.density", FeedDensity.AUTO),
     DOWNLOADS("device.downloads.density", FeedDensity.AUTO),
     BROWSE("device.browse.density", FeedDensity.AUTO),
+    CHANNEL("device.channel.density", FeedDensity.AUTO),
+    REMOTE_PLAYLIST("device.remotePlaylist.density", FeedDensity.AUTO),
+    PLAYLISTS("device.playlists.density", FeedDensity.AUTO, PLAYLIST_AUTO_CARD_DP, PLAYLIST_MIN_CARD_DP),
+    PLAYLIST("device.playlist.density", FeedDensity.LIST),
+    SUBSCRIPTIONS("device.subscriptions.density", FeedDensity.AUTO, CHANNEL_AUTO_CARD_DP, CHANNEL_MIN_CARD_DP),
+    GROUPS("device.groups.density", FeedDensity.AUTO, PLAYLIST_AUTO_CARD_DP, PLAYLIST_MIN_CARD_DP);
+
+    // why: grill 1: the existing Browse value is their default until they pick one
+    public val fallback: LayoutScreen? get() = when (this) { CHANNEL, REMOTE_PLAYLIST -> BROWSE; else -> null }
 }
 
+public const val PLAYLIST_AUTO_CARD_DP: Int = 300
+public const val PLAYLIST_MIN_CARD_DP: Int = 240
+public const val CHANNEL_AUTO_CARD_DP: Int = 120
+public const val CHANNEL_MIN_CARD_DP: Int = 100
 public const val FEED_AUTO_CARD_DP: Int = 260
 public const val FEED_MIN_CARD_DP: Int = 200
 public const val FEED_MAX_GRID: Int = 8
@@ -43,13 +62,23 @@ public fun parseFeedDensity(value: String?, default: FeedDensity = FeedDensity.A
 }
 
 /** The most columns that stay comfortable in [widthDp]: cards no narrower than ~200dp, list rows no narrower than ~360dp. */
-public fun maxColumns(list: Boolean, widthDp: Int): Int =
-    if (list) (widthDp / LIST_MIN_COLUMN_DP).coerceIn(1, FEED_MAX_LIST) else (widthDp / FEED_MIN_CARD_DP).coerceIn(1, FEED_MAX_GRID)
+public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CARD_DP): Int =
+    if (list) (widthDp / LIST_MIN_COLUMN_DP).coerceIn(1, FEED_MAX_LIST) else (widthDp / minCardDp).coerceIn(1, FEED_MAX_GRID)
 
 /** Columns for [widthDp] of available width: auto fits ~260dp cards or ~480dp list columns (at most three); a fixed count never exceeds [maxColumns]. */
-public fun feedColumns(density: FeedDensity, widthDp: Int): Int = density.columns?.coerceIn(1, maxColumns(density.list, widthDp))
-    ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / FEED_AUTO_CARD_DP).coerceIn(1, FEED_MAX_GRID)
+public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP): Int =
+    density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))
+        ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / autoCardDp).coerceIn(1, FEED_MAX_GRID)
 
-public fun Library.density(screen: LayoutScreen): Flow<FeedDensity> = db.settings().observe(screen.setting).map { parseFeedDensity(it, screen.default) }
+public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int): Int = feedColumns(density, widthDp, autoCardDp, minCardDp)
+
+public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = maxColumns(list, widthDp, minCardDp)
+
+public fun Library.density(screen: LayoutScreen): Flow<FeedDensity> {
+    val fallback = screen.fallback ?: return db.settings().observe(screen.setting).map { parseFeedDensity(it, screen.default) }
+    return combine(db.settings().observe(screen.setting), db.settings().observe(fallback.setting)) { own, fb ->
+        if (own != null) parseFeedDensity(own, screen.default) else parseFeedDensity(fb, fallback.default)
+    }
+}
 
 public suspend fun Library.setDensity(screen: LayoutScreen, density: FeedDensity): Unit = db.settings().put(Setting(screen.setting, density.encode()))

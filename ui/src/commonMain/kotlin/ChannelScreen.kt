@@ -142,7 +142,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         value = library.channelInfo(route.source, route.creatorId, route.name)
     }
     val sub by remember(route) { library.subscription(route.source, route.creatorId) }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
     val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
@@ -202,7 +202,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val width = maxWidth
         val compact = width < Sizes.railWindow
         Column(Modifier.fillMaxSize()) {
-            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.CHANNEL, density, width) }
             LoadingBar(state?.loading == true)
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             // why: a list is capped per column, a card grid only loses its edge padding

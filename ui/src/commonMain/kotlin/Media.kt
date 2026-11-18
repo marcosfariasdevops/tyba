@@ -117,7 +117,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
-import io.gitlab.marcosfariasdev.tyba.core.library.maxColumns
+import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.core.library.maxColumnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
@@ -574,14 +575,14 @@ internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedD
     val w = width.value.toInt()
     BarAction(
         if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
-        text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else columnCount(feedColumns(d, w)),
+        text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else columnCount(screen.columnsFor(d, w)),
         trailingIcon = Icons.Default.ArrowDropDown,
     )
     if (open) BasicAlertDialog({ open = false }) {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
             Column(Modifier.width(Sizes.layoutDialog).padding(Spacing.xl)) {
                 Text(stringResource(Res.string.layout_title), Modifier.padding(bottom = Spacing.lg), style = MaterialTheme.typography.headlineSmall)
-                LayoutPanel(d, w, set)
+                LayoutPanel(screen, d, w, set)
                 Box(Modifier.fillMaxWidth().padding(top = Spacing.lg), contentAlignment = Alignment.CenterEnd) {
                     TextButton({ open = false }) { Text(stringResource(Res.string.common_done)) }
                 }
@@ -594,14 +595,14 @@ internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedD
 private fun columnCount(n: Int) = if (n == 1) stringResource(Res.string.layout_one) else stringResource(Res.string.layout_columns, n)
 
 @Composable
-private fun LayoutPanel(d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
-    val shown = feedColumns(d, w)
+private fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    val shown = screen.columnsFor(d, w)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         // why: a column count means something else in the other mode, so switching starts from Auto
         ModeToggle(!d.list, Icons.Default.GridView, stringResource(Res.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }
         ModeToggle(d.list, Icons.AutoMirrored.Filled.ViewList, stringResource(Res.string.layout_list), ButtonGroupDefaults.connectedTrailingButtonShapes()) { set(FeedDensity.LIST) }
     }
-    val max = maxColumns(d.list, w)
+    val max = screen.maxColumnsFor(d.list, w)
     // why: one column is all this window fits, so there is nothing to choose
     if (max > 1) {
         // why: the slider follows the finger at once; the stored value catches up a frame later
