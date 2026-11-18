@@ -251,6 +251,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-list-item-menu") { e -> density(FeedDensity.LIST)(this, e); clickDesc("More") }
         shot("feed-group") { click("Retro") }
         shot("feed-category") { onAllNodes(hasText("Gaming") and hasClickAction()).onFirst().performScrollTo(); click("Gaming") }
+        shot("feed-category-more") { onAllNodes(hasText("More") and hasClickAction()).onFirst().performScrollTo().performClick() }
         shot("subscriptions-category") { click("Subscriptions"); click("Gaming") }
         shot("subscriptions-by-channel") { e -> runBlocking { e.library.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.library.db.settings().delete(VIDEO_CATEGORY_SETTING) }; click("Subscriptions") }
         shot("settings-data-category-mode") { settings("Data & backup"); click("Categorize automatically") }
