@@ -83,7 +83,7 @@ suspend fun record(
     grants: List<String> = emptyList(), settings: Map<String, String> = emptyMap(),
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
-    val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { exchanges += Exchange(req, it) } }
+    val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
     val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings).use { it.invoke(call, args) }
     return Recording(call, args, exchanges, output, grants, settings = settings)
 }
@@ -93,7 +93,7 @@ private suspend fun recordChat(
     feed: suspend (ExtensionRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
-    val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { exchanges += Exchange(req, it) } }
+    val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
     val batches = mutableListOf<List<String>>()
     val outputs = mutableListOf<JsonElement>()
     val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants).use { rt ->
@@ -133,10 +133,11 @@ class ReplayFailure(message: String) : Exception(message)
 
 suspend fun replay(ext: VerifiedExtension, rec: Recording) {
     val unused = rec.exchanges.toMutableList()
+    // why: an extension's parallel requests (Promise.all) reach this from several threads at once
     val offline = HttpFetcher { req ->
-        val hit = unused.firstOrNull { it.request == req }
-            ?: throw ReplayFailure("unrecorded request: ${req.method} ${req.url}")
-        unused.remove(hit)
+        val hit = synchronized(unused) {
+            unused.firstOrNull { it.request == req }?.also { unused.remove(it) }
+        } ?: throw ReplayFailure("unrecorded request: ${req.method} ${req.url}")
         hit.response
     }
     ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings).use { rt ->
