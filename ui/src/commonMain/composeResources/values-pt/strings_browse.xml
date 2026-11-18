@@ -13,6 +13,4 @@
     <string name="explore_none">Nenhuma extensão instalada tem feeds para explorar. Use a busca.</string>
     <string name="explore_empty">Nada por aqui agora</string>
     <string name="explore_failed">Não foi possível carregar: %1$s</string>
-    <string name="explore_mix">Tudo, mais recentes</string>
-    <string name="explore_section">Seção</string>
 </resources>
