@@ -52,7 +52,8 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
     fun arg(i: Int) = requireNotNull(args.getOrNull(i)) { "$call: argument ${i + 1} is required" }
     return when (call) {
         "search" -> json.encodeToJsonElement(search(arg(0), args.getOrNull(1)))
-        "feed" -> json.encodeToJsonElement(feed(args.getOrNull(0)))
+        "feed" -> json.encodeToJsonElement(feed(args.getOrNull(0), args.getOrNull(1)))
+        "feeds" -> json.encodeToJsonElement(feeds())
         "creator" -> json.encodeToJsonElement(creator(arg(0)))
         "uploads" -> json.encodeToJsonElement(uploads(arg(0), args.getOrNull(1)))
         "tabItems" -> json.encodeToJsonElement(tabItems(arg(0), json.decodeFromString<CreatorTab>("\"${arg(1)}\""), args.getOrNull(2)))

@@ -8,6 +8,7 @@ import com.fleeksoft.ksoup.Ksoup
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -84,7 +85,14 @@ public class ExtensionRuntime private constructor(
 ) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
-    public suspend fun feed(cursor: String? = null): Page<Item> = call("feed", cursor.js())
+    /** [section]: a [FeedSection.id] from [feeds]; null for an extension without sections (1.0-1.4), which ignores it. */
+    public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = call("feed", cursor.js(), section.js())
+    /** The extension's feed sections; empty when it predates API 1.5.0 and has only the one unnamed feed. */
+    public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
+
+    private suspend fun implements(fn: String): Boolean = withContext(dispatcher) {
+        js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+    }
     public suspend fun creator(id: String): Creator = call("creator", JsonPrimitive(id))
     public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
     public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {

@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,13 @@ private suspend fun Library.runtime(source: String): ExtensionRuntime =
 
 public suspend fun Library.search(source: String, query: String, cursor: String? = null): Page<Item> =
     runtime(source).use { it.search(query, cursor) }
+
+/** The source's feed sections; one unnamed section (id "") for an extension without them (API 1.0-1.4). */
+public suspend fun Library.feeds(source: String): List<FeedSection> =
+    runtime(source).use { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
+
+public suspend fun Library.feed(source: String, section: String, cursor: String? = null): Page<Item> =
+    runtime(source).use { it.feed(cursor, section.ifEmpty { null }) }
 
 public data class SourcedItem(val source: String, val item: Item)
 
