@@ -34,6 +34,7 @@ class HighContrastTest {
             "onTertiary/tertiary" to (c.onTertiary to c.tertiary),
             "onError/error" to (c.onError to c.error),
             "error/background" to (c.error to c.background),
+            "tertiary/background" to (c.tertiary to c.background),
         )
         pairs.forEach { (name, p) -> assertTrue(contrastRatio(p.first, p.second) >= 7.0, "$name ${contrastRatio(p.first, p.second)}") }
     }
@@ -41,6 +42,20 @@ class HighContrastTest {
     @Test fun nonTextMeets3() {
         assertTrue(contrastRatio(c.outline, c.background) >= 3.0)
         assertTrue(contrastRatio(c.secondaryContainer, c.background) >= 3.0)
+    }
+
+    @Test fun isYellow() = assertEquals(Color(0xFFFFE500), c.primary)
+
+    @Test fun highContrastOverridesLight() = runComposeUiTest {
+        var on: Color? = null
+        var off: Color? = null
+        setContent {
+            TybaTheme(Accessibility(highContrast = true), TybaLight) { on = MaterialTheme.colorScheme.background }
+            TybaTheme(Accessibility(), TybaLight) { off = MaterialTheme.colorScheme.background }
+        }
+        waitForIdle()
+        assertEquals(Color.Black, on)
+        assertEquals(TybaLight.background, off)
     }
 
     @Test fun themePicksScheme() = runComposeUiTest {
