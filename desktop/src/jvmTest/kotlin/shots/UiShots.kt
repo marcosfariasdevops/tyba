@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -302,6 +303,15 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("remote-playlist") { channel("Playlists"); click("Starters") }
         shot("channel-subscribe-dialog") { search(); clickDesc("More"); click("Subscribe to Shorts Only") }
         shot("channel-single-tab") { search(); click("Shorts Only") }
+        fun ComposeUiTest.expectText(t: String) = waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty() }
+        shot("browse-back-from-channel") { search(); click("Shorts Only"); clickDesc("Back"); expectText("cats 1") }
+        shot("browse-back-from-video") { e -> search(); click("cats 1"); e.ui.expanded = false; settle(); expectText("cats 1") }
+        shot("browse-back-from-playlist") {
+            click("Browse"); onAllNodes(hasSetTextAction()).onLast().performTextInput("Fake"); onAllNodes(hasSetTextAction()).onLast().performImeAction(); settle()
+            // why: "Fake Channel" is also a source filter chip; the channel chip sits in the "Channels" row
+            tap(hasText("Fake Channel") and hasClickAction() and hasAnyAncestor(hasContentDescription("Channels")), false)
+            click("Playlists"); click("Starters"); clickDesc("Back"); clickDesc("Back"); expectText("Fake 1")
+        }
         shot("feed-members-only", steps = density(FeedDensity.TWO))
         shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }
