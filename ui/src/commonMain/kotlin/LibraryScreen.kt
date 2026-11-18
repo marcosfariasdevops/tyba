@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -166,29 +167,47 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
         when {
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
             entries.isEmpty() && current == null -> EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty))
-            else -> MediaGrid(layout, gridState) {
-                if (current != null) item(key = "now") {
-                    MediaRow(
-                        current, { player.expanded = true },
-                        status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
-                    )
+            else -> {
+                // why: both layouts show the same Up next rows, so one lambda keeps header, reorder and remove identical
+                val upNext: LazyGridScope.(GridLayout) -> Unit = { l ->
+                    sectionHeader("next", l) { stringResource(Res.string.queue_up_next) }
+                    if (entries.isEmpty()) sectionNote("none", l) { stringResource(Res.string.queue_empty) }
+                    itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
+                        val item = remember(e) { e.toPlayItem() }
+                        MediaRow(
+                            item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, Modifier.animateItem(),
+                            actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
+                            queueActions = false,
+                            trailing = {
+                                ReorderButtons(
+                                    canUp = i > 0, canDown = i < entries.lastIndex,
+                                    onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
+                                    onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
+                                )
+                            },
+                        )
+                    }
                 }
-                sectionHeader("next", layout) { stringResource(Res.string.queue_up_next) }
-                if (entries.isEmpty()) sectionNote("none", layout) { stringResource(Res.string.queue_empty) }
-                itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
-                    val item = remember(e) { e.toPlayItem() }
-                    MediaRow(
-                        item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, Modifier.animateItem(),
-                        actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
-                        queueActions = false,
-                        trailing = {
-                            ReorderButtons(
-                                canUp = i > 0, canDown = i < entries.lastIndex,
-                                onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
-                                onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
-                            )
-                        },
-                    )
+                if (current != null && width >= Sizes.twoPane) Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
+                        SectionHeader(stringResource(Res.string.queue_now_playing))
+                        MediaCard(
+                            current, { player.expanded = true }, Modifier.widthIn(max = Sizes.singleCardMax),
+                            large = true, queueActions = false,
+                        )
+                    }
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                        val l = GridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
+                        MediaGrid(l, gridState) { upNext(l) }
+                    }
+                } else MediaGrid(layout, gridState) {
+                    if (current != null) item(key = "now") {
+                        MediaRow(
+                            current, { player.expanded = true },
+                            status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
+                        )
+                    }
+                    upNext(layout)
                 }
             }
         }
