@@ -56,8 +56,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.gitlab.marcosfariasdev.tyba.core.integrations.deArrowConfig
+import io.gitlab.marcosfariasdev.tyba.core.library.Animations
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.animations
+import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
+import io.gitlab.marcosfariasdev.tyba.core.library.reduced
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreen
@@ -87,7 +91,9 @@ internal enum class Destination(val route: String, val icon: ImageVector, val la
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
-    TybaTheme {
+    val highContrast by remember { library.highContrast() }.collectAsState(false)
+    val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
+    TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion()))) {
         val nav = rememberNavController()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }

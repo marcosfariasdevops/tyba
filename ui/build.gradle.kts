@@ -1,3 +1,5 @@
+@file:OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
@@ -34,6 +36,15 @@ kotlin {
             implementation(libs.coil.network.ktor3)
             implementation(libs.compose.ui.backhandler)
             implementation(libs.aboutlibraries.compose.m3)
+        }
+        jvmTest.dependencies {
+            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
+            implementation(libs.kotlin.test)
+            implementation(compose.uiTest)
+            implementation(compose.desktop.currentOs)
+            implementation(libs.coroutines.test)
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
         }
     }
 }
