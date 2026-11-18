@@ -269,6 +269,20 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("empty-downloads", seed = false) { library("Downloads") }
         shot("empty-browse", seed = false) { click("Browse") }
         shot("empty-settings-extensions", seed = false) { settings("Extensions") }
+        fun ComposeUiTest.channel(tab: String? = null) { click("Subscriptions"); click("Fake Channel"); if (tab != null) click(tab) }
+        // why: the fixture's search results belong to the unsubscribed fc-shorts creator
+        fun ComposeUiTest.search() { click("Browse"); onAllNodes(hasSetTextAction()).onLast().performTextInput("cats"); onAllNodes(hasSetTextAction()).onLast().performImeAction(); settle() }
+        shot("channel") { channel() }
+        shot("channel-shorts") { channel("Shorts") }
+        shot("channel-live") { channel("Live") }
+        shot("channel-playlists") { channel("Playlists") }
+        shot("channel-community") { channel("Community") }
+        shot("channel-community-more") { channel("Community"); click("Load more") }
+        shot("remote-playlist") { channel("Playlists"); click("Starters") }
+        shot("channel-subscribe-dialog") { search(); clickDesc("More"); click("Subscribe to Shorts Only") }
+        shot("channel-single-tab") { search(); click("Shorts Only") }
+        shot("feed-members-only", steps = density(FeedDensity.TWO))
+        shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }
         work.deleteRecursively()
         check(failures.isEmpty()) { "${failures.size} shots failed" }
