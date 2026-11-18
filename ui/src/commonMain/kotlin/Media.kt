@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,27 +34,26 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.WatchLater
@@ -61,13 +61,23 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,6 +90,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -89,6 +100,10 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -96,25 +111,27 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
-import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
+import io.gitlab.marcosfariasdev.tyba.core.library.maxColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** "5m ago", "3h ago", "2d ago", "3w ago", then a date. */
 @Composable
@@ -415,7 +432,7 @@ internal fun MediaCard(
     }
 }
 
-/** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. */
+/** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
 @Composable
 internal fun MediaRow(
     item: PlayItem,
@@ -434,23 +451,31 @@ internal fun MediaRow(
     creatorLink: Boolean = true,
     badge: String? = null,
     source: SourceBadge? = null,
+    thumbnail: Dp = Sizes.rowThumbnail,
+    large: Boolean = false,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.fillMaxWidth().background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
-        // why: the overflow button's own 12dp inset completes the end gutter
-        Row(Modifier.padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.width(Sizes.rowThumbnail), item.durationSeconds, progress, watched, downloaded, MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
-            Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
-                Text(shown.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val type = MaterialTheme.typography
+    val small = if (large) type.bodyMedium else type.bodySmall
+    val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased) else Modifier
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick)) {
+        // why: the overflow button's own 12dp inset completes the end gutter; a large row sits in the grid's 8dp edge padding, like a card
+        Row(
+            Modifier.padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+            verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
+        ) {
+            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
+            Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
+                Text(shown.title, style = if (large) type.titleMedium else type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
-                    meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    meta, Modifier.padding(top = if (large) Spacing.xs else 2.dp).channelClick(item, creatorLink),
+                    style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (status != null) Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (status != null) Text(status, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             trailing()
             Box {
@@ -463,22 +488,26 @@ internal fun MediaRow(
 }
 
 internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true) {
-    val list = density == FeedDensity.LIST
-    val columns = if (list) (if (multiColumnList && width >= Sizes.listTwoColumns) 2 else 1) else feedColumns(density, width.value.toInt())
+    val list = density.list
+    val columns = if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
+    private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
+    // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
+    val cardRows = list && (columns > 1 || rowWidth >= Sizes.listCardRow)
+    val thumbnail = if (list) (rowWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax) else Sizes.rowThumbnail
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
     val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
     val large = !list && columns == 1 && width >= Sizes.largeCard
     // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the gutter to line up with the artwork
-    val inset = if (list) Spacing.gutter else Spacing.sm
+    val inset = if (list && !cardRows) Spacing.gutter else Spacing.sm
 }
 
-// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes to two columns on wide windows
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 @Composable
 internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
     val centred = maxOf(Spacing.sm, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
     val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
     val padding = when {
-        layout.list -> PaddingValues(start = listSide, end = listSide, bottom = Spacing.lg)
+        layout.list -> maxOf(listSide, if (layout.cardRows) Spacing.sm else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg)
     }
@@ -494,10 +523,10 @@ internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @C
     }
 
 internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12) =
-    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow() else SkeletonCard(large = layout.large) }
+    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows) else SkeletonCard(large = layout.large) }
 
 /** Two rows of skeletons under a page that is loading more. */
-internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, if (layout.list) 3 else layout.columns * 2)
+internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2)
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable
@@ -524,7 +553,7 @@ internal fun MediaEntry(
     if (layout.list) MediaRow(
         item, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
         watched = watched, downloaded = downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
-        creatorLink = creatorLink, badge = badge, source = source,
+        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
@@ -534,32 +563,78 @@ internal fun MediaEntry(
     )
 }
 
+/** The bar's layout button: a dialog with grid or list, a column slider up to what fits the window comfortably, and Auto. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
-    @Composable
-    fun label(d: FeedDensity) = when (d) {
-        FeedDensity.AUTO -> stringResource(Res.string.layout_auto)
-        FeedDensity.ONE -> stringResource(Res.string.layout_one)
-        FeedDensity.LIST -> stringResource(Res.string.layout_list)
-        else -> stringResource(Res.string.layout_columns, d.columns!!)
-    }
-    Box {
-        BarAction(
-            if (current == FeedDensity.LIST) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
-            text = current?.let { label(it) } ?: stringResource(Res.string.layout_title), trailingIcon = Icons.Default.ArrowDropDown,
-        )
-        DropdownMenu(open, { open = false }) {
-            FeedDensity.entries.forEach { d ->
-                val label = label(d)
-                DropdownMenuItem(
-                    { Text(label) }, { open = false; scope.launch { library.setDensity(screen, d) } },
-                    leadingIcon = { if (d == current) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
-                    // why: a column count this window is too narrow for would silently fall back, so it is not offered
-                    enabled = d.columns == null || feedColumns(d, width.value.toInt()) == d.columns,
-                )
+    val set: (FeedDensity) -> Unit = { d -> scope.launch { library.setDensity(screen, d) } }
+    val d = current ?: screen.default
+    val w = width.value.toInt()
+    BarAction(
+        if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
+        text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else columnCount(feedColumns(d, w)),
+        trailingIcon = Icons.Default.ArrowDropDown,
+    )
+    if (open) BasicAlertDialog({ open = false }) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
+            Column(Modifier.width(Sizes.layoutDialog).padding(Spacing.xl)) {
+                Text(stringResource(Res.string.layout_title), Modifier.padding(bottom = Spacing.lg), style = MaterialTheme.typography.headlineSmall)
+                LayoutPanel(d, w, set)
+                Box(Modifier.fillMaxWidth().padding(top = Spacing.lg), contentAlignment = Alignment.CenterEnd) {
+                    TextButton({ open = false }) { Text(stringResource(Res.string.common_done)) }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun columnCount(n: Int) = if (n == 1) stringResource(Res.string.layout_one) else stringResource(Res.string.layout_columns, n)
+
+@Composable
+private fun LayoutPanel(d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    val shown = feedColumns(d, w)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        // why: a column count means something else in the other mode, so switching starts from Auto
+        ModeToggle(!d.list, Icons.Default.GridView, stringResource(Res.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }
+        ModeToggle(d.list, Icons.AutoMirrored.Filled.ViewList, stringResource(Res.string.layout_list), ButtonGroupDefaults.connectedTrailingButtonShapes()) { set(FeedDensity.LIST) }
+    }
+    val max = maxColumns(d.list, w)
+    // why: one column is all this window fits, so there is nothing to choose
+    if (max > 1) {
+        // why: the slider follows the finger at once; the stored value catches up a frame later
+        var drag by remember(d.list) { mutableStateOf<Float?>(null) }
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.layout_columns_title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(columnCount(drag?.roundToInt() ?: shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(
+            drag ?: shown.toFloat(),
+            { v -> drag = v; v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) } },
+            Modifier.fillMaxWidth(),
+            valueRange = 1f..max.toFloat(), steps = max - 2, onValueChangeFinished = { drag = null },
+        )
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(top = Spacing.sm).clip(MaterialTheme.shapes.large)
+            .toggleable(d.columns == null, role = Role.Switch) { on -> set(d.copy(columns = if (on) null else shown)) }
+            .padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.layout_auto), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(Res.string.layout_fit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(d.columns == null, null)
+    }
+}
+
+@Composable
+private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: String, shapes: ToggleButtonShapes, onClick: () -> Unit) =
+    ToggleButton(checked, { onClick() }, Modifier.weight(1f).semantics { role = Role.RadioButton }, shapes = shapes) {
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(label, maxLines = 1)
+    }

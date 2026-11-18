@@ -11,6 +11,7 @@
     <string name="feed_filter">Filtrar</string>
     <string name="feed_filter_sources">Fonte</string>
     <string name="history_search_close">Fechar busca</string>
+    <string name="common_done">Concluído</string>
     <string name="common_cancel">Cancelar</string>
     <string name="common_search">Buscar</string>
     <string name="common_more">Mais</string>
@@ -34,6 +35,9 @@
     <string name="layout_auto">Auto</string>
     <string name="layout_one">1 coluna</string>
     <string name="layout_columns">%1$d colunas</string>
+    <string name="layout_grid">Grade</string>
+    <string name="layout_columns_title">Colunas</string>
+    <string name="layout_fit">Ajusta à largura da janela</string>
     <string name="layout_list">Lista</string>
     <string name="common_move_up">Mover para cima</string>
     <string name="common_move_down">Mover para baixo</string>
