@@ -129,6 +129,18 @@ public data class HistoryEntry(
     val durationMillis: Long? = null,
     val lastWatchedAtMillis: Long,
     val finished: Boolean = false,
+    /** The part last watched, for items with parts or episodes; [positionMillis] and [durationMillis] are that part's. */
+    val partId: String? = null,
+    val partIndex: Int? = null,
+    val partCount: Int? = null,
+    /** "parts" or "episodes". */
+    val partsKind: String? = null,
+)
+
+@Entity(tableName = "part_progress", primaryKeys = ["source", "itemId", "partId"])
+public data class PartProgress(
+    val source: String, val itemId: String, val partId: String,
+    val positionMillis: Long = 0, val durationMillis: Long? = null, val finished: Boolean = false, val updatedAtMillis: Long,
 )
 
 @Entity(tableName = "queue", indices = [Index("position")])

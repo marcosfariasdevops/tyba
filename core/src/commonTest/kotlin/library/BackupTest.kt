@@ -29,7 +29,8 @@ class BackupTest {
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
-        lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false))
+        lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false, partId = "p2", partIndex = 2, partCount = 3, partsKind = "parts"))
+        lib.db.partProgress().upsert(PartProgress("rss", "h1", "p2", 20_000, 60_000, false, 9))
         lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
@@ -50,6 +51,7 @@ class BackupTest {
         lib.db.extensions().listGrants(),
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
         lib.db.history().list(),
+        lib.db.partProgress().list(),
         lib.db.downloads().list(),
         lib.db.playlists().list().map { it.copy(id = 0) },
         lib.db.playlists().listEntries().map { e ->

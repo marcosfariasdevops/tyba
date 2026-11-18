@@ -99,4 +99,33 @@ class HistoryTest {
         lib.clearHistory()
         assertTrue(lib.watched().first().isEmpty())
     }
+
+    @Test fun partProgress() = runTest {
+        val lib = testLibrary()
+        val ids = listOf("p1", "p2", "p3")
+        lib.recordPartProgress(item(), PartRef("p2", 2, 3, "parts"), 50_000, 100_000)
+        val row = lib.db.history().get("rss", "a")!!
+        assertEquals(listOf("p2", 2, 3, "parts"), listOf(row.partId, row.partIndex, row.partCount, row.partsKind))
+        assertFalse(row.finished)
+        assertEquals("p2", lib.resumePart(item(), ids))
+        assertEquals(50_000, lib.resumePartPosition(item(), "p2"))
+        lib.recordPartProgress(item(), PartRef("p2", 2, 3, "parts"), 99_000, 100_000)
+        assertFalse(lib.db.history().get("rss", "a")!!.finished)
+        assertEquals("p3", lib.resumePart(item(), ids))
+        assertEquals(0, lib.resumePartPosition(item(), "p2"))
+        assertEquals(null, lib.resumePart(item(), listOf("x")))
+        lib.recordPartProgress(item(), PartRef("p3", 3, 3, "parts"), 99_000, 100_000)
+        assertTrue(lib.db.history().get("rss", "a")!!.finished)
+        assertEquals(setOf("p2", "p3"), lib.partProgress("rss", "a").keys)
+        lib.removeFromHistory("rss", "a")
+        assertTrue(lib.partProgress("rss", "a").isEmpty())
+    }
+
+    @Test fun pausedPartRecordsNothing() = runTest {
+        val lib = testLibrary()
+        lib.setHistoryPaused(true)
+        lib.recordPartProgress(item(), PartRef("p1", 1, 3, "parts"), 50_000, 100_000)
+        assertTrue(lib.db.history().list().isEmpty())
+        assertTrue(lib.db.partProgress().list().isEmpty())
+    }
 }

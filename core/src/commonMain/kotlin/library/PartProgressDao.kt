@@ -1,0 +1,20 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+public interface PartProgressDao {
+    @Upsert public suspend fun upsert(row: PartProgress)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<PartProgress>)
+    @Query("SELECT * FROM part_progress WHERE source = :source AND itemId = :itemId AND partId = :partId") public suspend fun get(source: String, itemId: String, partId: String): PartProgress?
+    @Query("SELECT * FROM part_progress WHERE source = :source AND itemId = :itemId") public suspend fun forItem(source: String, itemId: String): List<PartProgress>
+    @Query("SELECT * FROM part_progress WHERE source = :source AND itemId = :itemId") public fun observeForItem(source: String, itemId: String): Flow<List<PartProgress>>
+    @Query("SELECT * FROM part_progress") public suspend fun list(): List<PartProgress>
+    @Query("DELETE FROM part_progress WHERE source = :source AND itemId = :itemId") public suspend fun deleteForItem(source: String, itemId: String)
+    @Query("DELETE FROM part_progress") public suspend fun deleteAll()
+}
