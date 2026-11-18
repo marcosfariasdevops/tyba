@@ -312,6 +312,20 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             tap(hasText("Fake Channel") and hasClickAction() and hasAnyAncestor(hasContentDescription("Channels")), false)
             click("Playlists"); click("Starters"); clickDesc("Back"); clickDesc("Back"); expectText("Fake 1")
         }
+        fun ComposeUiTest.fcPlayer(e: Env) = e.ui.open(PlayItem("fake-channel", "up1", ContentType.VIDEO, "Upload 1", "https://fake-channel.example.com/watch/up1", "fc-full", "Fake Channel"))
+        shot("player-tabs") { e -> fcPlayer(e); expectText("Queue"); expectText("Up next"); expectText("Chapters") }
+        shot("player-tabs-up-next") { e -> fcPlayer(e); click("Up next"); expectText("Related video 1") }
+        shot("player-tabs-chapters") { e -> fcPlayer(e); click("Chapters"); expectText("Main part") }
+        shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); expectText("Related video 1") }
+        shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Remove from Disliked") }
+        shot("library-playlists") { library("Playlists"); expectText("Disliked") }
+        shot("settings-integrations-ryd") { e ->
+            runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
+            settings("Third-party integrations"); onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Return YouTube Dislike")); expectText("Show dislike counts")
+        }
+        shot("settings-extension-page") { settings("Extensions"); click("Fake Channel"); expectText("Can reach") }
+        shot("settings-extension-instances") { settings("Extensions"); click("Fake Live"); expectText("mirror-one.example.net") }
+        shot("settings-extensions-no-instances-section") { settings("Extensions"); check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" } }
         shot("feed-members-only", steps = density(FeedDensity.TWO))
         shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }
@@ -355,6 +369,9 @@ private suspend fun seed(lib: Library, thumbs: File) {
     }
     db.feed().upsertAll(items)
     lib.setArchiveCardDone()
+    lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
+    lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
+    lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())
     // history: finished, partial and a podcast
     items.take(6).forEachIndexed { i, f ->
         val dur = (f.durationSeconds ?: 600) * 1000
@@ -380,9 +397,10 @@ private suspend fun seed(lib: Library, thumbs: File) {
     val repo = "https://extensions.example.org/index.json"
     db.extensions().insertRepos(listOf(Repo(repo, java.util.Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() }), now - 20 * 24 * h)))
     listOf("fake-tube" to "Fake Tube", "fake-live" to "Fake Live").forEach { (id, n) ->
-        val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"1.0.0","domains":["$id.example.com"],"capabilities":["search","feed","streams","detail"]}"""
+        val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"1.0.0","domains":["$id.example.com"],${if (id == "fake-live") "\"userDomains\":true," else ""}"capabilities":["search","feed","streams","detail"]}"""
         db.extensions().upsertInstalled(InstalledExtension(id, repo, n, "1.2.0", m, "", "sig", now - 10 * 24 * h))
         db.extensions().addGrants(listOf(Grant(id, "$id.example.com")))
+        if (id == "fake-live") db.extensions().addGrants(listOf(Grant(id, "mirror-one.example.net"), Grant(id, "mirror-two.example.net")))
     }
     val dir = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktop:shots task" }, "fake-channel")
     val manifest = File(dir, "manifest.json").readBytes()

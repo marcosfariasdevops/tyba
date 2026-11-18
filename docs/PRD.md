@@ -24,12 +24,14 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 
 ### Extensions
 - Capabilities: search, home feed, creator page (info, tabs: videos, shorts, live, playlists, community posts; members-only flag), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
+- An optional icon in the manifest, shown on search results; suggested items with the detail (API 1.3.0).
 - Later: comments, live chat, login.
 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
 - One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. No recommendation algorithm.
 - User-created groups: either all channels or a chosen channel list, optionally narrowed by type and source. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips. ([decisions](features/library/grill.md))
+- Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
 - One subscription per platform. Merging a creator across platforms comes later.
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export.
 - Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks. Backups are the future sync path.
@@ -40,7 +42,8 @@ Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stac
 - chapters on the seek bar
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
-- speed, resume position, queue
+- Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))
+- speed, resume position, queue; a side panel with Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs
 - background audio, PiP (Android)
 - keyboard shortcuts, screenshot, theater/fullscreen, stats overlay
 
