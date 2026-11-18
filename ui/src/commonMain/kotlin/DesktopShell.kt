@@ -299,7 +299,7 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
         Column(Modifier.clickable(onClickLabel = open) { player.expanded = true }) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                 // why: the desktop renderer needs a composed surface to keep drawing video
-                if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
+                if (!np.audioOnly) player.platform.VideoSurface(Modifier.matchParentSize())
                 else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))

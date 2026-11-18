@@ -153,6 +153,18 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         pickVideoTrack(tracks, maxHeight)?.let { set("vid", it) }
     }
 
+    /** A new render view calls this. mpv tears the video chain down when a view frees its render context and does not rebuild it,
+     *  so without this a re-created view stays black (or, paused, shows nothing until the next frame). */
+    fun reviveVideo() {
+        val src = source ?: return
+        if (src.audioOnly || prop("time-pos") == null) return
+        if (prop("video-params/h") == null) {
+            val vid = prop("vid")?.takeIf { it != "no" && it != "auto" } ?: pickVideoTrack(parseTracks(::prop), maxHeight) ?: "auto"
+            set("vid", "no")
+            set("vid", vid)
+        } else if (prop("pause") == "yes") cmd("seek 0 relative+exact")
+    }
+
     override fun play() = set("pause", "no")
     override fun pause() = set("pause", "yes")
     override fun stop() {

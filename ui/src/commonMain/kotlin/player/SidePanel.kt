@@ -40,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +89,7 @@ internal fun SidePanel(
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    thumbnail: Dp = Sizes.rowThumbnail,
 ) {
     val entries by player.library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
@@ -135,13 +137,14 @@ internal fun SidePanel(
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
-                    MediaRow(play, { player.controller.open(play) })
+                    MediaRow(play, { player.controller.open(play) }, thumbnail = thumbnail)
                 }
             }
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
                 onPlay = { scope.launch { player.library.removeFromQueue(it.id); player.controller.open(it.toPlayItem()) } },
                 modifier = content,
+                thumbnail = thumbnail,
             )
         }
     }
