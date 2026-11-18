@@ -217,6 +217,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             if (onAllNodes(hasContentDescription("Settings"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Settings") else click("Settings")
             if (category != null) click(category)
         }
+        listOf("A", "B", "C").forEach { v ->
+            val pick: ComposeUiTest.(Env) -> Unit = { io.gitlab.marcosfariasdev.tyba.ui.ProtoCards.variant = v; settle() }
+            shot("cards-$v-grid", steps = pick)
+            shot("cards-$v-list") { e -> pick(e); density(FeedDensity.LIST)(this, e) }
+        }
         shot("feed-auto")
         shot("feed-1", steps = density(FeedDensity.ONE))
         shot("feed-2", steps = density(FeedDensity.TWO))
@@ -366,16 +371,16 @@ private suspend fun seed(lib: Library, thumbs: File) {
         db.groups().addMembers((subs + chan).filter { it.creatorId in ids || (it.source == RSS_SOURCE && "rss-${it.creatorId.substringAfterLast('-')}" in ids) }.map { GroupMember(id, it.source, it.creatorId) })
     }
     val titles = listOf(
-        "Why our build takes 40 minutes and what we did about it", "Short", "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
+        "Why our build takes 40 minutes and what we did about it", "Neon Harbor - Slow Tide (Official Audio)", "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
         "Rebuilding a 1987 home computer from scratch", "Live: late night coding session", "Episode 112: the cost of abstractions", "Kotlin 2.4 in five minutes", "Trail report: Alps in November",
     )
-    val types = listOf(ContentType.VIDEO, ContentType.VIDEO, ContentType.VIDEO, ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST, ContentType.VIDEO, ContentType.VIDEO)
+    val types = listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.VIDEO, ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST, ContentType.VIDEO, ContentType.VIDEO)
     val items = (0 until 40).map { i ->
         val s = subs[(i * 5) % subs.size]
         val t = if (s.source == RSS_SOURCE) ContentType.PODCAST else if (s.source == "fake-live" && i % 3 == 0) ContentType.LIVE else types[i % types.size].let { if (it == ContentType.PODCAST) ContentType.VIDEO else it }
         FeedItem(
             s.source, "i$i", s.creatorId, s.name, t, titles[i % titles.size] + if (i >= 8) " #${i / 8 + 1}" else "", "https://example.com/v/$i",
-            if (t == ContentType.PODCAST) thumbs.square(i) else thumbs.thumb(i), if (t == ContentType.LIVE) null else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
+            if (t == ContentType.PODCAST || t == ContentType.MUSIC) thumbs.square(i) else thumbs.thumb(i), if (t == ContentType.LIVE) null else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
             membersOnly = i % 7 == 3 && t != ContentType.PODCAST,
         )
     }

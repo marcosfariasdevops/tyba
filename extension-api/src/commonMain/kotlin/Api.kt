@@ -35,6 +35,7 @@ public enum class ContentType {
     @SerialName("video") VIDEO,
     @SerialName("live") LIVE,
     @SerialName("podcast") PODCAST,
+    @SerialName("music") MUSIC,
 }
 
 @Serializable

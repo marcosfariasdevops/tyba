@@ -167,6 +167,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
                         SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
+                        ProtoSwitcher()
                     }
                     if (!topNav && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
