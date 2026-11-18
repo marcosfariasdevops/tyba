@@ -258,7 +258,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         ) {
                             tabs.forEach { t ->
                                 Tab(t == tab, { savedTab = t.name }, Modifier.height(48.dp)) {
-                                    Text(t.label(), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                                    Text(t.label(), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall,
+                                        color = if (t == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

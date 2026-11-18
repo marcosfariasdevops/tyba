@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.shots
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -168,6 +169,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private fun ComposeUiTest.tap(matcher: androidx.compose.ui.test.SemanticsMatcher, unmerged: Boolean) {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(matcher, useUnmergedTree = unmerged).onFirst().performClick()
+        onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); exit() }
         settle()
     }
 
