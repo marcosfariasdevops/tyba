@@ -22,6 +22,7 @@ public interface PlaylistDao {
     @Query("SELECT * FROM playlist_items ORDER BY playlistId, position") public fun observeAllEntries(): Flow<List<PlaylistEntry>>
     @Query("SELECT * FROM playlist_items ORDER BY playlistId, position") public suspend fun listEntries(): List<PlaylistEntry>
     @Query("SELECT playlistId FROM playlist_items WHERE source = :source AND itemId = :itemId") public fun observeContaining(source: String, itemId: String): Flow<List<Long>>
+    @Query("SELECT EXISTS(SELECT 1 FROM playlist_items WHERE playlistId = :playlistId AND source = :source AND itemId = :itemId)") public suspend fun contains(playlistId: Long, source: String, itemId: String): Boolean
     @Query("SELECT MAX(position) FROM playlist_items WHERE playlistId = :playlistId") public suspend fun maxPosition(playlistId: Long): Int?
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertEntry(e: PlaylistEntry)
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertEntries(es: List<PlaylistEntry>)
