@@ -112,6 +112,33 @@ class ControllerTest {
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
     }
 
+    @Test fun loopReplaysInsteadOfNext() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        c.play(rss("a"))
+        c.setLoop(true)
+        e.state.value = EngineState(loaded = true, playing = false, positionMillis = 600_000, durationMillis = 600_000)
+        c.onEvent(EngineEvent.Ended)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertEquals(0, e.seeks.last())
+        assertTrue(e.state.value.playing)
+        assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+    }
+
+    @Test fun captionLanguageCarriesToNextItem() = runTest {
+        val (l, e, c) = setup()
+        val tracks = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de-DE"))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "de-DE") delay(10) } }
+        c.play(rss("b"))
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        c.toggleSubtitles()
+        assertNull(e.state.value.selectedSubtitle)
+    }
+
     private suspend fun Library.insertDownload(file: java.io.File, sub: java.io.File) = db.downloads().upsert(
         DownloadEntry(
             source = "ext.none", itemId = "v1", type = ContentType.VIDEO, title = "T", url = "https://e/v1", kind = DownloadKind.MANUAL,

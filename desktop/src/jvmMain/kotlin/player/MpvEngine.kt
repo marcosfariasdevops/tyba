@@ -100,7 +100,8 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         val eof = prop("eof-reached") == "yes"
         val duration = if (src.live) maxOf(durMs ?: 0, posMs) else durMs
         fun tracksOf(type: String) = tracks.filter { it.type == type }
-        fun label(t: MpvTrack) = t.title ?: src.subtitles.firstOrNull { it.url == t.externalFilename }?.let { it.label ?: it.language }
+        fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == t.externalFilename }
+        fun label(t: MpvTrack) = t.title ?: sub(t)?.let { it.label ?: it.language }
         val v = tracksOf("video")
         val stats = PlaybackStats(
             width = prop("video-params/w")?.toIntOrNull(),
@@ -129,10 +130,11 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
             videoHeights = v.mapNotNull { it.height }.distinct().sortedDescending(),
             audioTracks = tracksOf("audio").map { Track(it.id, it.title, it.lang) },
             selectedAudio = prop("aid")?.takeIf { it != "no" },
-            subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang) },
+            subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
             selectedSubtitle = prop("sid")?.takeIf { it != "no" },
             stats = stats,
         )
+        if (!eof) endedEmitted = false // a seek back from the end (loop) arms Ended again
         if (eof && !src.live && !endedEmitted) {
             endedEmitted = true
             _events.tryEmit(EngineEvent.Ended)
