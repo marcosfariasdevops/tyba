@@ -1,0 +1,14 @@
+<resources>
+    <string name="datasaver_title">Economia de dados</string>
+    <string name="settings_datasaver_hint">Tamanho das imagens, qualidade nos dados móveis</string>
+    <string name="datasaver_metered">Nos dados móveis</string>
+    <string name="datasaver_metered_hint">Usado nos dados móveis e em outras conexões limitadas, como um ponto de acesso. Igual ao Wi-Fi mantém sua escolha de sempre.</string>
+    <string name="datasaver_metered_now">Você está numa conexão limitada agora, então estas escolhas valem. Igual ao Wi-Fi mantém sua escolha de sempre.</string>
+    <string name="datasaver_same">Igual ao Wi-Fi</string>
+    <string name="datasaver_video">Qualidade do vídeo</string>
+    <string name="datasaver_audio">Qualidade do áudio</string>
+    <string name="datasaver_images_off">Não carregar imagens</string>
+    <string name="datasaver_images_off_hint">Miniaturas, ícones e banners dos canais ficam em branco. Imagens já no aparelho continuam aparecendo.</string>
+    <string name="playback_audio_quality">Qualidade de áudio padrão</string>
+    <string name="playback_audio_quality_hint">Usada quando a fonte oferece mais de uma. Baixa: até 64 kb/s. Média: até 128 kb/s. Alta: a melhor.</string>
+</resources>

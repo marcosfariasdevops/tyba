@@ -38,6 +38,15 @@ class MpvArgsTest {
         assertNull(pickVideoTrack(t.takeLast(1), null))
     }
 
+    @Test fun picksAudioTrackUnderBitrateCap() {
+        fun a(id: String, lang: String?, bps: Long?) = MpvTrack(id, "audio", lang, null, null, null, bps)
+        val t = listOf(a("en", "en", 160_000), a("pt48", "pt", 48_000), a("pt128", "pt", 128_000), a("pt160", "pt-BR", 160_000))
+        assertEquals("pt128", pickAudioTrack(t, "pt", 128_000))
+        assertEquals("pt48", pickAudioTrack(t, "pt", 32_000))
+        assertEquals("pt160", pickAudioTrack(t, "pt", null))
+        assertNull(pickAudioTrack(listOf(a("x", "en", 160_000), a("y", "en", null)), "en", 64_000))
+    }
+
     @Test fun quotesEscape() {
         assertEquals("\"a\\\"b\\\\c\"", quoted("a\"b\\c"))
     }

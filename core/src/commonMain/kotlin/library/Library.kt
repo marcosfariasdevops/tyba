@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 
 public class Library(
@@ -30,4 +31,6 @@ public class Library(
     internal val categorizing: Mutex = Mutex()
     @Volatile internal var avatarJob: Job? = null
     public val pacers: Pacers = Pacers()
+    // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
+    public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
 }

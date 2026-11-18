@@ -19,6 +19,7 @@ public data class MediaSource(
     val live: Boolean = false,
     /** Cap for adaptive (HLS/DASH) renditions; null = Auto. */
     val maxHeight: Int? = null,
+    val maxAudioBitsPerSecond: Long? = null,
     /** Preferred audio language (BCP 47 primary tag) for manifests with several audio tracks. */
     val audioLanguage: String? = null,
     /** Play without video (the controller already picked an audio-only stream when there is one). */

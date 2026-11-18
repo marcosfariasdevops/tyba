@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.currentImagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -131,6 +132,6 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
         extensionSettings(verified.manifest),
         sourceId = sourceId,
-        images = imagePrefs().first(),
+        images = currentImagePrefs(),
     )
 }

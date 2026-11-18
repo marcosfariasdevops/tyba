@@ -164,6 +164,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             .setPreferredTextLanguage(null)
             .setPreferredAudioLanguage(source.audioLanguage)
             .apply { source.maxHeight?.let { setMaxVideoSize(Int.MAX_VALUE, it) } ?: clearVideoSizeConstraints() }
+            .setMaxAudioBitrate(source.maxAudioBitsPerSecond?.toInt() ?: Int.MAX_VALUE)
             .build()
         if (source.live) exo.setMediaSource(ms) else exo.setMediaSource(ms, source.startMillis)
         exo.prepare()

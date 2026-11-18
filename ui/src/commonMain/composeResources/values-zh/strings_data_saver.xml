@@ -1,0 +1,14 @@
+<resources>
+    <string name="datasaver_title">省流量</string>
+    <string name="settings_datasaver_hint">图片尺寸、移动数据下的画质</string>
+    <string name="datasaver_metered">使用移动数据时</string>
+    <string name="datasaver_metered_hint">用于移动数据和其他按流量计费的网络（如热点）。“与 Wi-Fi 相同”沿用你平时的选择。</string>
+    <string name="datasaver_metered_now">当前为按流量计费的网络，以下选择正在生效。“与 Wi-Fi 相同”沿用你平时的选择。</string>
+    <string name="datasaver_same">与 Wi-Fi 相同</string>
+    <string name="datasaver_video">视频画质</string>
+    <string name="datasaver_audio">音频质量</string>
+    <string name="datasaver_images_off">不加载图片</string>
+    <string name="datasaver_images_off_hint">缩略图、频道图标和横幅留空。设备上已有的图片仍会显示。</string>
+    <string name="playback_audio_quality">默认音频质量</string>
+    <string name="playback_audio_quality_hint">在来源提供多种音质时使用。低：最高 64 kb/s。中：最高 128 kb/s。高：最佳。</string>
+</resources>
