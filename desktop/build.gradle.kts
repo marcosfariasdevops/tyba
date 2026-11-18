@@ -67,3 +67,24 @@ compose.desktop {
         }
     }
 }
+
+// scripts/portable.sh: the app's jars for another OS, with that OS's Skia in place of this host's (jpackage builds only for its own OS)
+listOf("windows-x64", "macos-arm64", "macos-x64").forEach { target ->
+    val runtime = configurations.named("jvmRuntimeClasspath")
+    val skia = configurations.create("portableSkia-$target") {
+        isCanBeConsumed = false
+        isTransitive = false
+        withDependencies {
+            val host = runtime.get().resolvedConfiguration.resolvedArtifacts.first { it.name.startsWith("skiko-awt-runtime-") }
+            add(project.dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-$target:${host.moduleVersion.id.version}"))
+        }
+    }
+    tasks.register<Sync>("portableJars-$target") {
+        from(tasks.named("jvmJar"))
+        from(runtime.map { c -> c.filter { "linux-x64" !in it.name } })
+        from(skia)
+        into(layout.buildDirectory.dir("portable/$target/app"))
+        // why: androidx and org.jetbrains.androidx publish jars with the same file name, so a cached jar takes its group as a prefix
+        eachFile { file.parentFile?.parentFile?.parentFile?.parentFile?.takeIf { it.parentFile?.name == "files-2.1" }?.let { name = "${it.name}-$name" } }
+    }
+}
