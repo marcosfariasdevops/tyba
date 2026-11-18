@@ -1,0 +1,8 @@
+<resources>
+    <string name="player_chat">聊天</string>
+    <string name="chat_connecting">正在连接聊天…</string>
+    <string name="chat_waiting">等待消息…</string>
+    <string name="chat_reconnecting">聊天已断开，%1$d 秒后重新连接…</string>
+    <string name="chat_failed">聊天不可用</string>
+    <string name="chat_latest">最新消息</string>
+</resources>

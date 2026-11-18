@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -28,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
@@ -53,20 +56,21 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class PanelTab { CHAPTERS, UP_NEXT, QUEUE }
+internal enum class PanelTab { CHAT, CHAPTERS, UP_NEXT, QUEUE }
 
-/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled. */
-internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean): List<PanelTab> =
+/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT is only listed when [chat]. */
+internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false): List<PanelTab> =
     listOfNotNull(
+        PanelTab.CHAT.takeIf { chat },
         PanelTab.CHAPTERS.takeIf { chapters },
         PanelTab.UP_NEXT.takeIf { related },
         PanelTab.QUEUE.takeIf { queue },
     ).ifEmpty { listOf(PanelTab.QUEUE) }
 
-/** The tab to show: [picked] while visible, else QUEUE if visible, else UP_NEXT, else the first. */
+/** The tab to show: [picked] while visible, else CHAT if visible, else QUEUE, else UP_NEXT, else the first. */
 internal fun shownTab(tabs: List<PanelTab>, picked: PanelTab?): PanelTab =
     picked?.takeIf { it in tabs }
-        ?: listOf(PanelTab.QUEUE, PanelTab.UP_NEXT).firstOrNull { it in tabs }
+        ?: listOf(PanelTab.CHAT, PanelTab.QUEUE, PanelTab.UP_NEXT).firstOrNull { it in tabs }
         ?: tabs.first()
 
 @Composable
@@ -82,22 +86,27 @@ internal fun SidePanel(
     val scope = rememberCoroutineScope()
     val chapters = n.detail?.chapters.orEmpty()
     val related = n.detail?.related.orEmpty()
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty())
+    val live = n.live || n.item.type == ContentType.LIVE
+    val chatOn by produceState(false, n.item.source, live) { value = live && player.library.hasChat(n.item.source) }
+    val chat = rememberChatState(player.library, n.item, chatOn)
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), chatOn)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier) {
-        // why: every tab stays in place, greyed out when this item has none, so the panel looks the same from video to video
+        // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            PanelTab.entries.forEachIndexed { i, tab ->
+            val row = PanelTab.entries.filter { it != PanelTab.CHAT || chatOn }
+            row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
                     onClick = { picked = tab },
                     enabled = tab in tabs,
-                    shape = SegmentedButtonDefaults.itemShape(i, PanelTab.entries.size),
+                    shape = SegmentedButtonDefaults.itemShape(i, row.size),
                     icon = {
                         SegmentedButtonDefaults.Icon(shown == tab) {
                             Icon(
                                 when (tab) {
+                                    PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
                                     PanelTab.CHAPTERS -> Icons.AutoMirrored.Filled.List
                                     PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
                                     PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
@@ -112,6 +121,7 @@ internal fun SidePanel(
         }
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
+            PanelTab.CHAT -> ChatPanel(chat, content)
             PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
@@ -129,6 +139,7 @@ internal fun SidePanel(
 }
 
 private fun tabLabel(tab: PanelTab): StringResource = when (tab) {
+    PanelTab.CHAT -> Res.string.player_chat
     PanelTab.CHAPTERS -> Res.string.player_chapters
     PanelTab.UP_NEXT -> Res.string.queue_up_next
     PanelTab.QUEUE -> Res.string.queue_title

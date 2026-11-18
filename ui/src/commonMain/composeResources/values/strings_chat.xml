@@ -1,0 +1,8 @@
+<resources>
+    <string name="player_chat">Chat</string>
+    <string name="chat_connecting">Connecting to chat…</string>
+    <string name="chat_waiting">Waiting for messages…</string>
+    <string name="chat_reconnecting">Chat disconnected. Reconnecting in %1$d s…</string>
+    <string name="chat_failed">Chat is unavailable</string>
+    <string name="chat_latest">Latest messages</string>
+</resources>

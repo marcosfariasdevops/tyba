@@ -45,6 +45,8 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.download.ARCHIVE_CARD_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.core.library.*
@@ -58,6 +60,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -137,11 +141,22 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         override suspend fun fetchManifest(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (Long) -> Unit) {}
     }
 
+    // why: never closed, so the chat session stays connected and does not reconnect during a shot
+    private val scriptedChat = ChatConnector {
+        val lines = File(System.getProperty("fixtures.dir"), "fake-channel/chat-frames.txt").readLines().filter { it.isNotBlank() }
+        val ch = Channel<String>(Channel.UNLIMITED).also { c -> lines.forEach { c.trySend(it) } }
+        object : ChatConnection {
+            override val frames: ReceiveChannel<String> = ch
+            override suspend fun send(frame: String) {}
+            override suspend fun close() {}
+        }
+    }
+
     private class Env(val library: Library, val ui: PlayerUi)
 
     private fun env(seed: Boolean): Env {
         val builder = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path) else Room.inMemoryDatabaseBuilder<TybaDatabase>()
-        val library = Library(builder.setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        val library = Library(builder.setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), chatConnector = scriptedChat)
         val platform = FakePlatform()
         val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // not started: queued downloads stay as seeded rows and nothing touches the network
@@ -325,6 +340,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         fun ComposeUiTest.fcPlayer(e: Env) = e.ui.open(PlayItem("fake-channel", "up1", ContentType.VIDEO, "Upload 1", "https://fake-channel.example.com/watch/up1", "fc-full", "Fake Channel"))
         shot("player-tabs") { e -> fcPlayer(e); expectText("Queue"); expectText("Up next"); expectText("Chapters") }
+        shot("player-chat") { e ->
+            e.ui.open(PlayItem("fake-channel", "lv0", ContentType.LIVE, "Live now", "https://fake-channel.example.com/watch/lv0", "fc-full", "Fake Channel"))
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("hello chat", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            expectText("Chat")
+        }
+        shot("player-no-chat") { e -> fcPlayer(e); expectText("Up next"); check(onAllNodes(hasText("Chat")).fetchSemanticsNodes().isEmpty()) { "Chat tab on a VOD" } }
         shot("player-tabs-up-next") { e -> fcPlayer(e); click("Up next"); expectText("Related video 1") }
         shot("player-tabs-chapters") { e -> fcPlayer(e); click("Chapters"); expectText("Main part") }
         shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); expectText("Related video 1") }
