@@ -56,3 +56,7 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - `ContentType` gains `music`: a song or album track. The host draws it as a record with the cover as its label, and the feed and groups can filter on it.
 - A type the host does not know reads as `video`, so a later type never fails a page on an older host. An extension that sends `music` needs `minApi` 1.7.0: a 1.6 host cannot read the type, and the minApi gate keeps the extension off it.
 - Older extensions still load.
+
+## API 1.8.0 (additive)
+- `Manifest.idSpace` (optional): extensions that share item ids (YouTube and YouTube Music both use bare YouTube ids) set the same value. Search then shows one result per (idSpace, id): the first source to list it keeps its place, and a more specific type (`music`) from another source replaces a plain `video`.
+- Without it an extension's ids are its own, as before. Older hosts ignore the field, so it needs no `minApi` bump.

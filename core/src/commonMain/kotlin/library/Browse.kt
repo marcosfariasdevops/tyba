@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -38,11 +40,22 @@ public fun <T> interleave(lists: List<List<T>>): List<T> {
     return out
 }
 
+internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List<SourcedItem> {
+    val kept = LinkedHashMap<K, SourcedItem>()
+    for (i in items) {
+        val k = key(i)
+        val seen = kept[k]
+        if (seen == null || (seen.item.type == ContentType.VIDEO && i.item.type != ContentType.VIDEO)) kept[k] = i
+    }
+    return kept.values.toList()
+}
+
 private class SourceResult(val source: String, val items: List<Item>, val cursor: String?, val error: String?)
 
 /**
  * Searches [sources] in parallel. [cursors] null = first page from every source; otherwise only the sources in [cursors], each from its cursor.
- * Results are interleaved in [sources] order and de-duplicated by (source, id).
+ * Results are interleaved in [sources] order and de-duplicated by (id space, id): the first source to list an id keeps the spot,
+ * and a more specific type (e.g. music) from a later one replaces a plain video.
  */
 // shortcut: results are not streamed, so one slow source holds the page until its call timeout
 public suspend fun Library.searchAll(query: String, sources: List<String>, cursors: Map<String, String>? = null): SearchPage {
@@ -61,7 +74,8 @@ public suspend fun Library.searchAll(query: String, sources: List<String>, curso
             }
         }.awaitAll()
     }
-    val items = interleave(results.map { r -> r.items.map { SourcedItem(r.source, it) } }).distinctBy { it.source to it.item.id }
+    val spaces = targets.associate { (s, _) -> s to (db.extensions().installed(s)?.parsedManifest()?.idSpace ?: s) }
+    val items = dedupe(interleave(results.map { r -> r.items.map { SourcedItem(r.source, it) } })) { spaces.getValue(it.source) to it.item.id }
     return SearchPage(
         items,
         results.mapNotNull { r -> r.cursor?.let { r.source to it } }.toMap(),
