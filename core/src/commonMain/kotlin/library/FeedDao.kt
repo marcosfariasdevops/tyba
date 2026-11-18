@@ -11,7 +11,13 @@ public interface FeedDao {
     public fun observe(): Flow<List<FeedItem>>
     @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observeByCreator(source: String, creatorId: String): Flow<List<FeedItem>>
-    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC LIMIT 1")
-    public suspend fun newest(source: String, creatorId: String): FeedItem?
+    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC LIMIT :limit")
+    public suspend fun recent(source: String, creatorId: String, limit: Int): List<FeedItem>
+    @Query(
+        "SELECT f.* FROM feed_items f LEFT JOIN item_categories c ON c.source = f.source AND c.itemId = f.itemId " +
+            "WHERE f.source = :source AND c.itemId IS NULL AND COALESCE(f.publishedAtMillis, f.fetchedAtMillis) >= :since " +
+            "ORDER BY COALESCE(f.publishedAtMillis, f.fetchedAtMillis) DESC LIMIT :limit",
+    )
+    public suspend fun uncategorized(source: String, since: Long, limit: Int): List<FeedItem>
     @Upsert public suspend fun upsertAll(items: List<FeedItem>)
 }

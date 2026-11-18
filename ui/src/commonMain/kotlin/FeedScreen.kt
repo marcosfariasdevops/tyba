@@ -60,7 +60,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
+import io.gitlab.marcosfariasdev.tyba.core.library.feedCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
+import io.gitlab.marcosfariasdev.tyba.core.library.videoCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.watched
@@ -93,8 +95,10 @@ internal fun duration(s: Long): String {
 
 @Suppress("UNCHECKED_CAST")
 private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
-    save = { listOf(it.groupId, it.types.map(ContentType::name), it.sources.toList()) },
-    restore = { FeedFilter(it[0] as Long?, (it[1] as List<String>).map(ContentType::valueOf).toSet(), (it[2] as List<String>).toSet()) },
+    save = { listOf(it.groupId, it.types.map(ContentType::name), it.sources.toList(), it.categories.toList()) },
+    restore = {
+        FeedFilter(it[0] as Long?, (it[1] as List<String>).map(ContentType::valueOf).toSet(), (it[2] as List<String>).toSet(), (it[3] as List<String>).toSet())
+    },
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -105,6 +109,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val items by remember(filter) { library.feed(filter) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val groups by remember { library.db.groups().observe() }.collectAsState(null)
+    val videoCategories by remember { library.videoCategories() }.collectAsState(false)
+    val categories by remember { library.feedCategories() }.collectAsState(emptyList())
     val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
     val watched by remember { library.watched() }.collectAsState(emptyMap())
@@ -121,6 +127,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
+    if (!videoCategories && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
 
     fun refresh() {
         if (refreshing) return
@@ -149,7 +156,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             AppBar(
                 stringResource(Res.string.nav_feed),
-                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), filter) { filter = it } },
+                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), categories.takeIf { videoCategories }.orEmpty(), filter) { filter = it } },
             ) {
                 if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.sources.isNotEmpty())
                 LayoutAction(library, LayoutScreen.FEED, density, width)
@@ -213,9 +220,9 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     }
 }
 
-/** Group chips (pick one), a divider, then type chips (pick any) in one scrolling row. */
+/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any) in one scrolling row. */
 @Composable
-private fun FilterBar(groups: List<Group>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
+private fun FilterBar(groups: List<Group>, categories: List<String>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
     ChipRow {
         if (groups.isNotEmpty()) {
             GroupChips(groups, filter.groupId) { onChange(filter.copy(groupId = it)) }
@@ -225,6 +232,14 @@ private fun FilterBar(groups: List<Group>, filter: FeedFilter, onChange: (FeedFi
             val on = t in filter.types
             FilterChip(
                 on, { onChange(filter.copy(types = filter.types.toggle(t))) }, { Text(stringResource(typeLabel(t))) },
+                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+            )
+        }
+        if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
+        categories.forEach { c ->
+            val on = c in filter.categories
+            FilterChip(
+                on, { onChange(filter.copy(categories = filter.categories.toggle(c))) }, { Text(c) },
                 leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
             )
         }

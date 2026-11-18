@@ -16,24 +16,33 @@ public data class FeedFilter(
     val groupId: Long? = null,
     val types: Set<ContentType> = emptySet(),
     val sources: Set<String> = emptySet(),
+    /** Source categories (API 1.6.0) to keep; an item whose category is not known yet is left out. */
+    val categories: Set<String> = emptySet(),
 )
 
-public fun filterFeed(items: List<FeedItem>, group: Group?, members: Set<SubKey>, filter: FeedFilter): List<FeedItem> =
+public fun filterFeed(
+    items: List<FeedItem>,
+    group: Group?,
+    members: Set<SubKey>,
+    filter: FeedFilter,
+    categories: Map<Pair<String, String>, String> = emptyMap(),
+): List<FeedItem> =
     items.filter { i ->
         (group == null ||
             ((group.allChannels || SubKey(i.source, i.creatorId) in members) &&
                 (group.types.isEmpty() || i.type in group.types) &&
                 (group.sources.isEmpty() || i.source in group.sources))) &&
             (filter.types.isEmpty() || i.type in filter.types) &&
-            (filter.sources.isEmpty() || i.source in filter.sources)
+            (filter.sources.isEmpty() || i.source in filter.sources) &&
+            (filter.categories.isEmpty() || categories[i.source to i.itemId] in filter.categories)
     }
 
 // shortcut: filters in memory over the whole cache; move to SQL if the cache grows past a few thousand rows
 public fun Library.feed(filter: FeedFilter): Flow<List<FeedItem>> =
-    combine(db.feed().observe(), db.groups().observe(), db.groups().observeMembers()) { items, groups, members ->
+    combine(db.feed().observe(), db.groups().observe(), db.groups().observeMembers(), db.itemCategories().observe()) { items, groups, members, cats ->
         val group = filter.groupId?.let { id -> groups.firstOrNull { it.id == id } }
         val keys = members.filter { it.groupId == group?.id }.map { SubKey(it.source, it.creatorId) }.toSet()
-        filterFeed(items, group, keys, filter)
+        filterFeed(items, group, keys, filter, if (filter.categories.isEmpty()) emptyMap() else cats.associate { (it.source to it.itemId) to it.category })
     }
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(

@@ -25,7 +25,7 @@ public data class Subscription(
     val lastError: String? = null,
     /** When "always archive" was set (grill §5); null = off. */
     val alwaysArchiveSinceMillis: Long? = null,
-    /** The source's category of the newest item, set once by auto-grouping (AutoCategory.kt); null = not looked at yet, "" = the source has none. */
+    /** The channel's category (most common among its newest items), set once by auto-grouping (AutoCategory.kt); null = not looked at yet, "" = none. */
     val category: String? = null,
 )
 
@@ -78,6 +78,10 @@ public data class FeedItem(
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
 public data class ChannelCacheEntry(val source: String, val creatorId: String, val key: String, val json: String, val fetchedAtMillis: Long)
+
+/** The source's category of one item, kept apart from feed_items because a refresh rewrites those rows; "" = the source has none. */
+@Entity(tableName = "item_categories", primaryKeys = ["source", "itemId"])
+public data class ItemCategory(val source: String, val itemId: String, val category: String)
 
 @Entity(tableName = "repos")
 public data class Repo(@PrimaryKey val url: String, val publicKey: String, val addedAtMillis: Long = 0)

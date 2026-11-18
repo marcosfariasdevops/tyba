@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -20,7 +21,7 @@ private const val BUNDLE = """globalThis.extension = {
   } };"""
 
 class AutoCategoryTest {
-    private suspend fun library(on: Boolean = true): Library {
+    private suspend fun library(on: Boolean = true, videos: Boolean = false): Library {
         val keys = Keys()
         val l = testLibrary()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
@@ -29,16 +30,15 @@ class AutoCategoryTest {
             InstalledExtension("test.ext", "https://repo.test/index.json", "Test", "1.0.0", mb, BUNDLE, keys.sign(mb.encodeToByteArray(), BUNDLE.encodeToByteArray())),
         )
         if (on) l.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true"))
+        if (videos) l.db.settings().put(Setting(VIDEO_CATEGORY_SETTING, "true"))
         return l
     }
 
-    private suspend fun Library.subWithNewest(id: String, newestCategory: String?) {
+    private suspend fun Library.subWith(id: String, vararg newestFirst: String) {
         db.subscriptions().insertIgnore(listOf(Subscription("test.ext", id, id)))
-        if (newestCategory == null) return
-        db.feed().upsertAll(listOf(
-            FeedItem("test.ext", "$id:Old", id, id, ContentType.VIDEO, "o", "u", publishedAtMillis = 1),
-            FeedItem("test.ext", "$id:$newestCategory", id, id, ContentType.VIDEO, "n", "u", publishedAtMillis = 2),
-        ))
+        db.feed().upsertAll(newestFirst.mapIndexed { i, c ->
+            FeedItem("test.ext", "$id:$c:$i", id, id, ContentType.VIDEO, c, "u", publishedAtMillis = (newestFirst.size - i).toLong())
+        })
     }
 
     private suspend fun Library.groupOf(id: String) =
@@ -46,7 +46,7 @@ class AutoCategoryTest {
 
     @Test fun offDoesNothing() = runBlocking<Unit> {
         val l = library(on = false)
-        l.subWithNewest("a", "Gaming")
+        l.subWith("a", "Gaming")
         assertEquals(0, l.categorizePending())
         assertEquals(emptyList(), l.db.groups().list())
         assertNull(l.db.subscriptions().get("test.ext", "a")!!.category)
@@ -54,7 +54,7 @@ class AutoCategoryTest {
 
     @Test fun filesByNewestItemsCategoryIntoOneGroupEach() = runBlocking<Unit> {
         val l = library()
-        l.subWithNewest("a", "Gaming"); l.subWithNewest("b", "Gaming"); l.subWithNewest("c", "Music")
+        l.subWith("a", "Gaming"); l.subWith("b", "Gaming"); l.subWith("c", "Music")
         assertEquals(3, l.categorizePending())
         assertEquals(listOf("Gaming", "Music"), l.db.groups().list().map { it.name })
         assertEquals(listOf("Gaming"), l.groupOf("a"))
@@ -64,7 +64,7 @@ class AutoCategoryTest {
 
     @Test fun noCategoryIsRememberedFailureAndNoItemsAreRetried() = runBlocking<Unit> {
         val l = library()
-        l.subWithNewest("none", "none"); l.subWithNewest("bad", "bad"); l.subWithNewest("empty", null)
+        l.subWith("none", "none"); l.subWith("bad", "bad"); l.subWith("empty")
         assertEquals(0, l.categorizePending())
         assertEquals("", l.db.subscriptions().get("test.ext", "none")!!.category)
         assertNull(l.db.subscriptions().get("test.ext", "bad")!!.category)
@@ -74,12 +74,12 @@ class AutoCategoryTest {
 
     @Test fun removalSticksAndRenamedGroupKeepsCollecting() = runBlocking<Unit> {
         val l = library()
-        l.subWithNewest("a", "Gaming")
+        l.subWith("a", "Gaming")
         l.categorizePending()
         val g = l.db.groups().byAutoCategory("Gaming")!!
         l.setGroupsOf(SubKey("test.ext", "a"), emptySet())
         l.renameGroup(g.id, "Jogos")
-        l.subWithNewest("b", "Gaming")
+        l.subWith("b", "Gaming")
         assertEquals(1, l.categorizePending())
         assertEquals(emptyList(), l.groupOf("a"))
         assertEquals(listOf("Jogos"), l.groupOf("b"))
@@ -89,10 +89,34 @@ class AutoCategoryTest {
         val l = library()
         val mine = l.createGroup("gaming")
         l.createGroup("Music", allChannels = true)
-        l.subWithNewest("a", "Gaming"); l.subWithNewest("b", "Music")
+        l.subWith("a", "Gaming"); l.subWith("b", "Music")
         assertEquals(1, l.categorizePending())
         assertEquals(listOf(GroupMember(mine, "test.ext", "a")), l.db.groups().listMembers())
         assertEquals("Gaming", l.db.groups().get(mine)!!.autoCategory)
         assertEquals(2, l.db.groups().list().size)
+    }
+
+    @Test fun channelCategoryIsTheMostCommonAndATieGoesToTheNewer() {
+        assertEquals("Gaming", channelCategory(listOf("Music", "Gaming", "", "Gaming")))
+        assertEquals("Music", channelCategory(listOf("", "Music", "Gaming")))
+        assertEquals("", channelCategory(listOf("", "")))
+    }
+
+    @Test fun channelGoesByItsRecentItemsNotOnlyTheNewest() = runBlocking<Unit> {
+        val l = library()
+        l.subWith("a", "Music", "Gaming", "Gaming", "Gaming", "Music", "Gaming")
+        assertEquals(1, l.categorizePending())
+        assertEquals(listOf("Gaming"), l.groupOf("a"))
+        assertEquals(CHANNEL_SAMPLE, l.db.itemCategories().observe().first().size)
+    }
+
+    @Test fun videoCategoriesFilterTheFeedPerItem() = runBlocking<Unit> {
+        val l = library(on = false, videos = true)
+        l.subWith("a", "Music", "Gaming"); l.subWith("b", "Gaming", "none")
+        assertEquals(0, l.categorizePending())
+        assertEquals(emptyList(), l.db.groups().list())
+        assertEquals(listOf("Gaming", "Music"), l.feedCategories().first())
+        assertEquals(listOf("a:Gaming:1", "b:Gaming:0"), l.feed(FeedFilter(categories = setOf("Gaming"))).first().map { it.itemId }.sorted())
+        assertEquals(4, l.feed(FeedFilter()).first().size)
     }
 }

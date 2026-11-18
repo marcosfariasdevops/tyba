@@ -19,7 +19,9 @@
     <string name="data_restored">Backup restaurado</string>
     <string name="data_folder_set">Pasta salva</string>
     <string name="data_auto_category">Agrupar por categoria</string>
-    <string name="data_auto_category_hint">Põe cada canal num grupo com o nome da categoria do vídeo mais recente na fonte, como Gaming ou Music. Cada canal é verificado uma vez, então suas mudanças ficam.</string>
+    <string name="data_auto_category_hint">Põe cada canal num grupo com o nome da categoria mais comum nos seus vídeos mais recentes na fonte, como Gaming ou Music. Cada canal é verificado uma vez, então suas mudanças ficam.</string>
+    <string name="data_video_category">Filtrar o feed por categoria do vídeo</string>
+    <string name="data_video_category_hint">Busca a categoria de cada vídeo dos últimos 30 dias, então um canal com vários temas se separa por vídeo. Uma requisição a mais por vídeo.</string>
     <string name="data_section_subscriptions">Inscrições</string>
     <string name="data_section_backup">Backup</string>
     <string name="data_choose_file">Escolher arquivo</string>
