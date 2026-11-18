@@ -1,9 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.extensionapi
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.6.0"
+public const val API_VERSION: String = "1.7.0"
 
 @Serializable
 public enum class Capability {
@@ -30,11 +35,15 @@ public data class Manifest(
     val icon: String? = null,
 )
 
-@Serializable
-public enum class ContentType {
-    @SerialName("video") VIDEO,
-    @SerialName("live") LIVE,
-    @SerialName("podcast") PODCAST,
+// why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
+@Serializable(with = ContentTypeSerializer::class)
+public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC }
+
+public object ContentTypeSerializer : KSerializer<ContentType> {
+    override val descriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ContentType): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): ContentType =
+        decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
 }
 
 @Serializable

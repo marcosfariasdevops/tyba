@@ -47,6 +47,9 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sensors
@@ -165,7 +168,6 @@ internal fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, strin
 
 internal class SourceBadge(val name: String, val icon: ByteArray?)
 
-/** 16:9 artwork with its overlays. Square podcast art is letterboxed; a missing or broken image falls back to an icon. */
 @Composable
 internal fun Thumbnail(
     url: String?,
@@ -186,23 +188,26 @@ internal fun Thumbnail(
         val fallback = when {
             failed -> Icons.Outlined.BrokenImage
             type == ContentType.PODCAST -> Icons.Default.Mic
+            type == ContentType.MUSIC -> Icons.Default.MusicNote
             type == ContentType.LIVE -> Icons.Default.Sensors
             else -> Icons.Default.PlayArrow
         }
         // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
         if (url == null || failed) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+        val artAlpha = if (watched) 0.4f else 1f
+        val squareArt = type == ContentType.PODCAST || type == ContentType.MUSIC
         // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
-        if (url != null && !failed && type == ContentType.PODCAST) AsyncImage(
+        if (url != null && !failed && squareArt) AsyncImage(
             url, null, Modifier.fillMaxSize().blur(Spacing.lg),
             contentScale = ContentScale.Crop,
             alpha = if (watched) 0.15f else 0.35f,
         )
-        if (url != null && !failed) AsyncImage(
-            url, null, Modifier.fillMaxSize(),
-            contentScale = if (type == ContentType.PODCAST) ContentScale.Fit else ContentScale.Crop,
-            alpha = if (watched) 0.4f else 1f,
-            onError = { failed = true },
-        )
+        if (url != null && !failed) when (type) {
+            ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha) { failed = true }
+            ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha) { failed = true }
+            else -> AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
+        }
+        if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.copy(alpha = 0.55f), Color.Transparent))))
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (source != null) ExtensionIcon(source.name, source.icon, 20.dp, label = true)
             if (membersOnly) MembersOnlyBadge()
@@ -210,9 +215,17 @@ internal fun Thumbnail(
             if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
         }
         if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge)) }
-        if (type == ContentType.PODCAST) Badge(Alignment.BottomStart) { BadgeIcon(Icons.Default.Mic, stringResource(Res.string.type_podcast)) }
-        if (type == ContentType.LIVE) Badge(Alignment.BottomEnd, LiveRed) {
-            Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+        if (squareArt) Badge(Alignment.BottomStart) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
+                Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+            }
+        }
+        if (type == ContentType.LIVE) Badge(Alignment.TopEnd, LiveRed) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PulsingLiveDot()
+                Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
+            }
         } else if (durationSeconds != null) Badge(Alignment.BottomEnd) {
             Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
         }

@@ -28,6 +28,7 @@
     <string name="type_video">Vídeo</string>
     <string name="type_live">Ao vivo</string>
     <string name="type_podcast">Podcast</string>
+    <string name="type_music">Música</string>
     <string name="source_rss">Podcast / RSS</string>
     <string name="layout_title">Layout</string>
     <string name="layout_auto">Auto</string>
