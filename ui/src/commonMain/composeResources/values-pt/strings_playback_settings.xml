@@ -25,4 +25,8 @@
     <string name="gestures_volume_hint">Em tela cheia, arraste para cima ou para baixo na metade direita do vídeo</string>
     <string name="playback_music_audio_only">Tocar músicas só como áudio</string>
     <string name="playback_music_audio_only_hint">Músicas, como as do YouTube Music ou vídeos da categoria Música, começam sem vídeo. O player ainda pode ligar o vídeo.</string>
+    <string name="playback_audio">Idioma preferido</string>
+    <string name="playback_audio_hint">Toca neste idioma quando o vídeo tiver, senão no original. Escolher uma faixa de áudio no player também muda esta opção.</string>
+    <string name="playback_audio_auto">Automático (idioma do app, senão original)</string>
+    <string name="playback_audio_original">Original</string>
 </resources>

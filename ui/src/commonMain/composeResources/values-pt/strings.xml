@@ -44,4 +44,6 @@
     <string name="common_save">Salvar</string>
     <string name="common_clear">Limpar</string>
     <string name="nav_subscriptions">Inscrições</string>
+    <string name="common_expanded">Expandido</string>
+    <string name="common_collapsed">Recolhido</string>
 </resources>

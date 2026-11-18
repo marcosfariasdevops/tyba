@@ -42,9 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -213,7 +211,6 @@ private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (St
             SearchField(onSearch, search, Modifier.widthIn(max = Sizes.headerSearch).fillMaxWidth())
         }
         Spacer(Modifier.width(Spacing.sm))
-        CompositionLocalProvider(LocalContentColor provides c.onSurfaceVariant) { AccessibilityAction() }
         IconAction(Icons.Default.Settings, settings.label, settings.onClick, tint = if (settings.selected) c.primary else c.onSurfaceVariant)
         if (controls != null) {
             Spacer(Modifier.width(Spacing.sm))

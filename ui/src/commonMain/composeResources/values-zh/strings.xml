@@ -44,4 +44,6 @@
     <string name="common_save">保存</string>
     <string name="common_clear">清除</string>
     <string name="nav_subscriptions">订阅</string>
+    <string name="common_expanded">已展开</string>
+    <string name="common_collapsed">已收起</string>
 </resources>

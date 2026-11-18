@@ -25,4 +25,8 @@
     <string name="gestures_volume_hint">In fullscreen, drag up or down on the right half of the video</string>
     <string name="playback_music_audio_only">Play music as audio only</string>
     <string name="playback_music_audio_only_hint">Songs, like those from YouTube Music or videos in the Music category, start without video. The player can still turn the video on.</string>
+    <string name="playback_audio">Preferred language</string>
+    <string name="playback_audio_hint">Plays in this language when the video has it, else in the original. Picking an audio track in the player changes it too.</string>
+    <string name="playback_audio_auto">Automatic (app language, else original)</string>
+    <string name="playback_audio_original">Original</string>
 </resources>
