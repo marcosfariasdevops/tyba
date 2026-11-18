@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -169,8 +170,13 @@ internal fun EmptyState(
 }
 
 @Composable
-private fun SkeletonBlock(modifier: Modifier) =
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
+private fun SkeletonBlock(modifier: Modifier, shape: Shape = MaterialTheme.shapes.small) =
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
+
+// why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
+@Composable
+private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape) =
+    Box(modifier.aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {
@@ -191,7 +197,7 @@ private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: F
 internal fun SkeletonRow() {
     val type = MaterialTheme.typography
     Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        SkeletonBlock(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f))
+        ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium)
         Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
             SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
             SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
@@ -205,7 +211,7 @@ internal fun SkeletonRow() {
 internal fun SkeletonCard(large: Boolean = false) {
     val type = MaterialTheme.typography
     Column(Modifier.padding(Spacing.sm)) {
-        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large)
         SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
         SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
     }
