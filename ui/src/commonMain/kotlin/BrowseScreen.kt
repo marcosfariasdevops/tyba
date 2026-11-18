@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -290,13 +293,26 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
             }
             error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
             val list = all
-            if (list != null) ChannelChips(list, subs, searched)
+            val channels = list?.let { searchChannels(it, subs, searched) }.orEmpty()
+            var channelsOnly by remember(searched) { mutableStateOf(false) }
             val layout = density?.let { GridLayout(it, width) }
             when {
                 layout == null -> {}
                 list == null -> if (loading) MediaGrid(layout) { loadingSkeletons(layout) }
                 list.isEmpty() && !loading && error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
+                channelsOnly -> MediaGrid(layout) {
+                    item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
+                        Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(Res.string.search_channels_count, channels.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            TextButton({ channelsOnly = false }) { Text(stringResource(Res.string.search_channels_back)) }
+                        }
+                    }
+                    items(channels, key = { "ch/${it.source}/${it.creatorId}" }) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChannelBubble(it, 88.dp) } }
+                }
                 else -> MediaGrid(layout, session.grid) {
+                    if (channels.isNotEmpty()) item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
+                        ChannelStrip(channels) { channelsOnly = true }
+                    }
                     sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
                     if (loading) moreSkeletons(layout)
                     else if (cursors.isNotEmpty()) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
@@ -309,24 +325,6 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     subscribeTo?.let { (source, creator) ->
         SubscribeDialog(library, source, creator, { subscribeTo = null }) {
             scope.launch { notices.show(getString(Res.string.browse_subscribed, creator.name)) }
-        }
-    }
-}
-
-@Composable
-private fun ChannelChips(items: List<SourcedItem>, subs: List<Subscription>, query: String) {
-    val shell = LocalShell.current
-    val matchingSubs = if (query.isEmpty()) emptyList() else subs
-        .filter { it.name.contains(query, ignoreCase = true) }
-        .map { ChannelRoute(it.source, it.creatorId, it.name, it.avatar) }
-    val resultCreators = items.mapNotNull { (s, item, _) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
-    val channels = (matchingSubs + resultCreators).distinctBy { it.source to it.creatorId }.take(20)
-    if (channels.isEmpty()) return
-    val label = stringResource(Res.string.browse_channels)
-    ChipRow(Modifier.padding(vertical = Spacing.xs).semantics { contentDescription = label }) {
-        channels.forEach { r ->
-            val name = r.name ?: r.creatorId
-            AssistChip({ shell.openChannel(r) }, { Text(name) }, leadingIcon = { Avatar(name, r.avatar, 24.dp) })
         }
     }
 }
