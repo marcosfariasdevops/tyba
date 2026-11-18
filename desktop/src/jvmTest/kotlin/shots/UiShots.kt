@@ -353,7 +353,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); expectText("Related video 1") }
         shot("player-like-toggle") { e -> fcPlayer(e); click("Like"); expectText("Liked") }
         shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Disliked") }
-        shot("library-playlists") { library("Playlists"); expectText("Disliked") }
+        // why: a playlist card's text is cleared for its merged description, so cards are found by description
+        fun ComposeUiTest.playlist(name: String) = tap(hasContentDescription(name, substring = true) and hasClickAction(), false)
+        shot("library-playlists") { library("Playlists"); waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Disliked", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
+        shot("library-playlist-open") { library("Playlists"); playlist("Retro computing"); expectText("Retro computing") }
         shot("settings-integrations-ryd") { e ->
             runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
             settings("Third-party integrations")
