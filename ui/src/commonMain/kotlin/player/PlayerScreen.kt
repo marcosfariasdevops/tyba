@@ -84,6 +84,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -256,7 +258,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                 MusicPlayer(player, n, es, ::collapse)
                 return@BoxWithConstraints
             }
-            val video: @Composable (Modifier) -> Unit = { m ->
+            val drawVideo: @Composable (Modifier) -> Unit = { m ->
                 Box(
                     m.background(Color.Black)
                         .pointerInput(Unit) {
@@ -319,6 +321,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     }
                 }
             }
+            // why: the layout branches below are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
+            val latest = rememberUpdatedState(drawVideo)
+            val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
                 sideBySide && !theater && panelOpen -> Row(Modifier.fillMaxSize()) {

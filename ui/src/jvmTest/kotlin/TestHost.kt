@@ -34,7 +34,7 @@ import java.nio.file.Files
 internal fun testLibrary(): Library =
     Library(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(Dispatchers.Unconfined))
 
-private class FakeEngine : PlayerEngine {
+internal class FakeEngine : PlayerEngine {
     override val state: StateFlow<EngineState> = MutableStateFlow(EngineState())
     override val events = emptyFlow<EngineEvent>()
     override fun load(source: MediaSource) {}
@@ -63,7 +63,7 @@ private class FakePlatform : PlayerPlatform {
     override suspend fun screenshot(): String? = null
 }
 
-private class FakeHost : DownloadHost {
+internal class FakeHost : DownloadHost {
     private val dir = Files.createTempDirectory("tyba-test-dl").toString()
     override fun locations() = listOf(DownloadLocation(dir))
     override fun unmetered() = true

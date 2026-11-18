@@ -279,15 +279,22 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 }
                 if (player.expanded && nowPlaying != null) {
                     BackHandler(enabled = true) { player.expanded = false }
-                    val fullscreen by player.platform.fullscreen.collectAsState()
-                    Surface(Modifier.fillMaxSize()) {
-                        if (window != null && !fullscreen) Column {
-                            WindowTitleBar()
-                            Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
-                        } else PlayerScreen(player, onCollapse = { player.expanded = false })
-                    }
+                    ExpandedPlayer(player, window != null)
                 }
             }
+        }
+    }
+}
+
+/** The expanded player page. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
+@Composable
+internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
+    val fullscreen by player.platform.fullscreen.collectAsState()
+    Surface(Modifier.fillMaxSize()) {
+        // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
+        Column {
+            if (titleBar && !fullscreen) WindowTitleBar()
+            Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
         }
     }
 }
