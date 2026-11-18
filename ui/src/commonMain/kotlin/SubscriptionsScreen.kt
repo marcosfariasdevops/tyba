@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.core.library.density
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
@@ -89,6 +95,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     var groupsFor by remember { mutableStateOf<Subscription?>(null) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
     var adding by remember { mutableStateOf(false) }
+    val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
+    val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.SUBSCRIPTIONS, gridState)
 
@@ -103,6 +111,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     }
     val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val width = maxWidth
     Column(Modifier.fillMaxSize()) {
         AppBar(
             stringResource(Res.string.nav_subscriptions),
@@ -114,6 +124,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                 }
             },
         ) {
+            LayoutAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
             BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups, text = stringResource(Res.string.subs_groups_short))
             BarAction(Icons.Default.Add, stringResource(Res.string.subs_add), { adding = true }, primary = true, text = stringResource(Res.string.subs_add_short))
         }
@@ -122,7 +133,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
             subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.subs_add), onAction = { adding = true })
             shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
             else -> LazyVerticalGrid(
-                GridCells.Adaptive(Sizes.channelCell),
+                GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
                 Modifier.fillMaxSize(),
                 gridState,
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
@@ -134,61 +145,16 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                             ?: stringResource(Res.string.subs_source_missing, sub.source)
                     }
                     var menu by remember { mutableStateOf(false) }
+                    val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
                     Box {
-                        Column(
-                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-                                .pointerInput(sub) {
-                                    awaitEachGesture {
-                                        val e = awaitPointerEvent(PointerEventPass.Initial)
-                                        if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
-                                            e.changes.forEach { it.consume() }
-                                            menu = true
-                                        }
-                                    }
-                                }
-                                .combinedClickable(
-                                    onLongClickLabel = stringResource(Res.string.common_more),
-                                    onLongClick = { menu = true },
-                                    onClick = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) },
-                                )
-                                .padding(Spacing.sm),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box {
-                                Avatar(sub.name, sub.avatar, Sizes.avatarLarge)
-                                if (sub.alwaysArchiveSinceMillis != null) Icon(
-                                    Icons.Default.DownloadForOffline,
-                                    stringResource(Res.string.subs_always_archive_on),
-                                    Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
-                            Text(sub.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            categoriesOf[sub.key]?.let { CategoryIcons(it) }
-                        }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(
-                                { Text(stringResource(Res.string.subs_groups_menu)) },
-                                { menu = false; groupsFor = sub },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
-                            )
-                            DropdownMenuItem(
-                                { Text(stringResource(Res.string.subs_always_archive)) },
-                                { menu = false; scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
-                                leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
-                                trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
-                            )
-                            DropdownMenuItem(
-                                { Text(stringResource(Res.string.subs_unsubscribe)) },
-                                { menu = false; unsubFor = sub },
-                                leadingIcon = { Icon(Icons.Default.Delete, null) },
-                            )
-                        }
+                        if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], Modifier.menuGestures(sub, { menu = true }, open))
+                        else ChannelCell(sub, label, categoriesOf[sub.key], Modifier.menuGestures(sub, { menu = true }, open))
+                        ChannelMenu(menu, { menu = false }, sub, { groupsFor = sub }, { unsubFor = sub }, library)
                     }
                 }
             }
         }
+    }
     }
 
     if (categoryMode == CategoryMode.OFF && pickedCategories.isNotEmpty()) pickedCategories = emptySet()
@@ -284,5 +250,82 @@ private fun CategoryIcons(categories: Set<String>) {
         categories.take(4).forEach { c ->
             Icon(categoryIcon(c), categoryLabelOrSourceName(c), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
         }
+    }
+}
+
+// why: right-click and long-press open the menu; a plain click opens the channel
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.menuGestures(sub: Subscription, onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
+    .pointerInput(sub) {
+        awaitEachGesture {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                e.changes.forEach { it.consume() }
+                onMenu()
+            }
+        }
+    }
+    .combinedClickable(onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
+
+@Composable
+private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onUnsub: () -> Unit, library: Library) {
+    val scope = rememberCoroutineScope()
+    DropdownMenu(expanded, dismiss) {
+        DropdownMenuItem(
+            { Text(stringResource(Res.string.subs_groups_menu)) },
+            { dismiss(); onGroups() },
+            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+        )
+        DropdownMenuItem(
+            { Text(stringResource(Res.string.subs_always_archive)) },
+            { dismiss(); scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
+            leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
+            trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
+        )
+        DropdownMenuItem(
+            { Text(stringResource(Res.string.subs_unsubscribe)) },
+            { dismiss(); onUnsub() },
+            leadingIcon = { Icon(Icons.Default.Delete, null) },
+        )
+    }
+}
+
+@Composable
+private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
+    Avatar(sub.name, sub.avatar, size)
+    if (sub.alwaysArchiveSinceMillis != null) Icon(
+        Icons.Default.DownloadForOffline,
+        stringResource(Res.string.subs_always_archive_on),
+        Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
+        tint = MaterialTheme.colorScheme.onPrimary,
+    )
+}
+
+@Composable
+private fun ChannelCell(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) {
+    Column(
+        Modifier.testTag("channel-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ChannelAvatar(sub, Sizes.avatarLarge)
+        Text(sub.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        categories?.let { CategoryIcons(it) }
+    }
+}
+
+@Composable
+private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) {
+    Row(
+        Modifier.testTag("channel-row").fillMaxWidth().then(gestures).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChannelAvatar(sub, Sizes.avatar)
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        categories?.let { CategoryIcons(it) }
     }
 }
