@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -204,6 +205,9 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
             LoadingBar(state?.loading == true)
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
+            // why: a list is capped per column, a card grid only loses its edge padding
+            val gridWidth = if (layout.list) minOf(width, Sizes.listMax * layout.columns) else width - Spacing.sm * 2
+            val postColumns = ((gridWidth - layout.inset * 2) / Sizes.postColumn).toInt().coerceIn(1, 3)
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                     val c = info
@@ -293,7 +297,9 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     }
                     when {
                         page == null && tab == CreatorTab.COMMUNITY -> items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
-                            SkeletonBox(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs).height(160.dp))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                repeat(postColumns) { SkeletonBox(Modifier.weight(1f).height(160.dp)) }
+                            }
                         }
                         page == null -> loadingSkeletons(layout)
                         empty -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -305,6 +311,12 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                         tab == CreatorTab.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
                             PlaylistCell(ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L)) }
+                        }
+                        tab == CreatorTab.COMMUNITY && postColumns > 1 -> items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+                                row.forEach { PostCard(it, route.source, Modifier.weight(1f)) }
+                                repeat(postColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                         tab == CreatorTab.COMMUNITY -> items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
                             Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
