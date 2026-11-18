@@ -125,7 +125,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                 if (!groups.isNullOrEmpty() || categories.isNotEmpty()) ChipRow {
                     if (!groups.isNullOrEmpty()) GroupChips(groups.orEmpty(), groupId) { groupId = it }
                     if (!groups.isNullOrEmpty() && categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-                    categories.forEach { c -> CategoryChip(c, c in pickedCategories) { pickedCategories = pickedCategories.toggle(c) } }
+                    CategoryChips(categories, pickedCategories) { pickedCategories = pickedCategories.toggle(it) }
                 }
             },
         ) {

@@ -15,6 +15,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -397,6 +409,24 @@ private fun Modifier.fadeScrolledEdges(scroll: ScrollState) = graphicsLayer { co
     val fade = Spacing.xxl.toPx().coerceAtMost(size.width / 4)
     if (scroll.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
     if (scroll.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
+}
+
+/** A scrolling card under the chip it belongs to, for choices too many for a [ChipRow]; call it inside a Box with the chip. */
+@Composable
+internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val gap = with(LocalDensity.current) { Spacing.xs.roundToPx() }
+    val below = remember(gap) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+                IntOffset(anchorBounds.left, anchorBounds.bottom + gap)
+        }
+    }
+    Popup(below, onDismiss, properties = PopupProperties(focusable = true, dismissOnClickOutside = true)) {
+        val shape = MaterialTheme.shapes.large
+        Surface(Modifier.widthIn(max = 520.dp).heightIn(max = 420.dp).shadow(8.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
+        }
+    }
 }
 
 @Composable

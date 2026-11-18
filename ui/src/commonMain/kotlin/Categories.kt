@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.LiveTv
@@ -28,9 +33,14 @@ import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material.icons.outlined.TheaterComedy
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -94,3 +104,31 @@ internal fun CategoryChip(category: String, selected: Boolean, onClick: () -> Un
     selected, onClick, { Text(categoryLabelOrSourceName(category)) },
     leadingIcon = { Icon(categoryIcon(category), null, Modifier.size(18.dp)) },
 )
+
+private const val INLINE_CATEGORIES = 5
+
+/**
+ * The first [INLINE_CATEGORIES] categories (callers pass them most used first) and any picked one as chips, the rest behind a
+ * "More" chip whose popup shows them all at once.
+ */
+// why: auto categories can run to dozens, and a long chip row is only reachable by a sideways swipe a mouse lacks
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CategoryChips(categories: List<String>, picked: Set<String>, onToggle: (String) -> Unit) {
+    val inline = categories.filterIndexed { i, c -> i < INLINE_CATEGORIES || c in picked }
+    inline.forEach { c -> CategoryChip(c, c in picked) { onToggle(c) } }
+    if (inline.size == categories.size) return
+    Box {
+        var open by remember { mutableStateOf(false) }
+        FilterChip(
+            open, { open = true }, { Text(stringResource(Res.string.common_more)) },
+            leadingIcon = { Icon(Icons.Outlined.Category, null, Modifier.size(FilterChipDefaults.IconSize)) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+        )
+        if (open) ChipPopup({ open = false }) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                categories.forEach { c -> CategoryChip(c, c in picked) { onToggle(c) } }
+            }
+        }
+    }
+}
