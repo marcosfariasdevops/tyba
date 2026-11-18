@@ -165,6 +165,8 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
     }
 
+    SearchKeysSection(library, shown)
+
     if (alone || available.isNotEmpty()) Section(SettingsSection.AVAILABLE, shown) {
         available.forEach { a ->
             SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
