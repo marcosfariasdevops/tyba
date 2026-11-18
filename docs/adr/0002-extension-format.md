@@ -86,3 +86,27 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - `Stream.label` and `Stream.original` (optional, for `audio-only` streams): the source's name for the audio track ("English (original)", "Portuguese (dubbed)") and which track is the original. The host shows the label in its audio-language picker and treats the original as the fallback when no track matches the user's language; without `original` the first listed track stays the original.
 - `Subtitle.translateUrl` and `Streams.translations` (optional): a captions track the source can machine-translate, `{lang}` standing for one of `translations`' tags. The host offers those languages under Auto-translate and loads the result as one more side-loaded track.
 - No `minApi` bump: an older host ignores the fields.
+
+## API 1.14.0 (additive)
+- `Manifest.sources` (optional): `[{id, name, icon?, capabilities?}]`, several sources of one extension, each its own entry in Browse, search and filters; installed, signed and configured once. `id` is `[a-z][a-z0-9-]{0,31}`, unique; `capabilities` is a subset of the manifest's (empty: all). Item and creator ids stay unique per extension.
+- With `sources`, the host appends the source id as one extra, last argument to **every** call, after all the call's own arguments (optional ones are passed as `null`): `search(query, cursor, source)`, `feeds(source)`, `feed(cursor, section, source)`, `creator(id, source)`, `uploads(creatorId, cursor, source)`, `tabItems(creatorId, tab, cursor, source)`, `playlists(creatorId, cursor, source)`, `playlist(playlistId, cursor, source)`, `resolvePlaylist(url, source)`, `posts(creatorId, cursor, source)`, `detail(id, source)`, `streams(id, source)`, `segments(contentSource, itemId, url, source)`, `chat(id, source)`, `chatParse(frames, source)`, `timedComments(id, fromSeconds, source)`. Without `sources` nothing is appended (unchanged).
+- When the host has no source context (history, subscriptions, the library) it passes the first declared source. An extension must accept its ids under any of its sources. An older host ignores `sources` and appends nothing: an extension that treats a missing source as its first one needs no `minApi` bump for `sources`.
+- `Detail.parts` (`[{id, title, durationSeconds?, thumbnail?}]`) and `Detail.partsKind` (`parts` | `episodes`): non-empty `parts` make the host play `streams(part.id)`, never `streams(item.id)`. An older host ignores them (it plays `streams(item.id)`, so a parts item should still return its first part there).
+- `Subtitle.format` (`vtt`, `srt`, `ass`, `ttml`, `bcc` or another name): see [ADR 0012](0012-subtitle-conversion.md).
+- `ChatEndpoint.binary`: every received frame reaches `chatParse` base64-encoded, and every `send`/`reply` entry is base64 sent as a binary frame ([ADR 0010](0010-live-chat.md)).
+- Capability `timed-comments` and `timedComments(id, fromSeconds)` -> `{comments, untilSeconds}`: comments with `atSeconds` in `[fromSeconds, untilSeconds)`, `untilSeconds` null meaning to the end ([ADR 0011](0011-timed-comments.md)). An older host cannot decode the capability, so it needs `minApi` 1.14.0; `parts`, `format`, `binary` and `binary` HTTP need no bump.
+- HTTP: `http.fetch(url, {binary: true})` (and `http.get`) resolves with `body` as base64 of the raw bytes (protobuf, deflate). Without it bodies stay text.
+- TS block (for `sdk/tyba.d.ts`):
+```ts
+interface SourceSpec { id: string; name: string; icon?: string | null; capabilities?: string[] } // manifest.json "sources"
+type PartsKind = "parts" | "episodes";
+interface Part { id: string; title: string; durationSeconds?: number | null; thumbnail?: string | null }
+// Detail gains: parts?: Part[]; partsKind?: PartsKind
+// Subtitle gains: format?: "vtt" | "srt" | "ass" | "ttml" | "bcc" | string | null
+// ChatEndpoint gains: binary?: boolean
+type CommentPosition = "scroll" | "top" | "bottom";
+interface TimedComment { id: string; text: string; atSeconds: number; color?: string | null; author?: string | null; position?: CommentPosition }
+interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | null }
+// Extension gains: timedComments?(id: string, fromSeconds: number, source?: string): Promise<TimedComments>;
+// every call gains a trailing `source?: string` (see the list above); HttpOptions gains binary?: boolean
+```

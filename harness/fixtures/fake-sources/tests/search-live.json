@@ -1,0 +1,30 @@
+{
+    "call": "search",
+    "args": [
+        "cats"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "live1",
+                "type": "live",
+                "title": "cats [live] 1",
+                "url": "https://fake-sources.example.com/watch/live1"
+            },
+            {
+                "id": "live2",
+                "type": "live",
+                "title": "cats [live] 2",
+                "url": "https://fake-sources.example.com/watch/live2"
+            },
+            {
+                "id": "live3",
+                "type": "live",
+                "title": "cats [live] 3",
+                "url": "https://fake-sources.example.com/watch/live3"
+            }
+        ]
+    },
+    "sourceId": "live"
+}

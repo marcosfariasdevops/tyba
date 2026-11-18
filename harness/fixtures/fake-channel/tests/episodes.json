@@ -1,0 +1,145 @@
+{
+    "call": "detail",
+    "args": [
+        "ep1"
+    ],
+    "exchanges": [],
+    "output": {
+        "item": {
+            "id": "ep1",
+            "type": "video",
+            "title": "Item ep1",
+            "url": "https://fake-channel.example.com/watch/ep1",
+            "creator": {
+                "id": "fc-full",
+                "name": "Fake Channel"
+            },
+            "thumbnail": "https://fake-channel.example.com/thumb/ep1.jpg",
+            "durationSeconds": 361,
+            "publishedAtMillis": 1763296400000
+        },
+        "description": "Fixture item",
+        "views": 1234,
+        "chapters": [
+            {
+                "title": "Intro",
+                "startSeconds": 0.0
+            },
+            {
+                "title": "Main part",
+                "startSeconds": 95.0
+            },
+            {
+                "title": "Wrap-up",
+                "startSeconds": 380.0
+            }
+        ],
+        "related": [
+            {
+                "id": "rel1",
+                "type": "video",
+                "title": "Related video 1",
+                "url": "https://fake-channel.example.com/watch/rel1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel1.jpg",
+                "durationSeconds": 361,
+                "publishedAtMillis": 1763296400000
+            },
+            {
+                "id": "rel2",
+                "type": "video",
+                "title": "Related video 2",
+                "url": "https://fake-channel.example.com/watch/rel2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel2.jpg",
+                "durationSeconds": 422,
+                "publishedAtMillis": 1763292800000
+            },
+            {
+                "id": "rel3",
+                "type": "video",
+                "title": "Related video 3",
+                "url": "https://fake-channel.example.com/watch/rel3",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel3.jpg",
+                "durationSeconds": 483,
+                "publishedAtMillis": 1763289200000
+            },
+            {
+                "id": "rel4",
+                "type": "video",
+                "title": "Related video 4",
+                "url": "https://fake-channel.example.com/watch/rel4",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel4.jpg",
+                "durationSeconds": 544,
+                "publishedAtMillis": 1763285600000
+            },
+            {
+                "id": "rel5",
+                "type": "video",
+                "title": "Related video 5",
+                "url": "https://fake-channel.example.com/watch/rel5",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel5.jpg",
+                "durationSeconds": 605,
+                "publishedAtMillis": 1763282000000
+            },
+            {
+                "id": "rel6",
+                "type": "video",
+                "title": "Related video 6",
+                "url": "https://fake-channel.example.com/watch/rel6",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel6.jpg",
+                "durationSeconds": 666,
+                "publishedAtMillis": 1763278400000
+            }
+        ],
+        "parts": [
+            {
+                "id": "ep1-1",
+                "title": "Episode 1",
+                "durationSeconds": 120,
+                "thumbnail": "https://fake-channel.example.com/thumb/ep1-1.jpg"
+            },
+            {
+                "id": "ep1-2",
+                "title": "Episode 2",
+                "durationSeconds": 150,
+                "thumbnail": "https://fake-channel.example.com/thumb/ep1-2.jpg"
+            },
+            {
+                "id": "ep1-3",
+                "title": "Episode 3",
+                "durationSeconds": 180,
+                "thumbnail": "https://fake-channel.example.com/thumb/ep1-3.jpg"
+            },
+            {
+                "id": "ep1-4",
+                "title": "Episode 4",
+                "durationSeconds": 210,
+                "thumbnail": "https://fake-channel.example.com/thumb/ep1-4.jpg"
+            }
+        ],
+        "partsKind": "episodes"
+    }
+}

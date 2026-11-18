@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.MemoryStore
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoIndex
 import io.gitlab.marcosfariasdev.tyba.core.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.core.extension.nextBatch
+import io.gitlab.marcosfariasdev.tyba.core.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.core.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
@@ -43,6 +44,7 @@ data class Recording(
     val chatBatches: List<List<String>> = emptyList(),
     val chatOutputs: List<JsonElement> = emptyList(),
     val settings: Map<String, String> = emptyMap(),
+    val sourceId: String? = null,
 )
 
 class ExtensionDir(val dir: File) {
@@ -73,6 +75,7 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
         "chat" -> json.encodeToJsonElement(chat(arg(0)))
+        "timedComments" -> json.encodeToJsonElement(timedComments(arg(0), args.getOrNull(1)?.toDouble() ?: 0.0))
         "segments" -> json.encodeToJsonElement(segments(arg(0), arg(1), arg(2)))
         else -> throw IllegalArgumentException("unknown call: $call")
     }
@@ -80,23 +83,23 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
 
 suspend fun record(
     ext: VerifiedExtension, call: String, args: List<String?>, live: HttpFetcher,
-    grants: List<String> = emptyList(), settings: Map<String, String> = emptyMap(),
+    grants: List<String> = emptyList(), settings: Map<String, String> = emptyMap(), sourceId: String? = null,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
-    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings).use { it.invoke(call, args) }
-    return Recording(call, args, exchanges, output, grants, settings = settings)
+    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings, sourceId = sourceId).use { it.invoke(call, args) }
+    return Recording(call, args, exchanges, output, grants, settings = settings, sourceId = sourceId)
 }
 
 private suspend fun recordChat(
-    ext: VerifiedExtension, itemId: String, live: HttpFetcher, grants: List<String>,
+    ext: VerifiedExtension, itemId: String, live: HttpFetcher, grants: List<String>, sourceId: String?,
     feed: suspend (ExtensionRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
     val batches = mutableListOf<List<String>>()
     val outputs = mutableListOf<JsonElement>()
-    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants).use { rt ->
+    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, sourceId = sourceId).use { rt ->
         val out = rt.invoke("chat", listOf(itemId))
         val ep = rt.chat(itemId)
         if (ep.unavailable == null) feed(rt, ep) { frames ->
@@ -105,22 +108,22 @@ private suspend fun recordChat(
         }
         out
     }
-    return Recording("chat", listOf(itemId), exchanges, output, grants, batches, outputs)
+    return Recording("chat", listOf(itemId), exchanges, output, grants, batches, outputs, sourceId = sourceId)
 }
 
-suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: List<List<String>>, live: HttpFetcher, grants: List<String> = emptyList()): Recording =
-    recordChat(ext, itemId, live, grants) { _, _, add -> batches.forEach { add(it) } }
+suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: List<List<String>>, live: HttpFetcher, grants: List<String> = emptyList(), sourceId: String? = null): Recording =
+    recordChat(ext, itemId, live, grants, sourceId) { _, _, add -> batches.forEach { add(it) } }
 
 suspend fun recordChatLive(
-    ext: VerifiedExtension, itemId: String, seconds: Int, connector: ChatConnector, live: HttpFetcher, grants: List<String> = emptyList(),
-): Recording = recordChat(ext, itemId, live, grants) { rt, ep, add ->
-    val conn = connector.connect(ep.url!!)
+    ext: VerifiedExtension, itemId: String, seconds: Int, connector: ChatConnector, live: HttpFetcher, grants: List<String> = emptyList(), sourceId: String? = null,
+): Recording = recordChat(ext, itemId, live, grants, sourceId) { rt, ep, add ->
+    val conn = connector.connect(ep.url!!, ep.binary)
     try {
-        ep.send.forEach { conn.send(it) }
+        ep.send.forEach { conn.sendFrame(it, ep.binary) }
         withTimeoutOrNull(seconds * 1000L) {
             while (true) {
                 val batch = conn.frames.nextBatch() ?: break
-                rt.chatParse(batch).reply.forEach { conn.send(it) }
+                rt.chatParse(batch).reply.forEach { conn.sendFrame(it, ep.binary) }
                 add(batch)
             }
         }
@@ -140,7 +143,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording) {
         } ?: throw ReplayFailure("unrecorded request: ${req.method} ${req.url}")
         hit.response
     }
-    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings).use { rt ->
+    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings, sourceId = rec.sourceId).use { rt ->
         val output = rt.invoke(rec.call, rec.args)
         if (output != rec.output) {
             throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")

@@ -31,6 +31,13 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     m.domains.forEach(::requireDomain)
     if (Capability.SEGMENTS in m.capabilities && m.segmentSources.isEmpty()) throw ExtensionRejected("${m.id} lists no segmentSources")
     if (Capability.CHAT in m.capabilities && semver(m.minApi) < semver("1.9.0")) throw ExtensionRejected("${m.id} declares chat but targets API ${m.minApi}; chat needs 1.9.0")
+    if (Capability.TIMED_COMMENTS in m.capabilities && semver(m.minApi) < semver("1.14.0")) throw ExtensionRejected("${m.id} declares timed-comments but targets API ${m.minApi}; timed-comments needs 1.14.0")
+    m.sources.forEach { s ->
+        if (!SOURCE_ID.matches(s.id)) throw ExtensionRejected("${m.id}: bad source id: ${s.id}")
+        if (s.name.isBlank()) throw ExtensionRejected("${m.id}: source ${s.id} has no name")
+        if (!m.capabilities.containsAll(s.capabilities)) throw ExtensionRejected("${m.id}: source ${s.id} declares capabilities the extension does not")
+    }
+    if (m.sources.map { it.id }.toSet().size != m.sources.size) throw ExtensionRejected("${m.id}: duplicate source id")
     m.settings.forEach { if (!SETTING_KEY.matches(it.key)) throw ExtensionRejected("${m.id}: bad setting key: ${it.key}") }
     if (m.settings.map { it.key }.toSet().size != m.settings.size) throw ExtensionRejected("${m.id}: duplicate setting key")
     m.settings.forEach { s ->
@@ -40,6 +47,14 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     }
     m.strings.keys.forEach { if (!LANGUAGE_TAG.matches(it)) throw ExtensionRejected("${m.id}: bad language tag in strings: $it") }
 }
+
+private val SOURCE_ID = Regex("[a-z][a-z0-9-]{0,31}")
+
+/** The capabilities of source [sourceId]: its own set, or the manifest's when it has none, is unknown or [sourceId] is null. */
+public fun Manifest.capabilitiesOf(sourceId: String?): Set<Capability> =
+    sources.firstOrNull { it.id == sourceId }?.capabilities?.takeIf { it.isNotEmpty() } ?: capabilities
+
+public fun Manifest.defaultSource(): String? = sources.firstOrNull()?.id
 
 private val SETTING_KEY = Regex("[a-z][a-zA-Z0-9]{0,31}")
 private val LANGUAGE_TAG = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")

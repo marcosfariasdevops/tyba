@@ -44,7 +44,44 @@
     return m ? video(id, "Item " + id, Number(m[2])) : video(id, "Item " + id, 1);
   };
 
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const b64enc = (str) => { // ASCII only
+    let out = "";
+    for (let i = 0; i < str.length; i += 3) {
+      const n = (str.charCodeAt(i) << 16) | ((str.charCodeAt(i + 1) || 0) << 8) | (str.charCodeAt(i + 2) || 0);
+      out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (i + 1 < str.length ? B64[(n >> 6) & 63] : "=") + (i + 2 < str.length ? B64[n & 63] : "=");
+    }
+    return out;
+  };
+  const b64dec = (b64) => {
+    let out = "", bits = 0, acc = 0;
+    for (const c of b64.replace(/=+$/, "")) {
+      acc = (acc << 6) | B64.indexOf(c); bits += 6;
+      if (bits >= 8) { bits -= 8; out += String.fromCharCode((acc >> bits) & 255); }
+    }
+    return out;
+  };
+  let binaryChat = false;
+
+  const partList = (prefix, n, label) => Array.from({ length: n }, (_, i) => ({
+    id: prefix + "-" + (i + 1), title: label + " " + (i + 1), durationSeconds: 120 + i * 30, thumbnail: BASE + "thumb/" + prefix + "-" + (i + 1) + ".jpg",
+  }));
+  const PARTS = {
+    pt1: { partsKind: "parts", parts: partList("pt1", 3, "Part") },
+    ep1: { partsKind: "episodes", parts: partList("ep1", 4, "Episode") },
+  };
+
   globalThis.extension = {
+    timedComments(id, from) {
+      const KINDS = ["scroll", "top", "bottom"], COLORS = ["#ffffff", "#ff5555", "#55ff55", "#5599ff"];
+      const comments = [];
+      for (let k = 0; k < 6 && from < 600; k++) {
+        const n = Math.round(from / 10) + k, at = from + k * 10;
+        comments.push({ id: id + "-c" + n, text: "Comment " + n, atSeconds: at, position: KINDS[n % 3], author: "viewer" + (n % 5),
+          ...(n % 4 === 0 ? {} : { color: COLORS[n % 4] }) });
+      }
+      return { comments, untilSeconds: from >= 600 ? null : from + 60 };
+    },
     creator(id) {
       if (!creators[id]) throw new Error("gone");
       return creators[id];
@@ -74,20 +111,22 @@
       creator: { id: "fc-shorts", name: "Shorts Only" }, membersOnly: n === 3,
     })) }),
     detail: (id) => ({
-      item: find(id), description: "Fixture item", views: 1234,
+      item: find(id), description: "Fixture item", views: 1234, ...(PARTS[id] || {}),
       chapters: [{ title: "Intro", startSeconds: 0 }, { title: "Main part", startSeconds: 95 }, { title: "Wrap-up", startSeconds: 380 }],
       related: [1, 2, 3, 4, 5, 6].map((n) => video("rel" + n, "Related video " + n, n, n === 4 || n === 5 ? { creator: { id: "fc-shorts", name: "Shorts Only" } } : {})).filter((v) => v.id !== id),
     }),
     // a sponsor block across the Intro/Main part boundary (95 s): the seek bar colours it in both chapters
     segments: (source, itemId, url) => [{ startSeconds: 80, endSeconds: 140, category: "sponsor" }],
     chat(id) {
+      if (id === "lvb") { binaryChat = true; return { url: "wss://chat.fake-channel.example.com/lvb", send: [b64enc("JOIN lvb")], binary: true }; }
       if (!/^lv\d+$/.test(id)) throw new Error("fake-channel: no chat for " + id);
       return { url: "wss://chat.fake-channel.example.com/" + id, send: ["JOIN " + id] };
     },
     chatParse(frames) {
       const messages = [], reply = [];
-      for (const f of frames) {
-        if (f === "PING") { reply.push("PONG"); continue; }
+      for (const raw of frames) {
+        const f = binaryChat ? b64dec(raw) : raw;
+        if (f === "PING") { reply.push(binaryChat ? b64enc("PONG") : "PONG"); continue; }
         const m = /^MSG (\S+) (\d+) (\S+) (\S+) (.*)$/.exec(f);
         if (!m) continue;
         const [, id, time, author, color, text] = m;
@@ -103,7 +142,12 @@
     },
     streams(id) {
       if (id === "up2" || id === "up5" || id === "pv2" || id === "search3") throw new Error(MEMBERS);
-      return { streams: [{ url: BASE + id + ".mp4", kind: "progressive", height: 720 }] };
+      const out = { streams: [{ url: BASE + id + ".mp4", kind: "progressive", height: 720 }] };
+      if (id === "up1") out.subtitles = [
+        { url: BASE + "up1.en.vtt", language: "en", label: "English" },
+        { url: BASE + "up1.zh.json", language: "zh", label: "Chinese", format: "bcc" },
+      ];
+      return out;
     },
   };
 })();

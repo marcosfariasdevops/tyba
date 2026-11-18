@@ -38,3 +38,7 @@ The harness `record-chat` records `chat`'s output, the received frames per batch
 - An extension that declares `chat` needs `minApi` 1.9.0 (older hosts cannot decode the capability).
 - Kick needs Pusher's host (e.g. `pusher.com`) in its `domains`, which asks the user to approve the new domain on update.
 - Emote and badge images load like thumbnails and are not gated by `domains`.
+
+## Amended by API 1.14.0
+- `ChatEndpoint.binary` (default false): the app passes every received frame to `chatParse` base64-encoded (binary frames as their bytes, text frames as their UTF-8 bytes) and sends every `send` and `reply` entry, base64-decoded, as a binary frame. One encoding both ways is unambiguous on sockets that mix text and binary frames; the extension decompresses (Bilibili Live sends zlib or brotli packets).
+- How chat is shown: [ADR 0011](0011-timed-comments.md).

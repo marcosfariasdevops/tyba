@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,7 @@ private val PRELUDE = """
   const http = Object.freeze({
     async fetch(url, opts = {}) {
       const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
+      if (opts.binary === true) req.binary = true;
       return JSON.parse(await h.fetch(JSON.stringify(req)));
     },
     get(url, opts = {}) { return http.fetch(url, { ...opts, method: "GET" }); },
@@ -91,6 +93,8 @@ public class ExtensionRuntime private constructor(
     private val dispatcher: CoroutineDispatcher,
     private val callTimeoutMillis: Long,
     public val allowedDomains: List<String>,
+    /** The source every call is made for (API 1.14.0); null when the manifest has no `sources`. */
+    public val sourceId: String? = null,
 ) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
@@ -130,10 +134,13 @@ public class ExtensionRuntime private constructor(
 
     public suspend fun chatParse(frames: List<String>): ChatBatch = call("chatParse", lenientJson.encodeToJsonElement(frames))
 
+    public suspend fun timedComments(id: String, fromSeconds: Double): TimedComments = call("timedComments", JsonPrimitive(id), JsonPrimitive(fromSeconds))
+
     private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
 
     private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement): T {
-        val argv = lenientJson.encodeToString(args.toList())
+        // why: with sources the source id is the last argument of every call, after the call's own (optional ones as null)
+        val argv = lenientJson.encodeToString(args.toList() + listOfNotNull(sourceId?.let(::JsonPrimitive)))
         // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
         val out = withContext(dispatcher) {
             withTimeoutOrNull(callTimeoutMillis) { js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js") }
@@ -153,7 +160,15 @@ public class ExtensionRuntime private constructor(
             settings: Map<String, String> = emptyMap(),
             dispatcher: CoroutineDispatcher = Dispatchers.Default,
             callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
+            sourceId: String? = null,
         ): ExtensionRuntime {
+            val sources = ext.manifest.sources
+            val source = when {
+                sources.isEmpty() -> null
+                sourceId == null -> ext.manifest.defaultSource()
+                sources.any { it.id == sourceId } -> sourceId
+                else -> throw ExtensionRejected("${ext.manifest.id}: unknown source $sourceId")
+            }
             grantedDomains.forEach { requireGrantable(ext.manifest, it) }
             val allowed = ext.manifest.domains + grantedDomains
             val guarded = AllowlistedHttp(allowed, http)
@@ -175,7 +190,7 @@ public class ExtensionRuntime private constructor(
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
                 js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
-                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed)
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source)
             } catch (e: Throwable) {
                 js.close()
                 throw e

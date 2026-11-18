@@ -10,12 +10,14 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.parseIndex
 import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import java.io.File
+import kotlin.io.encoding.Base64
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,7 +110,59 @@ class HarnessTest {
         val dir = File("fixtures/fake-channel")
         val ext = ExtensionDir(dir).load()
         val cases = dir.resolve("tests").listFiles { f -> f.extension == "json" }.orEmpty()
-        assertTrue(cases.size >= 14, "only ${cases.size} recordings")
+        assertTrue(cases.size >= 18, "only ${cases.size} recordings")
+        cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
+    }
+
+    @Test fun sourceIdReachesCallsAndReplays() = runTest {
+        val m = Manifest("test.src", "Src", "1.0.0", "1.14.0", listOf("example.org"), setOf(Capability.SEARCH), sources = listOf(SourceSpec("a", "A"), SourceSpec("b", "B")))
+        val src = VerifiedExtension(m, """
+            const page = (...x) => ({ items: [{ id: "i", type: "video", title: x[x.length - 1], url: "https://example.org/v" }] });
+            globalThis.extension = { search: (q, c, s) => page(q, c, s), detail: (id, s) => ({ item: { id, type: "video", title: s, url: "https://example.org/v" } }), feeds: (s) => [{ id: s, title: s }] };
+        """)
+        val rec = record(src, "search", listOf("q"), live, sourceId = "b")
+        assertEquals("b", rec.output.toString().substringAfter("\"title\":\"").substringBefore('"'))
+        replay(src, json.decodeFromString(json.encodeToString(rec)))
+        assertEquals("a", record(src, "detail", listOf("x"), live).output.toString().substringAfter("\"title\":\"").substringBefore('"'))
+        assertEquals("b", record(src, "feeds", emptyList(), live, sourceId = "b").output.toString().substringAfter("\"id\":\"").substringBefore('"'))
+        assertFailsWith<ReplayFailure> { replay(src, rec.copy(sourceId = "a")) }
+    }
+
+    @Test fun timedCommentsRecordAndReplay() = runTest {
+        val rec = record(fakeChannel(), "timedComments", listOf("pt1-1", "60"), live)
+        assertTrue("Comment 6" in rec.output.toString())
+        replay(fakeChannel(), json.decodeFromString(json.encodeToString(rec)))
+    }
+
+    @Test fun binaryChatEndpoint() = runBlocking<Unit> {
+        val sent = mutableListOf<String>()
+        val inbox = Channel<String>(10).also { it.trySend(Base64.encode("PING".encodeToByteArray())); it.trySend(Base64.encode("MSG m1 1 a - hi".encodeToByteArray())); it.close() }
+        val connector = object : ChatConnector {
+            override suspend fun connect(url: String): ChatConnection = error("text connect used")
+            override suspend fun connect(url: String, binary: Boolean): ChatConnection {
+                assertTrue(binary)
+                return object : ChatConnection {
+                    override val frames: ReceiveChannel<String> = inbox
+                    override suspend fun send(frame: String) = error("text send used")
+                    override suspend fun sendBinary(frame: ByteArray) { sent += frame.decodeToString() }
+                    override suspend fun close() {}
+                }
+            }
+        }
+        val rec = recordChatLive(fakeChannel(), "lvb", 5, connector, live)
+        assertEquals(listOf("JOIN lvb", "PONG"), sent)
+        assertEquals(1, rec.chatOutputs.sumOf { (it as JsonObject)["messages"]!!.toString().split("\"id\"").size - 1 })
+        val back = json.decodeFromString<Recording>(json.encodeToString(rec))
+        replay(fakeChannel(), back)
+        // a binary recording whose output changes fails
+        assertFailsWith<ReplayFailure> { replay(fakeChannel(), back.copy(chatOutputs = back.chatOutputs.map { JsonObject(emptyMap()) })) }
+    }
+
+    @Test fun fakeSourcesFixtureReplays() = runTest {
+        val dir = File("fixtures/fake-sources")
+        val ext = ExtensionDir(dir).load()
+        val cases = dir.resolve("tests").listFiles { f -> f.extension == "json" }.orEmpty()
+        assertTrue(cases.size >= 2, "only ${cases.size} recordings")
         cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
     }
 
