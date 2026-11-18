@@ -1,0 +1,14 @@
+<resources>
+    <string name="history_title">Histórico</string>
+    <string name="history_search">Buscar no histórico</string>
+    <string name="playback_pause_history">Pausar histórico</string>
+    <string name="history_paused_notice">O histórico está pausado.</string>
+    <string name="history_clear">Limpar histórico</string>
+    <string name="history_clear_title">Limpar todo o histórico de reprodução?</string>
+    <string name="history_clear_body">Esta ação não pode ser desfeita.</string>
+    <string name="history_today">Hoje</string>
+    <string name="history_yesterday">Ontem</string>
+    <string name="history_remove">Remover do histórico</string>
+    <string name="history_empty">Nada assistido ainda.</string>
+    <string name="history_no_matches">Nenhum resultado.</string>
+</resources>

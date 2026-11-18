@@ -1,0 +1,13 @@
+<resources>
+    <string name="shell_wordmark">tyba</string>
+    <string name="shell_search_hint">搜索你的来源</string>
+    <string name="shell_search_shortcut">Ctrl K</string>
+    <string name="shell_open_player">打开播放器</string>
+    <string name="shell_minimize">最小化</string>
+    <string name="shell_maximize">最大化</string>
+    <string name="shell_restore">还原</string>
+    <string name="shell_close">关闭</string>
+    <string name="shell_name_title">为什么叫 tyba？</string>
+    <string name="shell_name_meaning">在古图皮语中，tyba（也写作 tiba、tuba、tuva）源自动词 tyb，意为“在那里，存在”。加在词后，它能把一个变成许多：聚集之地，某物丰饶之处。库里蒂巴就是松树聚集的地方。而这个 tyba，是你的视频聚集的地方。</string>
+    <string name="shell_name_close">不错</string>
+</resources>

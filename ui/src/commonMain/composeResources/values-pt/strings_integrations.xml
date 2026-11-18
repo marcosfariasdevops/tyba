@@ -1,0 +1,27 @@
+<resources>
+    <string name="integrations_title">Integrações de terceiros</string>
+    <string name="settings_integrations_hint">SponsorBlock, DeArrow e Return YouTube Dislike, desativados até você ativar</string>
+    <string name="integrations_privacy">O SponsorBlock e o DeArrow recebem apenas os 4 primeiros caracteres de um hash do id de cada vídeo do YouTube, nunca o id. Mesmo assim, o servidor fica sabendo mais ou menos o que você navega e assiste.</string>
+    <string name="integrations_server">Servidor</string>
+    <string name="integrations_save">Salvar</string>
+    <string name="integrations_reset">Redefinir</string>
+    <string name="integrations_bad_url">Digite uma URL http ou https</string>
+    <string name="sponsorblock_title">SponsorBlock</string>
+    <string name="sponsorblock_enable">Usar SponsorBlock</string>
+    <string name="sponsorblock_enable_hint">Trechos para pular de vídeos do YouTube, feitos pela comunidade</string>
+    <string name="segments_categories_hint">O que o player faz em cada tipo de trecho e sua cor na barra de progresso. Vale também para trechos de extensões.</string>
+    <string name="segment_color">Cor de %1$s</string>
+    <string name="segment_color_default">Cor padrão</string>
+    <string name="dearrow_title">DeArrow</string>
+    <string name="dearrow_enable">Usar DeArrow</string>
+    <string name="dearrow_enable_hint">Títulos e miniaturas de vídeos do YouTube feitos pela comunidade, no lugar de clickbait</string>
+    <string name="dearrow_titles">Substituir títulos</string>
+    <string name="dearrow_thumbnails">Substituir miniaturas</string>
+    <string name="dearrow_thumbnail_server">Servidor de miniaturas</string>
+    <string name="ryd_title">Return YouTube Dislike</string>
+    <string name="ryd_enable">Mostrar não curtidas</string>
+    <string name="ryd_enable_hint">Contagem estimada de não curtidas de vídeos do YouTube, exibida no player</string>
+    <string name="ryd_privacy">Diferente dos outros, este envia ao servidor o id de cada vídeo do YouTube que você abre no player.</string>
+    <string name="player_likes">%1$s curtidas</string>
+    <string name="ryd_dislikes">%1$s não curtidas</string>
+</resources>

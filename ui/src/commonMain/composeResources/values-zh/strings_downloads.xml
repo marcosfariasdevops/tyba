@@ -1,0 +1,23 @@
+<resources>
+    <string name="downloads_title">下载</string>
+    <string name="downloads_section_manual">下载</string>
+    <string name="downloads_section_archive">归档</string>
+    <string name="downloads_empty">还没有下载内容。</string>
+    <string name="downloads_section_empty">无</string>
+    <string name="downloads_queued">排队中</string>
+    <string name="downloads_progress">%1$s / %2$s</string>
+    <string name="downloads_paused">已暂停</string>
+    <string name="downloads_unavailable">无法下载</string>
+    <string name="downloads_missing">文件丢失</string>
+    <string name="downloads_pinned">已固定</string>
+    <string name="downloads_audio">仅音频</string>
+    <string name="downloads_pause">暂停</string>
+    <string name="downloads_resume">继续</string>
+    <string name="downloads_retry">重试</string>
+    <string name="downloads_again">重新下载</string>
+    <string name="downloads_pin">固定</string>
+    <string name="downloads_unpin">取消固定</string>
+    <string name="downloads_delete_title">删除此下载？</string>
+    <string name="downloads_delete_body">文件将从此设备中移除。</string>
+    <string name="downloads_section">%1$s · %2$s</string>
+</resources>

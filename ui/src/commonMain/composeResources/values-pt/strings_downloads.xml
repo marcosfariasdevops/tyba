@@ -1,0 +1,23 @@
+<resources>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_section_manual">Downloads</string>
+    <string name="downloads_section_archive">Arquivo</string>
+    <string name="downloads_empty">Nada baixado ainda.</string>
+    <string name="downloads_section_empty">Nenhum</string>
+    <string name="downloads_queued">Na fila</string>
+    <string name="downloads_progress">%1$s de %2$s</string>
+    <string name="downloads_paused">Pausado</string>
+    <string name="downloads_unavailable">Download indisponível</string>
+    <string name="downloads_missing">Arquivo ausente</string>
+    <string name="downloads_pinned">Fixado</string>
+    <string name="downloads_audio">Só áudio</string>
+    <string name="downloads_pause">Pausar</string>
+    <string name="downloads_resume">Retomar</string>
+    <string name="downloads_retry">Tentar de novo</string>
+    <string name="downloads_again">Baixar de novo</string>
+    <string name="downloads_pin">Fixar</string>
+    <string name="downloads_unpin">Desafixar</string>
+    <string name="downloads_delete_title">Excluir este download?</string>
+    <string name="downloads_delete_body">O arquivo será removido deste dispositivo.</string>
+    <string name="downloads_section">%1$s · %2$s</string>
+</resources>
