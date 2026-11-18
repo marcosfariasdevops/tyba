@@ -35,6 +35,8 @@ class ChatTest {
       chat(id) {
         if (id === "bad") return { url: "ws://chat.example.org" };
         if (id === "other") return { url: "wss://other.net" };
+        if (id === "off") return { unavailable: "no realtime key" };
+        if (id === "empty") return {};
         if (id === "peer") return { url: "wss://peer.example/c" };
         return { url: "wss://chat.example.org/" + id, send: ["HI " + id] };
       },
@@ -184,6 +186,22 @@ class ChatTest {
             assertEquals(ChatEvent.Connecting, events[0])
             assertTrue(events[1] is ChatEvent.Failed)
             assertTrue(c.urls.isEmpty())
+        }
+    }
+
+    @Test fun sessionUnavailable() = runTest {
+        runtime().use { rt ->
+            val c = Scripted()
+            val events = chatSession(rt, "off", c).toList()
+            assertEquals(listOf(ChatEvent.Connecting, ChatEvent.Unavailable("no realtime key")), events)
+            assertTrue(c.urls.isEmpty())
+        }
+    }
+
+    @Test fun sessionNeitherUrlNorUnavailableFails() = runTest {
+        runtime().use { rt ->
+            val events = chatSession(rt, "empty", Scripted()).toList()
+            assertTrue(events.last() is ChatEvent.Failed)
         }
     }
 

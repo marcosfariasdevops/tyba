@@ -93,7 +93,8 @@ private suspend fun recordChat(
     val outputs = mutableListOf<JsonElement>()
     val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants).use { rt ->
         val out = rt.invoke("chat", listOf(itemId))
-        feed(rt, rt.chat(itemId)) { frames ->
+        val ep = rt.chat(itemId)
+        if (ep.unavailable == null) feed(rt, ep) { frames ->
             batches += frames
             outputs += json.encodeToJsonElement(rt.chatParse(frames))
         }
@@ -108,7 +109,7 @@ suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: Li
 suspend fun recordChatLive(
     ext: VerifiedExtension, itemId: String, seconds: Int, connector: ChatConnector, live: HttpFetcher, grants: List<String> = emptyList(),
 ): Recording = recordChat(ext, itemId, live, grants) { rt, ep, add ->
-    val conn = connector.connect(ep.url)
+    val conn = connector.connect(ep.url!!)
     try {
         ep.send.forEach { conn.send(it) }
         withTimeoutOrNull(seconds * 1000L) {

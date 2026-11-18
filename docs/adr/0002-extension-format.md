@@ -63,5 +63,6 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 
 ## API 1.9.0 (additive)
 - Capability `chat`. The bundle may implement `chat(id)` -> `{url, send}` and `chatParse(frames)` -> `{messages, reply}`; a message is `{id, author, color?, badges, parts, timeMillis}`, a part is `{text}` or `{emote}`.
+- `chat(id)` may return `{unavailable: "<reason>"}` instead of a URL (`interface ChatEndpoint { url?: string; send?: string[]; unavailable?: string }`): the host opens no socket and the Chat tab shows the reason.
 - Details and gating in [ADR 0010](0010-live-chat.md).
 - An extension that declares `chat` needs `minApi` 1.9.0; older extensions still load.

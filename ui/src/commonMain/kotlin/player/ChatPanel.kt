@@ -86,6 +86,7 @@ internal fun ChatPanel(state: ChatState, modifier: Modifier = Modifier) {
         status is ChatEvent.Connected && state.messages.isEmpty() -> stringResource(Res.string.chat_waiting)
         status is ChatEvent.Reconnecting -> stringResource(Res.string.chat_reconnecting, (status.inMillis / 1000).toInt())
         status is ChatEvent.Failed -> stringResource(Res.string.chat_failed)
+        status is ChatEvent.Unavailable -> stringResource(Res.string.chat_unavailable) + ": " + status.reason
         else -> null
     }
     Box(modifier) {

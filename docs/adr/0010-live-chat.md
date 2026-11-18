@@ -15,7 +15,7 @@ Read-only live chat for Twitch (anonymous IRC over WebSocket, `wss://irc-ws.chat
 
 The shape (the extension SDK copies it):
 ```ts
-interface ChatEndpoint { url: string; send?: string[] }
+interface ChatEndpoint { url?: string; send?: string[]; unavailable?: string }
 interface ChatBadge { name: string; image?: string | null }
 interface ChatEmote { name: string; image: string }
 type ChatPart = { text: string } | { emote: ChatEmote };
@@ -26,6 +26,8 @@ chat?(id: string): Promise<ChatEndpoint>;
 chatParse?(frames: string[]): Promise<ChatBatch>;
 // manifest capability: "chat" (needs "minApi": "1.9.0")
 ```
+
+`chat(id)` may instead return `{ unavailable: "<reason>" }` (chat declared but switched off): the host opens no socket, never calls `chatParse`, does not retry, and the Chat tab shows the reason.
 
 Later, additive: YouTube polling can add an optional `ChatEndpoint.pollMillis` with `url` left empty; the host then calls `chatParse([])` on that interval and the extension fetches through `http`. That is a minor bump, not a break.
 

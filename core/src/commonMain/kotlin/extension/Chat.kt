@@ -85,6 +85,8 @@ public sealed interface ChatEvent {
     public data class Messages(val messages: List<ChatMessage>) : ChatEvent
     public data class Reconnecting(val inMillis: Long, val reason: String) : ChatEvent
     public data class Failed(val reason: String) : ChatEvent
+    /** The extension declares chat but has it switched off: no socket, no retry. */
+    public data class Unavailable(val reason: String) : ChatEvent
 }
 
 /** Runs chat for [itemId] on [rt] until cancelled or [ChatEvent.Failed]. Does not close [rt]. */
@@ -99,7 +101,8 @@ public fun chatSession(
         var reason = "connection closed"
         try {
             val ep = rt.chat(itemId)
-            val conn = connector.connect(ep.url)
+            ep.unavailable?.let { send(ChatEvent.Unavailable(it)); return@channelFlow }
+            val conn = connector.connect(ep.url!!)
             try {
                 ep.send.forEach { conn.send(it) }
                 send(ChatEvent.Connected)

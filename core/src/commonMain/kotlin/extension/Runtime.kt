@@ -114,8 +114,10 @@ public class ExtensionRuntime private constructor(
 
     public suspend fun chat(id: String): ChatEndpoint {
         val ep = call<ChatEndpoint>("chat", JsonPrimitive(id))
-        val url = runCatching { Url(ep.url) }.getOrNull()
-        if (url == null || !isAllowedChatUrl(url, allowedDomains)) throw ChatUrlRejected("${manifest.id}.chat: socket not allowed: ${ep.url}")
+        if (ep.unavailable != null) return ep
+        val raw = ep.url ?: throw ChatUrlRejected("${manifest.id}.chat: no url")
+        val url = runCatching { Url(raw) }.getOrNull()
+        if (url == null || !isAllowedChatUrl(url, allowedDomains)) throw ChatUrlRejected("${manifest.id}.chat: socket not allowed: $raw")
         // why: re-serialized from the parse we checked, like AllowlistedHttp
         return ep.copy(url = url.toString())
     }
