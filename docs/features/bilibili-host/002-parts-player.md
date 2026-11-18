@@ -70,7 +70,10 @@ grep -q 'fun PartsList' ui/src/commonMain/kotlin/player/PartsPanel.kt
 grep -q 'name="episodes_position"' ui/src/commonMain/composeResources/values-pt/strings_parts.xml
 grep -q 'name="episodes_position"' ui/src/commonMain/composeResources/values-zh/strings_parts.xml
 ! grep -nE 'Text\("[A-Za-z]' ui/src/commonMain/kotlin/player/PartsPanel.kt ui/src/commonMain/kotlin/player/SidePanel.kt
-sh scripts/shots.sh 'player-*'
+sh scripts/shots.sh 'player'
+sh scripts/shots.sh 'player-tabs'
+sh scripts/shots.sh 'player-tabs-chapters'
+sh scripts/shots.sh 'player-chat'
 ```
 
 ## Risks

@@ -72,7 +72,9 @@ grep -q 'browseSources\|rememberBrowseSources' ui/src/commonMain/kotlin/BrowseSc
 grep -q 'name="extension_sources"' ui/src/commonMain/composeResources/values-pt/strings_extensions.xml
 grep -q 'name="extension_sources"' ui/src/commonMain/composeResources/values-zh/strings_extensions.xml
 ! grep -nE 'Text\("[A-Za-z]' ui/src/commonMain/kotlin/BrowseScreen.kt ui/src/commonMain/kotlin/ExplorePane.kt
-sh scripts/shots.sh 'browse-*'
+sh scripts/shots.sh 'browse-explore-*'
+sh scripts/shots.sh 'browse-sources*'
+sh scripts/shots.sh 'browse-query'
 ```
 
 ## Risks

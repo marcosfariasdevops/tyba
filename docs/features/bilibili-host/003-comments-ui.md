@@ -59,7 +59,11 @@ grep -q 'name="comments_overlay"' ui/src/commonMain/composeResources/values-pt/s
 grep -q 'name="comments_overlay"' ui/src/commonMain/composeResources/values-zh/strings_comments.xml
 ! grep -q 'rememberChatState' ui/src/commonMain/kotlin/player/SidePanel.kt
 ! grep -nE 'Text\("[A-Za-z]' ui/src/commonMain/kotlin/player/CommentsOverlay.kt ui/src/commonMain/kotlin/player/CommentsPanel.kt ui/src/commonMain/kotlin/player/SidePanel.kt
-sh scripts/shots.sh 'player-*'
+sh scripts/shots.sh 'player-tabs'
+sh scripts/shots.sh 'player-chat*'
+sh scripts/shots.sh 'player-comments-*'
+sh scripts/shots.sh 'player-parts'
+sh scripts/shots.sh 'player-episodes'
 ```
 
 ## Risks
