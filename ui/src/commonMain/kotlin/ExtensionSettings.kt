@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -149,7 +150,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
         installed.forEach { ext ->
             val update = offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
-            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { Avatar(ext.name) }, onClick = { openId = ext.id }) {
+            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
                 if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
                     Text(stringResource(Res.string.ext_update))
                 }
