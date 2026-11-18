@@ -53,7 +53,7 @@ class ScreensSemanticsTest {
     fun settingsPageHasHeading() = runComposeUiTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.QUALITY, {}, null) } }
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2) // the app bar title and the page heading
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.PLAYBACK.sections.size) // the app bar title, the page heading and one per section
     }
 
     @Test

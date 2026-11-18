@@ -62,7 +62,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
     val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
     Section(SettingsSection.ABOUT, shown) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.lg)) {
+        Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.lg)) {
             Text("tyba", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(Res.string.about_version, version), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

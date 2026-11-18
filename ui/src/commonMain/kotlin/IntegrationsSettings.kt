@@ -89,7 +89,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
         SwitchRow(stringResource(Res.string.sponsorblock_enable), stringResource(Res.string.sponsorblock_enable_hint), sponsorBlock) {
             scope.launch { library.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, it) }
         }
-        if (sponsorBlock) ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default) {
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock) {
             library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
         SettingNote(stringResource(Res.string.segments_categories_hint))
@@ -100,19 +100,17 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
         SwitchRow(stringResource(Res.string.dearrow_enable), stringResource(Res.string.dearrow_enable_hint), deArrow) {
             scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW, it) }
         }
-        if (deArrow) {
-            SwitchRow(stringResource(Res.string.dearrow_titles), checked = switch(IntegrationSwitch.DEARROW_TITLES)) {
-                scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_TITLES, it) }
-            }
-            SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = switch(IntegrationSwitch.DEARROW_THUMBNAILS)) {
-                scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS, it) }
-            }
-            ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default) {
-                library.setIntegrationServer(IntegrationServer.DEARROW, it)
-            }
-            ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default) {
-                library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
-            }
+        SwitchRow(stringResource(Res.string.dearrow_titles), checked = switch(IntegrationSwitch.DEARROW_TITLES), enabled = deArrow) {
+            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_TITLES, it) }
+        }
+        SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = switch(IntegrationSwitch.DEARROW_THUMBNAILS), enabled = deArrow) {
+            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS, it) }
+        }
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow) {
+            library.setIntegrationServer(IntegrationServer.DEARROW, it)
+        }
+        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow) {
+            library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
 
@@ -121,7 +119,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
             scope.launch { library.setIntegrationSwitch(IntegrationSwitch.RYD, it) }
         }
         SettingNote(stringResource(Res.string.ryd_privacy))
-        if (ryd) ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default) {
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default, ryd) {
             library.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
@@ -187,18 +185,18 @@ private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Uni
 
 /** A server URL field: Save applies it, Reset goes back to [default]. [onSave] returns false for a URL it refused. */
 @Composable
-private fun ServerField(label: String, current: String, default: String, onSave: suspend (String) -> Boolean) {
+private fun ServerField(label: String, current: String, default: String, enabled: Boolean, onSave: suspend (String) -> Boolean) {
     val scope = rememberCoroutineScope()
     var text by remember(current) { mutableStateOf(current) }
     var bad by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+    Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                text, { text = it; bad = false }, Modifier.weight(1f), label = { Text(label) }, singleLine = true, isError = bad,
+                text, { text = it; bad = false }, Modifier.weight(1f), enabled, label = { Text(label) }, singleLine = true, isError = bad,
                 supportingText = if (bad) ({ Text(stringResource(Res.string.integrations_bad_url)) }) else null,
             )
-            if (current != default) TextButton({ scope.launch { onSave("") } }) { Text(stringResource(Res.string.integrations_reset)) }
-            FilledTonalButton({ scope.launch { bad = !onSave(text) } }, enabled = text.trim().trimEnd('/') != current) {
+            if (current != default) TextButton({ scope.launch { onSave("") } }, enabled = enabled) { Text(stringResource(Res.string.integrations_reset)) }
+            FilledTonalButton({ scope.launch { bad = !onSave(text) } }, enabled = enabled && text.trim().trimEnd('/') != current) {
                 Text(stringResource(Res.string.integrations_save))
             }
         }

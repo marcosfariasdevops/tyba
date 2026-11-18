@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,13 +17,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
@@ -34,48 +36,57 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource) {
-    PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint),
-    APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint),
-    INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint),
-    DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint),
-    EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint),
-    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint),
-    LANGUAGE(Icons.Default.Language, Res.string.lang_title, Res.string.settings_language_hint),
-    ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint),
-    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint);
+// why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
+internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val overviewGroup: Int) {
+    PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, 0),
+    APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, 0),
+    LANGUAGE(Icons.Default.Language, Res.string.lang_title, Res.string.settings_language_hint, 0),
+    ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, 0),
+    INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, 1),
+    EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, 1),
+    DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint, 1),
+    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint, 1),
+    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, 2);
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
 }
 
-/** One block of a category: its own page in a wide window, a headed part of the category's page on a phone. */
 internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
     AUDIO(SettingsCategory.PLAYBACK, Res.string.player_audio_language),
@@ -105,10 +116,28 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
 @Composable
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
-        SectionHeader(stringResource(section.title))
-        content()
-    } else if (shown == section) content()
+        // why: a category with one section would only repeat the page's title
+        if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter)
+        SettingsGroup { content() }
+    } else if (shown == section) SettingsGroup { content() }
 }
+
+private val LocalInGroup = staticCompositionLocalOf { false }
+
+// why: Android 16's settings (Material 3 Expressive segmented lists) put a group's rows in one rounded container, each row its own tile split by a 2dp gap
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xs).clip(MaterialTheme.shapes.large),
+    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+) { CompositionLocalProvider(LocalInGroup provides true) { content() } }
+
+// why: the group clips the outer corners, so a tile rounds only its inner ones a little; outside a group a row stays flat
+@Composable
+internal fun Modifier.groupTile(): Modifier =
+    if (LocalInGroup.current) fillMaxWidth().clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainer) else this
+
+private val GroupInset = Spacing.lg
 
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?) = when (category) {
@@ -123,7 +152,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.ABOUT -> AboutSettings(shown)
 }
 
-/** [section] null: a phone lists the categories; a wide window shows the first section. A phone shows [section]'s whole category. */
+// why: Android's settings pattern is an overview of categories, each opening its whole page; a wide window shows both as list-detail, the first category when [section] is null
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
@@ -131,7 +160,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     Column(Modifier.fillMaxSize()) {
         when {
             LocalShell.current.wide -> {
-                val shown = section ?: SettingsSection.entries.first()
+                val category = (section ?: SettingsSection.entries.first()).category
                 AppBar(title, onBack)
                 Row(Modifier.fillMaxSize()) {
                     Column(
@@ -139,34 +168,25 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
                         SettingsCategory.entries.forEach { c ->
-                            val open = c == shown.category
-                            val tint = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             NavigationDrawerItem(
-                                label = { Text(stringResource(c.title), color = if (open) tint else Color.Unspecified) }, selected = false,
-                                onClick = { if (!open) onSection(c.sections.first()) }, icon = { Icon(c.icon, null, tint = tint) },
-                                modifier = Modifier.semantics { selected = open },
+                                label = { Text(stringResource(c.title)) }, selected = c == category,
+                                onClick = { if (c != category) onSection(c.sections.first()) }, icon = { Icon(c.icon, null) },
                             )
-                            // why: only the open category's sections show, so the rail stays a short list of categories; a lone section would only repeat the category
-                            if (open && c.sections.size > 1) c.sections.forEach { s ->
-                                NavigationDrawerItem(
-                                    label = { Text(stringResource(s.title)) }, selected = s == shown, onClick = { onSection(s) },
-                                    modifier = Modifier.padding(start = SubEntryInset),
-                                )
-                            }
                         }
                     }
                     VerticalDivider()
-                    SettingsPage(stringResource(shown.title)) { CategoryContent(library, shown.category, shown) }
+                    SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
                 }
             }
             section == null -> {
                 AppBar(title, onBack)
                 SettingsPage {
-                    SettingsCategory.entries.forEach { c ->
-                        SettingRow(
-                            stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) },
-                            leading = { Icon(c.icon, null, tint = MaterialTheme.colorScheme.primary) },
-                        )
+                    SettingsCategory.entries.groupBy { it.overviewGroup }.values.forEach { group ->
+                        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                            group.forEach { c ->
+                                SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
+                            }
+                        }
                     }
                 }
             }
@@ -179,14 +199,17 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     }
 }
 
-// why: a section's label lines up with its category's label, past the 24dp icon and the item's 12dp gap
-private val SubEntryInset = 36.dp
+// why: Android 16's settings overview sets each category's icon in a tonal circle
+@Composable
+private fun CategoryIcon(icon: ImageVector) = Box(
+    Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center,
+) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
 
 // why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable
 internal fun SettingsPage(heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(vertical = Spacing.sm)) {
+        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xl)) {
             if (heading != null) Text(
                 heading, Modifier.semantics { heading() }.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
                 style = MaterialTheme.typography.titleLarge,
@@ -207,12 +230,13 @@ internal fun SettingRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        Modifier.groupTile().then(modifier).fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) Box(Modifier.padding(end = Spacing.lg)) { leading() }
-        Column(Modifier.weight(1f).padding(end = Spacing.lg)) {
+        // why: Material draws disabled content at 38% of its colour
+        Column(Modifier.weight(1f).padding(end = Spacing.lg).then(if (enabled) Modifier else Modifier.alpha(0.38f))) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -225,31 +249,48 @@ internal val TrailingIcon = Modifier.offset(x = Spacing.md)
 
 @Composable
 internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
-    Text(text, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.bodyMedium, color = color)
+    Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
 
 @Composable
-internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) =
-    SettingRow(title, hint, Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)) { Switch(checked, null) }
+internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
+    SettingRow(title, hint, Modifier.toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange), enabled = enabled) {
+        Switch(checked, null, enabled = enabled)
+    }
 
+// why: Android's single-choice setting shows the current value as the row's status and offers the choices as radio buttons in a dialog; [hint] explains them there
 @Composable
-internal fun <T> ChoiceRow(title: String, hint: String? = null, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+internal fun <T> ChoiceRow(title: String, hint: String? = null, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(title, hint, onClick = { open = true }) {
-        Box {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            ScrollMenu(open, { open = false }, options.indexOfFirst { it.first == selected }) {
-                options.forEach { (value, label) ->
-                    DropdownMenuItem(
-                        { Text(label) }, { open = false; onPick(value) }, Modifier.semantics { this.selected = value == selected },
-                        leadingIcon = { if (value == selected) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
-                    )
+    SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
+    if (open) ChoiceDialog(title, hint, options, selected, { open = false }) { open = false; onPick(it) }
+}
+
+@Composable
+private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, onPick: (T) -> Unit) {
+    // why: a long list opened at its top hides the current pick; two rows above it stay visible for context
+    val list = rememberLazyListState((options.indexOfFirst { it.first == selected } - 2).coerceAtLeast(0))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, Modifier.semantics { heading() }) },
+        text = {
+            Column {
+                if (hint != null) Text(hint, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                LazyColumn(Modifier.selectableGroup(), list) {
+                    items(options) { (value, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) }
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(value == selected, null)
+                            Text(label, Modifier.padding(start = Spacing.lg), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
             }
-        }
-    }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
 }
 
 @Composable

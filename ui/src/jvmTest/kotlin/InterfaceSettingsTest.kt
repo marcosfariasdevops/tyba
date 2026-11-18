@@ -60,13 +60,13 @@ class InterfaceSettingsTest {
         val library = testLibrary()
         show(library, SettingsSection.GESTURES)
         Gesture.entries.forEach { onNodeWithTag("gesture-${it.name}").assertExists() }
-        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-DRAG_VOLUME")), useUnmergedTree = true).performClick()
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-DRAG_VOLUME")), useUnmergedTree = true).performScrollTo().performClick()
         waitUntil { runBlocking { !library.gestures().first().on(Gesture.DRAG_VOLUME) } }
         assertTrue(runBlocking { library.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
-        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-all")), useUnmergedTree = true).performClick()
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-all")), useUnmergedTree = true).performScrollTo().performClick()
         waitUntil { runBlocking { !library.gestures().first().enabled } }
         waitForIdle()
-        onNodeWithTag("gesture-SWIPE_UP_FULLSCREEN").assertDoesNotExist()
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-SWIPE_UP_FULLSCREEN")), useUnmergedTree = true).assertIsNotEnabled()
         assertFalse(runBlocking { library.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
     }
 }

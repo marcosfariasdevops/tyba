@@ -109,7 +109,7 @@ private fun DeclaredSettingRow(library: Library, extensionId: String, spec: Sett
     when (spec.type) {
         SETTING_REGION -> {
             val options = listOf<Pair<String?, String>>(null to stringResource(Res.string.ext_region_auto)) + remember { regionNames() }
-            ChoiceRow(title ?: stringResource(Res.string.ext_region), hint ?: stringResource(Res.string.ext_region_hint), options, stored, ::save)
+            ChoiceRow(title ?: stringResource(Res.string.ext_region), hint ?: stringResource(Res.string.ext_region_hint), options, stored, onPick = ::save)
         }
         SETTING_CHOICE -> {
             val options = spec.options.map { it.value to texts.of(extensionId, it.title) }
