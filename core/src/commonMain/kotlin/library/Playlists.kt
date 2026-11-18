@@ -57,6 +57,7 @@ public suspend fun Library.renamePlaylist(id: Long, name: String) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             requireUserPlaylist(id)
+            require(db.playlists().get(id)?.synced != true) { "A synced playlist is read-only" }
             db.playlists().rename(id, n)
         }
     }

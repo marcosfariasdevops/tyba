@@ -34,8 +34,11 @@ public suspend fun Library.resolvePlaylistLink(url: String): Pair<String, Playli
 }
 
 public suspend fun Library.addSyncedPlaylist(source: String, ref: PlaylistRef): Long {
-    val id = db.playlists().byRemote(source, ref.id)?.id
-        ?: db.playlists().insert(Playlist(name = ref.title.ifBlank { ref.id }, createdAtMillis = clock(), remoteSource = source, remoteId = ref.id))
+    val c = ref.creator
+    val existing = db.playlists().byRemote(source, ref.id)?.id
+    val id = existing
+        ?: db.playlists().insert(Playlist(name = ref.title.ifBlank { ref.id }, createdAtMillis = clock(), remoteSource = source, remoteId = ref.id, remoteCreatorId = c?.id, remoteCreatorName = c?.name, remoteCreatorAvatar = c?.avatar))
+    if (existing != null && c != null) db.playlists().setRemoteCreator(id, c.id, c.name, c.avatar)
     syncPlaylist(id)
     return id
 }
@@ -64,6 +67,12 @@ public suspend fun Library.syncPlaylist(id: Long) {
                 item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now)
             })
             db.playlists().setSynced(id, now)
+            // why: a playlist can mix channels; only guess the owner when the channel page did not say
+            if (db.playlists().get(id)?.remoteCreatorId == null) {
+                val top = items.distinctBy { it.id }.mapNotNull { it.creator }.groupingBy { it.id }.eachCount()
+                val best = items.distinctBy { it.id }.firstNotNullOfOrNull { i -> i.creator?.takeIf { top[it.id] == top.values.max() } }
+                if (best != null) db.playlists().setRemoteCreator(id, best.id, best.name, null)
+            }
         }
     }
 }
