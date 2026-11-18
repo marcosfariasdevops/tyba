@@ -16,7 +16,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.historyPaused
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.DEFAULT_QUALITY
+import io.gitlab.marcosfariasdev.tyba.core.player.defaultAudioQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultAudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.defaultQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.musicAudioOnly
@@ -41,6 +44,12 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.QUALITY, shown) {
         ChoiceRow(stringResource(Res.string.playback_quality), stringResource(Res.string.playback_quality_hint), qualityOptions(), quality) {
             scope.launch { library.setDefaultQuality(it) }
+        }
+        val audioQuality by remember { library.defaultAudioQuality() }.collectAsState(AudioQuality.HIGH)
+        Box(Modifier.testTag("audio-quality")) {
+            ChoiceRow(stringResource(Res.string.playback_audio_quality), stringResource(Res.string.playback_audio_quality_hint), audioQualityOptions(), audioQuality) {
+                scope.launch { library.setDefaultAudioQuality(it) }
+            }
         }
         val music by remember { library.musicAudioOnly() }.collectAsState(false)
         SwitchRow(stringResource(Res.string.playback_music_audio_only), stringResource(Res.string.playback_music_audio_only_hint), music) {

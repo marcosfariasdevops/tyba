@@ -28,11 +28,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImagePrefs
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.extension.imagePrefs
-import io.gitlab.marcosfariasdev.tyba.core.extension.setImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
@@ -76,32 +71,6 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
         InterfaceRow(library)
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
-    }
-    Section(SettingsSection.IMAGES, shown) { ImageRows(library) }
-}
-
-private val ImageKind.title: StringResource
-    get() = when (this) {
-        ImageKind.THUMBNAIL -> Res.string.appearance_images_thumbnails
-        ImageKind.AVATAR -> Res.string.appearance_images_avatars
-        ImageKind.BANNER -> Res.string.appearance_images_banners
-    }
-
-@Composable
-private fun ImageRows(library: Library) {
-    val prefs by remember { library.imagePrefs() }.collectAsState(ImagePrefs())
-    val scope = rememberCoroutineScope()
-    SettingNote(stringResource(Res.string.appearance_images_hint))
-    val labels = listOf(
-        ImageQuality.LOW to stringResource(Res.string.appearance_quality_low),
-        ImageQuality.MEDIUM to stringResource(Res.string.appearance_quality_medium),
-        ImageQuality.HIGH to stringResource(Res.string.appearance_quality_high),
-        ImageQuality.ORIGINAL to stringResource(Res.string.appearance_quality_original),
-    )
-    ImageKind.entries.forEach { kind ->
-        Box(Modifier.testTag("image-quality-${kind.name}")) {
-            ChoiceRow(stringResource(kind.title), null, labels, prefs[kind]) { scope.launch { library.setImageQuality(kind, it) } }
-        }
     }
 }
 

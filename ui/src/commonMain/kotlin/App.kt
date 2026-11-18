@@ -121,6 +121,7 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
+    DataSaverImageLoader(library)
     val highContrast by remember { library.highContrast() }.collectAsState(false)
     val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
     val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
