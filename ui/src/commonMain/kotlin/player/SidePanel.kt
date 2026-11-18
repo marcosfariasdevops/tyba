@@ -34,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.core.library.observePartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
@@ -65,7 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class PanelTab { CHAT, PARTS, CHAPTERS, UP_NEXT, QUEUE }
 
-/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT is only listed when [chat]. */
+/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT (chat or time-synced comments) is only listed when [chat]. */
 internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false, parts: Boolean = false): List<PanelTab> =
     listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
@@ -85,6 +83,7 @@ internal fun shownTab(tabs: List<PanelTab>, picked: PanelTab?): PanelTab =
 internal fun SidePanel(
     player: PlayerUi,
     n: NowPlaying,
+    comments: CommentsUi,
     positionMillis: Long,
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
@@ -94,16 +93,13 @@ internal fun SidePanel(
     val scope = rememberCoroutineScope()
     val chapters = n.detail?.chapters.orEmpty()
     val related = n.detail?.related.orEmpty()
-    val live = n.live || n.item.type == ContentType.LIVE
-    val chatOn by produceState(false, n.item.source, live) { value = live && player.library.hasChat(n.item.source) }
-    val chat = rememberChatState(player.library, n.item, chatOn)
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), chatOn, partPosition(n) != null)
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || chatOn) && (it != PanelTab.PARTS || partPosition(n) != null) }
+            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) }
             row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
@@ -130,7 +126,7 @@ internal fun SidePanel(
         }
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
-            PanelTab.CHAT -> ChatPanel(chat, content)
+            PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content) else CommentsList(comments.track, positionMillis, onSeek, content)
             PanelTab.PARTS -> {
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)
@@ -153,7 +149,7 @@ internal fun SidePanel(
 
 private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
     PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.player_episodes else Res.string.player_parts
-    PanelTab.CHAT -> Res.string.player_chat
+    PanelTab.CHAT -> if (isLive(n)) Res.string.player_chat else Res.string.player_comments
     PanelTab.CHAPTERS -> Res.string.player_chapters
     PanelTab.UP_NEXT -> Res.string.queue_up_next
     PanelTab.QUEUE -> Res.string.queue_title

@@ -1,0 +1,9 @@
+<resources>
+    <string name="player_comments">Comentários</string>
+    <string name="comments_off">Desligado</string>
+    <string name="comments_panel">Painel lateral</string>
+    <string name="comments_overlay">Sobre o vídeo</string>
+    <string name="comments_none">Ainda não há comentários</string>
+    <string name="comments_failed">Não foi possível carregar os comentários</string>
+    <string name="comments_seek">Ir para este momento</string>
+</resources>

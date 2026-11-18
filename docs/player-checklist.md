@@ -51,6 +51,11 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Screenshot: `~/Pictures/tyba/` inside the Flatpak (xdg-pictures) / `Pictures/tyba` | [ ] | [ ] |
 | Theater and fullscreen | [ ] | [ ] |
 | Stats overlay values | [ ] | [ ] |
+| Comments over the video (time-synced and live chat): scroll, lanes, normal view | [ ] (mpv) | [ ] (Media3) |
+| Comments over the video in fullscreen | [ ] | [ ] |
+| Comments Off stops chat traffic; Side panel and Over the video switch live | [ ] | [ ] |
+| Comments mode survives a restart | [ ] | [ ] |
+| Comments with reduce motion: latest 3 lines, no scrolling | [ ] | [ ] |
 
 ## Downloads
 

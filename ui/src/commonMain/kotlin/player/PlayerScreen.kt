@@ -100,6 +100,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.core.player.commentsMode
+import androidx.compose.material.icons.automirrored.filled.Comment
+import androidx.compose.material.icons.filled.SpeakerNotesOff
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
@@ -139,7 +143,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-private enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate }
+private enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments }
 
 @Composable
 fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
@@ -165,6 +169,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val playing = es.playing
+    val commentsMode by remember(player.library) { player.library.commentsMode() }.collectAsState(CommentsMode.PANEL)
+    val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
 
     fun poke() { interaction++ }
     fun collapse() { if (fullscreen) platform.setFullscreen(false) else onCollapse() }
@@ -264,6 +270,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
                     if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
                     else platform.VideoSurface(Modifier.fillMaxSize())
+                    if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
+                        CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
+                    }
                     dragVolume?.let { VolumeBadge(it, Modifier.align(Alignment.CenterEnd).padding(Spacing.lg)) }
                     if (n != null) {
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -274,7 +283,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
                     ) {
                         if (n != null) Controls(
-                            n, es, wide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
+                            n, es, comments, wide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
                             onPanel = { panelOpen = !panelOpen },
@@ -310,12 +319,12 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         if (n != null) Details(n, es.positionMillis, controller::seekTo)
                     }
-                    if (n != null) SidePanel(player, n, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(Sizes.sidePanel).fillMaxHeight())
+                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(Sizes.sidePanel).fillMaxHeight())
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                     if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                    if (panelOpen && n != null) SidePanel(player, n, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
+                    if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
                 }
             }
         }
@@ -327,6 +336,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
 private fun Controls(
     n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying,
     es: io.gitlab.marcosfariasdev.tyba.core.player.EngineState,
+    comments: CommentsUi,
     wide: Boolean,
     fullscreen: Boolean,
     failed: Boolean,
@@ -383,6 +393,15 @@ private fun Controls(
                         onTranslate = if (translations.isEmpty()) null else ({ setMenu(Menu.Translate) }),
                     )
                     TranslateMenu(menu == Menu.Translate, { setMenu(null) }, translations, n.subtitleTranslation, controller::translateSubtitles)
+                }
+                if (comments.available) Box {
+                    IconButton({ setMenu(Menu.Comments) }) {
+                        Icon(
+                            if (comments.mode == CommentsMode.OFF) Icons.Default.SpeakerNotesOff else Icons.AutoMirrored.Filled.Comment,
+                            stringResource(Res.string.player_comments),
+                        )
+                    }
+                    CommentsMenu(menu == Menu.Comments, { setMenu(null) }, comments.mode) { saveCommentsMode(scope, library, it) }
                 }
                 if (audio.size >= 2) Box {
                     IconButton({ setMenu(Menu.Audio) }) { Icon(Icons.Default.RecordVoiceOver, stringResource(Res.string.player_audio_language)) }
