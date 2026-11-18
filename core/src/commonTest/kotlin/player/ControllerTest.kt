@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -73,6 +74,10 @@ private const val LANG_BUNDLE = """globalThis.extension = {
       { url: "https://e/en.m4a", kind: "audio-only", language: "en", label: "English (original)", original: true }],
     subtitles: [{ url: "https://e/en.vtt", language: "en", translateUrl: "https://e/en.vtt?tlang={lang}" }],
     translations: ["pt", "ja"] }; } };"""
+
+private const val BCC_BUNDLE = """globalThis.extension = {
+  streams(id) { return { streams: [{ url: "https://e/v.mp4", kind: "progressive", height: 720 }],
+    subtitles: [{ url: "https://e/s?id=1", language: "zh", format: "bcc" }, { url: "https://e/en.vtt", language: "en" }] }; } };"""
 
 // Room flows and the extension timeout run on real time, outside the test scheduler.
 private suspend fun until(cond: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
@@ -276,7 +281,7 @@ class ControllerTest {
             withContext(Dispatchers.Default) { c.setAudioLanguage("en"); c.translateSubtitles("ja") }
             until { e.loaded.size == 3 }
             assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
-            assertEquals(Subtitle("https://e/en.vtt?tlang=ja", "ja", "ja (auto)", auto = true), e.loaded.last().subtitles.last())
+            assertEquals(Subtitle("https://e/en.vtt?tlang=ja", "ja", "ja (auto)", auto = true, format = "vtt"), e.loaded.last().subtitles.last())
             withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "ja") delay(10) } }
             withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(AUDIO_SETTING) != ORIGINAL_AUDIO) delay(10) } }
 
@@ -286,6 +291,28 @@ class ControllerTest {
             val tracks = listOf(Track("1", "English", "en"), Track("2", "ja (auto)", "ja"))
             c.onState(EngineState(loaded = true, subtitleTracks = tracks))
             assertEquals("2", e.state.value.selectedSubtitle)
+        } finally { realScope.cancel() }
+    }
+
+    @Test fun subtitlesAreMadeReadable() = runTest {
+        val body = """{"body":[{"from":1,"to":2,"content":"Hi"}]}"""
+        val l = testLibrary(http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond(body) }))
+        val e = FakeEngine()
+        val dir = java.io.File.createTempFile("subs", "").also { it.delete() }
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope, subtitleDir = dir)
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(manifest().copy(id = "bcc.ext", capabilities = setOf(Capability.STREAMS)))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("bcc.ext", "https://repo.test/index.json", "B", "1.0.0", mb, BCC_BUNDLE, keys.sign(mb.encodeToByteArray(), BCC_BUNDLE.encodeToByteArray())),
+            )
+            withContext(Dispatchers.Default) { c.play(PlayItem("bcc.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            val subs = e.loaded.last().subtitles
+            assertTrue(subs[0].url.startsWith(dir.path) && subs[0].url.endsWith(".vtt"))
+            assertEquals("vtt", subs[0].format)
+            assertEquals("https://e/en.vtt", subs[1].url)
         } finally { realScope.cancel() }
     }
 

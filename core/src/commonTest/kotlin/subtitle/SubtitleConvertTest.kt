@@ -22,6 +22,14 @@ class SubtitleConvertTest {
         <p begin="00:00:10:12" end="10050t">Frames</p></div></body></tt>"""
     private val bcc = """{"body":[{"from":1.2,"to":3.4,"content":"A\nB"},{"from":0.5,"to":0.5,"content":"<x>"}]}"""
 
+    @Test fun prefixedTtmlConverts() = assertEquals(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\nTwo\n\n",
+        toWebVtt(
+            """<tt:tt xmlns:tt="http://www.w3.org/ns/ttml"><tt:body><tt:div><tt:p begin="1s" end="2s">One<tt:br/><tt:span>Two</tt:span></tt:p></tt:div></tt:body></tt:tt>""",
+            SubtitleFormat.TTML,
+        ),
+    )
+
     @Test fun srtConverts() = assertEquals(
         "WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nHi <i>you</i> &amp; me\n\n00:00:03.000 --> 00:00:04.000\nBye\n\n",
         toWebVtt(srt, SubtitleFormat.SRT),

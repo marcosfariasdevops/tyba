@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePartPosition
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePosition
 import io.gitlab.marcosfariasdev.tyba.core.library.takeNext
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
@@ -26,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -101,6 +104,7 @@ public class PlayerController(
     public val engine: PlayerEngine,
     private val scope: CoroutineScope,
     private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
+    private val subtitleDir: File = File(System.getProperty("java.io.tmpdir"), "tyba-subtitles"),
 ) {
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     public val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
@@ -120,6 +124,8 @@ public class PlayerController(
     public val loop: StateFlow<Boolean> = _loop.asStateFlow()
     private var subtitleLanguage = ""
     private var subtitleApplied = false
+    /** The machine-translated track, already made readable by the engine; [reload] reuses it. */
+    private var preparedTranslation: Subtitle? = null
     /** Names the machine-translated track by its language tag; the UI sets it to a localised label. */
     public var translatedLabel: (String) -> String = { it }
 
@@ -129,6 +135,9 @@ public class PlayerController(
         scope.launch { library.segmentActions().collect { actions = it } }
         scope.launch { library.queue().collect { queueHasNext = it.isNotEmpty(); updateNavigation() } }
     }
+
+    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> =
+        prepareSubtitles(subs, headers, engine.subtitleFormats, library.http, subtitleDir)
 
     private fun nextPart(np: NowPlaying?): Int? = np?.partIndex?.plus(1)?.takeIf { it < np.parts.size }
 
@@ -182,7 +191,7 @@ public class PlayerController(
         var index: Int? = null
         try {
             val local = library.localMedia(item.source, item.itemId)
-            val (detail, streams, segments) = coroutineScope {
+            val (detail, fetched, segments) = coroutineScope {
                 val seg = async { if (item.source == RSS_SOURCE) emptyList() else library.fetchSegments(item) }
                 if (local != null) Triple(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), seg.await())
                 else if (item.source == RSS_SOURCE) Triple(null, podcastStreams(item), seg.await())
@@ -201,6 +210,7 @@ public class PlayerController(
                     }
                 }
             }
+            val streams = fetched.copy(subtitles = prepared(fetched.subtitles, fetched.playerHeaders))
             val live = streams.live || item.type == ContentType.LIVE
             val quality = library.defaultQuality().first()
             val language = pickAudioLanguage(
@@ -221,7 +231,8 @@ public class PlayerController(
             val start = if (live) 0 else shown.part?.let { library.resumePartPosition(item, it.id) } ?: library.resumePosition(item)
             // why: the remembered captions language follows the user to sources that only offer it machine-translated
             val translation = subtitleLanguage.takeIf { it.isNotEmpty() && !hasSubtitle(streams, it) }
-                ?.let { translatedSubtitle(streams, it, translatedLabel(it)) }
+                ?.let { translatedSubtitle(streams, it, translatedLabel(it)) }?.let { prepared(listOf(it), streams.playerHeaders).single() }
+            preparedTranslation = translation
             val source = buildSource(titled(shown), streams, quality, language, audioOnly, start, translation)
             engine.load(source)
             engine.setSpeed(if (live) 1f else savedSpeed())
@@ -299,7 +310,7 @@ public class PlayerController(
         val np = _nowPlaying.value ?: return
         val streams = np.streams ?: return
         val s = engine.state.value
-        val translation = np.subtitleTranslation?.let { translatedSubtitle(streams, it, translatedLabel(it)) }
+        val translation = np.subtitleTranslation?.let { preparedTranslation }
         runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation) }
             .onSuccess {
                 subtitleApplied = false
@@ -332,8 +343,12 @@ public class PlayerController(
         subtitleLanguage = language
         scope.launch { library.db.settings().put(Setting(SUBTITLES_SETTING, language)) }
         if (np.subtitleTranslation == language) { own?.let { engine.selectSubtitle(it.id) }; return }
-        _nowPlaying.value = np.copy(subtitleTranslation = language)
-        reload()
+        scope.launch {
+            val sub = translatedSubtitle(streams, language, translatedLabel(language))?.let { prepared(listOf(it), streams.playerHeaders).single() }
+            preparedTranslation = sub
+            _nowPlaying.value = np.copy(subtitleTranslation = language)
+            reload()
+        }
     }
 
     /** `c`: captions off, or on in the remembered language (else the first track). */

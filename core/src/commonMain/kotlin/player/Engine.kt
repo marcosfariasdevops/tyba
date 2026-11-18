@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import kotlinx.coroutines.flow.Flow
@@ -84,6 +85,8 @@ public sealed interface EngineEvent {
 public interface PlayerEngine {
     public val state: StateFlow<EngineState>
     public val events: Flow<EngineEvent>
+    /** Subtitle formats this engine reads; the controller converts the rest to WebVTT before [load]. */
+    public val subtitleFormats: Set<SubtitleFormat> get() = setOf(SubtitleFormat.VTT)
     public fun load(source: MediaSource)
     public fun play()
     public fun pause()
