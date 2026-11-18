@@ -160,9 +160,12 @@ public enum class SegmentCategory {
 @Serializable
 public data class Segment(val startSeconds: Double, val endSeconds: Double, val category: SegmentCategory)
 
-/** Where the host opens the chat socket (API 1.9.0): a `wss://` URL on an allowed host, and text frames to send right after connecting. */
+/**
+ * Where the host opens the chat socket (API 1.9.0): a `wss://` URL on an allowed host, and text frames to send right after connecting.
+ * Exactly one of [url] or [unavailable]: [unavailable] is a reason shown in the chat tab when chat is declared but switched off; no socket is opened.
+ */
 @Serializable
-public data class ChatEndpoint(val url: String, val send: List<String> = emptyList())
+public data class ChatEndpoint(val url: String? = null, val send: List<String> = emptyList(), val unavailable: String? = null)
 
 /** A user badge (moderator, subscriber, ...). [image]: a URL the host loads like a thumbnail; null shows [name] as a small label. */
 @Serializable

@@ -94,6 +94,16 @@ class HarnessTest {
         assertEquals(1, rec.chatOutputs.sumOf { (it as JsonObject)["messages"]!!.toString().split("\"id\"").size - 1 })
     }
 
+    @Test fun chatUnavailableRecordsNoFramesAndReplays() = runTest {
+        val off = VerifiedExtension(
+            Manifest("test.off", "Off", "1.0.0", "1.9.0", listOf("example.org"), setOf(Capability.CHAT)),
+            """globalThis.extension = { chat(id) { return { unavailable: "dead key" }; }, chatParse() { throw new Error("no"); } };""",
+        )
+        val rec = recordChatFrames(off, "lv0", listOf(listOf("x")), live)
+        assertTrue(rec.chatOutputs.isEmpty() && rec.chatBatches.isEmpty())
+        replay(off, json.decodeFromString(json.encodeToString(rec)))
+    }
+
     @Test fun fakeChannelFixtureReplays() = runTest {
         val dir = File("fixtures/fake-channel")
         val ext = ExtensionDir(dir).load()
