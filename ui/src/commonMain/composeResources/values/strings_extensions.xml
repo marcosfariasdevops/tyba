@@ -3,7 +3,7 @@
     <string name="ext_repo_url_label">Repo URL</string>
     <string name="ext_add_repo">Add repo</string>
     <string name="ext_already_added">Already added</string>
-    <string name="ext_key_mismatch">This repo\'s key changed; remove and re-add it to trust the new key</string>
+    <string name="ext_key_mismatch">This repo's key changed; remove and re-add it to trust the new key</string>
     <string name="ext_trust_title">Trust this repo?</string>
     <string name="ext_trust_warning">Only trust a repo whose fingerprint you got from its author</string>
     <string name="ext_fingerprint">Fingerprint: %1$s</string>
