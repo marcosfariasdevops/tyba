@@ -1,6 +1,28 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,7 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
@@ -61,6 +84,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
     val loaded by remember { library.db.groups().observe() }.collectAsState(null)
     val members by remember { library.db.groups().observeMembers() }.collectAsState(emptyList())
     val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
     val rssLabel = stringResource(Res.string.source_rss)
@@ -73,9 +97,13 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
         when {
             groups == null -> {}
             groups.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
-            else -> LazyColumn(Modifier.align(Alignment.CenterHorizontally).widthIn(max = Sizes.listMax).fillMaxSize(), contentPadding = PaddingValues(vertical = Spacing.sm)) {
+            else -> LazyVerticalGrid(
+                GridCells.Adaptive(Sizes.playlistCard), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
+            ) {
                 itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
-                    val count = members.count { it.groupId == g.id }
+                    val keys = members.filter { it.groupId == g.id }
+                    val count = keys.size
                     val channels = when {
                         g.allChannels -> stringResource(Res.string.groups_all_channels)
                         count == 0 -> stringResource(Res.string.groups_no_channels)
@@ -85,33 +113,17 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
                     val typeNames = g.types.map { stringResource(typeLabel(it)) }
                     val sourceNames = g.sources.map { s -> if (s == RSS_SOURCE) rssLabel else installed.firstOrNull { it.id == s }?.name ?: s }
                     val summary = listOfNotNull(
-                        channels,
                         if (typeNames.isEmpty()) null else stringResource(Res.string.groups_types_summary, typeNames.joinToString()),
                         if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
                     ).joinToString(" · ")
-                    var menu by remember { mutableStateOf(false) }
-                    // why: the overflow button's own 12dp inset completes the end gutter
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onEdit(g.id) }.padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = Spacing.sm)) {
-                            Text(g.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        ReorderButtons(
-                            canUp = i > 0, canDown = i < groups.lastIndex,
-                            onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
-                            onDown = { scope.launch { library.moveGroup(g.id, i + 1) } },
-                        )
-                        Box {
-                            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem({ Text(stringResource(Res.string.groups_edit)) }, { menu = false; onEdit(g.id) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-                                DropdownMenuItem({ Text(stringResource(Res.string.groups_delete)) }, { menu = false; deleting = g }, leadingIcon = { Icon(Icons.Default.Delete, null) })
-                            }
-                        }
-                    }
+                    val avatars = if (g.allChannels) subs else keys.mapNotNull { m -> subs.firstOrNull { it.source == m.source && it.creatorId == m.creatorId } }
+                    GroupCard(
+                        g, channels, summary, avatars, if (g.allChannels) subs.size else count,
+                        canUp = i > 0, canDown = i < groups.lastIndex,
+                        onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
+                        onDown = { scope.launch { library.moveGroup(g.id, i + 1) } },
+                        onEdit = { onEdit(g.id) }, onDelete = { deleting = g },
+                    )
                 }
             }
         }
@@ -126,6 +138,55 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
             onConfirm = { scope.launch { library.deleteGroup(g.id) } },
             onDismiss = { deleting = null },
         )
+    }
+}
+
+private const val SHOWN_AVATARS = 4
+
+@Composable
+private fun GroupCard(
+    g: Group, channels: String, summary: String, avatars: List<Subscription>, total: Int,
+    canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val ring = MaterialTheme.colorScheme.surfaceContainerHigh
+    Column(
+        Modifier.clip(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+            .clickable(interaction, LocalIndication.current, onClick = onEdit).padding(Spacing.sm),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(ring),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (avatars.isEmpty()) Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+            else {
+                // why: the last slot becomes the "+n" circle when members overflow, so the row never exceeds SHOWN_AVATARS circles
+                val shown = if (total > SHOWN_AVATARS) SHOWN_AVATARS - 1 else avatars.size.coerceAtMost(SHOWN_AVATARS)
+                Row(horizontalArrangement = Arrangement.spacedBy(-Spacing.xl)) {
+                    avatars.take(shown).forEach { Box(Modifier.border(2.dp, ring, CircleShape)) { Avatar(it.name, it.avatar, Sizes.avatarLarge) } }
+                    if (total > SHOWN_AVATARS) Box(
+                        Modifier.size(Sizes.avatarLarge).border(2.dp, ring, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("+${total - shown}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer) }
+                }
+            }
+        }
+        Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(g.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(channels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            ReorderButtons(canUp, canDown, onUp, onDown)
+            Box {
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text(stringResource(Res.string.groups_edit)) }, { menu = false; onEdit() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                    DropdownMenuItem({ Text(stringResource(Res.string.groups_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+                }
+            }
+        }
     }
 }
 
@@ -179,7 +240,9 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                 }
             }) { Text(stringResource(Res.string.common_save)) }
         }
-        LazyColumn(Modifier.align(Alignment.CenterHorizontally).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= Sizes.twoPane
+            val formItems: LazyListScope.() -> Unit = {
             item {
                 OutlinedTextField(
                     name, { name = it; error = null }, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
@@ -213,10 +276,13 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            item {
-                SectionHeader(stringResource(Res.string.groups_channels))
-                SwitchRow(stringResource(Res.string.groups_all_channels), stringResource(Res.string.groups_all_channels_hint), all) { all = it }
             }
+            if (!wide) LazyColumn(Modifier.align(Alignment.TopCenter).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
+                formItems()
+                item {
+                    SectionHeader(stringResource(Res.string.groups_channels))
+                    SwitchRow(stringResource(Res.string.groups_all_channels), stringResource(Res.string.groups_all_channels_hint), all) { all = it }
+                }
             if (!all) items(allSubs, key = { "${it.source}/${it.creatorId}" }) { sub ->
                 val key = SubKey(sub.source, sub.creatorId)
                 val also = alsoIn(key, groupId, allGroups, allMembers)
@@ -236,6 +302,24 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                     }
                 }
             }
+            }
+            else Row(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.width(Sizes.formMax.coerceAtMost(this@BoxWithConstraints.maxWidth * 0.45f)).fillMaxHeight(), contentPadding = PaddingValues(bottom = Spacing.lg)) { formItems() }
+                VerticalDivider()
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    SectionHeader(stringResource(Res.string.groups_channels))
+                    SwitchRow(stringResource(Res.string.groups_all_channels), stringResource(Res.string.groups_all_channels_hint), all) { all = it }
+                    if (!all) LazyVerticalGrid(
+                        GridCells.Adaptive(Sizes.channelCell), Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
+                    ) {
+                        gridItems(allSubs, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                            val key = SubKey(sub.source, sub.creatorId)
+                            ChannelPick(sub, key in picked, alsoIn(key, groupId, allGroups, allMembers)) { picked = if (key in picked) picked - key else picked + key }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -246,4 +330,23 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
         onConfirm = onBack,
         onDismiss = { confirmDiscard = false },
     )
+}
+
+@Composable
+private fun ChannelPick(sub: Subscription, checked: Boolean, also: List<String>, toggle: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).toggleable(checked, role = Role.Checkbox, onValueChange = { toggle() }).padding(Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Box(if (checked) Modifier.border(3.dp, primary, CircleShape) else Modifier) { Avatar(sub.name, sub.avatar, Sizes.avatarLarge) }
+            if (checked) Icon(Icons.Default.Check, null, Modifier.align(Alignment.BottomEnd).background(primary, CircleShape).padding(2.dp).size(Spacing.lg), tint = MaterialTheme.colorScheme.onPrimary)
+        }
+        Text(sub.name, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        if (also.isNotEmpty()) Text(
+            stringResource(Res.string.groups_also_in, also.joinToString()),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+    }
 }
