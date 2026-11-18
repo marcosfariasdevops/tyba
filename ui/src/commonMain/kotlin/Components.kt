@@ -157,6 +157,7 @@ internal fun AppBar(
  * A screen action in an [AppBar]: an icon button with a tooltip, or a labelled button in the desktop toolbar.
  * [text] replaces [label] on the button (the layout menu shows the current layout); [active] marks a filter in use; [primary] is the screen's main action.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun BarAction(
     icon: ImageVector,
@@ -169,14 +170,17 @@ internal fun BarAction(
     trailingIcon: ImageVector? = null,
 ) {
     if (!LocalToolbar.current) return IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+    // why: chip height, so the actions line up with the filter chips on the same row
+    val h = ButtonDefaults.ExtraSmallContainerHeight
+    val iconSize = ButtonDefaults.iconSizeFor(h)
     val content: @Composable RowScope.() -> Unit = {
-        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(text, maxLines = 1)
-        if (trailingIcon != null) Icon(trailingIcon, null, Modifier.padding(start = Spacing.xs).size(ButtonDefaults.IconSize))
+        Icon(icon, null, Modifier.size(iconSize))
+        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(h)))
+        Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+        if (trailingIcon != null) Icon(trailingIcon, null, Modifier.padding(start = Spacing.xs).size(iconSize))
     }
-    val m = Modifier.semantics { contentDescription = label }
-    val padding = ButtonDefaults.ButtonWithIconContentPadding
+    val m = Modifier.height(h).semantics { contentDescription = label }
+    val padding = ButtonDefaults.contentPaddingFor(h)
     if (primary || active) FilledTonalButton(onClick, m, enabled, contentPadding = padding, content = content)
     else OutlinedButton(onClick, m, enabled, contentPadding = padding, content = content)
 }
