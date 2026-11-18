@@ -27,7 +27,6 @@
     <string name="appearance_interface_hint">自动：手机和竖屏平板显示底部导航栏，较宽的屏幕显示侧边或顶部导航</string>
     <string name="appearance_interface_auto">自动</string>
     <string name="appearance_interface_desktop">桌面</string>
-    <string name="appearance_interface_mobile">移动</string>
     <string name="appearance_images">图片质量</string>
     <string name="appearance_images_hint">用于此后加载的图片（来源提供多种尺寸时）。</string>
     <string name="appearance_images_thumbnails">缩略图</string>
@@ -37,4 +36,6 @@
     <string name="appearance_quality_medium">中</string>
     <string name="appearance_quality_high">高</string>
     <string name="appearance_quality_original">原图</string>
+    <string name="appearance_interface_tablet">平板</string>
+    <string name="appearance_interface_phone">手机</string>
 </resources>

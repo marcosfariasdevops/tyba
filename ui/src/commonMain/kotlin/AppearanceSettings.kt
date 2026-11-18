@@ -142,7 +142,8 @@ private fun InterfaceRow(library: Library) {
             listOf(
                 UiLayout.AUTO to stringResource(Res.string.appearance_interface_auto),
                 UiLayout.DESKTOP to stringResource(Res.string.appearance_interface_desktop),
-                UiLayout.MOBILE to stringResource(Res.string.appearance_interface_mobile),
+                UiLayout.TABLET to stringResource(Res.string.appearance_interface_tablet),
+                UiLayout.PHONE to stringResource(Res.string.appearance_interface_phone),
             ),
             layout,
         ) { scope.launch { library.setUiLayout(it) } }

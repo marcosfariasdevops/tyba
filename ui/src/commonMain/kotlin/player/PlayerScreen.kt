@@ -248,7 +248,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= Sizes.wideWindow
+            val sideBySide = maxWidth > Sizes.playerSideWindow
+            val boxW = maxWidth
+            val boxH = maxHeight
             val n = np
             if (n != null && !fullscreen && n.showsMusicPlayer) {
                 MusicPlayer(player, n, es, ::collapse)
@@ -288,7 +290,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
                     ) {
                         if (n != null) Controls(
-                            n, es, comments, wide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
+                            n, es, comments, sideBySide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
                             onPanel = { panelOpen = !panelOpen },
@@ -319,15 +321,19 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                wide && !theater && panelOpen -> Row(Modifier.fillMaxSize()) {
+                sideBySide && !theater && panelOpen -> Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            video(Modifier.size(playerVideoSize(boxW - Sizes.sidePanel, boxH)))
+                        }
                         if (n != null) Details(n, es.positionMillis, controller::seekTo)
                     }
                     if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(Sizes.sidePanel).fillMaxHeight())
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        video(Modifier.size(playerVideoSize(boxW, boxH)))
+                    }
                     if (n != null) Details(n, es.positionMillis, controller::seekTo)
                     if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
                 }

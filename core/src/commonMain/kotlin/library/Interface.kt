@@ -9,7 +9,7 @@ public const val UI_LAYOUT_SETTING: String = "device.ui.layout"
 public const val GESTURES_SETTING: String = "device.gestures"
 public const val GESTURE_SETTING_PREFIX: String = "device.gestures."
 
-public enum class UiLayout { AUTO, DESKTOP, MOBILE }
+public enum class UiLayout { AUTO, DESKTOP, TABLET, PHONE }
 
 public enum class Gesture {
     SWIPE_UP_FULLSCREEN,
@@ -23,7 +23,10 @@ public data class GestureSettings(val enabled: Boolean = true, val off: Set<Gest
 }
 
 public fun Library.uiLayout(): Flow<UiLayout> =
-    db.settings().observe(UI_LAYOUT_SETTING).map { v -> UiLayout.entries.firstOrNull { it.name == v } ?: UiLayout.AUTO }
+    db.settings().observe(UI_LAYOUT_SETTING).map { v ->
+        // why: PHONE was stored as MOBILE before TABLET existed
+        if (v == "MOBILE") UiLayout.PHONE else UiLayout.entries.firstOrNull { it.name == v } ?: UiLayout.AUTO
+    }
 
 public suspend fun Library.setUiLayout(l: UiLayout) {
     if (l == UiLayout.AUTO) db.settings().delete(UI_LAYOUT_SETTING) else db.settings().put(Setting(UI_LAYOUT_SETTING, l.name))

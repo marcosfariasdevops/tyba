@@ -106,7 +106,8 @@ internal enum class NavLayout { BOTTOM, RAIL, TOP }
 
 // why: a portrait tablet is wide enough for the rail but holds like a phone, so it gets the bottom bar
 internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp): NavLayout = when (mode) {
-    UiLayout.MOBILE -> NavLayout.BOTTOM
+    UiLayout.PHONE -> NavLayout.BOTTOM
+    UiLayout.TABLET -> NavLayout.RAIL
     UiLayout.DESKTOP -> if (width >= Sizes.topNavWindow) NavLayout.TOP else NavLayout.RAIL
     UiLayout.AUTO -> when {
         desktop && width >= Sizes.topNavWindow -> NavLayout.TOP
