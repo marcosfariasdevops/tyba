@@ -27,6 +27,6 @@ class FeedDensityTest {
         assertEquals(FeedDensity.LIST, parseFeedDensity("LIST"))
         assertEquals(FeedDensity.AUTO, parseFeedDensity(null))
         assertEquals(FeedDensity.AUTO, parseFeedDensity("nonsense"))
-        assertEquals(FeedDensity.LIST, parseFeedDensity(null, LayoutScreen.DOWNLOADS.default))
+        assertEquals(FeedDensity.LIST, parseFeedDensity(null, FeedDensity.LIST))
     }
 }

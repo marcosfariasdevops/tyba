@@ -114,10 +114,10 @@ internal fun SettingsScreen(library: Library, category: SettingsCategory?, onCat
     }
 }
 
-// why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column
+// why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable
 internal fun SettingsPage(heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(vertical = Spacing.sm)) {
             if (heading != null) Text(
                 heading, Modifier.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),

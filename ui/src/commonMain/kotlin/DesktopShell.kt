@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -176,9 +177,10 @@ private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
     Surface(modifier.width(Sizes.floatingPlayer).shadow(12.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Column {
-            val open = stringResource(Res.string.shell_open_player)
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).clickable(onClickLabel = open) { player.expanded = true }) {
+        val open = stringResource(Res.string.shell_open_player)
+        // why: mpv's video is a heavyweight GL canvas that takes every click over it, so the rest of the card opens the player
+        Column(Modifier.clickable(onClickLabel = open) { player.expanded = true }) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                 // why: the desktop renderer needs a composed surface to keep drawing video
                 if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
                 else AsyncImage(np.item.thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
@@ -196,6 +198,7 @@ private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
                 }
                 IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { scope.launch { player.controller.next() } })
+                IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
             }
         }
     }
