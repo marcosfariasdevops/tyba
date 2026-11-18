@@ -26,4 +26,4 @@ public suspend fun Library.mergeImport(
         }
         ImportResult(added, unique.size - added, touched, skipped)
     }
-}
+}.also { if (it.added > 0) fetchMissingAvatarsLater() }

@@ -22,4 +22,10 @@ public interface SubscriptionDao {
     @Query("DELETE FROM subscriptions") public suspend fun deleteAll()
     @Query("UPDATE subscriptions SET category = :category WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setCategory(source: String, creatorId: String, category: String)
+    // why: Room cannot reference RSS_SOURCE here; keep 'rss' in step with it.
+    @Query("SELECT * FROM subscriptions WHERE avatar IS NULL AND source != 'rss' ORDER BY addedAtMillis DESC") public suspend fun missingAvatars(): List<Subscription>
+    @Query("UPDATE subscriptions SET avatar = :avatar WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setAvatar(source: String, creatorId: String, avatar: String)
+    @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setError(source: String, creatorId: String, error: String?)
 }
