@@ -45,6 +45,7 @@ internal fun PlaylistHeader(
     layout: GridLayout,
     width: Dp,
     emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+    chips: (@Composable () -> Unit)? = null,
     actions: @Composable FlowRowScope.() -> Unit,
 ) {
     val wide = width >= Sizes.railWindow
@@ -59,6 +60,7 @@ internal fun PlaylistHeader(
             Column(Modifier.weight(1f).padding(start = Spacing.lg)) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                chips?.let { Box(Modifier.padding(top = Spacing.sm)) { it() } }
                 if (wide) buttons(Modifier.padding(top = Spacing.md))
             }
         }

@@ -1,0 +1,52 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalTestApi::class)
+class PlaylistOriginTest {
+    @Test fun syncedAndLocalHeaders() = runComposeUiTest {
+        val lib = testLibrary()
+        runBlocking {
+            lib.db.playlists().insert(Playlist(name = "S", remoteSource = "yt", remoteId = "PL1", syncedAtMillis = System.currentTimeMillis(), remoteCreatorId = "UC1", remoteCreatorName = "Chan"))
+            lib.db.playlists().insert(Playlist(name = "L"))
+        }
+        val rename = runBlocking { getString(Res.string.playlists_rename) }
+        val back = runBlocking { getString(Res.string.nav_back) }
+        val local = runBlocking { getString(Res.string.origin_local) }
+        val syncedPrefix = runBlocking { getString(Res.string.origin_synced, "", "").substringBefore(" · ") }
+        setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, {}) } }
+        waitForIdle()
+        onNode(hasContentDescription("S, ", substring = true)).performClick()
+        waitForIdle()
+        onNodeWithText("Chan").assertExists()
+        onNode(hasText(syncedPrefix, substring = true)).assertExists()
+        onNodeWithText(rename).assertDoesNotExist()
+        onNodeWithContentDescription(back).performClick()
+        waitForIdle()
+        onNode(hasContentDescription("L, ", substring = true)).performClick()
+        waitForIdle()
+        onNodeWithText(local).assertExists()
+        onNodeWithText(rename).assertExists()
+    }
+
+    @Test fun routeWithoutCreatorDecodes() {
+        val r = Json.decodeFromString<RemotePlaylistRoute>("""{"source":"a","playlistId":"b","title":"c"}""")
+        assertEquals("c", r.title)
+        assertNull(r.creatorId)
+    }
+}
