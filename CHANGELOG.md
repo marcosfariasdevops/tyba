@@ -1,5 +1,83 @@
 # Changelog
 
+## 0.3.0 - 2026-11-18
+
+### Added
+
+- scripts/dist.sh puts every platform's package and the extension repo in Downloads (mst dist)
+- browse: explore bar follows the scope: source chip with inline sections, Sections popup for 2+
+- browse: channel strip above search results and a channels-only view
+- browse: search scope in the search field, cached incremental scope changes, search keys
+- playlists: channel and Synced/Remote/Local chips, synced badge, no local edits on synced playlists
+- settings: Search keys section in Extensions settings, with core tests
+- settings: follow Android's settings pattern with Material 3 Expressive groups
+- channel: Playlists tab shows Mosaic cards; PlaylistRef.thumbnails (API 1.15.0) with lazy first-page fallback
+- core: playlist creator columns (Room 9->10), filled on save and sync; synced playlists refuse rename
+- core: search keys and per-(query, source) search cache
+- ui: long dropdowns stop at 360dp and scroll to the current pick; Explore's categories open one source at a time
+- settings: preferred audio language (automatic, original or a language) beside the subtitles one
+- ui: drop the accessibility button from the top bar; Settings > Accessibility keeps the options
+- extensions: install several extension files from one pick
+- player: music player for audio-only music: cover, full controls, pull-up queue on phones, queue and dock on wide windows
+- player: Comments control with side panel and over-the-video modes for time-synced comments and live chat
+- subtitles: convert unreadable subtitle formats at load; fix namespace-prefixed TTML
+- player: float the mini-player card in every window from rail width, portrait tablets included
+- player: option to start music as audio only (Settings > Playback)
+- player: parts and episodes: Parts panel, Part N of M, auto-advance, per-part resume
+- player: show the cover and an Audio only badge instead of a frozen frame
+- player: floating mini-player card in the tablet (rail) layout
+- browse: one Browse entry per extension source (Explore, search picker, result chips)
+- player: timed comments track, comments mode setting, danmaku lane layout
+- downloads: store converted subtitles; harness subtitle command
+- player: touch gestures: swipe up for fullscreen, swipe down to leave, drag the right half for volume
+- ui: interface setting (automatic, desktop, mobile); portrait tablets get the bottom bar
+- api: extension API 1.14.0: sources, parts, timed comments, binary chat and HTTP, subtitle format
+- core: interface layout and player gesture settings
+- core: subtitle format detection and conversion to WebVTT
+- library: per-part watch progress, database v9
+- settings: preferred subtitles language under Playback
+- player: preferred captions language, turned on for videos spoken in another language
+- player: captions, audio language, speed, quality and theater on the control bar; Auto-translate under captions
+- player: audio labels, original track and machine-translated captions (API 1.13.0)
+- extensions: the host shows extension texts in the app's language; choice and toggle settings on the extension page
+- extensions: manifest strings per language and choice/toggle settings (API 1.12.0)
+- extensions: request limit and region on the extension page; harness records settings
+- extensions: per-host rate limit (auto by default) and manifest settings (API 1.11.0)
+- appearance: system colours on Android and Linux wired into the app theme
+- appearance: theme palette and mode in Settings > Appearance
+- harness: resolvePlaylist call
+- playlists: action header with Play all, Shuffle, Copy, Sync; add a synced playlist from a link; labelled layout button in desktop sub-screens
+- appearance: light Tyba scheme, yellow high contrast, themeColors and seedScheme
+- appearance: Settings > Appearance with every screen's layout
+- appearance: read accent and color scheme from the xdg portal via gdbus
+- playlists: synced playlists from a source link (API 1.10.0 resolvePlaylist), read-only, cloneable, kept in backups
+- appearance: theme settings, materialkolor, ADR note, hint text
+- a11y: screen-reader semantics for media cards, rows, shared components, library and player
+- a11y: player pieces semantics, strings and screens test
+- a11y: settings and dialogs semantics
+- a11y: reduce motion across nav, lists, hover, scroll, live dot and player controls
+- a11y: shell, channel, subscriptions and groups semantics
+- accessibility: grid/list layout for playlists, playlist contents, subscriptions and groups
+- accessibility: header button, quick dialog and Settings section
+- ui: high-contrast colour scheme, outlines on media cards, contrast test
+- ui: Accessibility state, no-motion theme, system reduced-motion, jvmTest TestHost
+- layout: per-section layout settings and a section-aware layout dialog
+- core: accessibility settings (high contrast, animations)
+- ui: layout picker opens as a centred dialog; one term (Auto) for fit-to-window
+- ui: layout panel with a column slider capped to what fits, fit-to-window, and column choice for lists
+- chat: ChatEndpoint.unavailable, chat declared but switched off
+- ui: roomier media list: up to three columns, card rows with bigger artwork, grid/list as a connected button pair
+- browse: Explore's All view mixes every source newest first; sections move to a grouped menu
+- player: Chat tab in the side panel for live items with a chat extension
+- chat: live chat core: API 1.9.0, chat session over ktor WebSockets, harness record-chat
+- browse: one Explore bar with a source menu (All merges every source by date) and section chips with icons; pill search field on phone and tablet
+
+### Fixed
+
+- ui: five texts showed a backslash before the apostrophe
+- player: the control bar fits its width: pickers beside the title under 560 dp, volume slider from 860 dp
+- harness: replay and record take parallel requests safely
+
 ## 0.2.0 - 2026-11-18
 
 ### Added
