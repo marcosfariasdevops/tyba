@@ -29,7 +29,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Audio track: last pick (original or a language), else system language, else original | [ ] | [ ] |
 | Audio-language button on the bar (2+ tracks), labels from the source | [ ] | [ ] |
 | Captions: Auto-translate list; the language carries to the next video | [ ] | [ ] |
-| Speed, quality and theater on the bar when it is 600 dp or wider; in Settings otherwise | [ ] | [ ] |
+| Bar: speed, quality and theater from 760 dp (else in Settings); captions, audio and Settings beside the title under 560 dp | [ ] | [ ] |
 | Subtitles on/off (and `c`) | [ ] | [ ] |
 | Chapters on the seek bar and in the Chapters tab | [ ] | [ ] |
 | Side panel tabs: hidden when empty; Queue by default when the queue has items, else Up next | [ ] | [ ] |

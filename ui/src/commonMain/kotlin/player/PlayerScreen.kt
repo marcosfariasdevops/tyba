@@ -342,7 +342,92 @@ private fun Controls(
         is Quality.Max -> "${heights.filter { it <= q.height }.maxOrNull() ?: q.height}p"
     }
     CompositionLocalWhite {
-        Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
+        BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
+            // why: speed, quality and theater sit on the bar when it has room; on a narrow bar the pickers move up beside the title
+            val narrow = maxWidth < 560.dp
+            val roomy = maxWidth >= 760.dp
+            val showVolume = maxWidth >= 400.dp
+            val volumeSlider = maxWidth >= 860.dp
+            val pickers: @Composable () -> Unit = {
+                if (es.subtitleTracks.isNotEmpty() || translations.isNotEmpty()) Box {
+                    IconButton({ setMenu(Menu.Subtitles) }) {
+                        Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(Res.string.player_subtitles))
+                    }
+                    SubtitleMenu(
+                        menu == Menu.Subtitles, { setMenu(null) }, es.subtitleTracks, es.selectedSubtitle, controller::selectSubtitle,
+                        onTranslate = if (translations.isEmpty()) null else ({ setMenu(Menu.Translate) }),
+                    )
+                    TranslateMenu(menu == Menu.Translate, { setMenu(null) }, translations, n.subtitleTranslation, controller::translateSubtitles)
+                }
+                if (audio.size >= 2) Box {
+                    IconButton({ setMenu(Menu.Audio) }) { Icon(Icons.Default.RecordVoiceOver, stringResource(Res.string.player_audio_language)) }
+                    AudioMenu(menu == Menu.Audio, { setMenu(null) }, audio, n.audioLanguage.orEmpty()) {
+                        controller.setAudioLanguage(it.id.ifEmpty { null })
+                    }
+                }
+                if (roomy && !live) Box {
+                    val speed = stringResource(Res.string.player_speed)
+                    TextButton({ setMenu(Menu.Speed) }, Modifier.semantics { contentDescription = speed }) {
+                        Text("${es.speed.toString().removeSuffix(".0")}×", maxLines = 1)
+                    }
+                    SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
+                }
+                if (roomy && !n.audioOnly) Box {
+                    val quality = stringResource(Res.string.player_quality)
+                    TextButton({ setMenu(Menu.Quality) }, Modifier.semantics { contentDescription = quality }) { Text(qualityLabel, maxLines = 1) }
+                    QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
+                }
+                Box {
+                    IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) }
+                    DropdownMenu(menu == Menu.Settings, { setMenu(null) }) {
+                        if (!roomy && !live) DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_speed)) },
+                            onClick = { setMenu(Menu.Speed) },
+                            leadingIcon = { Icon(Icons.Default.Speed, null) },
+                            trailingIcon = { Text("${es.speed}x") },
+                        )
+                        if (!roomy) DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_quality)) },
+                            onClick = { setMenu(Menu.Quality) },
+                            leadingIcon = { Icon(Icons.Default.HighQuality, null) },
+                            trailingIcon = { Text(qualityLabel) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_audio_only)) },
+                            onClick = { controller.setAudioOnly(!n.audioOnly) },
+                            leadingIcon = { Icon(Icons.Default.Headphones, null) },
+                            trailingIcon = { Checkbox(n.audioOnly, null) },
+                        )
+                        if (!live) DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_loop)) },
+                            onClick = { controller.setLoop(!loop) },
+                            leadingIcon = { Icon(Icons.Default.Repeat, null) },
+                            trailingIcon = { Checkbox(loop, null) },
+                        )
+                        if (wide && !fullscreen && !roomy) DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_theater)) },
+                            onClick = { onTheater(); setMenu(null) },
+                            leadingIcon = { Icon(Icons.Default.Crop169, null) },
+                            trailingIcon = { Checkbox(theater, null) },
+                        )
+                        if (!n.audioOnly) DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_screenshot)) },
+                            onClick = { onShoot(); setMenu(null) },
+                            leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_stats)) },
+                            onClick = { onStats(); setMenu(null) },
+                            leadingIcon = { Icon(Icons.Default.Info, null) },
+                        )
+                    }
+                    if (!roomy && !live) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
+                    if (!roomy) QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
+                }
+                if (wide && !fullscreen && roomy) IconToggleButton(theater, { onTheater() }) {
+                    Icon(Icons.Default.Crop169, stringResource(Res.string.player_theater))
+                }
+            }
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))),
@@ -351,6 +436,7 @@ private fun Controls(
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
                 Text(rememberBranded(n.item).title, Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (fullscreen) PlayerActions(n, compact = true)
+                if (narrow && !failed) pickers()
             }
             if (!failed) Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -361,7 +447,6 @@ private fun Controls(
                     es.positionMillis, es.durationMillis, es.bufferedMillis, chapters, n.segments,
                     onSeek = controller::seekTo, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
                 )
-                BoxWithConstraints(Modifier.fillMaxWidth()) { val barWidth = maxWidth
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
                     IconButton({ controller.togglePlay() }) {
@@ -369,7 +454,7 @@ private fun Controls(
                         else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
                     }
                     IconButton({ scope.launch { controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
-                    VolumeControl(es, engine, wide)
+                    if (showVolume) VolumeControl(es, engine, slider = volumeSlider)
                     if (live) {
                         FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(Res.string.player_live)) }, Modifier.padding(start = 8.dp))
                     } else {
@@ -378,86 +463,7 @@ private fun Controls(
                     chapterAt(es.positionMillis, chapters)?.let {
                         Text(it.title, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } ?: Spacer(Modifier.weight(1f))
-                    // why: the usual pickers sit on the bar when it has room; the rest, and everything on a narrow bar, stay under Settings
-                    val roomy = barWidth >= 600.dp
-                    if (es.subtitleTracks.isNotEmpty() || translations.isNotEmpty()) Box {
-                        IconButton({ setMenu(Menu.Subtitles) }) {
-                            Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(Res.string.player_subtitles))
-                        }
-                        SubtitleMenu(
-                            menu == Menu.Subtitles, { setMenu(null) }, es.subtitleTracks, es.selectedSubtitle, controller::selectSubtitle,
-                            onTranslate = if (translations.isEmpty()) null else ({ setMenu(Menu.Translate) }),
-                        )
-                        TranslateMenu(menu == Menu.Translate, { setMenu(null) }, translations, n.subtitleTranslation, controller::translateSubtitles)
-                    }
-                    if (audio.size >= 2) Box {
-                        IconButton({ setMenu(Menu.Audio) }) { Icon(Icons.Default.RecordVoiceOver, stringResource(Res.string.player_audio_language)) }
-                        AudioMenu(menu == Menu.Audio, { setMenu(null) }, audio, n.audioLanguage.orEmpty()) {
-                            controller.setAudioLanguage(it.id.ifEmpty { null })
-                        }
-                    }
-                    if (roomy && !live) Box {
-                        val speed = stringResource(Res.string.player_speed)
-                        TextButton({ setMenu(Menu.Speed) }, Modifier.semantics { contentDescription = speed }) {
-                            Text("${es.speed.toString().removeSuffix(".0")}×", maxLines = 1)
-                        }
-                        SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
-                    }
-                    if (roomy && !n.audioOnly) Box {
-                        val quality = stringResource(Res.string.player_quality)
-                        TextButton({ setMenu(Menu.Quality) }, Modifier.semantics { contentDescription = quality }) { Text(qualityLabel, maxLines = 1) }
-                        QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
-                    }
-                    Box {
-                        IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) }
-                        DropdownMenu(menu == Menu.Settings, { setMenu(null) }) {
-                            if (!roomy && !live) DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.player_speed)) },
-                                onClick = { setMenu(Menu.Speed) },
-                                leadingIcon = { Icon(Icons.Default.Speed, null) },
-                                trailingIcon = { Text("${es.speed}x") },
-                            )
-                            if (!roomy) DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.player_quality)) },
-                                onClick = { setMenu(Menu.Quality) },
-                                leadingIcon = { Icon(Icons.Default.HighQuality, null) },
-                                trailingIcon = { Text(qualityLabel) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.player_audio_only)) },
-                                onClick = { controller.setAudioOnly(!n.audioOnly) },
-                                leadingIcon = { Icon(Icons.Default.Headphones, null) },
-                                trailingIcon = { Checkbox(n.audioOnly, null) },
-                            )
-                            if (!live) DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.player_loop)) },
-                                onClick = { controller.setLoop(!loop) },
-                                leadingIcon = { Icon(Icons.Default.Repeat, null) },
-                                trailingIcon = { Checkbox(loop, null) },
-                            )
-                            if (wide && !fullscreen && !roomy) DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.player_theater)) },
-                                onClick = { onTheater(); setMenu(null) },
-                                leadingIcon = { Icon(Icons.Default.Crop169, null) },
-                                trailingIcon = { Checkbox(theater, null) },
-                            )
-                            if (!n.audioOnly) DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.player_screenshot)) },
-                                onClick = { onShoot(); setMenu(null) },
-                                leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.player_stats)) },
-                                onClick = { onStats(); setMenu(null) },
-                                leadingIcon = { Icon(Icons.Default.Info, null) },
-                            )
-                        }
-                        if (!roomy && !live) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
-                        if (!roomy) QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
-                    }
-                    if (wide && !fullscreen && roomy) IconToggleButton(theater, { onTheater() }) {
-                        Icon(Icons.Default.Crop169, stringResource(Res.string.player_theater))
-                    }
+                    if (!narrow) pickers()
                     IconButton(onPanel) {
                         Icon(
                             Icons.AutoMirrored.Filled.QueueMusic,
@@ -469,19 +475,18 @@ private fun Controls(
                         else Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))
                     }
                 }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun VolumeControl(es: io.gitlab.marcosfariasdev.tyba.core.player.EngineState, engine: PlayerEngine, wide: Boolean) {
+private fun VolumeControl(es: io.gitlab.marcosfariasdev.tyba.core.player.EngineState, engine: PlayerEngine, slider: Boolean) {
     IconButton({ engine.setMuted(!es.muted) }) {
         if (es.muted || es.volume == 0f) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
         else Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
     }
-    if (wide) {
+    if (slider) {
         val label = stringResource(Res.string.player_volume)
         Slider(
             if (es.muted) 0f else es.volume,
