@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,6 +52,7 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class LibrarySection(val label: StringResource) {
     QUEUE(Res.string.queue_title),
     HISTORY(Res.string.history_title),
+    PLAYLISTS(Res.string.playlists_title),
     DOWNLOADS(Res.string.downloads_title),
 }
 
@@ -76,6 +79,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             when (section) {
                 LibrarySection.QUEUE -> QueueSection(library, width, tabs)
                 LibrarySection.HISTORY -> HistorySection(library, onPlay, width, tabs)
+                LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, tabs)
                 LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, tabs)
             }
         }
@@ -97,7 +101,9 @@ private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> 
                     last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-            ) { Text(stringResource(s.label), maxLines = 1) }
+                // why: four segments at 360dp leave no room for the default 16dp side padding around "Downloads"
+                contentPadding = PaddingValues(horizontal = Spacing.xs),
+            ) { Text(stringResource(s.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
