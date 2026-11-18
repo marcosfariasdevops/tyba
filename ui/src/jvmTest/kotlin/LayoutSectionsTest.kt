@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -51,7 +52,7 @@ class LayoutSectionsTest {
         val title = runBlocking { getString(Res.string.layout_title) }
         setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, {}) } }
         waitForIdle()
-        onNodeWithText("Road trip").performClick()
+        onNode(hasContentDescription("Road trip", substring = true)).performClick()
         waitForIdle()
         onNodeWithContentDescription(title).assertExists()
     }

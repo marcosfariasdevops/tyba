@@ -112,6 +112,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import kotlinx.coroutines.delay
@@ -135,6 +138,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     var panelOpen by rememberSaveable { mutableStateOf(true) }
     var showStats by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
+    // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
+    var controlsFocused by remember { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf<Menu?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -154,9 +159,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(interaction, playing, menu) {
+    LaunchedEffect(interaction, playing, menu, controlsFocused) {
         controlsVisible = true
-        if (playing && menu == null) { delay(3000); controlsVisible = false }
+        if (playing && menu == null && !controlsFocused) { delay(3000); controlsVisible = false }
     }
     LaunchedEffect(Unit) {
         controller.notices.collect { n ->
@@ -239,7 +244,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
                             onPanel = { panelOpen = !panelOpen },
-                            onShoot = ::shoot, onStats = { showStats = !showStats }, controller = controller, engine = engine, scope = scope,
+                            onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, engine = engine, scope = scope,
                         )
                     }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
@@ -301,6 +306,7 @@ private fun Controls(
     onPanel: () -> Unit,
     onShoot: () -> Unit,
     onStats: () -> Unit,
+    onFocusWithin: (Boolean) -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
     engine: PlayerEngine,
     scope: kotlinx.coroutines.CoroutineScope,
@@ -314,14 +320,14 @@ private fun Controls(
         .ifEmpty { es.audioTracks.map { it.language } }
         .map { AudioOption(it.orEmpty(), languageLabel(it)) }
     CompositionLocalWhite {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
-                Text(rememberBranded(n.item).title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(rememberBranded(n.item).title, Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (fullscreen) PlayerActions(n, compact = true)
             }
             if (!failed) Column(

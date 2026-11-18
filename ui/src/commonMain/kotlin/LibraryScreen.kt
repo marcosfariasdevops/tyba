@@ -126,13 +126,13 @@ private fun SectionList(selected: LibrarySection, onSelect: (LibrarySection) -> 
 @Composable
 private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
     Row(
-        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth(),
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         val last = LibrarySection.entries.lastIndex
         LibrarySection.entries.forEachIndexed { i, s ->
             ToggleButton(
-                s == selected, { onSelect(s) }, Modifier.weight(1f).semantics { role = Role.RadioButton },
+                s == selected, { onSelect(s) }, Modifier.weight(1f).semantics { role = Role.Tab },
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     last -> ButtonGroupDefaults.connectedTrailingButtonShapes()

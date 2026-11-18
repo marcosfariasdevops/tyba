@@ -77,6 +77,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.CompositionLocalProvider
@@ -153,9 +158,10 @@ internal fun AppBar(
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail
     TopAppBar(
+        modifier = Modifier.semantics { isTraversalGroup = true },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current)
+                Text(title, Modifier.semantics { heading() }, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current)
                 if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
             }
         },
@@ -243,7 +249,7 @@ internal fun EmptyState(
         ) { Icon(icon, null, Modifier.size(Sizes.emptyIcon), tint = MaterialTheme.colorScheme.primary) }
         Text(
             message,
-            Modifier.padding(top = Spacing.xl).widthIn(max = Sizes.textMax),
+            Modifier.padding(top = Spacing.xl).widthIn(max = Sizes.textMax).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -346,7 +352,7 @@ internal fun ConfirmDialog(
 internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter) {
     Text(
         text,
-        Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs),
+        Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs).semantics { heading() },
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
     )
@@ -361,6 +367,7 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
     ) {
         Text(
             name.trim().take(1).uppercase(),
+            Modifier.clearAndSetSemantics {},
             style = when {
                 size < Sizes.avatar -> MaterialTheme.typography.labelMedium
                 size > Sizes.avatar -> MaterialTheme.typography.headlineSmall
@@ -376,7 +383,7 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
 internal fun ChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val scroll = rememberScrollState()
     Row(
-        modifier.fillMaxWidth().fadeScrolledEdges(scroll).horizontalScroll(scroll).padding(horizontal = Spacing.gutter),
+        modifier.fillMaxWidth().semantics { isTraversalGroup = true }.fadeScrolledEdges(scroll).horizontalScroll(scroll).padding(horizontal = Spacing.gutter),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

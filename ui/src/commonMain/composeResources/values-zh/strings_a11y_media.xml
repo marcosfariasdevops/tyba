@@ -1,0 +1,5 @@
+<resources>
+    <string name="a11y_media_live">直播</string>
+    <string name="a11y_media_more">更多选项</string>
+    <string name="a11y_media_downloads_active">%1$d 个下载进行中</string>
+</resources>

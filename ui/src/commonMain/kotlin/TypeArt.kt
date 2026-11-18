@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 
@@ -40,7 +41,7 @@ private val WaveHeights = listOf(0.35f, 0.7f, 0.5f, 0.95f, 0.6f, 0.8f, 0.4f, 0.6
 
 @Composable
 internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, onError: () -> Unit) =
-    Box(modifier.aspectRatio(1f).alpha(alpha).shadow(8.dp, CircleShape).clip(CircleShape).background(Vinyl)) {
+    Box(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha).shadow(8.dp, CircleShape).clip(CircleShape).background(Vinyl)) {
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2
             for (k in 0 until Grooves) drawCircle(Color.White.copy(alpha = 0.06f), r * (RecordLabelFraction + 0.06f + k * (0.9f - RecordLabelFraction) / Grooves), center, style = Stroke(1f))
@@ -52,7 +53,7 @@ internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, 
 
 @Composable
 internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, onError: () -> Unit) =
-    Row(modifier.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         val shape = MaterialTheme.shapes.medium
         AsyncImage(url, null, Modifier.fillMaxHeight().aspectRatio(1f).shadow(6.dp, shape).clip(shape), contentScale = ContentScale.Crop, onError = { onError() })
         Canvas(Modifier.fillMaxHeight(0.6f).weight(1f)) {
@@ -67,5 +68,5 @@ internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, 
 @Composable
 internal fun PulsingLiveDot() {
     val pulse = if (reduceMotion()) 1f else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse)).value
-    Box(Modifier.size(6.dp).alpha(pulse).background(OnScrim, CircleShape))
+    Box(Modifier.clearAndSetSemantics {}.size(6.dp).alpha(pulse).background(OnScrim, CircleShape))
 }
