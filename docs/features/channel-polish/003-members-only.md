@@ -18,7 +18,7 @@ Not in: post cards (004.1 reuses the helpers from this plan), skeletons (003.3),
 - `ui/src/commonMain/composeResources/values/strings_members.xml` (new)
 
 ## Steps
-Context (merged before this wave): `PlayItem.membersOnly` (001.2) set from `Item.membersOnly` by `Item.toPlayItem(source)` and from feed rows by `FeedItem.toPlayItem()` (002.1); the shots seed marks feed items `i % 7 == 3` members-only (002.3). Read `AGENTS.md`, `Media.kt` (`Thumbnail` with its badge `Row` at `TopStart`, `BadgeBox`, `BadgeIcon`, `MediaCard`, `MediaRow`), `Theme.kt` (`Scrim`, `OnScrim`, colours), `player/PlayerScreen.kt` (the `n.error?.let { err -> ... }` block over the video), `core/.../player/Controller.kt` (`NowPlaying.item`, `error`). All text from compose resources. Run gradle as `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew ...`; after the last run `./gradlew --stop; pkill -f '[K]otlinCompileDaemon'`. Commit per step.
+Context (merged before this wave): `PlayItem.membersOnly` (001.2) set from `Item.membersOnly` by `Item.toPlayItem(source)` and from feed rows by `FeedItem.toPlayItem()` (002.1); the shots seed marks feed items `i % 7 == 3` members-only (002.3). Read `AGENTS.md`, `Media.kt` (`Thumbnail` with its badge `Row` at `TopStart`, `BadgeBox`, `BadgeIcon`, `MediaCard`, `MediaRow`), `Theme.kt` (`Scrim`, `OnScrim`, colours), `player/PlayerScreen.kt` (the `n.error?.let { err -> ... }` block over the video), `core/.../player/Controller.kt` (`NowPlaying.item`, `error`). All text from compose resources. Run gradle as `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew ...`. Commit per step.
 
 To see it: `sh scripts/shots.sh 'feed-auto'` and `'feed-list'` (seeded members-only feed items).
 
