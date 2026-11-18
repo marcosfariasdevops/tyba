@@ -12,8 +12,10 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Downloading
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.WatchLater
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
@@ -71,11 +73,17 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
         }
     }
     val liked = BuiltinPlaylist.LIKED in builtins
+    val disliked = BuiltinPlaylist.DISLIKED in builtins
     val later = BuiltinPlaylist.WATCH_LATER in builtins
     val actions = buildList {
         add(
             Action(if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, if (liked) Res.string.playlists_unlike else Res.string.playlists_like, true) {
                 toggle(BuiltinPlaylist.LIKED, Res.string.playlists_liked)
+            },
+        )
+        add(
+            Action(if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike, true) {
+                toggle(BuiltinPlaylist.DISLIKED, Res.string.playlists_disliked)
             },
         )
         add(

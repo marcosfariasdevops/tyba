@@ -138,7 +138,7 @@ public data class QueueEntry(
     val durationSeconds: Long? = null,
 )
 
-public enum class BuiltinPlaylist { LIKED, WATCH_LATER }
+public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 
 /** [builtin] null = a user playlist; built-ins are created on first read and cannot be renamed or deleted. */
 @Entity(tableName = "playlists", indices = [Index("builtin", unique = true)])

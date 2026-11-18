@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material3.AlertDialog
@@ -69,6 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun playlistLabel(p: Playlist): String = when (p.builtin) {
     BuiltinPlaylist.LIKED -> stringResource(Res.string.playlists_liked)
+    BuiltinPlaylist.DISLIKED -> stringResource(Res.string.playlists_disliked)
     BuiltinPlaylist.WATCH_LATER -> stringResource(Res.string.playlists_watch_later)
     null -> p.name
 }
@@ -191,6 +193,7 @@ private fun PlaylistRow(s: PlaylistSummary, onClick: () -> Unit, onRename: () ->
         ) {
             val icon = when (s.playlist.builtin) {
                 BuiltinPlaylist.LIKED -> Icons.Default.ThumbUp
+                BuiltinPlaylist.DISLIKED -> Icons.Default.ThumbDown
                 BuiltinPlaylist.WATCH_LATER -> Icons.Default.WatchLater
                 null -> Icons.AutoMirrored.Filled.PlaylistPlay
             }
