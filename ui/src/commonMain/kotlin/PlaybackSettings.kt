@@ -88,14 +88,14 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
                 scope.launch { library.setGesturesEnabled(it) }
             }
         }
-        if (g.enabled) Gesture.entries.forEach { gesture ->
+        Gesture.entries.forEach { gesture ->
             val (title, hint) = when (gesture) {
                 Gesture.SWIPE_UP_FULLSCREEN -> Res.string.gestures_swipe_up to null
                 Gesture.SWIPE_DOWN_EXIT_FULLSCREEN -> Res.string.gestures_swipe_down to null
                 Gesture.DRAG_VOLUME -> Res.string.gestures_volume to Res.string.gestures_volume_hint
             }
             Box(Modifier.testTag("gesture-${gesture.name}")) {
-                SwitchRow(stringResource(title), hint?.let { stringResource(it) }, gesture !in g.off) {
+                SwitchRow(stringResource(title), hint?.let { stringResource(it) }, gesture !in g.off, enabled = g.enabled) {
                     scope.launch { library.setGestureEnabled(gesture, it) }
                 }
             }

@@ -57,9 +57,9 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         SwitchRow(stringResource(Res.string.dlset_archive), stringResource(Res.string.dlset_archive_hint), archive) { scope.launch { library.setArchiveEnabled(it) } }
         ChoiceRow(
             stringResource(Res.string.dlset_cap), stringResource(Res.string.dlset_cap_hint),
-            CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap,
+            CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap, enabled = archive,
         ) { scope.launch { library.setArchiveCapBytes(it) } }
-        SwitchRow(stringResource(Res.string.dlset_wifi), checked = wifi) { scope.launch { library.setArchiveWifiOnly(it) } }
+        SwitchRow(stringResource(Res.string.dlset_wifi), checked = wifi, enabled = archive) { scope.launch { library.setArchiveWifiOnly(it) } }
     }
 
     Section(SettingsSection.MANUAL, shown) {
