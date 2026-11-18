@@ -1,6 +1,7 @@
 #!/bin/sh
 # why: one folder with every package (Windows zip, macOS tar.gz, Linux Flatpak, Android APK) and the extension repo
-# signed with the local key (TYBA_EXT_KEY), to hand out or test; serve extensions/ and add <url>/index.json in the app.
+# signed with the local key (TYBA_EXT_KEY), to hand out or test; serve extensions/ and add <url>/index.json in the app,
+# or pick the files in extension-zips/ in Install from files.
 # sh scripts/dist.sh [out-dir]   (default <Downloads>/tyba-<version>)
 set -eu
 cd "$(dirname "$0")/.."
@@ -14,7 +15,7 @@ DOWNLOADS=$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")
 OUT=${1:-$DOWNLOADS/tyba-$VERSION}
 EXT_SRC=${TYBA_EXT_SRC:-../tyba-extensions}
 EXT_KEY=${TYBA_EXT_KEY:-$HOME/.local/share/tyba-extensions/repo.key}
-rm -rf "$OUT" && mkdir -p "$OUT/extensions"
+rm -rf "$OUT" && mkdir -p "$OUT/extensions" && OUT=$(cd "$OUT" && pwd)
 
 echo "== windows, macos"
 sh scripts/portable.sh
@@ -36,6 +37,12 @@ echo "== extensions"
 (cd "$EXT_SRC" && npm run -s build)
 ./gradlew -q :harness:installDist
 harness/build/install/tyba-harness/bin/tyba-harness index "$OUT/extensions" "$EXT_KEY" "$EXT_SRC"/extensions/*/
+# why: Settings > Extensions > Install from files takes .zip files (several at once), so each extension also ships as one
+mkdir -p "$OUT/extension-zips"
+for dir in "$EXT_SRC"/extensions/*/; do
+  ver=$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$dir/manifest.json" | head -1)
+  (cd "$dir" && zip -qX "$OUT/extension-zips/$(basename "$dir")-$ver.zip" manifest.json dist/index.js)
+done
 
-ls -1 "$OUT" "$OUT/extensions"
+ls -1 "$OUT" "$OUT/extensions" "$OUT/extension-zips"
 echo "$OUT"

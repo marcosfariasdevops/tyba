@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/msi.sh builds tyba.msi from this with wixl; the files come from wixl-heat (ComponentGroup AppFiles). -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- why: UpgradeCode never changes, so a newer MSI replaces the installed version instead of installing beside it -->
+  <Product Id="*" Name="Tyba" Language="1033" Version="$(var.Version)" Manufacturer="Tyba"
+           UpgradeCode="b4a7f362-f5fa-4f0a-9a4e-24f281eda36e">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="Tyba $(var.Version)" Comments="Video, live and podcast aggregator"/>
+    <Media Id="1" Cabinet="tyba.cab" EmbedCab="yes"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Tyba is already installed."/>
+
+    <Icon Id="tyba.ico" SourceFile="$(var.Icon)"/>
+    <Property Id="ARPPRODUCTICON" Value="tyba.ico"/>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Tyba"/>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+    </Directory>
+
+    <!-- why: the shortcut runs javaw.exe directly, so no console window flashes as it would through tyba.bat -->
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="8dbb9010-f1cc-436b-a10d-8f162544b727" Win64="yes">
+        <Shortcut Id="TybaShortcut" Name="Tyba" Icon="tyba.ico" WorkingDirectory="INSTALLDIR"
+                  Target="[INSTALLDIR]runtime\bin\javaw.exe"
+                  Arguments="&quot;-Djna.library.path=[INSTALLDIR]lib&quot; &quot;-Dmpv.kmp.native.dir=[INSTALLDIR]lib&quot; -cp &quot;[INSTALLDIR]app\*&quot; $(var.MainClass)"/>
+        <RegistryValue Root="HKCU" Key="Software\Tyba" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Level="1">
+      <ComponentGroupRef Id="AppFiles"/>
+      <ComponentRef Id="StartMenuShortcut"/>
+    </Feature>
+  </Product>
+</Wix>

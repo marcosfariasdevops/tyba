@@ -63,7 +63,9 @@ compose.desktop {
             packageVersion = project.version.toString()
             // why: a macOS package refuses a 0.x version, so the DMG/PKG lifts the major to 1
             macOS { packageVersion = project.version.toString().replace(Regex("^0\\."), "1.") }
-            modules("java.desktop", "jdk.unsupported")
+            // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
+            // the rest is what :desktop:suggestRuntimeModules lists
+            modules("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.security.auth", "jdk.unsupported")
         }
     }
 }

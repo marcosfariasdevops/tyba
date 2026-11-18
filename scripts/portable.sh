@@ -1,6 +1,6 @@
 #!/bin/sh
 # why: jpackage (MSI/DMG) runs only on its own OS, so this Linux host builds portable packages instead: the app's jars with the
-# target's Skia, a Temurin JRE and a launcher (Windows also gets libmpv). sh scripts/portable.sh [windows-x64|macos-arm64|macos-x64]...
+# target's Skia, a Temurin JRE and a launcher (Windows also gets libmpv, and an MSI from the same files: scripts/msi.sh). sh scripts/portable.sh [windows-x64|macos-arm64|macos-x64]...
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
@@ -52,7 +52,8 @@ for t in $TARGETS; do
       mv "$stage/lib/libmpv-2.dll" "$stage/lib/mpv-2.dll"
       printf '@echo off\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
       (cd "$OUT" && rm -f "$name.zip" && zip -qr "$name.zip" "$name")
-      echo "$OUT/$name.zip" ;;
+      echo "$OUT/$name.zip"
+      sh scripts/msi.sh "$stage" "$OUT/$name.msi" ;;
     macos-*)
       arch=${t#macos-}; [ "$arch" = arm64 ] && arch=aarch64
       app="$stage/Tyba.app/Contents"
