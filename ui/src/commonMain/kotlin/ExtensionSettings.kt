@@ -77,7 +77,7 @@ private fun rememberActionRunner(): ActionRunner {
 private data class Available(val repoUrl: String, val entry: IndexEntry)
 
 @Composable
-fun ExtensionSettings(library: Library) {
+internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     val dao = library.db.extensions()
     val repos by remember { dao.observeRepos() }.collectAsState(emptyList())
     val installed by remember { dao.observeInstalled() }.collectAsState(emptyList())
@@ -113,59 +113,75 @@ fun ExtensionSettings(library: Library) {
         }
     }
 
-    SectionHeader(stringResource(Res.string.ext_repos_title))
-    InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
-        message = null
-        r.run {
-            val p = library.previewRepo(input)
-            when (p.key) {
-                is KeyCheck.FirstUse -> firstUse = p
-                KeyCheck.Trusted -> message = Res.string.ext_already_added
-                KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
-            }
-        }
-    }
-    message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-    if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-    r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
-    if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
-    repos.forEach { repo ->
-        ActionRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint()), stringResource(Res.string.ext_remove)) { removeRepoUrl = repo.url }
-    }
-
-    if (installed.isNotEmpty()) SectionHeader(stringResource(Res.string.ext_installed_title))
-    installed.forEach { ext ->
-        val update = offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
-        SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { Avatar(ext.name) }) {
-            if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
-                Text(stringResource(Res.string.ext_update))
-            }
-            IconAction(Icons.Default.Delete, stringResource(Res.string.ext_uninstall), { uninstallId = ext.id }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-
     val available = offered.orEmpty().filter { a -> installed.none { it.id == a.entry.id } }
-    if (available.isNotEmpty()) SectionHeader(stringResource(Res.string.ext_available_title))
-    available.forEach { a ->
-        SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
-            FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, false) }) { Text(stringResource(Res.string.ext_install)) }
-        }
-    }
-    if (offered != null && repos.isNotEmpty() && installed.isEmpty() && available.isEmpty()) SettingNote(stringResource(Res.string.ext_none_offered))
-
     val federated = installed.filter { runCatching { it.parsedManifest().userDomains }.getOrDefault(false) }
-    if (federated.isNotEmpty()) SectionHeader(stringResource(Res.string.ext_instances_title))
-    federated.forEach { ext ->
-        var host by remember(ext.id) { mutableStateOf("") }
-        Text(ext.name, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.titleSmall)
-        grants.filter { it.extensionId == ext.id }.forEach { g ->
-            SettingRow(g.domain) {
-                IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    // why: on a phone the empty sections hide; in a wide window each is its own page and says why it is empty
+    val alone = shown != null
+    val loaded = offered != null || repos.isEmpty()
+
+    Section(SettingsSection.REPOS, shown) {
+        InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
+            message = null
+            r.run {
+                val p = library.previewRepo(input)
+                when (p.key) {
+                    is KeyCheck.FirstUse -> firstUse = p
+                    KeyCheck.Trusted -> message = Res.string.ext_already_added
+                    KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
+                }
             }
         }
-        InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
-            r.run { library.addGrant(ext.id, host); host = "" }
+        message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+        if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+        r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
+        repos.forEach { repo ->
+            ActionRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint()), stringResource(Res.string.ext_remove)) { removeRepoUrl = repo.url }
         }
+    }
+
+    if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
+        installed.forEach { ext ->
+            val update = offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
+            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, host(ext.repoUrl)), leading = { Avatar(ext.name) }) {
+                if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
+                    Text(stringResource(Res.string.ext_update))
+                }
+                IconAction(Icons.Default.Delete, stringResource(Res.string.ext_uninstall), { uninstallId = ext.id }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
+    }
+
+    if (alone || available.isNotEmpty()) Section(SettingsSection.AVAILABLE, shown) {
+        available.forEach { a ->
+            SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
+                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, false) }) { Text(stringResource(Res.string.ext_install)) }
+            }
+        }
+        if (alone && !loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+        if (alone && loaded && available.isEmpty()) SettingNote(stringResource(when {
+            repos.isEmpty() -> Res.string.ext_no_repos
+            installed.isEmpty() -> Res.string.ext_none_offered
+            else -> Res.string.ext_none_available
+        }))
+    }
+    if (!alone && offered != null && repos.isNotEmpty() && installed.isEmpty() && available.isEmpty()) SettingNote(stringResource(Res.string.ext_none_offered))
+
+    if (alone || federated.isNotEmpty()) Section(SettingsSection.INSTANCES, shown) {
+        federated.forEach { ext ->
+            var host by remember(ext.id) { mutableStateOf("") }
+            Text(ext.name, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.titleSmall)
+            grants.filter { it.extensionId == ext.id }.forEach { g ->
+                SettingRow(g.domain) {
+                    IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
+                r.run { library.addGrant(ext.id, host); host = "" }
+            }
+        }
+        if (federated.isEmpty()) SettingNote(stringResource(Res.string.ext_no_instances))
     }
 
     uninstallId?.let { id ->

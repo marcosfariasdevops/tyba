@@ -71,41 +71,44 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 }
 
 @Composable
-fun IntegrationsSettings(library: Library) {
+internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     @Composable fun switch(s: IntegrationSwitch) = remember(s) { library.integrationSwitch(s) }.collectAsState(s.default).value
     @Composable fun server(s: IntegrationServer) = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
     val sponsorBlock = switch(IntegrationSwitch.SPONSORBLOCK)
     val deArrow = switch(IntegrationSwitch.DEARROW)
 
+    // why: the note applies to both services, so it heads whichever page shows them
     SettingNote(stringResource(Res.string.integrations_privacy))
 
-    SectionHeader(stringResource(Res.string.sponsorblock_title))
-    SwitchRow(stringResource(Res.string.sponsorblock_enable), stringResource(Res.string.sponsorblock_enable_hint), sponsorBlock) {
-        scope.launch { library.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, it) }
+    Section(SettingsSection.SPONSORBLOCK, shown) {
+        SwitchRow(stringResource(Res.string.sponsorblock_enable), stringResource(Res.string.sponsorblock_enable_hint), sponsorBlock) {
+            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, it) }
+        }
+        if (sponsorBlock) ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default) {
+            library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
+        }
+        SettingNote(stringResource(Res.string.segments_categories_hint))
+        SegmentRows(library)
     }
-    if (sponsorBlock) ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default) {
-        library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
-    }
-    SettingNote(stringResource(Res.string.segments_categories_hint))
-    SegmentRows(library)
 
-    SectionHeader(stringResource(Res.string.dearrow_title))
-    SwitchRow(stringResource(Res.string.dearrow_enable), stringResource(Res.string.dearrow_enable_hint), deArrow) {
-        scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW, it) }
-    }
-    if (deArrow) {
-        SwitchRow(stringResource(Res.string.dearrow_titles), checked = switch(IntegrationSwitch.DEARROW_TITLES)) {
-            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_TITLES, it) }
+    Section(SettingsSection.DEARROW, shown) {
+        SwitchRow(stringResource(Res.string.dearrow_enable), stringResource(Res.string.dearrow_enable_hint), deArrow) {
+            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW, it) }
         }
-        SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = switch(IntegrationSwitch.DEARROW_THUMBNAILS)) {
-            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS, it) }
-        }
-        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default) {
-            library.setIntegrationServer(IntegrationServer.DEARROW, it)
-        }
-        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default) {
-            library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
+        if (deArrow) {
+            SwitchRow(stringResource(Res.string.dearrow_titles), checked = switch(IntegrationSwitch.DEARROW_TITLES)) {
+                scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_TITLES, it) }
+            }
+            SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = switch(IntegrationSwitch.DEARROW_THUMBNAILS)) {
+                scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS, it) }
+            }
+            ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default) {
+                library.setIntegrationServer(IntegrationServer.DEARROW, it)
+            }
+            ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default) {
+                library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
+            }
         }
     }
 }

@@ -26,6 +26,9 @@
     <string name="ext_available_title">Available</string>
     <string name="ext_meta">%1$s · %2$s</string>
     <string name="ext_no_repos">No repos yet. Add the URL of a repo you trust to install its extensions.</string>
+    <string name="ext_none_installed">No extensions installed yet</string>
+    <string name="ext_none_available">Every extension your repos offer is installed</string>
+    <string name="ext_no_instances">None of your extensions take instance hosts</string>
     <string name="ext_none_offered">The trusted repos offer no extensions</string>
     <string name="ext_title">Extensions</string>
 </resources>

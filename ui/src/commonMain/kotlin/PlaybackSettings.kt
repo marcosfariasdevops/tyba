@@ -23,17 +23,19 @@ internal fun qualityOptions(): List<Pair<Quality, String>> =
     listOf(Quality.Auto to stringResource(Res.string.pickers_auto)) + QUALITY_HEIGHTS.map { Quality.Max(it) to "${it}p" }
 
 @Composable
-fun PlaybackSettings(library: Library) {
+internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     val quality by remember { library.defaultQuality() }.collectAsState(DEFAULT_QUALITY)
     val paused by remember { library.historyPaused() }.collectAsState(false)
 
-    SectionHeader(stringResource(Res.string.player_quality))
-    ChoiceRow(stringResource(Res.string.playback_quality), stringResource(Res.string.playback_quality_hint), qualityOptions(), quality) {
-        scope.launch { library.setDefaultQuality(it) }
+    Section(SettingsSection.QUALITY, shown) {
+        ChoiceRow(stringResource(Res.string.playback_quality), stringResource(Res.string.playback_quality_hint), qualityOptions(), quality) {
+            scope.launch { library.setDefaultQuality(it) }
+        }
     }
-    SectionHeader(stringResource(Res.string.history_title))
-    SwitchRow(stringResource(Res.string.playback_pause_history), stringResource(Res.string.playback_pause_history_hint), paused) {
-        scope.launch { library.setHistoryPaused(it) }
+    Section(SettingsSection.HISTORY, shown) {
+        SwitchRow(stringResource(Res.string.playback_pause_history), stringResource(Res.string.playback_pause_history_hint), paused) {
+            scope.launch { library.setHistoryPaused(it) }
+        }
     }
 }
