@@ -131,8 +131,8 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                                 label = { Text(stringResource(c.title), color = if (open) tint else Color.Unspecified) }, selected = false,
                                 onClick = { if (!open) onSection(c.sections.first()) }, icon = { Icon(c.icon, null, tint = tint) },
                             )
-                            // why: only the open category's sections show, so the rail stays a short list of categories
-                            if (open) c.sections.forEach { s ->
+                            // why: only the open category's sections show, so the rail stays a short list of categories; a lone section would only repeat the category
+                            if (open && c.sections.size > 1) c.sections.forEach { s ->
                                 NavigationDrawerItem(
                                     label = { Text(stringResource(s.title)) }, selected = s == shown, onClick = { onSection(s) },
                                     modifier = Modifier.padding(start = SubEntryInset),
