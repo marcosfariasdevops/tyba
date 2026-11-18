@@ -36,4 +36,10 @@
     <string name="queue_now_playing">Now playing</string>
     <string name="queue_clear">Clear queue</string>
     <string name="queue_clear_title">Clear the queue?</string>
+    <string name="player_volume">Volume</string>
+    <string name="player_mute">Mute</string>
+    <string name="player_unmute">Unmute</string>
+    <string name="player_settings">Settings</string>
+    <string name="player_queue_show">Show queue</string>
+    <string name="player_queue_hide">Hide queue</string>
 </resources>

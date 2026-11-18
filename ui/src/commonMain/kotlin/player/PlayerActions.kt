@@ -1,0 +1,93 @@
+package io.gitlab.marcosfariasdev.tyba.ui.player
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Downloading
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
+import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+
+internal class PlayerActionsHost(
+    val player: PlayerUi,
+    val scope: CoroutineScope,
+    val snackbar: SnackbarHostState,
+    val onShoot: () -> Unit,
+    val onStats: () -> Unit,
+)
+
+internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
+
+private class Action(val icon: ImageVector, val label: StringResource, val enabled: Boolean, val onClick: () -> Unit)
+
+@Composable
+internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
+    val host = LocalPlayerActions.current
+    val downloads by remember(host.player) { host.player.downloads.downloads() }.collectAsState(emptyList())
+    val actions = buildList {
+        if (!n.live) {
+            val status = downloads.firstOrNull { it.source == n.item.source && it.itemId == n.item.itemId }?.status
+            val unavailable = n.streams?.let {
+                chooseDownload(it, n.item.type, null, n.audioOnly, null, host.player.downloads.supportsManifests)
+            } is DownloadChoice.Unavailable
+            add(
+                when {
+                    n.offline || status == DownloadStatus.DONE -> Action(Icons.Default.DownloadDone, Res.string.player_downloaded, false) {}
+                    status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING ->
+                        Action(Icons.Default.Downloading, Res.string.player_downloading, false) {}
+                    unavailable -> Action(Icons.Default.Download, Res.string.player_download_unavailable, false) {}
+                    else -> Action(Icons.Default.Download, Res.string.player_download, true) {
+                        host.scope.launch {
+                            host.player.downloads.download(n.item, audioOnly = n.audioOnly)
+                            host.snackbar.showSnackbar(getString(Res.string.player_download_added))
+                        }
+                    }
+                },
+            )
+        }
+        if (!n.audioOnly) add(Action(Icons.Default.PhotoCamera, Res.string.player_screenshot, true, host.onShoot))
+        add(Action(Icons.Default.Info, Res.string.player_stats, true, host.onStats))
+    }
+    if (compact) Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        actions.forEach { a -> IconButton(a.onClick, enabled = a.enabled) { Icon(a.icon, stringResource(a.label)) } }
+    } else Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        actions.forEach { a ->
+            FilledTonalButton(a.onClick, enabled = a.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                Icon(a.icon, null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(a.label))
+            }
+        }
+    }
+}
