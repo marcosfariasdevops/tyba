@@ -13,6 +13,7 @@
     <string name="player_screenshot">Screenshot</string>
     <string name="player_stats">Stats</string>
     <string name="player_theater">Theater</string>
+    <string name="player_loop">Loop</string>
     <string name="player_fullscreen">Fullscreen</string>
     <string name="player_exit_fullscreen">Exit fullscreen</string>
     <string name="player_retry">Retry</string>
