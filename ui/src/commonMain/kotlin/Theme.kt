@@ -198,6 +198,7 @@ internal object Sizes {
     val rail = 96.dp // why: wider than Material's 80dp so "Subscriptions" does not touch the edges
     val railWindow = 600.dp // from this window width the bottom bar becomes a rail
     val wideWindow = 840.dp // from this window width Settings is two-pane
+    val musicRoomy = 1200.dp // from this window width the music player adds its About card and volume slider
     val textMax = 420.dp
     val topNavWindow = 1100.dp // why: below this the header's wordmark, four destinations and search no longer fit one row; the desktop build falls back to the rail
     val header = 64.dp
