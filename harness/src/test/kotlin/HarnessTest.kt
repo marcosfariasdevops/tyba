@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.core.extension.VerifiedExtension
@@ -8,7 +10,11 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.parseIndex
 import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -59,11 +65,40 @@ class HarnessTest {
         replay(seg, json.decodeFromString(json.encodeToString(rec)))
     }
 
+    private fun fakeChannel() = ExtensionDir(File("fixtures/fake-channel")).load()
+
+    @Test fun chatRecordsAndReplays() = runTest {
+        val batches = listOf(listOf("PING", "MSG m1 1 a #112233 hi :wave:"), listOf("MSG m2 2 b - yo"))
+        val rec = recordChatFrames(fakeChannel(), "lv0", batches, live)
+        assertEquals(2, rec.chatOutputs.size)
+        val back = json.decodeFromString<Recording>(json.encodeToString(rec))
+        replay(fakeChannel(), back)
+        assertFailsWith<ReplayFailure> {
+            replay(fakeChannel(), back.copy(chatOutputs = listOf(JsonObject(emptyMap())) + back.chatOutputs.drop(1)))
+        }
+    }
+
+    // why: runBlocking, not runTest: the live timeout must use real time while runtime calls run on another dispatcher
+    @Test fun chatLiveRecordSendsReplies() = runBlocking {
+        val sent = mutableListOf<String>()
+        val inbox = Channel<String>(10).also { it.trySend("PING"); it.trySend("MSG m1 1 a - hi"); it.close() }
+        val connector = ChatConnector {
+            object : ChatConnection {
+                override val frames: ReceiveChannel<String> = inbox
+                override suspend fun send(frame: String) { sent += frame }
+                override suspend fun close() {}
+            }
+        }
+        val rec = recordChatLive(fakeChannel(), "lv0", 5, connector, live)
+        assertEquals(listOf("JOIN lv0", "PONG"), sent)
+        assertEquals(1, rec.chatOutputs.sumOf { (it as JsonObject)["messages"]!!.toString().split("\"id\"").size - 1 })
+    }
+
     @Test fun fakeChannelFixtureReplays() = runTest {
         val dir = File("fixtures/fake-channel")
         val ext = ExtensionDir(dir).load()
         val cases = dir.resolve("tests").listFiles { f -> f.extension == "json" }.orEmpty()
-        assertTrue(cases.size >= 13, "only ${cases.size} recordings")
+        assertTrue(cases.size >= 14, "only ${cases.size} recordings")
         cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
     }
 

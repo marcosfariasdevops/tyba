@@ -1,0 +1,7 @@
+:tmi.fake welcome
+MSG m1 1763300000000 viewer_one #1E90FF hello chat
+MSG m2 1763300001000 mod_anna #FF4500 welcome everyone :wave:
+PING
+
+MSG m3 1763300002000 sub_bo - nice stream :heart: :wave:
+MSG m4 1763300003000 viewer_two #9ACD32 what game is this?

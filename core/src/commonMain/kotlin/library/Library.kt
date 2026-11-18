@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorFetcher
 import io.ktor.client.HttpClient
@@ -19,6 +21,7 @@ public class Library(
     public val extensionHttp: HttpFetcher = KtorFetcher(),
     public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     public val clock: () -> Long = { System.currentTimeMillis() },
+    public val chatConnector: ChatConnector = KtorChatConnector(),
 ) {
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     internal val categorizing: Mutex = Mutex()
