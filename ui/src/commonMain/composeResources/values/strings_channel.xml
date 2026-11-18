@@ -10,4 +10,17 @@
     <string name="channel_load_more">Load more</string>
     <string name="channel_show_more">Show more</string>
     <string name="channel_show_less">Show less</string>
+    <string name="channel_tab_videos">Videos</string>
+    <string name="channel_tab_shorts">Shorts</string>
+    <string name="channel_tab_live">Live</string>
+    <string name="channel_tab_playlists">Playlists</string>
+    <string name="channel_tab_community">Community</string>
+    <string name="channel_tab_empty">Nothing here yet</string>
+    <string name="channel_playlist_count">%1$d videos</string>
+    <string name="channel_post_likes">%1$s likes</string>
+    <string name="channel_post_comments">%1$s comments</string>
+    <string name="channel_poll_votes">%1$s votes</string>
+    <string name="channel_post_show_more">Read more</string>
+    <string name="channel_post_image">Post image</string>
+    <string name="playlist_remote_empty">This playlist is empty</string>
 </resources>

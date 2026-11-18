@@ -115,7 +115,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         }
         fun select(d: Destination) {
             // why: otherwise restoreState would bring a channel page back when switching destinations
-            while (nav.currentBackStackEntry?.destination?.hasRoute<ChannelRoute>() == true) nav.popBackStack()
+            while (nav.currentBackStackEntry?.destination?.let { it.hasRoute<ChannelRoute>() || it.hasRoute<RemotePlaylistRoute>() } == true) nav.popBackStack()
             // why: leaving Settings through the nav drops it from the stack, or it would be saved and restored as part of the destination under it
             if (inSettings) nav.popBackStack()
             val at = nav.currentBackStackEntry?.destination?.route
@@ -155,7 +155,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, editedGroup, onBack = back) }
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
                                 composable(Routes.BROWSE) { BrowseScreen(library) }
-                                composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back) }
+                                composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = { nav.navigate(it) }) }
+                                composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, settingsCategory, { settingsCategory = it }, onBack = if (rail) null else back) }
                             }
                         }
