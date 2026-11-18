@@ -15,6 +15,7 @@ import io.ktor.http.encodedPath
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 public fun normalizeRepoUrl(input: String): String {
@@ -130,5 +131,6 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
         extensionSettings(verified.manifest),
         sourceId = sourceId,
+        images = imagePrefs().first(),
     )
 }
