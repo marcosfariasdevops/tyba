@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -109,11 +110,13 @@ fun SeekBar(
     val buffered = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
     val played = MaterialTheme.colorScheme.primary
     val desc = stringResource(Res.string.seekbar_description)
+    val state = stringResource(Res.string.a11y_sr_seek_state, formatTime(positionMillis - seekableStartMillis), formatTime(range))
 
     var m = modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)
     if (!compact) {
         m = m.semantics {
             contentDescription = desc
+            stateDescription = state
             progressBarRangeInfo = ProgressBarRangeInfo(
                 (positionMillis - seekableStartMillis).coerceIn(0, range).toFloat(), 0f..range.toFloat().coerceAtLeast(1f),
             )

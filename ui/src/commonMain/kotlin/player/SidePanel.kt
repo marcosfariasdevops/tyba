@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -92,7 +96,7 @@ internal fun SidePanel(
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), chatOn)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
-    Column(modifier) {
+    Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
             val row = PanelTab.entries.filter { it != PanelTab.CHAT || chatOn }
@@ -159,6 +163,7 @@ private fun ChapterList(
     modifier: Modifier,
 ) {
     val current = chapterAt(positionMillis, chapters)
+    val seekLabel = stringResource(Res.string.a11y_sr_chapter_go)
     val currentIndex = chapters.indexOf(current)
     val list = rememberLazyListState()
     // why: opening the tab mid-video lands on the chapter playing now, not the first one
@@ -172,7 +177,8 @@ private fun ChapterList(
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
                     .background(if (playing) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                    .clickable { onSeek(start) }
+                    .clickable(onClickLabel = seekLabel, role = Role.Button) { onSeek(start) }
+                    .semantics { selected = playing }
                     .padding(Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

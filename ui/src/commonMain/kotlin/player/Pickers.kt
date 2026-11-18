@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
@@ -24,6 +27,7 @@ private fun PickerMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<T
             DropdownMenuItem(
                 text = { Text(label) },
                 onClick = { pick(); onDismiss() },
+                modifier = Modifier.semantics { selected = current },
                 trailingIcon = if (current) ({ Icon(Icons.Default.Check, null) }) else null,
             )
         }
