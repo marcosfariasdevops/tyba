@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -13,15 +13,16 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +30,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -37,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
 import io.gitlab.marcosfariasdev.tyba.core.library.feeds
+import io.gitlab.marcosfariasdev.tyba.core.library.newestFirst
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -92,10 +97,11 @@ internal class ExploreSession(private val scope: CoroutineScope) {
     }
 }
 
+/** [sections]: each feeding source's sections, in source order. [section] null: the All view, every source's first section newest first. */
 internal class ExploreView(
-    val sources: List<InstalledExtension>, val source: String, val sections: List<FeedSection>?, val section: FeedSection?,
+    val sources: List<InstalledExtension>, val source: String, val sections: List<Pair<InstalledExtension, List<FeedSection>>>?, val section: FeedSection?,
     val sectionsError: String?, val state: FeedState?, val loadMore: (() -> Unit)?,
-    val pickSource: (String) -> Unit, val pickSection: (String) -> Unit,
+    val pickSource: (String) -> Unit, val pickSection: (String, String) -> Unit,
 )
 
 @Composable
@@ -103,47 +109,82 @@ internal fun rememberExplore(library: Library, session: ExploreSession, sources:
     if (sources.isEmpty()) return null
     val ids = sources.map { it.id }
     val source = session.source?.takeIf { it in ids || (it == ALL_SOURCES && ids.size > 1) } ?: if (ids.size > 1) ALL_SOURCES else ids.first()
-    val members = if (source == ALL_SOURCES) ids else listOf(source)
+    val all = source == ALL_SOURCES
+    val members = if (all) ids else listOf(source)
     LaunchedEffect(members) { members.forEach { session.loadSections(library, it) } }
-    val loaded = members.mapNotNull { s -> session.sections[s]?.getOrNull()?.let { s to it } }
+    val loaded = members.mapNotNull { s -> session.sections[s]?.getOrNull()?.takeIf { it.isNotEmpty() }?.let { s to it } }
     val pending = members.any { it !in session.sections }
     val sectionsError = members.firstNotNullOfOrNull { session.sections[it]?.exceptionOrNull() }
         ?.takeIf { loaded.isEmpty() && !pending }?.let { it.message ?: it::class.simpleName.orEmpty() }
-    // why: sections match across sources by id, so "Recent" picked under All loads every source's Recent
-    val sections = if (loaded.isEmpty()) null else loaded.flatMap { it.second }.distinctBy { it.id }
-    val section = sections?.let { l -> l.firstOrNull { it.id == session.picked[source] } ?: l.firstOrNull() }
-    val feeding = section?.let { sec -> loaded.filter { (_, l) -> l.any { it.id == sec.id } }.map { it.first } }.orEmpty()
-    if (section != null) LaunchedEffect(source, section.id, feeding) {
-        feeding.forEach { session.load(library, it, section.id, more = false) }
+    // why: under All each source shows its first section, so one source's many live categories cannot crowd out the rest
+    val section = if (all) null else loaded.firstOrNull()?.second?.let { l -> l.firstOrNull { it.id == session.picked[source] } ?: l.first() }
+    val feeding = if (all) loaded.map { (s, l) -> s to l.first().id } else loaded.map { (s, _) -> s to section!!.id }
+    LaunchedEffect(source, feeding) {
+        feeding.forEach { (s, sec) -> session.load(library, s, sec, more = false) }
         session.grid.scrollToItem(0)
     }
-    val states = feeding.mapNotNull { session.feeds[it to section!!.id]?.let { st -> it to st } }
-    val state = if (section == null || states.isEmpty()) null else FeedState(
-        items = states.flatMap { it.second.items }.let { all -> if (states.size > 1) all.sortedByDescending { it.item.publishedAtMillis ?: 0 } else all },
+    val states = feeding.mapNotNull { k -> session.feeds[k]?.let { k to it } }
+    val state = if (states.isEmpty()) null else FeedState(
+        items = if (all) newestFirst(states.map { it.second.items }) else states.single().second.items,
         cursor = states.firstNotNullOfOrNull { it.second.cursor },
         loading = pending || states.size < feeding.size || states.any { it.second.loading },
         error = states.mapNotNull { it.second.error }.takeIf { it.isNotEmpty() }?.joinToString("; "),
     )
+    val byId = sources.associateBy { it.id }
     return ExploreView(
-        sources, source, sections, section, sectionsError, state,
-        loadMore = section?.let { sec -> { states.filter { it.second.cursor != null }.forEach { session.load(library, it.first, sec.id, more = true) } } },
+        sources, source, loaded.takeIf { it.isNotEmpty() }?.map { (s, l) -> byId.getValue(s) to l }, section, sectionsError, state,
+        loadMore = { states.filter { it.second.cursor != null }.forEach { (k, _) -> session.load(library, k.first, k.second, more = true) } },
         pickSource = { session.source = it },
-        pickSection = { session.picked[source] = it },
+        pickSection = { s, id -> session.picked[s] = id; session.source = s },
     )
 }
 
 internal val ExploreView.hasBar get() = sources.size > 1 || namedSections.size > 1
 
-private val ExploreView.namedSections get() = sections.orEmpty().filter { it.title.isNotEmpty() }
+private val ExploreView.namedSections get() = sections.orEmpty().flatMap { it.second }.filter { it.title.isNotEmpty() }
 
 @Composable
 internal fun ExploreBar(view: ExploreView, icons: Map<String, ByteArray>, modifier: Modifier = Modifier) = ChipRow(modifier) {
-    val multi = view.sources.size > 1
-    if (multi) SourceMenuChip(view, icons)
-    val sections = view.namedSections
-    if (multi && sections.size > 1) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-    if (sections.size > 1) sections.forEach { s ->
-        FilterChip(s == view.section, { view.pickSection(s.id) }, { Text(s.title) }, leadingIcon = { Icon(feedSectionIcon(s.title), null, Modifier.size(FilterChipDefaults.IconSize)) })
+    if (view.sources.size > 1) SourceMenuChip(view, icons)
+    if (view.sources.size > 1 || view.namedSections.size > 1) SectionMenuChip(view, icons)
+}
+
+/** One chip for the feed sections, grouped by source in its menu: under All every source's categories would not fit a chip row. */
+@Composable
+private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = Box {
+    var open by remember { mutableStateOf(false) }
+    val mix = stringResource(Res.string.explore_mix)
+    val label = stringResource(Res.string.explore_section)
+    val current = view.section
+    FilterChip(
+        true, { open = true }, { Text(current?.title?.ifEmpty { null } ?: mix) }, Modifier.semantics { contentDescription = label },
+        leadingIcon = { Icon(current?.let { feedSectionIcon(it.title) } ?: Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
+        trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+    )
+    DropdownMenu(open, { open = false }) {
+        if (view.sources.size > 1) DropdownMenuItem(
+            { Text(mix) }, { open = false; view.pickSource(ALL_SOURCES) },
+            leadingIcon = { Icon(Icons.Default.Schedule, null) },
+            trailingIcon = { if (current == null) Icon(Icons.Default.Check, null) },
+        )
+        view.sections.orEmpty().forEach { (e, secs) ->
+            val named = secs.filter { it.title.isNotEmpty() }
+            if (named.isEmpty()) return@forEach
+            if (view.sources.size > 1) {
+                HorizontalDivider()
+                Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    ExtensionIcon(e.name, icons[e.id], FilterChipDefaults.IconSize)
+                    Text(e.name, Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            named.forEach { s ->
+                DropdownMenuItem(
+                    { Text(s.title) }, { open = false; view.pickSection(e.id, s.id) },
+                    leadingIcon = { Icon(feedSectionIcon(s.title), null) },
+                    trailingIcon = { if (view.source == e.id && current?.id == s.id) Icon(Icons.Default.Check, null) },
+                )
+            }
+        }
     }
 }
 

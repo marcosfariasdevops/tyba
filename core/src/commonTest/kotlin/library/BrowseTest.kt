@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -46,6 +48,14 @@ class BrowseTest {
 
     @Test fun interleaveRoundRobin() {
         assertEquals(listOf(1, 10, 20, 2, 21, 3), interleave(listOf(listOf(1, 2, 3), listOf(10), emptyList(), listOf(20, 21))))
+    }
+
+    @Test fun newestFirstSortsByDateWithUndatedLast() {
+        fun si(src: String, id: String, at: Long?) = SourcedItem(src, Item(id, if (src == "live") ContentType.LIVE else ContentType.VIDEO, id, "https://e/$id", publishedAtMillis = at))
+        val lives = listOf(si("live", "l-old", 100), si("live", "l-new", 300))
+        val videos = listOf(si("vid", "v-mid", 200), si("vid", "v-none", null), si("vid", "v-none2", null))
+        val chart = listOf(si("chart", "c-none", null))
+        assertEquals(listOf("l-new", "v-mid", "l-old", "c-none", "v-none", "v-none2"), newestFirst(listOf(lives, videos, chart)).map { it.item.id })
     }
 
     @Test fun searchAllMergesPagesAndFailures() = runBlocking<Unit> {
