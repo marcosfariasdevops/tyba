@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,9 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
@@ -43,12 +39,9 @@ import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Crop169
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,9 +66,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
-import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
@@ -84,12 +74,28 @@ import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.core.player.audioLanguagesOf
 import io.gitlab.marcosfariasdev.tyba.core.player.qualityChoices
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-private enum class Menu { Speed, Quality, Audio, Subtitles }
+private enum class Menu { Settings, Speed, Quality, Audio, Subtitles }
 
 @Composable
 fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
@@ -101,13 +107,13 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val fullscreen by platform.fullscreen.collectAsState()
     val inPip by platform.inPictureInPicture.collectAsState()
     var theater by remember { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(true) }
     var showStats by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf<Menu?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val downloads by player.downloads.downloads().collectAsState(emptyList())
     val focus = remember { FocusRequester() }
     val playing = es.playing
 
@@ -187,7 +193,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
         )
     }
 
-    Box(keys.fillMaxSize()) {
+    val actionsHost = remember(player) { PlayerActionsHost(player, scope, snackbar, ::shoot) { showStats = !showStats } }
+
+    CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 840.dp
             val n = np
@@ -212,19 +220,18 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     }
                     AnimatedVisibility(controlsVisible || !playing, Modifier.fillMaxSize()) {
                         if (n != null) Controls(
-                            n, es, wide, fullscreen, menu, { menu = it }, theater,
-                            onCollapse = ::collapse, onShoot = ::shoot,
-                            onStats = { showStats = !showStats }, onTheater = { theater = !theater },
+                            n, es, wide, fullscreen, menu, { menu = it }, theater, queueOpen,
+                            onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.setFullscreen(!fullscreen) },
-                            onSubtitle = engine::selectSubtitle, controller = controller, scope = scope,
-                            player = player, downloads = downloads, snackbar = snackbar,
+                            onQueue = { queueOpen = !queueOpen },
+                            onSubtitle = engine::selectSubtitle, controller = controller, engine = engine, scope = scope,
                         )
                     }
                 }
             }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                wide && !theater -> Row(Modifier.fillMaxSize()) {
+                wide && !theater && queueOpen -> Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         if (n != null) Details(n, es.positionMillis, controller::seekTo)
@@ -234,12 +241,12 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                     if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                    queue(Modifier.fillMaxWidth().heightIn(max = 480.dp))
+                    if (queueOpen) queue(Modifier.fillMaxWidth().heightIn(max = 480.dp))
                 }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-    }
+    } }
 }
 
 @Composable
@@ -251,92 +258,99 @@ private fun Controls(
     menu: Menu?,
     setMenu: (Menu?) -> Unit,
     theater: Boolean,
+    queueOpen: Boolean,
     onCollapse: () -> Unit,
-    onShoot: () -> Unit,
-    onStats: () -> Unit,
     onTheater: () -> Unit,
     onFullscreen: () -> Unit,
+    onQueue: () -> Unit,
     onSubtitle: (String?) -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
+    engine: PlayerEngine,
     scope: kotlinx.coroutines.CoroutineScope,
-    player: PlayerUi,
-    downloads: List<io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry>,
-    snackbar: SnackbarHostState,
 ) {
-    val scrim = Color(0x80000000)
     val chapters = n.detail?.chapters.orEmpty()
+    val live = n.live || es.live
     val audio = n.streams?.let(::audioLanguagesOf).orEmpty()
         .ifEmpty { es.audioTracks.map { it.language } }
         .map { AudioOption(it.orEmpty(), languageLabel(it)) }
     CompositionLocalWhite {
-        Column(Modifier.fillMaxSize().background(scrim), Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
-                Text(n.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(n.item.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (fullscreen) PlayerActions(n, compact = true)
             }
-            Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-                IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
-                IconButton({ controller.togglePlay() }) {
-                    if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
-                    else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
-                }
-                IconButton({ scope.launch { controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
-            }
-            Column(Modifier.padding(horizontal = 8.dp)) {
+            Column(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+                    .padding(start = 8.dp, end = 8.dp, top = 32.dp),
+            ) {
                 SeekBar(
                     es.positionMillis, es.durationMillis, es.bufferedMillis, chapters, n.segments,
                     onSeek = controller::seekTo, seekableStartMillis = es.seekableStartMillis,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (n.live || es.live) {
-                        FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(Res.string.player_live)) })
+                    IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
+                    IconButton({ controller.togglePlay() }) {
+                        if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
+                        else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
+                    }
+                    IconButton({ scope.launch { controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
+                    VolumeControl(es, engine, wide)
+                    if (live) {
+                        FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(Res.string.player_live)) }, Modifier.padding(start = 8.dp))
                     } else {
-                        Text(formatTime(es.positionMillis) + " / " + formatTime(es.durationMillis ?: 0))
+                        Text(formatTime(es.positionMillis) + " / " + formatTime(es.durationMillis ?: 0), Modifier.padding(start = 8.dp), maxLines = 1)
                     }
-                    chapterAt(es.positionMillis, chapters)?.let { Text(it.title, Modifier.padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
-                    if (!(n.live || es.live)) Box {
-                        IconButton({ setMenu(Menu.Speed) }) { Icon(Icons.Default.Speed, stringResource(Res.string.player_speed)) }
-                        SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
-                    }
-                    Box {
-                        IconButton({ setMenu(Menu.Quality) }) { Icon(Icons.Default.HighQuality, stringResource(Res.string.player_quality)) }
-                        QualityMenu(menu == Menu.Quality, { setMenu(null) }, qualityChoices(n, es), n.quality, controller::setQuality)
-                    }
-                    if (audio.size >= 2) Box {
-                        IconButton({ setMenu(Menu.Audio) }) { Icon(Icons.Default.Audiotrack, stringResource(Res.string.player_audio)) }
-                        AudioMenu(menu == Menu.Audio, { setMenu(null) }, audio, n.audioLanguage.orEmpty()) {
-                            controller.setAudioLanguage(it.id.ifEmpty { null })
-                        }
-                    }
+                    chapterAt(es.positionMillis, chapters)?.let {
+                        Text(it.title, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } ?: Spacer(Modifier.weight(1f))
                     if (es.subtitleTracks.isNotEmpty()) Box {
                         IconButton({ setMenu(Menu.Subtitles) }) { Icon(Icons.Default.ClosedCaption, stringResource(Res.string.player_subtitles)) }
                         SubtitleMenu(menu == Menu.Subtitles, { setMenu(null) }, es.subtitleTracks, es.selectedSubtitle, onSubtitle)
                     }
-                    IconToggleButton(n.audioOnly, { controller.setAudioOnly(it) }) { Icon(Icons.Default.Headphones, stringResource(Res.string.player_audio_only)) }
-                    if (!n.live) {
-                        val status = downloads.firstOrNull { it.source == n.item.source && it.itemId == n.item.itemId }?.status
-                        val unavailable = n.streams?.let {
-                            chooseDownload(it, n.item.type, null, n.audioOnly, null, player.downloads.supportsManifests)
-                        } is DownloadChoice.Unavailable
-                        when {
-                            n.offline || status == DownloadStatus.DONE ->
-                                IconButton({}, enabled = false) { Icon(Icons.Default.DownloadDone, stringResource(Res.string.player_downloaded)) }
-                            status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING ->
-                                IconButton({}, enabled = false) { Icon(Icons.Default.Downloading, stringResource(Res.string.player_downloading)) }
-                            unavailable ->
-                                IconButton({}, enabled = false) { Icon(Icons.Default.Download, stringResource(Res.string.player_download_unavailable)) }
-                            else -> IconButton({
-                                scope.launch {
-                                    player.downloads.download(n.item, audioOnly = n.audioOnly)
-                                    snackbar.showSnackbar(getString(Res.string.player_download_added))
-                                }
-                            }) { Icon(Icons.Default.Download, stringResource(Res.string.player_download)) }
+                    Box {
+                        IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) }
+                        DropdownMenu(menu == Menu.Settings, { setMenu(null) }) {
+                            if (!live) DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_speed)) },
+                                onClick = { setMenu(Menu.Speed) },
+                                leadingIcon = { Icon(Icons.Default.Speed, null) },
+                                trailingIcon = { Text("${es.speed}x") },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_quality)) },
+                                onClick = { setMenu(Menu.Quality) },
+                                leadingIcon = { Icon(Icons.Default.HighQuality, null) },
+                            )
+                            if (audio.size >= 2) DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_audio)) },
+                                onClick = { setMenu(Menu.Audio) },
+                                leadingIcon = { Icon(Icons.Default.Audiotrack, null) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.player_audio_only)) },
+                                onClick = { controller.setAudioOnly(!n.audioOnly) },
+                                leadingIcon = { Icon(Icons.Default.Headphones, null) },
+                                trailingIcon = { Checkbox(n.audioOnly, null) },
+                            )
+                        }
+                        if (!live) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
+                        QualityMenu(menu == Menu.Quality, { setMenu(null) }, qualityChoices(n, es), n.quality, controller::setQuality)
+                        if (audio.size >= 2) AudioMenu(menu == Menu.Audio, { setMenu(null) }, audio, n.audioLanguage.orEmpty()) {
+                            controller.setAudioLanguage(it.id.ifEmpty { null })
                         }
                     }
-                    if (!n.audioOnly) IconButton(onShoot) { Icon(Icons.Default.PhotoCamera, stringResource(Res.string.player_screenshot)) }
-                    IconButton(onStats) { Icon(Icons.Default.Info, stringResource(Res.string.player_stats)) }
+                    IconButton(onQueue) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.QueueMusic,
+                            stringResource(if (queueOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
+                        )
+                    }
                     if (wide && !fullscreen) IconButton(onTheater) { Icon(Icons.Default.Crop169, stringResource(Res.string.player_theater)) }
                     IconButton(onFullscreen) {
                         if (fullscreen) Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
@@ -345,6 +359,23 @@ private fun Controls(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VolumeControl(es: io.gitlab.marcosfariasdev.tyba.core.player.EngineState, engine: PlayerEngine, wide: Boolean) {
+    IconButton({ engine.setMuted(!es.muted) }) {
+        if (es.muted || es.volume == 0f) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
+        else Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+    }
+    if (wide) {
+        val label = stringResource(Res.string.player_volume)
+        Slider(
+            if (es.muted) 0f else es.volume,
+            { engine.setMuted(false); engine.setVolume(it) },
+            Modifier.width(96.dp).semantics { contentDescription = label },
+            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White),
+        )
     }
 }
 
@@ -366,6 +397,7 @@ private fun Details(
     val current = chapterAt(position, chapters)
     Column(Modifier.padding(16.dp)) {
         Text(n.item.title, style = MaterialTheme.typography.titleLarge)
+        PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
         n.item.creatorName?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         n.detail?.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, Modifier.padding(top = 8.dp), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
