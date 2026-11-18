@@ -1,8 +1,7 @@
 {
   "features": {
     "001.1": {
-      "reason": "mst finish failed: next: fix what failed (the gate, or the CI whose log is above), commit, then: mst finish feat/player-library-polish-001.1  (if the output says dev is already merged, do it on a new branch)",
-      "status": "blocked"
+      "status": "done"
     },
     "001.2": {
       "status": "in progress"
