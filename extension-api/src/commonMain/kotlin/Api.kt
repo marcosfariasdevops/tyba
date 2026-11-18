@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.extensionapi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-public const val API_VERSION: String = "1.4.0"
+public const val API_VERSION: String = "1.5.0"
 
 @Serializable
 public enum class Capability {
@@ -39,6 +39,10 @@ public enum class ContentType {
 
 @Serializable
 public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
+
+/** A browsable feed an extension offers (API 1.5.0), e.g. Trending or Recent. [id] goes back to `feed(cursor, section)`. */
+@Serializable
+public data class FeedSection(val id: String, val title: String)
 
 @Serializable
 public data class CreatorRef(val id: String, val name: String, val avatar: String? = null)
