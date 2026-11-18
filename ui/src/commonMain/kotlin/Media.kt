@@ -381,7 +381,9 @@ private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
 @Composable
 internal fun hoverTone(interaction: MutableInteractionSource): Color {
     val hovered by interaction.collectIsHoveredAsState()
-    return animateColorAsState(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent).value
+    val target = if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+    val animated = animateColorAsState(target).value
+    return if (reduceMotion()) target else animated
 }
 
 /** Grid card: artwork over a two-line title and one meta line. [large] is the single wide card; [compact] hides the overflow button (the menu stays on long-press and right-click). */

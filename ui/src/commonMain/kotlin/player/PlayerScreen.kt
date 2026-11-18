@@ -1,5 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -116,6 +123,7 @@ private enum class Menu { Settings, Speed, Quality, Audio, Subtitles }
 
 @Composable
 fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
+    val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
     val engine = platform.engine
@@ -221,7 +229,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     if (n != null) {
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
-                    AnimatedVisibility(controlsVisible || !playing, Modifier.fillMaxSize()) {
+                    AnimatedVisibility(
+                        controlsVisible || !playing, Modifier.fillMaxSize(),
+                        enter = if (reduce) EnterTransition.None else fadeIn() + expandIn(),
+                        exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
+                    ) {
                         if (n != null) Controls(
                             n, es, wide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },

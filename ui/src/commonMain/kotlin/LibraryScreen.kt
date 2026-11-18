@@ -175,7 +175,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                     itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                         val item = remember(e) { e.toPlayItem() }
                         MediaRow(
-                            item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, Modifier.animateItem(),
+                            item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, itemMotion(),
                             actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
                             queueActions = false, thumbnail = l.thumbnail, large = l.cardRows,
                             trailing = {

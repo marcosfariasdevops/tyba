@@ -66,6 +66,6 @@ internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, 
 
 @Composable
 internal fun PulsingLiveDot() {
-    val pulse by rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+    val pulse = if (reduceMotion()) 1f else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse)).value
     Box(Modifier.size(6.dp).alpha(pulse).background(OnScrim, CircleShape))
 }
