@@ -1,6 +1,16 @@
 <resources>
     <string name="appearance_title">外观</string>
-    <string name="settings_appearance_hint">各页面的布局</string>
+    <string name="settings_appearance_hint">主题、各页面的布局</string>
+    <string name="appearance_theme">主题</string>
+    <string name="appearance_palette">颜色</string>
+    <string name="appearance_palette_hint">动态：在 Android 12+ 和 Linux 上使用系统颜色，没有时使用 Tyba 颜色</string>
+    <string name="appearance_palette_dynamic">动态</string>
+    <string name="appearance_palette_tyba">Tyba</string>
+    <string name="appearance_mode">模式</string>
+    <string name="appearance_mode_system">跟随系统</string>
+    <string name="appearance_mode_light">浅色</string>
+    <string name="appearance_mode_dark">深色</string>
+    <string name="appearance_high_contrast_on">已在“无障碍”中开启高对比度，它会替代这些颜色</string>
     <string name="appearance_layout">布局</string>
     <string name="appearance_layout_hint">各页面上的布局按钮修改的是同一设置</string>
     <string name="appearance_screen_feed">动态</string>

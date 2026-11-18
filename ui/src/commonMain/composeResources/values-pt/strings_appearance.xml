@@ -1,6 +1,16 @@
 <resources>
     <string name="appearance_title">Aparência</string>
-    <string name="settings_appearance_hint">Layout de cada tela</string>
+    <string name="settings_appearance_hint">Tema, layout de cada tela</string>
+    <string name="appearance_theme">Tema</string>
+    <string name="appearance_palette">Cores</string>
+    <string name="appearance_palette_hint">Dinâmico usa as cores do sistema no Android 12+ e no Linux, ou as do Tyba onde não houver</string>
+    <string name="appearance_palette_dynamic">Dinâmico</string>
+    <string name="appearance_palette_tyba">Tyba</string>
+    <string name="appearance_mode">Modo</string>
+    <string name="appearance_mode_system">Seguir o sistema</string>
+    <string name="appearance_mode_light">Claro</string>
+    <string name="appearance_mode_dark">Escuro</string>
+    <string name="appearance_high_contrast_on">O alto contraste está ativado em Acessibilidade; ele substitui estas cores</string>
     <string name="appearance_layout">Layout</string>
     <string name="appearance_layout_hint">O botão de layout de cada tela altera esta mesma configuração</string>
     <string name="appearance_screen_feed">Feed</string>
