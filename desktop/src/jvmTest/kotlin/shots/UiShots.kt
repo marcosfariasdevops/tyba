@@ -258,6 +258,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
         shot("browse") { click("Browse") }
         shot("browse-explore-recent") { click("Browse"); click("Recent") }
+        shot("browse-explore-source-menu") { click("Browse"); click("All") }
+        shot("browse-explore-one-source") { click("Browse"); click("All"); click("Fake Channel") }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
         if (sizeName == "desktop") shot("browse-header-search") {
             onAllNodes(hasSetTextAction()).onFirst().apply { performTextInput("rust compiler internals"); performImeAction() }

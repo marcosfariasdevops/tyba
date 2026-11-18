@@ -2,6 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.DirectionsCar
@@ -63,6 +69,21 @@ internal enum class CategoryKind(val icon: ImageVector, val label: StringResourc
 }
 
 internal fun categoryIcon(category: String): ImageVector = CategoryKind.of(category)?.icon ?: Icons.Outlined.Category
+
+// why: feed sections are named by each extension ("Trending", "Most viewed", "Live now"); the ones that are content categories ("Music", "Gaming") reuse the category icons
+private val sectionIcons = listOf(
+    Icons.AutoMirrored.Outlined.TrendingUp to setOf("trending"),
+    Icons.Outlined.Whatshot to setOf("popular", "hot", "top"),
+    Icons.Outlined.Schedule to setOf("recent", "new", "latest"),
+    Icons.Outlined.Visibility to setOf("viewed", "views"),
+    Icons.Outlined.LiveTv to setOf("live"),
+    Icons.Outlined.Place to setOf("local"),
+)
+
+internal fun feedSectionIcon(title: String): ImageVector {
+    val words = title.lowercase().split(Regex("[^\\p{L}]+")).toSet()
+    return sectionIcons.firstOrNull { (_, w) -> w.any { it in words } }?.first ?: categoryIcon(title)
+}
 
 @Composable
 internal fun categoryLabelOrSourceName(category: String): String = CategoryKind.of(category)?.let { stringResource(it.label) } ?: category
