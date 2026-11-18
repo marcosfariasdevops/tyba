@@ -304,7 +304,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             )
                         }
                         tab == CreatorTab.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
-                            PlaylistCell(ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title)) }
+                            PlaylistCell(ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L)) }
                         }
                         tab == CreatorTab.COMMUNITY -> items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
                             Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {

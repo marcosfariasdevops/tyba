@@ -1,6 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.core.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +52,7 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
 @Serializable
-internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String)
+internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L)
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
@@ -78,6 +92,15 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
             if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             MediaGrid(layout) {
+                item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    PlaylistHeader(route, items, cursor, layout, width) { all ->
+                        scope.launch {
+                            val play = all.map { it.toPlayItem(route.source) }
+                            play.drop(1).asReversed().forEach { library.playNext(it) }
+                            player.open(play.first())
+                        }
+                    }
+                }
                 error?.let { msg ->
                     item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
@@ -97,6 +120,26 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                 if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                     TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistHeader(route: RemotePlaylistRoute, items: List<Item>?, cursor: String?, layout: GridLayout, width: Dp, onPlayAll: (List<Item>) -> Unit) {
+    val loaded = items.orEmpty()
+    val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
+    val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
+    Row(Modifier.padding(horizontal = layout.inset, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(if (width >= Sizes.railWindow) Sizes.playlistCard else width * 0.4f).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
+            Mosaic(thumbs, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize())
+        }
+        Column(Modifier.weight(1f).padding(start = Spacing.lg)) {
+            Text(route.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            count?.let { Text(stringResource(Res.string.channel_playlist_count, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Button({ onPlayAll(loaded) }, Modifier.padding(top = Spacing.md), enabled = loaded.isNotEmpty()) {
+                Icon(Icons.Default.PlayArrow, null)
+                Text(stringResource(Res.string.playlists_play_all))
             }
         }
     }
