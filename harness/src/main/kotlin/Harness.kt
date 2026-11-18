@@ -67,6 +67,7 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "tabItems" -> json.encodeToJsonElement(tabItems(arg(0), json.decodeFromString<CreatorTab>("\"${arg(1)}\""), args.getOrNull(2)))
         "playlists" -> json.encodeToJsonElement(playlists(arg(0), args.getOrNull(1)))
         "playlist" -> json.encodeToJsonElement(playlist(arg(0), args.getOrNull(1)))
+        "resolvePlaylist" -> json.encodeToJsonElement(resolvePlaylist(arg(0)))
         "posts" -> json.encodeToJsonElement(posts(arg(0), args.getOrNull(1)))
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
