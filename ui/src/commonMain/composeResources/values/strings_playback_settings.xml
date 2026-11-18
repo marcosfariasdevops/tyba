@@ -23,4 +23,6 @@
     <string name="gestures_swipe_down">Swipe down to leave fullscreen</string>
     <string name="gestures_volume">Volume</string>
     <string name="gestures_volume_hint">In fullscreen, drag up or down on the right half of the video</string>
+    <string name="playback_music_audio_only">Play music as audio only</string>
+    <string name="playback_music_audio_only_hint">Songs, like those from YouTube Music or videos in the Music category, start without video. The player can still turn the video on.</string>
 </resources>

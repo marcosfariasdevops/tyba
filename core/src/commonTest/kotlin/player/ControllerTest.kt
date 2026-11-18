@@ -93,6 +93,18 @@ class ControllerTest {
         assertEquals(false, c.nowPlaying.value!!.loading)
     }
 
+    @Test fun musicStartsAudioOnlyWhenSet() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("m", ContentType.MUSIC))
+        assertEquals(false, e.loaded.last().audioOnly)
+        l.setMusicAudioOnly(true)
+        c.play(rss("m", ContentType.MUSIC))
+        assertEquals(true, e.loaded.last().audioOnly)
+        assertEquals(true, c.nowPlaying.value!!.audioOnly)
+        c.play(rss("p"))
+        assertEquals(false, e.loaded.last().audioOnly)
+    }
+
     @Test fun progressOnPause() = runTest {
         val (l, _, c) = setup()
         c.play(rss("a"))
