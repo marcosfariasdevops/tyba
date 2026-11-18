@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CropSquare
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterNone
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
@@ -43,12 +44,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -56,6 +57,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.IntRect
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -155,20 +160,25 @@ internal class NavEntry(val label: String, val icon: @Composable () -> Unit, val
 internal fun TopNavShell(
     entries: List<NavEntry>,
     settings: NavEntry,
+    library: Library,
+    search: SearchSession,
     onSearch: (String) -> Unit,
     onHome: () -> Unit,
     player: PlayerUi,
     content: @Composable (Modifier) -> Unit,
 ) {
-    val search = remember { FocusRequester() }
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    // why: the header outlives every screen, so changing tab drops the field's focus and with it the scope panel
+    LaunchedEffect(entries.indexOfFirst { it.selected }) { search.sources.panelOpen = false; focusManager.clearFocus() }
     val ctrlKFocusesSearch = Modifier.onPreviewKeyEvent {
         val shortcut = it.type == KeyEventType.KeyDown && it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed)
-        if (shortcut) search.requestFocus()
+        if (shortcut) focus.requestFocus()
         shortcut
     }
     Box(Modifier.fillMaxSize().then(ctrlKFocusesSearch)) {
         Column(Modifier.fillMaxSize()) {
-            Header(entries, settings, onSearch, onHome, search)
+            Header(entries, settings, library, search, onSearch, onHome, focus)
             content(Modifier.weight(1f))
         }
         FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
@@ -176,14 +186,14 @@ internal fun TopNavShell(
 }
 
 @Composable
-private fun Header(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, onHome: () -> Unit, search: FocusRequester) {
+private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: SearchSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester) {
     val controls = LocalWindowControls.current
-    if (controls == null) HeaderRow(entries, settings, onSearch, onHome, search, null)
-    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, onSearch, onHome, search, controls) }
+    if (controls == null) HeaderRow(entries, settings, library, search, onSearch, onHome, focus, null)
+    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, library, search, onSearch, onHome, focus, controls) }
 }
 
 @Composable
-private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, onHome: () -> Unit, search: FocusRequester, controls: WindowControls?) {
+private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: SearchSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.semantics { isTraversalGroup = true }.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
@@ -208,7 +218,7 @@ private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (St
             }
         }
         Box(Modifier.weight(1f).padding(start = Spacing.xl), Alignment.CenterEnd) {
-            SearchField(onSearch, search, Modifier.widthIn(max = Sizes.headerSearch).fillMaxWidth())
+            SearchField(library, search, onSearch, focus, Modifier.widthIn(max = Sizes.headerSearch).fillMaxWidth())
         }
         Spacer(Modifier.width(Spacing.sm))
         IconAction(Icons.Default.Settings, settings.label, settings.onClick, tint = if (settings.selected) c.primary else c.onSurfaceVariant)
@@ -220,19 +230,25 @@ private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (St
 }
 
 @Composable
-private fun SearchField(onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
+private fun SearchField(library: Library, search: SearchSession, onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    var query by rememberSaveable { mutableStateOf("") }
+    val ss = rememberSearchSources(library)
+    val keys = ss.sources.map { it.key }
+    val query = search.query
+    var bounds by remember { mutableStateOf<IntRect?>(null) }
+    var focused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     fun submit() {
         if (query.isBlank()) return
+        search.sources.panelOpen = false
         onSearch(query.trim())
     }
     val hint = stringResource(Res.string.shell_search_hint)
     BasicTextField(
-        query, { query = it },
-        modifier.height(48.dp).semantics { contentDescription = hint }.focusRequester(focus).onPreviewKeyEvent {
-            val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && query.isNotEmpty()
-            if (escape) query = ""
+        query, { search.onType(it, ss.trigger, ss.keys, keys) },
+        modifier.height(48.dp).trackBounds { bounds = it }.semantics { contentDescription = hint }.focusRequester(focus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
+            val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && focused
+            if (escape) { search.sources.panelOpen = false; focusManager.clearFocus() }
             escape
         },
         singleLine = true,
@@ -245,17 +261,19 @@ private fun SearchField(onSearch: (String) -> Unit, focus: FocusRequester, modif
                 Modifier.fillMaxSize().background(c.surfaceContainerHigh, CircleShape).padding(horizontal = Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Search, null, tint = c.onSurfaceVariant)
+                SearchScopeLead(search.sources, ss.sources, ss.icons, ss.names, query.isNotEmpty()) { Icon(Icons.Default.Search, null, tint = c.onSurfaceVariant) }
                 Spacer(Modifier.width(Spacing.md))
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text(stringResource(Res.string.shell_search_hint), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                     field()
                 }
-                Text(
+                if (query.isNotEmpty()) IconAction(Icons.Default.Delete, stringResource(Res.string.search_clear), { search.clear() }, tint = c.onSurfaceVariant)
+                else Text(
                     stringResource(Res.string.shell_search_shortcut),
                     Modifier.border(1.dp, c.outlineVariant, MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
                     color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
                 )
+                SearchScopePanel(search.sources, ss.sources, ss.icons, ss.names, bounds, query, ss.trigger, ss.keys)
             }
         },
     )

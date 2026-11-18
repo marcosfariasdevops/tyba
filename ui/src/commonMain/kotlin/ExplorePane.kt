@@ -57,7 +57,6 @@ internal data class FeedState(val items: List<SourcedItem> = emptyList(), val cu
 
 /** Browse's Explore pane, owned by [SearchSession] so the picked source, section and loaded pages survive navigation. */
 internal class ExploreSession(private val scope: CoroutineScope) {
-    var source by mutableStateOf<String?>(null)
     /** Per source: its sections, or the error that kept them from loading. */
     val sections = mutableStateMapOf<String, Result<List<FeedSection>>>()
     val picked = mutableStateMapOf<String, String>()
@@ -108,12 +107,13 @@ internal class ExploreView(
 )
 
 @Composable
-internal fun rememberExplore(library: Library, session: ExploreSession, sources: List<BrowseSource>): ExploreView? {
+internal fun rememberExplore(library: Library, session: ExploreSession, sources: List<BrowseSource>, scope: SearchScope): ExploreView? {
     if (sources.isEmpty()) return null
     val ids = sources.map { it.key }
-    val source = session.source?.takeIf { it in ids || (it == ALL_SOURCES && ids.size > 1) } ?: if (ids.size > 1) ALL_SOURCES else ids.first()
+    // why: Explore follows the search scope; a scope of every feeding source (or none of them) is All
+    val members = ids.filter { it in scope.picked }.takeIf { it.isNotEmpty() && it.size < ids.size } ?: ids
+    val source = if (members.size == 1) members.first() else ALL_SOURCES
     val all = source == ALL_SOURCES
-    val members = if (all) ids else listOf(source)
     LaunchedEffect(members) { members.forEach { session.loadSections(library, it) } }
     val loaded = members.mapNotNull { s -> session.sections[s]?.getOrNull()?.takeIf { it.isNotEmpty() }?.let { s to it } }
     val pending = members.any { it !in session.sections }
@@ -137,8 +137,8 @@ internal fun rememberExplore(library: Library, session: ExploreSession, sources:
     return ExploreView(
         sources, source, loaded.takeIf { it.isNotEmpty() }?.map { (s, l) -> byId.getValue(s) to l }, section, sectionsError, state,
         loadMore = { states.filter { it.second.cursor != null }.forEach { (k, _) -> session.load(library, k.first, k.second, more = true) } },
-        pickSource = { session.source = it },
-        pickSection = { s, id -> session.picked[s] = id; session.source = s },
+        pickSource = { scope.picked = if (it == ALL_SOURCES) emptySet() else setOf(it) },
+        pickSection = { s, id -> session.picked[s] = id; if (ids.size > 1) scope.picked = setOf(s) },
     )
 }
 
@@ -147,23 +147,26 @@ internal val ExploreView.hasBar get() = sources.size > 1 || namedSections.size >
 private val ExploreView.namedSections get() = sections.orEmpty().flatMap { it.second }.filter { it.title.isNotEmpty() }
 
 @Composable
-internal fun ExploreBar(view: ExploreView, icons: Map<String, ByteArray>, modifier: Modifier = Modifier) = ChipRow(modifier) {
+internal fun ExploreBar(
+    view: ExploreView, icons: Map<String, ByteArray>, modifier: Modifier = Modifier, searching: Boolean = false, onLeaveSearch: () -> Unit = {},
+) = ChipRow(modifier) {
     if (view.sources.size > 1) SourceMenuChip(view, icons)
-    if (view.sources.size > 1 || view.namedSections.size > 1) SectionMenuChip(view, icons)
+    if (view.sources.size > 1 || view.namedSections.size > 1) SectionMenuChip(view, icons, searching, onLeaveSearch)
 }
 
 /** One chip for the feed sections, grouped by source in its menu: under All every source's categories would not fit a chip row. */
 @Composable
-private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = Box {
+private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>, searching: Boolean, onLeaveSearch: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val mix = stringResource(Res.string.explore_mix)
     val label = stringResource(Res.string.explore_section)
-    val current = view.section
+    // why: while searching the feed is not what is on screen, so no section reads as picked
+    val current = view.section.takeUnless { searching }
     val texts = LocalExtensionTexts.current
     val expandedLabel = stringResource(Res.string.common_expanded)
     val collapsedLabel = stringResource(Res.string.common_collapsed)
     FilterChip(
-        true, { open = true }, { Text(current?.title?.ifEmpty { null }?.let { texts.of(parseSourceKey(view.source).first, it) } ?: mix) }, Modifier.semantics { contentDescription = label },
+        true, { open = true }, { Text(current?.title?.ifEmpty { null }?.let { texts.of(parseSourceKey(view.source).first, it) } ?: if (searching) label else mix) }, Modifier.semantics { contentDescription = label },
         leadingIcon = { Icon(current?.let { feedSectionIcon(it.title) } ?: Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
@@ -174,7 +177,7 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
         if (grouped) DropdownMenuItem(
             { Text(mix) }, { open = false; view.pickSource(ALL_SOURCES) },
             leadingIcon = { Icon(Icons.Default.Schedule, null) },
-            trailingIcon = { if (current == null) Icon(Icons.Default.Check, null) },
+            trailingIcon = { if (current == null && !searching) Icon(Icons.Default.Check, null) },
         )
         view.sections.orEmpty().forEach { (e, secs) ->
             val named = secs.filter { it.title.isNotEmpty() }
@@ -193,7 +196,7 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
             }
             if (expanded) named.forEach { s ->
                 DropdownMenuItem(
-                    { Text(texts.of(e.extensionId, s.title)) }, { open = false; view.pickSection(e.key, s.id) },
+                    { Text(texts.of(e.extensionId, s.title)) }, { open = false; onLeaveSearch(); view.pickSection(e.key, s.id) },
                     leadingIcon = { Icon(feedSectionIcon(s.title), null) },
                     trailingIcon = { if (view.source == e.key && current?.id == s.id) Icon(Icons.Default.Check, null) },
                 )
