@@ -388,6 +388,11 @@ private suspend fun seed(lib: Library, thumbs: File) {
     lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())
+    items.drop(23).take(5).forEach { lib.toggleBuiltin(BuiltinPlaylist.LIKED, it.toPlayItem()) }
+    lib.builtinPlaylist(BuiltinPlaylist.WATCH_LATER).id.let { wl -> items.drop(28).take(7).forEach { lib.addToPlaylist(wl, it.toPlayItem()) } }
+    lib.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.addToPlaylist(p, items[it].toPlayItem()) } }
+    lib.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.addToPlaylist(p, it.toPlayItem()) } }
+    lib.createPlaylist("Empty for later")
     // history: finished, partial and a podcast
     items.take(6).forEachIndexed { i, f ->
         val dur = (f.durationSeconds ?: 600) * 1000
