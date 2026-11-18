@@ -82,6 +82,7 @@ internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.VIDEO -> Res.string.type_video
     ContentType.LIVE -> Res.string.type_live
     ContentType.PODCAST -> Res.string.type_podcast
+    ContentType.MUSIC -> Res.string.type_music
 }
 
 private fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v

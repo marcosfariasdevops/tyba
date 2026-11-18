@@ -51,3 +51,8 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 ## API 1.6.0 (additive)
 - `Detail.category` (optional): the source's own category name for the item, as the source writes it (YouTube: "Gaming", "Music"...). The host can group subscriptions by it (opt-in setting).
 - Older extensions still load; the host treats a missing category as none.
+
+## API 1.7.0 (additive)
+- `ContentType` gains `music`: a song or album track. The host draws it as a record with the cover as its label, and the feed and groups can filter on it.
+- A type the host does not know reads as `video`, so a later type never fails a page on an older host. An extension that sends `music` needs `minApi` 1.7.0: a 1.6 host cannot read the type, and the minApi gate keeps the extension off it.
+- Older extensions still load.
