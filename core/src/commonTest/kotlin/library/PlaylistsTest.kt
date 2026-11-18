@@ -15,10 +15,10 @@ class PlaylistsTest {
     @Test fun builtinsExistOnFirstRead() = runTest {
         val lib = testLibrary()
         val first = lib.playlists().first()
-        assertEquals(listOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.WATCH_LATER), first.map { it.playlist.builtin })
-        assertEquals(listOf(0, 0), first.map { it.count })
+        assertEquals(listOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.DISLIKED, BuiltinPlaylist.WATCH_LATER), first.map { it.playlist.builtin })
+        assertEquals(listOf(0, 0, 0), first.map { it.count })
         assertEquals(first, lib.playlists().first())
-        assertEquals(2, lib.db.playlists().list().size)
+        assertEquals(3, lib.db.playlists().list().size)
     }
 
     @Test fun toggleLikedAndWatchLater() = runTest {
@@ -32,6 +32,23 @@ class PlaylistsTest {
         assertEquals(setOf(BuiltinPlaylist.WATCH_LATER), lib.builtinsContaining(i).first())
         assertFalse(lib.toggleBuiltin(BuiltinPlaylist.WATCH_LATER, i))
         assertEquals(emptySet(), lib.builtinsContaining(i).first())
+    }
+
+    @Test fun likeAndDislikeExclude() = runTest {
+        val lib = testLibrary()
+        val a = item("a")
+        val user = lib.createPlaylist("Mix")
+        lib.addToPlaylist(user, a)
+        assertTrue(lib.toggleBuiltin(BuiltinPlaylist.WATCH_LATER, a))
+        assertTrue(lib.toggleBuiltin(BuiltinPlaylist.LIKED, a))
+        assertEquals(setOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.WATCH_LATER), lib.builtinsContaining(a).first())
+        assertTrue(lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, a))
+        assertEquals(setOf(BuiltinPlaylist.DISLIKED, BuiltinPlaylist.WATCH_LATER), lib.builtinsContaining(a).first())
+        assertTrue(lib.toggleBuiltin(BuiltinPlaylist.LIKED, a))
+        assertEquals(setOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.WATCH_LATER), lib.builtinsContaining(a).first())
+        lib.addToPlaylist(lib.builtinPlaylist(BuiltinPlaylist.DISLIKED).id, a)
+        assertEquals(setOf(BuiltinPlaylist.DISLIKED, BuiltinPlaylist.WATCH_LATER), lib.builtinsContaining(a).first())
+        assertEquals(setOf(user), lib.playlistsContaining(a).first() - lib.db.playlists().list().filter { it.builtin != null }.map { it.id }.toSet())
     }
 
     @Test fun userPlaylistLifecycle() = runTest {
