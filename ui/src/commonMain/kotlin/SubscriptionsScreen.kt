@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -163,13 +168,14 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
         var selected by remember(sub) { mutableStateOf(memberships[sub.key].orEmpty().map { it.id }.toSet()) }
         AlertDialog(
             onDismissRequest = { groupsFor = null },
-            title = { Text(stringResource(Res.string.subs_groups_title)) },
+            title = { Text(stringResource(Res.string.subs_groups_title), Modifier.semantics { heading() }) },
             text = {
                 if (groups.isNullOrEmpty()) Text(stringResource(Res.string.subs_groups_none))
                 else Column {
                     groups.orEmpty().forEach { g ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(g.id in selected, { on -> selected = if (on) selected + g.id else selected - g.id })
+                        val on = g.id in selected
+                        Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { selected = if (it) selected + g.id else selected - g.id }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(on, null)
                             Text(g.name)
                         }
                     }
@@ -266,7 +272,7 @@ private fun Modifier.menuGestures(sub: Subscription, onMenu: () -> Unit, onOpen:
             }
         }
     }
-    .combinedClickable(onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
+    .combinedClickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
 
 @Composable
 private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onUnsub: () -> Unit, library: Library) {
@@ -293,7 +299,8 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
 
 @Composable
 private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
-    Avatar(sub.name, sub.avatar, size)
+    // why: the initial is a picture of the name the cell already reads
+    Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, size) }
     if (sub.alwaysArchiveSinceMillis != null) Icon(
         Icons.Default.DownloadForOffline,
         stringResource(Res.string.subs_always_archive_on),

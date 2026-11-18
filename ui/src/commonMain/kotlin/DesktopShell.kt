@@ -68,6 +68,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -185,7 +187,7 @@ private fun Header(entries: List<NavEntry>, settings: NavEntry, onSearch: (Strin
 private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, onSearch: (String) -> Unit, onHome: () -> Unit, search: FocusRequester, controls: WindowControls?) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
+        Modifier.semantics { isTraversalGroup = true }.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Wordmark(MaterialTheme.typography.headlineSmall, onHome)
@@ -227,9 +229,10 @@ private fun SearchField(onSearch: (String) -> Unit, focus: FocusRequester, modif
         if (query.isBlank()) return
         onSearch(query.trim())
     }
+    val hint = stringResource(Res.string.shell_search_hint)
     BasicTextField(
         query, { query = it },
-        modifier.height(48.dp).focusRequester(focus).onPreviewKeyEvent {
+        modifier.height(48.dp).semantics { contentDescription = hint }.focusRequester(focus).onPreviewKeyEvent {
             val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && query.isNotEmpty()
             if (escape) query = ""
             escape
@@ -267,8 +270,9 @@ private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     val st by player.platform.engine.state.collectAsState()
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
-    Surface(modifier.width(Sizes.floatingPlayer).shadow(12.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+    Surface(modifier.semantics { isTraversalGroup = true }.width(Sizes.floatingPlayer).shadow(12.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         val open = stringResource(Res.string.shell_open_player)
+        val loading = stringResource(Res.string.a11y_sr_loading)
         // why: mpv's video is a heavyweight GL canvas that takes every click over it, so the rest of the card opens the player
         Column(Modifier.clickable(onClickLabel = open) { player.expanded = true }) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
@@ -284,7 +288,7 @@ private fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                     np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
-                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp))
+                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
                     else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
                 }
