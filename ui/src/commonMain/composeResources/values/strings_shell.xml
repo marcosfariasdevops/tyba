@@ -7,4 +7,7 @@
     <string name="shell_maximize">Maximize</string>
     <string name="shell_restore">Restore</string>
     <string name="shell_close">Close</string>
+    <string name="shell_name_title">Why tyba?</string>
+    <string name="shell_name_meaning">In Old Tupi, tyba (also tiba, tuba, tuva) grows from the verb tyb, “to be there, to exist”. Put after a word, it turns one thing into many: a gathering, a place where something abounds. Curitiba is where the pines gather. This tyba is where your videos do.</string>
+    <string name="shell_name_close">Nice</string>
 </resources>

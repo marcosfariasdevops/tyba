@@ -173,10 +173,11 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsCategory) },
                     onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
+                    onHome = { select(Destination.Feed) },
                     player = player,
                     content = content,
                 ) else if (rail) Column(Modifier.fillMaxSize()) {
-                    WindowTitleBar()
+                    WindowTitleBar(onHome = { select(Destination.Feed) })
                     Row(Modifier.weight(1f)) {
                         WideNavigationRail(
                             Modifier.width(Sizes.rail).fillMaxHeight(),
@@ -204,7 +205,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
                     }
                 } else Column(Modifier.fillMaxSize()) {
-                    WindowTitleBar()
+                    WindowTitleBar(onHome = { select(Destination.Feed) })
                     content(Modifier.weight(1f))
                     ShortNavigationBar(containerColor = chrome) {
                         for (d in Destination.entries) ShortNavigationBarItem(
