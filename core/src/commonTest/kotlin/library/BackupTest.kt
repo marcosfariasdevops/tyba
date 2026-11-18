@@ -34,6 +34,7 @@ class BackupTest {
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
+        lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6))
     }
 
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
@@ -50,7 +51,7 @@ class BackupTest {
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
         lib.db.history().list(),
         lib.db.downloads().list(),
-        lib.db.playlists().list().map { it.name to it.builtin },
+        lib.db.playlists().list().map { it.copy(id = 0) },
         lib.db.playlists().listEntries().map { e ->
             val p = lib.db.playlists().get(e.playlistId)!!
             Triple(p.builtin?.name ?: p.name, e.itemId, e.position)
@@ -82,7 +83,7 @@ class BackupTest {
         val lib = testLibrary()
         fill(lib)
         lib.restoreBackup(out.toByteArray())
-        assertEquals(listOf("Liked", "Disliked", "Watch later", "Mix"), lib.db.playlists().list().map { it.name })
+        assertEquals(listOf("Liked", "Disliked", "Watch later", "Synced", "Mix"), lib.db.playlists().list().map { it.name })
         assertEquals(setOf("p1", "v1"), lib.db.playlists().listEntries().map { it.itemId }.toSet())
     }
 

@@ -88,6 +88,9 @@ public class BackupRejected(message: String) : Exception(message)
     val builtin: BuiltinPlaylist? = null,
     val createdAtMillis: Long = 0,
     val items: List<BPlaylistItem> = emptyList(),
+    val remoteSource: String? = null,
+    val remoteId: String? = null,
+    val syncedAtMillis: Long? = null,
 )
 @Serializable internal data class Backup(
     val version: Int,
@@ -123,7 +126,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         db.playlists().list().map { p ->
             BPlaylist(p.name, p.builtin, p.createdAtMillis, entries[p.id].orEmpty().map {
                 BPlaylistItem(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
-            })
+            }, p.remoteSource, p.remoteId, p.syncedAtMillis)
         },
     )
     val out = ByteArrayOutputStream()
@@ -188,7 +191,7 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
             if (b.playlists != null) {
                 db.playlists().deleteAll()
                 for (p in b.playlists) {
-                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis))
+                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis, remoteSource = p.remoteSource, remoteId = p.remoteId, syncedAtMillis = p.syncedAtMillis))
                     db.playlists().insertEntries(p.items.map {
                         PlaylistEntry(id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
                     })

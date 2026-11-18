@@ -106,6 +106,8 @@ public class ExtensionRuntime private constructor(
     }
     public suspend fun playlists(creatorId: String, cursor: String? = null): Page<PlaylistRef> = call("playlists", JsonPrimitive(creatorId), cursor.js())
     public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = call("playlist", JsonPrimitive(playlistId), cursor.js())
+    // why: extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not "not mine"
+    public suspend fun resolvePlaylist(url: String): PlaylistRef? = if (implements("resolvePlaylist")) call("resolvePlaylist", JsonPrimitive(url)) else null
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

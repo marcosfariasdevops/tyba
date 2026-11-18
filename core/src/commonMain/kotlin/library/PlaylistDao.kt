@@ -15,6 +15,11 @@ public interface PlaylistDao {
     @Insert public suspend fun insert(p: Playlist): Long
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertIgnore(ps: List<Playlist>)
     @Query("UPDATE playlists SET name = :name WHERE id = :id") public suspend fun rename(id: Long, name: String)
+    @Query("SELECT * FROM playlists WHERE remoteSource = :source AND remoteId = :remoteId") public suspend fun byRemote(source: String, remoteId: String): Playlist?
+    @Query("SELECT * FROM playlists WHERE remoteSource IS NOT NULL") public suspend fun listSynced(): List<Playlist>
+    @Query("UPDATE playlists SET syncedAtMillis = :at WHERE id = :id") public suspend fun setSynced(id: Long, at: Long)
+    @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId") public suspend fun deleteEntries(playlistId: Long)
+    @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY position") public suspend fun entries(playlistId: Long): List<PlaylistEntry>
     @Query("DELETE FROM playlists WHERE id = :id") public suspend fun delete(id: Long)
     @Query("DELETE FROM playlists") public suspend fun deleteAll()
 

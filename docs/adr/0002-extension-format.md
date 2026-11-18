@@ -66,3 +66,7 @@ Sources live outside the app (as in Mihon), so the app ships no scraping code. M
 - `chat(id)` may return `{unavailable: "<reason>"}` instead of a URL (`interface ChatEndpoint { url?: string; send?: string[]; unavailable?: string }`): the host opens no socket and the Chat tab shows the reason.
 - Details and gating in [ADR 0010](0010-live-chat.md).
 - An extension that declares `chat` needs `minApi` 1.9.0; older extensions still load.
+
+## API 1.10.0 (additive)
+- Optional `resolvePlaylist(url)` -> `PlaylistRef | null`: the playlist a pasted link (or bare id) names, or null when the link is not this source's. Its `id` is what `playlist(id, cursor)` takes.
+- The host imports it as a synced playlist: read-only, re-fetched page by page every 6 hours and when opened. No capability and no `minApi` bump: the host checks that the function exists.

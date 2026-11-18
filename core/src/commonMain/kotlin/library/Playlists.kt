@@ -78,6 +78,7 @@ public suspend fun Library.addToPlaylist(id: Long, item: PlayItem) {
 }
 
 public suspend fun Library.removeFromPlaylist(id: Long, source: String, itemId: String) {
+    require(db.playlists().get(id)?.synced != true) { "A synced playlist is read-only" }
     db.playlists().deleteEntry(id, source, itemId)
 }
 
@@ -107,6 +108,7 @@ private suspend fun Library.requireUserPlaylist(id: Long) {
 
 /** Call inside a transaction. */
 private suspend fun Library.add(id: Long, item: PlayItem) {
+    require(db.playlists().get(id)?.synced != true) { "A synced playlist is read-only" }
     // why: like and dislike are mutually exclusive (grill Q6).
     val opposite = when (db.playlists().get(id)?.builtin) {
         BuiltinPlaylist.LIKED -> BuiltinPlaylist.DISLIKED
