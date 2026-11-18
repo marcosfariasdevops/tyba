@@ -28,4 +28,13 @@
     <string name="appearance_interface_auto">Automatic</string>
     <string name="appearance_interface_desktop">Desktop</string>
     <string name="appearance_interface_mobile">Mobile</string>
+    <string name="appearance_images">Image quality</string>
+    <string name="appearance_images_hint">Used for images loaded from now on, when the source offers several sizes.</string>
+    <string name="appearance_images_thumbnails">Thumbnails</string>
+    <string name="appearance_images_avatars">Channel icons</string>
+    <string name="appearance_images_banners">Channel banners</string>
+    <string name="appearance_quality_low">Low</string>
+    <string name="appearance_quality_medium">Medium</string>
+    <string name="appearance_quality_high">High</string>
+    <string name="appearance_quality_original">Original</string>
 </resources>

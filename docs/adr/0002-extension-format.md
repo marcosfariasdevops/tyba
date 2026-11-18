@@ -117,3 +117,11 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 ```ts
 // PlaylistRef gains: thumbnails?: string[]
 ```
+
+## API 1.16.0 (additive)
+- `SizedImage { url, width?, height? }` and three optional lists: `Item.thumbnails`, `CreatorRef.avatars`, `Creator.avatars` and `Creator.banners`. The host picks one size per image kind by the user's Low / Medium / High / Original choice in Settings > Appearance: the width nearest to the kind's target (ties to the larger); Original = the widest. The single URL (`thumbnail`, `avatar`, `banner`) stays the fallback when the list is empty, and what older hosts use. No `minApi` bump: an older host ignores the lists, and the host decodes leniently.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: interface SizedImage { url: string; width?: number; height?: number }
+// Item gains: thumbnails?: SizedImage[]; CreatorRef gains: avatars?: SizedImage[]; Creator gains: avatars?: SizedImage[]; banners?: SizedImage[]
+```

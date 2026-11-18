@@ -93,6 +93,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
+    IMAGES(SettingsCategory.APPEARANCE, Res.string.appearance_images),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
     RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
