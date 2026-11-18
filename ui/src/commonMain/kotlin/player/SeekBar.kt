@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +47,9 @@ internal fun formatTime(ms: Long): String {
 /** [chapters] must be sorted by start. */
 internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? =
     chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
+
+internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? =
+    segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
 
 internal fun segmentColor(c: SegmentCategory): Color = when (c) {
     SegmentCategory.SPONSOR -> Color(0xFF00D400)
@@ -77,6 +82,7 @@ fun SeekBar(
     modifier: Modifier = Modifier,
     seekableStartMillis: Long = 0,
     compact: Boolean = false,
+    segmentColors: Map<SegmentCategory, Long> = emptyMap(),
 ) {
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
@@ -85,6 +91,7 @@ fun SeekBar(
     fun msAt(f: Float) = seekableStartMillis + (f.coerceIn(0f, 1f) * range).toLong()
 
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var hoverFraction by remember { mutableStateOf<Float?>(null) }
     var widthPx by remember { mutableStateOf(0) }
     val shown = dragFraction ?: frac(positionMillis)
 
@@ -105,6 +112,20 @@ fun SeekBar(
         }
             .pointerInput(enabled) {
                 if (enabled) detectTapGestures { onSeek(msAt(it.x / size.width)) }
+            }
+            // why: desktop has no drag to preview with, so hovering shows the same time and chapter label
+            .pointerInput(enabled) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        hoverFraction = when (e.type) {
+                            PointerEventType.Exit -> null
+                            PointerEventType.Enter, PointerEventType.Move ->
+                                if (enabled && e.changes.first().type == PointerType.Mouse) (e.changes.first().position.x / size.width).coerceIn(0f, 1f) else null
+                            else -> hoverFraction
+                        }
+                    }
+                }
             }
             .pointerInput(enabled) {
                 if (enabled) detectHorizontalDragGestures(
@@ -132,9 +153,9 @@ fun SeekBar(
                 bar(0f, frac(bufferedMillis), buffered)
                 bar(0f, shown, played)
                 if (durationMillis != null) segments.forEach {
-                    bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColor(it.category))
+                    bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: segmentColor(it.category))
                 }
-                val g = 2.dp.toPx()
+                val g = 3.dp.toPx()
                 chapters.forEach {
                     val x = frac((it.startSeconds * 1000).toLong()) * w
                     if (it.startSeconds > 0 && x > 0f) drawRect(gap, Offset(x - g / 2, y), Size(g, h))
@@ -142,12 +163,16 @@ fun SeekBar(
                 if (!compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
             }
         }
-        val d = dragFraction
+        val d = dragFraction ?: hoverFraction
         if (d != null && widthPx > 0) {
             val ms = msAt(d)
-            val title = chapterAt(ms, chapters)?.title
+            val parts = listOfNotNull(
+                formatTime(ms),
+                chapterAt(ms, chapters)?.title,
+                segmentAt(ms, segments)?.let { stringResource(segmentLabel(it.category)) },
+            )
             Text(
-                if (title != null) "${formatTime(ms)} · $title" else formatTime(ms),
+                parts.joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.TopStart).offset(x = with(androidx.compose.ui.platform.LocalDensity.current) { (d * widthPx).toDp() }, y = (-20).dp),
             )

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.DropdownMenu
@@ -56,6 +57,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint),
+    INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint),
     DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint),
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint),
     DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint),
@@ -64,6 +66,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory) = when (category) {
     SettingsCategory.PLAYBACK -> PlaybackSettings(library)
+    SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library)
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library)
     SettingsCategory.DATA -> DataSettings(library)

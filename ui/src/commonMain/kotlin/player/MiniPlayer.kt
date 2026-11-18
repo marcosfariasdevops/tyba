@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_close
 import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_next
@@ -53,10 +54,10 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                 Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
                     // The desktop renderer needs a composed surface to keep drawing video.
                     if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
-                    else AsyncImage(np.item.thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    Text(np.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
                 }
                 IconButton({ player.controller.togglePlay() }) {
