@@ -33,6 +33,13 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
+import io.gitlab.marcosfariasdev.tyba.core.library.setThemeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.setThemePalette
+import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
+import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -55,11 +62,40 @@ internal val LayoutScreen.label: StringResource
     }
 
 @Composable
-internal fun AppearanceSettings(library: Library, shown: SettingsSection?) =
+internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
+    Section(SettingsSection.THEME, shown) { ThemeRows(library) }
     Section(SettingsSection.LAYOUT, shown) {
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
     }
+}
+
+@Composable
+private fun ThemeRows(library: Library) {
+    val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
+    val mode by remember { library.themeMode() }.collectAsState(ThemeMode.SYSTEM)
+    val highContrast by remember { library.highContrast() }.collectAsState(false)
+    val scope = rememberCoroutineScope()
+    if (highContrast) SettingNote(stringResource(Res.string.appearance_high_contrast_on))
+    Box(Modifier.testTag("theme-palette")) {
+        ChoiceRow(
+            stringResource(Res.string.appearance_palette), stringResource(Res.string.appearance_palette_hint),
+            listOf(ThemePalette.DYNAMIC to stringResource(Res.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(Res.string.appearance_palette_tyba)),
+            palette,
+        ) { scope.launch { library.setThemePalette(it) } }
+    }
+    Box(Modifier.testTag("theme-mode")) {
+        ChoiceRow(
+            stringResource(Res.string.appearance_mode), null,
+            listOf(
+                ThemeMode.SYSTEM to stringResource(Res.string.appearance_mode_system),
+                ThemeMode.LIGHT to stringResource(Res.string.appearance_mode_light),
+                ThemeMode.DARK to stringResource(Res.string.appearance_mode_dark),
+            ),
+            mode,
+        ) { scope.launch { library.setThemeMode(it) } }
+    }
+}
 
 @Composable
 private fun LayoutRow(library: Library, screen: LayoutScreen) {

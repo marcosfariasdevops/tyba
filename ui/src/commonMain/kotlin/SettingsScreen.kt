@@ -80,6 +80,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
 internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
+    THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),

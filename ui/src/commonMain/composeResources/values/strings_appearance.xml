@@ -1,6 +1,16 @@
 <resources>
     <string name="appearance_title">Appearance</string>
-    <string name="settings_appearance_hint">Layout of each screen</string>
+    <string name="settings_appearance_hint">Theme, layout of each screen</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_palette">Colours</string>
+    <string name="appearance_palette_hint">Dynamic uses the system\'s colours on Android 12+ and Linux, or Tyba\'s where there are none</string>
+    <string name="appearance_palette_dynamic">Dynamic</string>
+    <string name="appearance_palette_tyba">Tyba</string>
+    <string name="appearance_mode">Mode</string>
+    <string name="appearance_mode_system">Follow system</string>
+    <string name="appearance_mode_light">Light</string>
+    <string name="appearance_mode_dark">Dark</string>
+    <string name="appearance_high_contrast_on">High contrast is on in Accessibility; it replaces these colours</string>
     <string name="appearance_layout">Layout</string>
     <string name="appearance_layout_hint">The layout button on each screen changes the same setting</string>
     <string name="appearance_screen_feed">Feed</string>
