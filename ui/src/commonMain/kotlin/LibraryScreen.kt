@@ -152,7 +152,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
     val nowPlaying by player.controller.nowPlaying.collectAsState()
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
-    val layout = GridLayout(FeedDensity.LIST, width)
+    val layout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 

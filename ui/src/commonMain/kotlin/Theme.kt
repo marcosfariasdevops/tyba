@@ -94,6 +94,10 @@ internal object Sizes {
     val singleCardMax = 960.dp
     val bannerMax = 720.dp
     val listMax = 960.dp // a list row never grows wider than this
+    val listTwoColumns = 1400.dp // from this grid width a list shows two columns of rows
+    val twoPane = 1100.dp // from this content width a screen splits into two panes (Library Queue, group editor)
+    val sidePanel = 360.dp // the expanded player's side panel on wide windows
+    val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
     val settingsNav = 260.dp
     val sideNav = 240.dp // a desktop screen's side list (Library sections)

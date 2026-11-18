@@ -462,9 +462,9 @@ internal fun MediaRow(
     }
 }
 
-internal class GridLayout(val density: FeedDensity, val width: Dp) {
+internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true) {
     val list = density == FeedDensity.LIST
-    val columns = feedColumns(density, width.value.toInt())
+    val columns = if (list) (if (multiColumnList && width >= Sizes.listTwoColumns) 2 else 1) else feedColumns(density, width.value.toInt())
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
     val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
     val large = !list && columns == 1 && width >= Sizes.largeCard
@@ -472,11 +472,11 @@ internal class GridLayout(val density: FeedDensity, val width: Dp) {
     val inset = if (list) Spacing.gutter else Spacing.sm
 }
 
-// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column and a list are capped and centred
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes to two columns on wide windows
 @Composable
 internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
     val centred = maxOf(Spacing.sm, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
-    val listSide = maxOf(0.dp, (layout.width - Sizes.listMax) / 2)
+    val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
     val padding = when {
         layout.list -> PaddingValues(start = listSide, end = listSide, bottom = Spacing.lg)
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
