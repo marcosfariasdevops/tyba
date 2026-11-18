@@ -4,6 +4,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import io.gitlab.marcosfariasdev.tyba.core.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.core.library.playlistThumbnails
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -313,7 +322,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             )
                         }
                         tab == CreatorTab.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
-                            PlaylistCell(ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L)) }
+                            RemotePlaylistCard(library, route.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L)) }
                         }
                         tab == CreatorTab.COMMUNITY && postColumns > 1 -> items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
@@ -355,14 +364,41 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 }
 
 @Composable
-private fun PlaylistCell(ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
-    val badge = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
+private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
+    val thumbs by produceState(library.playlistThumbs.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
+        value = library.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
+    }
+    val count = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
     val open = stringResource(Res.string.a11y_sr_playlist_open)
-    if (layout.list) Row(Modifier.fillMaxWidth().clickable(onClickLabel = open, role = Role.Button, onClick = onClick).padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.rowThumbnail), shape = MaterialTheme.shapes.medium, badge = badge)
-        Text(ref.title, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    } else Column(Modifier.clickable(onClickLabel = open, role = Role.Button, onClick = onClick).padding(Spacing.sm)) {
-        Thumbnail(ref.thumbnail, ContentType.VIDEO, Modifier.fillMaxWidth(), badge = badge)
-        Text(ref.title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val description = listOfNotNull(ref.title, count).joinToString(", ")
+    val interaction = remember { MutableInteractionSource() }
+    val art = @Composable { modifier: Modifier ->
+        Box(modifier.clearAndSetSemantics {}) {
+            Mosaic(if (thumbs.size >= PREVIEW_COUNT) thumbs else thumbs.take(1), Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize())
+            if (ref.itemCount != null) Badge(Alignment.BottomEnd) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    BadgeIcon(Icons.AutoMirrored.Filled.PlaylistPlay, null)
+                    Text("${ref.itemCount}", style = MaterialTheme.typography.labelSmall, color = OnScrim)
+                }
+            }
+        }
+    }
+    val semantics = Modifier.semantics(mergeDescendants = true) { contentDescription = description; role = Role.Button }
+    if (layout.list) Row(
+        Modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics)
+            .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        art(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+        Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
+            Text(ref.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (count != null) Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    } else Column(
+        Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+            .clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics).padding(Spacing.sm),
+    ) {
+        art(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+        Text(ref.title, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

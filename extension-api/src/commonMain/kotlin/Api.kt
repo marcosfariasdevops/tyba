@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.14.0"
+public const val API_VERSION: String = "1.15.0"
 
 @Serializable
 public enum class Capability {
@@ -282,6 +282,8 @@ public data class PlaylistRef(
     val thumbnail: String? = null,
     val itemCount: Long? = null,
     val creator: CreatorRef? = null,
+    /** Up to the first few item thumbnails, for the playlist's mosaic (API 1.15.0). Empty: the host fetches the first page itself. */
+    val thumbnails: List<String> = emptyList(),
 )
 
 @Serializable

@@ -25,6 +25,7 @@ public class Library(
     public val chatConnector: ChatConnector = KtorChatConnector(),
 ) {
     public val branding: BrandingCache by lazy { BrandingCache(this) }
+    public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
     internal val categorizing: Mutex = Mutex()
     public val pacers: Pacers = Pacers()
 }

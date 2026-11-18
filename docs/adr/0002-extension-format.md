@@ -110,3 +110,10 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 // Extension gains: timedComments?(id: string, fromSeconds: number, source?: string): Promise<TimedComments>;
 // every call gains a trailing `source?: string` (see the list above); HttpOptions gains binary?: boolean
 ```
+
+## API 1.15.0 (additive)
+- `PlaylistRef.thumbnails` (optional, up to the first 3 item thumbnails in playlist order) lets the host draw the playlist mosaic without fetching the playlist; without it the host fetches the first page of each visible playlist once per session. No `minApi` bump: an older host ignores the field.
+- TS line (for `sdk/tyba.d.ts`):
+```ts
+// PlaylistRef gains: thumbnails?: string[]
+```
