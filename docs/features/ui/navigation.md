@@ -4,7 +4,7 @@ Owner decision, 2026-11-17. Before it the app had five tabs (Feed, Library, Hist
 
 ## Destinations
 
-The same four on every size: a bottom bar under 600dp of window width, a rail from there up, and on the desktop build from 1100dp a header instead of the rail (picked from the `prototype/desktop-shell` tag, variant B).
+The same four on every size: a bottom bar under 600dp of window width, a rail from there up, and on the desktop build from 1100dp a header instead of the rail (picked from the `prototype/desktop-shell` tag, variant B). On Android a portrait window keeps the bottom bar at any width (a tablet held upright). Settings > Appearance > Layout > Interface overrides this per device: Desktop always shows the rail (the header from 1100dp, on Android too), Mobile always the bottom bar.
 
 1. **Feed**: the merged feed.
 2. **Subscriptions**: the channels grid with group chips. "Manage groups" in the top bar opens the groups list; the group editor is its own route, so Back returns to the list and asks before dropping unsaved edits.
