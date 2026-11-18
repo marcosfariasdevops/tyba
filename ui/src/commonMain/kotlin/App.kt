@@ -82,7 +82,7 @@ internal enum class Destination(val route: String, val icon: ImageVector, val la
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) {
     TybaTheme {
         val nav = rememberNavController()
         val scope = rememberCoroutineScope()
@@ -159,39 +159,43 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
                     if (!topNav && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalPlayerUi provides player, LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell) {
+            CompositionLocalProvider(LocalPlayerUi provides player, LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsCategory) },
                     onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
                     player = player,
                     content = content,
-                ) else if (rail) Row(Modifier.fillMaxSize()) {
-                    WideNavigationRail(
-                        Modifier.width(Sizes.rail).fillMaxHeight(),
-                        colors = WideNavigationRailDefaults.colors(containerColor = chrome),
-                    ) {
-                        Column(Modifier.fillMaxHeight()) {
-                            for (d in Destination.entries) WideNavigationRailItem(
-                                selected = !inSettings && d == lastDestination,
-                                onClick = { select(d) },
-                                icon = { icon(d) },
-                                label = { Text(stringResource(d.label), maxLines = 1) },
-                                railExpanded = false,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            WideNavigationRailItem(
-                                selected = inSettings,
-                                onClick = { if (!inSettings) shell.openSettings(settingsCategory) },
-                                icon = { Icon(Icons.Default.Settings, null) },
-                                label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
-                                railExpanded = false,
-                            )
+                ) else if (rail) Column(Modifier.fillMaxSize()) {
+                    WindowTitleBar()
+                    Row(Modifier.weight(1f)) {
+                        WideNavigationRail(
+                            Modifier.width(Sizes.rail).fillMaxHeight(),
+                            colors = WideNavigationRailDefaults.colors(containerColor = chrome),
+                        ) {
+                            Column(Modifier.fillMaxHeight()) {
+                                for (d in Destination.entries) WideNavigationRailItem(
+                                    selected = !inSettings && d == lastDestination,
+                                    onClick = { select(d) },
+                                    icon = { icon(d) },
+                                    label = { Text(stringResource(d.label), maxLines = 1) },
+                                    railExpanded = false,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                WideNavigationRailItem(
+                                    selected = inSettings,
+                                    onClick = { if (!inSettings) shell.openSettings(settingsCategory) },
+                                    icon = { Icon(Icons.Default.Settings, null) },
+                                    label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
+                                    railExpanded = false,
+                                )
+                            }
                         }
+                        // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+                        content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
                     }
-                    // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                    content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
                 } else Column(Modifier.fillMaxSize()) {
+                    WindowTitleBar()
                     content(Modifier.weight(1f))
                     ShortNavigationBar(containerColor = chrome) {
                         for (d in Destination.entries) ShortNavigationBarItem(
@@ -204,7 +208,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false) {
                 }
                 if (player.expanded && nowPlaying != null) {
                     BackHandler(enabled = true) { player.expanded = false }
-                    Surface(Modifier.fillMaxSize()) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
+                    val fullscreen by player.platform.fullscreen.collectAsState()
+                    Surface(Modifier.fillMaxSize()) {
+                        if (window != null && !fullscreen) Column {
+                            WindowTitleBar()
+                            Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
+                        } else PlayerScreen(player, onCollapse = { player.expanded = false })
+                    }
                 }
             }
         }
