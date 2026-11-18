@@ -69,4 +69,23 @@ class VideoSurfaceIdentityTest {
         assertEquals(0, platform.disposals)
         assertEquals(1, platform.maxActive)
     }
+
+    // why: the mini-player waited for video stats before drawing the surface, but mpv has no video stats without a surface, so it showed the thumbnail forever
+    @Test fun miniPlayerDrawsTheVideoBeforeStatsArrive() = runComposeUiTest {
+        val library = testLibrary()
+        val platform = CountingPlatform()
+        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
+        setContent {
+            TestHost(library) {
+                val player = remember { ui }
+                androidx.compose.runtime.CompositionLocalProvider(LocalPlayerUi provides player) {
+                    LaunchedEffect(Unit) { player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                    FloatingPlayer(player, Modifier)
+                }
+            }
+        }
+        waitForIdle()
+        assertEquals(null, platform.engine.state.value.stats.height)
+        assertEquals(1, platform.enters)
+    }
 }
