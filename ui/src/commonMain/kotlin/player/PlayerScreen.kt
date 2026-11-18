@@ -253,12 +253,12 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         if (n != null) Details(n, es.positionMillis, controller::seekTo)
                     }
-                    if (n != null) SidePanel(player, n, es.positionMillis, controller::seekTo, Modifier.width(360.dp).fillMaxHeight())
+                    if (n != null) SidePanel(player, n, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(360.dp).fillMaxHeight())
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                     if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                    if (panelOpen && n != null) SidePanel(player, n, es.positionMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
+                    if (panelOpen && n != null) SidePanel(player, n, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
                 }
             }
         }

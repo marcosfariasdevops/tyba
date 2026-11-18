@@ -82,6 +82,7 @@ internal object Spacing {
 
 internal object Sizes {
     val rowThumbnail = 128.dp // width; height follows 16:9
+    val chapterThumbnail = 112.dp // width; height follows 16:9
     val avatar = 40.dp
     val avatarLarge = 80.dp
     val channelCell = 120.dp // minimum width of a cell in the channels grid
