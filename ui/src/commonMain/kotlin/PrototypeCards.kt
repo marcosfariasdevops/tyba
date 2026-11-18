@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -98,7 +97,11 @@ internal fun BoxScope.protoMarksDrewLiveCorner(type: ContentType, liveLabel: Str
         "A" -> when (type) {
             ContentType.MUSIC -> Corner(Alignment.BottomStart) { Chip(Icons.Default.MusicNote, null) }
             ContentType.PODCAST -> Corner(Alignment.BottomStart) { Chip(Icons.Default.Mic, null) }
-            ContentType.LIVE -> { Corner(Alignment.BottomEnd) { LivePill(liveLabel) }; return true }
+            ContentType.LIVE -> {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(LiveRed))
+                Corner(Alignment.BottomEnd, bottom = 9.dp) { LivePill(liveLabel) }
+                return true
+            }
             else -> {}
         }
         "B" -> {
@@ -126,8 +129,6 @@ internal fun BoxScope.protoMarksDrewLiveCorner(type: ContentType, liveLabel: Str
     return false
 }
 
-internal fun Modifier.protoLiveOutline(type: ContentType, shape: Shape): Modifier =
-    if (type == ContentType.LIVE && ProtoCards.variant != "B") border(2.dp, LiveRed, shape) else this
 
 @Composable
 private fun BoxScope.Blurred(url: String, watched: Boolean) =

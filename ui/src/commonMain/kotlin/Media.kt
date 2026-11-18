@@ -182,7 +182,7 @@ internal fun Thumbnail(
     membersOnly: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
-    Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape).protoLiveOutline(type, shape)) {
+    Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
         val fallback = when {
             failed -> Icons.Outlined.BrokenImage
             type == ContentType.PODCAST -> Icons.Default.Mic

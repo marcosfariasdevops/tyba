@@ -371,16 +371,17 @@ private suspend fun seed(lib: Library, thumbs: File) {
         db.groups().addMembers((subs + chan).filter { it.creatorId in ids || (it.source == RSS_SOURCE && "rss-${it.creatorId.substringAfterLast('-')}" in ids) }.map { GroupMember(id, it.source, it.creatorId) })
     }
     val titles = listOf(
-        "Why our build takes 40 minutes and what we did about it", "Neon Harbor - Slow Tide (Official Audio)", "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
+        "Why our build takes 40 minutes and what we did about it", "Short", "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
         "Rebuilding a 1987 home computer from scratch", "Live: late night coding session", "Episode 112: the cost of abstractions", "Kotlin 2.4 in five minutes", "Trail report: Alps in November",
     )
     val types = listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.VIDEO, ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST, ContentType.VIDEO, ContentType.VIDEO)
     val items = (0 until 40).map { i ->
         val s = subs[(i * 5) % subs.size]
         val t = if (s.source == RSS_SOURCE) ContentType.PODCAST else if (s.source == "fake-live" && i % 3 == 0) ContentType.LIVE else types[i % types.size].let { if (it == ContentType.PODCAST) ContentType.VIDEO else it }
+        val music = listOf("Neon Harbor - Slow Tide (Official Audio)", "Paper Lanterns - Northbound", "Velvet Static - 3AM Drive")
         FeedItem(
-            s.source, "i$i", s.creatorId, s.name, t, titles[i % titles.size] + if (i >= 8) " #${i / 8 + 1}" else "", "https://example.com/v/$i",
-            if (t == ContentType.PODCAST || t == ContentType.MUSIC) thumbs.square(i) else thumbs.thumb(i), if (t == ContentType.LIVE) null else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
+            s.source, "i$i", s.creatorId, s.name, t, if (t == ContentType.MUSIC) music[(i / 8) % music.size] else titles[i % titles.size] + if (i >= 8) " #${i / 8 + 1}" else "", "https://example.com/v/$i",
+            if (t == ContentType.PODCAST || t == ContentType.MUSIC) thumbs.square(i) else thumbs.thumb(i), if (t == ContentType.LIVE) null else if (t == ContentType.MUSIC) 214L else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * h, now,
             membersOnly = i % 7 == 3 && t != ContentType.PODCAST,
         )
     }
