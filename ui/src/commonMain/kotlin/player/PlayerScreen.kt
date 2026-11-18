@@ -326,21 +326,27 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                sideBySide && !theater && panelOpen -> Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            video(Modifier.size(playerVideoSize(boxW - Sizes.sidePanel, boxH)))
+                sideBySide && !theater && panelOpen -> {
+                    val v = playerVideoSize(boxW - Sizes.sidePanel, boxH)
+                    // why: the video stops growing at 70% of the height; the side panel takes the width it leaves and the details keep the video's width
+                    val panelW = (boxW - v.width).coerceAtMost(Sizes.sidePanelMax)
+                    Row(Modifier.fillMaxSize(), Arrangement.Center) {
+                        Column(Modifier.width(v.width).verticalScroll(rememberScrollState())) {
+                            video(Modifier.size(v))
+                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
                         }
-                        if (n != null) Details(n, es.positionMillis, controller::seekTo)
+                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).fillMaxHeight(), panelThumbnail(panelW))
                     }
-                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(Sizes.sidePanel).fillMaxHeight())
                 }
-                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                        video(Modifier.size(playerVideoSize(boxW, boxH)))
+                else -> {
+                    val v = playerVideoSize(boxW, boxH)
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        video(Modifier.size(v))
+                        Column(Modifier.width(v.width)) {
+                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
+                            if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(v.width))
+                        }
                     }
-                    if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                    if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
                 }
             }
         }
