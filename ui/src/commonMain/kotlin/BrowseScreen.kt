@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -147,10 +148,17 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
         run(more = false)
     }
 
+    val explore = rememberExplore(library, session.explore, feedable)
+    val exploring = results == null && !loading && error == null && searchable.isNotEmpty()
+    // why: on a phone the bar sits under the search field; from rail width it shares the app bar's row
+    val barInAppBar = shell.topNav || shell.rail
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            AppBar(stringResource(Res.string.nav_browse)) {
+            AppBar(
+                stringResource(Res.string.nav_browse),
+                filters = if (exploring && barInAppBar && explore != null) ({ ExploreBar(explore, icons) }) else null,
+            ) {
                 if (results != null || loading || error != null) IconAction(Icons.Default.Close, stringResource(Res.string.browse_back_to_explore), session::clear)
                 if (searchable.isNotEmpty()) LayoutAction(library, LayoutScreen.BROWSE, density, width)
             }
@@ -175,7 +183,8 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
             LoadingBar(loading)
             val all = results
             if (all == null && !loading && error == null) {
-                ExplorePane(library, session.explore, feedable, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
+                if (!barInAppBar && explore != null) ExploreBar(explore, icons, Modifier.padding(vertical = Spacing.xs))
+                ExplorePane(explore, session.explore, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
             // why: the chip rows' space is held while the first page loads, so the results fill the skeletons without moving
@@ -211,6 +220,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
                 }
             }
         }
+        if (exploring) ExploreProtoSwitcher(Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.lg))
     }
     subscribeTo?.let { (source, creator) ->
         SubscribeDialog(library, source, creator, { subscribeTo = null }) {

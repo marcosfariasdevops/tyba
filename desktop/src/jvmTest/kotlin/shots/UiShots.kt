@@ -258,6 +258,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
         shot("browse") { click("Browse") }
         shot("browse-explore-recent") { click("Browse"); click("Recent") }
+        for (v in listOf("A", "B", "C")) {
+            fun ComposeUiTest.proto() { io.gitlab.marcosfariasdev.tyba.ui.ExploreProto.stub = true; io.gitlab.marcosfariasdev.tyba.ui.ExploreProto.variant = v; click("Browse") }
+            shot("proto-$v-all") { proto() }
+            shot("proto-$v-all-recent") { proto(); click("Recent") }
+            shot("proto-$v-tube") { proto(); if (v == "B") { click("All"); click("Fake Tube") } else if (v == "C") clickDesc("Fake Tube") else click("Fake Tube") }
+            if (v == "B") shot("proto-B-menu") { proto(); click("All") }
+        }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
         if (sizeName == "desktop") shot("browse-header-search") {
             onAllNodes(hasSetTextAction()).onFirst().apply { performTextInput("rust compiler internals"); performImeAction() }
