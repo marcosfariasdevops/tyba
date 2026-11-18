@@ -158,7 +158,8 @@ public class ExtensionRuntime private constructor(
             val allowed = ext.manifest.domains + grantedDomains
             val guarded = AllowlistedHttp(allowed, http)
             val declared = ext.manifest.settings.map { it.key }.toSet()
-            val picked = settings.filterKeys { it in declared }
+            val defaults = ext.manifest.settings.mapNotNull { s -> s.default?.let { s.key to it } }.toMap()
+            val picked = defaults + settings.filterKeys { it in declared }
             val js = QuickJs.create(dispatcher)
             try {
                 js.memoryLimit = MEMORY_LIMIT

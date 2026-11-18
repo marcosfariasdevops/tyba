@@ -86,7 +86,8 @@ internal fun feedSectionIcon(title: String): ImageVector {
 }
 
 @Composable
-internal fun categoryLabelOrSourceName(category: String): String = CategoryKind.of(category)?.let { stringResource(it.label) } ?: category
+internal fun categoryLabelOrSourceName(category: String): String =
+    LocalExtensionTexts.current.anySource(category) ?: CategoryKind.of(category)?.let { stringResource(it.label) } ?: category
 
 @Composable
 internal fun CategoryChip(category: String, selected: Boolean, onClick: () -> Unit) = FilterChip(

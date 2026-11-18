@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingOption
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -19,6 +20,13 @@ class SettingsApiTest {
         assertEquals("BR", picked("region", mapOf("region" to "BR", "other" to "x")))
         assertEquals("null", picked("other", mapOf("region" to "BR", "other" to "x")))
         assertEquals("null", picked("region", emptyMap()))
+    }
+
+    @Test fun anUnsetChoiceReadsItsDefault() = runTest {
+        val m = manifest().copy(settings = listOf(SettingSpec("q", "choice", "Quality", options = listOf(SettingOption("hd", "HD"), SettingOption("sd", "SD")), default = "sd")))
+        suspend fun read(s: Map<String, String>) = ExtensionRuntime.load(VerifiedExtension(m, bundle), none, MemoryStore(), settings = s).use { it.search("q").items.single().id }
+        assertEquals("sd", read(emptyMap()))
+        assertEquals("hd", read(mapOf("q" to "hd")))
     }
 
     @Test fun badSettingKeysAreRefused() {

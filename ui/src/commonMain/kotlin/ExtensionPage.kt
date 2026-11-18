@@ -28,7 +28,10 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.setExtensionSetting
 import io.gitlab.marcosfariasdev.tyba.core.extension.setRateLimit
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import kotlinx.coroutines.launch
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeGrant
@@ -73,7 +76,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         }
         SectionHeader(stringResource(Res.string.ext_settings_title))
         RateLimitRow(library, ext.id)
-        m?.settings.orEmpty().filter { it.type == SETTING_REGION }.forEach { RegionRow(library, ext.id, it.key) }
+        m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
     }
 }
 
@@ -92,11 +95,22 @@ private fun RateLimitRow(library: Library, extensionId: String) {
 }
 
 @Composable
-private fun RegionRow(library: Library, extensionId: String, key: String) {
-    val stored by remember(extensionId, key) { library.db.settings().observe(extensionSettingKey(extensionId, key)) }.collectAsState(null)
+private fun DeclaredSettingRow(library: Library, extensionId: String, spec: SettingSpec) {
+    val stored by remember(extensionId, spec.key) { library.db.settings().observe(extensionSettingKey(extensionId, spec.key)) }.collectAsState(null)
     val scope = rememberCoroutineScope()
-    val options = listOf<Pair<String?, String>>(null to stringResource(Res.string.ext_region_auto)) + remember { regionNames() }
-    ChoiceRow(stringResource(Res.string.ext_region), stringResource(Res.string.ext_region_hint), options, stored) {
-        scope.launch { library.setExtensionSetting(extensionId, key, it) }
+    val texts = LocalExtensionTexts.current
+    fun save(value: String?) { scope.launch { library.setExtensionSetting(extensionId, spec.key, value) } }
+    val title = spec.title?.let { texts.of(extensionId, it) }
+    val hint = spec.hint?.let { texts.of(extensionId, it) }
+    when (spec.type) {
+        SETTING_REGION -> {
+            val options = listOf<Pair<String?, String>>(null to stringResource(Res.string.ext_region_auto)) + remember { regionNames() }
+            ChoiceRow(title ?: stringResource(Res.string.ext_region), hint ?: stringResource(Res.string.ext_region_hint), options, stored, ::save)
+        }
+        SETTING_CHOICE -> {
+            val options = spec.options.map { it.value to texts.of(extensionId, it.title) }
+            ChoiceRow(title.orEmpty(), hint, options, stored ?: spec.default ?: spec.options.first().value) { save(it.takeUnless { v -> v == spec.default }) }
+        }
+        SETTING_TOGGLE -> SwitchRow(title.orEmpty(), hint, (stored ?: spec.default) == "true") { save(if (it) "true" else "false") }
     }
 }

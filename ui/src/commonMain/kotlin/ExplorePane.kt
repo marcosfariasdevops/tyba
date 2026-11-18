@@ -156,8 +156,9 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
     val mix = stringResource(Res.string.explore_mix)
     val label = stringResource(Res.string.explore_section)
     val current = view.section
+    val texts = LocalExtensionTexts.current
     FilterChip(
-        true, { open = true }, { Text(current?.title?.ifEmpty { null } ?: mix) }, Modifier.semantics { contentDescription = label },
+        true, { open = true }, { Text(current?.title?.ifEmpty { null }?.let { texts.of(view.source, it) } ?: mix) }, Modifier.semantics { contentDescription = label },
         leadingIcon = { Icon(current?.let { feedSectionIcon(it.title) } ?: Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
@@ -179,7 +180,7 @@ private fun SectionMenuChip(view: ExploreView, icons: Map<String, ByteArray>) = 
             }
             named.forEach { s ->
                 DropdownMenuItem(
-                    { Text(s.title) }, { open = false; view.pickSection(e.id, s.id) },
+                    { Text(texts.of(e.id, s.title)) }, { open = false; view.pickSection(e.id, s.id) },
                     leadingIcon = { Icon(feedSectionIcon(s.title), null) },
                     trailingIcon = { if (view.source == e.id && current?.id == s.id) Icon(Icons.Default.Check, null) },
                 )
