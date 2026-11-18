@@ -60,7 +60,9 @@ compose.desktop {
         jvmArgs("-Djna.library.path=/app/lib", "-Dmpv.kmp.native.dir=/app/lib")
         nativeDistributions {
             packageName = "tyba"
-            packageVersion = "1.0.0"
+            packageVersion = project.version.toString()
+            // why: a macOS package refuses a 0.x version, so the DMG/PKG lifts the major to 1
+            macOS { packageVersion = project.version.toString().replace(Regex("^0\\."), "1.") }
             modules("java.desktop", "jdk.unsupported")
         }
     }
