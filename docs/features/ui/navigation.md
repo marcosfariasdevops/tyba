@@ -23,7 +23,9 @@ History, Downloads and Browse results share the Feed's grid and layout menu (`Me
 
 ## Channel page
 
-Opened from any creator name, a subscription card, a Browse channel chip or the player. Banner, avatar, subscriber count, description, Subscribe/Unsubscribe, then the uploads. Sources without a creator page show the channel's feed items instead.
+Opened from any creator name, a subscription card, a Browse channel chip or the player. Banner, avatar, subscriber count, description, Subscribe/Unsubscribe (opens the subscribe dialog: groups multi-select, inline new group; the same dialog from every entry point, including the Browse result menu), then a tab row. Only the tabs the source reports show, Videos first; one tab means no row. Sources without a creator page show the channel's feed items instead.
+
+Playlists opens a source playlist page. Community posts are read-only (text, images, counts, embedded video, poll results; no voting or comments); a card opens the post in the browser. Members-only items get an outline and a lock everywhere (cards, posts, lists), and the player says the video is for members. The page opens from cache, then refreshes in place.
 
 ## Desktop header
 

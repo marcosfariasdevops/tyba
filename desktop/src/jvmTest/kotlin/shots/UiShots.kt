@@ -8,6 +8,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -277,7 +279,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("channel-live") { channel("Live") }
         shot("channel-playlists") { channel("Playlists") }
         shot("channel-community") { channel("Community") }
-        shot("channel-community-more") { channel("Community"); click("Load more") }
+        shot("channel-community-more") { channel("Community"); onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Load more")); click("Load more") }
         shot("remote-playlist") { channel("Playlists"); click("Starters") }
         shot("channel-subscribe-dialog") { search(); clickDesc("More"); click("Subscribe to Shorts Only") }
         shot("channel-single-tab") { search(); click("Shorts Only") }
