@@ -1,0 +1,6 @@
+<resources>
+    <string name="origin_synced">已同步 · %1$s · %2$s</string>
+    <string name="origin_remote">远程 · %1$s</string>
+    <string name="origin_local">本地</string>
+    <string name="origin_open_channel">打开频道 %1$s</string>
+</resources>

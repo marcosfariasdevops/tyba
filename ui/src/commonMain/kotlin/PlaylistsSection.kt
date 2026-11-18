@@ -155,8 +155,8 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt())) {
             if (list == null) items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (d.list) SkeletonRow() else SkeletonCard() }
             else items(list, key = { it.playlist.id }) { s ->
-                if (d.list) PlaylistRow(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
-                else PlaylistCard(s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
+                if (d.list) PlaylistRow(library, s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
+                else PlaylistCard(library, s, { open = s.playlist.id }, { renaming = s.playlist }, { deleting = s.playlist })
             }
         }
     } else {
@@ -202,18 +202,19 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             MediaGrid(layout, gridState) {
                 if (summary != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                     val p = summary.playlist
-                    val lines = listOfNotNull(
-                        stringResource(Res.string.playlists_count, summary.count),
-                        if (p.synced) p.syncedAtMillis?.let { stringResource(Res.string.playlists_synced_at, relativeTime(it)) } ?: stringResource(Res.string.playlists_synced) else null,
+                    val lines = listOf(stringResource(Res.string.playlists_count, summary.count))
+                    val origin = PlaylistOrigin(
+                        if (p.synced) OriginKind.SYNCED else OriginKind.LOCAL, p.remoteSource, p.syncedAtMillis,
+                        p.remoteCreatorId?.let { cid -> p.remoteSource?.let { ChannelRoute(it, cid, p.remoteCreatorName, p.remoteCreatorAvatar) } },
                     )
-                    PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout, width, playlistIcon(p.builtin)) {
+                    PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout, width, playlistIcon(p.builtin), chips = { OriginChips(library, origin) }) {
                         val any = !current.isNullOrEmpty()
                         HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
                         HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
                         if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), sync, enabled = !syncing)
                         HeaderButton(Icons.Default.ContentCopy, stringResource(Res.string.playlists_clone), { cloning = p }, enabled = any)
                         if (p.builtin == null) {
-                            HeaderButton(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { renaming = p })
+                            if (!p.synced) HeaderButton(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { renaming = p })
                             HeaderButton(Icons.Default.Delete, stringResource(Res.string.playlists_delete), { deleting = p })
                         }
                     }
@@ -281,13 +282,13 @@ private fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridSc
 )
 
 @Composable
-private fun PlaylistCard(s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Column(
         Modifier.testTag("playlist-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
             .clickable(interaction, LocalIndication.current, onClick = onClick).playlistSemantics(s).padding(Spacing.sm),
     ) {
-        PlaylistArt(s, Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+        PlaylistArt(library, s, Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f).clearAndSetSemantics {}) {
                 Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -298,26 +299,26 @@ private fun PlaylistCard(s: PlaylistSummary, onClick: () -> Unit, onRename: () -
             }
             // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card, as in MediaCard
             if (s.playlist.builtin == null) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 24.dp), contentAlignment = Alignment.Center) {
-                PlaylistMenu(onRename, onDelete, Modifier.requiredSize(40.dp))
+                PlaylistMenu(s.playlist.synced, onRename, onDelete, Modifier.requiredSize(40.dp))
             }
         }
     }
 }
 
 @Composable
-private fun PlaylistRow(s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun PlaylistRow(library: Library, s: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier.testTag("playlist-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).playlistSemantics(s)
             .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlaylistArt(s, Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+        PlaylistArt(library, s, Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
         Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
             Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(PlaylistLine(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (s.playlist.builtin == null) PlaylistMenu(onRename, onDelete) else Spacer(Modifier.width(Spacing.gutter))
+        if (s.playlist.builtin == null) PlaylistMenu(s.playlist.synced, onRename, onDelete) else Spacer(Modifier.width(Spacing.gutter))
     }
 }
 
@@ -335,19 +336,20 @@ private fun PlaylistLine(s: PlaylistSummary): String {
 }
 
 @Composable
-private fun PlaylistMenu(onRename: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+private fun PlaylistMenu(synced: Boolean, onRename: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
     IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     DropdownMenu(menu, { menu = false }) {
-        DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, { menu = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+        if (!synced) DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, { menu = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
         DropdownMenuItem({ Text(stringResource(Res.string.playlists_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
     }
 }
 
 /** The mosaic with its count badge. */
 @Composable
-private fun PlaylistArt(s: PlaylistSummary, modifier: Modifier) = Box(modifier) {
+private fun PlaylistArt(library: Library, s: PlaylistSummary, modifier: Modifier) = Box(modifier) {
     PlaylistMosaic(s)
+    if (s.playlist.synced) SyncedBadge(library, s.playlist.remoteSource, Modifier.align(Alignment.TopStart))
     Badge(Alignment.BottomEnd) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             BadgeIcon(Icons.AutoMirrored.Filled.PlaylistPlay, null)

@@ -56,12 +56,14 @@ import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Shuffle
 import io.gitlab.marcosfariasdev.tyba.core.library.addSyncedPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.playlists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
 @Serializable
-internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L)
+internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L,
+    val creatorId: String? = null, val creatorName: String? = null, val creatorAvatar: String? = null)
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
@@ -73,7 +75,8 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
     var loading by remember(route) { mutableStateOf(false) }
     var error by remember(route) { mutableStateOf<String?>(null) }
     var saving by remember(route) { mutableStateOf(false) }
-    val saved by remember(route) { library.playlists().map { ps -> ps.any { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId } } }.collectAsState(false)
+    val savedPlaylist by remember(route) { library.playlists().map { ps -> ps.firstOrNull { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId }?.playlist } }.collectAsState(null)
+    val saved = savedPlaylist != null
 
     fun load(more: Boolean) {
         if (loading) return
@@ -111,7 +114,9 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                         val all = loaded.map { it.toPlayItem(route.source) }
                         scope.launch { playAll(library, if (shuffle) all.shuffled() else all, player::open) }
                     }
-                    PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), layout, width) {
+                    PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), layout, width, chips = {
+                        OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
+                    }) {
                         HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
                         HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
                         if (saved) HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
@@ -119,7 +124,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                             if (!saving) scope.launch {
                                 saving = true
                                 try {
-                                    library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, ""))
+                                    library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
