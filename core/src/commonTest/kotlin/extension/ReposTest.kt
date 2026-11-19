@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.ktor.client.HttpClient
@@ -122,8 +123,33 @@ class ReposTest {
         repeat(100) { if (l.db.extensions().storeOf("test.ext").isEmpty()) delay(50) }
         assertEquals("x", l.db.extensions().storeOf("test.ext").single().value)
         assertNotNull(l.openRuntime("test.ext")).close()
+        l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
         l.removeRepo(url)
+        assertTrue(l.db.extensions().grantsOf("test.ext").isEmpty())
         assertTrue(l.db.extensions().listRepos().isEmpty())
         assertNull(l.db.extensions().installed("test.ext"))
+    }
+
+    @Test fun restoredGrantsApplyToRepoInstall() = runBlocking<Unit> {
+        val l = lib()
+        l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
+        l.trustRepo(l.previewRepo("repo.test"))
+        l.install(url, entry(), approved = true)
+        assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
+    }
+
+    @Test fun refusesDowngrade() = runBlocking<Unit> {
+        val l = lib()
+        l.trustRepo(l.previewRepo("repo.test"))
+        l.install(url, entry(), approved = true)
+        man = manifest().copy(version = "0.9.0")
+        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = true) }
+        assertEquals("1.0.0", l.db.extensions().installed("test.ext")!!.version)
+        man = manifest().copy(version = "1.1.0")
+        assertEquals(InstallResult.Installed, l.install(url, entry(), approved = true))
+        assertTrue(isNewerVersion("1.10.0", "1.9.0"))
+        assertTrue(!isNewerVersion("1.0.0", "1.0.0"))
+        assertTrue(!isNewerVersion("0.9.0", "1.0.0"))
+        assertTrue(!isNewerVersion("bad", "1.0.0"))
     }
 }

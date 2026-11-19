@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.core.extension.install
+import io.gitlab.marcosfariasdev.tyba.core.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.core.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeRepo
@@ -79,7 +80,14 @@ internal fun rememberActionRunner(): ActionRunner {
     return remember { ActionRunner(scope) }
 }
 
-private data class Available(val repoUrl: String, val entry: IndexEntry)
+internal data class Available(val repoUrl: String, val entry: IndexEntry)
+
+internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> =
+    previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
+        previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+
+internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? =
+    if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
 @Composable
 internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
@@ -89,6 +97,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     val grants by remember { library.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
+    var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
     var uninstallId by remember { mutableStateOf<String?>(null) }
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
     var message by remember { mutableStateOf<StringResource?>(null) }
@@ -99,17 +108,21 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 
     LaunchedEffect(repos) {
         offered = null
+        mismatched = emptyList()
         r.error = null
-        offered = repos.flatMap { repo ->
+        val previews = repos.mapNotNull { repo ->
             try {
-                library.previewRepo(repo.url).index.extensions.map { Available(repo.url, it) }
+                library.previewRepo(repo.url)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 r.error = e.message ?: e::class.simpleName
-                emptyList()
+                null
             }
         }
+        val (offers, bad) = offersFrom(previews)
+        offered = offers
+        mismatched = bad
     }
 
     val open = installed.firstOrNull { it.id == openId }
@@ -147,6 +160,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
         r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
         if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
         repos.forEach { repo ->
             ActionRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint()), stringResource(Res.string.ext_remove)) { removeRepoUrl = repo.url }
@@ -155,7 +169,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 
     if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
         installed.forEach { ext ->
-            val update = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
+            val update = if (ext.isLocal) null else updateFor(ext, offered)
             SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
                 if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
                     Text(stringResource(Res.string.ext_update))

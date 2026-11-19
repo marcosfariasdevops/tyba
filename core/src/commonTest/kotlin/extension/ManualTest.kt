@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import kotlinx.coroutines.runBlocking
@@ -65,5 +66,23 @@ class ManualTest {
         assertFalse(LOCAL_REPO in l.exportBackup().decodeToString())
         l.uninstall("test.ext")
         assertEquals(null, l.openRuntime("test.ext"))
+    }
+
+    @Test fun grantsDoNotOutliveUninstall() = runBlocking<Unit> {
+        val l = testLibrary()
+        val dao = l.db.extensions()
+        val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
+        l.installUnsigned(ext, approved = true)
+        dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
+        l.uninstall("test.ext")
+        assertTrue(dao.grantsOf("test.ext").isEmpty())
+        dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
+        l.installUnsigned(ext, approved = true)
+        assertTrue(dao.grantsOf("test.ext").isEmpty())
+    }
+
+    @Test fun zipTotalIsCapped() {
+        val big = "a".repeat(9 shl 20)
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(zip("manifest.json" to m, "a.txt" to big, "b.txt" to big, "index.js" to CODE)) }
     }
 }
