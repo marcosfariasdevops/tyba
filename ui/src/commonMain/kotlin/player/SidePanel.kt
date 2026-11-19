@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.observePartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.ui.LocalQueueFeedback
+import io.gitlab.marcosfariasdev.tyba.ui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
@@ -93,6 +95,7 @@ internal fun SidePanel(
 ) {
     val entries by player.library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val queueFeedback = LocalQueueFeedback.current
     val chapters = n.detail?.chapters.orEmpty()
     val related = n.detail?.related.orEmpty()
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null)
@@ -122,7 +125,7 @@ internal fun SidePanel(
                             )
                         }
                     },
-                    label = { Text(stringResource(tabLabel(tab, n)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(tabLabel(tab, n)), Modifier.then(if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
         }

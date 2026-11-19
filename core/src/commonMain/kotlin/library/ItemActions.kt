@@ -28,6 +28,8 @@ public data class ItemActions(
     val disliked: Boolean = false,
     val watchLater: Boolean = false,
     val download: DownloadOffer? = DownloadOffer.AVAILABLE,
+    /** Up next in the queue: the menu offers Remove from queue instead of Add. */
+    val queued: Boolean = false,
 )
 
 /**
@@ -41,6 +43,7 @@ public fun itemActions(
     live: Boolean = item.type == ContentType.LIVE,
     offline: Boolean = false,
     choice: DownloadChoice? = null,
+    queued: Boolean = false,
 ): ItemActions {
     val status = download?.status
     val offer = when {
@@ -52,7 +55,7 @@ public fun itemActions(
         status == DownloadStatus.FAILED || status == DownloadStatus.MISSING -> DownloadOffer.RETRY
         else -> DownloadOffer.AVAILABLE
     }
-    return ItemActions(BuiltinPlaylist.LIKED in builtins, BuiltinPlaylist.DISLIKED in builtins, BuiltinPlaylist.WATCH_LATER in builtins, offer)
+    return ItemActions(BuiltinPlaylist.LIKED in builtins, BuiltinPlaylist.DISLIKED in builtins, BuiltinPlaylist.WATCH_LATER in builtins, offer, queued)
 }
 
 /** [itemActions] kept current from the Library (built-in playlists and the item's download row). */
@@ -60,4 +63,5 @@ public fun Library.itemActions(item: PlayItem, live: Boolean = item.type == Cont
     combine(
         builtinsContaining(item),
         db.downloads().observe().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
-    ) { b, d -> itemActions(item, b, d, live, offline, choice) }.distinctUntilChanged()
+        queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+    ) { b, d, q -> itemActions(item, b, d, live, offline, choice, q) }.distinctUntilChanged()

@@ -170,4 +170,58 @@ class QueueTest {
         l.clearQueue()
         assertEquals(emptyList(), l.ids())
     }
+
+    @Test
+    fun enqueueReportsWhatHappened() = runTest {
+        val l = testLibrary()
+        assertEquals(QueueOutcome.Added, l.enqueue(item("a")).outcome)
+        assertEquals(QueueOutcome.Added, l.enqueue(item("b")).outcome)
+        assertEquals(QueueOutcome.AlreadyQueued, l.enqueue(item("a")).outcome)
+        assertEquals(listOf("a", "b"), l.ids())
+        l.advanceQueue()
+        val again = l.enqueue(item("a"))
+        assertEquals(QueueOutcome.Added, again.outcome)
+        assertEquals(0, again.previousIndex)
+        assertEquals(listOf("b", "a"), l.ids())
+    }
+
+    @Test
+    fun playNextReportsWhatHappened() = runTest {
+        val l = testLibrary()
+        val first = l.playNext(item("a"))
+        assertEquals(QueueOutcome.Added, first.outcome)
+        assertEquals(true, first.upNextWasEmpty)
+        l.enqueue(item("b")); l.enqueue(item("c"))
+        assertEquals(QueueOutcome.AlreadyNext, l.playNext(item("a")).outcome)
+        val moved = l.playNext(item("c"))
+        assertEquals(QueueOutcome.MovedNext, moved.outcome)
+        assertEquals(2, moved.previousIndex)
+        assertEquals(listOf("c", "a", "b"), l.ids())
+        val fresh = l.playNext(item("d"))
+        assertEquals(QueueOutcome.Added, fresh.outcome)
+        assertEquals(false, fresh.upNextWasEmpty)
+    }
+
+    @Test
+    fun undoRestoresTheQueue() = runTest {
+        val l = filled()
+        val added = l.enqueue(item("x"))
+        l.undoQueue(item("x"), added)
+        assertEquals(listOf("a", "b", "c"), l.ids())
+        val moved = l.playNext(item("c"))
+        l.undoQueue(item("c"), moved)
+        assertEquals(listOf("a", "b", "c"), l.ids())
+        val dup = l.enqueue(item("a"))
+        l.undoQueue(item("a"), dup)
+        assertEquals(listOf("a", "b", "c"), l.ids())
+    }
+
+    @Test
+    fun itemActionsSeesQueuedOnlyWhileUpNext() = runTest {
+        val l = filled()
+        assertEquals(true, l.itemActions(item("a")).first().queued)
+        l.advanceQueue()
+        assertEquals(false, l.itemActions(item("a")).first().queued)
+        assertEquals(false, l.itemActions(item("zzz")).first().queued)
+    }
 }
