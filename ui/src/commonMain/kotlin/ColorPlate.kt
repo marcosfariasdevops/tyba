@@ -19,8 +19,8 @@ internal data class PlateDot(val x: Float, val y: Float, val r: Float, val figur
 
 private const val SHADES = 3
 private const val GAP = 0.004f
-private val RADII = floatArrayOf(0.045f, 0.035f, 0.028f, 0.022f, 0.017f, 0.013f)
-private const val ATTEMPTS = 1500
+private val RADII = floatArrayOf(0.04f, 0.03f, 0.024f, 0.019f, 0.015f, 0.012f, 0.009f)
+private const val ATTEMPTS = 4000
 
 // why: 5x7 bitmaps, one string per row, only the digits a plate shows
 private val Font = mapOf(
