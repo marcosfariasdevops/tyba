@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.ktor.client.HttpClient
@@ -122,8 +123,18 @@ class ReposTest {
         repeat(100) { if (l.db.extensions().storeOf("test.ext").isEmpty()) delay(50) }
         assertEquals("x", l.db.extensions().storeOf("test.ext").single().value)
         assertNotNull(l.openRuntime("test.ext")).close()
+        l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
         l.removeRepo(url)
+        assertTrue(l.db.extensions().grantsOf("test.ext").isEmpty())
         assertTrue(l.db.extensions().listRepos().isEmpty())
         assertNull(l.db.extensions().installed("test.ext"))
+    }
+
+    @Test fun restoredGrantsApplyToRepoInstall() = runBlocking<Unit> {
+        val l = lib()
+        l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
+        l.trustRepo(l.previewRepo("repo.test"))
+        l.install(url, entry(), approved = true)
+        assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
     }
 }

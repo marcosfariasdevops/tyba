@@ -24,6 +24,7 @@ public interface ExtensionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun addGrants(grants: List<Grant>)
     @Query("SELECT domain FROM grants WHERE extensionId = :extensionId ORDER BY domain") public suspend fun grantsOf(extensionId: String): List<String>
     @Query("DELETE FROM grants WHERE extensionId = :extensionId AND domain = :domain") public suspend fun removeGrant(extensionId: String, domain: String)
+    @Query("DELETE FROM grants WHERE extensionId = :extensionId") public suspend fun deleteGrantsOf(extensionId: String)
     @Query("DELETE FROM grants") public suspend fun deleteAllGrants()
     @Query("SELECT * FROM extension_store WHERE extensionId = :extensionId") public suspend fun storeOf(extensionId: String): List<StoredValue>
     @Upsert public suspend fun putStore(value: StoredValue)

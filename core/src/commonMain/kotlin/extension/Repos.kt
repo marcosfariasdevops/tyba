@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.core.library.currentImagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
@@ -77,9 +79,21 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
     return InstallResult.Installed
 }
 
-public suspend fun Library.uninstall(id: String): Unit = db.extensions().deleteInstalled(id)
+// why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
+public suspend fun Library.uninstall(id: String): Unit = db.useWriterConnection { tx ->
+    tx.immediateTransaction {
+        db.extensions().deleteGrantsOf(id)
+        db.extensions().deleteInstalled(id)
+    }
+}
 
-public suspend fun Library.removeRepo(url: String): Unit = db.extensions().deleteRepo(url)
+public suspend fun Library.removeRepo(url: String): Unit = db.useWriterConnection { tx ->
+    tx.immediateTransaction {
+        val dao = db.extensions()
+        dao.installedFrom(url).forEach { dao.deleteGrantsOf(it.id) }
+        dao.deleteRepo(url)
+    }
+}
 
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
 

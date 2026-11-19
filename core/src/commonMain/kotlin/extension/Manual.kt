@@ -91,6 +91,7 @@ public suspend fun Library.installUnsigned(ext: UnsignedExtension, approved: Boo
     if (existing != null && !existing.isLocal) throw ExtensionRejected("${m.id} is installed from a repo; uninstall it first")
     val newDomains = domainsNeedingApproval(existing?.parsedManifest(), m)
     if (newDomains.isNotEmpty() && !approved) return InstallResult.NeedsApproval(newDomains)
+    if (existing == null) dao.deleteGrantsOf(m.id)
     dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
     dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
     return InstallResult.Installed
