@@ -21,6 +21,9 @@ public data class FeedFilter(
     val categories: Set<String> = emptySet(),
 )
 
+public fun Group.includes(source: String, member: Boolean): Boolean =
+    (allChannels || member) && (sources.isEmpty() || source in sources)
+
 public fun filterFeed(
     items: List<FeedItem>,
     group: Group?,
@@ -30,9 +33,8 @@ public fun filterFeed(
 ): List<FeedItem> =
     items.filter { i ->
         (group == null ||
-            ((group.allChannels || SubKey(i.source, i.creatorId) in members) &&
-                (group.types.isEmpty() || i.type in group.types) &&
-                (group.sources.isEmpty() || i.source in group.sources))) &&
+            (group.includes(i.source, SubKey(i.source, i.creatorId) in members) &&
+                (group.types.isEmpty() || i.type in group.types))) &&
             (filter.types.isEmpty() || i.type in filter.types) &&
             (filter.sources.isEmpty() || i.source in filter.sources) &&
             (filter.categories.isEmpty() || categoryOf(i) in filter.categories)
