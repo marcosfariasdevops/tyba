@@ -26,13 +26,19 @@ internal data class Accessibility(
     val reduceMotion: Boolean = false,
     val correction: CorrectionType = CorrectionType.OFF,
     val correctionIntensity: CorrectionIntensity = CorrectionIntensity.MEDIUM,
+    val wholeApp: Boolean = false,
 ) {
     /** The color-correction matrix in force, or null when correction is off or high contrast overrides it. */
     val matrix: FloatArray? by lazy(LazyThreadSafetyMode.NONE) {
         if (correction == CorrectionType.OFF || highContrast) null else correctionMatrix(correction, correctionIntensity)
     }
 
-    fun correct(c: Color): Color = matrix?.let(c::corrected) ?: c
+    // why: with the whole-app scope the window filter corrects every pixel, so correcting colors per role as well would apply it twice
+    val roleMatrix: FloatArray? get() = if (wholeApp) null else matrix
+
+    val windowMatrix: FloatArray? get() = if (wholeApp) matrix else null
+
+    fun correct(c: Color): Color = roleMatrix?.let(c::corrected) ?: c
 }
 
 internal val Color.appCorrected: Color @Composable get() = LocalAccessibility.current.correct(this)
