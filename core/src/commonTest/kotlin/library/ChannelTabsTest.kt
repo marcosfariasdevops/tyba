@@ -1,0 +1,117 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab.LIVE
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab.SHORTS
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab.VIDEOS
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private fun item(id: String) = Item(id, ContentType.VIDEO, id, "https://e/$id")
+private fun list(vararg ids: String, cursor: String? = null) = TabPage(items = ids.map(::item), nextCursor = cursor)
+
+private class Fixture(scope: TestScope, val cache: Map<CreatorTab, TabPage> = emptyMap(), var fetcher: suspend (CreatorTab, String?) -> TabPage = { _, _ -> TabPage() }) {
+    val calls = mutableListOf<Pair<CreatorTab, String?>>()
+    val tabs = ChannelTabs(scope.backgroundScope, { cache[it] }, { t, c -> calls += t to c; fetcher(t, c) })
+}
+
+class ChannelTabsTest {
+    @Test fun defaultTab() = runTest {
+        fun pick(avail: List<CreatorTab>, pref: CreatorTab? = null) = Fixture(this).tabs.also { it.setTabs(avail, pref) }.selected.value
+        assertEquals(VIDEOS, pick(listOf(SHORTS, VIDEOS)))
+        assertEquals(SHORTS, pick(listOf(SHORTS, LIVE)))
+        assertEquals(LIVE, pick(listOf(SHORTS, VIDEOS, LIVE), LIVE))
+        assertEquals(VIDEOS, pick(listOf(SHORTS, VIDEOS), LIVE))
+    }
+
+    @Test fun cachedPageThenFetch() = runTest {
+        val gate = CompletableDeferred<TabPage>()
+        val f = Fixture(this, mapOf(VIDEOS to list("a")), { _, _ -> gate.await() })
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        val s = f.tabs.state(VIDEOS)
+        assertEquals(list("a"), s.value.page)
+        assertTrue(s.value.loading)
+        gate.complete(list("b", cursor = "n"))
+        runCurrent()
+        assertEquals(list("b", cursor = "n"), s.value.page)
+        assertEquals("n", s.value.cursor)
+        assertFalse(s.value.loading)
+    }
+
+    @Test fun loadMoreMergesDistinct() = runTest {
+        val f = Fixture(this)
+        f.fetcher = { _, c ->
+            if (c == null) list("1", "2", cursor = "p2")
+            else TabPage(listOf(item("2"), item("3")), listOf(PlaylistRef("p", "p", "u")), listOf(Post("q", "u")))
+        }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        f.tabs.loadMore()
+        runCurrent()
+        val s = f.tabs.state(VIDEOS).value
+        assertEquals(listOf("1", "2", "3"), s.page!!.items.map { it.id })
+        assertEquals(listOf("p"), s.page!!.playlists.map { it.id })
+        assertEquals(listOf("q"), s.page!!.posts.map { it.id })
+        assertNull(s.cursor)
+        assertEquals(listOf<Pair<CreatorTab, String?>>(VIDEOS to null, VIDEOS to "p2"), f.calls)
+        f.tabs.loadMore()
+        runCurrent()
+        assertEquals(2, f.calls.size)
+    }
+
+    @Test fun loadMoreIgnoredWhileLoading() = runTest {
+        val gate = CompletableDeferred<TabPage>()
+        val f = Fixture(this, fetcher = { _, c -> if (c == null) list("1", cursor = "p2") else gate.await() })
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        f.tabs.loadMore()
+        runCurrent()
+        assertTrue(f.tabs.state(VIDEOS).value.loadingMore)
+        f.tabs.loadMore()
+        runCurrent()
+        assertEquals(2, f.calls.size)
+        gate.complete(list("2"))
+    }
+
+    @Test fun startsOncePerTab() = runTest {
+        val f = Fixture(this)
+        f.tabs.setTabs(listOf(VIDEOS, SHORTS))
+        runCurrent()
+        f.tabs.select(SHORTS)
+        f.tabs.select(VIDEOS)
+        f.tabs.setTabs(listOf(VIDEOS, SHORTS))
+        runCurrent()
+        assertEquals(listOf<Pair<CreatorTab, String?>>(VIDEOS to null, SHORTS to null), f.calls)
+    }
+
+    @Test fun errorKeepsCachedOrEmpty() = runTest {
+        val boom: suspend (CreatorTab, String?) -> TabPage = { _, _ -> throw IllegalStateException("boom") }
+        val f = Fixture(this, mapOf(VIDEOS to list("a")), boom)
+        f.tabs.setTabs(listOf(VIDEOS, SHORTS))
+        f.tabs.select(SHORTS)
+        runCurrent()
+        f.tabs.state(VIDEOS).value.let { assertEquals("boom", it.error); assertEquals(list("a"), it.page); assertFalse(it.loading) }
+        f.tabs.state(SHORTS).value.let { assertEquals("boom", it.error); assertEquals(TabPage(), it.page); assertFalse(it.loading) }
+    }
+
+    @Test fun selectUnknownTabIgnored() = runTest {
+        val f = Fixture(this)
+        f.tabs.setTabs(listOf(VIDEOS))
+        f.tabs.select(LIVE)
+        runCurrent()
+        assertEquals(VIDEOS, f.tabs.selected.value)
+        assertEquals(1, f.calls.size)
+    }
+}

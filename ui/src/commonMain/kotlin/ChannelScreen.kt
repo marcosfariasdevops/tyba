@@ -26,10 +26,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import io.gitlab.marcosfariasdev.tyba.core.library.TabPage
 import io.gitlab.marcosfariasdev.tyba.core.library.cachedChannelInfo
-import io.gitlab.marcosfariasdev.tyba.core.library.cachedTab
-import io.gitlab.marcosfariasdev.tyba.core.library.channelTab
+import io.gitlab.marcosfariasdev.tyba.core.library.channelTabs
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
@@ -80,7 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.unsubscribe
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -102,15 +99,6 @@ internal fun compactCount(n: Long): String {
 }
 
 private class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
-
-private class TabState {
-    var page by mutableStateOf<TabPage?>(null)
-    var cursor by mutableStateOf<String?>(null)
-    var loading by mutableStateOf(false)
-    var loadingMore by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var started = false
-}
 
 @Composable
 private fun CreatorTab.label() = stringResource(
@@ -162,49 +150,14 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var subscribing by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
-    val states = remember(route) { CreatorTab.entries.associateWith { TabState() } }
-
+    val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
     val remote = info?.hasUploads == true
     val tabs = info?.tabs.orEmpty()
-    val tab = if (!remote) null else CreatorTab.entries.firstOrNull { it.name == savedTab && it in tabs } ?: tabs.firstOrNull { it == CreatorTab.VIDEOS } ?: tabs.firstOrNull()
-    val state = tab?.let { states.getValue(it) }
-
-    fun load(t: CreatorTab, more: Boolean) {
-        val st = states.getValue(t)
-        if (st.loading) return
-        scope.launch {
-            st.loading = true
-            st.loadingMore = more
-            st.error = null
-            try {
-                val next = library.channelTab(route.source, route.creatorId, t, if (more) st.cursor else null)
-                val old = st.page
-                st.page = if (more && old != null) TabPage(
-                    (old.items + next.items).distinctBy { it.id }, (old.playlists + next.playlists).distinctBy { it.id },
-                    (old.posts + next.posts).distinctBy { it.id }, next.nextCursor,
-                ) else next
-                st.cursor = next.nextCursor
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                st.error = e.message ?: e::class.simpleName
-                if (st.page == null) st.page = TabPage()
-            } finally {
-                st.loading = false
-                st.loadingMore = false
-            }
-        }
+    LaunchedEffect(holder, info) {
+        if (info?.hasUploads == true) holder.setTabs(info?.tabs.orEmpty(), CreatorTab.entries.firstOrNull { it.name == savedTab })
     }
-
-    // why: the cached first page is drawn at once, then replaced in place by the fetch
-    LaunchedEffect(route, tab) {
-        val t = tab ?: return@LaunchedEffect
-        val st = states.getValue(t)
-        if (st.started) return@LaunchedEffect
-        st.started = true
-        st.page = library.cachedTab(route.source, route.creatorId, t)
-        load(t, more = false)
-    }
+    val tab = if (!remote) null else holder.selected.collectAsState().value
+    val state = tab?.let { holder.state(it).collectAsState().value }
     val local by remember(route, info) {
         if (info == null || remote) flowOf(null)
         else library.localChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
@@ -275,7 +228,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
                         ) {
                             tabs.forEach { t ->
-                                Tab(t == tab, { savedTab = t.name }, Modifier.height(48.dp)) {
+                                Tab(t == tab, { savedTab = t.name; holder.select(t) }, Modifier.height(48.dp)) {
                                     Text(t.label(), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall,
                                         color = if (t == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -342,7 +295,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     }
                     if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
                     else if (state.cursor != null && !state.loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ load(tab, more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                        TextButton({ holder.loadMore() }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                     }
                 }
             }
