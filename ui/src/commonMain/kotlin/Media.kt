@@ -120,6 +120,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.itemStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.maxColumnsFor
@@ -158,12 +160,6 @@ internal fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()):
 @Composable
 internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? =
     listOfNotNull(creator, publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
-
-internal fun watchProgress(finished: Boolean, positionMillis: Long, durationMillis: Long?): Float? = when {
-    finished -> 1f
-    durationMillis != null && durationMillis > 0 && positionMillis > 0 -> (positionMillis.toFloat() / durationMillis).coerceIn(0f, 1f)
-    else -> null
-}
 
 @Composable
 internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
@@ -573,10 +569,9 @@ internal fun MediaEntry(
     compactMeta: String? = meta,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    /** Overrides the watch progress (the Downloads page's byte progress). */
     progress: Float? = null,
     indeterminate: Boolean = false,
-    watched: Boolean = false,
-    downloaded: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     primary: ItemAction? = null,
     queueActions: Boolean = true,
@@ -585,15 +580,19 @@ internal fun MediaEntry(
     badge: String? = null,
     source: SourceBadge? = null,
 ) {
+    val library = LocalPlayerUi.current.library
+    val status by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
+        .collectAsState(library.itemStatusNow(item.source, item.itemId))
+    val shown = progress ?: status.progress
     if (layout.list) MediaRow(
-        item, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
-        watched = watched, downloaded = downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
+        item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+        watched = status.watched, downloaded = status.downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
         creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
-        compact = layout.compact, large = layout.large, progress = progress, indeterminate = indeterminate,
-        watched = watched, downloaded = downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
+        compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+        watched = status.watched, downloaded = status.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
         creatorLink = creatorLink, badge = badge, source = source,
     )
 }

@@ -13,6 +13,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 
 public class Library(
@@ -29,6 +33,14 @@ public class Library(
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
+    // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
+    internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
+        combine(db.history().observe(), db.downloads().observe()) { history, downloads ->
+            val done = downloads.filter { it.status == DownloadStatus.DONE }.map { "${it.source}/${it.itemId}" }.toSet()
+            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.finished, watchProgress(it.finished, it.positionMillis, it.durationMillis)) }
+            (byKey.keys + done).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done) }
+        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    }
     internal val categorizing: Mutex = Mutex()
     @Volatile internal var avatarJob: Job? = null
     public val pacers: Pacers = Pacers()

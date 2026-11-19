@@ -53,7 +53,6 @@ import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.key
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
@@ -70,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.fetchMissingAvatarsLater
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.watched
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -119,10 +117,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
-    val watched by remember { library.watched() }.collectAsState(emptyMap())
     val player = LocalPlayerUi.current
-    val allDownloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
-    val downloaded = remember(allDownloads) { allDownloads.filter { it.status == DownloadStatus.DONE }.map { it.key }.toSet() }
     val cardDone by remember { library.archiveCardDone() }.collectAsState(true)
     var refreshing by remember { mutableStateOf(false) }
     var sourceSheet by remember { mutableStateOf(false) }
@@ -212,12 +207,9 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
-                                    val history = watched["${item.source}/${item.itemId}"]
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
-                                        progress = history?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
-                                        watched = history?.finished == true, downloaded = "${item.source}/${item.itemId}" in downloaded,
                                     )
                                 }
                             }
