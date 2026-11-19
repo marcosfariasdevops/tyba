@@ -13,8 +13,7 @@
       "status": "merged"
     },
     "001.5": {
-      "reason": "mst finish failed: next: fix what failed (the gate, or the CI whose log is above), commit, then: mst finish feat/audit-2026-11-001.5  (if the output says dev is already merged, do it on a new branch)",
-      "status": "blocked"
+      "status": "done"
     }
   },
   "waves": {}
