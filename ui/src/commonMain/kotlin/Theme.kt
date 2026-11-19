@@ -208,6 +208,7 @@ internal object Sizes {
     val header = 64.dp
     val headerSearch = 360.dp
     val floatingPlayer = 360.dp
+    val snackbarMax = 600.dp // Material's widest snackbar, what the mini-player's lift assumes
 }
 
 /** Behind text and badges drawn over artwork. */
