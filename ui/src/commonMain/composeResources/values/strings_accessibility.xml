@@ -1,6 +1,6 @@
 <resources>
     <string name="a11y_title">Accessibility</string>
-    <string name="a11y_settings_hint">High contrast and animations</string>
+    <string name="a11y_settings_hint">High contrast, color correction and animations</string>
     <string name="a11y_high_contrast">High contrast</string>
     <string name="a11y_high_contrast_hint">Yellow on black, with visible outlines; overrides the theme</string>
     <string name="a11y_animations">Animations</string>
@@ -8,4 +8,25 @@
     <string name="a11y_animations_system">Follow system</string>
     <string name="a11y_animations_on">On</string>
     <string name="a11y_animations_off">Off</string>
+    <string name="a11y_cc_off">Off</string>
+    <string name="a11y_cc_protan">Protanopia</string>
+    <string name="a11y_cc_deutan">Deuteranopia</string>
+    <string name="a11y_cc_tritan">Tritanopia</string>
+    <string name="a11y_cc_cc">Color correction</string>
+    <string name="a11y_cc_cc_hint">Pick the plate where you can read the number.</string>
+    <string name="a11y_cc_intensity">Intensity</string>
+    <string name="a11y_cc_intensity_light">Light</string>
+    <string name="a11y_cc_intensity_medium">Medium</string>
+    <string name="a11y_cc_intensity_strong">Strong</string>
+    <string name="a11y_cc_scope">Applies to</string>
+    <string name="a11y_cc_scope_app">App colors</string>
+    <string name="a11y_cc_scope_whole">Whole app</string>
+    <string name="a11y_cc_scope_hint">App colors corrects the theme and labels. Whole app also corrects images and video.</string>
+    <string name="a11y_cc_mac_note">macOS also has Color Filters in System Settings > Accessibility > Display.</string>
+    <string name="a11y_cc_os_on">System color correction is on (%1$s)</string>
+    <string name="a11y_cc_os_on_any">System color correction is on</string>
+    <string name="a11y_cc_os_off">System color correction is off</string>
+    <string name="a11y_cc_os_open">Open system setting</string>
+    <string name="a11y_cc_double">Correcting twice distorts colors. Turn off one of the two.</string>
+    <string name="a11y_cc_hc_note">High contrast overrides color correction.</string>
 </resources>

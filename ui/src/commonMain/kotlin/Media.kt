@@ -218,16 +218,16 @@ internal fun Thumbnail(
         val squareArt = type == ContentType.PODCAST || type == ContentType.MUSIC
         // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
         if (url != null && !failed && squareArt) AsyncImage(
-            url, null, Modifier.fillMaxSize().blur(Spacing.lg),
+            url, null, Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
             contentScale = ContentScale.Crop,
             alpha = if (watched) 0.15f else 0.35f,
         )
         if (url != null && !failed) when (type) {
             ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha) { failed = true }
             ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha) { failed = true }
-            else -> AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
+            else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
         }
-        if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.copy(alpha = 0.55f), Color.Transparent))))
+        if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (source != null) ExtensionIcon(source.name, source.icon, 20.dp, label = true)
             if (membersOnly) MembersOnlyBadge()

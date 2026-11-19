@@ -30,7 +30,7 @@ internal fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avat
     var failed by remember(icon) { mutableStateOf(false) }
     val mod = if (label) Modifier.semantics { contentDescription = name } else Modifier.clearAndSetSemantics {}
     if (icon == null || failed) androidx.compose.foundation.layout.Box(mod) { Avatar(name, null, size) }
-    else AsyncImage(icon, null, mod.size(size).clip(RoundedCornerShape(size * 0.22f)), contentScale = ContentScale.Fit, onError = { failed = true })
+    else AsyncImage(icon, null, mod.size(size).clip(RoundedCornerShape(size * 0.22f)).mediaCorrection(), contentScale = ContentScale.Fit, onError = { failed = true })
 }
 
 /** Icon bytes of every installed extension that has a valid one, by extension id (= item source). */

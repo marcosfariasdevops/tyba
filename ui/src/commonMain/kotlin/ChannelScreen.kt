@@ -186,7 +186,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
                         c.banner?.let {
                             Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                                AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
