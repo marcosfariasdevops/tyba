@@ -1,0 +1,34 @@
+package io.gitlab.marcosfariasdev.tyba.desktop
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import io.gitlab.marcosfariasdev.tyba.core.lock.AppLock
+import java.awt.Window
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
+
+// why: ADR 0017, away is the window minimised or unfocused; focus moving to one of our own dialogs is not away
+@Composable
+internal fun LockOnLeave(window: Window, lock: AppLock) = DisposableEffect(window, lock) {
+    val listener = object : WindowFocusListener {
+        override fun windowGainedFocus(e: WindowEvent) = lock.back()
+        override fun windowLostFocus(e: WindowEvent) {
+            if (generateSequence(e.oppositeWindow) { it.owner }.none { it == window }) lock.away()
+        }
+    }
+    window.addWindowFocusListener(listener)
+    onDispose { window.removeWindowFocusListener(listener) }
+}
+
+/** Ctrl+L locks; the key passes on while the lock is off. */
+internal fun lockShortcut(lock: AppLock, e: KeyEvent): Boolean {
+    if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || e.key != Key.L || !lock.enabled.value) return false
+    lock.lockNow()
+    return true
+}
