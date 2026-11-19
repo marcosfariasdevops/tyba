@@ -5,10 +5,47 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+private const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis IS NULL, f.publishedAtMillis DESC, f.fetchedAtMillis DESC LIMIT :limit"
+
+// why: a flag per set, because an empty set means "any" and not "none"
+private const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
+    "(:noGroup OR ((:allChannels OR EXISTS (SELECT 1 FROM group_members m WHERE m.groupId = :groupId AND m.source = f.source AND m.creatorId = f.creatorId)) " +
+    "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
+    "AND (:anyType OR f.type IN (:types)) AND (:anySource OR f.source IN (:sources))"
+
 @Dao
 public interface FeedDao {
     @Query("SELECT * FROM feed_items ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observe(): Flow<List<FeedItem>>
+
+    /** The newest [limit] items that pass the group and the filter's types and sources; see [Library.feed] for the arguments. */
+    @Query(FEED_WHERE + NEWEST_FIRST)
+    public fun observeFiltered(
+        noGroup: Boolean, allChannels: Boolean, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
+        anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, limit: Int,
+    ): Flow<List<FeedItem>>
+
+    /** Like [observeFiltered], keeping only items whose subscription's category is one of [categories]. */
+    @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories))" + NEWEST_FIRST)
+    public fun observeFilteredByChannelCategory(
+        noGroup: Boolean, allChannels: Boolean, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
+        anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, categories: List<String>, limit: Int,
+    ): Flow<List<FeedItem>>
+
+    /** Like [observeFiltered], keeping only items whose own category is one of [categories]. */
+    @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories))" + NEWEST_FIRST)
+    public fun observeFilteredByItemCategory(
+        noGroup: Boolean, allChannels: Boolean, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
+        anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, categories: List<String>, limit: Int,
+    ): Flow<List<FeedItem>>
+
+    /** Items of subscriptions with always-archive on, published after it was turned on, lives left out. */
+    @Query(
+        "SELECT f.* FROM feed_items f JOIN subscriptions s ON s.source = f.source AND s.creatorId = f.creatorId " +
+            "WHERE s.alwaysArchiveSinceMillis IS NOT NULL AND f.publishedAtMillis > s.alwaysArchiveSinceMillis AND f.type != 'LIVE'",
+    )
+    public fun observeAlwaysArchive(): Flow<List<FeedItem>>
+
     @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observeByCreator(source: String, creatorId: String): Flow<List<FeedItem>>
     @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC LIMIT :limit")

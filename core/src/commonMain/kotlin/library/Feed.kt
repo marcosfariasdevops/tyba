@@ -6,15 +6,28 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 public data class FeedFilter(
     val groupId: Long? = null,
@@ -27,41 +40,40 @@ public data class FeedFilter(
 public fun Group.includes(source: String, member: Boolean): Boolean =
     (allChannels || member) && (sources.isEmpty() || source in sources)
 
-public fun filterFeed(
-    items: List<FeedItem>,
-    group: Group?,
-    members: Set<SubKey>,
-    filter: FeedFilter,
-    categoryOf: (FeedItem) -> String? = { null },
-): List<FeedItem> =
-    items.filter { i ->
-        (group == null ||
-            (group.includes(i.source, SubKey(i.source, i.creatorId) in members) &&
-                (group.types.isEmpty() || i.type in group.types))) &&
-            (filter.types.isEmpty() || i.type in filter.types) &&
-            (filter.sources.isEmpty() || i.source in filter.sources) &&
-            (filter.categories.isEmpty() || categoryOf(i) in filter.categories)
-    }
+/** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
+public const val FEED_PAGE: Int = 200
 
-// shortcut: filters in memory over the whole cache; move to SQL if the cache grows past a few thousand rows
-public fun Library.feed(filter: FeedFilter): Flow<List<FeedItem>> =
-    combine(db.feed().observe(), db.groups().observe(), db.groups().observeMembers(), itemCategoryMap(filter)) { items, groups, members, cats ->
-        val group = filter.groupId?.let { id -> groups.firstOrNull { it.id == id } }
-        val keys = members.filter { it.groupId == group?.id }.map { SubKey(it.source, it.creatorId) }.toSet()
-        filterFeed(items, group, keys, filter, cats)
-    }
+/**
+ * The newest [limit] feed items that pass [filter], newest first, updated on every write. A [FeedFilter.groupId]
+ * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE): Flow<List<FeedItem>> {
+    val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
+    val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
+    return combine(group, mode) { g, m -> g to m }.distinctUntilChanged().flatMapLatest { (g, m) -> feedQuery(filter, g, m, limit) }
+}
 
-// why: by channel an item takes its subscription's category, by video its own
-private fun Library.itemCategoryMap(filter: FeedFilter): Flow<(FeedItem) -> String?> =
-    if (filter.categories.isEmpty()) flowOf { _ -> null }
-    else combine(categoryMode(), db.itemCategories().observe(), db.subscriptions().observe()) { mode, cats, subs ->
-        if (mode == CategoryMode.CHANNEL) {
-            val bySub = subs.associate { it.key to it.category }
-            return@combine { i: FeedItem -> bySub[SubKey(i.source, i.creatorId)] }
-        }
-        val byItem = cats.associate { (it.source to it.itemId) to it.category }
-        return@combine { i: FeedItem -> byItem[i.source to i.itemId] }
+// why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
+private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryMode, limit: Int): Flow<List<FeedItem>> {
+    val dao = db.feed()
+    val gSources = group?.sources.orEmpty().toList()
+    val gTypes = group?.types.orEmpty().map { it.name }
+    val types = filter.types.map { it.name }
+    val sources = filter.sources.toList()
+    val categories = filter.categories.toList()
+    val noGroup = group == null
+    val all = group?.allChannels ?: true
+    val id = group?.id ?: 0
+    return when {
+        categories.isEmpty() ->
+            dao.observeFiltered(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, limit)
+        mode == CategoryMode.CHANNEL ->
+            dao.observeFilteredByChannelCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, categories, limit)
+        else ->
+            dao.observeFilteredByItemCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, categories, limit)
     }
+}
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
     sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly,
@@ -74,6 +86,44 @@ internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
 
 public data class RefreshProgress(val done: Int, val total: Int)
 
+/** When a buffer of writes is due: [size] entries, or [every] since the last flush so a slow source still shows its results. */
+internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds) {
+    private var last = TimeSource.Monotonic.markNow()
+    fun due(pending: Int): Boolean = pending >= size || (pending > 0 && last.elapsedNow() >= every)
+    fun flushed() { last = TimeSource.Monotonic.markNow() }
+}
+
+// why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
+internal const val WRITE_BATCH: Int = 50
+
+private class RefreshWrites(private val lib: Library) {
+    private val lock = Mutex()
+    private val items = ArrayList<FeedItem>()
+    private val results = ArrayList<Triple<SubKey, Long, String?>>()
+    private val rule = FlushRule()
+
+    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = lock.withLock {
+        items += fetched
+        results += Triple(sub.key, lib.clock(), error)
+        if (rule.due(results.size)) write()
+    }
+
+    suspend fun flush() = lock.withLock { write() }
+
+    private suspend fun write() {
+        if (results.isEmpty()) return
+        lib.db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                lib.db.feed().upsertAll(items)
+                for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
+            }
+        }
+        items.clear()
+        results.clear()
+        rule.flushed()
+    }
+}
+
 public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): RefreshResult {
     val subs = db.subscriptions().list()
     val failed = HashMap<SubKey, String>()
@@ -81,6 +131,7 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
     var noExtension = 0
     val gate = Semaphore(4)
     var done = 0
+    val writes = RefreshWrites(this)
     onProgress(RefreshProgress(0, subs.size))
 
     // why: the callback runs outside the lock, with the count captured inside it
@@ -91,14 +142,14 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
 
     suspend fun attempt(sub: Subscription, block: suspend () -> List<FeedItem>) {
         try {
-            db.feed().upsertAll(block())
-            db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), null)
+            val items = block()
+            writes.add(sub, items, null)
             synchronized(failed) { refreshed++ }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val msg = e.errorText()
-            db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
+            writes.add(sub, emptyList(), msg)
             synchronized(failed) { failed[sub.key] = msg }
         }
         advance(1)
@@ -109,23 +160,25 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
         val jobs = rss.map { sub -> async { gate.withPermit { attempt(sub) { fetchFeed(sub.creatorId).items } } } } +
             ext.groupBy { it.source }.map { (source, group) ->
                 async {
+                    var fetched = emptyList<FeedItem>()
                     forEachOfSource(source, group, onOutcome = { sub, outcome ->
                         when (outcome) {
                             CallOutcome.Ok -> {
-                                db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), null)
+                                writes.add(sub, fetched, null)
                                 synchronized(failed) { refreshed++ }
                             }
                             is CallOutcome.Failed -> {
-                                db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), outcome.error)
+                                writes.add(sub, emptyList(), outcome.error)
                                 synchronized(failed) { failed[sub.key] = outcome.error }
                             }
                             CallOutcome.NotInstalled -> synchronized(failed) { noExtension++ }
                         }
+                        fetched = emptyList()
                         advance(1)
-                    }) { rt, sub -> db.feed().upsertAll(rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }) }
+                    }) { rt, sub -> fetched = rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) } }
                 }
             }
-        jobs.awaitAll()
+        try { jobs.awaitAll() } finally { withContext(NonCancellable) { writes.flush() } }
     }
     db.feed().deleteFetchedBefore(clock() - FEED_KEEP_MILLIS)
     categorizeLater()
