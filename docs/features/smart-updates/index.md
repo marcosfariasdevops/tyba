@@ -27,3 +27,8 @@ Plans for [#20](https://gitlab.com/marcosFariasDev/tyba/-/work_items/20) "[Perfo
 - The feed strip shows while a round is running and at least one source in it is under heavy load; the counts are that source's done/total for the round.
 - Stats are device-local (`device.updates.stats.<source>`), the toggle and cadences are synced settings.
 - "Last full refresh" = the end of the last round in which every subscription of the source was checked.
+
+## Verification
+
+- `./gradlew :core:jvmTest :ui:jvmTest :desktop:compileKotlinJvm` green after merging `dev` (new: `SmartUpdatesTest`, `HeavyLoadTest`, `UpdateStatsTest`, `UpdatesSettingsTest`, smart/limit cases in `FeedTest` and `RateLimitTest`). `FeedPagingTest` timed out once while core and ui tests ran together and passed on rerun.
+- Manual: feed strip during a heavy round, Refresh all, source-limit text and retry, Settings > Updates link to the extension page, avatars on screen after a 300+ import.
