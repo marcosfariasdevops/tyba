@@ -39,9 +39,12 @@ public data class Group(
     val types: Set<ContentType> = emptySet(),
     val sources: Set<String> = emptySet(),
     val allChannels: Boolean = false,
-    /** The source category this group collects when auto-grouping is on; it survives a rename. */
+    /** The source category this row collects when auto-grouping is on; non-null makes it a category, not a user group. */
     val autoCategory: String? = null,
 )
+
+/** A category belongs to the app: its members come from the source, and the user can only hide it, copy it or take channels out. */
+public val Group.isCategory: Boolean get() = autoCategory != null
 
 @Entity(
     tableName = "group_members",

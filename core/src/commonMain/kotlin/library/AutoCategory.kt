@@ -66,7 +66,10 @@ public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, 
 public fun Library.filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
     when (mode) {
         CategoryMode.VIDEO -> feedCategories()
-        else -> subscriptionCategories(mode).map { byKey -> byKey.values.flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
+        CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), hiddenCategories()) { byKey, hidden ->
+            byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        }
+        CategoryMode.OFF -> flowOf(emptyList())
     }.map { mode to it }
 }
 
@@ -181,14 +184,14 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
     writes.filed
 }
 
-// why: a group the user already named like the category (any case) is adopted rather than duplicated; runs inside the caller's transaction
+// why: a user group named like the category stays the user's; the category is its own row beside it. Runs inside the caller's transaction
 private suspend fun Library.fileNow(sub: Subscription, category: String): Boolean {
     db.subscriptions().setCategory(sub.source, sub.creatorId, category)
     if (category.isEmpty()) return false
-    val group = db.groups().byAutoCategory(category)
-        ?: db.groups().nameTaken(category, 0)?.copy(autoCategory = category)?.also { db.groups().update(listOf(it)) }
-        ?: Group(name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }
-    if (group.allChannels) return false
+    val group = db.groups().byAutoCategory(category) ?: newCategory(category)
     db.groups().addMembers(listOf(GroupMember(group.id, sub.source, sub.creatorId)))
     return true
 }
+
+internal suspend fun Library.newCategory(category: String): Group =
+    Group(name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }

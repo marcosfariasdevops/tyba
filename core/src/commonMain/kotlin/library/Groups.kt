@@ -54,7 +54,7 @@ public suspend fun Library.deleteGroup(id: Long) { db.groups().delete(id) }
 public suspend fun Library.moveGroup(id: Long, toIndex: Int) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            val list = db.groups().list().toMutableList()
+            val list = db.groups().listUserGroups().toMutableList()
             val from = list.indexOfFirst { it.id == id }
             if (from < 0) return@immediateTransaction
             val g = list.removeAt(from)
@@ -64,24 +64,25 @@ public suspend fun Library.moveGroup(id: Long, toIndex: Int) {
     }
 }
 
+/** Sets the user groups of [key]; its categories stay. */
 public suspend fun Library.setGroupsOf(key: SubKey, groupIds: Set<Long>) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            db.groups().clearGroupsOf(key.source, key.creatorId)
+            db.groups().clearUserGroupsOf(key.source, key.creatorId)
             db.groups().addMembers(groupIds.map { GroupMember(it, key.source, key.creatorId) })
         }
     }
 }
 
-/** Names of the groups holding [key], except [editingGroupId], in [groups] order. */
+/** Names of the user groups holding [key], except [editingGroupId], in [groups] order. */
 public fun alsoIn(key: SubKey, editingGroupId: Long?, groups: List<Group>, members: List<GroupMember>): List<String> {
     val ids = members.filter { it.source == key.source && it.creatorId == key.creatorId }.map { it.groupId }.toSet()
-    return groups.filter { it.id in ids && it.id != editingGroupId }.map { it.name }
+    return groups.filter { it.id in ids && it.id != editingGroupId && !it.isCategory }.map { it.name }
 }
 
 public fun Library.groupsBySubscription(): Flow<Map<SubKey, List<Group>>> =
     combine(db.groups().observe(), db.groups().observeMembers()) { groups, members ->
         val byId = groups.associateBy { it.id }
         members.groupBy({ SubKey(it.source, it.creatorId) }, { byId[it.groupId] })
-            .mapValues { (_, gs) -> gs.filterNotNull().sortedBy { it.position } }
+            .mapValues { (_, gs) -> gs.filterNotNull().filter { !it.isCategory }.sortedBy { it.position } }
     }
