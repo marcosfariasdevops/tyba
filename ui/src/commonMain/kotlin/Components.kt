@@ -147,6 +147,7 @@ internal class Shell(
     val reselectedRoutes: SharedFlow<String>,
     val topNav: Boolean = false,
     val openFailedSubscriptions: () -> Unit = {},
+    val openPlaylist: (RemotePlaylistRoute) -> Unit = {},
 )
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
