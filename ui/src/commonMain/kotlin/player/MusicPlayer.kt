@@ -86,9 +86,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
+import io.gitlab.marcosfariasdev.tyba.core.player.controlState
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.compactCount
@@ -107,11 +109,12 @@ private const val SheetDragThreshold = 40f
 
 @Composable
 internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit) {
+    val c = player.controller.controls.collectAsState().value ?: controlState(n, es)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         Backdrop(n)
         CompositionLocalProvider(LocalContentColor provides OnArt) {
-            if (maxWidth < Sizes.wideWindow) PhoneMusicPlayer(n, es, onCollapse, maxHeight * SheetFullFraction)
-            else WideMusicPlayer(player, n, es, onCollapse, roomy = maxWidth >= Sizes.musicRoomy)
+            if (maxWidth < Sizes.wideWindow) PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
+            else WideMusicPlayer(player, n, es, c, onCollapse, roomy = maxWidth >= Sizes.musicRoomy)
         }
     }
 }
@@ -181,7 +184,7 @@ private fun Progress(es: EngineState, n: NowPlaying, timesBeside: Boolean) {
 }
 
 @Composable
-private fun Transport(es: EngineState, large: Boolean) {
+private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
     val controller = LocalPlayerUi.current.controller
     val scope = rememberCoroutineScope()
     val loop by controller.loop.collectAsState()
@@ -204,7 +207,7 @@ private fun Transport(es: EngineState, large: Boolean) {
         Box {
             val label = stringResource(Res.string.player_speed)
             TextButton({ speedMenu = true }, Modifier.semantics { contentDescription = label }) {
-                Text("${es.speed}×", color = LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
+                Text(c.speedLabel, color = LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
             }
             SpeedMenu(speedMenu, { speedMenu = false }, SPEEDS, es.speed) { controller.setSpeed(it); speedMenu = false }
         }
@@ -212,15 +215,15 @@ private fun Transport(es: EngineState, large: Boolean) {
 }
 
 @Composable
-private fun Volume(es: EngineState, modifier: Modifier) {
-    val engine = LocalPlayerUi.current.platform.engine
+private fun Volume(c: ControlState, modifier: Modifier) {
+    val controller = LocalPlayerUi.current.controller
     val label = stringResource(Res.string.player_volume)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ engine.setMuted(!es.muted) }) {
-            if (es.muted || es.volume == 0f) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
+        IconButton(controller::toggleMute) {
+            if (c.muted) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
             else Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
         }
-        Slider(if (es.muted) 0f else es.volume, { engine.setVolume(it) }, Modifier.weight(1f).semantics { contentDescription = label })
+        Slider(c.volume, controller::setVolume, Modifier.weight(1f).semantics { contentDescription = label })
     }
 }
 
@@ -293,7 +296,7 @@ private fun ColumnScope.QueueTabs(n: NowPlaying) {
 }
 
 @Composable
-private fun BoxScope.PhoneMusicPlayer(n: NowPlaying, es: EngineState, onCollapse: () -> Unit, sheetMax: Dp) {
+private fun BoxScope.PhoneMusicPlayer(n: NowPlaying, es: EngineState, c: ControlState, onCollapse: () -> Unit, sheetMax: Dp) {
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(bottom = SheetPeek)) {
         TopBar(n, onCollapse)
@@ -302,7 +305,7 @@ private fun BoxScope.PhoneMusicPlayer(n: NowPlaying, es: EngineState, onCollapse
             TrackTitle(n, large = true)
             PlayerActions(n, compact = true)
             Progress(es, n, timesBeside = false)
-            Transport(es, large = true)
+            Transport(es, c, large = true)
         }
     }
     QueueSheet(queueOpen, { queueOpen = it }, sheetMax) { open ->
@@ -364,7 +367,7 @@ private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit, roomy: Boolean) {
+private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c: ControlState, onCollapse: () -> Unit, roomy: Boolean) {
     val related = remember(n.detail) { relatedOf(n) }
     Column(Modifier.fillMaxSize()) {
         TopBar(n, onCollapse)
@@ -402,12 +405,12 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, on
                 }
             }
         }
-        Dock(n, es, roomy)
+        Dock(n, es, c, roomy)
     }
 }
 
 @Composable
-private fun Dock(n: NowPlaying, es: EngineState, roomy: Boolean) {
+private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, roomy: Boolean) {
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -415,10 +418,10 @@ private fun Dock(n: NowPlaying, es: EngineState, roomy: Boolean) {
                 Column(Modifier.padding(horizontal = Spacing.md)) { TrackTitle(n, large = false) }
             }
             Column(Modifier.weight(1.3f)) {
-                Transport(es, large = false)
+                Transport(es, c, large = false)
                 Progress(es, n, timesBeside = true)
             }
-            if (roomy) Volume(es, Modifier.weight(0.7f).padding(start = Spacing.lg))
+            if (roomy) Volume(c, Modifier.weight(0.7f).padding(start = Spacing.lg))
         }
     }
 }

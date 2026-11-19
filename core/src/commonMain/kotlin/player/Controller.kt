@@ -39,7 +39,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -112,6 +115,10 @@ public class PlayerController(
     public val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
     private val _notices = MutableSharedFlow<PlayerNotice>(extraBufferCapacity = 16)
     public val notices: SharedFlow<PlayerNotice> = _notices
+
+    /** The controls' state; null while nothing plays. */
+    public val controls: StateFlow<ControlState?> =
+        combine(nowPlaying, engine.state) { np, s -> np?.let { controlState(it, s) } }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val played = ArrayDeque<PlayItem>()
     private val handled = mutableSetOf<Segment>()
@@ -236,6 +243,33 @@ public class PlayerController(
     public fun seekToFraction(f: Float) {
         engine.state.value.durationMillis?.let { seekTo((it * f.coerceIn(0f, 1f)).toLong()) }
     }
+
+    /** Carries out [a] when it acts on playback and returns true; returns false for the window's and the view's own actions (fullscreen, theater, stats, screenshot). */
+    public fun perform(a: PlayerAction): Boolean {
+        when (a) {
+            PlayerAction.TogglePlay -> togglePlay()
+            is PlayerAction.SeekBy -> seekBy(a.millis)
+            is PlayerAction.SeekToFraction -> seekToFraction(a.fraction)
+            is PlayerAction.Volume -> stepVolume(a.delta)
+            PlayerAction.ToggleMute -> toggleMute()
+            is PlayerAction.FrameStep -> frameStep(a.forward)
+            is PlayerAction.Speed -> stepSpeed(a.up)
+            PlayerAction.ToggleSubtitles -> toggleSubtitles()
+            PlayerAction.Next -> scope.launch { next() }
+            PlayerAction.Previous -> scope.launch { previous() }
+            PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot -> return false
+        }
+        return true
+    }
+
+    /** Sets the volume (0..1, clamped); unmutes. */
+    public fun setVolume(volume: Float): Unit = engine.setVolume(volume.coerceIn(0f, 1f))
+    /** Steps from the shown volume ([shownVolume]). */
+    public fun stepVolume(delta: Float): Unit = setVolume(shownVolume(engine.state.value) + delta)
+    public fun toggleMute(): Unit = engine.setMuted(!engine.state.value.muted)
+    /** One frame forward or back; ignored while playing. */
+    public fun frameStep(forward: Boolean) { if (!engine.state.value.playing) engine.frameStep(forward) }
+
     public fun goLive(): Unit = engine.seekToLiveEdge()
 
     public fun setSpeed(speed: Float) {
