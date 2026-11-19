@@ -1,0 +1,35 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.player
+
+import io.gitlab.marcosfariasdev.tyba.core.player.EngineContract
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+
+/** A libmpv stand-in: properties in a map; mute and volume persist across loads like the real one. */
+private class FakeMpv : MpvPort {
+    val props = mutableMapOf("mute" to "no", "volume" to "100", "pause" to "yes", "speed" to "1")
+    override fun get(name: String) = props[name]
+    override fun set(name: String, value: String) { props[name] = value }
+    override fun command(c: String) {}
+    override fun load(path: String) {
+        props["path"] = path
+        props.remove("time-pos")
+        props["core-idle"] = "yes"
+        props["eof-reached"] = "no"
+    }
+    override fun stop() { props.remove("path") }
+    override fun close() {}
+}
+
+class MpvEngineContractTest : EngineContract() {
+    private val mpv = FakeMpv()
+    override fun engine(): PlayerEngine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false)
+    override suspend fun startPlayback(e: PlayerEngine) {
+        mpv.props["time-pos"] = "1.0"; mpv.props["core-idle"] = "no"; mpv.props["pause"] = "no"
+        (e as MpvEngine).poll()
+    }
+    override suspend fun reachEnd(e: PlayerEngine) {
+        mpv.props["eof-reached"] = "yes"
+        (e as MpvEngine).poll()
+    }
+}
