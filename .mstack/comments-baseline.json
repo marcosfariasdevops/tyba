@@ -1,0 +1,580 @@
+{
+  "android/build.gradle.kts": [
+    "TODO: signingConfig from a CI variable (keystore + passwords); unsigned…"
+  ],
+  "android/src/main/kotlin/MainActivity.kt": [
+    "without the permission downloads still run; only the notification is hi…"
+  ],
+  "android/src/main/kotlin/download/AndroidDownloadHost.kt": [
+    "getSampleSize needs API 28 (minSdk 26): start from the tracks' declared…"
+  ],
+  "android/src/main/kotlin/download/DownloadWorker.kt": [
+    "after a process death this recreates the manager, whose start() resumes…"
+  ],
+  "android/src/main/kotlin/player/AndroidPlayerPlatform.kt": [
+    "shortcut: pre-Android-10 screenshots stay in app storage, add WRITE_EXT…"
+  ],
+  "android/src/main/kotlin/player/Media3Engine.kt": [
+    "shortcut: approximate, Media3 has no frame step; exact stepping needs a…"
+  ],
+  "android/src/main/kotlin/player/PlaybackService.kt": [
+    "not the player: the engine is process-wide"
+  ],
+  "core/src/commonMain/kotlin/download/Artifact.kt": [
+    "What a finished fetch wrote: the media file and the subtitles kept (url…",
+    "shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller"
+  ],
+  "core/src/commonMain/kotlin/download/Choice.kt": [
+    "unknown height ranks lowest; nothing under the cap -> the lowest height"
+  ],
+  "core/src/commonMain/kotlin/download/Fetch.kt": [
+    "Sidecar of [part] holding the full size (decimal text) of the file bein…"
+  ],
+  "core/src/commonMain/kotlin/download/Manager.kt": [
+    "No request timeout on purpose: downloads run for minutes.",
+    "Detail + streams for an item; tests replace it.",
+    "Keys being processed; the job is null for runNext() (inline). Guarded b…",
+    "Marks the oldest runnable row RUNNING and registers it, or null. [limit…",
+    "Deletes the oldest evictable archive rows over the cap; [skip] is count…"
+  ],
+  "core/src/commonMain/kotlin/download/Store.kt": [
+    "Where downloads live. Never deletes or moves a file outside every downl…"
+  ],
+  "core/src/commonMain/kotlin/download/Watcher.kt": [
+    "with \"Auto\", stats.height is the height being played; audio-only mode a…"
+  ],
+  "core/src/commonMain/kotlin/extension/Chat.kt": [
+    "Sends [frame] as text, or, for a binary endpoint, as the bytes it holds…"
+  ],
+  "core/src/commonMain/kotlin/extension/Http.kt": [
+    "API 1.14.0: the response body comes back as base64 of the raw bytes.",
+    "shortcut: bodies are read whole (text, or base64 when binary), so huge …"
+  ],
+  "core/src/commonMain/kotlin/extension/Runtime.kt": [
+    "The source every call is made for (API 1.14.0); null when the manifest …"
+  ],
+  "core/src/commonMain/kotlin/extension/Trust.kt": [
+    "Every Extension trust rule of ADR 0003 (repo key pinning), 0005 (user-g…",
+    "a grant restored before this extension was installed applies only if th…",
+    "Whether [incoming] may be installed over [existing] from [repoUrl] ([LO…",
+    "a manual install may go back a version: installing again replaces (ADR …",
+    "the FK cascades the repo's extensions and their store",
+    "[input] normalised ([normalizeDomain]) and checked for [m] ([requireGra…",
+    "Inside the restore transaction. Returns how many backup grants were dro…"
+  ],
+  "core/src/commonMain/kotlin/integrations/Integrations.kt": [
+    "Skip segments for [videoId] out of a hash-prefix response, which also h…",
+    "The branding for [videoId] out of a hash-prefix response. Only the top …",
+    "shortcut: drops the oldest half when full instead of a real LRU",
+    "The counts in a `/votes` response, or null when it has neither."
+  ],
+  "core/src/commonMain/kotlin/library/AutoCategory.kt": [
+    "The most common non-blank category in [newestFirst]; a tie goes to the …"
+  ],
+  "core/src/commonMain/kotlin/library/Avatars.kt": [
+    "runtimes are per worker: QuickJS is not shared between coroutines",
+    "a failed sweep must not crash the scope; the next run retries"
+  ],
+  "core/src/commonMain/kotlin/library/Backup.kt": [
+    "Null in backups made before playlists existed.",
+    "One backed-up table: [mapped] columns travel; [excluded] maps every oth…",
+    "rows: device-only keys stay on the device, both directions",
+    "Tables a backup leaves out entirely, with why.",
+    "shortcut: one timestamped file per run and old files are never pruned, …"
+  ],
+  "core/src/commonMain/kotlin/library/Browse.kt": [
+    "One parallel search call per target (source key to cursor); a failure i…",
+    "Interleaves the lists (source key to items) in the given order and de-d…",
+    "shortcut: results are not streamed, so one slow source holds the page u…"
+  ],
+  "core/src/commonMain/kotlin/library/Channel.kt": [
+    "Tabs the page shows, in order. A creator that reports none gets [Creato…"
+  ],
+  "core/src/commonMain/kotlin/library/ChannelCacheDao.kt": [
+    "shortcut: the cache is never pruned (one row per visited channel tab), …"
+  ],
+  "core/src/commonMain/kotlin/library/Entities.kt": [
+    "When \"always archive\" was set (grill §5); null = off.",
+    "The channel's category (most common among its newest items), set once b…",
+    "The source category this group collects when auto-grouping is on; it su…",
+    "The part last watched, for items with parts or episodes; [positionMilli…",
+    "\"parts\" or \"episodes\".",
+    "The channel a synced playlist belongs to, from the source; null for loc…",
+    "Video height cap to fetch; null = best available.",
+    "Absolute path of the finished file; null until DONE.",
+    "Failed attempts so far (retries use backoff).",
+    "extensionapi.Detail as JSON (title, description, chapters); see downloa…",
+    "Sidecar subtitles as JSON List<extensionapi.Subtitle> whose url is a lo…"
+  ],
+  "core/src/commonMain/kotlin/library/ExploreSession.kt": [
+    "A source key, or [EXPLORE_ALL].",
+    "Loaded, non-empty sections per member source key, in member order; null…",
+    "The shown section; null under All.",
+    "Per source: its sections, or the error that kept them from loading."
+  ],
+  "core/src/commonMain/kotlin/library/Feed.kt": [
+    "Source categories (API 1.6.0) to keep, matched per item or per channel …",
+    "shortcut: filters in memory over the whole cache; move to SQL if the ca…"
+  ],
+  "core/src/commonMain/kotlin/library/History.kt": [
+    "shortcut: search filters in memory over the whole table; move to SQL LI…"
+  ],
+  "core/src/commonMain/kotlin/library/ItemActions.kt": [
+    "No download row: Download starts one.",
+    "Failed or its file is missing: Download retries it ([DownloadManager.do…",
+    "Queued, running or paused.",
+    "Downloaded, or playing from a local file.",
+    "The source gives nothing downloadable (`chooseDownload` says Unavailabl…"
+  ],
+  "core/src/commonMain/kotlin/library/PlayItem.kt": [
+    "The source the item was listed under (API 1.14.0); in memory only, neve…"
+  ],
+  "core/src/commonMain/kotlin/library/Playlists.kt": [
+    "Idempotent: the unique index on builtin makes a second insert a no-op.",
+    "shortcut: counts are computed in memory over all entries; move to SQL i…",
+    "Call inside a transaction."
+  ],
+  "core/src/commonMain/kotlin/library/Queue.kt": [
+    "Applies [change] to the queue in one transaction: new entries (id 0) ar…"
+  ],
+  "core/src/commonMain/kotlin/library/SearchKeys.kt": [
+    "+ source key (e.g. \"yt.ext\" or \"x#live\")"
+  ],
+  "core/src/commonMain/kotlin/library/SearchSession.kt": [
+    "The query the shown results are for; \"\" before a search and after [Sear…",
+    "Null: nothing to show (Browse shows Explore) unless [loading] or [error…",
+    "Source key -> error, for sources that failed this round while others an…",
+    "Every source asked this round failed and nothing is left to show: their…",
+    "The scope the shown results were fetched for.",
+    "[asked]: how many sources this round queried; the error shows only when…"
+  ],
+  "core/src/commonMain/kotlin/player/Controller.kt": [
+    "Captions machine-translated into this language are loaded as an extra t…",
+    "0-based index into [parts] while a parts/episodes item plays; null othe…",
+    "The machine-translated track, already made readable by the engine; [rel…",
+    "Loads part [index] of the playing item, reusing its detail.",
+    "The only way a load starts: cancels the previous one, so the last reque…",
+    "Reloads the current item with the current choices, at the current posit…"
+  ],
+  "core/src/commonMain/kotlin/player/Controls.kt": [
+    "\"1×\", \"1.25×\": one format everywhere.",
+    "The speed menu applies (not live).",
+    "The quality menu applies (not audio-only).",
+    "The cap shown: null is Auto; else the highest available height at or be…",
+    "Two or more audio choices.",
+    "Subtitle tracks or translations exist.",
+    "The loop toggle applies (not live).",
+    "0 while muted.",
+    "Muted, or at volume 0: the controls show the muted icon."
+  ],
+  "core/src/commonMain/kotlin/player/Danmaku.kt": [
+    "Linear motion: if the new left edge is still right of the old tail when…"
+  ],
+  "core/src/commonMain/kotlin/player/Engine.kt": [
+    "Progressive file, HLS/DASH manifest, or the video-only stream when [aud…",
+    "Separate audio stream joined with [url] (mpv: EDL, Media3: MergingMedia…",
+    "Side-loaded subtitles; the engine adds them as selectable tracks, none …",
+    "Cap for adaptive (HLS/DASH) renditions; null = Auto.",
+    "Preferred audio language (BCP 47 primary tag) for manifests with severa…",
+    "Play without video (the controller already picked an audio-only stream …",
+    "For the media notification and lock screen.",
+    "e.g. \"dash\", \"hls\", \"progressive\", \"video+audio\".",
+    "For live: the end of the seekable window.",
+    "0..1",
+    "Start of the seekable window for live (DVR); 0 for on-demand.",
+    "Heights of the adaptive renditions the engine found (empty for non-adap…"
+  ],
+  "core/src/commonMain/kotlin/player/Plan.kt": [
+    "When [translation] is set it is the last entry of source.subtitles, not…",
+    "\"\" = captions off.",
+    "1f for live."
+  ],
+  "core/src/commonMain/kotlin/player/PlayerPrefs.kt": [
+    "[AUDIO_SETTING]: [ORIGINAL_AUDIO], a tag, or null when unset/empty.",
+    "[CAPTIONS_SETTING]: a tag, [APP_LANGUAGE], or null when unset/empty.",
+    "[SUBTITLES_SETTING], \"\" = off."
+  ],
+  "core/src/commonMain/kotlin/player/Selection.kt": [
+    "no height known ranks lowest; nothing under the cap -> the lowest height"
+  ],
+  "core/src/commonMain/kotlin/player/TimedComments.kt": [
+    "Sorted, non-overlapping, non-adjacent [from, until); until = +inf when …",
+    "sorted by (atSeconds, id)",
+    "A window that does not advance would loop the prefetch: treat it as the…",
+    "TimSort: near-linear on the already sorted bulk"
+  ],
+  "core/src/commonMain/kotlin/subtitle/Convert.kt": [
+    "H:MM:SS with an optional fraction of a second (ms in SRT/VTT, cs in ASS…",
+    "SRT",
+    "ASS/SSA",
+    "TTML",
+    "shortcut: `begin` on an ancestor div/body is ignored, only the p's own …",
+    "Bilibili BCC"
+  ],
+  "core/src/commonMain/kotlin/subtitle/Prepare.kt": [
+    "shortcut: the cache dir is never pruned beyond the OS temp cleanup; upg…"
+  ],
+  "core/src/commonTest/kotlin/download/ManagerTest.kt": [
+    "Room flows run on real time, outside the test scheduler."
+  ],
+  "core/src/commonTest/kotlin/download/RulesTest.kt": [
+    "20 s paused + the 1 s step into the first playing state is not counted"
+  ],
+  "core/src/commonTest/kotlin/extension/ApiV14Test.kt": [
+    "each function returns [arguments.length, last argument]: the source mus…",
+    "default: the first declared",
+    "without sources a passed id is ignored and nothing is appended",
+    "unknown reads as SCROLL",
+    "none declared: the manifest's"
+  ],
+  "core/src/commonTest/kotlin/extension/ApiV16Test.kt": [
+    "tie: AVATAR LOW target 88 is 48 from both 40 and 136"
+  ],
+  "core/src/commonTest/kotlin/extension/ChatTest.kt": [
+    "let the batch window pass"
+  ],
+  "core/src/commonTest/kotlin/extension/SourcesTest.kt": [
+    "a source icon that is not a valid PNG falls back to the manifest's"
+  ],
+  "core/src/commonTest/kotlin/library/BackupMappingTest.kt": [
+    "table -> columns of the newest Room schema; the jvm test task runs in c…"
+  ],
+  "core/src/commonTest/kotlin/library/BrowseTest.kt": [
+    "the shared id \"x\" shows once, under the first source"
+  ],
+  "core/src/commonTest/kotlin/library/FeedTest.kt": [
+    "deleted group acts as no group"
+  ],
+  "core/src/commonTest/kotlin/library/ItemStatusTest.kt": [
+    "a non-DONE row looks like no row: a DONE sentinel written after it prov…"
+  ],
+  "core/src/commonTest/kotlin/library/PrefTest.kt": [
+    "[unset] reads as the default; [value] round-trips; the default deletes …",
+    "garbage video quality keeps reading as 1080, as before",
+    "garbage in an own key reads as the screen's default, not the fallback"
+  ],
+  "core/src/commonTest/kotlin/library/RestoreTrustTest.kt": [
+    "A backup whose repos are [fresh] (new key), [same] (pinned key), [other…"
+  ],
+  "core/src/commonTest/kotlin/player/ControllerTest.kt": [
+    "Room flows and the extension timeout run on real time, outside the test…",
+    "b is at ~0 s",
+    "Real-time scope: fetchSegments' 10s timeout must not run on the test sc…",
+    "not started yet, or still seeking: the position is not the video's, so …",
+    "handled: does not fire again",
+    "the Portuguese dub plays: no captions, and the remembered \"ja\" is ignor…",
+    "the English original plays: Portuguese captions, machine-translated",
+    "part id, and the source id reached the runtime",
+    "reopening resumes the last part at its position",
+    "the last part ends: the queue takes over, and the item counts as finish…",
+    "a plain item still asks for streams(itemId)"
+  ],
+  "core/src/commonTest/kotlin/player/DanmakuTest.kt": [
+    "Entered by 1000 ms, but a very wide item is faster and would overtake b…"
+  ],
+  "core/src/commonTest/kotlin/player/PlanTest.kt": [
+    "absent: system",
+    "spoken en (original, saved), system pt: captions on in pt",
+    "spoken equals the system's: off",
+    "unknown spoken language: off",
+    "an own track in that language: no translation"
+  ],
+  "core/src/commonTest/kotlin/player/ScreenshotNameTest.kt": [
+    "2026-11-18T14:22:33Z"
+  ],
+  "core/src/commonTest/kotlin/player/TimedCommentsTest.kt": [
+    "6 comments"
+  ],
+  "desktop/build.gradle.kts": [
+    "-Pshots=feed-* renders only the shots whose name matches the glob",
+    "scripts/portable.sh: the app's jars for another OS, with that OS's Skia…"
+  ],
+  "desktop/src/jvmMain/kotlin/Metered.kt": [
+    "shortcut: polls every 30 s instead of subscribing to the portal's \"chan…"
+  ],
+  "desktop/src/jvmMain/kotlin/download/DesktopDownloadHost.kt": [
+    "shortcut: assumes ~/Videos like the screenshot path; a localized XDG_VI…",
+    "Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancellin…"
+  ],
+  "desktop/src/jvmMain/kotlin/download/Ffmpeg.kt": [
+    "`-user_agent` and `-headers` input options for [headers] (User-Agent ma…",
+    "ffmpeg args that join [video] and [audio] into [out] (Matroska, stream …",
+    "ffprobe args listing the streams of [url] as `[STREAM]` blocks of key=v…",
+    "Parses ffprobe's default writer output (\"[STREAM]\", \"index=0\", \"codec_t…",
+    "Stream indexes to map: the video with the highest height <= maxHeight (…",
+    "ffmpeg args that save [url] (HLS/DASH) into [out] (Matroska, stream cop…",
+    "The byte count of a `-progress` line (\"total_size=12345\"), else null."
+  ],
+  "desktop/src/jvmMain/kotlin/player/DesktopPlayerPlatform.kt": [
+    "shortcut: assumes ~/Pictures; a localized XDG_PICTURES_DIR is not read,…"
+  ],
+  "desktop/src/jvmMain/kotlin/player/MpvArgs.kt": [
+    "The User-Agent value (key matched ignoring case) and the other headers …",
+    "mpv command-line quoting."
+  ],
+  "desktop/src/jvmMain/kotlin/player/MpvEngine.kt": [
+    "a seek back from the end (loop) arms Ended again",
+    "shortcut: mpv has no ABR, so \"Auto\" pins the highest video track; upgra…"
+  ],
+  "desktop/src/jvmMain/kotlin/player/MpvPort.kt": [
+    "What MpvEngine needs from libmpv; tests replace it.",
+    "The real one: owns Mpv, LocalMpvPlayer and the renderer; initializes la…"
+  ],
+  "desktop/src/jvmTest/kotlin/player/MpvEngineContractTest.kt": [
+    "A libmpv stand-in: properties in a map; mute and volume persist across …"
+  ],
+  "desktop/src/jvmTest/kotlin/shots/ShotsPlatform.kt": [
+    "Where the shots' player sits; a shot sets it before opening an item."
+  ],
+  "desktop/src/jvmTest/kotlin/shots/UiShots.kt": [
+    "not started: queued downloads stay as seeded rows and nothing touches t…",
+    "virtual time: transitions and menu animations finish without wall-clock…",
+    "Waits until the frame stops changing: DB flows and Coil thumbnails land…",
+    "finish transitions and enter animations first, so only IO results can s…",
+    "crossfade of the last thumbnails",
+    "the queue panel is always part of the expanded player (below the video,…",
+    "history: finished, partial and a podcast",
+    "queue",
+    "downloads in every state",
+    "extensions: a repo and two installed",
+    "podcast cover art is square"
+  ],
+  "extension-api/src/commonMain/kotlin/Api.kt": [
+    "Optional source icon: a `data:image/png;base64,...` URI, square, at mos…",
+    "Extensions with the same idSpace use the same item ids (e.g. two YouTub…",
+    "Sizes of [avatar] (API 1.16.0); the host picks one by the user's settin…",
+    "Sizes of [thumbnail] (API 1.16.0). Empty: [thumbnail] is used.",
+    "Tabs this creator has content in, in display order. Empty (1.0/1.1 exte…",
+    "Optional still for the chapter (API 1.4.0); the side panel falls back t…",
+    "Like count (API 1.4.0); null when the source hides it.",
+    "The source's own category for the item, e.g. \"Gaming\" (API 1.6.0); null…",
+    "Suggested items to watch next, in the source's order (\"Up next\" in the …",
+    "The item's parts or episodes in play order (API 1.14.0). Non-empty: the…",
+    "Audio track name as the source shows it, e.g. \"English (original)\" (API…",
+    "The source's original audio, as opposed to a dub (API 1.13.0).",
+    "The file's format (API 1.14.0): one of SUBTITLE_FORMATS or another name…",
+    "Language tags a [Subtitle.translateUrl] can produce (API 1.13.0).",
+    "API 1.14.0: every received frame reaches chatParse base64-encoded, and …",
+    "Up to the first few item thumbnails, for the playlist's mosaic (API 1.1…"
+  ],
+  "harness/fixtures/fake-channel/dist/index.js": [
+    "Deterministic fixture extension for tests and scripts/shots.sh: no netw…",
+    "ASCII only",
+    "a sponsor block across the Intro/Main part boundary (95 s): the seek ba…"
+  ],
+  "harness/fixtures/fake-sources/dist/index.js": [
+    "Deterministic fixture: every call receives the source id as its last ar…"
+  ],
+  "harness/src/main/kotlin/Main.kt": [
+    "Reads [input] (file or http(s) URL), reports the resolved format throug…"
+  ],
+  "harness/src/test/kotlin/HarnessTest.kt": [
+    "a binary recording whose output changes fails"
+  ],
+  "testing/src/commonMain/kotlin/FakeEngine.kt": [
+    "true: a load starts at once (what the controller tests want); false: [b…",
+    "Replaces the state a load produces (UiShots shows a fixed position, tra…"
+  ],
+  "ui/build.gradle.kts": [
+    "Settings > About reads these from composeResources/files (gitignored, r…"
+  ],
+  "ui/src/commonMain/kotlin/Accessibility.kt": [
+    "What the UI adapts to; [reduceMotion] is already resolved against the s…",
+    "True when the OS asks for no animations (Android animator scale 0, GNOM…",
+    "animateItem() unless motion is reduced.",
+    "Match navigation-compose's default transitions.",
+    "A visible outline on a card in high contrast; nothing otherwise."
+  ],
+  "ui/src/commonMain/kotlin/App.kt": [
+    "The expanded player page. One fixed composition shape, so toggling full…"
+  ],
+  "ui/src/commonMain/kotlin/Branding.kt": [
+    "Where DeArrow lookups go; [config] is null while DeArrow is off.",
+    "[item] with its DeArrow title and thumbnail once they load; the item it…"
+  ],
+  "ui/src/commonMain/kotlin/BrowseScreen.kt": [
+    "Browse's UI state, owned by App so it outlives the Browse destination: …",
+    "Search results and Explore feeds: one card per item, with a Subscribe a…"
+  ],
+  "ui/src/commonMain/kotlin/Categories.kt": [
+    "The first [INLINE_CATEGORIES] categories (callers pass them most used f…"
+  ],
+  "ui/src/commonMain/kotlin/ChannelScreen.kt": [
+    "Same outer padding and bar heights as the real header, so nothing moves…"
+  ],
+  "ui/src/commonMain/kotlin/Components.kt": [
+    "The app's one snackbar: [show] returns at once and outlives the screen …",
+    "True when the app runs with a mouse and keyboard (the desktop build).",
+    "True inside the desktop toolbar row, where a [BarAction] shows its labe…",
+    "A screen's bar: [title], back, [actions], then its [filters] row (besid…",
+    "A screen action in an [AppBar]: an icon button with a tooltip, or a lab…",
+    "An icon button whose label is both its content description and its tool…",
+    "A box of [lines] lines of [style] holding bars of the given width fract…",
+    "Measures like [MediaRow]; keep in step when MediaRow changes.",
+    "Measures like [MediaCard]; keep in step when MediaCard changes.",
+    "Measures like [FilterBar]'s [ChipRow]; keep in step when it changes.",
+    "A progress bar laid over the top of what follows, so content does not m…",
+    "The image when there is one that loads, otherwise the name's initial.",
+    "A scrolling card under the chip it belongs to, for choices too many for…"
+  ],
+  "ui/src/commonMain/kotlin/DesktopShell.kt": [
+    "The title bar where there is no header: the rail and bottom-bar layouts…",
+    "The tyba wordmark: a tap goes home, [NAME_TAPS] quick taps tell where t…",
+    "The mini-player as a card over the content: the top-bar and rail layout…",
+    "fixed scrim so the white controls read on bright frames; the audio badg…",
+    "White icon button with a soft dark shadow copy beneath it, for controls…"
+  ],
+  "ui/src/commonMain/kotlin/ExplorePane.kt": [
+    "[sections]: each feeding source's sections, in source order. [section] …",
+    "One source in scope: its \"source x\" chip and its sections inline. Two o…"
+  ],
+  "ui/src/commonMain/kotlin/ExtensionIcon.kt": [
+    "An extension's manifest icon, or its letter avatar when it has none or …",
+    "Icon bytes of every installed extension that has a valid one, by extens…",
+    "Every Browse entry of the installed extensions; null until loaded.",
+    "Icon bytes by source key: each source's, and the extension's own under …"
+  ],
+  "ui/src/commonMain/kotlin/ExtensionPage.kt": [
+    "One extension's settings: what it can reach, the instances you added if…"
+  ],
+  "ui/src/commonMain/kotlin/FeedScreen.kt": [
+    "Group chips (pick one), a divider, type chips (pick any), then category…",
+    "The one-time archive offer, as an inline banner that never stretches ac…"
+  ],
+  "ui/src/commonMain/kotlin/HistorySection.kt": [
+    "\"Part 3 of 12 · Creator\" for a multi-part item (partIndex is 1-based), …"
+  ],
+  "ui/src/commonMain/kotlin/IntegrationsSettings.kt": [
+    "SponsorBlock's own palette first, so every default is one tap away"
+  ],
+  "ui/src/commonMain/kotlin/Media.kt": [
+    "\"5m ago\", \"3h ago\", \"2d ago\", \"3w ago\", then a date.",
+    "\"Creator · 3h ago\", either part optional.",
+    "Outline for members-only items; @Composable because it reads the theme'…",
+    "A screen's own entry in the item menu, listed above the shared ones.",
+    "The one item menu: [extra], channel, like, dislike, watch later, save t…",
+    "Where an item's menu is open: under the overflow button, or at the poin…",
+    "Click plays, long-press and right-click open the menu where the pointer…",
+    "What a screen reader says for a card or row: the non-empty parts, comma…"
+  ],
+  "ui/src/commonMain/kotlin/Menus.kt": [
+    "A dropdown that stops at [Sizes.menuMax] and scrolls, opened with the […"
+  ],
+  "ui/src/commonMain/kotlin/PlaylistOrigin.kt": [
+    "The channel chip (when the playlist has one) and the status chip: Synce…",
+    "The Library card badge of a synced playlist, top-left of the mosaic."
+  ],
+  "ui/src/commonMain/kotlin/PostCard.kt": [
+    "A read-only community post; the card opens the post's page in the brows…"
+  ],
+  "ui/src/commonMain/kotlin/Prefs.kt": [
+    "Keyed on [Pref.key] because `rateLimitPref(id)` builds a new instance e…"
+  ],
+  "ui/src/commonMain/kotlin/SearchChannels.kt": [
+    "Subscriptions whose name contains [query] (ignoring case), then the res…"
+  ],
+  "ui/src/commonMain/kotlin/SearchKeysSettings.kt": [
+    "[sources] is a parameter so a test can pass them without installing ext…",
+    "with one source keys do nothing",
+    "the first source in order keeps a shared key, so only the later one is …"
+  ],
+  "ui/src/commonMain/kotlin/SearchScope.kt": [
+    "The sources a search runs on; [picked] empty = all. Shared by the heade…",
+    "What the search fields need about the searchable sources; [keys] maps s…"
+  ],
+  "ui/src/commonMain/kotlin/SettingsScreen.kt": [
+    "[section]'s rows: under a header when the whole category is [shown] (nu…"
+  ],
+  "ui/src/commonMain/kotlin/SystemTheme.kt": [
+    "What this OS offers for the theme right now; recomposes when the OS set…",
+    "Makes the OS bars' icons readable on the app's colours (Android); nothi…"
+  ],
+  "ui/src/commonMain/kotlin/Theme.kt": [
+    "The one spacing scale; [gutter] is the distance from a screen edge to i…",
+    "width; height follows 16:9",
+    "a media list's artwork grows with its column up to this",
+    "width; height follows 16:9",
+    "minimum width of a cell in the channels grid",
+    "minimum width of a cell in the playlists grid",
+    "below this a card drops its meta extras",
+    "from this width a single-column card uses the larger type",
+    "a list row never grows wider than this",
+    "from this column width a list row becomes a card",
+    "the layout button's dialog",
+    "a dropdown taller than this scrolls",
+    "from this content width a screen splits into two panes (Library Queue, …",
+    "the expanded player's side panel on wide windows",
+    "the side panel takes the width the video leaves, up to this",
+    "minimum width of a column of community posts",
+    "settings and forms",
+    "a desktop screen's side list (Library sections)",
+    "from this window width the bottom bar becomes a rail",
+    "from this window width the music player adds its About card and volume …",
+    "Behind text and badges drawn over artwork.",
+    "WCAG 2 contrast ratio, lighter over darker.",
+    "What the OS offers: [dark] is its light/dark preference (null = none, w…"
+  ],
+  "ui/src/commonMain/kotlin/player/ChatPanel.kt": [
+    "Live chat state for one item; [messages] holds at most CHAT_BUFFER, old…",
+    "Collects [Library.chat] for [item] while [enabled] and in composition; …"
+  ],
+  "ui/src/commonMain/kotlin/player/CommentsOverlay.kt": [
+    "Bilibili-style comments drawn over the picture. Exactly one of [track] …",
+    "shortcut: the clock free-runs between engine reports (no drift correcti…",
+    "Reduce motion: the latest 3 comments as still lines at the top, gone af…"
+  ],
+  "ui/src/commonMain/kotlin/player/CommentsPanel.kt": [
+    "Everything the player needs about comments for the item: what it offers…",
+    "Computed once per item in the player; chat and the track collect only w…",
+    "The track for the playing part (or item), loaded as the position moves …",
+    "shortcut: a failed window is retried on the next 5 s move, not on a tim…",
+    "The comment's colour when it reads on [surface] (contrast 3:1), else nu…",
+    "Side panel list for VOD: comments up to [positionMillis], newest at the…",
+    "Remembers the mode on this device (applies to chat and time-synced comm…"
+  ],
+  "ui/src/commonMain/kotlin/player/MiniPlayer.kt": [
+    "material-icons-extended is not a dependency; these are the Material \"pa…",
+    "The desktop renderer needs a composed surface to keep drawing video."
+  ],
+  "ui/src/commonMain/kotlin/player/PartsPanel.kt": [
+    "(1-based index, count) of the playing part when the item has 2+ parts, …",
+    "\"Part 3 of 12\" / \"Episode 3 of 12\"."
+  ],
+  "ui/src/commonMain/kotlin/player/PlayerActions.kt": [
+    "On: drawn filled, so a toggled like or dislike reads at a glance."
+  ],
+  "ui/src/commonMain/kotlin/player/PlayerKeys.kt": [
+    "Layouts where \"<\" / \">\" are their own keys."
+  ],
+  "ui/src/commonMain/kotlin/player/PlayerLayout.kt": [
+    "A side panel's list artwork grows with the panel, like a media list's.",
+    "The 16:9 video box for a column [width] wide in a player [height] tall:…"
+  ],
+  "ui/src/commonMain/kotlin/player/PlayerScreen.kt": [
+    "A \"headphones · Audio only\" chip, shown wherever the player draws the c…"
+  ],
+  "ui/src/commonMain/kotlin/player/SeekBar.kt": [
+    "[chapters] must be sorted by start.",
+    "The chapters' [starts] (fractions of the bar, any order) as contiguous …"
+  ],
+  "ui/src/commonMain/kotlin/player/SidePanel.kt": [
+    "Tabs with content, in display order; QUEUE alone when nothing has conte…",
+    "The tab to show: [picked] while visible, else CHAT if visible, else QUE…",
+    "End of chapter [i] in ms: the next chapter's start, else [durationMilli…"
+  ],
+  "ui/src/jvmMain/kotlin/Portal.kt": [
+    "The desktop's appearance as the portal reports it: [accent] null = none…"
+  ],
+  "ui/src/jvmMain/kotlin/SystemMotion.jvm.kt": [
+    "gsettings' answer for enable-animations as \"reduced\": false means reduc…"
+  ],
+  "ui/src/jvmMain/kotlin/SystemTheme.jvm.kt": [
+    "Portal values to a SystemTheme: color-scheme 1 dark, 2 light, 0 none; a…"
+  ],
+  "ui/src/jvmTest/kotlin/ScreensSemanticsTest.kt": [
+    "the app bar title, the page heading and one per section"
+  ],
+  "ui/src/jvmTest/kotlin/TestHost.kt": [
+    "Shared by every ui test: an in-memory library, a fake player and the lo…"
+  ]
+}
