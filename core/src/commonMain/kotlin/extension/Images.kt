@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -28,15 +31,13 @@ public data class ImagePrefs(val quality: Map<ImageKind, ImageQuality> = emptyMa
 public fun imageSettingKey(k: ImageKind): String = "images.${k.name.lowercase()}"
 
 /** Unknown or unset = the kind's default. */
+public fun imageQualityPref(k: ImageKind): Pref<ImageQuality> = enumPref(imageSettingKey(k), k.default)
+
 public fun Library.imagePrefs(): Flow<ImagePrefs> =
-    combine(ImageKind.entries.map { k -> db.settings().observe(imageSettingKey(k)).map { v -> ImageQuality.entries.firstOrNull { it.name == v } ?: k.default } }) { qs ->
-        ImagePrefs(ImageKind.entries.zip(qs).toMap())
-    }
+    combine(ImageKind.entries.map { k -> pref(imageQualityPref(k)) }) { qs -> ImagePrefs(ImageKind.entries.zip(qs).toMap()) }
 
 /** The kind's default deletes the key; any other quality stores its name. */
-public suspend fun Library.setImageQuality(k: ImageKind, q: ImageQuality) {
-    if (q == k.default) db.settings().delete(imageSettingKey(k)) else db.settings().put(Setting(imageSettingKey(k), q.name))
-}
+public suspend fun Library.setImageQuality(k: ImageKind, q: ImageQuality): Unit = set(imageQualityPref(k), q)
 
 /** The URL to load: null when [sizes] is empty (caller keeps its single URL). */
 public fun pickImage(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality): String? {

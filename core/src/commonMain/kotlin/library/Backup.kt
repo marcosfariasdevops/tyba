@@ -232,7 +232,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         groups = db.groups().list().map { it.toWire(members[it.id].orEmpty()) },
         repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
         grants = db.extensions().listGrants().map { it.toWire() },
-        settings = db.settings().list().filter { !it.key.startsWith("device.") }.associate { it.key to it.value },
+        settings = db.settings().list().filter { !isDeviceKey(it.key) }.associate { it.key to it.value },
         history = db.history().list().map { it.toWire() },
         downloads = db.downloads().list().map { it.toWire() },
         playlists = db.playlists().list().map { it.toWire(entries[it.id].orEmpty()) },
@@ -285,7 +285,7 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
             db.extensions().addGrants(b.grants.map { it.toEntity() })
             db.extensions().insertRepos(b.repos.map { it.toEntity(addedAtMillis = b.createdAtMillis) })
             db.settings().deleteSynced()
-            for ((k, v) in b.settings) if (!k.startsWith("device.")) db.settings().put(Setting(k, v))
+            for ((k, v) in b.settings) if (!isDeviceKey(k)) db.settings().put(Setting(k, v))
             db.history().deleteAll()
             db.history().insertAll(b.history.map { it.toEntity() })
             db.partProgress().deleteAll()
@@ -313,10 +313,10 @@ public fun backupFileName(nowMillis: Long): String =
 
 // shortcut: one timestamped file per run and old files are never pruned, add pruning when users report clutter.
 public suspend fun Library.autoBackupIfDue(write: suspend (fileName: String, bytes: ByteArray) -> Unit): Boolean {
-    if (db.settings().get(AUTO_BACKUP_FOLDER) == null) return false
-    val last = db.settings().get(AUTO_BACKUP_LAST)?.toLongOrNull()
+    if (prefValue(AutoBackupFolderPref) == null) return false
+    val last = prefValue(AutoBackupLastPref)?.toLongOrNull()
     if (last != null && clock() - last < AUTO_BACKUP_INTERVAL_MILLIS) return false
     write(backupFileName(clock()), exportBackup())
-    db.settings().put(Setting(AUTO_BACKUP_LAST, clock().toString()))
+    set(AutoBackupLastPref, clock().toString())
     return true
 }
