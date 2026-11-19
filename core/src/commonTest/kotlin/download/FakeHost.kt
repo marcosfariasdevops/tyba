@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.core.download
 
 import java.io.File
 
-internal class FakeHost(val dir: File, override val supportsManifests: Boolean = false) : DownloadHost {
+internal class FakeHost(val dir: File, manifestsOn: Boolean = false) : DownloadHost {
     var metered = false
     val muxed = mutableListOf<Pair<File, File>>()
-    val manifests = mutableListOf<String>()
+    val fetched = mutableListOf<String>()
 
     override fun locations() = listOf(DownloadLocation(File(dir, "a").path), DownloadLocation(File(dir, "b").path, "SD"))
     override fun unmetered() = !metered
@@ -16,9 +16,9 @@ internal class FakeHost(val dir: File, override val supportsManifests: Boolean =
         out.writeBytes(video.readBytes() + audio.readBytes())
     }
 
-    override suspend fun fetchManifest(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (Long) -> Unit) {
+    override val manifests = if (!manifestsOn) null else ManifestFetcher { url, _, maxHeight, audioOnly, out, _ ->
         val s = "manifest:$url:$maxHeight:$audioOnly"
-        manifests += s
+        fetched += s
         out.writeText(s)
     }
 }

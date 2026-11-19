@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -71,9 +72,13 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.groups
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceName
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
@@ -87,10 +92,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
-    val loaded by remember { library.db.subscriptions().observe() }.collectAsState(null)
-    val groups by remember { library.db.groups().observe() }.collectAsState(null)
+    val loaded by remember { library.subscriptions.all() }.collectAsState(null)
+    val groups by remember { library.groups() }.collectAsState(null)
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
-    val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
     var pickedCategories by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -109,10 +115,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
     val group = groups.orEmpty().firstOrNull { it.id == groupId }
     val subs = loaded.orEmpty()
-    val inGroup = when {
-        group == null -> subs
-        group.allChannels -> subs.filter { group.sources.isEmpty() || it.source in group.sources }
-        else -> subs.filter { s -> memberships[s.key].orEmpty().any { it.id == group.id } }
+    val inGroup = if (group == null) subs else {
+        val shownKeys = grouped?.membersOf(group.id).orEmpty().map { it.key }.toSet()
+        subs.filter { it.key in shownKeys }
     }
     val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
 
@@ -125,7 +130,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                 if (!groups.isNullOrEmpty() || categories.isNotEmpty()) ChipRow {
                     if (!groups.isNullOrEmpty()) GroupChips(groups.orEmpty(), groupId) { groupId = it }
                     if (!groups.isNullOrEmpty() && categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-                    categories.forEach { c -> CategoryChip(c, c in pickedCategories) { pickedCategories = pickedCategories.toggle(c) } }
+                    CategoryChips(categories, pickedCategories) { pickedCategories = pickedCategories.toggle(it) }
                 }
             },
         ) {
@@ -144,11 +149,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
                 items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
-                    val label = when (sub.source) {
-                        RSS_SOURCE -> stringResource(Res.string.source_rss)
-                        else -> extensions.firstOrNull { it.id == sub.source }?.name
-                            ?: stringResource(Res.string.subs_source_missing, sub.source)
-                    }
+                    val label = sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
                     var menu by remember { mutableStateOf(false) }
                     val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
                     Box {
@@ -196,7 +197,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
             text = stringResource(Res.string.subs_unsub_body, sub.name),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.db.subscriptions().delete(sub.source, sub.creatorId) } },
+            onConfirm = { scope.launch { library.subscriptions.remove(sub.source, sub.creatorId) } },
             onDismiss = { unsubFor = null },
         )
     }
@@ -307,6 +308,12 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
         Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
         tint = MaterialTheme.colorScheme.onPrimary,
     )
+    if (sub.lastError != null) Icon(
+        Icons.Default.Warning,
+        stringResource(Res.string.subs_failed_badge),
+        Modifier.testTag("failed-badge").align(Alignment.TopEnd).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(2.dp).size(Spacing.lg),
+        tint = MaterialTheme.colorScheme.onErrorContainer,
+    )
 }
 
 @Composable
@@ -336,3 +343,7 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
         categories?.let { CategoryIcons(it) }
     }
 }
+
+@Composable
+internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String =
+    sourceName(source, extensions, stringResource(Res.string.source_rss), missing)

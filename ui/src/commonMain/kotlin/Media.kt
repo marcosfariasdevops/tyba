@@ -114,12 +114,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.itemActions
+import io.gitlab.marcosfariasdev.tyba.core.library.itemStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.maxColumnsFor
@@ -158,12 +162,6 @@ internal fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()):
 @Composable
 internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? =
     listOfNotNull(creator, publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
-
-internal fun watchProgress(finished: Boolean, positionMillis: Long, durationMillis: Long?): Float? = when {
-    finished -> 1f
-    durationMillis != null && durationMillis > 0 && positionMillis > 0 -> (positionMillis.toFloat() / durationMillis).coerceIn(0f, 1f)
-    else -> null
-}
 
 @Composable
 internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
@@ -270,7 +268,7 @@ internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
-/** The one item menu: [extra], channel, like, dislike, watch later, save to playlist, then play next, add to queue, download, download audio, open in browser. */
+/** The one item menu: [extra], channel, like, dislike, watch later, save to playlist, then play next, add to queue, download and download audio (when the item can be downloaded), open in browser. */
 @Composable
 internal fun ItemMenu(
     expanded: Boolean,
@@ -278,7 +276,6 @@ internal fun ItemMenu(
     item: PlayItem,
     extra: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
-    downloadActions: Boolean = item.type != ContentType.LIVE,
     creatorLink: Boolean = true,
 ) {
     val player = LocalPlayerUi.current
@@ -294,10 +291,10 @@ internal fun ItemMenu(
         extra.forEach { entry(it.label, it.icon, it.enabled, it.onClick) }
         if (extra.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
-        val builtins by remember(player.library, item) { player.library.builtinsContaining(item) }.collectAsState(emptySet())
-        val liked = BuiltinPlaylist.LIKED in builtins
-        val disliked = BuiltinPlaylist.DISLIKED in builtins
-        val later = BuiltinPlaylist.WATCH_LATER in builtins
+        val a by remember(player.library, item) { player.library.itemActions(item) }.collectAsState(ItemActions(download = null))
+        val liked = a.liked
+        val disliked = a.disliked
+        val later = a.watchLater
         entry(
             stringResource(if (liked) Res.string.playlists_unlike else Res.string.playlists_like),
             if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
@@ -319,7 +316,7 @@ internal fun ItemMenu(
                 scope.launch { player.library.enqueue(item); notices.show(getString(Res.string.feed_added_to_queue)) }
             }
         }
-        if (downloadActions) {
+        if (a.download == DownloadOffer.AVAILABLE) {
             entry(stringResource(Res.string.dlmenu_download), Icons.Default.Download) {
                 scope.launch { player.downloads.download(item, audioOnly = false); notices.show(getString(Res.string.dlmenu_added)) }
             }
@@ -435,7 +432,6 @@ internal fun MediaCard(
     downloaded: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
-    downloadActions: Boolean = item.type != ContentType.LIVE,
     creatorLink: Boolean = true,
     badge: String? = null,
     source: SourceBadge? = null,
@@ -456,14 +452,14 @@ internal fun MediaCard(
                 // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
                 if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
                     IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions, creatorLink)
+                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
                 }
             }
             // below the title row, so the meta line gets the card's full width
             if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions, creatorLink) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
 
@@ -482,7 +478,6 @@ internal fun MediaRow(
     downloaded: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
-    downloadActions: Boolean = item.type != ContentType.LIVE,
     creatorLink: Boolean = true,
     badge: String? = null,
     source: SourceBadge? = null,
@@ -515,10 +510,10 @@ internal fun MediaRow(
             trailing()
             Box {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, downloadActions, creatorLink)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, downloadActions, creatorLink) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
 
@@ -573,27 +568,29 @@ internal fun MediaEntry(
     compactMeta: String? = meta,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    /** Overrides the watch progress (the Downloads page's byte progress). */
     progress: Float? = null,
     indeterminate: Boolean = false,
-    watched: Boolean = false,
-    downloaded: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     primary: ItemAction? = null,
     queueActions: Boolean = true,
-    downloadActions: Boolean = item.type != ContentType.LIVE,
     creatorLink: Boolean = true,
     badge: String? = null,
     source: SourceBadge? = null,
 ) {
+    val library = LocalPlayerUi.current.library
+    val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
+        .collectAsState(library.itemStatusNow(item.source, item.itemId))
+    val shown = progress ?: itemStatus.progress
     if (layout.list) MediaRow(
-        item, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
-        watched = watched, downloaded = downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
+        item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+        watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
         creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
-        compact = layout.compact, large = layout.large, progress = progress, indeterminate = indeterminate,
-        watched = watched, downloaded = downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
+        compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+        watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
         creatorLink = creatorLink, badge = badge, source = source,
     )
 }

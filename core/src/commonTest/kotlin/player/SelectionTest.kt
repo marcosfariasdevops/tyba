@@ -29,6 +29,21 @@ class SelectionTest {
         assertNull(build(s("dash", StreamKind.DASH), q = Quality.Auto).maxHeight)
     }
 
+    @Test fun audioQualityCapsBitrateWithinLanguage() {
+        val streams = Streams(listOf(
+            s("v", StreamKind.VIDEO_ONLY, 720), s("en-160", StreamKind.AUDIO_ONLY, br = 160_000, lang = "en"),
+            s("pt-48", StreamKind.AUDIO_ONLY, br = 48_000, lang = "pt"), s("pt-128", StreamKind.AUDIO_ONLY, br = 128_000, lang = "pt"),
+            s("pt-160", StreamKind.AUDIO_ONLY, br = 160_000, lang = "pt"),
+        ))
+        fun audio(q: AudioQuality) = buildSource(item, streams, DEFAULT_QUALITY, "pt", false, 0, audioQuality = q).audioUrl
+        assertEquals("pt-160", audio(AudioQuality.HIGH))
+        assertEquals("pt-128", audio(AudioQuality.MEDIUM))
+        assertEquals("pt-48", audio(AudioQuality.LOW))
+        val onlyBig = Streams(listOf(s("v", StreamKind.VIDEO_ONLY, 720), s("a1", StreamKind.AUDIO_ONLY, br = 256_000), s("a2", StreamKind.AUDIO_ONLY, br = 160_000)))
+        assertEquals("a2", buildSource(item, onlyBig, DEFAULT_QUALITY, null, false, 0, audioQuality = AudioQuality.LOW).audioUrl)
+        assertEquals(64_000, buildSource(item, Streams(listOf(s("d", StreamKind.DASH))), DEFAULT_QUALITY, null, false, 0, audioQuality = AudioQuality.LOW).maxAudioBitsPerSecond)
+    }
+
     @Test fun videoOnlyGetsLanguageAudio() {
         val m = build(
             s("v", StreamKind.VIDEO_ONLY, 720), s("a-en", StreamKind.AUDIO_ONLY, br = 200, lang = "en"),

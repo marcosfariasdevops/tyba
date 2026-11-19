@@ -1,11 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.capabilitiesOf
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
@@ -18,12 +19,12 @@ public enum class CommentsMode { OFF, PANEL, OVERLAY }
 public const val COMMENTS_SETTING: String = "player.comments"
 
 /** Stored as the lowercase name; unset or unknown reads PANEL. Applies to time-synced comments and live chat alike. */
-public fun Library.commentsMode(): Flow<CommentsMode> =
-    db.settings().observe(COMMENTS_SETTING).map { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } ?: CommentsMode.PANEL }
+public val CommentsModePref: Pref<CommentsMode> =
+    Pref(COMMENTS_SETTING, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
 
-public suspend fun Library.setCommentsMode(mode: CommentsMode) {
-    db.settings().put(Setting(COMMENTS_SETTING, mode.name.lowercase()))
-}
+public fun Library.commentsMode(): Flow<CommentsMode> = pref(CommentsModePref)
+
+public suspend fun Library.setCommentsMode(mode: CommentsMode): Unit = set(CommentsModePref, mode)
 
 /** True when [source] is installed and [sourceId] (API 1.14.0) declares [Capability.TIMED_COMMENTS]. */
 public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean =
@@ -138,7 +139,7 @@ public class TimedCommentsTrack(
 public fun Library.timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack =
     TimedCommentsTrack(
         fetch = { from ->
-            (openRuntime(source, sourceId) ?: throw ExtensionRejected("extension not installed: $source")).use { it.timedComments(playId, from) }
+            callSource(source, sourceId) { it.timedComments(playId, from) }
         },
         clock = clock,
     )

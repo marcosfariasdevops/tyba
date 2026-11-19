@@ -33,7 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.subscribe
+import io.gitlab.marcosfariasdev.tyba.core.library.groups
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -42,7 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SubscribeDialog(library: Library, source: String, creator: CreatorRef, onDismiss: () -> Unit, onSubscribed: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
-    val groups by remember(library) { library.db.groups().observe() }.collectAsState(emptyList())
+    val groups by remember(library) { library.groups() }.collectAsState(emptyList())
     var ticked by remember { mutableStateOf(emptySet<Long>()) }
     val pending = remember { mutableStateListOf<String>() }
     var name by remember { mutableStateOf("") }
@@ -96,7 +96,7 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
         },
         confirmButton = {
             TextButton({
-                scope.launch { library.subscribe(source, creator, ticked, pending.toList()); onSubscribed(); onDismiss() }
+                scope.launch { library.subscriptions.subscribe(source, creator, ticked, pending.toList()); onSubscribed(); onDismiss() }
             }) { Text(stringResource(Res.string.subscribe_confirm)) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.subscribe_cancel)) } },

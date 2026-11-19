@@ -1,7 +1,28 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupLastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material3.Badge
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,11 +47,8 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
-import io.gitlab.marcosfariasdev.tyba.core.library.AUTO_BACKUP_FOLDER
-import io.gitlab.marcosfariasdev.tyba.core.library.AUTO_BACKUP_LAST
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportResult
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.autoBackupIfDue
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
@@ -42,7 +60,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.importFreeTube
 import io.gitlab.marcosfariasdev.tyba.core.library.importNewPipe
 import io.gitlab.marcosfariasdev.tyba.core.library.importOpml
 import io.gitlab.marcosfariasdev.tyba.core.library.importTakeout
+import io.gitlab.marcosfariasdev.tyba.core.library.RestorePreview
+import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
+import io.gitlab.marcosfariasdev.tyba.core.extension.RepoRestore
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -55,16 +76,16 @@ import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.hours
 
 private suspend fun folder(library: Library): PlatformFile? =
-    library.db.settings().get(AUTO_BACKUP_FOLDER)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
+    library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
 @Composable
 internal fun DataSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
-    var pendingRestore by remember { mutableStateOf<PlatformFile?>(null) }
-    val folderValue by remember { library.db.settings().observe(AUTO_BACKUP_FOLDER) }.collectAsState(null)
-    val lastValue by remember { library.db.settings().observe(AUTO_BACKUP_LAST) }.collectAsState(null)
+    var pendingRestore by remember { mutableStateOf<RestorePreview?>(null) }
+    val folderValue = rememberPref(library, AutoBackupFolderPref).value
+    val lastValue = rememberPref(library, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(folderValue) {
         folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
@@ -100,22 +121,65 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     val backupSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         if (file != null) launchOp { file.write(library.exportBackup()); getString(Res.string.data_backed_up) }
     }
-    val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file -> pendingRestore = file }
+    val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
+        if (file != null) scope.launch {
+            try { pendingRestore = library.previewRestore(file.readBytes()) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                notices.show(getString(Res.string.common_failed, e.message ?: e.toString()))
+            }
+        }
+    }
     val folderPicker = rememberDirectoryPickerLauncher { dir ->
         if (dir != null) launchOp {
-            library.db.settings().put(Setting(AUTO_BACKUP_FOLDER, Base64.encode(dir.bookmarkData().bytes)))
+            library.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
             getString(Res.string.data_folder_set)
         }
     }
 
-    pendingRestore?.let { file ->
-        ConfirmDialog(
+    pendingRestore?.let { preview ->
+        val restore: suspend (Set<String>) -> String = { trusted ->
+            val dropped = library.restoreBackup(preview, trusted).droppedGrants
+            if (dropped == 0) getString(Res.string.data_restored) else getString(Res.string.data_restored_dropped, dropped)
+        }
+        if (preview.repos.isEmpty()) ConfirmDialog(
             title = stringResource(Res.string.data_restore_title),
             text = stringResource(Res.string.data_restore_body),
             confirmLabel = stringResource(Res.string.data_restore_confirm),
-            onConfirm = { launchOp { library.restoreBackup(file.readBytes()); getString(Res.string.data_restored) } },
+            onConfirm = { launchOp { restore(emptySet()) } },
             onDismiss = { pendingRestore = null },
-        )
+        ) else {
+            val checked = remember(preview) { mutableStateListOf(*preview.repos.filter { it.trustedByDefault }.map { it.url }.toTypedArray()) }
+            AlertDialog(
+                onDismissRequest = { pendingRestore = null },
+                title = { Text(stringResource(Res.string.data_restore_title)) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(Res.string.data_restore_body))
+                        Text(stringResource(Res.string.data_restore_repos), style = MaterialTheme.typography.titleSmall)
+                        preview.repos.forEach { r ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(r.url in checked, { on -> if (on) checked.add(r.url) else checked.remove(r.url) })
+                                Column {
+                                    Text(r.url)
+                                    Text(r.fingerprint, fontFamily = FontFamily.Monospace)
+                                    val changed = r.status == RepoRestore.OTHER_KEY
+                                    Text(
+                                        stringResource(when (r.status) {
+                                            RepoRestore.NEW -> Res.string.data_restore_repo_new
+                                            RepoRestore.SAME_KEY -> Res.string.data_restore_repo_same
+                                            RepoRestore.OTHER_KEY -> Res.string.data_restore_repo_changed
+                                        }),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (changed) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton({ pendingRestore = null; launchOp { restore(checked.toSet()) } }) { Text(stringResource(Res.string.data_restore_confirm)) } },
+                dismissButton = { TextButton({ pendingRestore = null }) { Text(stringResource(Res.string.common_cancel)) } },
+            )
+        }
     }
 
     if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
@@ -126,6 +190,13 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
             CategoryMode.VIDEO -> Res.string.data_category_video_hint
         }
+        val failed by remember { library.subscriptions.failed() }.collectAsState(emptyList())
+        SettingRow(
+            stringResource(Res.string.failed_title),
+            hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),
+            modifier = Modifier.testTag("failed-entry"),
+            onClick = LocalShell.current.openFailedSubscriptions,
+        ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
         ChoiceRow(
             stringResource(Res.string.data_category_mode), stringResource(modeHint),
             listOf(
@@ -149,7 +220,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             stringResource(Res.string.data_auto), listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
             stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder), !busy,
             secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
-            onSecondary = { launchOp { library.db.settings().delete(AUTO_BACKUP_FOLDER); getString(Res.string.data_auto_off) } },
+            onSecondary = { launchOp { library.set(AutoBackupFolderPref, null); getString(Res.string.data_auto_off) } },
         ) { folderPicker.launch() }
     }
 }

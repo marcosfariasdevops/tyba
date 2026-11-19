@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
@@ -31,11 +33,23 @@ public fun decodeQuality(v: String?): Quality = when {
     else -> v?.toIntOrNull()?.takeIf { it > 0 }?.let { Quality.Max(it) } ?: DEFAULT_QUALITY
 }
 
-public fun Library.defaultQuality(): Flow<Quality> = db.settings().observe(QUALITY_SETTING).map(::decodeQuality)
+public val QualityPref: Pref<Quality> = Pref(QUALITY_SETTING, DEFAULT_QUALITY, Quality::encode) { decodeQuality(it) }
 
-public suspend fun Library.setDefaultQuality(q: Quality) {
-    db.settings().put(Setting(QUALITY_SETTING, q.encode()))
-}
+public fun Library.defaultQuality(): Flow<Quality> = pref(QualityPref)
+
+public suspend fun Library.setDefaultQuality(q: Quality): Unit = set(QualityPref, q)
+
+public enum class AudioQuality(public val maxBitrate: Long?) { LOW(64_000), MEDIUM(128_000), HIGH(null) }
+
+public const val AUDIO_QUALITY_SETTING: String = "player.audio_quality"
+
+public fun decodeAudioQuality(v: String?): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == v }
+
+public val AudioQualityPref: Pref<AudioQuality> = Pref(AUDIO_QUALITY_SETTING, AudioQuality.HIGH, { it.name }) { decodeAudioQuality(it) }
+
+public fun Library.defaultAudioQuality(): Flow<AudioQuality> = pref(AudioQualityPref)
+
+public suspend fun Library.setDefaultAudioQuality(q: AudioQuality): Unit = set(AudioQualityPref, q)
 
 private val VIDEO = setOf(StreamKind.PROGRESSIVE, StreamKind.VIDEO_ONLY)
 
@@ -89,12 +103,13 @@ public fun spokenLanguage(streams: Streams, audioLanguage: String?): String? =
 public fun hasSubtitle(streams: Streams, language: String): Boolean =
     streams.subtitles.any { primary(it.language) == primary(language) }
 
-internal fun bestAudio(streams: Streams, language: String?): Stream? =
-    streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }
-        .sortedWith(
-            compareByDescending<Stream> { language != null && primary(it.language) == primary(language) }
-                .thenByDescending { it.bitrate ?: Long.MIN_VALUE },
-        ).firstOrNull()
+// why: nothing within the cap falls back to the lowest bitrate, so data saver never picks the biggest stream
+internal fun bestAudio(streams: Streams, language: String?, maxBitrate: Long? = null): Stream? {
+    val audio = streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }
+    val pool = audio.filter { language != null && primary(it.language) == primary(language) }.ifEmpty { audio }
+    val under = pool.filter { maxBitrate == null || (it.bitrate ?: Long.MAX_VALUE) <= maxBitrate }
+    return under.maxByOrNull { it.bitrate ?: Long.MIN_VALUE } ?: pool.minByOrNull { it.bitrate ?: Long.MAX_VALUE }
+}
 
 public fun buildSource(
     item: PlayItem,
@@ -104,16 +119,17 @@ public fun buildSource(
     audioOnly: Boolean,
     startMillis: Long,
     extraSubtitle: Subtitle? = null,
+    audioQuality: AudioQuality = AudioQuality.HIGH,
 ): MediaSource {
     val live = streams.live || item.type == ContentType.LIVE
     fun make(s: Stream, audioUrl: String? = null, maxHeight: Int? = null, audioOnly: Boolean = false) = MediaSource(
         url = s.url, kind = s.kind, audioUrl = audioUrl, headers = streams.playerHeaders,
-        subtitles = streams.subtitles + listOfNotNull(extraSubtitle), live = live, maxHeight = maxHeight, audioLanguage = audioLanguage,
+        subtitles = streams.subtitles + listOfNotNull(extraSubtitle), live = live, maxHeight = maxHeight, maxAudioBitsPerSecond = audioQuality.maxBitrate, audioLanguage = audioLanguage,
         audioOnly = audioOnly, startMillis = if (live) 0 else startMillis,
         title = item.title, artist = item.creatorName, artworkUrl = item.thumbnail,
     )
 
-    val audio = bestAudio(streams, audioLanguage)
+    val audio = bestAudio(streams, audioLanguage, audioQuality.maxBitrate)
     if (audioOnly && audio != null) return make(audio, audioOnly = true)
 
     val adaptive = streams.streams.firstOrNull { it.kind == StreamKind.DASH }

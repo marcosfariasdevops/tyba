@@ -39,6 +39,7 @@ kotlin {
             implementation(libs.aboutlibraries.compose.m3)
         }
         jvmTest.dependencies {
+            implementation(project(":testing"))
             // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
             implementation(libs.kotlin.test)
             implementation(compose.uiTest)

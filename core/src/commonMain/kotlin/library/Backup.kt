@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.core.extension.RestoreRepo
+import io.gitlab.marcosfariasdev.tyba.core.extension.compareRepos
+import io.gitlab.marcosfariasdev.tyba.core.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.serialization.Serializable
@@ -16,6 +19,8 @@ import java.util.zip.GZIPOutputStream
 public const val BACKUP_VERSION: Int = 1
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
+public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER)
+public val AutoBackupLastPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_LAST)
 public const val AUTO_BACKUP_INTERVAL_MILLIS: Long = 24 * 60 * 60 * 1000L
 
 private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
@@ -104,6 +109,9 @@ public class BackupRejected(message: String) : Exception(message)
     val remoteSource: String? = null,
     val remoteId: String? = null,
     val syncedAtMillis: Long? = null,
+    val remoteCreatorId: String? = null,
+    val remoteCreatorName: String? = null,
+    val remoteCreatorAvatar: String? = null,
 )
 @Serializable internal data class Backup(
     val version: Int,
@@ -120,29 +128,118 @@ public class BackupRejected(message: String) : Exception(message)
     val partProgress: List<BPartProgress> = emptyList(),
 )
 
+/** One backed-up table: [mapped] columns travel; [excluded] maps every other column to why it does not. Together they are every column of [table]. */
+internal class TableMapping(val table: String, val mapped: Set<String>, val excluded: Map<String, String>)
+
+internal val BACKED_UP: List<TableMapping> = listOf(
+    TableMapping("subscriptions", setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category"),
+        mapOf("lastRefreshMillis" to "refresh state; the next refresh rebuilds it", "lastError" to "refresh state; the next refresh rebuilds it")),
+    TableMapping("user_groups", setOf("name", "position", "types", "sources", "allChannels", "autoCategory"),
+        mapOf("id" to "the restore inserts new ids")),
+    TableMapping("group_members", setOf("source", "creatorId"),
+        mapOf("groupId" to "travels inside BGroup.members; re-linked to the restored group's id, members without a backed-up subscription are dropped")),
+    TableMapping("repos", setOf("url", "publicKey"),
+        mapOf("addedAtMillis" to "set to the backup's createdAtMillis on restore; local repos are not exported")),
+    TableMapping("grants", setOf("extensionId", "domain"), emptyMap()),
+    TableMapping("settings", setOf("key", "value"), emptyMap()), // rows: device-only keys stay on the device, both directions
+    TableMapping("history", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind"), emptyMap()),
+    TableMapping("part_progress", setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis"), emptyMap()),
+    TableMapping("downloads",
+        setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis"),
+        mapOf(
+            "status" to "derived on restore: DONE when the file exists, else MISSING",
+            "downloadedBytes" to "transfer progress", "totalBytes" to "transfer progress",
+            "attempts" to "retry state of this device", "retryAtMillis" to "retry state of this device", "error" to "retry state of this device",
+        )),
+    TableMapping("playlists", setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar"),
+        mapOf("id" to "the restore inserts new ids")),
+    TableMapping("playlist_items", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis"),
+        mapOf("playlistId" to "re-linked to the restored playlist")),
+)
+
+/** Tables a backup leaves out entirely, with why. */
+internal val NOT_BACKED_UP: Map<String, String> = mapOf(
+    "feed_items" to "cache; the next refresh refetches",
+    "channel_cache" to "cache",
+    "item_categories" to "cache; refetched by categorizing",
+    "extensions" to "code is reinstalled from the trusted repos",
+    "extension_store" to "an extension's private state on this device",
+    "queue" to "the play queue belongs to this device's session",
+)
+
+internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category)
+internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category)
+
+internal fun Group.toWire(members: List<GroupMember>) = BGroup(name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) }, autoCategory = autoCategory)
+internal fun BGroup.toEntity() = Group(name = name, position = position, types = types, sources = sources, allChannels = allChannels, autoCategory = autoCategory)
+
+internal fun Repo.toWire() = BRepo(url = url, publicKey = publicKey)
+internal fun BRepo.toEntity(addedAtMillis: Long) = Repo(url = url, publicKey = publicKey, addedAtMillis = addedAtMillis)
+
+internal fun Grant.toWire() = BGrant(extensionId = extensionId, domain = domain)
+internal fun BGrant.toEntity() = Grant(extensionId = extensionId, domain = domain)
+
+internal fun HistoryEntry.toWire() = BHistory(
+    source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind,
+)
+internal fun BHistory.toEntity() = HistoryEntry(
+    source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind,
+)
+
+internal fun PartProgress.toWire() = BPartProgress(source = source, itemId = itemId, partId = partId, positionMillis = positionMillis, durationMillis = durationMillis, finished = finished, updatedAtMillis = updatedAtMillis)
+internal fun BPartProgress.toEntity() = PartProgress(source = source, itemId = itemId, partId = partId, positionMillis = positionMillis, durationMillis = durationMillis, finished = finished, updatedAtMillis = updatedAtMillis)
+
+internal fun DownloadEntry.toWire() = BDownload(
+    source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    durationSeconds = durationSeconds, kind = kind, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis,
+)
+internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
+    source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    durationSeconds = durationSeconds, kind = kind, status = status, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis,
+)
+
+internal fun Playlist.toWire(entries: List<PlaylistEntry>) = BPlaylist(
+    name = name, builtin = builtin, createdAtMillis = createdAtMillis, items = entries.map { it.toWire() },
+    remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
+    remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar,
+)
+internal fun BPlaylist.toEntity() = Playlist(
+    name = name, builtin = builtin, createdAtMillis = createdAtMillis, remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
+    remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar,
+)
+
+internal fun PlaylistEntry.toWire() = BPlaylistItem(
+    source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis,
+)
+internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
+    playlistId = playlistId, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis,
+)
+
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 public suspend fun Library.exportBackup(): ByteArray {
     val members = db.groups().listMembers().groupBy { it.groupId }
     val entries = db.playlists().listEntries().groupBy { it.playlistId }
     val backup = Backup(
-        BACKUP_VERSION,
-        clock(),
-        db.subscriptions().list().map { BSub(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, it.alwaysArchiveSinceMillis, it.category) },
-        db.groups().list().map { g ->
-            BGroup(g.name, g.position, g.types, g.sources, g.allChannels, members[g.id].orEmpty().map { BKey(it.source, it.creatorId) }, g.autoCategory)
-        },
-        db.extensions().listRepos().filter { !it.isLocal }.map { BRepo(it.url, it.publicKey) },
-        db.extensions().listGrants().map { BGrant(it.extensionId, it.domain) },
-        db.settings().list().filter { !it.key.startsWith("device.") }.associate { it.key to it.value },
-        db.history().list().map { BHistory(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished, it.partId, it.partIndex, it.partCount, it.partsKind) },
-        db.downloads().list().map { BDownload(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.kind, it.audioOnly, it.height, it.pinned, it.path, it.sizeBytes, it.detailJson, it.subtitlesJson, it.createdAtMillis, it.completedAtMillis) },
-        db.playlists().list().map { p ->
-            BPlaylist(p.name, p.builtin, p.createdAtMillis, entries[p.id].orEmpty().map {
-                BPlaylistItem(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
-            }, p.remoteSource, p.remoteId, p.syncedAtMillis)
-        },
-        db.partProgress().list().map { BPartProgress(it.source, it.itemId, it.partId, it.positionMillis, it.durationMillis, it.finished, it.updatedAtMillis) },
+        version = BACKUP_VERSION,
+        createdAtMillis = clock(),
+        subscriptions = db.subscriptions().list().map { it.toWire() },
+        groups = db.groups().list().map { it.toWire(members[it.id].orEmpty()) },
+        repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
+        grants = db.extensions().listGrants().map { it.toWire() },
+        settings = db.settings().list().filter { !isDeviceKey(it.key) }.associate { it.key to it.value },
+        history = db.history().list().map { it.toWire() },
+        downloads = db.downloads().list().map { it.toWire() },
+        playlists = db.playlists().list().map { it.toWire(entries[it.id].orEmpty()) },
+        partProgress = db.partProgress().list().map { it.toWire() },
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -174,49 +271,53 @@ private fun decode(bytes: ByteArray): Backup {
     return backup
 }
 
-/** Replaces subscriptions, groups, grants, watch history, playlists and synced settings with the backup's; repos are merged; downloads are merged; a restored download without its file is MISSING; a backup without playlists (older) keeps the local ones. Nothing is touched if the backup is invalid. */
-public suspend fun Library.restoreBackup(bytes: ByteArray) {
-    val b = decode(bytes)
+/** A read backup, checked, waiting for the user to pick the repos to trust. */
+public class RestorePreview internal constructor(internal val backup: Backup, public val repos: List<RestoreRepo>)
+
+public data class RestoreResult(val droppedGrants: Int)
+
+/** Reads and checks [bytes] (throws [BackupRejected]) and compares its repos with the pinned ones. Writes nothing. */
+public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = decode(bytes).let { RestorePreview(it, compareRepos(it.repos)) }
+
+/** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
+public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
+
+/** Replaces subscriptions, groups, grants, watch history, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists (older) keeps the local ones. Nothing is touched if the backup is invalid. */
+public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
+    val b = preview.backup
+    var dropped = 0
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             db.subscriptions().deleteAll()
             db.groups().deleteAll()
-            db.subscriptions().insertIgnore(b.subscriptions.map { Subscription(it.source, it.creatorId, it.name, it.url, it.avatar, it.addedAtMillis, alwaysArchiveSinceMillis = it.alwaysArchiveSinceMillis, category = it.category) })
+            db.subscriptions().insertIgnore(b.subscriptions.map { it.toEntity() })
             val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
             for (g in b.groups) {
-                val id = db.groups().insert(Group(name = g.name, position = g.position, types = g.types, sources = g.sources, allChannels = g.allChannels, autoCategory = g.autoCategory))
-                db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(id, it.source, it.creatorId) })
+                val id = db.groups().insert(g.toEntity())
+                db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
             }
-            db.extensions().deleteAllGrants()
-            db.extensions().addGrants(b.grants.map { Grant(it.extensionId, it.domain) })
-            db.extensions().insertRepos(b.repos.map { Repo(it.url, it.publicKey, b.createdAtMillis) })
+            dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
             db.settings().deleteSynced()
-            for ((k, v) in b.settings) if (!k.startsWith("device.")) db.settings().put(Setting(k, v))
+            for ((k, v) in b.settings) if (!isDeviceKey(k)) db.settings().put(Setting(k, v))
             db.history().deleteAll()
-            db.history().insertAll(b.history.map { HistoryEntry(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.positionMillis, it.durationMillis, it.lastWatchedAtMillis, it.finished, it.partId, it.partIndex, it.partCount, it.partsKind) })
+            db.history().insertAll(b.history.map { it.toEntity() })
             db.partProgress().deleteAll()
-            db.partProgress().insertAll(b.partProgress.map { PartProgress(it.source, it.itemId, it.partId, it.positionMillis, it.durationMillis, it.finished, it.updatedAtMillis) })
+            db.partProgress().insertAll(b.partProgress.map { it.toEntity() })
             val local = db.downloads().list().map { it.source to it.itemId }.toSet()
             db.downloads().insertAll(b.downloads.filter { (it.source to it.itemId) !in local }.map {
-                DownloadEntry(
-                    it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.kind,
-                    if (it.path != null && java.io.File(it.path).exists()) DownloadStatus.DONE else DownloadStatus.MISSING,
-                    it.audioOnly, it.height, it.pinned, it.path, it.sizeBytes, detailJson = it.detailJson, subtitlesJson = it.subtitlesJson,
-                    createdAtMillis = it.createdAtMillis, completedAtMillis = it.completedAtMillis,
-                )
+                it.toEntity(if (it.path != null && java.io.File(it.path).exists()) DownloadStatus.DONE else DownloadStatus.MISSING)
             })
             if (b.playlists != null) {
                 db.playlists().deleteAll()
                 for (p in b.playlists) {
-                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis, remoteSource = p.remoteSource, remoteId = p.remoteId, syncedAtMillis = p.syncedAtMillis))
-                    db.playlists().insertEntries(p.items.map {
-                        PlaylistEntry(id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
-                    })
+                    val id = db.playlists().insert(p.toEntity())
+                    db.playlists().insertEntries(p.items.map { it.toEntity(playlistId = id) })
                 }
             }
         }
     }
     ensureBuiltins()
+    return RestoreResult(dropped)
 }
 
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
@@ -226,10 +327,10 @@ public fun backupFileName(nowMillis: Long): String =
 
 // shortcut: one timestamped file per run and old files are never pruned, add pruning when users report clutter.
 public suspend fun Library.autoBackupIfDue(write: suspend (fileName: String, bytes: ByteArray) -> Unit): Boolean {
-    if (db.settings().get(AUTO_BACKUP_FOLDER) == null) return false
-    val last = db.settings().get(AUTO_BACKUP_LAST)?.toLongOrNull()
+    if (prefValue(AutoBackupFolderPref) == null) return false
+    val last = prefValue(AutoBackupLastPref)?.toLongOrNull()
     if (last != null && clock() - last < AUTO_BACKUP_INTERVAL_MILLIS) return false
     write(backupFileName(clock()), exportBackup())
-    db.settings().put(Setting(AUTO_BACKUP_LAST, clock().toString()))
+    set(AutoBackupLastPref, clock().toString())
     return true
 }

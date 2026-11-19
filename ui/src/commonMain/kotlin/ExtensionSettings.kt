@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.core.extension.install
+import io.gitlab.marcosfariasdev.tyba.core.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.core.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeRepo
@@ -42,6 +44,9 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.trustRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.uninstall
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.grants
+import io.gitlab.marcosfariasdev.tyba.core.library.extensionRepos
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +67,7 @@ internal class ActionRunner(private val scope: CoroutineScope) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: e::class.simpleName
+                error = e.errorText()
             } finally {
                 busy = false
             }
@@ -76,17 +81,24 @@ internal fun rememberActionRunner(): ActionRunner {
     return remember { ActionRunner(scope) }
 }
 
-private data class Available(val repoUrl: String, val entry: IndexEntry)
+internal data class Available(val repoUrl: String, val entry: IndexEntry)
+
+internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> =
+    previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
+        previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+
+internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? =
+    if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
 @Composable
 internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
-    val dao = library.db.extensions()
-    val allRepos by remember { dao.observeRepos() }.collectAsState(emptyList())
+    val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
     val repos = allRepos.filter { !it.isLocal }
-    val installed by remember { dao.observeInstalled() }.collectAsState(emptyList())
-    val grants by remember { dao.observeGrants() }.collectAsState(emptyList())
+    val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val grants by remember { library.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
+    var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
     var uninstallId by remember { mutableStateOf<String?>(null) }
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
     var message by remember { mutableStateOf<StringResource?>(null) }
@@ -97,17 +109,21 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 
     LaunchedEffect(repos) {
         offered = null
+        mismatched = emptyList()
         r.error = null
-        offered = repos.flatMap { repo ->
+        val previews = repos.mapNotNull { repo ->
             try {
-                library.previewRepo(repo.url).index.extensions.map { Available(repo.url, it) }
+                library.previewRepo(repo.url)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                r.error = e.message ?: e::class.simpleName
-                emptyList()
+                r.error = e.errorText()
+                null
             }
         }
+        val (offers, bad) = offersFrom(previews)
+        offered = offers
+        mismatched = bad
     }
 
     val open = installed.firstOrNull { it.id == openId }
@@ -145,6 +161,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
         r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
         if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
         repos.forEach { repo ->
             ActionRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint()), stringResource(Res.string.ext_remove)) { removeRepoUrl = repo.url }
@@ -153,7 +170,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 
     if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
         installed.forEach { ext ->
-            val update = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
+            val update = if (ext.isLocal) null else updateFor(ext, offered)
             SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
                 if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
                     Text(stringResource(Res.string.ext_update))

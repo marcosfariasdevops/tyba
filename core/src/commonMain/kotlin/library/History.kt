@@ -17,15 +17,15 @@ public fun isFinished(positionMillis: Long, durationMillis: Long?): Boolean =
 public fun resumePositionOf(entry: HistoryEntry?): Long =
     if (entry == null || entry.finished || entry.positionMillis <= RESUME_MIN_MILLIS) 0 else entry.positionMillis
 
-public fun Library.historyPaused(): Flow<Boolean> = db.settings().observe(HISTORY_PAUSED).map { it == "true" }
+public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, false)
 
-public suspend fun Library.setHistoryPaused(paused: Boolean) {
-    if (paused) db.settings().put(Setting(HISTORY_PAUSED, "true")) else db.settings().delete(HISTORY_PAUSED)
-}
+public fun Library.historyPaused(): Flow<Boolean> = pref(HistoryPausedPref)
+
+public suspend fun Library.setHistoryPaused(paused: Boolean): Unit = set(HistoryPausedPref, paused)
 
 /** Upserts the row for [item]; no-op while history is paused. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
-    if (db.settings().get(HISTORY_PAUSED) == "true") return
+    if (prefValue(HistoryPausedPref)) return
     val pos = if (live) 0 else positionMillis
     db.history().upsert(
         HistoryEntry(
@@ -41,7 +41,7 @@ public data class PartRef(val id: String, val index: Int, val count: Int, val ki
 /** No-op while history is paused. Upserts the part's row and the item's history row (partId/index/count/kind set;
  *  finished = this is the last part and it is finished, so feeds show the whole item watched only at the end). */
 public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
-    if (db.settings().get(HISTORY_PAUSED) == "true") return
+    if (prefValue(HistoryPausedPref)) return
     val done = isFinished(positionMillis, durationMillis)
     val now = clock()
     db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))

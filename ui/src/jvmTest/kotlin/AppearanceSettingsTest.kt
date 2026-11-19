@@ -5,11 +5,13 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.setHighContrast
+import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
-import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -77,11 +79,11 @@ class AppearanceSettingsTest {
         onNodeWithTag("theme-palette").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_palette_tyba)).onLast().performClick()
-        waitUntil { runBlocking { library.themePalette().first() } == ThemePalette.TYBA }
+        waitUntil { runBlocking { library.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
         onNodeWithTag("theme-mode").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_mode_light)).onLast().performClick()
-        waitUntil { runBlocking { library.themeMode().first() } == ThemeMode.LIGHT }
+        waitUntil { runBlocking { library.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
     }
 
     @Test
@@ -94,7 +96,7 @@ class AppearanceSettingsTest {
     @Test
     fun highContrastNoteShows() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.setHighContrast(true) }
+        runBlocking { library.set(HighContrastPref, true) }
         showTheme(library)
         waitUntil { onAllNodesWithText(str(Res.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
     }

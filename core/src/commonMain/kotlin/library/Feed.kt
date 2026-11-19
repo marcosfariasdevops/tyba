@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.CallOutcome
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.forEachOfSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import kotlinx.coroutines.CancellationException
@@ -21,6 +24,9 @@ public data class FeedFilter(
     val categories: Set<String> = emptySet(),
 )
 
+public fun Group.includes(source: String, member: Boolean): Boolean =
+    (allChannels || member) && (sources.isEmpty() || source in sources)
+
 public fun filterFeed(
     items: List<FeedItem>,
     group: Group?,
@@ -30,9 +36,8 @@ public fun filterFeed(
 ): List<FeedItem> =
     items.filter { i ->
         (group == null ||
-            ((group.allChannels || SubKey(i.source, i.creatorId) in members) &&
-                (group.types.isEmpty() || i.type in group.types) &&
-                (group.sources.isEmpty() || i.source in group.sources))) &&
+            (group.includes(i.source, SubKey(i.source, i.creatorId) in members) &&
+                (group.types.isEmpty() || i.type in group.types))) &&
             (filter.types.isEmpty() || i.type in filter.types) &&
             (filter.sources.isEmpty() || i.source in filter.sources) &&
             (filter.categories.isEmpty() || categoryOf(i) in filter.categories)
@@ -64,13 +69,25 @@ internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
 
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int)
 
-// shortcut: cached items are never pruned; add pruning if the cache grows unbounded
-public suspend fun Library.refresh(): RefreshResult {
+// why: a refresh rewrites fetchedAtMillis of items still in a channel's upload list, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
+internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
+
+public data class RefreshProgress(val done: Int, val total: Int)
+
+public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): RefreshResult {
     val subs = db.subscriptions().list()
     val failed = HashMap<SubKey, String>()
     var refreshed = 0
     var noExtension = 0
     val gate = Semaphore(4)
+    var done = 0
+    onProgress(RefreshProgress(0, subs.size))
+
+    // why: the callback runs outside the lock, with the count captured inside it
+    fun advance(n: Int) {
+        val d = synchronized(failed) { done += n; done }
+        onProgress(RefreshProgress(d, subs.size))
+    }
 
     suspend fun attempt(sub: Subscription, block: suspend () -> List<FeedItem>) {
         try {
@@ -80,10 +97,11 @@ public suspend fun Library.refresh(): RefreshResult {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val msg = e.message ?: e::class.simpleName ?: "error"
+            val msg = e.errorText()
             db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
             synchronized(failed) { failed[sub.key] = msg }
         }
+        advance(1)
     }
 
     coroutineScope {
@@ -91,33 +109,44 @@ public suspend fun Library.refresh(): RefreshResult {
         val jobs = rss.map { sub -> async { gate.withPermit { attempt(sub) { fetchFeed(sub.creatorId).items } } } } +
             ext.groupBy { it.source }.map { (source, group) ->
                 async {
-                    val rt = try {
-                        openRuntime(source)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        val msg = e.message ?: e::class.simpleName ?: "error"
-                        group.forEach { sub ->
-                            db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), msg)
-                            synchronized(failed) { failed[sub.key] = msg }
+                    forEachOfSource(source, group, onOutcome = { sub, outcome ->
+                        when (outcome) {
+                            CallOutcome.Ok -> {
+                                db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), null)
+                                synchronized(failed) { refreshed++ }
+                            }
+                            is CallOutcome.Failed -> {
+                                db.subscriptions().setRefreshed(sub.source, sub.creatorId, clock(), outcome.error)
+                                synchronized(failed) { failed[sub.key] = outcome.error }
+                            }
+                            CallOutcome.NotInstalled -> synchronized(failed) { noExtension++ }
                         }
-                        return@async
-                    }
-                    if (rt == null) {
-                        synchronized(failed) { noExtension += group.size }
-                        return@async
-                    }
-                    try {
-                        for (sub in group) attempt(sub) {
-                            rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
-                        }
-                    } finally {
-                        rt.close()
-                    }
+                        advance(1)
+                    }) { rt, sub -> db.feed().upsertAll(rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }) }
                 }
             }
         jobs.awaitAll()
     }
+    db.feed().deleteFetchedBefore(clock() - FEED_KEEP_MILLIS)
     categorizeLater()
     return RefreshResult(refreshed, failed, noExtension)
+}
+
+/** Refreshes one subscription like [refresh] does; returns the error message or null on success (which clears lastError). */
+public suspend fun Library.refreshSubscription(source: String, creatorId: String): String? {
+    val sub = db.subscriptions().get(source, creatorId) ?: return "not subscribed"
+    val error = try {
+        val items = if (source == RSS_SOURCE) fetchFeed(creatorId).items else {
+            callSource(source) { rt -> rt.uploads(creatorId).items.map { it.toFeedItem(sub, clock()) } }
+        }
+        db.feed().upsertAll(items)
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.errorText()
+    }
+    db.subscriptions().setRefreshed(source, creatorId, clock(), error)
+    if (error == null) categorizeLater()
+    return error
 }

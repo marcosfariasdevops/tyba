@@ -17,7 +17,7 @@ import kotlin.test.assertNull
 private const val BUNDLE = """globalThis.extension = {
   async uploads(id) { return { items: [{ id: "u1", type: "video", title: "U1", url: "https://e/1" }] }; } };"""
 
-class SubscribeTest {
+class SubscriptionsTest {
     private suspend fun library(): Library {
         val keys = Keys()
         val l = testLibrary()
@@ -35,21 +35,21 @@ class SubscribeTest {
         val l = library()
         val a = l.createGroup("A")
         val all = l.createGroup("All", allChannels = true)
-        assertEquals(emptyList(), l.subscribe("test.ext", chan, setOf(a, all)))
+        assertEquals(emptyList(), l.subscriptions.subscribe("test.ext", chan, setOf(a, all)))
         assertEquals(listOf(GroupMember(a, "test.ext", "ch1")), l.db.groups().listMembers())
         assertEquals(listOf("u1"), l.db.feed().observe().first().map { it.itemId })
     }
 
     @Test fun noGroupsTicked() = runBlocking<Unit> {
         val l = library()
-        l.subscribe("test.ext", chan, emptySet())
+        l.subscriptions.subscribe("test.ext", chan, emptySet())
         assertNotNull(l.db.subscriptions().get("test.ext", "ch1"))
         assertEquals(emptyList(), l.db.groups().listMembers())
     }
 
     @Test fun newGroupIsCreatedAndTicked() = runBlocking<Unit> {
         val l = library()
-        val ids = l.subscribe("test.ext", chan, emptySet(), listOf("Fresh"))
+        val ids = l.subscriptions.subscribe("test.ext", chan, emptySet(), listOf("Fresh"))
         assertEquals(listOf(GroupMember(ids.single(), "test.ext", "ch1")), l.db.groups().listMembers())
         assertEquals("Fresh", l.db.groups().get(ids.single())!!.name)
     }
@@ -57,7 +57,34 @@ class SubscribeTest {
     @Test fun takenNameThrowsBeforeSubscribing() = runBlocking<Unit> {
         val l = library()
         l.createGroup("Retro")
-        assertFailsWith<IllegalArgumentException> { l.subscribe("test.ext", chan, emptySet(), listOf("retro")) }
+        assertFailsWith<IllegalArgumentException> { l.subscriptions.subscribe("test.ext", chan, emptySet(), listOf("retro")) }
         assertNull(l.db.subscriptions().get("test.ext", "ch1"))
+    }
+
+    @Test fun takenNameLeavesNothingBehind() = runBlocking<Unit> {
+        val l = library()
+        l.createGroup("Retro")
+        assertFailsWith<IllegalArgumentException> { l.subscriptions.subscribe("test.ext", chan, emptySet(), listOf("Fresh", "retro")) }
+        assertEquals(listOf("Retro"), l.db.groups().list().map { it.name })
+    }
+
+    @Test fun removeDropsRowMembershipsAndFeedItems() = runBlocking<Unit> {
+        val l = library()
+        val g = l.createGroup("A")
+        l.subscriptions.subscribe("test.ext", chan, setOf(g))
+        l.subscriptions.remove("test.ext", "ch1")
+        assertNull(l.db.subscriptions().get("test.ext", "ch1"))
+        assertEquals(emptyList(), l.db.groups().listMembers())
+        assertEquals(emptyList(), l.db.feed().observe().first())
+    }
+
+    @Test fun ofEmitsOnChangeAndFailedListsErrors() = runBlocking<Unit> {
+        val l = library()
+        assertNull(l.subscriptions.of("test.ext", "ch1").first())
+        l.db.subscriptions().upsert(Subscription("test.ext", "ch1", "Chan"))
+        assertEquals("Chan", l.subscriptions.of("test.ext", "ch1").first()?.name)
+        assertEquals(emptyList(), l.subscriptions.failed().first())
+        l.db.subscriptions().upsert(Subscription("test.ext", "bad", "Bad", lastError = "boom"))
+        assertEquals(listOf("bad"), l.subscriptions.failed().first().map { it.creatorId })
     }
 }

@@ -19,5 +19,6 @@ public interface FeedDao {
             "ORDER BY COALESCE(f.publishedAtMillis, f.fetchedAtMillis) DESC LIMIT :limit",
     )
     public suspend fun uncategorized(source: String, since: Long, limit: Int): List<FeedItem>
+    @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before") public suspend fun deleteFetchedBefore(before: Long)
     @Upsert public suspend fun upsertAll(items: List<FeedItem>)
 }

@@ -28,6 +28,7 @@ class FetchTest {
         assertEquals(100_000, fetchTo(http, "http://x/a", mapOf("Referer" to "r", "User-Agent" to "ua"), f) { d, t -> last = d to t })
         assertContentEquals(data, f.readBytes())
         assertEquals(100_000L to 100_000L, last)
+        assertEquals("100000", totalFile(f).readText())
         assertEquals(mapOf("Referer" to "r", "User-Agent" to "ua"), seen)
     }
 
@@ -35,9 +36,10 @@ class FetchTest {
         var range: String? = null
         val http = HttpClient(MockEngine { req ->
             range = req.headers[HttpHeaders.Range]
-            respond(data.copyOfRange(10, data.size), HttpStatusCode.PartialContent, len(data.size - 10))
+            respond(data.copyOfRange(10, data.size), HttpStatusCode.PartialContent,
+                headersOf(HttpHeaders.ContentLength to listOf("${data.size - 10}"), HttpHeaders.ContentRange to listOf("bytes 10-99999/100000")))
         })
-        val f = part().also { it.writeBytes(data.copyOfRange(0, 10)) }
+        val f = part().also { it.writeBytes(data.copyOfRange(0, 10)); totalFile(it).writeText("100000") }
         assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertContentEquals(data, f.readBytes())
         assertEquals("bytes=10-", range)
@@ -51,14 +53,51 @@ class FetchTest {
     }
 
     @Test fun rangeNotSatisfiableMeansComplete() = runTest {
-        val http = HttpClient(MockEngine { respond("", HttpStatusCode.RequestedRangeNotSatisfiable) })
-        val f = part().also { it.writeBytes(data) }
+        var calls = 0
+        val http = HttpClient(MockEngine { calls++; respond("", HttpStatusCode.RequestedRangeNotSatisfiable) })
+        val f = part().also { it.writeBytes(data); totalFile(it).writeText("100000") }
         assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
+        assertEquals(1, calls)
         assertContentEquals(data, f.readBytes())
     }
 
     @Test fun httpErrorThrows() = runTest {
         val http = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
         assertFailsWith<java.io.IOException> { fetchTo(http, "http://x/a", emptyMap(), part()) }
+    }
+
+    @Test fun resumeOfADifferentFileRestarts() = runTest {
+        val other = ByteArray(50_000) { (it * 7).toByte() }
+        val http = HttpClient(MockEngine { req ->
+            if (req.headers[HttpHeaders.Range] != null)
+                respond(other.copyOfRange(10, other.size), HttpStatusCode.PartialContent,
+                    headersOf(HttpHeaders.ContentRange to listOf("bytes 10-49999/50000")))
+            else respond(other, HttpStatusCode.OK, len(other.size))
+        })
+        val f = part().also { it.writeBytes(data.copyOfRange(0, 10)); totalFile(it).writeText("100000") }
+        assertEquals(50_000, fetchTo(http, "http://x/a", emptyMap(), f))
+        assertContentEquals(other, f.readBytes())
+    }
+
+    @Test fun rangeNotSatisfiableWithWrongSizeRestarts() = runTest {
+        val http = HttpClient(MockEngine { req ->
+            if (req.headers[HttpHeaders.Range] != null) respond("", HttpStatusCode.RequestedRangeNotSatisfiable)
+            else respond(data, HttpStatusCode.OK, len(data.size))
+        })
+        val f = part().also { it.writeBytes(data.copyOfRange(0, 10)); totalFile(it).writeText("5") }
+        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
+        assertContentEquals(data, f.readBytes())
+    }
+
+    @Test fun partWithoutKnownTotalRestarts() = runTest {
+        var range: String? = "unset"
+        val http = HttpClient(MockEngine { req ->
+            range = req.headers[HttpHeaders.Range]
+            respond(data, HttpStatusCode.OK, len(data.size))
+        })
+        val f = part().also { it.writeBytes(data.copyOfRange(0, 10)); totalFile(it).delete() }
+        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
+        assertEquals(null, range)
+        assertContentEquals(data, f.readBytes())
     }
 }

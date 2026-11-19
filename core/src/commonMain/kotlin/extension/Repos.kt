@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Grant
+import io.gitlab.marcosfariasdev.tyba.core.library.currentImagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
@@ -8,13 +8,12 @@ import io.gitlab.marcosfariasdev.tyba.core.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
-import io.ktor.client.statement.readRawBytes
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
-import io.ktor.http.takeFrom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 public fun normalizeRepoUrl(input: String): String {
@@ -41,13 +40,6 @@ public suspend fun Library.previewRepo(input: String): RepoPreview {
     return RepoPreview(url, index, checkRepoKey(pinned, presented))
 }
 
-public suspend fun Library.trustRepo(preview: RepoPreview) {
-    when (preview.key) {
-        KeyCheck.Mismatch -> throw ExtensionRejected("repo key changed; remove and re-add the repo")
-        is KeyCheck.FirstUse -> db.extensions().insertRepos(listOf(Repo(preview.url, preview.index.publicKey, clock())))
-        KeyCheck.Trusted -> {}
-    }
-}
 
 public fun Repo.fingerprint(): String = fingerprint(decodeKey(publicKey))
 
@@ -56,44 +48,10 @@ public sealed interface InstallResult {
     public data class NeedsApproval(val domains: Set<String>) : InstallResult
 }
 
-public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved: Boolean = false): InstallResult {
-    val dao = db.extensions()
-    val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
-    fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
-    // why: the signature covers the downloaded bytes, so keep them raw
-    val manifestBytes = http.get(resolve(entry.manifest)).readRawBytes()
-    val bundleBytes = http.get(resolve(entry.bundle)).readRawBytes()
-    val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
-    val m = verified.manifest
-    val existing = dao.installed(m.id)
-    if (existing != null && existing.repoUrl != repoUrl) throw ExtensionRejected("${m.id} is installed from another repo")
-    val newDomains = domainsNeedingApproval(existing?.parsedManifest(), m)
-    if (newDomains.isNotEmpty() && !approved) return InstallResult.NeedsApproval(newDomains)
-    dao.upsertInstalled(
-        InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
-    )
-    return InstallResult.Installed
-}
 
-public suspend fun Library.uninstall(id: String): Unit = db.extensions().deleteInstalled(id)
-
-public suspend fun Library.removeRepo(url: String): Unit = db.extensions().deleteRepo(url)
 
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
 
-public fun normalizeDomain(input: String): String =
-    input.trim().lowercase().substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
-        .substringBefore(':').trimEnd('.')
-
-public suspend fun Library.addGrant(extensionId: String, input: String) {
-    val ext = db.extensions().installed(extensionId) ?: throw ExtensionRejected("$extensionId is not installed")
-    val domain = normalizeDomain(input)
-    requireGrantable(ext.parsedManifest(), domain)
-    db.extensions().addGrants(listOf(Grant(extensionId, domain)))
-}
-
-public suspend fun Library.removeGrant(extensionId: String, domain: String): Unit =
-    db.extensions().removeGrant(extensionId, normalizeDomain(domain))
 
 private val writes = Dispatchers.IO.limitedParallelism(1)
 
@@ -130,5 +88,6 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
         extensionSettings(verified.manifest),
         sourceId = sourceId,
+        images = currentImagePrefs(),
     )
 }

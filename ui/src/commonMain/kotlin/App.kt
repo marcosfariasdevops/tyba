@@ -67,14 +67,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Animations
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.core.library.uiLayout
 import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.animations
-import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
+import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.reduced
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
@@ -93,6 +93,7 @@ internal object Routes {
     const val LIBRARY = "library"
     const val BROWSE = "browse"
     const val SETTINGS = "settings"
+    const val FAILED_SUBSCRIPTIONS = "settings/failed"
 }
 
 internal enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
@@ -106,7 +107,8 @@ internal enum class NavLayout { BOTTOM, RAIL, TOP }
 
 // why: a portrait tablet is wide enough for the rail but holds like a phone, so it gets the bottom bar
 internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp): NavLayout = when (mode) {
-    UiLayout.MOBILE -> NavLayout.BOTTOM
+    UiLayout.PHONE -> NavLayout.BOTTOM
+    UiLayout.TABLET -> NavLayout.RAIL
     UiLayout.DESKTOP -> if (width >= Sizes.topNavWindow) NavLayout.TOP else NavLayout.RAIL
     UiLayout.AUTO -> when {
         desktop && width >= Sizes.topNavWindow -> NavLayout.TOP
@@ -119,11 +121,12 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
-    val highContrast by remember { library.highContrast() }.collectAsState(false)
-    val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
-    val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
-    val mode by remember { library.themeMode() }.collectAsState(ThemeMode.SYSTEM)
-    val uiLayout by remember { library.uiLayout() }.collectAsState(UiLayout.AUTO)
+    DataSaverImageLoader(library)
+    val highContrast = rememberPref(library, HighContrastPref).value
+    val animations = rememberPref(library, AnimationsPref).value
+    val palette = rememberPref(library, ThemePalettePref).value
+    val mode = rememberPref(library, ThemeModePref).value
+    val uiLayout = rememberPref(library, UiLayoutPref).value
     val colors = themeColors(palette, mode, systemTheme())
     TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion())), colors) {
         SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
@@ -131,7 +134,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val reduce = reduceMotion()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
-        val search = remember { SearchSession(scope, library.clock) }
+        val search = remember { BrowseSession(library, scope) }
         // why: synced playlists follow their source while the app is open; syncDuePlaylists skips those synced in the last 6 hours
         LaunchedEffect(library) {
             while (true) {
@@ -140,7 +143,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
         }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
-        val pip by player.platform.inPictureInPicture.collectAsState()
+        val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
             player.platform.VideoSurface(Modifier.fillMaxSize())
             return@TybaTheme
@@ -157,7 +160,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         // why: Settings on a phone is pushed over a destination, and the bottom bar keeps showing which one
         var lastDestination by rememberSaveable { mutableStateOf(Destination.Feed) }
         Destination.entries.firstOrNull { current == it.route || current?.startsWith(it.route + "/") == true }?.let { lastDestination = it }
-        val inSettings = current == Routes.SETTINGS
+        val inSettings = current == Routes.SETTINGS || current == Routes.FAILED_SUBSCRIPTIONS
 
         fun switchTo(route: String) = nav.navigate(route) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -191,6 +194,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
                     },
                     openChannel = { r -> player.expanded = false; nav.navigate(r) },
+                    openFailedSubscriptions = { player.expanded = false; nav.navigate(Routes.FAILED_SUBSCRIPTIONS) { launchSingleTop = true } },
                 )
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
@@ -216,6 +220,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.BROWSE) { BrowseScreen(library, search) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = { nav.navigate(it) }) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
+                                composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, settingsSection, { settingsSection = it }, onBack = if (rail) null else back) }
                             }
                         }
@@ -232,7 +237,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },
                     library = library,
                     search = search,
-                    onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
+                    onSearch = { q -> search.submit(q); if (current != Routes.BROWSE) select(Destination.Browse) },
                     onHome = { select(Destination.Feed) },
                     player = player,
                     content = content,
@@ -278,15 +283,22 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 }
                 if (player.expanded && nowPlaying != null) {
                     BackHandler(enabled = true) { player.expanded = false }
-                    val fullscreen by player.platform.fullscreen.collectAsState()
-                    Surface(Modifier.fillMaxSize()) {
-                        if (window != null && !fullscreen) Column {
-                            WindowTitleBar()
-                            Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
-                        } else PlayerScreen(player, onCollapse = { player.expanded = false })
-                    }
+                    ExpandedPlayer(player, window != null)
                 }
             }
+        }
+    }
+}
+
+/** The expanded player page. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
+@Composable
+internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
+    val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
+    Surface(Modifier.fillMaxSize()) {
+        // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
+        Column {
+            if (titleBar && !fullscreen) WindowTitleBar()
+            Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
         }
     }
 }

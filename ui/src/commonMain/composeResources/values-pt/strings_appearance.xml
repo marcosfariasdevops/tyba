@@ -27,5 +27,15 @@
     <string name="appearance_interface_hint">Automático mostra a barra inferior em celulares e tablets na vertical, e a navegação lateral ou superior em telas mais largas</string>
     <string name="appearance_interface_auto">Automático</string>
     <string name="appearance_interface_desktop">Desktop</string>
-    <string name="appearance_interface_mobile">Celular</string>
+    <string name="appearance_images">Qualidade das imagens</string>
+    <string name="appearance_images_hint">Usada nas imagens carregadas a partir de agora, quando a fonte oferece vários tamanhos.</string>
+    <string name="appearance_images_thumbnails">Miniaturas</string>
+    <string name="appearance_images_avatars">Ícones dos canais</string>
+    <string name="appearance_images_banners">Banners dos canais</string>
+    <string name="appearance_quality_low">Baixa</string>
+    <string name="appearance_quality_medium">Média</string>
+    <string name="appearance_quality_high">Alta</string>
+    <string name="appearance_quality_original">Original</string>
+    <string name="appearance_interface_tablet">Tablet</string>
+    <string name="appearance_interface_phone">Celular</string>
 </resources>

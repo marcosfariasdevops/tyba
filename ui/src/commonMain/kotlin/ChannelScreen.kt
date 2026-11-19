@@ -26,10 +26,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import io.gitlab.marcosfariasdev.tyba.core.library.TabPage
 import io.gitlab.marcosfariasdev.tyba.core.library.cachedChannelInfo
-import io.gitlab.marcosfariasdev.tyba.core.library.cachedTab
-import io.gitlab.marcosfariasdev.tyba.core.library.channelTab
+import io.gitlab.marcosfariasdev.tyba.core.library.channelTabs
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
@@ -69,18 +67,15 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.localChannelItems
-import io.gitlab.marcosfariasdev.tyba.core.library.subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.unsubscribe
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -102,15 +97,6 @@ internal fun compactCount(n: Long): String {
 }
 
 private class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
-
-private class TabState {
-    var page by mutableStateOf<TabPage?>(null)
-    var cursor by mutableStateOf<String?>(null)
-    var loading by mutableStateOf(false)
-    var loadingMore by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var started = false
-}
 
 @Composable
 private fun CreatorTab.label() = stringResource(
@@ -153,58 +139,23 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         value = library.cachedChannelInfo(route.source, route.creatorId)
         value = library.channelInfo(route.source, route.creatorId, route.name)
     }
-    val sub by remember(route) { library.subscription(route.source, route.creatorId) }.collectAsState(null)
+    val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
-    val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
-    val states = remember(route) { CreatorTab.entries.associateWith { TabState() } }
-
+    val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
     val remote = info?.hasUploads == true
     val tabs = info?.tabs.orEmpty()
-    val tab = if (!remote) null else CreatorTab.entries.firstOrNull { it.name == savedTab && it in tabs } ?: tabs.firstOrNull { it == CreatorTab.VIDEOS } ?: tabs.firstOrNull()
-    val state = tab?.let { states.getValue(it) }
-
-    fun load(t: CreatorTab, more: Boolean) {
-        val st = states.getValue(t)
-        if (st.loading) return
-        scope.launch {
-            st.loading = true
-            st.loadingMore = more
-            st.error = null
-            try {
-                val next = library.channelTab(route.source, route.creatorId, t, if (more) st.cursor else null)
-                val old = st.page
-                st.page = if (more && old != null) TabPage(
-                    (old.items + next.items).distinctBy { it.id }, (old.playlists + next.playlists).distinctBy { it.id },
-                    (old.posts + next.posts).distinctBy { it.id }, next.nextCursor,
-                ) else next
-                st.cursor = next.nextCursor
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                st.error = e.message ?: e::class.simpleName
-                if (st.page == null) st.page = TabPage()
-            } finally {
-                st.loading = false
-                st.loadingMore = false
-            }
-        }
+    LaunchedEffect(holder, info) {
+        if (info?.hasUploads == true) holder.setTabs(info?.tabs.orEmpty(), CreatorTab.entries.firstOrNull { it.name == savedTab })
     }
-
-    // why: the cached first page is drawn at once, then replaced in place by the fetch
-    LaunchedEffect(route, tab) {
-        val t = tab ?: return@LaunchedEffect
-        val st = states.getValue(t)
-        if (st.started) return@LaunchedEffect
-        st.started = true
-        st.page = library.cachedTab(route.source, route.creatorId, t)
-        load(t, more = false)
-    }
+    val tab = if (!remote) null else holder.selected.collectAsState().value
+    val state = tab?.let { holder.state(it).collectAsState().value }
     val local by remember(route, info) {
         if (info == null || remote) flowOf(null)
         else library.localChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
@@ -225,8 +176,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     val c = info
                     if (c == null) return@item ChannelHeaderSkeleton(layout, compact)
                     val name = c.name
-                    val sourceName = if (route.source == RSS_SOURCE) stringResource(Res.string.source_rss)
-                    else extensions.firstOrNull { it.id == route.source }?.name ?: route.source
+                    val sourceName = sourceLabel(route.source, extensions)
                     val bannerHeight = ((width - layout.inset * 2) / 6).coerceAtMost(120.dp)
                     val subButton: @Composable () -> Unit = {
                         if (sub == null) FilledTonalButton({ subscribing = true }) {
@@ -275,7 +225,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
                         ) {
                             tabs.forEach { t ->
-                                Tab(t == tab, { savedTab = t.name }, Modifier.height(48.dp)) {
+                                Tab(t == tab, { savedTab = t.name; holder.select(t) }, Modifier.height(48.dp)) {
                                     Text(t.label(), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall,
                                         color = if (t == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -342,7 +292,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     }
                     if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
                     else if (state.cursor != null && !state.loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ load(tab, more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                        TextButton({ holder.loadMore() }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                     }
                 }
             }
@@ -357,7 +307,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             text = stringResource(Res.string.subs_unsub_body, name),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.unsubscribe(route.source, route.creatorId) } },
+            onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.creatorId) } },
             onDismiss = { confirmUnsub = false },
         )
     }

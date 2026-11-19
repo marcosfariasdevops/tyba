@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 public open class ExtensionRejected(message: String) : Exception(message)
 
 private val ID = Regex("[a-z0-9][a-z0-9.-]{0,63}")
-private val DOMAIN = Regex("([a-z0-9-]+\\.)*[a-z0-9-]+")
 
 internal fun semver(v: String): Triple<Int, Int, Int> {
     val parts = v.split('.').map { it.toIntOrNull() }
@@ -17,8 +16,11 @@ internal fun semver(v: String): Triple<Int, Int, Int> {
     return Triple(parts[0]!!, parts[1]!!, parts[2]!!)
 }
 
-private operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>): Int =
+internal operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>): Int =
     compareValuesBy(this, o, { it.first }, { it.second }, { it.third })
+
+public fun isNewerVersion(candidate: String, installed: String): Boolean =
+    try { semver(candidate) > semver(installed) } catch (_: ExtensionRejected) { false }
 
 public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (!ID.matches(m.id)) throw ExtensionRejected("bad id: ${m.id}")
@@ -59,14 +61,3 @@ public fun Manifest.defaultSource(): String? = sources.firstOrNull()?.id
 private val SETTING_KEY = Regex("[a-z][a-zA-Z0-9]{0,31}")
 private val LANGUAGE_TAG = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 
-public fun requireDomain(domain: String) {
-    if (!DOMAIN.matches(domain)) throw ExtensionRejected("bad domain: $domain")
-}
-
-public fun requireGrantable(m: Manifest, domain: String) {
-    if (!m.userDomains) throw ExtensionRejected("${m.id} does not take user-added domains")
-    requireDomain(domain)
-}
-
-public fun domainsNeedingApproval(installed: Manifest?, update: Manifest): Set<String> =
-    update.domains.toSet() - installed?.domains.orEmpty().toSet()

@@ -35,4 +35,16 @@
     <string name="data_category_off_hint">按来源的分类（如游戏、音乐）整理动态和订阅。</string>
     <string name="data_category_channel_hint">每个频道取其最近视频中最常见的分类，并加入同名分组。每个频道只检查一次，你的修改会保留。</string>
     <string name="data_category_video_hint">最近 30 天的每个视频保留自己的分类，所以一个频道可以属于多个分类。每个视频多一次请求。</string>
+    <string name="failed_title">更新失败的订阅</string>
+    <string name="failed_empty">所有订阅均已正常更新。</string>
+    <string name="failed_none">目前没有</string>
+    <string name="failed_count">%1$d 个失败</string>
+    <string name="failed_retry">重试</string>
+    <string name="failed_retry_ok">已更新</string>
+    <string name="failed_retry_failed">仍然失败：%1$s</string>
+    <string name="data_restore_repos">扩展仓库</string>
+    <string name="data_restore_repo_new">新仓库：信任此密钥</string>
+    <string name="data_restore_repo_same">与当前信任的密钥相同</string>
+    <string name="data_restore_repo_changed">与当前信任的密钥不同；勾选会移除用旧密钥安装的扩展</string>
+    <string name="data_restored_dropped">备份已恢复。已丢弃 %1$d 个域名授权</string>
 </resources>

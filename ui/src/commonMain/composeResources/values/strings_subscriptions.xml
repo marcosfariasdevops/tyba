@@ -18,4 +18,5 @@
     <string name="subs_group_empty">No channels in this group yet.</string>
     <string name="subs_manage_groups">Manage groups</string>
     <string name="subs_groups_short">Groups</string>
+    <string name="subs_failed_badge">Last update failed</string>
 </resources>

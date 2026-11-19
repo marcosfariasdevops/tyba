@@ -73,10 +73,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material.icons.filled.ClosedCaptionOff
 import androidx.compose.material.icons.filled.RecordVoiceOver
-import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.originalAudioOf
+import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.core.player.controlState
+import io.gitlab.marcosfariasdev.tyba.core.player.shownVolume
 import io.gitlab.marcosfariasdev.tyba.core.player.showsMusicPlayer
-import io.gitlab.marcosfariasdev.tyba.core.player.audioLabelsOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,6 +85,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,8 +113,6 @@ import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
-import io.gitlab.marcosfariasdev.tyba.core.player.audioLanguagesOf
-import io.gitlab.marcosfariasdev.tyba.core.player.qualityChoices
 import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import androidx.compose.foundation.layout.Spacer
@@ -135,7 +136,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
@@ -154,8 +154,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val engine = platform.engine
     val np by controller.nowPlaying.collectAsState()
     val es by engine.state.collectAsState()
-    val fullscreen by platform.fullscreen.collectAsState()
-    val inPip by platform.inPictureInPicture.collectAsState()
+    val fullscreen by platform.windowMode.fullscreen.collectAsState()
+    val inPip by platform.windowMode.inPictureInPicture.collectAsState()
     val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
     var dragVolume by remember { mutableStateOf<Float?>(null) }
     var theater by remember { mutableStateOf(false) }
@@ -174,10 +174,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
 
     fun poke() { interaction++ }
-    fun collapse() { if (fullscreen) platform.setFullscreen(false) else onCollapse() }
+    fun collapse() { if (fullscreen) platform.windowMode.setFullscreen(false) else onCollapse() }
     fun shoot() {
         scope.launch {
-            val where = platform.screenshot()
+            val where = platform.screenshots.save()
             snackbar.showSnackbar(
                 if (where != null) getString(Res.string.player_screenshot_saved, where) else getString(Res.string.player_screenshot_failed),
             )
@@ -220,21 +220,12 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { collapse(); true } else false
         }
         .playerShortcuts { a ->
-            when (a) {
-                PlayerAction.TogglePlay -> controller.togglePlay()
-                is PlayerAction.SeekBy -> controller.seekBy(a.millis)
-                is PlayerAction.SeekToFraction -> controller.seekToFraction(a.fraction)
-                is PlayerAction.Volume -> engine.setVolume((es.volume + a.delta).coerceIn(0f, 1f))
-                PlayerAction.ToggleMute -> engine.setMuted(!es.muted)
-                PlayerAction.ToggleFullscreen -> platform.setFullscreen(!fullscreen)
+            if (!controller.perform(a)) when (a) {
+                PlayerAction.ToggleFullscreen -> platform.windowMode.setFullscreen(!fullscreen)
                 PlayerAction.ToggleTheater -> theater = !theater
-                PlayerAction.ToggleSubtitles -> controller.toggleSubtitles()
-                is PlayerAction.FrameStep -> if (!playing) engine.frameStep(a.forward)
-                is PlayerAction.Speed -> controller.stepSpeed(a.up)
-                PlayerAction.Next -> scope.launch { controller.next() }
-                PlayerAction.Previous -> scope.launch { controller.previous() }
                 PlayerAction.Screenshot -> shoot()
                 PlayerAction.ToggleStats -> showStats = !showStats
+                else -> {}
             }
         }
 
@@ -248,25 +239,26 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= Sizes.wideWindow
+            val sideBySide = maxWidth > Sizes.playerSideWindow
+            val boxW = maxWidth
+            val boxH = maxHeight
             val n = np
             if (n != null && !fullscreen && n.showsMusicPlayer) {
                 MusicPlayer(player, n, es, ::collapse)
                 return@BoxWithConstraints
             }
-            val video: @Composable (Modifier) -> Unit = { m ->
+            val drawVideo: @Composable (Modifier) -> Unit = { m ->
                 Box(
                     m.background(Color.Black)
                         .pointerInput(Unit) {
                             awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); poke() } }
                         }
                         .playerGestures(
-                            gestures, fullscreen, platform::setFullscreen,
+                            gestures, fullscreen, platform.windowMode::setFullscreen,
                             onVolumeByHeightFraction = { f ->
-                                val v = ((dragVolume ?: if (es.muted) 0f else es.volume) + f).coerceIn(0f, 1f)
+                                val v = ((dragVolume ?: shownVolume(es)) + f).coerceIn(0f, 1f)
                                 dragVolume = v
-                                engine.setMuted(false)
-                                engine.setVolume(v)
+                                controller.setVolume(v)
                             },
                             onVolumeEnd = { dragVolume = null },
                         )
@@ -288,11 +280,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
                     ) {
                         if (n != null) Controls(
-                            n, es, comments, wide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
+                            n, es, comments, sideBySide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
-                            onFullscreen = { platform.setFullscreen(!fullscreen) },
+                            onFullscreen = { platform.windowMode.setFullscreen(!fullscreen) },
                             onPanel = { panelOpen = !panelOpen },
-                            onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, engine = engine, scope = scope,
+                            onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, scope = scope,
                         )
                     }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
@@ -317,19 +309,32 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     }
                 }
             }
+            // why: the layout branches below are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
+            val latest = rememberUpdatedState(drawVideo)
+            val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                wide && !theater && panelOpen -> Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                        if (n != null) Details(n, es.positionMillis, controller::seekTo)
+                sideBySide && !theater && panelOpen -> {
+                    val v = playerVideoSize(boxW - Sizes.sidePanel, boxH)
+                    // why: the video stops growing at 70% of the height; the side panel takes the width it leaves and the details keep the video's width
+                    val panelW = (boxW - v.width).coerceAtMost(Sizes.sidePanelMax)
+                    Row(Modifier.fillMaxSize(), Arrangement.Center) {
+                        Column(Modifier.width(v.width).verticalScroll(rememberScrollState())) {
+                            video(Modifier.size(v))
+                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
+                        }
+                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).fillMaxHeight(), panelThumbnail(panelW))
                     }
-                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(Sizes.sidePanel).fillMaxHeight())
                 }
-                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    video(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                    if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                    if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp))
+                else -> {
+                    val v = playerVideoSize(boxW, boxH)
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        video(Modifier.size(v))
+                        Column(Modifier.width(v.width)) {
+                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
+                            if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(v.width))
+                        }
+                    }
                 }
             }
         }
@@ -357,30 +362,19 @@ private fun Controls(
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
-    engine: PlayerEngine,
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
     val chapters = n.detail?.chapters.orEmpty()
     val library = LocalPlayerUi.current.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
-    val live = n.live || es.live
+    val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val loop by controller.loop.collectAsState()
-    val original = n.streams?.let(::originalAudioOf)
-    val audioLabels = n.streams?.let(::audioLabelsOf).orEmpty()
-    val audio = n.streams?.let(::audioLanguagesOf).orEmpty()
-        .ifEmpty { es.audioTracks.map { it.language } }
-        .map { lang ->
-            val label = audioLabels[lang]
-                ?: if (lang != null && lang == original && n.streams?.streams?.any { it.original } == true) stringResource(Res.string.player_audio_original, languageLabel(lang))
-                else languageLabel(lang)
-            AudioOption(lang.orEmpty(), label)
-        }
-    val translations = n.streams?.takeIf { s -> s.subtitles.any { it.translateUrl != null } }?.translations.orEmpty()
-    val heights = qualityChoices(n, es)
-    val qualityLabel = when (val q = n.quality) {
-        Quality.Auto -> stringResource(Res.string.pickers_auto)
-        is Quality.Max -> "${heights.filter { it <= q.height }.maxOrNull() ?: q.height}p"
+    val audio = c.audio.map { ch ->
+        AudioOption(ch.id, ch.label ?: if (ch.original) stringResource(Res.string.player_audio_original, languageLabel(ch.language)) else languageLabel(ch.language))
     }
+    val translations = c.translations
+    val heights = c.qualityHeights
+    val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(Res.string.pickers_auto)
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
             // why: speed, quality and theater sit on the bar when it has room; on a narrow bar the pickers move up beside the title
@@ -389,7 +383,7 @@ private fun Controls(
             val showVolume = maxWidth >= 400.dp
             val volumeSlider = maxWidth >= 860.dp
             val pickers: @Composable () -> Unit = {
-                if (es.subtitleTracks.isNotEmpty() || translations.isNotEmpty()) Box {
+                if (c.subtitlesMenu) Box {
                     IconButton({ setMenu(Menu.Subtitles) }) {
                         Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(Res.string.player_subtitles))
                     }
@@ -408,20 +402,20 @@ private fun Controls(
                     }
                     CommentsMenu(menu == Menu.Comments, { setMenu(null) }, comments.mode) { saveCommentsMode(scope, library, it) }
                 }
-                if (audio.size >= 2) Box {
+                if (c.audioMenu) Box {
                     IconButton({ setMenu(Menu.Audio) }) { Icon(Icons.Default.RecordVoiceOver, stringResource(Res.string.player_audio_language)) }
                     AudioMenu(menu == Menu.Audio, { setMenu(null) }, audio, n.audioLanguage.orEmpty()) {
                         controller.setAudioLanguage(it.id.ifEmpty { null })
                     }
                 }
-                if (roomy && !live) Box {
+                if (roomy && c.speedMenu) Box {
                     val speed = stringResource(Res.string.player_speed)
                     TextButton({ setMenu(Menu.Speed) }, Modifier.semantics { contentDescription = speed }) {
-                        Text("${es.speed.toString().removeSuffix(".0")}×", maxLines = 1)
+                        Text(c.speedLabel, maxLines = 1)
                     }
                     SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
                 }
-                if (roomy && !n.audioOnly) Box {
+                if (roomy && c.qualityMenu) Box {
                     val quality = stringResource(Res.string.player_quality)
                     TextButton({ setMenu(Menu.Quality) }, Modifier.semantics { contentDescription = quality }) { Text(qualityLabel, maxLines = 1) }
                     QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
@@ -429,11 +423,11 @@ private fun Controls(
                 Box {
                     IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) }
                     DropdownMenu(menu == Menu.Settings, { setMenu(null) }) {
-                        if (!roomy && !live) DropdownMenuItem(
+                        if (!roomy && c.speedMenu) DropdownMenuItem(
                             text = { Text(stringResource(Res.string.player_speed)) },
                             onClick = { setMenu(Menu.Speed) },
                             leadingIcon = { Icon(Icons.Default.Speed, null) },
-                            trailingIcon = { Text("${es.speed}x") },
+                            trailingIcon = { Text(c.speedLabel) },
                         )
                         if (!roomy) DropdownMenuItem(
                             text = { Text(stringResource(Res.string.player_quality)) },
@@ -447,7 +441,7 @@ private fun Controls(
                             leadingIcon = { Icon(Icons.Default.Headphones, null) },
                             trailingIcon = { Checkbox(n.audioOnly, null) },
                         )
-                        if (!live) DropdownMenuItem(
+                        if (c.loopMenu) DropdownMenuItem(
                             text = { Text(stringResource(Res.string.player_loop)) },
                             onClick = { controller.setLoop(!loop) },
                             leadingIcon = { Icon(Icons.Default.Repeat, null) },
@@ -470,7 +464,7 @@ private fun Controls(
                             leadingIcon = { Icon(Icons.Default.Info, null) },
                         )
                     }
-                    if (!roomy && !live) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
+                    if (!roomy && c.speedMenu) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
                     if (!roomy) QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
                 }
                 if (wide && !fullscreen && roomy) IconToggleButton(theater, { onTheater() }) {
@@ -503,8 +497,8 @@ private fun Controls(
                         else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
                     }
                     IconButton({ scope.launch { controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
-                    if (showVolume) VolumeControl(es, engine, slider = volumeSlider)
-                    if (live) {
+                    if (showVolume) VolumeControl(c, controller, slider = volumeSlider)
+                    if (c.live) {
                         FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(Res.string.player_live)) }, Modifier.padding(start = 8.dp))
                     } else {
                         Text(formatTime(es.positionMillis) + " / " + formatTime(es.durationMillis ?: 0), Modifier.padding(start = 8.dp), maxLines = 1)
@@ -542,16 +536,16 @@ private fun VolumeBadge(volume: Float, modifier: Modifier) {
 }
 
 @Composable
-private fun VolumeControl(es: io.gitlab.marcosfariasdev.tyba.core.player.EngineState, engine: PlayerEngine, slider: Boolean) {
-    IconButton({ engine.setMuted(!es.muted) }) {
-        if (es.muted || es.volume == 0f) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
+private fun VolumeControl(c: ControlState, controller: PlayerController, slider: Boolean) {
+    IconButton(controller::toggleMute) {
+        if (c.muted) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
         else Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
     }
     if (slider) {
         val label = stringResource(Res.string.player_volume)
         Slider(
-            if (es.muted) 0f else es.volume,
-            { engine.setMuted(false); engine.setVolume(it) },
+            c.volume,
+            controller::setVolume,
             Modifier.width(96.dp).semantics { contentDescription = label },
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White),
         )

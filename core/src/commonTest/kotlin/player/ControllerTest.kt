@@ -43,6 +43,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.TestScope
@@ -50,6 +51,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -121,13 +123,13 @@ class ControllerTest {
     @Test fun progressOnPause() = runTest {
         val (l, _, c) = setup()
         c.play(rss("a"))
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 30_000, durationMillis = 600_000))
-        c.onState(EngineState(loaded = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 30_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
         assertEquals(31_000, l.row("a")!!.positionMillis)
         l.db.history().deleteAll()
         l.setHistoryPaused(true)
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
-        c.onState(EngineState(loaded = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
         assertNull(l.row("a"))
     }
 
@@ -136,7 +138,7 @@ class ControllerTest {
         l.enqueue(rss("b"))
         until { e.navigation == (false to true) }
         c.play(rss("a"))
-        e.state.value = EngineState(loaded = true, playing = true, positionMillis = 600_000, durationMillis = 600_000)
+        e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 600_000, durationMillis = 600_000)
         c.onEvent(EngineEvent.Ended)
         assertEquals(true, l.row("a")!!.finished)
         assertEquals("b", c.nowPlaying.value!!.item.itemId)
@@ -146,12 +148,76 @@ class ControllerTest {
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
     }
 
+    @Test fun performRunsPlaybackActions() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        c.play(rss("a"))
+        e.state.update { it.copy(durationMillis = 100_000, positionMillis = 10_000, subtitleTracks = listOf(Track("s1", null, "en"))) }
+        assertTrue(c.perform(PlayerAction.TogglePlay)); assertFalse(e.state.value.playing)
+        assertTrue(c.perform(PlayerAction.TogglePlay)); assertTrue(e.state.value.playing)
+        assertTrue(c.perform(PlayerAction.SeekBy(5_000))); assertEquals(15_000L, e.seeks.last())
+        assertTrue(c.perform(PlayerAction.SeekToFraction(0.5f))); assertEquals(50_000L, e.seeks.last())
+        assertTrue(c.perform(PlayerAction.Volume(-0.5f))); assertEquals(0.5f, e.state.value.volume)
+        assertTrue(c.perform(PlayerAction.ToggleMute)); assertTrue(e.state.value.muted)
+        e.pause()
+        assertTrue(c.perform(PlayerAction.FrameStep(false))); assertEquals(listOf(false), e.frameSteps)
+        assertTrue(c.perform(PlayerAction.Speed(true))); assertEquals(1.25f, e.state.value.speed)
+        assertTrue(c.perform(PlayerAction.ToggleSubtitles)); assertEquals("s1", e.state.value.selectedSubtitle)
+        assertTrue(c.perform(PlayerAction.Next))
+        until { c.nowPlaying.value?.item?.itemId == "b" }
+        e.state.update { it.copy(positionMillis = 0) }
+        assertTrue(c.perform(PlayerAction.Previous))
+        until { c.nowPlaying.value?.item?.itemId == "a" }
+        val before = e.state.value
+        val seeks = e.seeks.size
+        for (a in listOf(PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot)) assertFalse(c.perform(a))
+        assertEquals(before, e.state.value); assertEquals(seeks, e.seeks.size)
+    }
+
+    @Test fun volumeRule() = runTest {
+        val (_, e, c) = setup()
+        e.state.update { it.copy(volume = 0.8f, muted = true) }
+        c.perform(PlayerAction.Volume(0.05f))
+        assertEquals(0.05f, e.state.value.volume, 1e-6f); assertFalse(e.state.value.muted)
+        e.state.update { it.copy(volume = 0.5f, muted = false) }
+        c.stepVolume(0.05f); assertEquals(0.55f, e.state.value.volume, 1e-6f)
+        c.stepVolume(1f); assertEquals(1f, e.state.value.volume)
+        c.stepVolume(-2f); assertEquals(0f, e.state.value.volume)
+        c.toggleMute(); assertTrue(e.state.value.muted)
+        c.toggleMute(); assertFalse(e.state.value.muted)
+        c.toggleMute(); c.setVolume(0.3f)
+        assertEquals(0.3f, e.state.value.volume); assertFalse(e.state.value.muted)
+    }
+
+    @Test fun frameStepOnlyWhilePaused() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        c.frameStep(true)
+        assertEquals(emptyList(), e.frameSteps)
+        c.togglePlay()
+        c.frameStep(true)
+        assertEquals(listOf(true), e.frameSteps)
+    }
+
+    @Test fun controlsFollowState() = runTest {
+        val (_, e, c) = setup()
+        advanceUntilIdle()
+        assertNull(c.controls.value)
+        c.play(rss("a"))
+        advanceUntilIdle()
+        assertEquals("1×", c.controls.value!!.speedLabel)
+        e.setSpeed(1.5f)
+        advanceUntilIdle()
+        runCurrent()
+        assertEquals("1.5×", c.controls.value!!.speedLabel)
+    }
+
     @Test fun loopReplaysInsteadOfNext() = runTest {
         val (l, e, c) = setup()
         l.enqueue(rss("b"))
         c.play(rss("a"))
         c.setLoop(true)
-        e.state.value = EngineState(loaded = true, playing = false, positionMillis = 600_000, durationMillis = 600_000)
+        e.state.value = EngineState(loaded = true, started = true, playing = false, positionMillis = 600_000, durationMillis = 600_000)
         c.onEvent(EngineEvent.Ended)
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(0, e.seeks.last())
@@ -206,7 +272,7 @@ class ControllerTest {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         l.insertDownload(java.io.File(dir, "v.mp4"), java.io.File(dir, "v.en.vtt"))
         withContext(Dispatchers.Default) { c.play(localItem) }
-        assertTrue(c.nowPlaying.value!!.error!!.contains("No extension for ext.none"))
+        assertTrue(c.nowPlaying.value!!.error!!.contains("extension not installed: ext.none"))
         assertEquals(false, c.nowPlaying.value!!.offline)
     }
 
@@ -239,13 +305,18 @@ class ControllerTest {
         backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { c.notices.collect { notices += it } }
         advanceUntilIdle()
 
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        // not started yet, or still seeking: the position is not the video's, so nothing is skipped
+        val before = e.seeks.size
+        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, buffering = true, positionMillis = 12_000, durationMillis = 60_000))
+        assertEquals(before, e.seeks.size)
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(20_000, e.seeks.last())
         advanceUntilIdle()
         assertEquals(PlayerNotice.Skipped(seg), notices.single())
         c.undoSkip(seg)
         assertEquals(10_000, e.seeks.last())
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
         l.setSegmentAction(sponsor, SegmentAction.ASK)
@@ -253,7 +324,7 @@ class ControllerTest {
         withContext(Dispatchers.Default) { c.play(item) }
         advanceUntilIdle()
         val seeks = e.seeks.size
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         advanceUntilIdle()
         assertIs<PlayerNotice.AskSkip>(notices.last())
         assertEquals(2, notices.size)

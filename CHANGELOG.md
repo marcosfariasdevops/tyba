@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.5.0 - 2026-11-18
+
+### Added
+
+- ui: restore dialog picks the repos to trust; errorText in ui; ADR 0013
+- extension: install rules, grants and restore trust in Trust.kt
+- player: Controller performs PlayerActions and exposes derived ControlState
+- core: item actions read model shared by the item menu and the player action row
+- library: prune feed items not fetched for 90 days after a full refresh
+- core: SearchSession and ExploreSession holders
+- core: item status lookup read by MediaEntry
+- player: playback planner (resolveMedia, playbackPrefs, pure plan); download ManifestFetcher seam; desktop metered flag
+- ui: rememberPref and typed prefs across the settings screens
+- desktop: MpvPort seam, mpv setVolume unmutes and state reflects mute/volume at once; mpv contract test
+- core: typed Pref API and migrated core settings
+- testing: :testing module with shared FakeEngine, testLibrary and EngineContract; Media3 and UI follow the volume-unmutes rule
+- settings: Data saver category with image quality and mobile-data choices
+- player: audio quality and data saver choices for metered networks
+- player: side panel and details follow the capped video size
+- ui: failed subscriptions page, badge and Show action
+- core: observeFailed and single-subscription refresh
+- subscriptions: background job fetches missing channel icons after import and at startup
+- player: cap expanded video at 70% of window height, centred; side panel beside it above 1200dp
+- ui: floating mini player controls get a dark scrim and shadowed white icons
+- feed: determinate refresh progress bar with n / total
+- ui: image quality per kind in Settings > Appearance; ADR 0002 API 1.16.0
+- settings: Interface offers Desktop, Tablet and Phone
+- api: extension API 1.16.0 sized images and host-side pick
+- feed: categories past the top five fold into a More chip whose popup shows them all
+- dist: mst dist also zips the whole output folder beside it
+
+### Changed
+
+- extension: move every trust rule into Trust.kt
+- extension: one hostAllowed check for HTTP and chat sockets
+- download: skip always-archive work when no subscription opts in
+- ui: Browse and Explore use core SearchSession and ExploreSession
+- library: groups read model carries members and counts; one sourceName resolver
+- core: remaining settings as Prefs; device-only is a property of the key
+- download: split Manager into queue, ArtifactFetcher and DownloadStore; row actions and keptBytes in Rules
+- backup: one mapping per table, explicit exclusions, schema-checked
+- core: one extension call module (callSource, forEachOfSource, errorText)
+- core: close Library.db behind Subscriptions and read models
+- player: split PlayerPlatform into WindowMode and Screenshots, core-owned screenshotName
+- channel: ChannelTabs state holder for the channel page tabs
+- settings: audio and subtitle languages live under Language, which gets the translate icon
+
+### Fixed
+
+- extensions: hide extensions of a repo whose key changed and say so in settings
+- extensions: cap the total size of a zip archive
+- extensions: refuse downgrades and stop offering older versions as updates
+- extensions: grants no longer outlive uninstall or repo removal
+- download: resumed fetch restarts unless the server proves it serves the same file
+- extension: a Retry-After longer than the call timeout fails fast with a clear message
+- ui: MediaEntry item status name no longer shadows status
+- groups: Subscriptions page applies a group's source filter to its picked channels, like the feed
+- backup: restore keeps the synced playlist's creator
+- ui: imports after the Pref migration
+- player: no mpv progress bar behind the video when seeking
+- player: one mpv render context for the process; no stale state after load
+- player: progress and SponsorBlock wait for the video to really start
+- feed: refresh progress bar is wavy like the app's other progress bars
+- player: mini-player view gets a render context after the player frees it
+- player: video comes back after the mini-player, and the mini-player shows it
+- player: SponsorBlock skips wait until the video is playing
+- player: keep one video surface across fullscreen toggles
+
 ## 0.4.0 - 2026-11-18
 
 ### Added

@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
-import io.ktor.http.Url
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
@@ -28,12 +27,6 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 
 public class ChatUrlRejected(message: String) : ExtensionRejected(message)
 
-/** A chat socket URL is allowed when it is `wss` and its host is one of [domains] or a subdomain of one (same host rule as [isAllowed]). */
-public fun isAllowedChatUrl(url: Url, domains: List<String>): Boolean {
-    if (url.protocol.name != "wss") return false
-    val host = url.host.lowercase().trimEnd('.')
-    return domains.any { host == it || host.endsWith(".$it") }
-}
 
 /**
  * An open chat socket: [frames] are the frames received (closed when the socket drops). Text sockets deliver text frames and ignore binary ones;
@@ -139,7 +132,7 @@ public fun chatSession(
             send(ChatEvent.Failed(e.message ?: "socket not allowed"))
             return@channelFlow
         } catch (e: Exception) {
-            reason = e.message ?: e::class.simpleName ?: "error"
+            reason = e.errorText()
         }
         if (delivered) failures = 0
         failures++
@@ -165,6 +158,5 @@ public suspend fun Library.hasChat(source: String, sourceId: String? = null): Bo
 
 /** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed. */
 public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
-    val rt = openRuntime(source, sourceId) ?: run { emit(ChatEvent.Failed("extension not installed: $source")); return@flow }
-    rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
+    callSourceOrNull(source, sourceId) { emitAll(chatSession(it, itemId, chatConnector)) } ?: emit(ChatEvent.Failed(notInstalled(source).message!!))
 }

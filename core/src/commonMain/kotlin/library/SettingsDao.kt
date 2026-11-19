@@ -14,5 +14,5 @@ public interface SettingsDao {
     @Upsert public suspend fun put(setting: Setting)
     @Query("DELETE FROM settings WHERE `key` = :key") public suspend fun delete(key: String)
     @Query("DELETE FROM settings") public suspend fun deleteAll()
-    @Query("DELETE FROM settings WHERE `key` NOT LIKE 'device.%'") public suspend fun deleteSynced()
+    @Query("DELETE FROM settings WHERE `key` NOT LIKE '$DEVICE_PREFIX%'") public suspend fun deleteSynced()
 }

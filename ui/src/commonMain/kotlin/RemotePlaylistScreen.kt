@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Box
@@ -90,7 +91,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: e::class.simpleName
+                error = e.errorText()
                 if (items == null) items = emptyList()
             } finally {
                 loading = false

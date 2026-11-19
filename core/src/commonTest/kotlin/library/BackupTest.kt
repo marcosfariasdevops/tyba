@@ -15,6 +15,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
+
 class BackupTest {
     private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5, alwaysArchiveSinceMillis = 7)
     private val b = Subscription(RSS_SOURCE, "http://b", "B", url = "http://b", avatar = "av")
@@ -25,7 +27,7 @@ class BackupTest {
         val g2 = lib.db.groups().insert(Group(name = "Two", position = 1))
         lib.db.groups().insert(Group(name = "All", position = 2, allChannels = true))
         lib.db.groups().addMembers(listOf(GroupMember(g1, a.source, a.creatorId), GroupMember(g2, a.source, a.creatorId), GroupMember(g2, b.source, b.creatorId)))
-        lib.db.extensions().insertRepos(listOf(Repo("http://repo", "key")))
+        lib.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY)))
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
@@ -35,7 +37,7 @@ class BackupTest {
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
-        lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6))
+        lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6, remoteCreatorId = "UC1", remoteCreatorName = "Owner", remoteCreatorAvatar = "http://av"))
     }
 
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
@@ -131,6 +133,18 @@ class BackupTest {
         assertFailsWith<BackupRejected> { lib.restoreBackup(out.toByteArray()) }
         assertFailsWith<BackupRejected> { lib.restoreBackup("not gzip".encodeToByteArray()) }
         assertEquals(before, snapshot(lib))
+    }
+
+    @Test fun deviceKeysNeverTravel() = runTest {
+        val src = testLibrary()
+        src.db.settings().put(Setting("device.a", "1"))
+        src.db.settings().put(Setting("a", "1"))
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{"device.b":"1","b":"1"}}""".encodeToByteArray()) }
+        assertTrue(src.exportBackup().let { b -> testLibrary().also { it.restoreBackup(b) }.db.settings().list().none { isDeviceKey(it.key) } })
+        src.restoreBackup(out.toByteArray())
+        assertNull(src.db.settings().get("device.b"))
+        assertEquals("1", src.db.settings().get("b"))
     }
 
     @Test fun autoBackup() = runTest {

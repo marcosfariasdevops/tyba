@@ -19,6 +19,7 @@ public data class MediaSource(
     val live: Boolean = false,
     /** Cap for adaptive (HLS/DASH) renditions; null = Auto. */
     val maxHeight: Int? = null,
+    val maxAudioBitsPerSecond: Long? = null,
     /** Preferred audio language (BCP 47 primary tag) for manifests with several audio tracks. */
     val audioLanguage: String? = null,
     /** Play without video (the controller already picked an audio-only stream when there is one). */
@@ -48,6 +49,8 @@ public data class PlaybackStats(
 
 public data class EngineState(
     val loaded: Boolean = false,
+    // why: an engine reports a position while it still opens the source (0, the requested start, or the previous source's); only after this does it follow the picture
+    val started: Boolean = false,
     val positionMillis: Long = 0,
     /** For live: the end of the seekable window. */
     val durationMillis: Long? = null,
@@ -81,7 +84,11 @@ public sealed interface EngineEvent {
     public data object PreviousRequested : EngineEvent
 }
 
-/** The platform player: Media3 on Android, libmpv on desktop. All calls are made from the main thread. */
+/**
+ * The platform player: Media3 on Android, libmpv on desktop. All calls are made from the main thread.
+ * Every engine follows the same rules (checked by EngineContract): [setVolume] unmutes; mute and volume carry over
+ * to the next [load]; [EngineEvent.Ended] fires once per source; [EngineState.started] stays false until frames advance.
+ */
 public interface PlayerEngine {
     public val state: StateFlow<EngineState>
     public val events: Flow<EngineEvent>

@@ -1,0 +1,27 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import kotlinx.coroutines.launch
+
+@Stable
+internal class PrefState<T>(private val state: State<T>, private val write: (T) -> Unit) {
+    val value: T get() = state.value
+    fun set(v: T) = write(v)
+}
+
+/** Keyed on [Pref.key] because `rateLimitPref(id)` builds a new instance each call. */
+@Composable
+internal fun <T> rememberPref(library: Library, pref: Pref<T>): PrefState<T> {
+    val state = remember(library, pref.key) { library.pref(pref) }.collectAsState(pref.default)
+    val scope = rememberCoroutineScope()
+    return remember(state, scope, pref.key) { PrefState(state) { v -> scope.launch { library.set(pref, v) } } }
+}

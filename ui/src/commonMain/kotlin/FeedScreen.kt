@@ -26,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,26 +47,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.key
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
+import io.gitlab.marcosfariasdev.tyba.core.library.fetchMissingAvatarsLater
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.watched
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -109,14 +111,12 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing here"
     val items by remember(filter) { library.feed(filter) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
-    val groups by remember { library.db.groups().observe() }.collectAsState(null)
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val groups = grouped?.groups
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
-    val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
-    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
-    val watched by remember { library.watched() }.collectAsState(emptyMap())
+    val subs = grouped?.subscriptions
+    val installed = grouped?.extensions.orEmpty()
     val player = LocalPlayerUi.current
-    val allDownloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
-    val downloaded = remember(allDownloads) { allDownloads.filter { it.status == DownloadStatus.DONE }.map { it.key }.toSet() }
     val cardDone by remember { library.archiveCardDone() }.collectAsState(true)
     var refreshing by remember { mutableStateOf(false) }
     var sourceSheet by remember { mutableStateOf(false) }
@@ -129,16 +129,19 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
     if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
 
+    var progress by remember { mutableStateOf<RefreshProgress?>(null) }
+    val shell = LocalShell.current
     fun refresh() {
         if (refreshing) return
         scope.launch {
             refreshing = true
             try {
-                val r = library.refresh()
-                if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size))
+                val r = library.refresh { progress = it }
+                if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
                 if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
             } finally {
                 refreshing = false
+                progress = null
             }
         }
     }
@@ -146,6 +149,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
         if (!refreshedOnStart) {
             refreshedOnStart = true
             refresh()
+            library.fetchMissingAvatarsLater()
         }
     }
 
@@ -162,6 +166,17 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+            }
+            progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
+                Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
+                    LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
+                    Text(
+                        stringResource(Res.string.feed_progress, p.done, p.total),
+                        Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (!cardDone) ArchiveBanner(
                 onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
@@ -191,12 +206,9 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
-                                    val history = watched["${item.source}/${item.itemId}"]
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
-                                        progress = history?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
-                                        watched = history?.finished == true, downloaded = "${item.source}/${item.itemId}" in downloaded,
                                     )
                                 }
                             }
@@ -212,7 +224,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
             Text(stringResource(Res.string.feed_filter_sources), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 sources.forEach { s ->
-                    val label = if (s == RSS_SOURCE) stringResource(Res.string.source_rss) else installed.firstOrNull { it.id == s }?.name ?: s
+                    val label = sourceLabel(s, installed)
                     FilterChip(s in filter.sources, { filter = filter.copy(sources = filter.sources.toggle(s)) }, { Text(label) })
                 }
             }
@@ -220,7 +232,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     }
 }
 
-/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any) in one scrolling row. */
+/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any, the long tail behind "More") in one scrolling row. */
 @Composable
 private fun FilterBar(groups: List<Group>, categories: List<String>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
     ChipRow {
@@ -236,7 +248,7 @@ private fun FilterBar(groups: List<Group>, categories: List<String>, filter: Fee
             )
         }
         if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-        categories.forEach { c -> CategoryChip(c, c in filter.categories) { onChange(filter.copy(categories = filter.categories.toggle(c))) } }
+        CategoryChips(categories, filter.categories) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) }
     }
 }
 

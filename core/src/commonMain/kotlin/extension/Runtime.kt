@@ -29,6 +29,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 
 public interface ExtensionStore {
@@ -95,6 +96,7 @@ public class ExtensionRuntime private constructor(
     public val allowedDomains: List<String>,
     /** The source every call is made for (API 1.14.0); null when the manifest has no `sources`. */
     public val sourceId: String? = null,
+    private val images: ImagePrefs = ImagePrefs(),
 ) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
@@ -145,7 +147,7 @@ public class ExtensionRuntime private constructor(
         val out = withContext(dispatcher) {
             withTimeoutOrNull(callTimeoutMillis) { js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js") }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
-        return runCatching { lenientJson.decodeFromString<T>(out) }
+        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images)) }
             .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
     }
 
@@ -161,6 +163,7 @@ public class ExtensionRuntime private constructor(
             dispatcher: CoroutineDispatcher = Dispatchers.Default,
             callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
             sourceId: String? = null,
+            images: ImagePrefs = ImagePrefs(),
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -169,8 +172,8 @@ public class ExtensionRuntime private constructor(
                 sources.any { it.id == sourceId } -> sourceId
                 else -> throw ExtensionRejected("${ext.manifest.id}: unknown source $sourceId")
             }
-            grantedDomains.forEach { requireGrantable(ext.manifest, it) }
-            val allowed = ext.manifest.domains + grantedDomains
+            val grants = usableGrants(ext.manifest, grantedDomains)
+            val allowed = ext.manifest.domains + grants
             val guarded = AllowlistedHttp(allowed, http)
             val declared = ext.manifest.settings.map { it.key }.toSet()
             val defaults = ext.manifest.settings.mapNotNull { s -> s.default?.let { s.key to it } }.toMap()
@@ -183,14 +186,14 @@ public class ExtensionRuntime private constructor(
                         lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String)))
                     }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
-                    function("grants") { lenientJson.encodeToString(grantedDomains) }
+                    function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
                 js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
-                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source)
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images)
             } catch (e: Throwable) {
                 js.close()
                 throw e

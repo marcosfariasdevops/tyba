@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private fun item(id: String, source: String = "a", creator: String = "c1", type: ContentType = ContentType.VIDEO, at: Long? = 1) =
     FeedItem(source, id, creator, "n", type, id, "https://x/$id", publishedAtMillis = at)
@@ -33,6 +34,16 @@ class FeedTest {
     private val none = FeedFilter()
 
     private fun ids(g: Group?, m: Set<SubKey>, f: FeedFilter = none) = filterFeed(items, g, m, f).map { it.itemId }
+
+    @Test fun groupIncludesAppliesSourcesToExplicitMembers() {
+        val g = Group(1, "g", 0, sources = setOf("a"))
+        assertTrue(g.includes("a", member = true))
+        assertTrue(!g.includes("b", member = true))
+        assertTrue(!g.includes("a", member = false))
+        assertTrue(g.copy(allChannels = true).includes("a", member = false))
+        assertTrue(!g.copy(allChannels = true).includes("b", member = false))
+        assertTrue(Group(1, "g", 0).includes("b", member = true))
+    }
 
     @Test fun filtering() {
         assertEquals(listOf("1", "2", "3", "4"), ids(null, emptySet()))
@@ -55,12 +66,14 @@ class FeedTest {
         assertEquals(4, l.feed(FeedFilter(groupId = 99)).first().size) // deleted group acts as no group
     }
 
-    @Test fun refreshMixed() = runBlocking<Unit> {
+    private var badOk = false
+
+    private suspend fun mixedLibrary(): Library {
         val keys = Keys()
         val man = manifest()
         val mb = lenientJson.encodeToString(man)
         val l = testLibrary(HttpClient(MockEngine { req ->
-            if (req.url.encodedPath == "/good") respond(RSS) else respond("", HttpStatusCode.InternalServerError)
+            if (req.url.encodedPath == "/good" || (badOk && req.url.encodedPath == "/bad")) respond(RSS) else respond("", HttpStatusCode.InternalServerError)
         }) { expectSuccess = true })
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         l.db.extensions().upsertInstalled(
@@ -70,6 +83,30 @@ class FeedTest {
             Subscription(RSS_SOURCE, "https://h/good", "Good"), Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
             Subscription("youtube", "yt1", "Yt"), Subscription("test.ext", "ch1", "Chan"),
         ))
+        return l
+    }
+
+    @Test fun refreshPrunesOldItems() = runBlocking<Unit> {
+        val day = 86_400_000L
+        val l = testLibrary(now = 200 * day)
+        l.db.subscriptions().upsert(Subscription("a", "c1", "c1"))
+        l.db.feed().upsertAll(listOf(item("old").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh").copy(fetchedAtMillis = 200 * day - 1 * day)))
+        l.refresh()
+        assertEquals(listOf("fresh"), l.db.feed().observe().first().map { it.itemId })
+    }
+
+    @Test fun refreshReportsProgress() = runBlocking<Unit> {
+        val seen = java.util.Collections.synchronizedList(mutableListOf<RefreshProgress>())
+        mixedLibrary().refresh { seen += it }
+        val all = seen.toList()
+        assertEquals(RefreshProgress(0, 4), all.first())
+        assertEquals(RefreshProgress(4, 4), all.last())
+        assertTrue(all.all { it.total == 4 })
+        assertTrue(all.zipWithNext().all { (a, b) -> a.done <= b.done })
+    }
+
+    @Test fun refreshMixed() = runBlocking<Unit> {
+        val l = mixedLibrary()
         val r = l.refresh()
         assertEquals(2, r.refreshed)
         assertEquals(1, r.noExtension)
@@ -84,5 +121,24 @@ class FeedTest {
         assertNull(subs.getValue("https://h/good").lastError)
         assertNull(subs.getValue("ch1").lastError)
         assertNull(subs.getValue("yt1").lastRefreshMillis)
+    }
+
+    @Test fun failedListAndRetry() = runBlocking<Unit> {
+        badOk = false
+        val l = mixedLibrary()
+        l.refresh()
+        assertEquals(listOf("https://h/bad"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
+        badOk = true
+        assertNull(l.refreshSubscription(RSS_SOURCE, "https://h/bad"))
+        assertTrue(l.db.subscriptions().observeFailed().first().isEmpty())
+        assertNotNull(l.refreshSubscription("youtube", "yt1"))
+        assertEquals(listOf("yt1"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
+        assertEquals("not subscribed", l.refreshSubscription("youtube", "nope"))
+    }
+
+    @Test fun refreshSubscriptionMissingExtension() = runBlocking<Unit> {
+        val l = mixedLibrary()
+        assertEquals("extension not installed: youtube", l.refreshSubscription("youtube", "yt1"))
+        assertEquals("extension not installed: youtube", l.db.subscriptions().list().first { it.creatorId == "yt1" }.lastError)
     }
 }

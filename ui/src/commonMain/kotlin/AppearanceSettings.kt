@@ -33,16 +33,13 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.core.library.setUiLayout
-import io.gitlab.marcosfariasdev.tyba.core.library.uiLayout
-import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
-import io.gitlab.marcosfariasdev.tyba.core.library.setThemeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.setThemePalette
-import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -76,17 +73,16 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
 
 @Composable
 private fun ThemeRows(library: Library) {
-    val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
-    val mode by remember { library.themeMode() }.collectAsState(ThemeMode.SYSTEM)
-    val highContrast by remember { library.highContrast() }.collectAsState(false)
-    val scope = rememberCoroutineScope()
+    val palette = rememberPref(library, ThemePalettePref)
+    val mode = rememberPref(library, ThemeModePref)
+    val highContrast = rememberPref(library, HighContrastPref).value
     if (highContrast) SettingNote(stringResource(Res.string.appearance_high_contrast_on))
     Box(Modifier.testTag("theme-palette")) {
         ChoiceRow(
             stringResource(Res.string.appearance_palette), stringResource(Res.string.appearance_palette_hint),
             listOf(ThemePalette.DYNAMIC to stringResource(Res.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(Res.string.appearance_palette_tyba)),
-            palette,
-        ) { scope.launch { library.setThemePalette(it) } }
+            palette.value,
+        ) { palette.set(it) }
     }
     Box(Modifier.testTag("theme-mode")) {
         ChoiceRow(
@@ -96,25 +92,25 @@ private fun ThemeRows(library: Library) {
                 ThemeMode.LIGHT to stringResource(Res.string.appearance_mode_light),
                 ThemeMode.DARK to stringResource(Res.string.appearance_mode_dark),
             ),
-            mode,
-        ) { scope.launch { library.setThemeMode(it) } }
+            mode.value,
+        ) { mode.set(it) }
     }
 }
 
 @Composable
 private fun InterfaceRow(library: Library) {
-    val layout by remember { library.uiLayout() }.collectAsState(UiLayout.AUTO)
-    val scope = rememberCoroutineScope()
+    val layout = rememberPref(library, UiLayoutPref)
     Box(Modifier.testTag("ui-layout")) {
         ChoiceRow(
             stringResource(Res.string.appearance_interface), stringResource(Res.string.appearance_interface_hint),
             listOf(
                 UiLayout.AUTO to stringResource(Res.string.appearance_interface_auto),
                 UiLayout.DESKTOP to stringResource(Res.string.appearance_interface_desktop),
-                UiLayout.MOBILE to stringResource(Res.string.appearance_interface_mobile),
+                UiLayout.TABLET to stringResource(Res.string.appearance_interface_tablet),
+                UiLayout.PHONE to stringResource(Res.string.appearance_interface_phone),
             ),
-            layout,
-        ) { scope.launch { library.setUiLayout(it) } }
+            layout.value,
+        ) { layout.set(it) }
     }
 }
 

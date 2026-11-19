@@ -30,11 +30,6 @@ public fun interface HttpFetcher {
     public suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse
 }
 
-public fun isAllowed(url: Url, domains: List<String>): Boolean {
-    if (url.protocol.name != "https" && url.protocol.name != "http") return false
-    val host = url.host.lowercase().trimEnd('.')
-    return domains.any { host == it || host.endsWith(".$it") }
-}
 
 private const val MAX_REDIRECTS = 5
 

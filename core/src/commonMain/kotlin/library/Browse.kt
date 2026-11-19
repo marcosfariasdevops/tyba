@@ -1,8 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
@@ -16,18 +15,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-private suspend fun Library.runtime(source: String, sourceId: String? = null): ExtensionRuntime =
-    openRuntime(source, sourceId) ?: throw ExtensionRejected("extension not installed: $source")
-
 public suspend fun Library.search(source: String, query: String, cursor: String? = null, sourceId: String? = null): Page<Item> =
-    runtime(source, sourceId).use { it.search(query, cursor) }
+    callSource(source, sourceId) { it.search(query, cursor) }
 
 /** The source's feed sections; one unnamed section (id "") for an extension without them (API 1.0-1.4). */
 public suspend fun Library.feeds(source: String, sourceId: String? = null): List<FeedSection> =
-    runtime(source, sourceId).use { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
+    callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
 public suspend fun Library.feed(source: String, section: String, cursor: String? = null, sourceId: String? = null): Page<Item> =
-    runtime(source, sourceId).use { it.feed(cursor, section.ifEmpty { null }) }
+    callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
 
 public data class SourcedItem(val source: String, val item: Item, val sourceId: String? = null) {
     val key: String get() = sourceKey(source, sourceId)
@@ -71,7 +67,7 @@ internal suspend fun Library.fetchSearch(query: String, targets: List<Pair<Strin
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                SourceResult(s, ext, sid, emptyList(), null, e.message ?: e::class.simpleName ?: "error")
+                SourceResult(s, ext, sid, emptyList(), null, e.errorText())
             }
         }
     }.awaitAll()
@@ -109,12 +105,12 @@ public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
     val sub = db.subscriptions().get(source, creator.id)
         ?: Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = now).also { db.subscriptions().upsert(it) }
     val error = try {
-        runtime(source).use { rt -> db.feed().upsertAll(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }) }
+        callSource(source) { rt -> db.feed().upsertAll(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }) }
         null
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        e.message ?: e::class.simpleName ?: "error"
+        e.errorText()
     }
     db.subscriptions().setRefreshed(source, creator.id, now, error)
     if (error == null) categorizeLater()

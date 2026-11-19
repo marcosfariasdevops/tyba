@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.ui.player.AudioOnlyBadge
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -161,7 +166,7 @@ internal fun TopNavShell(
     entries: List<NavEntry>,
     settings: NavEntry,
     library: Library,
-    search: SearchSession,
+    search: BrowseSession,
     onSearch: (String) -> Unit,
     onHome: () -> Unit,
     player: PlayerUi,
@@ -186,14 +191,14 @@ internal fun TopNavShell(
 }
 
 @Composable
-private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: SearchSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester) {
+private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester) {
     val controls = LocalWindowControls.current
     if (controls == null) HeaderRow(entries, settings, library, search, onSearch, onHome, focus, null)
     else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, library, search, onSearch, onHome, focus, controls) }
 }
 
 @Composable
-private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: SearchSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
+private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.semantics { isTraversalGroup = true }.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
@@ -230,7 +235,7 @@ private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Libr
 }
 
 @Composable
-private fun SearchField(library: Library, search: SearchSession, onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
+private fun SearchField(library: Library, search: BrowseSession, onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
@@ -294,10 +299,12 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
         Column(Modifier.clickable(onClickLabel = open) { player.expanded = true }) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                 // why: the desktop renderer needs a composed surface to keep drawing video
-                if (!np.audioOnly && st.stats.height != null) player.platform.VideoSurface(Modifier.matchParentSize())
+                if (!np.audioOnly) player.platform.VideoSurface(Modifier.matchParentSize())
                 else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
                 if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
-                IconAction(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd), tint = OnScrim)
+                ScrimIcon(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd))
             }
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
             Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -314,5 +321,14 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                 IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
             }
         }
+    }
+}
+
+/** White icon button with a soft dark shadow copy beneath it, for controls drawn over the picture. */
+@Composable
+private fun ScrimIcon(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        Icon(icon, null, Modifier.align(Alignment.Center).offset(1.dp, 1.dp).clearAndSetSemantics {}, tint = Color.Black.copy(alpha = 0.5f))
+        IconAction(icon, label, onClick, tint = OnScrim)
     }
 }

@@ -119,7 +119,7 @@ class ManagerTest {
         yes.m.download(item("1")); yes.m.runNext()
         assertEquals(DownloadStatus.DONE, yes.row("1").status)
         assertTrue(yes.row("1").path!!.endsWith(".mkv"))
-        assertEquals("manifest:https://m/x.m3u8:1080:false", yes.host.manifests.single())
+        assertEquals("manifest:https://m/x.m3u8:1080:false", yes.host.fetched.single())
     }
 
     @Test fun retries() = runTest {
@@ -254,6 +254,14 @@ class ManagerTest {
         assertEquals(DownloadKind.ARCHIVE, rows.single().kind)
     }
 
+    @Test fun alwaysArchiveIgnoredWithoutOptIn() = runTest {
+        val t = Env()
+        t.lib.db.subscriptions().upsert(Subscription("ext", "c", "C"))
+        t.lib.db.feed().upsertAll(listOf(FeedItem("ext", "new", "c", "C", ContentType.VIDEO, "T", "u", publishedAtMillis = 2000)))
+        t.m.queueAlwaysArchive(t.lib.db.feed().observe().first())
+        assertEquals(emptyList(), t.dao.list())
+    }
+
     @Test fun subtitlesAndCancel() = runTest {
         val t = Env()
         t.streams = Streams(listOf(prog("https://m/v.mp4")), subtitles = listOf(Subtitle("https://m/en.srt", "en"), Subtitle("https://m/de.vtt", "de")))
@@ -291,7 +299,7 @@ class ManagerTest {
         val t = Env()
         t.m.download(item("1"))
         val e = t.row("1")
-        val base = DownloadManager::class.java.getDeclaredMethod("fileBase", DownloadEntry::class.java).apply { isAccessible = true }.invoke(t.m, e) as String
+        val base = fileBase(e)
         val part = File(File(t.dir, "a").apply { mkdirs() }, "$base.part").apply { writeText("x") }
         t.m.cancel("ext", "1")
         assertNull(t.dao.get("ext", "1"))

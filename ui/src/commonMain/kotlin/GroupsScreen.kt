@@ -74,7 +74,7 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.alsoIn
 import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
@@ -89,13 +89,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not the empty state
-    val loaded by remember { library.db.groups().observe() }.collectAsState(null)
-    val members by remember { library.db.groups().observeMembers() }.collectAsState(emptyList())
-    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
-    val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val loaded = grouped?.groups
+    val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
-    val rssLabel = stringResource(Res.string.source_rss)
     val density by remember { library.density(LayoutScreen.GROUPS) }.collectAsState(null)
     val d = density ?: LayoutScreen.GROUPS.default
 
@@ -115,8 +113,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
                 itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
-                    val keys = members.filter { it.groupId == g.id }
-                    val count = keys.size
+                    val count = grouped?.countOf(g.id) ?: 0
                     val channels = when {
                         g.allChannels -> stringResource(Res.string.groups_all_channels)
                         count == 0 -> stringResource(Res.string.groups_no_channels)
@@ -124,21 +121,21 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
                         else -> stringResource(Res.string.groups_n_channels, count)
                     }
                     val typeNames = g.types.map { stringResource(typeLabel(it)) }
-                    val sourceNames = g.sources.map { s -> if (s == RSS_SOURCE) rssLabel else installed.firstOrNull { it.id == s }?.name ?: s }
+                    val sourceNames = g.sources.map { s -> sourceLabel(s, installed) }
                     val summary = listOfNotNull(
                         if (typeNames.isEmpty()) null else stringResource(Res.string.groups_types_summary, typeNames.joinToString()),
                         if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
                     ).joinToString(" · ")
-                    val avatars = if (g.allChannels) subs else keys.mapNotNull { m -> subs.firstOrNull { it.source == m.source && it.creatorId == m.creatorId } }
+                    val avatars = grouped?.membersOf(g.id).orEmpty()
                     if (d.list) GroupRow(
-                        g, channels, summary, avatars, if (g.allChannels) subs.size else count,
+                        g, channels, summary, avatars, count,
                         canUp = i > 0, canDown = i < groups.lastIndex,
                         onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
                         onDown = { scope.launch { library.moveGroup(g.id, i + 1) } },
                         onEdit = { onEdit(g.id) }, onDelete = { deleting = g },
                     )
                     else GroupCard(
-                        g, channels, summary, avatars, if (g.allChannels) subs.size else count,
+                        g, channels, summary, avatars, count,
                         canUp = i > 0, canDown = i < groups.lastIndex,
                         onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
                         onDown = { scope.launch { library.moveGroup(g.id, i + 1) } },
@@ -254,10 +251,11 @@ private val KeysSaver = listSaver<Set<SubKey>, String>({ it.flatMap { k -> listO
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
-    val groups by remember { library.db.groups().observe() }.collectAsState(null)
-    val members by remember { library.db.groups().observeMembers() }.collectAsState(null)
-    val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
-    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val groups = grouped?.groups
+    val members = grouped?.members
+    val subs = grouped?.subscriptions
+    val installed = grouped?.extensions.orEmpty()
     val title = stringResource(if (groupId == null) Res.string.groups_new else Res.string.groups_edit)
     val allGroups = groups
     val allMembers = members
@@ -278,7 +276,6 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     var picked by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startKeys) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    val rssLabel = stringResource(Res.string.source_rss)
     val dirty = name != start.name || types != start.types || sources != start.sources || all != start.allChannels || picked != startKeys
     val leave = { if (dirty) confirmDiscard = true else onBack() }
     BackHandler(enabled = dirty) { confirmDiscard = true }
@@ -322,7 +319,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                 SectionHeader(stringResource(Res.string.groups_sources))
                 ChipRow {
                     available.forEach { s ->
-                        val label = if (s == RSS_SOURCE) rssLabel else installed.firstOrNull { it.id == s }?.name ?: s
+                        val label = sourceLabel(s, installed)
                         FilterChip(s in sources, { sources = if (s in sources) sources - s else sources + s }, { Text(label) })
                     }
                 }

@@ -1,10 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
@@ -21,34 +24,28 @@ public enum class SegmentAction { SKIP, ASK, IGNORE }
 
 public fun segmentSettingKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}"
 
+public fun segmentActionPref(c: SegmentCategory): Pref<SegmentAction> = enumPref(segmentSettingKey(c), SegmentAction.SKIP)
+
 public fun Library.segmentActions(): Flow<Map<SegmentCategory, SegmentAction>> {
     val cats = SegmentCategory.entries
-    return combine(cats.map { db.settings().observe(segmentSettingKey(it)) }) { values ->
-        cats.indices.associate { i ->
-            cats[i] to (values[i]?.let { v -> SegmentAction.entries.firstOrNull { it.name == v } } ?: SegmentAction.SKIP)
-        }
-    }
+    return combine(cats.map { pref(segmentActionPref(it)) }) { values -> cats.zip(values).toMap() }
 }
 
-public suspend fun Library.setSegmentAction(c: SegmentCategory, a: SegmentAction) {
-    db.settings().put(Setting(segmentSettingKey(c), a.name))
-}
+public suspend fun Library.setSegmentAction(c: SegmentCategory, a: SegmentAction): Unit = set(segmentActionPref(c), a)
 
 public fun segmentColorKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}.color"
+
+public fun segmentColorPref(c: SegmentCategory): Pref<Long?> =
+    Pref(segmentColorKey(c), null, { it!!.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
 
 /** The colours the user picked, as ARGB; a category without one uses the UI's default. */
 public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
     val cats = SegmentCategory.entries
-    return combine(cats.map { db.settings().observe(segmentColorKey(it)) }) { values ->
-        cats.indices.mapNotNull { i -> values[i]?.toLongOrNull(16)?.let { cats[i] to it } }.toMap()
-    }
+    return combine(cats.map { pref(segmentColorPref(it)) }) { values -> cats.zip(values).mapNotNull { (c, v) -> v?.let { c to it } }.toMap() }
 }
 
 /** [argb] null resets the category to its default colour. */
-public suspend fun Library.setSegmentColor(c: SegmentCategory, argb: Long?) {
-    if (argb == null) db.settings().delete(segmentColorKey(c))
-    else db.settings().put(Setting(segmentColorKey(c), argb.toString(16).padStart(8, '0').uppercase()))
-}
+public suspend fun Library.setSegmentColor(c: SegmentCategory, argb: Long?): Unit = set(segmentColorPref(c), argb)
 
 /** Segments for [item] from SponsorBlock (when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
  *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */
@@ -64,7 +61,7 @@ private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> =
     }.flatMap { ext ->
         try {
             withTimeoutOrNull(10_000) {
-                openRuntime(ext.id)?.use { it.segments(item.source, item.itemId, item.url) }
+                callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
             } ?: emptyList()
         } catch (e: CancellationException) {
             throw e

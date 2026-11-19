@@ -11,11 +11,12 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
-internal fun testLibrary(
+public fun testDatabase(): TybaDatabase = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build()
+
+public fun testLibrary(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },
     extensionHttp: HttpFetcher = HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
     now: Long = 1_000_000L,
-): Library = Library(
-    Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-    http, extensionHttp, CoroutineScope(Dispatchers.Unconfined), { now },
-)
+    db: TybaDatabase = testDatabase(),
+    clock: () -> Long = { now },
+): Library = Library(db, http, extensionHttp, CoroutineScope(Dispatchers.Unconfined), clock)

@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.QueueEntry
@@ -31,12 +32,13 @@ import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.ui.ItemAction
 import io.gitlab.marcosfariasdev.tyba.ui.MediaRow
 import io.gitlab.marcosfariasdev.tyba.ui.ReorderButtons
+import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifier = Modifier) {
+fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifier = Modifier, thumbnail: Dp = Sizes.rowThumbnail) {
     val entries by library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     Column(modifier) {
@@ -55,6 +57,7 @@ fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifie
                         item, { onPlay(e) }, itemMotion(),
                         actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
                         queueActions = false,
+                        thumbnail = thumbnail,
                         trailing = {
                             ReorderButtons(
                                 canUp = i > 0, canDown = i < entries.lastIndex,

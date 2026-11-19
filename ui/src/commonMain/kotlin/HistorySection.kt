@@ -104,8 +104,6 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                             MediaEntry(
                                 item, { onPlay(item) }, layout,
                                 meta = historyMeta(e),
-                                progress = watchProgress(e.finished, e.positionMillis, e.durationMillis),
-                                watched = e.finished,
                                 actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }),
                             )
                         }

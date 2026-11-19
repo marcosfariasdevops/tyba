@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -10,11 +7,6 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
 
-// why: extensions.repoUrl is a foreign key to repos, so manual installs hang off a keyless row that is never fetched (ADR 0009)
-public const val LOCAL_REPO: String = "local:"
-
-public val Repo.isLocal: Boolean get() = url == LOCAL_REPO
-public val InstalledExtension.isLocal: Boolean get() = repoUrl == LOCAL_REPO
 
 private const val MAX_BYTES = 16 * 1024 * 1024
 
@@ -58,10 +50,15 @@ private fun InputStream.readLimited(): ByteArray {
 }
 
 private fun unzip(bytes: ByteArray): Map<String, ByteArray> = buildMap {
+    var total = 0
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         while (true) {
             val e = zip.nextEntry ?: break
-            if (!e.isDirectory) put(e.name, zip.readLimited())
+            if (e.isDirectory) continue
+            val data = zip.readLimited()
+            total += data.size
+            if (total > MAX_BYTES) throw ExtensionRejected("archive is larger than 16 MB")
+            put(e.name, data)
         }
     }
 }
@@ -83,15 +80,3 @@ private fun untar(bytes: ByteArray): Map<String, ByteArray> = buildMap {
     }
 }
 
-// why: no repo vouches for the code, so even a first install asks to approve every domain; updates are a reinstall
-public suspend fun Library.installUnsigned(ext: UnsignedExtension, approved: Boolean = false): InstallResult {
-    val dao = db.extensions()
-    val m = ext.manifest
-    val existing = dao.installed(m.id)
-    if (existing != null && !existing.isLocal) throw ExtensionRejected("${m.id} is installed from a repo; uninstall it first")
-    val newDomains = domainsNeedingApproval(existing?.parsedManifest(), m)
-    if (newDomains.isNotEmpty() && !approved) return InstallResult.NeedsApproval(newDomains)
-    dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
-    dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
-    return InstallResult.Installed
-}
