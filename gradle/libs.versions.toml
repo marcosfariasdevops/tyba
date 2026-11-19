@@ -24,6 +24,8 @@ mpv-kmp = "0.1.0"
 jna = "5.19.1"
 coil = "3.6.3"
 work = "2.12.0"
+# why: ADR 0017, the last stable line; 1.4.0 is still a release candidate
+biometric = "1.1.0"
 aboutlibraries = "15.3.0"
 
 [libraries]
@@ -53,6 +55,7 @@ media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", versio
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 media3-muxer = { module = "androidx.media3:media3-muxer", version.ref = "media3" }
 work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
+biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 mpv-kmp-core = { module = "com.guyuuan.kmp.mpv:core", version.ref = "mpv-kmp" }
 mpv-kmp-compose = { module = "com.guyuuan.kmp.mpv:compose", version.ref = "mpv-kmp" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
