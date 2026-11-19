@@ -1,0 +1,14 @@
+<resources>
+    <string name="link_open_title">Abrir este link?</string>
+    <string name="link_open_hint">Ele abre no seu navegador, fora do Tyba.</string>
+    <string name="link_dont_ask">Não perguntar de novo para %1$s</string>
+    <string name="link_open">Abrir</string>
+    <string name="link_copy">Copiar</string>
+    <string name="link_copied">Link copiado</string>
+    <string name="link_play">Reproduzir: %1$s</string>
+    <string name="link_playlist">Playlist</string>
+    <string name="links_title">Links</string>
+    <string name="links_trusted">Sites que abrem sem perguntar</string>
+    <string name="links_trusted_empty">Nenhum ainda. Os sites para os quais você escolheu não ser mais perguntado aparecem aqui.</string>
+    <string name="links_remove">Voltar a perguntar para %1$s</string>
+</resources>

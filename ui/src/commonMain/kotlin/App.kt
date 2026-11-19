@@ -204,6 +204,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     },
                     openChannel = { r -> player.expanded = false; nav.navigate(r) },
                     openFailedSubscriptions = { player.expanded = false; nav.navigate(Routes.FAILED_SUBSCRIPTIONS) { launchSingleTop = true } },
+                    openPlaylist = { r -> player.expanded = false; nav.navigate(r) },
                 )
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
