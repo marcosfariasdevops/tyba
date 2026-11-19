@@ -127,7 +127,6 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         merged = source.audioUrl != null
         endedSent = false
         started = false
-        muted = false
         val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val factory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
@@ -204,7 +203,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     override fun setVolume(volume: Float) {
         this.volume = volume
-        if (!muted) exo.volume = volume
+        muted = false
+        exo.volume = volume
         publish()
     }
 

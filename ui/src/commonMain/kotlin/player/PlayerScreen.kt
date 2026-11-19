@@ -269,7 +269,6 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             onVolumeByHeightFraction = { f ->
                                 val v = ((dragVolume ?: if (es.muted) 0f else es.volume) + f).coerceIn(0f, 1f)
                                 dragVolume = v
-                                engine.setMuted(false)
                                 engine.setVolume(v)
                             },
                             onVolumeEnd = { dragVolume = null },
@@ -568,7 +567,7 @@ private fun VolumeControl(es: io.gitlab.marcosfariasdev.tyba.core.player.EngineS
         val label = stringResource(Res.string.player_volume)
         Slider(
             if (es.muted) 0f else es.volume,
-            { engine.setMuted(false); engine.setVolume(it) },
+            { engine.setVolume(it) },
             Modifier.width(96.dp).semantics { contentDescription = label },
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White),
         )

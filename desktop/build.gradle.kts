@@ -21,6 +21,7 @@ kotlin {
             implementation(libs.jna)
         }
         jvmTest.dependencies {
+            implementation(project(":testing"))
             implementation(libs.kotlin.test)
             // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
             implementation(compose.uiTest)
