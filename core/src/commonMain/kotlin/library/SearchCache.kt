@@ -25,13 +25,19 @@ public class SearchCache(private val now: () -> Long, private val ttlMillis: Lon
  * source's cached items merged (interleaved in [sources] order, de-duplicated like searchAll), their cursors, and this round's failures.
  * [more] true: fetches the next page of each source in [sources] whose entry has a cursor, appends it to that entry (its time stays), returns the merge.
  */
-public suspend fun Library.searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean = false): SearchPage {
+public suspend fun Library.searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean = false): SearchPage =
+    searchScopedWith(::fetchSearch, cache, query, sources, more)
+
+internal suspend fun Library.searchScopedWith(
+    fetch: suspend (query: String, targets: List<Pair<String, String?>>) -> List<SourceResult>,
+    cache: SearchCache, query: String, sources: List<String>, more: Boolean,
+): SearchPage {
     val results = if (more) {
-        fetchSearch(query, sources.mapNotNull { s -> cache.entry(query, s)?.nextCursor?.let { s to it } })
+        fetch(query, sources.mapNotNull { s -> cache.entry(query, s)?.nextCursor?.let { s to it } })
     } else {
         val stale = sources.filter { !cache.isFresh(query, it) }
         stale.forEach { cache.remove(query, it) }
-        fetchSearch(query, stale.map { it to null })
+        fetch(query, stale.map { it to null })
     }
     for (r in results) {
         if (r.error != null) continue
