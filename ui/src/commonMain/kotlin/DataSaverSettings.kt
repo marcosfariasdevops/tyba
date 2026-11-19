@@ -21,8 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagePref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.meteredImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.setMeteredAudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.setMeteredQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch

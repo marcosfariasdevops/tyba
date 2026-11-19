@@ -4,13 +4,12 @@ import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
-import io.gitlab.marcosfariasdev.tyba.core.player.AUDIO_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
-import kotlin.test.assertNull
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class AudioSettingTest {

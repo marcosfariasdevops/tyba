@@ -80,7 +80,7 @@ private val SectionPref = enumPref(SECTION_SETTING, LibrarySection.QUEUE)
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     val scope = rememberCoroutineScope()
     // why: null until the stored section is read, so the screen never opens on Queue and then jumps
-    val stored by remember { library.pref(SectionPref) }.collectAsState<LibrarySection?>(null)
+    val stored by remember { library.pref(SectionPref) }.collectAsState(null as LibrarySection?)
     val section = stored
     if (section == null) {
         Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
