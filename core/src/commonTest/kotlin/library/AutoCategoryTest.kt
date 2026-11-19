@@ -4,13 +4,19 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // why: an item id is "<channel>:<category the fake source reports>"; "none" has no category and "bad" fails
 private const val BUNDLE = """globalThis.extension = {
@@ -118,6 +124,21 @@ class AutoCategoryTest {
         assertEquals(listOf("Gaming", "Music"), l.feedCategories().first())
         assertEquals(listOf("a:Gaming:1", "b:Gaming:0"), l.feed(FeedFilter(categories = setOf("Gaming"))).first().map { it.itemId }.sorted())
         assertEquals(4, l.feed(FeedFilter()).first().size)
+    }
+
+    @Test fun categoriesAreWrittenInBatchesNotPerItem() = runBlocking<Unit> {
+        val l = library(on = false, videos = true)
+        val n = 120
+        l.subWith("a", *Array(n) { if (it % 3 == 0) "Music" else "Gaming" })
+        val emissions = AtomicInteger()
+        val watch = launch(Dispatchers.Default) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).collect { emissions.incrementAndGet() } }
+        l.categorizePending()
+        assertEquals(n, l.db.itemCategories().observe().first().size)
+        withTimeout(5_000) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).first { it.size == n * 2 / 3 } }
+        delay(300)
+        watch.cancel()
+        assertTrue(emissions.get() <= 2 + n / WRITE_BATCH + 2, "feed emitted ${emissions.get()} times for $n items")
+        assertEquals(listOf("Gaming", "Music"), l.feedCategories().first())
     }
 
     @Test fun byVideoAChannelIsInEveryCategoryOfItsItems() = runBlocking<Unit> {

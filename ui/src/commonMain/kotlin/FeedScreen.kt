@@ -39,12 +39,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -55,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.FEED_PAGE
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -79,6 +82,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 private var refreshedOnStart = false
+// why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
+private const val LOAD_AHEAD = 40
 
 internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.VIDEO -> Res.string.type_video
@@ -108,8 +113,9 @@ private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
 @Composable
 fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     var filter by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
+    var limit by rememberSaveable(filter) { mutableIntStateOf(FEED_PAGE) }
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing here"
-    val items by remember(filter) { library.feed(filter) }.collectAsState(null)
+    val items by remember(filter, limit) { library.feed(filter, limit) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val groups = grouped?.groups
@@ -124,6 +130,13 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD && (items?.size ?: 0) >= limit
+        }.collect { nearEnd -> if (nearEnd) limit += FEED_PAGE }
+    }
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }

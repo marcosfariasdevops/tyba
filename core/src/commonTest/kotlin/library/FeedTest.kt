@@ -7,8 +7,13 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.encodeToString
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import kotlin.io.encoding.Base64
@@ -33,7 +38,19 @@ class FeedTest {
     )
     private val none = FeedFilter()
 
-    private fun ids(g: Group?, m: Set<SubKey>, f: FeedFilter = none) = filterFeed(items, g, m, f).map { it.itemId }
+    private suspend fun filtered(): Library {
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore(items.map { Subscription(it.source, it.creatorId, it.creatorId) }.distinct())
+        l.db.feed().upsertAll(items)
+        return l
+    }
+
+    private suspend fun Library.ids(g: Group?, m: Set<SubKey> = emptySet(), f: FeedFilter = none): List<String> {
+        val id = g?.let { createGroup(it.name, it.types, it.sources, it.allChannels, m) }
+        val got = feed(f.copy(groupId = id)).first().map { it.itemId }.sorted()
+        id?.let { deleteGroup(it) }
+        return got
+    }
 
     @Test fun groupIncludesAppliesSourcesToExplicitMembers() {
         val g = Group(1, "g", 0, sources = setOf("a"))
@@ -45,15 +62,31 @@ class FeedTest {
         assertTrue(Group(1, "g", 0).includes("b", member = true))
     }
 
-    @Test fun filtering() {
-        assertEquals(listOf("1", "2", "3", "4"), ids(null, emptySet()))
-        assertEquals(listOf("1"), ids(Group(1, "g", 0), setOf(SubKey("a", "c1"))))
-        assertEquals(listOf("2", "3"), ids(Group(1, "g", 0, types = setOf(ContentType.PODCAST), allChannels = true), emptySet()))
-        assertEquals(emptyList(), ids(Group(1, "g", 0), emptySet()))
-        assertEquals(listOf("3", "4"), ids(Group(1, "g", 0, sources = setOf("b"), allChannels = true), emptySet()))
+    @Test fun filtering() = runBlocking<Unit> {
+        val l = filtered()
+        assertEquals(listOf("1", "2", "3", "4"), l.ids(null))
+        assertEquals(listOf("1"), l.ids(Group(1, "g", 0), setOf(SubKey("a", "c1"))))
+        assertEquals(listOf("2", "3"), l.ids(Group(1, "g", 0, types = setOf(ContentType.PODCAST), allChannels = true)))
+        assertEquals(emptyList(), l.ids(Group(1, "g", 0)))
+        assertEquals(listOf("3", "4"), l.ids(Group(1, "g", 0, sources = setOf("b"), allChannels = true)))
         val g = Group(1, "g", 0, sources = setOf("b"), allChannels = true)
-        assertEquals(listOf("3"), ids(g, emptySet(), FeedFilter(types = setOf(ContentType.PODCAST))))
-        assertEquals(listOf("4"), ids(g, emptySet(), FeedFilter(types = setOf(ContentType.VIDEO), sources = setOf("b"))))
+        assertEquals(listOf("3"), l.ids(g, f = FeedFilter(types = setOf(ContentType.PODCAST))))
+        assertEquals(listOf("4"), l.ids(g, f = FeedFilter(types = setOf(ContentType.VIDEO), sources = setOf("b"))))
+        assertEquals(listOf("2"), l.ids(Group(1, "g", 0, types = setOf(ContentType.PODCAST)), setOf(SubKey("a", "c1"), SubKey("a", "c2"))))
+        assertEquals(listOf("1", "4"), l.ids(null, f = FeedFilter(types = setOf(ContentType.VIDEO, ContentType.LIVE))))
+        assertEquals(listOf("1", "2"), l.ids(null, f = FeedFilter(sources = setOf("a"))))
+    }
+
+    @Test fun feedHonoursTheLimitAndFollowsGroupEdits() = runBlocking<Unit> {
+        val l = filtered()
+        assertEquals(2, l.feed(none, limit = 2).first().map { it.itemId }.distinct().size)
+        val id = l.createGroup("g", members = listOf(SubKey("a", "c1")))
+        val group = l.feed(FeedFilter(groupId = id))
+        assertEquals(listOf("1"), group.first().map { it.itemId })
+        l.setGroupsOf(SubKey("b", "c3"), setOf(id))
+        assertEquals(listOf("1", "3"), group.first().map { it.itemId }.sorted())
+        l.deleteGroup(id)
+        assertEquals(4, group.first().size)
     }
 
     @Test fun feedFlowOrdersAndUpdates() = runBlocking<Unit> {
@@ -61,6 +94,7 @@ class FeedTest {
         for (k in listOf("c1", "c2")) l.db.subscriptions().upsert(Subscription("a", k, k))
         l.db.feed().upsertAll(listOf(item("old", at = 1), item("none", at = null), item("new", "a", "c2", at = 9)))
         assertEquals(listOf("new", "old", "none"), l.feed(none).first().map { it.itemId })
+        assertEquals(listOf("new", "old"), l.feed(none, limit = 2).first().map { it.itemId })
         l.db.feed().upsertAll(listOf(item("newer", at = 20)))
         assertEquals("newer", l.feed(none).first().first().itemId)
         assertEquals(4, l.feed(FeedFilter(groupId = 99)).first().size) // deleted group acts as no group
@@ -93,6 +127,23 @@ class FeedTest {
         l.db.feed().upsertAll(listOf(item("old").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh").copy(fetchedAtMillis = 200 * day - 1 * day)))
         l.refresh()
         assertEquals(listOf("fresh"), l.db.feed().observe().first().map { it.itemId })
+    }
+
+    @Test fun refreshWritesInBatchesNotPerSubscription() = runBlocking<Unit> {
+        val n = 120
+        val l = testLibrary(HttpClient(MockEngine { req ->
+            val p = req.url.encodedPath
+            respond("<rss><channel><title>T</title><item><title>One</title><link>https://x$p</link><guid>g$p</guid></item></channel></rss>")
+        }) { expectSuccess = true })
+        l.db.subscriptions().insertIgnore((0 until n).map { Subscription(RSS_SOURCE, "https://h/$it", "S$it") })
+        val emissions = AtomicInteger()
+        val watch = launch(Dispatchers.Default) { l.feed(none, limit = n).collect { emissions.incrementAndGet() } }
+        assertEquals(n, l.refresh().refreshed)
+        withTimeout(5_000) { l.feed(none, limit = n).first { it.size == n } }
+        delay(300)
+        watch.cancel()
+        assertTrue(emissions.get() <= 2 + n / WRITE_BATCH + 2, "feed emitted ${emissions.get()} times for $n subscriptions")
+        assertTrue(l.db.subscriptions().list().all { it.lastRefreshMillis != null && it.lastError == null })
     }
 
     @Test fun refreshReportsProgress() = runBlocking<Unit> {

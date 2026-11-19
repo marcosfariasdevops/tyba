@@ -149,7 +149,7 @@ public class DownloadManager(
                     ?: if (e.status == DownloadStatus.DONE && e.path?.let { File(it).exists() } != true) nextStatus(e.status, DownloadEvent.FILE_MISSING) else null
                 if (next != null) dao.upsert(e.copy(status = next))
             }
-            launch { library.db.feed().observe().collect { queueAlwaysArchive(it) } }
+            launch { library.db.feed().observeAlwaysArchive().collect { queueAlwaysArchive(it) } }
             while (true) {
                 while (true) {
                     val e = claim(MAX_PARALLEL_DOWNLOADS) ?: break
