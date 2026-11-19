@@ -15,6 +15,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
+
 class BackupTest {
     private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5, alwaysArchiveSinceMillis = 7)
     private val b = Subscription(RSS_SOURCE, "http://b", "B", url = "http://b", avatar = "av")
@@ -25,7 +27,7 @@ class BackupTest {
         val g2 = lib.db.groups().insert(Group(name = "Two", position = 1))
         lib.db.groups().insert(Group(name = "All", position = 2, allChannels = true))
         lib.db.groups().addMembers(listOf(GroupMember(g1, a.source, a.creatorId), GroupMember(g2, a.source, a.creatorId), GroupMember(g2, b.source, b.creatorId)))
-        lib.db.extensions().insertRepos(listOf(Repo("http://repo", "key")))
+        lib.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY)))
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))

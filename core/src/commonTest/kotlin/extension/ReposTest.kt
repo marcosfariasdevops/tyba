@@ -132,6 +132,7 @@ class ReposTest {
 
     @Test fun restoredGrantsApplyToRepoInstall() = runBlocking<Unit> {
         val l = lib()
+        man = manifest(userDomains = true)
         l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
         l.trustRepo(l.previewRepo("repo.test"))
         l.install(url, entry(), approved = true)

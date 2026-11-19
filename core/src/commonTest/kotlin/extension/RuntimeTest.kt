@@ -98,11 +98,15 @@ class RuntimeTest {
         assertEquals(listOf("https://tube.example.net/api?q=x"), requests)
     }
 
-    @Test fun grantsNeedUserDomainsManifest() = runTest {
-        assertFails { ExtensionRuntime.load(VerifiedExtension(manifest(), BUNDLE), fetcher, MemoryStore(), listOf("x.org")) }
-        assertFails {
-            ExtensionRuntime.load(VerifiedExtension(manifest(userDomains = true), BUNDLE), fetcher, MemoryStore(), listOf("bad/host"))
+    @Test fun badStoredGrantsAreSkipped() = runTest {
+        val js = """globalThis.extension = { async search() { await http.get("https://x.org/"); return { items: [{ id: "g:" + grants.domains.join(","), type: "video", title: "t", url: "https://example.org/" }] }; } };"""
+        for ((m, grant) in listOf(manifest() to "x.org", manifest(userDomains = true) to "bad/host")) {
+            ExtensionRuntime.load(VerifiedExtension(m, js), fetcher, MemoryStore(), listOf(grant)).use { rt ->
+                assertFails { rt.search("q") }
+            }
         }
+        val rt = ExtensionRuntime.load(VerifiedExtension(manifest(userDomains = true), js), fetcher, MemoryStore(), listOf("bad/host", "x.org"))
+        rt.use { assertEquals("g:x.org", it.search("q").items.single().id) }
     }
 
     @Test fun missingFunctionIsAnError() = runTest {
