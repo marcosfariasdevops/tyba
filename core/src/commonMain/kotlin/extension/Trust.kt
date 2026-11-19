@@ -2,7 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.core.library.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
+import io.gitlab.marcosfariasdev.tyba.core.library.BGrant
+import io.gitlab.marcosfariasdev.tyba.core.library.BRepo
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
@@ -32,9 +35,7 @@ public suspend fun Library.installUnsigned(ext: UnsignedExtension, approved: Boo
     val dao = db.extensions()
     val m = ext.manifest
     val existing = dao.installed(m.id)
-    if (existing != null && !existing.isLocal) throw ExtensionRejected("${m.id} is installed from a repo; uninstall it first")
-    val newDomains = domainsNeedingApproval(existing?.parsedManifest(), m)
-    if (newDomains.isNotEmpty() && !approved) return InstallResult.NeedsApproval(newDomains)
+    checkInstall(existing, m, LOCAL_REPO, approved)?.let { return it }
     if (existing == null) dao.deleteGrantsOf(m.id)
     dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
     dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
@@ -59,30 +60,58 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
     val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
     val m = verified.manifest
     val existing = dao.installed(m.id)
-    if (existing != null && existing.repoUrl != repoUrl) throw ExtensionRejected("${m.id} is installed from another repo")
-    if (existing != null && semver(m.version) < semver(existing.version)) throw ExtensionRejected("${m.id} ${m.version} is older than the installed ${existing.version}")
-    val newDomains = domainsNeedingApproval(existing?.parsedManifest(), m)
-    if (newDomains.isNotEmpty() && !approved) return InstallResult.NeedsApproval(newDomains)
-    dao.upsertInstalled(
-        InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
-    )
+    checkInstall(existing, m, repoUrl, approved)?.let { return it }
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            dao.upsertInstalled(
+                InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
+            )
+            // a grant restored before this extension was installed applies only if this manifest accepts it
+            dao.grantsOf(m.id).forEach { g ->
+                val kept = runCatching { acceptGrant(m, g) }.getOrNull()
+                if (kept != g) dao.removeGrant(m.id, g)
+                if (kept != null && kept != g) dao.addGrants(listOf(Grant(m.id, kept)))
+            }
+        }
+    }
     return InstallResult.Installed
+}
+
+/**
+ * Whether [incoming] may be installed over [existing] from [repoUrl] ([LOCAL_REPO] for a manual install).
+ * Throws [ExtensionRejected] when the id belongs to another repo (or to a repo, for a manual install) or when a repo install
+ * is older than the installed version; returns the domains that still need approval, or null to go ahead.
+ */
+internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, repoUrl: String, approved: Boolean): InstallResult.NeedsApproval? {
+    if (existing != null && existing.repoUrl != repoUrl) {
+        throw ExtensionRejected(if (repoUrl == LOCAL_REPO) "${incoming.id} is installed from a repo; uninstall it first" else "${incoming.id} is installed from another repo")
+    }
+    // a manual install may go back a version: installing again replaces (ADR 0009)
+    if (existing != null && repoUrl != LOCAL_REPO && semver(incoming.version) < semver(existing.version)) {
+        throw ExtensionRejected("${incoming.id} ${incoming.version} is older than the installed ${existing.version}")
+    }
+    val newDomains = domainsNeedingApproval(existing?.parsedManifest(), incoming)
+    return if (newDomains.isNotEmpty() && !approved) InstallResult.NeedsApproval(newDomains) else null
 }
 
 // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
 public suspend fun Library.uninstall(id: String): Unit = db.useWriterConnection { tx ->
-    tx.immediateTransaction {
-        db.extensions().deleteGrantsOf(id)
-        db.extensions().deleteInstalled(id)
-    }
+    tx.immediateTransaction { dropExtension(db.extensions(), id) }
+}
+
+internal suspend fun dropExtension(dao: ExtensionDao, id: String) {
+    dao.deleteGrantsOf(id)
+    dao.deleteInstalled(id)
 }
 
 public suspend fun Library.removeRepo(url: String): Unit = db.useWriterConnection { tx ->
-    tx.immediateTransaction {
-        val dao = db.extensions()
-        dao.installedFrom(url).forEach { dao.deleteGrantsOf(it.id) }
-        dao.deleteRepo(url)
-    }
+    tx.immediateTransaction { dropRepo(db.extensions(), url) }
+}
+
+// the FK cascades the repo's extensions and their store
+internal suspend fun dropRepo(dao: ExtensionDao, url: String) {
+    dao.installedFrom(url).forEach { dao.deleteGrantsOf(it.id) }
+    dao.deleteRepo(url)
 }
 
 public fun normalizeDomain(input: String): String =
@@ -91,10 +120,14 @@ public fun normalizeDomain(input: String): String =
 
 public suspend fun Library.addGrant(extensionId: String, input: String) {
     val ext = db.extensions().installed(extensionId) ?: throw ExtensionRejected("$extensionId is not installed")
-    val domain = normalizeDomain(input)
-    requireGrantable(ext.parsedManifest(), domain)
-    db.extensions().addGrants(listOf(Grant(extensionId, domain)))
+    db.extensions().addGrants(listOf(Grant(extensionId, acceptGrant(ext.parsedManifest(), input))))
 }
+
+/** [input] normalised ([normalizeDomain]) and checked for [m] ([requireGrantable]); throws [ExtensionRejected]. */
+internal fun acceptGrant(m: Manifest, input: String): String = normalizeDomain(input).also { requireGrantable(m, it) }
+
+/** The stored grants [m] may use: the grantable ones, in order; the rest are ignored (a manifest update can drop userDomains). */
+public fun usableGrants(m: Manifest, grants: List<String>): List<String> = grants.filter { runCatching { requireGrantable(m, it) }.isSuccess }
 
 public suspend fun Library.removeGrant(extensionId: String, domain: String): Unit =
     db.extensions().removeGrant(extensionId, normalizeDomain(domain))
@@ -138,4 +171,51 @@ public fun checkRepoKey(pinned: ByteArray?, presented: ByteArray): KeyCheck = wh
     pinned == null -> KeyCheck.FirstUse(fingerprint(presented))
     pinned.contentEquals(presented) -> KeyCheck.Trusted
     else -> KeyCheck.Mismatch
+}
+
+public enum class RepoRestore { NEW, SAME_KEY, OTHER_KEY }
+
+/** A repo in a backup, compared with the key pinned on this device. [trustedByDefault]: NEW and SAME_KEY. */
+public data class RestoreRepo(val url: String, val fingerprint: String, val status: RepoRestore) {
+    val trustedByDefault: Boolean get() = status != RepoRestore.OTHER_KEY
+}
+
+internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->
+    if (r.url == LOCAL_REPO) return@mapNotNull null
+    val presented = runCatching { decodeKey(r.publicKey) }.getOrNull() ?: return@mapNotNull null
+    val pinned = db.extensions().repo(r.url)?.publicKey?.let(::decodeKey)
+    val status = when (checkRepoKey(pinned, presented)) {
+        is KeyCheck.FirstUse -> RepoRestore.NEW
+        KeyCheck.Trusted -> RepoRestore.SAME_KEY
+        KeyCheck.Mismatch -> RepoRestore.OTHER_KEY
+    }
+    RestoreRepo(r.url, fingerprint(presented), status)
+}
+
+/** Inside the restore transaction. Returns how many backup grants were dropped. */
+internal suspend fun Library.restoreTrust(dao: ExtensionDao, repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long): Int {
+    val offered = compareRepos(repos).associateBy { it.url }
+    val keys = repos.associate { it.url to it.publicKey }
+    for ((url, r) in offered) {
+        if (url !in trusted) continue
+        when (r.status) {
+            RepoRestore.NEW -> {}
+            RepoRestore.SAME_KEY -> continue
+            RepoRestore.OTHER_KEY -> dropRepo(dao, url)
+        }
+        dao.insertRepos(listOf(Repo(url, keys.getValue(url), addedAtMillis)))
+    }
+    dao.deleteAllGrants()
+    var dropped = 0
+    for (g in grants) {
+        val domain = normalizeDomain(g.domain)
+        if (runCatching { requireDomain(domain) }.isFailure) { dropped++; continue }
+        val ext = dao.installed(g.extensionId)
+        if (ext != null) {
+            val untrusted = ext.repoUrl in offered && ext.repoUrl !in trusted
+            if (untrusted || runCatching { acceptGrant(ext.parsedManifest(), domain) }.isFailure) { dropped++; continue }
+        }
+        dao.addGrants(listOf(Grant(g.extensionId, domain)))
+    }
+    return dropped
 }

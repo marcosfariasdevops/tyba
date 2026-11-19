@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.core.extension.RestoreRepo
+import io.gitlab.marcosfariasdev.tyba.core.extension.compareRepos
+import io.gitlab.marcosfariasdev.tyba.core.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.serialization.Serializable
@@ -268,9 +271,21 @@ private fun decode(bytes: ByteArray): Backup {
     return backup
 }
 
-/** Replaces subscriptions, groups, grants, watch history, playlists and synced settings with the backup's; repos are merged; downloads are merged; a restored download without its file is MISSING; a backup without playlists (older) keeps the local ones. Nothing is touched if the backup is invalid. */
-public suspend fun Library.restoreBackup(bytes: ByteArray) {
-    val b = decode(bytes)
+/** A read backup, checked, waiting for the user to pick the repos to trust. */
+public class RestorePreview internal constructor(internal val backup: Backup, public val repos: List<RestoreRepo>)
+
+public data class RestoreResult(val droppedGrants: Int)
+
+/** Reads and checks [bytes] (throws [BackupRejected]) and compares its repos with the pinned ones. Writes nothing. */
+public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = decode(bytes).let { RestorePreview(it, compareRepos(it.repos)) }
+
+/** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
+public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
+
+/** Replaces subscriptions, groups, grants, watch history, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists (older) keeps the local ones. Nothing is touched if the backup is invalid. */
+public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
+    val b = preview.backup
+    var dropped = 0
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             db.subscriptions().deleteAll()
@@ -281,9 +296,7 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
                 val id = db.groups().insert(g.toEntity())
                 db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
             }
-            db.extensions().deleteAllGrants()
-            db.extensions().addGrants(b.grants.map { it.toEntity() })
-            db.extensions().insertRepos(b.repos.map { it.toEntity(addedAtMillis = b.createdAtMillis) })
+            dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
             db.settings().deleteSynced()
             for ((k, v) in b.settings) if (!isDeviceKey(k)) db.settings().put(Setting(k, v))
             db.history().deleteAll()
@@ -304,6 +317,7 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
         }
     }
     ensureBuiltins()
+    return RestoreResult(dropped)
 }
 
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
