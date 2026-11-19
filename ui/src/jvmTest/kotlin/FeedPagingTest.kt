@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.core.library.FEED_PAGE
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
@@ -36,7 +36,7 @@ class FeedPagingTest {
         fun card(i: Int) = hasContentDescription("Video $i", substring = true)
         onNode(card(FEED_PAGE)).assertDoesNotExist()
         for (last in listOf(FEED_PAGE - 1, 2 * FEED_PAGE - 1, n - 1)) {
-            onNode(hasScrollToIndexAction()).performScrollToNode(card(last))
+            onNode(hasScrollToIndexAction()).performScrollToIndex(last)
             waitForIdle()
         }
         onNode(card(n - 1)).assertExists()
