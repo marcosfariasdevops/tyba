@@ -21,4 +21,18 @@
     <string name="groups_all_channels_hint">Todas as inscrições que correspondem aos tipos e fontes acima</string>
     <string name="groups_discard_title">Descartar alterações?</string>
     <string name="groups_discard_confirm">Descartar</string>
+    <string name="groups_yours">Seus grupos</string>
+    <string name="groups_yours_none">Nenhum grupo ainda. Crie um ou copie uma categoria.</string>
+    <string name="groups_categories">Categorias</string>
+    <string name="groups_categories_hint">Feitas a partir da categoria de cada canal na fonte.</string>
+    <string name="groups_category_hidden">Oculta nos chips</string>
+    <string name="groups_category_hide">Ocultar</string>
+    <string name="groups_category_show">Mostrar</string>
+    <string name="groups_category_copy">Copiar para um novo grupo</string>
+    <string name="groups_category_copied">Copiada para \"%1$s\"</string>
+    <string name="groups_category_channels">Remover canais</string>
+    <string name="groups_category_channels_title">Canais em %1$s</string>
+    <string name="groups_category_remove">Remover %1$s desta categoria</string>
+    <string name="groups_category_remove_hint">Um canal removido não volta para esta categoria.</string>
+    <string name="groups_kept_notice">Os grupos que você tinha editado ficaram como grupos seus</string>
 </resources>

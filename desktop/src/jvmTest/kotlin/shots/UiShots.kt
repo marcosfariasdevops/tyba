@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.test.isRoot
+import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryHidden
 import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
 import androidx.compose.ui.test.performClick
@@ -214,6 +215,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("subscriptions-group") { click("Subscriptions"); click("Retro") }
         shot("subscriptions-channel-menu") { click("Subscriptions"); click("Retro Bytes") }
         shot("groups") { click("Subscriptions"); clickDesc("Manage groups") }
+        val byChannel: ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; settle() }
+        shot("groups-categories") { e -> byChannel(e); click("Subscriptions"); clickDesc("Manage groups") }
+        shot("groups-category-channels") { e -> byChannel(e); click("Subscriptions"); clickDesc("Manage groups"); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
         shot("groups-item-menu") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("More") }
         shot("group-editor") { click("Subscriptions"); clickDesc("Manage groups"); click("Retro") }
         shot("group-editor-new") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("New group") }
@@ -415,6 +419,11 @@ private suspend fun seed(db: TybaDatabase, thumbs: File) {
     val cats = listOf("Science & Technology", "Gaming", "Music", "Education", "Entertainment", "Science & Technology", "Travel & Events", "Howto & Style")
     items.forEachIndexed { i, f -> if (f.source != RSS_SOURCE) db.itemCategories().put(ItemCategory(f.source, f.itemId, cats[i % cats.size])) }
     subs.forEachIndexed { i, s -> if (s.source != RSS_SOURCE) db.subscriptions().setCategory(s.source, s.creatorId, cats[i % cats.size]) }
+    subs.filter { it.source != RSS_SOURCE }.groupBy { cats[subs.indexOf(it) % cats.size] }.entries.forEachIndexed { i, (c, ofCategory) ->
+        val id = db.groups().insert(Group(name = c, position = groups.size + i, autoCategory = c))
+        db.groups().addMembers(ofCategory.map { GroupMember(id, it.source, it.creatorId) })
+    }
+    lib.setCategoryHidden("Travel & Events", true)
     db.settings().put(Setting(VIDEO_CATEGORY_SETTING, "true"))
     // why: shots must not change with the host's accent or light/dark setting
     db.settings().put(Setting(THEME_PALETTE_SETTING, "TYBA"))

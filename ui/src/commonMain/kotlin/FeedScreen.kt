@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.fetchMissingAvatarsLater
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
+import io.gitlab.marcosfariasdev.tyba.core.library.splitCategoriesOnce
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -127,7 +128,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val items by remember(filter, limit) { library.feed(filter, limit) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val groups = grouped?.groups
+    val groups = grouped?.userGroups
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
@@ -152,6 +153,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
     if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
+    // why: a category hidden while picked would leave a filter with no chip to undo it
+    if (categoryMode == CategoryMode.CHANNEL && !categories.containsAll(filter.categories)) filter = filter.copy(categories = filter.categories intersect categories.toSet())
 
     val progress = updates.progress
     val shell = LocalShell.current
@@ -167,6 +170,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     LaunchedEffect(Unit) {
         if (!refreshedOnStart) {
             refreshedOnStart = true
+            if (library.splitCategoriesOnce()) notices.show(getString(Res.string.groups_kept_notice))
             refresh()
             library.fetchMissingAvatarsLater()
         }

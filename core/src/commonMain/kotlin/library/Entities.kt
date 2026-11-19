@@ -43,6 +43,9 @@ public data class Group(
     val autoCategory: String? = null,
 )
 
+/** A category belongs to the app: its members come from the source, and the user can only hide it, copy it or take channels out. */
+public val Group.isCategory: Boolean get() = autoCategory != null
+
 @Entity(
     tableName = "group_members",
     primaryKeys = ["groupId", "source", "creatorId"],

@@ -31,3 +31,11 @@ _Avoid_: throttling mode, slow mode
 **Smart updates**:
 The setting that turns on watch tiers, upload cadence and heavy load for refreshes.
 _Avoid_: adaptive refresh, lazy load
+
+**Category**:
+A group the app makes from each channel's category on its source when categorizing By channel. It belongs to the app: the user can hide it, copy it into a user group or take channels out, but not rename, reorder or delete it.
+_Avoid_: auto group, auto category group
+
+**User group**:
+A group the user made and edits; never filled by categorizing.
+_Avoid_: custom group, manual group

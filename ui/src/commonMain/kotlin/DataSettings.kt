@@ -54,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.autoBackupIfDue
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryMode
+import io.gitlab.marcosfariasdev.tyba.core.library.clearCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
@@ -207,6 +208,16 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             ),
             mode,
         ) { scope.launch { library.setCategoryMode(it) } }
+        var confirmClear by remember { mutableStateOf(false) }
+        ActionRow(stringResource(Res.string.data_clear_categories), stringResource(Res.string.data_clear_categories_hint), stringResource(Res.string.data_clear_categories_action), !busy) { confirmClear = true }
+        if (confirmClear) ConfirmDialog(
+            title = stringResource(Res.string.data_clear_categories_title),
+            text = stringResource(Res.string.data_clear_categories_body),
+            confirmLabel = stringResource(Res.string.data_clear_categories_action),
+            destructive = true,
+            onConfirm = { launchOp { library.clearCategories(); getString(Res.string.data_categories_cleared) } },
+            onDismiss = { confirmClear = false },
+        )
         ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
         ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
     }

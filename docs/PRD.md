@@ -32,6 +32,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
 - One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. No recommendation algorithm.
 - User-created groups: either all channels or a chosen channel list, optionally narrowed by type and source. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips. ([decisions](features/library/grill.md))
+- Auto categories (Settings > Data > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them. A one-off split kept every group the user had edited as their own group. ([#6](https://gitlab.com/marcosFariasDev/tyba/-/work_items/6))
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
 - One subscription per platform. Merging a creator across platforms comes later.
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export.

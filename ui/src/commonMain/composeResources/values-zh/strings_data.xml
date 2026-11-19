@@ -47,4 +47,10 @@
     <string name="data_restore_repo_same">与当前信任的密钥相同</string>
     <string name="data_restore_repo_changed">与当前信任的密钥不同；勾选会移除用旧密钥安装的扩展</string>
     <string name="data_restored_dropped">备份已恢复。已丢弃 %1$d 个域名授权</string>
+    <string name="data_clear_categories">清除分类</string>
+    <string name="data_clear_categories_hint">删除所有分类。你自己的分组保留。</string>
+    <string name="data_clear_categories_action">清除</string>
+    <string name="data_clear_categories_title">清除分类？</string>
+    <string name="data_clear_categories_body">所有分类都会删除。重新开启分类时会再次查询每个频道。</string>
+    <string name="data_categories_cleared">已清除分类</string>
 </resources>

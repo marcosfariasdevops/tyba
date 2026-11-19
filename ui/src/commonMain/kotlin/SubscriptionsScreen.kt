@@ -184,6 +184,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     }
 
     if (categoryMode == CategoryMode.OFF && pickedCategories.isNotEmpty()) pickedCategories = emptySet()
+    if (categoryMode == CategoryMode.CHANNEL && !categories.containsAll(pickedCategories)) pickedCategories = pickedCategories intersect categories.toSet()
 
     groupsFor?.let { sub ->
         var selected by remember(sub) { mutableStateOf(memberships[sub.key].orEmpty().map { it.id }.toSet()) }
