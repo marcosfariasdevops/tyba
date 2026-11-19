@@ -74,11 +74,13 @@ public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int): Int = fe
 
 public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = maxColumns(list, widthDp, minCardDp)
 
+/** Null (the default) so [setDensity] stores every value: CHANNEL and REMOTE_PLAYLIST follow BROWSE only while their own key is unset. */
+public val LayoutScreen.pref: Pref<FeedDensity?>
+    get() = Pref(setting, null, { it!!.encode() }) { parseFeedDensity(it, default) }
+
 public fun Library.density(screen: LayoutScreen): Flow<FeedDensity> {
-    val fallback = screen.fallback ?: return db.settings().observe(screen.setting).map { parseFeedDensity(it, screen.default) }
-    return combine(db.settings().observe(screen.setting), db.settings().observe(fallback.setting)) { own, fb ->
-        if (own != null) parseFeedDensity(own, screen.default) else parseFeedDensity(fb, fallback.default)
-    }
+    val fallback = screen.fallback ?: return pref(screen.pref).map { it ?: screen.default }
+    return combine(pref(screen.pref), pref(fallback.pref)) { own, fb -> own ?: fb ?: fallback.default }
 }
 
-public suspend fun Library.setDensity(screen: LayoutScreen, density: FeedDensity): Unit = db.settings().put(Setting(screen.setting, density.encode()))
+public suspend fun Library.setDensity(screen: LayoutScreen, density: FeedDensity): Unit = set(screen.pref, density)

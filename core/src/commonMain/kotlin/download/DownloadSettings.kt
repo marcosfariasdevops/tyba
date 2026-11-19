@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
@@ -22,6 +24,7 @@ public const val ARCHIVE_WIFI_ONLY_SETTING: String = "downloads.archiveWifiOnly"
 public const val ARCHIVE_CARD_SETTING: String = "downloads.archiveCardDone"
 /** Path of the chosen DownloadLocation; device-only (the `device.` prefix keeps it out of backups). */
 public const val DOWNLOAD_LOCATION_SETTING: String = "device.downloads.location"
+public val DownloadLocationPref: Pref<String?> = optionalStringPref(DOWNLOAD_LOCATION_SETTING)
 public const val DEFAULT_ARCHIVE_CAP_BYTES: Long = 10_000_000_000L
 
 public fun Library.downloadQuality(): Flow<Quality> =
