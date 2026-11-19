@@ -35,7 +35,7 @@ half4 main(float2 p) {
 
 private val effect by lazy { RuntimeEffect.makeForShader(Sksl) }
 
-internal actual fun Modifier.wholeAppCorrection(matrix: FloatArray?): Modifier {
+internal actual fun Modifier.colorCorrection(matrix: FloatArray?): Modifier {
     if (matrix == null) return this
     return composed {
         val filter = remember(matrix.toList()) {

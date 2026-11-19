@@ -33,13 +33,14 @@ internal data class Accessibility(
         if (correction == CorrectionType.OFF || highContrast) null else correctionMatrix(correction, correctionIntensity)
     }
 
-    // why: with the whole-app scope the window filter corrects every pixel, so correcting colors per role as well would apply it twice
-    val roleMatrix: FloatArray? get() = if (wholeApp) null else matrix
+    // why: theme roles are corrected in both scopes (popups and dialogs render outside any root filter); only the whole-app scope also filters images and video
+    val mediaMatrix: FloatArray? get() = if (wholeApp) matrix else null
 
-    val windowMatrix: FloatArray? get() = if (wholeApp) matrix else null
-
-    fun correct(c: Color): Color = roleMatrix?.let(c::corrected) ?: c
+    fun correct(c: Color): Color = matrix?.let(c::corrected) ?: c
 }
+
+@Composable
+internal fun Modifier.mediaCorrection(): Modifier = colorCorrection(LocalAccessibility.current.mediaMatrix)
 
 internal val Color.appCorrected: Color @Composable get() = LocalAccessibility.current.correct(this)
 

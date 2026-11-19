@@ -151,7 +151,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
-            player.platform.VideoSurface(Modifier.fillMaxSize().wholeAppCorrection(LocalAccessibility.current.windowMatrix))
+            player.platform.VideoSurface(Modifier.fillMaxSize())
             return@TybaTheme
         }
         val nowPlaying by player.controller.nowPlaying.collectAsState()
@@ -187,7 +187,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         }
 
         // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
-        BoxWithConstraints(Modifier.fillMaxSize().wholeAppCorrection(LocalAccessibility.current.windowMatrix)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
             val topNav = layout == NavLayout.TOP
             val rail = layout == NavLayout.RAIL

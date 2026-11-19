@@ -30,7 +30,7 @@ class WholeAppCorrectionTest {
     private fun render(m: FloatArray?): Color {
         var pixel = Color.Unspecified
         runComposeUiTest {
-            setContent { Box(Modifier.testTag("box").size(8.dp).wholeAppCorrection(m).background(source)) }
+            setContent { Box(Modifier.testTag("box").size(8.dp).colorCorrection(m).background(source)) }
             waitForIdle()
             val map = onNodeWithTag("box").captureToImage().toPixelMap()
             pixel = map[map.width / 2, map.height / 2]

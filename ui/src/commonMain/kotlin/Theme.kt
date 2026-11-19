@@ -250,8 +250,8 @@ internal fun seedScheme(seed: Color, dark: Boolean): ColorScheme =
 @Composable
 internal fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalAccessibility provides accessibility) {
-        val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity, accessibility.wholeApp) {
-            accessibility.roleMatrix?.let(colors::corrected) ?: colors
+        val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity) {
+            accessibility.matrix?.let(colors::corrected) ?: colors
         }
         MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else corrected, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
     }
