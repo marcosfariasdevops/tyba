@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.runBlocking
@@ -20,10 +21,11 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalTestApi::class)
 class PlaylistOriginTest {
     @Test fun syncedAndLocalHeaders() = runComposeUiTest {
-        val lib = testLibrary()
+        val db = testDatabase()
+        val lib = testLibrary(db)
         runBlocking {
-            lib.db.playlists().insert(Playlist(name = "S", remoteSource = "yt", remoteId = "PL1", syncedAtMillis = System.currentTimeMillis(), remoteCreatorId = "UC1", remoteCreatorName = "Chan"))
-            lib.db.playlists().insert(Playlist(name = "L"))
+            db.playlists().insert(Playlist(name = "S", remoteSource = "yt", remoteId = "PL1", syncedAtMillis = System.currentTimeMillis(), remoteCreatorId = "UC1", remoteCreatorName = "Chan"))
+            db.playlists().insert(Playlist(name = "L"))
         }
         val rename = runBlocking { getString(Res.string.playlists_rename) }
         val back = runBlocking { getString(Res.string.nav_back) }

@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.density
@@ -113,10 +114,11 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing here"
     val items by remember(filter) { library.feed(filter) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
-    val groups by remember { library.db.groups().observe() }.collectAsState(null)
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val groups = grouped?.groups
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
-    val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
-    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val subs = grouped?.subscriptions
+    val installed = grouped?.extensions.orEmpty()
     val watched by remember { library.watched() }.collectAsState(emptyMap())
     val player = LocalPlayerUi.current
     val allDownloads by remember { player.downloads.downloads() }.collectAsState(emptyList())

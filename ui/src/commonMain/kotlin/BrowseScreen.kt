@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.density
@@ -123,7 +124,7 @@ internal class SearchSession(val scope: CoroutineScope, now: () -> Long) {
 @Composable
 internal fun BrowseScreen(library: Library, session: SearchSession) {
     // why: null until loaded, so the first frame is not "install an extension"
-    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(null)
+    val installed by remember { library.installedExtensions() }.collectAsState(null)
     val browse = rememberBrowseSources(library).orEmpty()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
     val feedable = browse.filter { Capability.FEED in it.capabilities }
@@ -131,7 +132,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     val texts = LocalExtensionTexts.current
     // why: by source key; a plain extension id also resolves, for items listed without a source id
     val names = installed.orEmpty().associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
-    val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
+    val subs by remember { library.subscriptions.all() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
     var query by session::query
     var results by session::results

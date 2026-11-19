@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.groups
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
@@ -88,10 +90,10 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
-    val loaded by remember { library.db.subscriptions().observe() }.collectAsState(null)
-    val groups by remember { library.db.groups().observe() }.collectAsState(null)
+    val loaded by remember { library.subscriptions.all() }.collectAsState(null)
+    val groups by remember { library.groups() }.collectAsState(null)
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
-    val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
     var pickedCategories by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -197,7 +199,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
             text = stringResource(Res.string.subs_unsub_body, sub.name),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.db.subscriptions().delete(sub.source, sub.creatorId) } },
+            onConfirm = { scope.launch { library.subscriptions.remove(sub.source, sub.creatorId) } },
             onDismiss = { unsubFor = null },
         )
     }

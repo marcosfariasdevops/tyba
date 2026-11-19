@@ -13,8 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 
@@ -123,11 +121,3 @@ public suspend fun Library.channelUploads(source: String, creatorId: String, cur
 
 public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> =
     db.feed().observeByCreator(source, creatorId)
-
-public fun Library.subscription(source: String, creatorId: String): Flow<Subscription?> =
-    db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
-
-// why: feed items and group memberships go with the row through the foreign-key cascade
-public suspend fun Library.unsubscribe(source: String, creatorId: String) {
-    db.subscriptions().delete(source, creatorId)
-}

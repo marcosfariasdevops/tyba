@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -36,9 +37,10 @@ class ScreensSemanticsTest {
     @Test
     fun channelIsOneNodeWithOpenLabel() {
         for (density in listOf(FeedDensity.LIST, FeedDensity.AUTO)) runComposeUiTest {
-            val library = testLibrary()
+            val db = testDatabase()
+            val library = testLibrary(db)
             runBlocking {
-                library.db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
+                db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
                 library.setDensity(LayoutScreen.SUBSCRIPTIONS, density)
             }
             setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}) } }

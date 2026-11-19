@@ -44,7 +44,7 @@ class AvatarsTest {
         assertEquals(0, l.fetchMissingAvatars())
         assertEquals("https://img/a", dao.get("test.ext", "a")?.avatar)
 
-        l.mergeImport(listOf(Subscription("test.ext", "d", "D")))
+        l.subscriptions.importAll(listOf(Subscription("test.ext", "d", "D")))
         withTimeout(10_000) { while (dao.get("test.ext", "d")?.avatar == null) delay(50) }
         assertEquals("https://img/d", dao.get("test.ext", "d")?.avatar)
     }

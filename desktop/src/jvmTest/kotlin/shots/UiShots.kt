@@ -93,7 +93,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private val seedDb: File by lazy {
         File(work, "seed.db").also { f ->
             val db = Room.databaseBuilder<TybaDatabase>(f.path).setDriver(BundledSQLiteDriver()).setJournalMode(RoomDatabase.JournalMode.TRUNCATE).build()
-            runBlocking { seed(Library(db, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)), thumbs) }
+            runBlocking { seed(db, thumbs) }
             db.close()
         }
     }
@@ -109,15 +109,16 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
     }
 
-    private class Env(val library: Library, val ui: PlayerUi)
+    private class Env(val db: TybaDatabase, val library: Library, val ui: PlayerUi)
 
     private fun env(seed: Boolean): Env {
         val builder = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path) else Room.inMemoryDatabaseBuilder<TybaDatabase>()
-        val library = Library(builder.setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), chatConnector = scriptedChat)
+        val db = builder.setDriver(BundledSQLiteDriver()).build()
+        val library = Library(db, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), chatConnector = scriptedChat)
         val platform = ShotsPlatform()
         val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // not started: queued downloads stay as seeded rows and nothing touches the network
-        return Env(library, PlayerUi(library, controller, platform, DownloadManager(library, ShotsHost)))
+        return Env(db, library, PlayerUi(library, controller, platform, DownloadManager(library, ShotsHost)))
     }
 
     // virtual time: transitions and menu animations finish without wall-clock sleeps
@@ -171,7 +172,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", f)
             } } catch (t: Throwable) { failures += "$sizeName/$name: ${t.message?.take(300)}" }
             e.ui.controller.let { runBlocking { it.close() } }
-            e.library.db.close()
+            e.db.close()
         }
     }
 
@@ -198,7 +199,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-list", steps = density(FeedDensity.LIST))
         shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("Layout") }
         shot("feed-layout-menu") { clickDesc("Layout") }
-        shot("feed-archive-card") { e -> runBlocking { e.library.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
+        shot("feed-archive-card") { e -> runBlocking { e.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
         shot("feed-type-filter") { click("Podcast") }
         shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
@@ -207,7 +208,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-category") { onAllNodes(hasText("Gaming") and hasClickAction()).onFirst().performScrollTo(); click("Gaming") }
         shot("feed-category-more") { onAllNodes(hasText("More") and hasClickAction()).onFirst().performScrollTo().performClick() }
         shot("subscriptions-category") { click("Subscriptions"); click("Gaming") }
-        shot("subscriptions-by-channel") { e -> runBlocking { e.library.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.library.db.settings().delete(VIDEO_CATEGORY_SETTING) }; click("Subscriptions") }
+        shot("subscriptions-by-channel") { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; click("Subscriptions") }
         shot("settings-data-category-mode") { settings("Data & backup"); click("Categorize automatically") }
         shot("subscriptions") { click("Subscriptions") }
         shot("subscriptions-group") { click("Subscriptions"); click("Retro") }
@@ -268,10 +269,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-about-libraries") { settings("About"); click("Open source projects") }
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
         shot("player") { e -> e.ui.open(item("rss", "p1")) }
-        shot("mini-player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.controller.open(item("rss", "p1")) }
+        shot("mini-player-audio-only") { e -> runBlocking { e.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.controller.open(item("rss", "p1")) }
         fun ComposeUiTest.musicPlayer(e: Env) {
             runBlocking {
-                e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true"))
+                e.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true"))
                 e.library.clearQueue()
                 listOf("Paper Lanterns" to "Kite Season", "Glasshouse" to "Mira Vale", "Low Orbit" to "Neon Harbor", "Saltwater Radio" to "The Quiet Fleet", "Northbound" to "Kite Season", "Amber Hours" to "Mira Vale")
                     .forEachIndexed { i, (t, a) -> e.library.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }
@@ -280,7 +281,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("music-player") { e -> musicPlayer(e) }
         shot("music-player-queue") { e -> musicPlayer(e); if (sizeName == "phone") click("NEXT") }
-        shot("player-audio-only") { e -> runBlocking { e.library.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.open(item("rss", "p1")) }
+        shot("player-audio-only") { e -> runBlocking { e.db.settings().put(Setting(AUDIO_ONLY_SETTING, "true")) }; e.ui.open(item("rss", "p1")) }
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
         shot("player-queue") { e -> e.ui.open(item("rss", "p1")) }
         shot("empty-feed", seed = false)
@@ -362,7 +363,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-extensions-no-instances-section") { settings("Extensions"); check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" } }
         shot("settings-language") { settings("Language") }
         if (sizeName != "phone") shot("settings-extensions-manual") { settings("Extensions"); click("Install manually") }
-        fun lang(tag: String): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.library.db.settings().put(io.gitlab.marcosfariasdev.tyba.core.library.Setting("device.language", tag)) }; settle() }
+        fun lang(tag: String): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.db.settings().put(io.gitlab.marcosfariasdev.tyba.core.library.Setting("device.language", tag)) }; settle() }
         shot("feed-pt-br", steps = lang("pt-BR"))
         shot("feed-zh", steps = lang("zh-CN"))
         shot("settings-extensions-pt-br") { e -> lang("pt-BR")(this, e); if (onAllNodes(hasContentDescription("Configurações"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Configurações") else click("Configurações"); click("Extensões"); expectText("Instalar manualmente") }
@@ -375,10 +376,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     }
 }
 
-private suspend fun seed(lib: Library, thumbs: File) {
+private suspend fun seed(db: TybaDatabase, thumbs: File) {
+    val lib = Library(db, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO))
     val now = System.currentTimeMillis()
     val h = 3_600_000L
-    val db = lib.db
     val names = listOf(
         "fake-tube" to listOf("Linus Tech Notes", "Retro Bytes", "The Compiler Hour", "Mountain Daily", "Pixel Kitchen", "Quiet Engineering"),
         "fake-live" to listOf("Night Owl Radio TV", "Speedrun Arena", "Chess After Dark"),
@@ -426,8 +427,8 @@ private suspend fun seed(lib: Library, thumbs: File) {
     lib.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.addToPlaylist(p, items[it].toPlayItem()) } }
     lib.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.addToPlaylist(p, it.toPlayItem()) } }
     lib.createPlaylist("Empty for later")
-    lib.db.playlists().insert(Playlist(name = "Synced starters", createdAtMillis = now, remoteSource = "fake-channel", remoteId = "starters", syncedAtMillis = now)).let { p ->
-        lib.db.playlists().insertEntries(listOf(4, 12, 20).mapIndexed { i, n -> items[n].let { f -> PlaylistEntry(p, f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, f.durationSeconds, i, now) } })
+    db.playlists().insert(Playlist(name = "Synced starters", createdAtMillis = now, remoteSource = "fake-channel", remoteId = "starters", syncedAtMillis = now)).let { p ->
+        db.playlists().insertEntries(listOf(4, 12, 20).mapIndexed { i, n -> items[n].let { f -> PlaylistEntry(p, f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, f.durationSeconds, i, now) } })
     }
     // history: finished, partial and a podcast
     items.take(6).forEachIndexed { i, f ->

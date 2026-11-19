@@ -135,11 +135,11 @@ public fun parseNewPipeZip(bytes: ByteArray): ParsedImport {
     }
 }
 
-public suspend fun Library.importTakeout(csv: String): ImportResult = parseTakeout(csv).let { mergeImport(it.subs, it.groups, it.skipped) }
+public suspend fun Library.importTakeout(csv: String): ImportResult = parseTakeout(csv).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 
-public suspend fun Library.importFreeTube(text: String): ImportResult = parseFreeTube(text).let { mergeImport(it.subs, it.groups, it.skipped) }
+public suspend fun Library.importFreeTube(text: String): ImportResult = parseFreeTube(text).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 
 public suspend fun Library.importNewPipe(bytes: ByteArray): ImportResult {
     val zip = bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() && bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
-    return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { mergeImport(it.subs, it.groups, it.skipped) }
+    return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 }

@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.core.extension.pngDataUriBytes
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import kotlinx.coroutines.flow.map
 
 /** An extension's manifest icon, or its letter avatar when it has none or the image fails to decode. [name] is the accessible label when [label] is true. */
@@ -36,13 +37,13 @@ internal fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avat
 @Composable
 internal fun rememberExtensionIcons(library: Library): Map<String, ByteArray> =
     remember(library) {
-        library.db.extensions().observeInstalled().map { list -> list.mapNotNull { e -> e.iconBytes()?.let { e.id to it } }.toMap() }
+        library.installedExtensions().map { list -> list.mapNotNull { e -> e.iconBytes()?.let { e.id to it } }.toMap() }
     }.collectAsState(emptyMap()).value
 
 /** Every Browse entry of the installed extensions; null until loaded. */
 @Composable
 internal fun rememberBrowseSources(library: Library): List<BrowseSource>? =
-    remember(library) { library.db.extensions().observeInstalled().map { list -> list.flatMap { it.browseSources() } } }.collectAsState(null).value
+    remember(library) { library.installedExtensions().map { list -> list.flatMap { it.browseSources() } } }.collectAsState(null).value
 
 /** Icon bytes by source key: each source's, and the extension's own under its plain id (items listed without a source id). */
 @Composable
