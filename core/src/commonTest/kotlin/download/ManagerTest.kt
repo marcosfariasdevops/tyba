@@ -291,7 +291,7 @@ class ManagerTest {
         val t = Env()
         t.m.download(item("1"))
         val e = t.row("1")
-        val base = DownloadManager::class.java.getDeclaredMethod("fileBase", DownloadEntry::class.java).apply { isAccessible = true }.invoke(t.m, e) as String
+        val base = fileBase(e)
         val part = File(File(t.dir, "a").apply { mkdirs() }, "$base.part").apply { writeText("x") }
         t.m.cancel("ext", "1")
         assertNull(t.dao.get("ext", "1"))

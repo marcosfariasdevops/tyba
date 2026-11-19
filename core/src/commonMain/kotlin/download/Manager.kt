@@ -6,19 +6,15 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.core.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.core.player.resolveMedia
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.STORED_AS_IS
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.forEngine
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,11 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
-
-/** Stored in DownloadEntry.error when nothing downloadable exists (live, or manifest-only without ffmpeg); the UI shows "Download unavailable". */
-public const val UNAVAILABLE_ERROR: String = "unavailable"
 
 private const val PROGRESS_EVERY_MILLIS = 500L
 private const val WAKE_EVERY_MILLIS = 30_000L
@@ -57,6 +49,8 @@ public class DownloadManager(
     internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
 ) {
     private val dao get() = library.db.downloads()
+    private val store = DownloadStore(library, host)
+    private val fetcher = ArtifactFetcher(http, host)
     private val lock = Mutex()
     /** Keys being processed; the job is null for runNext() (inline). Guarded by [lock]. */
     private val running = HashMap<String, Job?>()
@@ -66,12 +60,9 @@ public class DownloadManager(
 
     public fun downloads(): Flow<List<DownloadEntry>> = dao.observe()
     public val supportsManifests: Boolean get() = host.manifests != null
-    public fun locations(): List<DownloadLocation> = host.locations()
+    public fun locations(): List<DownloadLocation> = store.locations()
 
-    public suspend fun currentLocation(): DownloadLocation {
-        val path = library.db.settings().get(DOWNLOAD_LOCATION_SETTING)
-        return host.locations().firstOrNull { it.path == path } ?: host.locations().first()
-    }
+    public suspend fun currentLocation(): DownloadLocation = store.current()
 
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy
@@ -111,7 +102,7 @@ public class DownloadManager(
     /** Resume, Retry and "Download again" (PAUSED, FAILED, MISSING -> QUEUED, attempts reset). */
     public suspend fun resume(source: String, itemId: String) {
         val e = dao.get(source, itemId) ?: return
-        val next = nextStatus(e.status, DownloadEvent.RESUME) ?: return
+        val next = nextStatus(e.status, DownloadEvent.RESUME, error = e.error) ?: return
         dao.upsert(e.copy(status = next, attempts = 0, retryAtMillis = 0, error = null))
         kick()
     }
@@ -126,21 +117,8 @@ public class DownloadManager(
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
         val e = dao.get(source, itemId) ?: return
         if (keepFinished && e.status == DownloadStatus.DONE) return
-        deleteFiles(e, File(currentLocation().path))
+        store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
-    }
-
-    /** True when [path] lies inside one of the download locations; a restored backup can carry any path, and we must not delete or move files we did not write. */
-    private fun managed(path: String): Boolean {
-        val f = File(path).canonicalFile.toPath()
-        return host.locations().any { f.startsWith(File(it.path).canonicalFile.toPath()) }
-    }
-
-    private fun deleteFiles(e: DownloadEntry, dir: File) {
-        e.path?.takeIf(::managed)?.let { File(it).delete() }
-        decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) File(it.url).delete() }
-        val base = fileBase(e)
-        listOf("part", "video.part", "audio.part").forEach { File(dir, "$base.$it").delete() }
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -154,17 +132,11 @@ public class DownloadManager(
         lock.withLock { running.values.filterNotNull() }.forEach { it.cancelAndJoin() }
         val target = File(to.path).apply { mkdirs() }
         for (e in dao.list()) {
-            if (e.status == DownloadStatus.RUNNING) { dao.upsert(e.copy(status = DownloadStatus.QUEUED)); deleteFiles(e, File(from.path)); continue }
-            if (e.status != DownloadStatus.DONE) { deleteFiles(e, File(from.path)); continue }
-            val old = e.path?.takeIf(::managed)?.let(::File)?.takeIf { it.exists() } ?: continue
-            val moved = old.copyTo(File(target, old.name), overwrite = true)
-            val subs = decodeSubtitles(e.subtitlesJson)
-            val newSubs = subs.map { s -> File(s.url).takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = f.copyTo(File(target, f.name), overwrite = true).path) } ?: s }
-            dao.upsert(e.copy(path = moved.path, subtitlesJson = encodeSubtitles(newSubs)))
-            old.delete()
-            subs.zip(newSubs).forEach { (o, n) -> if (o.url != n.url) File(o.url).delete() }
+            if (e.status == DownloadStatus.RUNNING) { dao.upsert(e.copy(status = DownloadStatus.QUEUED)); store.deleteFiles(e, fileBase(e), File(from.path)); continue }
+            if (e.status != DownloadStatus.DONE) { store.deleteFiles(e, fileBase(e), File(from.path)); continue }
+            store.move(e, target) { dao.upsert(it) }
         }
-        library.db.settings().put(Setting(DOWNLOAD_LOCATION_SETTING, to.path))
+        store.choose(to)
         kick()
     }
 
@@ -223,12 +195,6 @@ public class DownloadManager(
         return true
     }
 
-    private fun fileBase(e: DownloadEntry): String {
-        val title = e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().take(80)
-        val hash = MessageDigest.getInstance("SHA-1").digest(e.key.encodeToByteArray()).joinToString("") { "%02x".format(it) }.take(8)
-        return "$title [$hash]"
-    }
-
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
         val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
@@ -248,7 +214,6 @@ public class DownloadManager(
                 dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
                 return
             }
-            val part = File(dir, "$base.part")
             var lastReport = 0L
             fun report(done: Long, total: Long?) {
                 val now = library.clock()
@@ -256,62 +221,16 @@ public class DownloadManager(
                 lastReport = now
                 scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
             }
-            val ext = when (choice) {
-                is DownloadChoice.Single -> {
-                    fetchTo(http, choice.stream.url, streams.playerHeaders, part, ::report)
-                    fileExtension(choice.stream)
-                }
-                is DownloadChoice.Separate -> {
-                    val v = File(dir, "$base.video.part"); val a = File(dir, "$base.audio.part")
-                    var vd = 0L; var vt: Long? = null; var ad = 0L; var at: Long? = null
-                    fetchTo(http, choice.video.url, streams.playerHeaders, v) { d, t -> vd = d; vt = t; report(vd + ad, vt?.let { x -> at?.let { x + it } }) }
-                    fetchTo(http, choice.audio.url, streams.playerHeaders, a) { d, t -> ad = d; at = t; report(vd + ad, vt?.let { x -> at?.let { x + it } }) }
-                    host.mux(v, a, part)
-                    v.delete(); a.delete()
-                    host.muxExtension
-                }
-                is DownloadChoice.Manifest -> {
-                    host.manifests!!.fetch(choice.stream.url, streams.playerHeaders, choice.maxHeight, e.audioOnly, part) { report(it, null) }
-                    host.muxExtension
-                }
-                DownloadChoice.Unavailable -> error("unreachable")
-            }
-            val subs = pickSubtitles(streams.subtitles, systemLanguage()).mapNotNull { s ->
-                runCatching {
-                    val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
-                    val sub = File(dir, "$base.$lang.sub.part")
-                    sub.delete()
-                    fetchTo(http, s.url, streams.playerHeaders, sub)
-                    // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
-                    if (sub.length() > 10L shl 20) { sub.delete(); return@runCatching null }
-                    val out = runCatching { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
-                    if (out != null) {
-                        val f = File(dir, "$base.$lang.${out.format.extension}")
-                        f.delete()
-                        f.writeText(out.text)
-                        sub.delete()
-                        s.copy(url = f.path, format = out.format.name.lowercase())
-                    } else {
-                        val suffix = s.url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
-                            .takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) } ?: "vtt"
-                        val f = File(dir, "$base.$lang.$suffix")
-                        f.delete()
-                        check(sub.renameTo(f)) { "Cannot write ${f.path}" }
-                        s.copy(url = f.path)
-                    }
-                }.onFailure { if (it is CancellationException) throw it }.getOrNull()
-            }
-            val file = File(dir, "$base.$ext")
-            file.delete()
-            check(part.renameTo(file)) { "Cannot write ${file.path}" }
+            val art = fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), ::report)
+            val file = art.file
             val row = dao.get(e.source, e.itemId)
             if (row == null || row.status != DownloadStatus.RUNNING) {
-                file.delete(); subs.forEach { File(it.url).delete() }
+                fetcher.discard(art)
                 return
             }
             dao.upsert(row.copy(
                 status = DownloadStatus.DONE, path = file.path, sizeBytes = file.length(), downloadedBytes = file.length(),
-                completedAtMillis = library.clock(), detailJson = encodeDetail(detail), subtitlesJson = encodeSubtitles(subs), error = null,
+                completedAtMillis = library.clock(), detailJson = encodeDetail(detail), subtitlesJson = encodeSubtitles(art.subtitles), error = null,
             ))
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         } catch (c: CancellationException) {

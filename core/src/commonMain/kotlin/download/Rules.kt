@@ -7,19 +7,23 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 
+/** Stored in DownloadEntry.error when nothing downloadable exists (live, or manifest-only without ffmpeg); the UI shows "Download unavailable". */
+public const val UNAVAILABLE_ERROR: String = "unavailable"
+
 public const val MAX_RETRIES: Int = 3
 public const val MAX_PARALLEL_DOWNLOADS: Int = 2
 
 public enum class DownloadEvent { FAIL, PAUSE, RESUME, FILE_MISSING, RELAUNCH }
 
-/** The next status, or null when [event] does not apply to [status]. [attempts] = failed attempts including this one (FAIL only). */
-public fun nextStatus(status: DownloadStatus, event: DownloadEvent, attempts: Int = 0): DownloadStatus? = when (event) {
+/** The next status, or null when [event] does not apply to [status]. [attempts] = failed attempts including this one (FAIL only); [error] = the row's error (RESUME refuses an unavailable FAILED row). */
+public fun nextStatus(status: DownloadStatus, event: DownloadEvent, attempts: Int = 0, error: String? = null): DownloadStatus? = when (event) {
     DownloadEvent.FAIL ->
         if (status != DownloadStatus.RUNNING) null else if (attempts <= MAX_RETRIES) DownloadStatus.QUEUED else DownloadStatus.FAILED
     DownloadEvent.PAUSE ->
         if (status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING) DownloadStatus.PAUSED else null
     DownloadEvent.RESUME ->
-        if (status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING) DownloadStatus.QUEUED else null
+        if (status == DownloadStatus.FAILED && error == UNAVAILABLE_ERROR) null
+        else if (status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING) DownloadStatus.QUEUED else null
     DownloadEvent.FILE_MISSING -> if (status == DownloadStatus.DONE) DownloadStatus.MISSING else null
     DownloadEvent.RELAUNCH -> if (status == DownloadStatus.RUNNING) DownloadStatus.QUEUED else null
 }
@@ -65,6 +69,31 @@ public class ArchiveTrigger(private val thresholdMillis: Long = ARCHIVE_AFTER_MI
 /** Archive files that count against the cap: ARCHIVE, not pinned, DONE. Manual and pinned files never count and are never evicted. */
 public fun isEvictable(e: DownloadEntry): Boolean = e.kind == DownloadKind.ARCHIVE && !e.pinned && e.status == DownloadStatus.DONE
 public fun archiveUsedBytes(entries: List<DownloadEntry>): Long = entries.filter(::isEvictable).sumOf { it.sizeBytes }
+
+/** Finished files that never count against the archive cap: manual, or pinned. */
+public fun keptBytes(entries: List<DownloadEntry>): Long =
+    entries.filter { it.status == DownloadStatus.DONE && (it.kind == DownloadKind.MANUAL || it.pinned) }.sumOf { it.sizeBytes }
+
+public enum class DownloadAction { PAUSE, RESUME, RETRY, DOWNLOAD_AGAIN, CANCEL, DELETE, PIN, UNPIN }
+
+/** [primary]: the row's main button, or null; [menu]: the rest, in display order. */
+public data class RowActions(val primary: DownloadAction?, val menu: List<DownloadAction>)
+
+public fun rowActions(e: DownloadEntry): RowActions {
+    val primary = when {
+        e.status == DownloadStatus.RUNNING || e.status == DownloadStatus.QUEUED -> DownloadAction.PAUSE
+        e.status == DownloadStatus.PAUSED -> DownloadAction.RESUME
+        e.status == DownloadStatus.FAILED && nextStatus(e.status, DownloadEvent.RESUME, error = e.error) != null -> DownloadAction.RETRY
+        e.status == DownloadStatus.MISSING -> DownloadAction.DOWNLOAD_AGAIN
+        else -> null
+    }
+    val menu = listOfNotNull(
+        DownloadAction.CANCEL.takeIf { e.status != DownloadStatus.DONE && e.status != DownloadStatus.MISSING },
+        DownloadAction.DELETE.takeIf { e.status == DownloadStatus.DONE || e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING },
+        if (e.pinned) DownloadAction.UNPIN else DownloadAction.PIN,
+    )
+    return RowActions(primary, menu)
+}
 
 /**
  * Which archive files to delete so used + [incomingBytes] <= [capBytes], oldest first.
