@@ -13,5 +13,6 @@ public interface QueueDao {
     @Insert public suspend fun insert(entry: QueueEntry): Long
     @Update public suspend fun update(entries: List<QueueEntry>)
     @Query("DELETE FROM queue WHERE id = :id") public suspend fun delete(id: Long)
+    @Query("UPDATE queue SET current = COALESCE(id = :id, 0)") public suspend fun setCurrent(id: Long?)
     @Query("DELETE FROM queue") public suspend fun deleteAll()
 }

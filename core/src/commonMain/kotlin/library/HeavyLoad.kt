@@ -1,0 +1,70 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImagePrefs
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+
+/** A source with more subscriptions than this is under heavy load from the start of every round. */
+public const val HEAVY_SUBSCRIPTIONS: Int = 300
+/** Refusals (429/503) in one round from which the Pacer counts as having backed off repeatedly. */
+public const val HEAVY_REFUSALS: Int = 3
+
+/** Heavy load: more than [HEAVY_SUBSCRIPTIONS] subscriptions, [HEAVY_REFUSALS] or more refusals in the round, or more than 10% of its calls failed. */
+public fun heavyLoad(subscriptions: Int, refusals: Int, attempted: Int, failed: Int): Boolean =
+    subscriptions > HEAVY_SUBSCRIPTIONS || refusals >= HEAVY_REFUSALS || (attempted > 0 && failed * 10 > attempted)
+
+/** One quality lower, never below the lowest. */
+public fun ImageQuality.stepDown(): ImageQuality = ImageQuality.entries[(ordinal - 1).coerceAtLeast(0)]
+
+/** Thumbnails one quality step below what applies now (which already holds the Data saver choice, so Data saver stays the ceiling); avatars and banners unchanged. */
+public fun ImagePrefs.underHeavyLoad(): ImagePrefs = copy(quality = quality + (ImageKind.THUMBNAIL to this[ImageKind.THUMBNAIL].stepDown()))
+
+/** Calls and refusals counted in one hour, starting at [hour] (epoch millis). */
+@Serializable
+public data class HourCount(val hour: Long, val calls: Int, val refusals: Int)
+
+/**
+ * What the device knows about refreshing one source: calls by hour (last 24 h), whether it is under heavy load,
+ * the last round (failures, channels skipped by upload cadence), the last round that checked every subscription, and
+ * when a source limit lets it retry.
+ */
+@Serializable
+public data class SourceStats(
+    val hours: List<HourCount> = emptyList(),
+    val heavy: Boolean = false,
+    val lastRoundMillis: Long? = null,
+    val lastFullRefreshMillis: Long? = null,
+    val failures: Int = 0,
+    val skippedByCadence: Int = 0,
+    val retryAtMillis: Long? = null,
+)
+
+/** [count] added to the hour of [now]; hours older than 24 h dropped. */
+public fun SourceStats.withCalls(count: CallCount, now: Long): SourceStats {
+    val hour = now - now % HOUR_MILLIS
+    val kept = hours.filter { it.hour > now - DAY_MILLIS }
+    if (count == CallCount()) return copy(hours = kept)
+    val current = kept.firstOrNull { it.hour == hour } ?: HourCount(hour, 0, 0)
+    val merged = current.copy(calls = current.calls + count.calls, refusals = current.refusals + count.refusals)
+    return copy(hours = (kept.filter { it.hour != hour } + merged).sortedBy { it.hour })
+}
+
+/** Calls and refusals in the 24 h before [now]. */
+public fun SourceStats.last24h(now: Long): CallCount =
+    hours.filter { it.hour > now - DAY_MILLIS }.fold(CallCount()) { acc, h -> acc + CallCount(h.calls, h.refusals) }
+
+// why: stats describe this device's traffic, so they carry the device prefix and backups leave them out
+public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
+    "${DEVICE_PREFIX}updates.stats.$source", SourceStats(),
+    { lenientJson.encodeToString(SourceStats.serializer(), it) },
+) { runCatching { lenientJson.decodeFromString(SourceStats.serializer(), it) }.getOrNull() }
+
+public fun Library.sourceStats(source: String): Flow<SourceStats> = pref(sourceStatsPref(source))
+
+/** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
+public suspend fun Library.isHeavyLoad(source: String): Boolean =
+    source != RSS_SOURCE && (prefValue(sourceStatsPref(source)).heavy || db.subscriptions().countOf(source) > HEAVY_SUBSCRIPTIONS)

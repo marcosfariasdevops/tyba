@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.DataSaverOn
+import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
@@ -79,6 +80,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, 0),
     APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, 0),
     DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, 0),
+    UPDATES(Icons.Default.Update, Res.string.updates_title, Res.string.settings_updates_hint, 0),
     LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, 0),
     ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, 0),
     INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, 1),
@@ -99,6 +101,8 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
     IMAGES(SettingsCategory.DATA_SAVER, Res.string.appearance_images),
     METERED(SettingsCategory.DATA_SAVER, Res.string.datasaver_metered),
+    UPDATES_SMART(SettingsCategory.UPDATES, Res.string.updates_section_smart),
+    UPDATES_SOURCES(SettingsCategory.UPDATES, Res.string.updates_section_sources),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
     RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
@@ -152,6 +156,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
     SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
     SettingsCategory.DATA_SAVER -> DataSaverSettings(library, shown)
+    SettingsCategory.UPDATES -> UpdatesSettings(library, shown)
     SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library, shown)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)

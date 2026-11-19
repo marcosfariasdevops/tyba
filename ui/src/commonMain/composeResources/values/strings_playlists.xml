@@ -40,4 +40,9 @@
     <string name="playlists_sync_failed">Sync failed: %1$s</string>
     <string name="playlists_read_only">Synced from the source: copy it to edit</string>
     <string name="playlists_save_synced">Save to library</string>
+    <string name="playlists_pick_filter">Filter playlists</string>
+    <string name="playlists_pick_none">No playlist named %1$s</string>
+    <string name="playlists_pick_first">Create your first playlist</string>
+    <string name="playlists_pick_saved">%1$s, %2$s, saved</string>
+    <string name="playlists_pick_unsaved">%1$s, %2$s, not saved</string>
 </resources>

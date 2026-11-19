@@ -144,6 +144,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val reduce = reduceMotion()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
+        val queueFeedback = remember { QueueFeedback() }
         val search = remember { BrowseSession(library, scope) }
         // why: synced playlists follow their source while the app is open; syncDuePlaylists skips those synced in the last 6 hours
         LaunchedEffect(library) {
@@ -219,7 +220,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
-                if (d == Destination.Library && activeDownloads > 0) BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { Icon(d.icon, null) }
+                if (d == Destination.Library) LibraryIcon(d.icon, activeDownloads, queueFeedback)
                 else Icon(d.icon, null)
             }
             val content: @Composable (Modifier) -> Unit = { modifier ->
@@ -245,13 +246,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             }
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
-                        ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
-                        if (floatingPlayer) FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
+                        ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
+                        if (floatingPlayer || topNav) FloatingPlayer(player, Modifier)
                     }
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
+            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },
@@ -259,7 +260,6 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     search = search,
                     onSearch = { q -> search.submit(q); if (current != Routes.BROWSE) select(Destination.Browse) },
                     onHome = { select(Destination.Feed) },
-                    player = player,
                     content = content,
                 ) else if (rail) Column(Modifier.fillMaxSize()) {
                     WindowTitleBar(onHome = { select(Destination.Feed) })
@@ -318,6 +318,22 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
         Column {
             if (titleBar && !fullscreen) WindowTitleBar()
             Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
+        }
+    }
+}
+
+/** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
+@Composable
+private fun LibraryIcon(icon: ImageVector, activeDownloads: Int, feedback: QueueFeedback) {
+    var plusOne by remember { mutableStateOf(false) }
+    LaunchedEffect(feedback.plusOnes) {
+        if (feedback.plusOnes > 0) { plusOne = true; delay(1500); plusOne = false }
+    }
+    Box(Modifier.queueBounce(feedback.navPulse)) {
+        when {
+            plusOne -> BadgedBox({ Badge { Text("+1") } }) { Icon(icon, null) }
+            activeDownloads > 0 -> BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { Icon(icon, null) }
+            else -> Icon(icon, null)
         }
     }
 }

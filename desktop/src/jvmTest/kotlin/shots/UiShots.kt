@@ -340,6 +340,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); expectText("Related video 1") }
         shot("player-like-toggle") { e -> fcPlayer(e); click("Like"); expectText("Liked") }
         shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Disliked") }
+        shot("player-save-picker") { e -> fcPlayer(e); onAllNodes(hasText("Save to playlist…") and hasClickAction()).onFirst().performScrollTo().performClick(); expectText("New playlist") }
         // why: a playlist card's text is cleared for its merged description, so cards are found by description
         fun ComposeUiTest.playlist(name: String) {
             val card = hasContentDescription(name, substring = true) and hasClickAction()

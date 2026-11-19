@@ -43,7 +43,10 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Pause history records nothing | [ ] | [ ] |
 | Queue: add, play next, reorder, clear, auto-advance | [ ] | [ ] |
 | Queue: Shift+N / Shift+P; notification next/previous | [ ] | [ ] |
+| Queue keeps played items: dimmed above Now playing, list opens at the current row, tap plays without removing, X and swipe remove, Clear played, survives a restart | [ ] | [ ] |
+| Queue feedback: Add to queue bounces the Library nav item with a +1 badge (replacing the downloads badge for 1.5 s), snackbar says Added / Already in queue [Play next] / Playing next / Moved to play next / Already playing next, Undo restores; inside the expanded player the Queue tab bounces; a queued item's menu offers Remove from queue; with reduce motion there is no bounce but the badge and snackbar still show | [ ] | [ ] |
 | Background audio and mini-player | [ ] | [ ] |
+| Movable mini player (floating card on rail and desktop-header layouts; the phone strip stays docked): drag the card (desktop: from the title row, not the video) and it follows the pointer with anchor outlines, then snaps to the nearest of six anchors (left/right by top/middle/bottom), top anchors sit below the app bar, the choice survives a restart and is not in a backup, a snackbar on a bottom anchor rises above the card, screen reader actions move it, reduce motion jumps instead of gliding | [ ] | [ ] |
 | Lock-screen/notification controls | n/a | [ ] |
 | Auto PiP on Home with video | n/a | [ ] |
 | PiP button (video only): desktop shrinks to an always-on-top corner player (about 20% of the screen wide, video aspect, bottom right), controls and seek bar on mouse move or while paused, drag moves it, double-click or the back button restores the old size and position, color correction still applies; Android enters system PiP | [ ] | [ ] |

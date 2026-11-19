@@ -192,4 +192,57 @@ class FeedTest {
         assertEquals("extension not installed: youtube", l.refreshSubscription("youtube", "yt1"))
         assertEquals("extension not installed: youtube", l.db.subscriptions().list().first { it.creatorId == "yt1" }.lastError)
     }
+
+    private fun rssLibrary(now: () -> Long): Library = testLibrary(
+        HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, clock = now,
+    )
+
+    @Test fun smartRefreshSkipsWhatIsNotDueAndRefreshAllDoesNot() = runBlocking<Unit> {
+        var now = 1_000_000L
+        val l = rssLibrary { now }
+        l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/one", "One")))
+        assertEquals(1, l.refresh().refreshed)
+        now += 60_000
+        val second = l.refresh()
+        assertEquals(0, second.refreshed)
+        assertEquals(1, second.skipped)
+        assertEquals(1, l.refresh(RefreshMode.ALL).refreshed)
+        l.set(SmartUpdatesPref, false)
+        assertEquals(1, l.refresh().refreshed)
+    }
+
+    @Test fun refreshStateIsSharedWhileARoundRuns() = runBlocking<Unit> {
+        val l = rssLibrary { 1_000_000L }
+        l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/one", "One")))
+        val seen = mutableListOf<Boolean>()
+        l.refresh { seen += l.updates.value.running }
+        assertTrue(seen.all { it } && seen.isNotEmpty())
+        assertTrue(!l.updates.value.running)
+    }
+
+    @Test fun sourceLimitStopsTheSourceWithoutFailing() = runBlocking<Unit> {
+        val keys = Keys()
+        val mb = lenientJson.encodeToString(manifest())
+        val bundle = """globalThis.extension = { async uploads(id) {
+            const res = await http.get("https://example.org/u/" + id);
+            if (res.status !== 200) throw new Error("refused " + res.status);
+            return { items: [] }; } };"""
+        val l = testLibrary(extensionHttp = io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher {
+            io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse(it.url, 429, mapOf("retry-after" to "120"), "")
+        })
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        l.db.extensions().upsertInstalled(
+            InstalledExtension("test.ext", "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+        )
+        l.db.subscriptions().insertIgnore(listOf(Subscription("test.ext", "ch1", "One", addedAtMillis = 1), Subscription("test.ext", "ch2", "Two", addedAtMillis = 2)))
+        val r = l.refresh()
+        assertTrue(r.failed.isEmpty(), "a source limit is not a failure: ${r.failed}")
+        val subs = l.db.subscriptions().list().associateBy { it.creatorId }
+        val retryAt = assertNotNull(subs.getValue("ch1").sourceLimitRetryAt())
+        assertTrue(retryAt in 1_000_000L + 60_000..1_000_000L + 120_000, "retry at $retryAt")
+        assertNull(subs.getValue("ch2").lastRefreshMillis)
+        assertTrue(l.subscriptions.failed().first().isEmpty())
+        assertEquals(retryAt, l.sourceStats("test.ext").first().retryAtMillis)
+        l.retries.values.forEach { it.cancel() }
+    }
 }

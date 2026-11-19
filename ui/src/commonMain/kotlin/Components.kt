@@ -115,6 +115,11 @@ internal class Notices(val host: SnackbarHostState, private val scope: Coroutine
     fun show(message: String, action: String? = null, onAction: () -> Unit = {}) {
         scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
     }
+
+    /** Like [show], for an action that suspends; the caller is not held while the snackbar is up. */
+    fun showSuspending(message: String, action: String, onAction: suspend () -> Unit) {
+        scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
+    }
 }
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }

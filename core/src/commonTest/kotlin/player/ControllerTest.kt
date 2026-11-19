@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.partProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
@@ -146,6 +147,22 @@ class ControllerTest {
         c.previous() // b is at ~0 s
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+    }
+
+    @Test fun nextAndPreviousWalkThePersistedQueue() = runTest {
+        val (l, _, c) = setup()
+        listOf("a", "b", "c").forEach { l.enqueue(rss(it)) }
+        c.play(rss("x"))
+        c.next()
+        c.next()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
+        c.previous()
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        val q = l.queue().first()
+        assertEquals(listOf("a", "b", "c"), q.map { it.itemId })
+        assertEquals(0, q.pointerIndex())
+        c.next()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
     }
 
     @Test fun performRunsPlaybackActions() = runTest {

@@ -8,6 +8,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.alpha
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.clearPlayed
+import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +47,34 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+/** Swipe a row either way to remove it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifier = Modifier, thumbnail: Dp = Sizes.rowThumbnail) {
+internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { if (it == SwipeToDismissBoxValue.Settled) false else { onRemove(); true } })
+    SwipeToDismissBox(state, backgroundContent = {}) { content() }
+}
+
+internal const val PLAYED_ALPHA = 0.6f
+
+@Composable
+fun QueuePanel(
+    library: Library,
+    onPlay: (QueueEntry) -> Unit,
+    modifier: Modifier = Modifier,
+    thumbnail: Dp = Sizes.rowThumbnail,
+    playing: PlayItem? = null,
+) {
     val entries by library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val pointer = entries.pointerIndex()
+    val listState = rememberLazyListState()
+    LaunchedEffect(entries.isNotEmpty()) { if (entries.isNotEmpty()) listState.scrollToItem(pointer.coerceAtLeast(0)) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.End, Alignment.CenterVertically) {
+            TextButton({ scope.launch { library.clearPlayed() } }, enabled = pointer > 0) {
+                Text(stringResource(Res.string.queue_clear_played))
+            }
             TextButton({ scope.launch { library.clearQueue() } }, enabled = entries.isNotEmpty()) {
                 Text(stringResource(Res.string.common_clear))
             }
@@ -50,22 +82,27 @@ fun QueuePanel(library: Library, onPlay: (QueueEntry) -> Unit, modifier: Modifie
         if (entries.isEmpty()) {
             Text(stringResource(Res.string.queue_empty), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
         } else {
-            LazyColumn(Modifier.weight(1f, fill = false)) {
+            LazyColumn(Modifier.weight(1f, fill = false), listState) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     val item = remember(e) { e.toPlayItem() }
-                    MediaRow(
-                        item, { onPlay(e) }, itemMotion(),
-                        actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
-                        queueActions = false,
-                        thumbnail = thumbnail,
-                        trailing = {
-                            ReorderButtons(
-                                canUp = i > 0, canDown = i < entries.lastIndex,
-                                onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
-                                onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
-                            )
-                        },
-                    )
+                    val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
+                    SwipeToRemove({ scope.launch { library.removeFromQueue(e.id) } }) {
+                        MediaRow(
+                            item, { onPlay(e) }, itemMotion().then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                            status = if (isNow) stringResource(Res.string.queue_now_playing) else if (i == pointer + 1 && pointer >= 0) stringResource(Res.string.queue_up_next) else null,
+                            statusColor = MaterialTheme.colorScheme.primary,
+                            actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
+                            queueActions = false,
+                            thumbnail = thumbnail,
+                            trailing = {
+                                ReorderButtons(
+                                    canUp = i > 0, canDown = i < entries.lastIndex,
+                                    onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
+                                    onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }

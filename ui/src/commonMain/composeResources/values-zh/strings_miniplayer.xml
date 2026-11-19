@@ -3,4 +3,10 @@
     <string name="miniplayer_pause">暂停</string>
     <string name="miniplayer_next">下一个</string>
     <string name="miniplayer_close">关闭</string>
+    <string name="miniplayer_move_top_left">将播放器移到左上角</string>
+    <string name="miniplayer_move_top_right">将播放器移到右上角</string>
+    <string name="miniplayer_move_middle_left">将播放器移到左侧中间</string>
+    <string name="miniplayer_move_middle_right">将播放器移到右侧中间</string>
+    <string name="miniplayer_move_bottom_left">将播放器移到左下角</string>
+    <string name="miniplayer_move_bottom_right">将播放器移到右下角</string>
 </resources>
