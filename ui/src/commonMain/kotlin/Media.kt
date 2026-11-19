@@ -581,18 +581,18 @@ internal fun MediaEntry(
     source: SourceBadge? = null,
 ) {
     val library = LocalPlayerUi.current.library
-    val status by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
+    val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
         .collectAsState(library.itemStatusNow(item.source, item.itemId))
-    val shown = progress ?: status.progress
+    val shown = progress ?: itemStatus.progress
     if (layout.list) MediaRow(
         item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
-        watched = status.watched, downloaded = status.downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
+        watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions, downloadActions = downloadActions,
         creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
         compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
-        watched = status.watched, downloaded = status.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
+        watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions, downloadActions = downloadActions,
         creatorLink = creatorLink, badge = badge, source = source,
     )
 }
