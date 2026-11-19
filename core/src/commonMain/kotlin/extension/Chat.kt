@@ -31,8 +31,7 @@ public class ChatUrlRejected(message: String) : ExtensionRejected(message)
 /** A chat socket URL is allowed when it is `wss` and its host is one of [domains] or a subdomain of one (same host rule as [isAllowed]). */
 public fun isAllowedChatUrl(url: Url, domains: List<String>): Boolean {
     if (url.protocol.name != "wss") return false
-    val host = url.host.lowercase().trimEnd('.')
-    return domains.any { host == it || host.endsWith(".$it") }
+    return hostAllowed(url.host, domains)
 }
 
 /**
