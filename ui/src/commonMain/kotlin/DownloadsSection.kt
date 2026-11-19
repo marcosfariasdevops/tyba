@@ -26,7 +26,10 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.core.download.DEFAULT_ARCHIVE_CAP_BYTES
 import io.gitlab.marcosfariasdev.tyba.core.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveCapBytes
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadAction
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveUsedBytes
+import io.gitlab.marcosfariasdev.tyba.core.download.keptBytes
+import io.gitlab.marcosfariasdev.tyba.core.download.rowActions
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
@@ -62,7 +65,7 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             rows == null -> MediaGrid(layout) { loadingSkeletons(layout) }
             rows.isEmpty() -> EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty))
             else -> {
-                val kept = rows.filter { it.status == DownloadStatus.DONE && (it.kind == DownloadKind.MANUAL || it.pinned) }.sumOf { it.sizeBytes }
+                val kept = keptBytes(rows)
                 MediaGrid(layout, gridState) {
                     for ((kind, title) in listOf(DownloadKind.MANUAL to Res.string.downloads_section_manual, DownloadKind.ARCHIVE to Res.string.downloads_section_archive)) {
                         val list = rows.filter { it.kind == kind }
@@ -86,7 +89,6 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
     var confirmDelete by remember { mutableStateOf(false) }
     val item = remember(e) { e.toPlayItem() }
     val done = e.status == DownloadStatus.DONE
-    val active = e.status == DownloadStatus.RUNNING || e.status == DownloadStatus.QUEUED
     val unavailable = e.status == DownloadStatus.FAILED && e.error == UNAVAILABLE_ERROR
     val total = e.totalBytes?.takeIf { it > 0 }
     val status = when (e.status) {
@@ -103,6 +105,17 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
     val audio = stringResource(Res.string.downloads_audio)
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
     val resume = { scope.launch { downloads.resume(e.source, e.itemId) }; Unit }
+    @Composable fun map(a: DownloadAction): ItemAction = when (a) {
+        DownloadAction.PAUSE -> ItemAction(stringResource(Res.string.downloads_pause), Icons.Default.Pause) { scope.launch { downloads.pause(e.source, e.itemId) } }
+        DownloadAction.RESUME -> ItemAction(stringResource(Res.string.downloads_resume), Icons.Default.PlayArrow, onClick = resume)
+        DownloadAction.RETRY -> ItemAction(stringResource(Res.string.downloads_retry), Icons.Default.Refresh, onClick = resume)
+        DownloadAction.DOWNLOAD_AGAIN -> ItemAction(stringResource(Res.string.downloads_again), Icons.Default.Download, onClick = resume)
+        DownloadAction.CANCEL -> ItemAction(stringResource(Res.string.common_cancel), Icons.Default.Close) { scope.launch { downloads.cancel(e.source, e.itemId) } }
+        DownloadAction.DELETE -> ItemAction(stringResource(Res.string.common_delete), Icons.Default.Delete) { confirmDelete = true }
+        DownloadAction.PIN -> ItemAction(stringResource(Res.string.downloads_pin), Icons.Default.PushPin) { scope.launch { downloads.setPinned(e.source, e.itemId, true) } }
+        DownloadAction.UNPIN -> ItemAction(stringResource(Res.string.downloads_unpin), Icons.Outlined.PushPin) { scope.launch { downloads.setPinned(e.source, e.itemId, false) } }
+    }
+    val row = rowActions(e)
 
     MediaEntry(
         item,
@@ -112,20 +125,8 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
         statusColor = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         progress = if (!done && !problem && total != null) (e.downloadedBytes.toFloat() / total).coerceIn(0f, 1f) else null,
         indeterminate = e.status == DownloadStatus.RUNNING && total == null,
-        actions = listOfNotNull(
-            if (!done && e.status != DownloadStatus.MISSING) ItemAction(stringResource(Res.string.common_cancel), Icons.Default.Close) { scope.launch { downloads.cancel(e.source, e.itemId) } } else null,
-            if (done || problem) ItemAction(stringResource(Res.string.common_delete), Icons.Default.Delete) { confirmDelete = true } else null,
-            ItemAction(stringResource(if (e.pinned) Res.string.downloads_unpin else Res.string.downloads_pin), if (e.pinned) Icons.Outlined.PushPin else Icons.Default.PushPin) {
-                scope.launch { downloads.setPinned(e.source, e.itemId, !e.pinned) }
-            },
-        ),
-        primary = when {
-            active -> ItemAction(stringResource(Res.string.downloads_pause), Icons.Default.Pause) { scope.launch { downloads.pause(e.source, e.itemId) } }
-            e.status == DownloadStatus.PAUSED -> ItemAction(stringResource(Res.string.downloads_resume), Icons.Default.PlayArrow, onClick = resume)
-            e.status == DownloadStatus.FAILED && !unavailable -> ItemAction(stringResource(Res.string.downloads_retry), Icons.Default.Refresh, onClick = resume)
-            e.status == DownloadStatus.MISSING -> ItemAction(stringResource(Res.string.downloads_again), Icons.Default.Download, onClick = resume)
-            else -> null
-        },
+        actions = row.menu.map { map(it) },
+        primary = row.primary?.let { map(it) },
         // why: queueing needs the file, and downloading again is what the primary action is for
         queueActions = done,
         downloadActions = false,

@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus.*
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadAction as A
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -100,5 +101,35 @@ class RulesTest {
             item("have", 2000), item("off", 5000, creator = "off"),
         )
         assertEquals(listOf(yes), alwaysArchiveCandidates(subs, items, setOf("s/have")))
+    }
+
+    private fun row(status: DownloadStatus, error: String? = null, pinned: Boolean = false) =
+        DownloadEntry("s", "x", ContentType.VIDEO, "x", "u", kind = DownloadKind.MANUAL, status = status, error = error, pinned = pinned, createdAtMillis = 1)
+
+    @Test fun rowActionsTable() {
+        val table = listOf(
+            row(QUEUED) to RowActions(A.PAUSE, listOf(A.CANCEL, A.PIN)),
+            row(RUNNING) to RowActions(A.PAUSE, listOf(A.CANCEL, A.PIN)),
+            row(PAUSED) to RowActions(A.RESUME, listOf(A.CANCEL, A.PIN)),
+            row(DONE) to RowActions(null, listOf(A.DELETE, A.PIN)),
+            row(DONE, pinned = true) to RowActions(null, listOf(A.DELETE, A.UNPIN)),
+            row(FAILED, "boom") to RowActions(A.RETRY, listOf(A.CANCEL, A.DELETE, A.PIN)),
+            row(FAILED, UNAVAILABLE_ERROR) to RowActions(null, listOf(A.CANCEL, A.DELETE, A.PIN)),
+            row(MISSING) to RowActions(A.DOWNLOAD_AGAIN, listOf(A.DELETE, A.PIN)),
+        )
+        for ((e, want) in table) assertEquals(want, rowActions(e), "${e.status} ${e.error} ${e.pinned}")
+    }
+
+    @Test fun unavailableCannotResume() {
+        assertNull(nextStatus(FAILED, DownloadEvent.RESUME, error = UNAVAILABLE_ERROR))
+        assertEquals(QUEUED, nextStatus(FAILED, DownloadEvent.RESUME, error = "boom"))
+    }
+
+    @Test fun keptBytesCountsManualAndPinned() {
+        val all = listOf(
+            dl("M", DownloadKind.MANUAL, size = 5), dl("P", pinned = true, size = 7), dl("A", size = 100),
+            dl("Q", DownloadKind.MANUAL, status = QUEUED, size = 1000),
+        )
+        assertEquals(12, keptBytes(all))
     }
 }
