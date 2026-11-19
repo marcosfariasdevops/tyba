@@ -15,8 +15,8 @@ class ItemStatusTest {
         "s", "i", ContentType.VIDEO, "T", "u", positionMillis = pos, durationMillis = dur, lastWatchedAtMillis = 1, finished = finished,
     )
 
-    private fun download(status: DownloadStatus) = DownloadEntry(
-        "s", "i", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1,
+    private fun download(status: DownloadStatus, id: String = "i") = DownloadEntry(
+        "s", id, ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1,
     )
 
     @Test fun noneForUnknownItem() = runTest {
@@ -36,10 +36,15 @@ class ItemStatusTest {
     @Test fun doneDownloadIsDownloaded() = runTest {
         val lib = testLibrary()
         for (s in DownloadStatus.entries) {
-            lib.db.downloads().upsert(download(s))
-            // a non-DONE row leaves NONE, which is also the initial value: wait for the combine to have seen the row
-            if (s == DownloadStatus.DONE) assertEquals(true, lib.itemStatus("s", "i").first { it.downloaded }.downloaded)
-            else assertEquals(false, lib.itemStatus("s", "i").first().downloaded, "$s")
+            lib.db.downloads().upsert(download(s, "i-$s"))
+            if (s == DownloadStatus.DONE) {
+                assertEquals(true, lib.itemStatus("s", "i-$s").first { it.downloaded }.downloaded)
+            } else {
+                // a non-DONE row looks like no row: a DONE sentinel written after it proves the lookup has seen it
+                lib.db.downloads().upsert(download(DownloadStatus.DONE, "sentinel-$s"))
+                lib.itemStatus("s", "sentinel-$s").first { it.downloaded }
+                assertEquals(false, lib.itemStatus("s", "i-$s").first().downloaded, "$s")
+            }
         }
     }
 
