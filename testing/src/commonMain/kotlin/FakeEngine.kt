@@ -15,6 +15,7 @@ public class FakeEngine(
     override val events: MutableSharedFlow<EngineEvent> = MutableSharedFlow(extraBufferCapacity = 16)
     public val loaded: MutableList<MediaSource> = mutableListOf()
     public val seeks: MutableList<Long> = mutableListOf()
+    public val frameSteps: MutableList<Boolean> = mutableListOf()
     public var cap: Int? = null
     public var navigation: Pair<Boolean, Boolean> = false to false
     private var endedSent = false
@@ -44,7 +45,7 @@ public class FakeEngine(
     override fun setMaxHeight(height: Int?) { cap = height }
     override fun selectAudio(trackId: String) = state.update { it.copy(selectedAudio = trackId) }
     override fun selectSubtitle(trackId: String?) = state.update { it.copy(selectedSubtitle = trackId) }
-    override fun frameStep(forward: Boolean) {}
+    override fun frameStep(forward: Boolean) { frameSteps += forward }
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) { navigation = hasPrevious to hasNext }
     override fun release() {}
 }
