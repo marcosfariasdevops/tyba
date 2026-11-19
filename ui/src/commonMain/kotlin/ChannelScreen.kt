@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.semantics.semantics
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
@@ -202,7 +203,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                         if (compact) Box(Modifier.padding(top = Spacing.sm)) { subButton() }
                         c.description?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                            LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                             TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
                         }
                         c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }

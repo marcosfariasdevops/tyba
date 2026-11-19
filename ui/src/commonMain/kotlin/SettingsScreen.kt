@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
@@ -86,6 +87,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, 1),
     DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint, 1),
     DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint, 1),
+    PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, 1),
     ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, 2);
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
@@ -95,6 +97,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
+    LINKS(SettingsCategory.PLAYBACK, Res.string.links_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
     IMAGES(SettingsCategory.DATA_SAVER, Res.string.appearance_images),
@@ -114,6 +117,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     MANUAL_INSTALL(SettingsCategory.EXTENSIONS, Res.string.ext_manual_section),
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
     BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
+    APP_LOCK(SettingsCategory.PRIVACY, Res.string.lock_section),
     LANGUAGE(SettingsCategory.LANGUAGE, Res.string.lang_title),
     AUDIO(SettingsCategory.LANGUAGE, Res.string.player_audio_language),
     CAPTIONS(SettingsCategory.LANGUAGE, Res.string.player_subtitles),
@@ -158,6 +162,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)
     SettingsCategory.DATA -> DataSettings(library, shown)
+    SettingsCategory.PRIVACY -> PrivacySettings(library, shown)
     SettingsCategory.LANGUAGE -> LanguageSettings(library, shown)
     SettingsCategory.ACCESSIBILITY -> AccessibilitySettings(library, shown)
     SettingsCategory.ABOUT -> AboutSettings(shown)

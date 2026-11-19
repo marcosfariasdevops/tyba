@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -277,7 +279,10 @@ private fun About(n: NowPlaying) {
         n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
     ).joinToString(" · ")
     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f))
-    n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium) }
+    val controller = LocalPlayerUi.current.controller
+    n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
+        LinkedText(it, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
+    }
 }
 
 @Composable
