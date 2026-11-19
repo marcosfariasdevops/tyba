@@ -40,13 +40,15 @@ public class Pacer(private val now: () -> Long) {
         private set
     private var streak = 0
 
-    internal suspend fun acquire(limit: RateLimit) {
+    internal suspend fun acquire(limit: RateLimit, host: String) {
         val spacing = if (limit is RateLimit.Fixed) 60_000L / limit.perMinute else autoGap
         val wait = lock.withLock {
             val t = maxOf(now(), nextAt)
-            nextAt = t + spacing
+            // why: a wait past the call timeout would only end as "timed out", so refuse without taking a slot
+            if (t - now() <= CALL_TIMEOUT_MILLIS) nextAt = t + spacing
             t - now()
         }
+        if (wait > CALL_TIMEOUT_MILLIS) throw ExtensionRejected("rate limited by $host; try again in ${((wait + 59_999) / 60_000).coerceAtLeast(1)} min")
         if (wait > 0) delay(wait)
     }
 
@@ -82,10 +84,11 @@ public class RateLimitedHttp(
 ) : HttpFetcher {
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
         if (limit == RateLimit.Off) return inner.fetchWithoutRedirects(request)
-        val pacer = pacers.of(extensionId, Url(request.url).host.lowercase())
+        val host = Url(request.url).host.lowercase()
+        val pacer = pacers.of(extensionId, host)
         var attempt = 0
         while (true) {
-            pacer.acquire(limit)
+            pacer.acquire(limit, host)
             val res = inner.fetchWithoutRedirects(request)
             val wait = pacer.waitAskedBy(limit, res) ?: return res
             // why: only Auto retries, and only a short wait, so a call still fits the 30 s call timeout
