@@ -14,6 +14,8 @@ finish-args:
   - --filesystem=xdg-pictures/tyba:create
   # why: "Move downloads to ~/Videos/tyba" (downloads grill §7); only that folder, still no home access.
   - --filesystem=xdg-videos/tyba:create
+  # why: color correction (ADR 0014) reads whether the KDE effect is on; the only way from the sandbox, read-only, one file.
+  - --filesystem=xdg-config/kwinrc:ro
 cleanup:
   - /include
   - /lib/pkgconfig
