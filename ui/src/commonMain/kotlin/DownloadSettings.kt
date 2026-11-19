@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.core.download.DEFAULT_ARCHIVE_CAP_BYTES
-import io.gitlab.marcosfariasdev.tyba.core.download.DOWNLOAD_LOCATION_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveCapBytes
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveEnabled
@@ -50,7 +50,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     var pending by remember { mutableStateOf<DownloadLocation?>(null) }
     var moving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val locSetting by remember { library.db.settings().observe(DOWNLOAD_LOCATION_SETTING) }.collectAsState(null)
+    val locSetting = rememberPref(library, DownloadLocationPref).value
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
     Section(SettingsSection.ARCHIVE, shown) {

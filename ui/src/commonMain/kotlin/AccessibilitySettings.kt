@@ -7,10 +7,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Animations
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.animations
-import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
-import io.gitlab.marcosfariasdev.tyba.core.library.setAnimations
-import io.gitlab.marcosfariasdev.tyba.core.library.setHighContrast
+import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -24,15 +22,10 @@ private fun animationLabels() = listOf(
 
 @Composable
 internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
-    val scope = rememberCoroutineScope()
-    val contrast by remember { library.highContrast() }.collectAsState(false)
-    val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
+    val contrast = rememberPref(library, HighContrastPref)
+    val animations = rememberPref(library, AnimationsPref)
     Section(SettingsSection.ACCESSIBILITY, shown) {
-        SwitchRow(stringResource(Res.string.a11y_high_contrast), stringResource(Res.string.a11y_high_contrast_hint), contrast) {
-            scope.launch { library.setHighContrast(it) }
-        }
-        ChoiceRow(stringResource(Res.string.a11y_animations), stringResource(Res.string.a11y_animations_hint), animationLabels(), animations) {
-            scope.launch { library.setAnimations(it) }
-        }
+        SwitchRow(stringResource(Res.string.a11y_high_contrast), stringResource(Res.string.a11y_high_contrast_hint), contrast.value) { contrast.set(it) }
+        ChoiceRow(stringResource(Res.string.a11y_animations), stringResource(Res.string.a11y_animations_hint), animationLabels(), animations.value) { animations.set(it) }
     }
 }

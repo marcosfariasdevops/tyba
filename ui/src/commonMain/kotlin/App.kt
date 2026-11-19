@@ -67,14 +67,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Animations
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.core.library.uiLayout
 import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.core.library.themeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.themePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.animations
-import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
+import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.reduced
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
@@ -122,11 +122,11 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
     DataSaverImageLoader(library)
-    val highContrast by remember { library.highContrast() }.collectAsState(false)
-    val animations by remember { library.animations() }.collectAsState(Animations.SYSTEM)
-    val palette by remember { library.themePalette() }.collectAsState(ThemePalette.DYNAMIC)
-    val mode by remember { library.themeMode() }.collectAsState(ThemeMode.SYSTEM)
-    val uiLayout by remember { library.uiLayout() }.collectAsState(UiLayout.AUTO)
+    val highContrast = rememberPref(library, HighContrastPref).value
+    val animations = rememberPref(library, AnimationsPref).value
+    val palette = rememberPref(library, ThemePalettePref).value
+    val mode = rememberPref(library, ThemeModePref).value
+    val uiLayout = rememberPref(library, UiLayoutPref).value
     val colors = themeColors(palette, mode, systemTheme())
     TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion())), colors) {
         SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)

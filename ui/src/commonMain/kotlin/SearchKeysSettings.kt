@@ -13,15 +13,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.pngDataUriBytes
-import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_SEARCH_TRIGGER
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.SEARCH_TRIGGERS
 import io.gitlab.marcosfariasdev.tyba.core.library.normalizeSearchKey
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.core.library.searchTrigger
-import io.gitlab.marcosfariasdev.tyba.core.library.setSearchKey
-import io.gitlab.marcosfariasdev.tyba.core.library.setSearchTrigger
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -33,7 +32,7 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
     val searchable = sources.orEmpty().filter { Capability.SEARCH in it.capabilities }
     if (searchable.size < 2) return // with one source keys do nothing
     val scope = rememberCoroutineScope()
-    val trigger = remember(library) { library.searchTrigger() }.collectAsState(DEFAULT_SEARCH_TRIGGER).value
+    val trigger = rememberPref(library, SearchTriggerPref).value
     val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val texts = LocalExtensionTexts.current
     val names = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
@@ -41,7 +40,7 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
     val effective = searchKeys(names, overrides)
     Section(SettingsSection.SEARCH_KEYS, shown) {
         SettingNote(stringResource(Res.string.search_keys_hint, "$trigger${effective.getValue(searchable.first().key)} gta"))
-        ChoiceRow(stringResource(Res.string.search_keys_trigger), options = SEARCH_TRIGGERS.map { it to it }, selected = trigger) { scope.launch { library.setSearchTrigger(it) } }
+        ChoiceRow(stringResource(Res.string.search_keys_trigger), options = SEARCH_TRIGGERS.map { it to it }, selected = trigger) { scope.launch { library.set(SearchTriggerPref, it) } }
         searchable.forEach { s ->
             val name = names.getValue(s.key)
             val mine = effective.getValue(s.key)
@@ -50,7 +49,7 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
             SettingRow(name, leading = { ExtensionIcon(name, pngDataUriBytes(s.icon)) }, modifier = Modifier.testTag("search-key-${s.key}")) {
                 OutlinedTextField(
                     value = overrides[s.key].orEmpty(),
-                    onValueChange = { v -> scope.launch { library.setSearchKey(s.key, normalizeSearchKey(v)) } },
+                    onValueChange = { v -> scope.launch { library.set(searchKeyPref(s.key), normalizeSearchKey(v)) } },
                     modifier = Modifier.width(140.dp),
                     singleLine = true,
                     placeholder = { Text(defaults.getValue(s.key)) },

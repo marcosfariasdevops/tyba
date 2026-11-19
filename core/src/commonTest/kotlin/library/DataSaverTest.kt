@@ -28,9 +28,9 @@ class DataSaverTest {
     @Test fun meteredOverridesApplyOnlyWhenMetered() = runTest {
         val lib = testLibrary()
         lib.setImageQuality(ImageKind.BANNER, ImageQuality.ORIGINAL)
-        lib.setMeteredQuality(Quality.Max(360))
-        lib.setMeteredAudioQuality(AudioQuality.LOW)
-        lib.setMeteredImageQuality(ImageKind.THUMBNAIL, ImageQuality.LOW)
+        lib.set(MeteredQualityPref, Quality.Max(360))
+        lib.set(MeteredAudioQualityPref, AudioQuality.LOW)
+        lib.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
         assertEquals(Quality.Max(1080), lib.playbackQuality())
         assertEquals(AudioQuality.HIGH, lib.playbackAudioQuality())
         assertEquals(ImageQuality.MEDIUM, lib.currentImagePrefs()[ImageKind.THUMBNAIL])
@@ -39,17 +39,17 @@ class DataSaverTest {
         assertEquals(AudioQuality.LOW, lib.playbackAudioQuality())
         assertEquals(ImageQuality.LOW, lib.currentImagePrefs()[ImageKind.THUMBNAIL])
         assertEquals(ImageQuality.ORIGINAL, lib.currentImagePrefs()[ImageKind.BANNER])
-        lib.setMeteredQuality(null)
+        lib.set(MeteredQualityPref, null)
         assertEquals(Quality.Max(1080), lib.playbackQuality())
     }
 
     @Test fun imagesBlockedOnlyWhenMeteredAndSwitchedOff() = runTest {
         val lib = testLibrary()
-        lib.setMeteredImagesOff(true)
+        lib.set(MeteredImagesOffPref, true)
         assertFalse(lib.networkImagesBlocked().first())
         lib.metered.value = true
         assertTrue(lib.networkImagesBlocked().first())
-        lib.setMeteredImagesOff(false)
+        lib.set(MeteredImagesOffPref, false)
         assertFalse(lib.networkImagesBlocked().first())
     }
 }

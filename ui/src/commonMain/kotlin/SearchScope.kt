@@ -39,11 +39,10 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_SEARCH_TRIGGER
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.core.library.searchTrigger
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -73,7 +72,7 @@ internal fun rememberSearchSources(library: Library): SearchSources {
     val searchable = rememberBrowseSources(library).orEmpty().filter { Capability.SEARCH in it.capabilities }
     val icons = rememberSourceIcons(library)
     val texts = LocalExtensionTexts.current
-    val trigger = remember(library) { library.searchTrigger() }.collectAsState(DEFAULT_SEARCH_TRIGGER).value
+    val trigger = rememberPref(library, SearchTriggerPref).value
     val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val names = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
     return SearchSources(searchable, icons, names, trigger, searchKeys(names, overrides))

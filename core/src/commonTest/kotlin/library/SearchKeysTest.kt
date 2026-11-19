@@ -4,28 +4,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SearchKeysTest {
-    @Test fun triggerDefaultsAndRoundTrips() = runBlocking<Unit> {
-        val l = testLibrary()
-        assertEquals("!", l.searchTrigger().first())
-        l.setSearchTrigger(":")
-        assertEquals(":", l.searchTrigger().first())
-        l.setSearchTrigger("!")
-        assertNull(l.db.settings().get(SEARCH_TRIGGER_SETTING))
-        assertFailsWith<IllegalArgumentException> { l.setSearchTrigger("#") }
-    }
-
     @Test fun overridesRoundTrip() = runBlocking<Unit> {
         val l = testLibrary()
-        l.setSearchKey("x#live", " ZZ ")
-        l.setSearchKey("yt.ext", "a")
+        l.set(searchKeyPref("x#live"), normalizeSearchKey(" ZZ "))
+        l.set(searchKeyPref("yt.ext"), "a")
         assertEquals(mapOf("x#live" to "zz", "yt.ext" to "a"), l.searchKeyOverrides().first())
-        l.setSearchKey("yt.ext", " ")
+        l.set(searchKeyPref("yt.ext"), normalizeSearchKey(" "))
         assertEquals(mapOf("x#live" to "zz"), l.searchKeyOverrides().first())
     }
 

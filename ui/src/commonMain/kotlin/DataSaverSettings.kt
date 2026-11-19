@@ -14,14 +14,13 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.imagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.extension.setImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.meteredAudioQuality
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredAudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredImagesOffPref
+import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagePref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.meteredImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagesOff
-import io.gitlab.marcosfariasdev.tyba.core.library.meteredQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.setMeteredAudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.setMeteredImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.setMeteredImagesOff
-import io.gitlab.marcosfariasdev.tyba.core.library.setMeteredQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -76,30 +75,24 @@ private fun ImageRows(library: Library) {
 private fun MeteredRows(library: Library) {
     val scope = rememberCoroutineScope()
     val metered by library.metered.collectAsState()
-    val video by remember { library.meteredQuality() }.collectAsState(null)
-    val audio by remember { library.meteredAudioQuality() }.collectAsState(null)
-    val imagesOff by remember { library.meteredImagesOff() }.collectAsState(false)
+    val video = rememberPref(library, MeteredQualityPref)
+    val audio = rememberPref(library, MeteredAudioQualityPref)
+    val imagesOff = rememberPref(library, MeteredImagesOffPref)
     val images by remember { library.meteredImageQuality() }.collectAsState(emptyMap())
     SettingNote(stringResource(if (metered) Res.string.datasaver_metered_now else Res.string.datasaver_metered_hint))
     Box(Modifier.testTag("metered-video")) {
-        ChoiceRow(stringResource(Res.string.datasaver_video), stringResource(Res.string.playback_quality_hint), withSame(qualityOptions()), video) {
-            scope.launch { library.setMeteredQuality(it) }
-        }
+        ChoiceRow(stringResource(Res.string.datasaver_video), stringResource(Res.string.playback_quality_hint), withSame(qualityOptions()), video.value) { video.set(it) }
     }
     Box(Modifier.testTag("metered-audio")) {
-        ChoiceRow(stringResource(Res.string.datasaver_audio), stringResource(Res.string.playback_audio_quality_hint), withSame(audioQualityOptions()), audio) {
-            scope.launch { library.setMeteredAudioQuality(it) }
-        }
+        ChoiceRow(stringResource(Res.string.datasaver_audio), stringResource(Res.string.playback_audio_quality_hint), withSame(audioQualityOptions()), audio.value) { audio.set(it) }
     }
     Box(Modifier.testTag("metered-images-off")) {
-        SwitchRow(stringResource(Res.string.datasaver_images_off), stringResource(Res.string.datasaver_images_off_hint), imagesOff) {
-            scope.launch { library.setMeteredImagesOff(it) }
-        }
+        SwitchRow(stringResource(Res.string.datasaver_images_off), stringResource(Res.string.datasaver_images_off_hint), imagesOff.value) { imagesOff.set(it) }
     }
     ImageKind.entries.forEach { kind ->
         Box(Modifier.testTag("metered-image-${kind.name}")) {
-            ChoiceRow(stringResource(kind.title), stringResource(Res.string.appearance_images_hint), withSame(imageQualityOptions()), images[kind], enabled = !imagesOff) {
-                scope.launch { library.setMeteredImageQuality(kind, it) }
+            ChoiceRow(stringResource(kind.title), stringResource(Res.string.appearance_images_hint), withSame(imageQualityOptions()), images[kind], enabled = !imagesOff.value) {
+                scope.launch { library.set(meteredImagePref(kind), it) }
             }
         }
     }

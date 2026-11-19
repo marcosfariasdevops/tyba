@@ -3,7 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
-import io.gitlab.marcosfariasdev.tyba.core.library.searchTrigger
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
@@ -26,9 +27,9 @@ class SearchKeysSettingsTest {
         setContent { TestHost(library, shell = testShell(wide = true)) { SearchKeysSection(library, SettingsSection.SEARCH_KEYS, sources) } }
         onNode(hasClickAction() and hasText(runBlocking { getString(Res.string.search_keys_trigger) }).not() and hasAnyDescendant(hasText("!")), useUnmergedTree = true).performClick()
         onAllNodesWithText(":").onLast().performClick()
-        waitUntil { runBlocking { library.searchTrigger().first() } == ":" }
+        waitUntil { runBlocking { library.pref(SearchTriggerPref).first() } == ":" }
         onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("search-key-a.ext")), useUnmergedTree = true).performTextInput("zz")
         waitUntil { runBlocking { library.searchKeyOverrides().first() } == mapOf("a.ext" to "zz") }
-        assertEquals(":", runBlocking { library.searchTrigger().first() })
+        assertEquals(":", runBlocking { library.pref(SearchTriggerPref).first() })
     }
 }

@@ -8,23 +8,15 @@ public const val SEARCH_KEY_PREFIX: String = "search.key." // + source key (e.g.
 public val SEARCH_TRIGGERS: List<String> = listOf("!", ":", "%")
 public const val DEFAULT_SEARCH_TRIGGER: String = "!"
 
-public fun Library.searchTrigger(): Flow<String> =
-    db.settings().observe(SEARCH_TRIGGER_SETTING).map { v -> v?.takeIf { it in SEARCH_TRIGGERS } ?: DEFAULT_SEARCH_TRIGGER }
+public val SearchTriggerPref: Pref<String> =
+    Pref(SEARCH_TRIGGER_SETTING, DEFAULT_SEARCH_TRIGGER, { it }) { it.takeIf { v -> v in SEARCH_TRIGGERS } }
 
-public suspend fun Library.setSearchTrigger(t: String) {
-    require(t in SEARCH_TRIGGERS) { "unknown search trigger: $t" }
-    if (t == DEFAULT_SEARCH_TRIGGER) db.settings().delete(SEARCH_TRIGGER_SETTING) else db.settings().put(Setting(SEARCH_TRIGGER_SETTING, t))
-}
+public fun searchKeyPref(source: String): Pref<String> = stringPref(SEARCH_KEY_PREFIX + source)
 
 public fun Library.searchKeyOverrides(): Flow<Map<String, String>> =
     db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
         rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
     }
-
-public suspend fun Library.setSearchKey(source: String, key: String?) {
-    val k = key?.let(::normalizeSearchKey).orEmpty()
-    if (k.isEmpty()) db.settings().delete(SEARCH_KEY_PREFIX + source) else db.settings().put(Setting(SEARCH_KEY_PREFIX + source, k))
-}
 
 public fun normalizeSearchKey(raw: String): String =
     raw.lowercase().filter { !it.isWhitespace() && it.toString() !in SEARCH_TRIGGERS }

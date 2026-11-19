@@ -4,8 +4,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.Animations
-import io.gitlab.marcosfariasdev.tyba.core.library.animations
-import io.gitlab.marcosfariasdev.tyba.core.library.highContrast
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

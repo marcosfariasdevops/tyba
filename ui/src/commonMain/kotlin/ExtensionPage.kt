@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
@@ -24,8 +26,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.core.extension.addGrant
-import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingKey
-import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.setExtensionSetting
 import io.gitlab.marcosfariasdev.tyba.core.extension.setRateLimit
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
@@ -88,19 +88,16 @@ private val RATE_PRESETS = listOf(10, 30, 60, 120)
 
 @Composable
 private fun RateLimitRow(library: Library, extensionId: String) {
-    val stored by remember(extensionId) { library.db.settings().observe(rateLimitKey(extensionId)) }.collectAsState(null)
-    val scope = rememberCoroutineScope()
+    val limit = rememberPref(library, rateLimitPref(extensionId))
     val options = listOf<Pair<RateLimit, String>>(RateLimit.Auto to stringResource(Res.string.ext_rate_auto)) +
         RATE_PRESETS.map { RateLimit.Fixed(it) to stringResource(Res.string.ext_rate_per_minute, it) } +
         (RateLimit.Off to stringResource(Res.string.ext_rate_off))
-    ChoiceRow(stringResource(Res.string.ext_rate_limit), stringResource(Res.string.ext_rate_limit_hint), options, RateLimit.parse(stored)) {
-        scope.launch { library.setRateLimit(extensionId, it) }
-    }
+    ChoiceRow(stringResource(Res.string.ext_rate_limit), stringResource(Res.string.ext_rate_limit_hint), options, limit.value) { limit.set(it) }
 }
 
 @Composable
 private fun DeclaredSettingRow(library: Library, extensionId: String, spec: SettingSpec) {
-    val stored by remember(extensionId, spec.key) { library.db.settings().observe(extensionSettingKey(extensionId, spec.key)) }.collectAsState(null)
+    val stored = rememberPref(library, extensionSettingPref(extensionId, spec.key)).value
     val scope = rememberCoroutineScope()
     val texts = LocalExtensionTexts.current
     fun save(value: String?) { scope.launch { library.setExtensionSetting(extensionId, spec.key, value) } }

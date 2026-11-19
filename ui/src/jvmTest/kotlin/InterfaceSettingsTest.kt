@@ -6,7 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
-import io.gitlab.marcosfariasdev.tyba.core.library.uiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -54,7 +55,7 @@ class InterfaceSettingsTest {
         onNodeWithTag("ui-layout").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
-        waitUntil { runBlocking { library.uiLayout().first() } == UiLayout.PHONE }
+        waitUntil { runBlocking { library.pref(UiLayoutPref).first() } == UiLayout.PHONE }
     }
 
     @Test

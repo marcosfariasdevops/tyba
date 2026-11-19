@@ -16,6 +16,8 @@ import java.util.zip.GZIPOutputStream
 public const val BACKUP_VERSION: Int = 1
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
+public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER)
+public val AutoBackupLastPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_LAST)
 public const val AUTO_BACKUP_INTERVAL_MILLIS: Long = 24 * 60 * 60 * 1000L
 
 private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
