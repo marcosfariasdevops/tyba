@@ -146,11 +146,12 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
         AppBar(
             stringResource(Res.string.nav_subscriptions),
             filters = {
-                if (!groups.isNullOrEmpty() || categories.isNotEmpty()) ChipRow {
-                    if (!groups.isNullOrEmpty()) GroupChips(groups.orEmpty(), groupId) { groupId = it }
-                    if (!groups.isNullOrEmpty() && categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-                    CategoryChips(categories, pickedCategories) { pickedCategories = pickedCategories.toggle(it) }
-                }
+                if (!groups.isNullOrEmpty() || categories.isNotEmpty()) OverflowChipRow(
+                    listOfNotNull(
+                        if (groups.isNullOrEmpty()) null else groupSegment(groups.orEmpty(), groupId, stringResource(Res.string.groups_title)) { groupId = it },
+                        categorySegment(categories, pickedCategories, stringResource(Res.string.groups_categories)) { pickedCategories = pickedCategories.toggle(it) },
+                    ),
+                )
             },
         ) {
             LayoutAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)

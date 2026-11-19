@@ -268,24 +268,29 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     }
 }
 
-/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any, the long tail behind "More") in one scrolling row. */
+/** Group chips (pick one), type chips (pick any), then category chips (pick any) on one line; categories, then groups, then types go behind "+N". */
 @Composable
 private fun FilterBar(groups: List<Group>, categories: List<String>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
-    ChipRow {
-        if (groups.isNotEmpty()) {
-            GroupChips(groups, filter.groupId) { onChange(filter.copy(groupId = it)) }
-            VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-        }
-        ContentType.entries.forEach { t ->
+    val types = ChipSegment(
+        ContentType.entries.map { t ->
             val on = t in filter.types
-            FilterChip(
-                on, { onChange(filter.copy(types = filter.types.toggle(t))) }, { Text(stringResource(typeLabel(t))) },
-                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
-            )
-        }
-        if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-        CategoryChips(categories, filter.categories) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) }
-    }
+            RowChip("type/$t", on) {
+                FilterChip(
+                    on, { onChange(filter.copy(types = filter.types.toggle(t))) }, { Text(stringResource(typeLabel(t))) },
+                    leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+                )
+            }
+        },
+        // why: types collapse only when nothing else is left to, so the "+N" chip stays on screen on the narrowest phone
+        collapseRank = 2, title = stringResource(Res.string.groups_content_types), divider = true,
+    )
+    OverflowChipRow(
+        listOfNotNull(
+            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title)) { onChange(filter.copy(groupId = it)) },
+            types,
+            categorySegment(categories, filter.categories, stringResource(Res.string.groups_categories)) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) },
+        ),
+    )
 }
 
 // why: a quiet line, not a banner: heavy load is the app pacing itself, nothing for the user to fix

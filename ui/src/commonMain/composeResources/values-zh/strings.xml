@@ -46,4 +46,6 @@
     <string name="nav_subscriptions">订阅</string>
     <string name="common_expanded">已展开</string>
     <string name="common_collapsed">已收起</string>
+    <string name="chips_more_filter_one">还有 1 个筛选</string>
+    <string name="chips_more_filters">还有 %1$d 个筛选</string>
 </resources>

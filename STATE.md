@@ -2,6 +2,7 @@
 
 ## Working
 
+- Chip rows on pointer devices (#7): `OverflowChipRow` fits Feed, Subscriptions and Browse section chips on one line with a "+N" popup grouped by segment; picks stay inline; no sideways scrolling; the group editor's chips wrap.
 - Auto categories vs user groups (#6): categories are app-owned rows, never adopt a user group, show only as category chips, and sit in their own Manage groups section (By channel) with Hide/Show, Copy to a new group and Remove channels; Off hides them, Settings > Data > Subscriptions > Clear categories deletes them. A one-off split on the first feed start keeps edited groups as the user's.
 - Description links (#14, ADR 0016): links and timestamps are tappable in player, music player, channel and post text; a link an extension claims through `resolveUrl` (API 1.17.0) opens in the app (video: item menu with Play on top; channel, playlist: their page); other links ask first, with per-domain trust in Settings > Playback > Links (backed up).
 - Smart updates (#20): refresh walks watch tiers (Frequent, Occasional, Rare from history), skips channels by tier cadence and upload cadence (2/3 of the median gap, never over 30 days unchecked); Refresh all, a channel page and a new subscription always refresh. Heavy load per source (300+ subscriptions, repeated refusals, 10%+ failures) defers avatars and categorizing and drops thumbnails one step; a source limit reads as a limit with its retry time. Settings > Updates has the toggle, tier cadences, per-source stats and per-channel cadence lines.
