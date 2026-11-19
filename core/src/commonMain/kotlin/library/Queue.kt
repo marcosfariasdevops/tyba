@@ -77,6 +77,10 @@ public suspend fun Library.undoQueue(item: PlayItem, result: QueueResult) {
     }
 }
 
+public suspend fun Library.removeFromQueue(item: PlayItem) {
+    queue().first().find { it.matches(item) }?.let { removeFromQueue(it.id) }
+}
+
 public suspend fun Library.removeFromQueue(id: Long) {
     edit { q -> detach(q, q.find { it.id == id }) }
 }

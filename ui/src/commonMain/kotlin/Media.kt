@@ -120,14 +120,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import androidx.compose.material.icons.filled.PlaylistRemove
 import io.gitlab.marcosfariasdev.tyba.core.library.itemActions
 import io.gitlab.marcosfariasdev.tyba.core.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -280,6 +280,7 @@ internal fun ItemMenu(
 ) {
     val player = LocalPlayerUi.current
     val notices = LocalNotices.current
+    val queueFeedback = LocalQueueFeedback.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val channel = if (creatorLink) creatorLink(item) else null
@@ -310,10 +311,12 @@ internal fun ItemMenu(
         entry(stringResource(Res.string.playlists_save_to), Icons.Default.BookmarkAdd) { saving = true }
         if (queueActions) {
             entry(stringResource(Res.string.feed_play_next), Icons.AutoMirrored.Filled.PlaylistPlay) {
-                scope.launch { player.library.playNext(item); notices.show(getString(Res.string.feed_playing_next)) }
+                scope.launch { player.library.playNextAndAnnounce(notices, queueFeedback, player.expanded, item) }
             }
-            entry(stringResource(Res.string.feed_add_to_queue), Icons.AutoMirrored.Filled.PlaylistAdd) {
-                scope.launch { player.library.enqueue(item); notices.show(getString(Res.string.feed_added_to_queue)) }
+            if (a.queued) entry(stringResource(Res.string.queue_remove), Icons.Default.PlaylistRemove) {
+                scope.launch { player.library.removeFromQueue(item) }
+            } else entry(stringResource(Res.string.feed_add_to_queue), Icons.AutoMirrored.Filled.PlaylistAdd) {
+                scope.launch { player.library.enqueueAndAnnounce(notices, queueFeedback, player.expanded, item) }
             }
         }
         if (a.download == DownloadOffer.AVAILABLE) {
