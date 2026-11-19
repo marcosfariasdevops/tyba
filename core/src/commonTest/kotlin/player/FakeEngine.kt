@@ -15,7 +15,7 @@ internal class FakeEngine : PlayerEngine {
 
     override fun load(source: MediaSource) {
         loaded += source
-        state.value = EngineState(loaded = true, positionMillis = source.startMillis, live = source.live)
+        state.value = EngineState(loaded = true, started = true, positionMillis = source.startMillis, live = source.live)
     }
     override fun play() = state.update { it.copy(playing = true) }
     override fun pause() = state.update { it.copy(playing = false) }

@@ -121,13 +121,13 @@ class ControllerTest {
     @Test fun progressOnPause() = runTest {
         val (l, _, c) = setup()
         c.play(rss("a"))
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 30_000, durationMillis = 600_000))
-        c.onState(EngineState(loaded = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 30_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
         assertEquals(31_000, l.row("a")!!.positionMillis)
         l.db.history().deleteAll()
         l.setHistoryPaused(true)
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
-        c.onState(EngineState(loaded = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
+        c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
         assertNull(l.row("a"))
     }
 
@@ -136,7 +136,7 @@ class ControllerTest {
         l.enqueue(rss("b"))
         until { e.navigation == (false to true) }
         c.play(rss("a"))
-        e.state.value = EngineState(loaded = true, playing = true, positionMillis = 600_000, durationMillis = 600_000)
+        e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 600_000, durationMillis = 600_000)
         c.onEvent(EngineEvent.Ended)
         assertEquals(true, l.row("a")!!.finished)
         assertEquals("b", c.nowPlaying.value!!.item.itemId)
@@ -151,7 +151,7 @@ class ControllerTest {
         l.enqueue(rss("b"))
         c.play(rss("a"))
         c.setLoop(true)
-        e.state.value = EngineState(loaded = true, playing = false, positionMillis = 600_000, durationMillis = 600_000)
+        e.state.value = EngineState(loaded = true, started = true, playing = false, positionMillis = 600_000, durationMillis = 600_000)
         c.onEvent(EngineEvent.Ended)
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(0, e.seeks.last())
@@ -241,16 +241,16 @@ class ControllerTest {
 
         // not started yet, or still seeking: the position is not the video's, so nothing is skipped
         val before = e.seeks.size
-        c.onState(EngineState(loaded = true, playing = true, buffering = true, positionMillis = 12_000))
-        c.onState(EngineState(loaded = true, playing = true, buffering = true, positionMillis = 12_000, durationMillis = 60_000))
-        assertEquals(before, e.seeks.size)
         c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, buffering = true, positionMillis = 12_000, durationMillis = 60_000))
+        assertEquals(before, e.seeks.size)
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(20_000, e.seeks.last())
         advanceUntilIdle()
         assertEquals(PlayerNotice.Skipped(seg), notices.single())
         c.undoSkip(seg)
         assertEquals(10_000, e.seeks.last())
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
         l.setSegmentAction(sponsor, SegmentAction.ASK)
@@ -258,7 +258,7 @@ class ControllerTest {
         withContext(Dispatchers.Default) { c.play(item) }
         advanceUntilIdle()
         val seeks = e.seeks.size
-        c.onState(EngineState(loaded = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         advanceUntilIdle()
         assertIs<PlayerNotice.AskSkip>(notices.last())
         assertEquals(2, notices.size)

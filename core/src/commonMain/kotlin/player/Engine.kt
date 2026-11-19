@@ -49,6 +49,8 @@ public data class PlaybackStats(
 
 public data class EngineState(
     val loaded: Boolean = false,
+    // why: an engine reports a position while it still opens the source (0, the requested start, or the previous source's); only after this does it follow the picture
+    val started: Boolean = false,
     val positionMillis: Long = 0,
     /** For live: the end of the seekable window. */
     val durationMillis: Long? = null,

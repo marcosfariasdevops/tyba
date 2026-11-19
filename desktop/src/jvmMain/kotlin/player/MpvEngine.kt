@@ -44,7 +44,11 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     }
 
     // why: setup() runs mpv_initialize and starts the event loop (rememberMpvPlayer does it for you); without it the render context fails and mpv's event queue fills. Lazy, so a host without libmpv fails only on playback.
-    private val ready by lazy { check(local.setup()) { "libmpv failed to initialize" } }
+    internal val renderer = MpvRenderer(mpv)
+    private val ready by lazy {
+        check(local.setup()) { "libmpv failed to initialize" }
+        renderer.ensureContext()
+    }
     val player: LocalMpvPlayer get() = local.also { ready }
 
     private val _state = MutableStateFlow(EngineState())
@@ -57,6 +61,13 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     @Volatile private var maxHeight: Int? = null
     @Volatile private var endedEmitted = false
     @Volatile private var capApplied = false
+    // why: poll runs off the main thread; a poll that began before load() must not publish the previous file's position over the new one
+    private val stateLock = Any()
+    @Volatile private var loadGeneration = 0
+    @Volatile private var started = false
+    @Volatile private var loadedAtNanos = 0L
+    // why: mpv handles loadfile on its own thread, so for a moment after load() it still reports the previous file
+    @Volatile private var loadedPath: String? = null
 
     init {
         scope.launch(Dispatchers.Default) {
@@ -72,6 +83,14 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     private fun set(name: String, value: String) { ready; mpv.setProperty(name, value) }
 
     override fun load(source: MediaSource) {
+        synchronized(stateLock) {
+            loadGeneration++
+            started = false
+            loadedAtNanos = System.nanoTime()
+            loadedPath = null
+            _state.value = EngineState(loaded = true, live = source.live, buffering = true)
+        }
+        trace("load start=${source.startMillis}ms live=${source.live} kind=${source.kind} separateAudio=${source.audioUrl != null}")
         this.source = source
         maxHeight = source.maxHeight
         endedEmitted = false
@@ -86,19 +105,25 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         cmd("change-list sub-files clr \"\"")
         source.subtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "")
-        mpv.load(if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url)
-        _state.value = EngineState(loaded = true, live = source.live, buffering = true)
+        val path = if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url
+        loadedPath = path
+        mpv.load(path)
     }
 
     private fun poll() {
+        val generation = loadGeneration
         val src = source ?: return
+        if (prop("path") != loadedPath) return
         val tracks = parseTracks(::prop)
         if (!capApplied && tracks.any { it.type == "video" || it.type == "audio" }) {
             capApplied = true
             src.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, src.audioLanguage, cap)?.let { set("aid", it) } }
             applyCap(tracks)
         }
-        val posMs = secs("time-pos") ?: 0L
+        val rawPos = secs("time-pos")
+        val posMs = rawPos ?: 0L
+        // why: mpv reports pause=no from the moment a file is asked to play; core-idle=no is when frames actually advance
+        val running = rawPos != null && prop("core-idle") == "no" && prop("seeking") != "yes"
         val durMs = secs("duration")
         val eof = prop("eof-reached") == "yes"
         val duration = if (src.live) maxOf(durMs ?: 0, posMs) else durMs
@@ -117,9 +142,16 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
             bitrate = prop("video-bitrate")?.toDoubleOrNull()?.toLong(),
             streamKind = if (src.audioUrl != null) "video+audio" else src.kind.name.lowercase(),
         )
+        synchronized(stateLock) {
+        if (generation != loadGeneration) return
+        if (!started && running) {
+            started = true
+            trace("started after ${(System.nanoTime() - loadedAtNanos) / 1_000_000}ms at ${posMs}ms")
+        }
         _state.value = EngineState(
             loaded = true,
-            positionMillis = posMs,
+            started = started,
+            positionMillis = if (started) posMs else src.startMillis,
             durationMillis = duration,
             bufferedMillis = secs("demuxer-cache-duration") ?: 0,
             playing = prop("pause") == "no" && !eof,
@@ -139,6 +171,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
             selectedSubtitle = prop("sid")?.takeIf { it != "no" },
             stats = stats,
         )
+        }
         if (!eof) endedEmitted = false // a seek back from the end (loop) arms Ended again
         if (eof && !src.live && !endedEmitted) {
             endedEmitted = true
@@ -154,28 +187,22 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         pickVideoTrack(tracks, maxHeight)?.let { set("vid", it) }
     }
 
-    /** A new render view calls this. mpv tears the video chain down when a view frees its render context and does not rebuild it,
-     *  so without this a re-created view stays black (or, paused, shows nothing until the next frame). */
-    fun reviveVideo() {
-        val src = source ?: return
-        if (src.audioOnly || prop("time-pos") == null) return
-        if (prop("video-params/h") == null) {
-            val vid = prop("vid")?.takeIf { it != "no" && it != "auto" } ?: pickVideoTrack(parseTracks(::prop), maxHeight) ?: "auto"
-            set("vid", "no")
-            set("vid", vid)
-        } else if (prop("pause") == "yes") cmd("seek 0 relative+exact")
-    }
-
     override fun play() = set("pause", "no")
     override fun pause() = set("pause", "yes")
     override fun stop() {
-        source = null
+        synchronized(stateLock) {
+            loadGeneration++
+            started = false
+            source = null
+            loadedPath = null
+            _state.value = EngineState()
+        }
         mpv.stop()
-        _state.value = EngineState()
     }
     override fun seekTo(millis: Long) {
+        trace("seek to ${millis}ms from ${_state.value.positionMillis}ms")
         cmd("seek ${millis / 1000.0} absolute")
-        _state.value = _state.value.copy(buffering = true, positionMillis = millis)
+        synchronized(stateLock) { _state.value = _state.value.copy(buffering = true, positionMillis = millis) }
     }
     override fun seekToLiveEdge() = cmd("seek 100 absolute-percent")
     override fun setSpeed(speed: Float) = set("speed", speed.toString())
@@ -189,7 +216,10 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     override fun selectSubtitle(trackId: String?) = set("sid", trackId ?: "no")
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
-    override fun release() = local.close()
+    override fun release() {
+        renderer.release()
+        local.close()
+    }
 
     suspend fun screenshot(file: File): Boolean = withContext(Dispatchers.IO) {
         cmd("screenshot-to-file ${quoted(file.path)} video")
@@ -197,3 +227,5 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         file.exists()
     }
 }
+
+private fun trace(message: String) = System.err.println("(tyba.player) $message")

@@ -59,6 +59,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var kind: StreamKind = StreamKind.PROGRESSIVE
     private var merged = false
     private var endedSent = false
+    private var started = false
     private var muted = false
     private var volume = 1f
     private var hasPrev = false
@@ -125,6 +126,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         kind = source.kind
         merged = source.audioUrl != null
         endedSent = false
+        started = false
         muted = false
         val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
@@ -302,8 +304,10 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             bitrate = (vf?.bitrate?.takeIf { it > 0 } ?: 0).toLong() + (af?.bitrate?.takeIf { it > 0 } ?: 0),
             streamKind = if (merged) "video+audio" else kind.name.lowercase().replace('_', '-'),
         ).let { if (it.bitrate == 0L) it.copy(bitrate = null) else it }
+        if (exo.isPlaying) started = true
         _state.value = EngineState(
             loaded = loaded,
+            started = started,
             positionMillis = exo.currentPosition,
             durationMillis = dur,
             bufferedMillis = exo.bufferedPosition,
