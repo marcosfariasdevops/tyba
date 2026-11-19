@@ -28,3 +28,5 @@ internal expect fun systemColorCorrection(): OsCorrection
 
 @Composable
 internal expect fun rememberOpenSystemColorCorrection(): () -> Boolean
+
+internal expect fun isMacOs(): Boolean

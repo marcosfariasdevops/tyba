@@ -1,6 +1,6 @@
 <resources>
     <string name="a11y_title">Acessibilidade</string>
-    <string name="a11y_settings_hint">Alto contraste e animações</string>
+    <string name="a11y_settings_hint">Alto contraste, correção de cores e animações</string>
     <string name="a11y_high_contrast">Alto contraste</string>
     <string name="a11y_high_contrast_hint">Amarelo sobre preto, com contornos visíveis; substitui o tema</string>
     <string name="a11y_animations">Animações</string>
@@ -12,4 +12,21 @@
     <string name="a11y_cc_protan">Protanopia</string>
     <string name="a11y_cc_deutan">Deuteranopia</string>
     <string name="a11y_cc_tritan">Tritanopia</string>
+    <string name="a11y_cc_cc">Correção de cores</string>
+    <string name="a11y_cc_cc_hint">Escolha a placa em que você consegue ler o número.</string>
+    <string name="a11y_cc_intensity">Intensidade</string>
+    <string name="a11y_cc_intensity_light">Leve</string>
+    <string name="a11y_cc_intensity_medium">Média</string>
+    <string name="a11y_cc_intensity_strong">Forte</string>
+    <string name="a11y_cc_scope">Aplica-se a</string>
+    <string name="a11y_cc_scope_app">Cores do app</string>
+    <string name="a11y_cc_scope_whole">App inteiro</string>
+    <string name="a11y_cc_scope_hint">“Cores do app” corrige o tema e os rótulos. “App inteiro” também corrige imagens e vídeo.</string>
+    <string name="a11y_cc_mac_note">O macOS também tem Filtros de cor em Ajustes do Sistema > Acessibilidade > Tela.</string>
+    <string name="a11y_cc_os_on">A correção de cores do sistema está ativada (%1$s)</string>
+    <string name="a11y_cc_os_on_any">A correção de cores do sistema está ativada</string>
+    <string name="a11y_cc_os_off">A correção de cores do sistema está desativada</string>
+    <string name="a11y_cc_os_open">Abrir ajuste do sistema</string>
+    <string name="a11y_cc_double">Corrigir duas vezes distorce as cores. Desative uma das duas.</string>
+    <string name="a11y_cc_hc_note">O alto contraste substitui a correção de cores.</string>
 </resources>

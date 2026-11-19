@@ -1,6 +1,6 @@
 <resources>
     <string name="a11y_title">无障碍</string>
-    <string name="a11y_settings_hint">高对比度和动画</string>
+    <string name="a11y_settings_hint">高对比度、色彩校正和动画</string>
     <string name="a11y_high_contrast">高对比度</string>
     <string name="a11y_high_contrast_hint">黑底黄字，轮廓清晰；优先于主题</string>
     <string name="a11y_animations">动画</string>
@@ -12,4 +12,21 @@
     <string name="a11y_cc_protan">红色盲（Protanopia）</string>
     <string name="a11y_cc_deutan">绿色盲（Deuteranopia）</string>
     <string name="a11y_cc_tritan">蓝色盲（Tritanopia）</string>
+    <string name="a11y_cc_cc">色彩校正</string>
+    <string name="a11y_cc_cc_hint">请选择你能看清数字的色板。</string>
+    <string name="a11y_cc_intensity">强度</string>
+    <string name="a11y_cc_intensity_light">轻</string>
+    <string name="a11y_cc_intensity_medium">中</string>
+    <string name="a11y_cc_intensity_strong">强</string>
+    <string name="a11y_cc_scope">应用范围</string>
+    <string name="a11y_cc_scope_app">应用颜色</string>
+    <string name="a11y_cc_scope_whole">整个应用</string>
+    <string name="a11y_cc_scope_hint">“应用颜色”校正主题和标签颜色；“整个应用”还会校正图片和视频。</string>
+    <string name="a11y_cc_mac_note">macOS 也提供“色彩滤镜”，位于“系统设置”>“辅助功能”>“显示”。</string>
+    <string name="a11y_cc_os_on">系统色彩校正已开启（%1$s）</string>
+    <string name="a11y_cc_os_on_any">系统色彩校正已开启</string>
+    <string name="a11y_cc_os_off">系统色彩校正已关闭</string>
+    <string name="a11y_cc_os_open">打开系统设置</string>
+    <string name="a11y_cc_double">重复校正会使颜色失真，请关闭其中一个。</string>
+    <string name="a11y_cc_hc_note">高对比度会覆盖色彩校正。</string>
 </resources>

@@ -109,3 +109,5 @@ private fun openSettings(): Boolean {
 
 @Composable
 internal actual fun rememberOpenSystemColorCorrection(): () -> Boolean = ::openSettings
+
+internal actual fun isMacOs(): Boolean = "mac" in osName()

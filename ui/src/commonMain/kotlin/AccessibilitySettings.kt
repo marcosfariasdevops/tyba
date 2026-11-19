@@ -1,16 +1,47 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Animations
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionIntensityPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionScope
+import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -24,8 +55,97 @@ private fun animationLabels() = listOf(
 internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
     val contrast = rememberPref(library, HighContrastPref)
     val animations = rememberPref(library, AnimationsPref)
+    val os = systemColorCorrection()
+    val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
         SwitchRow(stringResource(Res.string.a11y_high_contrast), stringResource(Res.string.a11y_high_contrast_hint), contrast.value) { contrast.set(it) }
+        ColorCorrectionRows(library, os, isMacOs(), contrast.value, openSystem)
         ChoiceRow(stringResource(Res.string.a11y_animations), stringResource(Res.string.a11y_animations_hint), animationLabels(), animations.value) { animations.set(it) }
     }
+}
+
+private fun OsCorrectionType.asCorrection(): CorrectionType = when (this) {
+    OsCorrectionType.PROTANOPIA -> CorrectionType.PROTANOPIA
+    OsCorrectionType.DEUTERANOPIA -> CorrectionType.DEUTERANOPIA
+    OsCorrectionType.TRITANOPIA -> CorrectionType.TRITANOPIA
+}
+
+@Composable
+internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolean, highContrast: Boolean, openSystem: () -> Boolean) {
+    val type = rememberPref(library, ColorCorrectionPref)
+    val intensity = rememberPref(library, ColorCorrectionIntensityPref)
+    val scope = rememberPref(library, ColorCorrectionScopePref)
+    var picking by remember { mutableStateOf(false) }
+    Box(Modifier.testTag("cc-type")) {
+        SettingRow(stringResource(Res.string.a11y_cc_cc), correctionLabel(type.value), onClick = { picking = true })
+    }
+    if (picking) {
+        CorrectionDialog(type.value, intensity.value, { picking = false }) { picking = false; type.set(it) }
+    }
+    if (type.value != CorrectionType.OFF) {
+        Box(Modifier.testTag("cc-intensity")) {
+            ChoiceRow(
+                stringResource(Res.string.a11y_cc_intensity), null,
+                listOf(
+                    CorrectionIntensity.LIGHT to stringResource(Res.string.a11y_cc_intensity_light),
+                    CorrectionIntensity.MEDIUM to stringResource(Res.string.a11y_cc_intensity_medium),
+                    CorrectionIntensity.STRONG to stringResource(Res.string.a11y_cc_intensity_strong),
+                ),
+                intensity.value,
+            ) { intensity.set(it) }
+        }
+    }
+    if (os.wholeAppOffered()) {
+        Box(Modifier.testTag("cc-scope")) {
+            ChoiceRow(
+                stringResource(Res.string.a11y_cc_scope), stringResource(Res.string.a11y_cc_scope_hint),
+                listOf(
+                    CorrectionScope.APP_COLORS to stringResource(Res.string.a11y_cc_scope_app),
+                    CorrectionScope.WHOLE_APP to stringResource(Res.string.a11y_cc_scope_whole),
+                ),
+                scope.value,
+            ) { scope.set(it) }
+        }
+    }
+    if (mac && os != OsCorrection.Loading) Box(Modifier.testTag("cc-mac-note")) { SettingNote(stringResource(Res.string.a11y_cc_mac_note)) }
+    if (os is OsCorrection.Known) {
+        val on = os.type?.let { stringResource(Res.string.a11y_cc_os_on, correctionLabel(it.asCorrection())) } ?: stringResource(Res.string.a11y_cc_os_on_any)
+        Box(Modifier.testTag("cc-os")) {
+            SettingRow(if (os.on) on else stringResource(Res.string.a11y_cc_os_off)) {
+                OutlinedButton({ openSystem() }) { Text(stringResource(Res.string.a11y_cc_os_open)) }
+            }
+        }
+        if (os.on && type.value != CorrectionType.OFF) Box(Modifier.testTag("cc-double")) { SettingNote(stringResource(Res.string.a11y_cc_double)) }
+    }
+    if (highContrast && type.value != CorrectionType.OFF) Box(Modifier.testTag("cc-hc-note")) { SettingNote(stringResource(Res.string.a11y_cc_hc_note)) }
+}
+
+@Composable
+private fun CorrectionDialog(selected: CorrectionType, intensity: CorrectionIntensity, onDismiss: () -> Unit, onPick: (CorrectionType) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.a11y_cc_cc), Modifier.semantics { heading() }) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(Res.string.a11y_cc_cc_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    CorrectionType.entries.forEach { t ->
+                        Row(
+                            Modifier.testTag("cc-option-${t.name}").fillMaxWidth().clip(MaterialTheme.shapes.small)
+                                .selectable(t == selected, role = Role.RadioButton) { onPick(t) }.heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(t == selected, null)
+                            if (t != CorrectionType.OFF) {
+                                val matrix = remember(t, intensity) { correctionMatrix(t, intensity) }
+                                ColorPlate(t, matrix, Modifier.padding(start = Spacing.md).size(96.dp))
+                            }
+                            Text(correctionLabel(t), Modifier.padding(start = Spacing.lg), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
 }
