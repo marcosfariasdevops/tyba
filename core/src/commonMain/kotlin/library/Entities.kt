@@ -39,7 +39,7 @@ public data class Group(
     val types: Set<ContentType> = emptySet(),
     val sources: Set<String> = emptySet(),
     val allChannels: Boolean = false,
-    /** The source category this row collects when auto-grouping is on; non-null makes it a category, not a user group. */
+    /** The source category this group collects when auto-grouping is on; it survives a rename. */
     val autoCategory: String? = null,
 )
 

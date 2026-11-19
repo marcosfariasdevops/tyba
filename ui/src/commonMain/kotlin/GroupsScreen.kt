@@ -232,7 +232,6 @@ private fun channelsLabel(allChannels: Boolean, count: Int): String = when {
 
 private const val SHOWN_AVATARS = 4
 
-/** A group or category as a card or, with [list], a row; [trailing] holds its reorder buttons and menu. */
 @Composable
 private fun GroupEntry(
     list: Boolean, name: String, channels: String, summary: String, avatars: List<Subscription>, total: Int,
