@@ -100,7 +100,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
+fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded by remember { library.subscriptions.all() }.collectAsState(null)
     val groups by remember { library.groups() }.collectAsState(null)
@@ -119,7 +119,6 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
     val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
     val gridState = rememberLazyGridState()
-    ScrollToTopOnReselect(Routes.SUBSCRIPTIONS, gridState)
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
@@ -145,6 +144,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         AppBar(
             stringResource(Res.string.nav_subscriptions),
+            onBack,
             filters = {
                 if (!groups.isNullOrEmpty() || categories.isNotEmpty()) OverflowChipRow(
                     listOfNotNull(

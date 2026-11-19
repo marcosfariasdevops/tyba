@@ -45,7 +45,7 @@ class LayoutSectionsTest {
     }
 
     @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsSection(it, {}, 800.dp, {}) }
-    @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}) }
+    @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}) }
     @Test fun groups() = check(LayoutScreen.GROUPS, "group-card", "group-row") { GroupsScreen(it, onEdit = {}, onBack = {}) }
 
     @Test fun openPlaylistHasLayoutButton() = runComposeUiTest {

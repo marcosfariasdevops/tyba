@@ -154,6 +154,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
 
     private fun ComposeUiTest.click(text: String) = tap(hasText(text) and hasClickAction(), false)
     private fun ComposeUiTest.clickDesc(d: String) = tap(hasContentDescription(d), true)
+    // why: Subscriptions opens from the Feed's top bar (#9): an icon on a phone, a labelled button on wider layouts
+    private fun ComposeUiTest.openSubscriptions() = tap((hasText("Subscriptions") or hasContentDescription("Subscriptions")) and hasClickAction(), false)
 
     private val failures = mutableListOf<String>()
 
@@ -211,21 +213,21 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-group") { pickChip("Retro") }
         shot("feed-category") { pickChip("Gaming") }
         shot("feed-category-more") { openMore() }
-        shot("subscriptions-category") { click("Subscriptions"); pickChip("Gaming") }
-        shot("subscriptions-by-channel") { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; click("Subscriptions") }
+        shot("subscriptions-category") { openSubscriptions(); pickChip("Gaming") }
+        shot("subscriptions-by-channel") { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; openSubscriptions() }
         shot("settings-data-category-mode") { settings("Data & backup"); click("Categorize automatically") }
-        shot("subscriptions") { click("Subscriptions") }
-        shot("subscriptions-group") { click("Subscriptions"); click("Retro") }
-        shot("subscriptions-channel-menu") { click("Subscriptions"); click("Retro Bytes") }
-        shot("groups") { click("Subscriptions"); clickDesc("Manage groups") }
+        shot("subscriptions") { openSubscriptions() }
+        shot("subscriptions-group") { openSubscriptions(); click("Retro") }
+        shot("subscriptions-channel-menu") { openSubscriptions(); click("Retro Bytes") }
+        shot("groups") { openSubscriptions(); clickDesc("Manage groups") }
         val byChannel: ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; settle() }
-        shot("groups-categories") { e -> byChannel(e); click("Subscriptions"); clickDesc("Manage groups") }
-        shot("groups-category-channels") { e -> byChannel(e); click("Subscriptions"); clickDesc("Manage groups"); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
-        shot("groups-item-menu") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("More") }
-        shot("group-editor") { click("Subscriptions"); clickDesc("Manage groups"); click("Retro") }
-        shot("group-editor-new") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("New group") }
+        shot("groups-categories") { e -> byChannel(e); openSubscriptions(); clickDesc("Manage groups") }
+        shot("groups-category-channels") { e -> byChannel(e); openSubscriptions(); clickDesc("Manage groups"); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
+        shot("groups-item-menu") { openSubscriptions(); clickDesc("Manage groups"); clickDesc("More") }
+        shot("group-editor") { openSubscriptions(); clickDesc("Manage groups"); click("Retro") }
+        shot("group-editor-new") { openSubscriptions(); clickDesc("Manage groups"); clickDesc("New group") }
         shot("group-editor-discard") {
-            click("Subscriptions"); clickDesc("Manage groups"); click("Retro")
+            openSubscriptions(); clickDesc("Manage groups"); click("Retro")
             onAllNodes(hasSetTextAction()).onLast().performTextInput("New "); settle()
             clickDesc("Back")
         }
@@ -292,14 +294,14 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
         shot("player-queue") { e -> e.ui.open(item("rss", "p1")) }
         shot("empty-feed", seed = false)
-        shot("empty-subscriptions", seed = false) { click("Subscriptions") }
-        shot("empty-groups", seed = false) { click("Subscriptions"); clickDesc("Manage groups") }
+        shot("empty-subscriptions", seed = false) { openSubscriptions() }
+        shot("empty-groups", seed = false) { openSubscriptions(); clickDesc("Manage groups") }
         shot("empty-queue", seed = false) { library("Queue") }
         shot("empty-history", seed = false) { library("History") }
         shot("empty-downloads", seed = false) { library("Downloads") }
         shot("empty-browse", seed = false) { click("Browse") }
         shot("empty-settings-extensions", seed = false) { settings("Extensions") }
-        fun ComposeUiTest.channel(tab: String? = null) { click("Subscriptions"); click("Fake Channel"); if (tab != null) click(tab) }
+        fun ComposeUiTest.channel(tab: String? = null) { openSubscriptions(); click("Fake Channel"); if (tab != null) click(tab) }
         // why: the fixture's search results belong to the unsubscribed fc-shorts creator
         fun ComposeUiTest.search() { click("Browse"); onAllNodes(hasSetTextAction()).onLast().performTextInput("cats"); onAllNodes(hasSetTextAction()).onLast().performImeAction(); settle() }
         shot("channel") { channel() }

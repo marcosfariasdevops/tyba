@@ -39,7 +39,7 @@ class FailedSubscriptionsTest {
     @Test
     fun subscriptionsShowBadge() = runComposeUiTest {
         val library = seeded(testDatabase())
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}) } }
+        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
         waitUntil { onAllNodesWithTag("failed-badge", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
     }
 

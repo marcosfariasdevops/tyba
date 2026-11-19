@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -93,9 +92,10 @@ import org.jetbrains.compose.resources.stringResource
 
 internal object Routes {
     const val FEED = "feed"
-    const val SUBSCRIPTIONS = "subscriptions"
-    const val GROUPS = "subscriptions/groups"
-    const val GROUP_EDITOR = "subscriptions/groups/edit"
+    // why: under the feed's route, so the nav keeps Feed selected and reselecting Feed returns to its root (#9)
+    const val SUBSCRIPTIONS = "feed/subscriptions"
+    const val GROUPS = "feed/subscriptions/groups"
+    const val GROUP_EDITOR = "feed/subscriptions/groups/edit"
     const val LIBRARY = "library"
     const val BROWSE = "browse"
     const val SETTINGS = "settings"
@@ -104,7 +104,6 @@ internal object Routes {
 
 internal enum class Destination(val route: String, val icon: ImageVector, val label: StringResource) {
     Feed(Routes.FEED, Icons.Default.Home, Res.string.nav_feed),
-    Subscriptions(Routes.SUBSCRIPTIONS, Icons.Default.Subscriptions, Res.string.nav_subscriptions),
     Library(Routes.LIBRARY, Icons.Default.VideoLibrary, Res.string.nav_library),
     Browse(Routes.BROWSE, Icons.Default.Explore, Res.string.nav_browse),
 }
@@ -234,8 +233,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 popEnterTransition = { navEnter(reduce) }, popExitTransition = { navExit(reduce) },
                             ) {
                                 val back: () -> Unit = { nav.popBackStack() }
-                                composable(Routes.FEED) { FeedScreen(library, onOpenSubscriptions = { switchTo(Routes.SUBSCRIPTIONS) }) }
-                                composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { nav.navigate(Routes.GROUPS) }) }
+                                composable(Routes.FEED) { FeedScreen(library, onOpenSubscriptions = { nav.navigate(Routes.SUBSCRIPTIONS) { launchSingleTop = true } }) }
+                                composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { nav.navigate(Routes.GROUPS) }, onBack = back) }
                                 composable(Routes.GROUPS) { GroupsScreen(library, onEdit = { editedGroup = it; nav.navigate(Routes.GROUP_EDITOR) }, onBack = back) }
                                 composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, editedGroup, onBack = back) }
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }

@@ -43,7 +43,7 @@ class ScreensSemanticsTest {
                 db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
                 library.setDensity(LayoutScreen.SUBSCRIPTIONS, density)
             }
-            setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}) } }
+            setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
             waitForIdle()
             val alpha = onAllNodes(hasText("Alpha"))
             alpha.assertCountEquals(1)

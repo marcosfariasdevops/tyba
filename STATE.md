@@ -2,6 +2,7 @@
 
 ## Working
 
+- Navigation (#9): three destinations (Feed, Library, Browse) on every layout; Subscriptions is a sub-screen of Feed opened from its top bar, with groups and the group editor under it.
 - Chip rows on pointer devices (#7): `OverflowChipRow` fits Feed, Subscriptions and Browse section chips on one line with a "+N" popup grouped by segment; picks stay inline; no sideways scrolling; the group editor's chips wrap.
 - Auto categories vs user groups (#6): categories are app-owned rows, never adopt a user group, show only as category chips, and sit in their own Manage groups section (By channel) with Hide/Show, Copy to a new group and Remove channels; Off hides them, Settings > Data > Subscriptions > Clear categories deletes them. A one-off split on the first feed start keeps edited groups as the user's.
 - Description links (#14, ADR 0016): links and timestamps are tappable in player, music player, channel and post text; a link an extension claims through `resolveUrl` (API 1.17.0) opens in the app (video: item menu with Play on top; channel, playlist: their page); other links ask first, with per-domain trust in Settings > Playback > Links (backed up).
