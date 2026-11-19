@@ -30,6 +30,12 @@ path = "**"
 stage = "alpha"
 since = "2026-11-19"
 
+[[module]]
+name = "extension-api"
+path = "extension-api/**"
+stage = "beta"
+since = "2026-11-19"
+
 [agent]
 marketplaces = { m-stack = "https://gitlab.com/project-mstack/m-stack.git", caveman = "JuliusBrussee/caveman", ponytail = "DietrichGebert/ponytail" }
 plugins = ["mstack@m-stack", "mattpocock-skills@claude-plugins-official", "caveman@caveman", "ponytail@ponytail"]

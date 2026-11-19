@@ -6,5 +6,6 @@
 <!-- mstack:begin dependencies -->
 | module | stage | imports |
 |---|---|---|
-| `**` | alpha | - |
+| `**` | alpha | `extension-api` (beta) |
+| `extension-api` | beta | - |
 <!-- mstack:end dependencies -->
