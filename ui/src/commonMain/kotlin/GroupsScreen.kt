@@ -28,6 +28,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -412,7 +414,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
             }
             item {
                 SectionHeader(stringResource(Res.string.groups_content_types))
-                ChipRow {
+                FormChips {
                     ContentType.entries.forEach { t ->
                         FilterChip(t in types, { types = if (t in types) types - t else types + t }, { Text(stringResource(typeLabel(t))) })
                     }
@@ -421,7 +423,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
             val available = allSubs.map { it.source }.distinct()
             if (available.isNotEmpty()) item {
                 SectionHeader(stringResource(Res.string.groups_sources))
-                ChipRow {
+                FormChips {
                     available.forEach { s ->
                         val label = sourceLabel(s, installed)
                         FilterChip(s in sources, { sources = if (s in sources) sources - s else sources + s }, { Text(label) })
@@ -508,3 +510,10 @@ private fun ChannelPick(sub: Subscription, checked: Boolean, also: List<String>,
         )
     }
 }
+
+// why: in a form every option stays in sight, so the chips wrap instead of collapsing
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FormChips(content: @Composable () -> Unit) = FlowRow(
+    Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+) { content() }

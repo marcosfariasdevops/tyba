@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
@@ -201,14 +202,16 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("Layout") }
         shot("feed-layout-menu") { clickDesc("Layout") }
         shot("feed-archive-card") { e -> runBlocking { e.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
-        shot("feed-type-filter") { click("Podcast") }
         shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
         shot("feed-list-item-menu") { e -> density(FeedDensity.LIST)(this, e); clickDesc("More") }
-        shot("feed-group") { click("Retro") }
-        shot("feed-category") { onAllNodes(hasText("Gaming") and hasClickAction()).onFirst().performScrollTo(); click("Gaming") }
-        shot("feed-category-more") { onAllNodes(hasText("More") and hasClickAction()).onFirst().performScrollTo().performClick() }
-        shot("subscriptions-category") { click("Subscriptions"); click("Gaming") }
+        fun ComposeUiTest.openMore() { onAllNodes(hasTestTag("chips-more")).onFirst().performClick(); settle() }
+        fun ComposeUiTest.pickChip(t: String) { if (onAllNodes(hasText(t) and hasClickAction()).fetchSemanticsNodes().isEmpty()) openMore(); click(t) }
+        shot("feed-type-filter") { pickChip("Podcast") }
+        shot("feed-group") { pickChip("Retro") }
+        shot("feed-category") { pickChip("Gaming") }
+        shot("feed-category-more") { openMore() }
+        shot("subscriptions-category") { click("Subscriptions"); pickChip("Gaming") }
         shot("subscriptions-by-channel") { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; click("Subscriptions") }
         shot("settings-data-category-mode") { settings("Data & backup"); click("Categorize automatically") }
         shot("subscriptions") { click("Subscriptions") }

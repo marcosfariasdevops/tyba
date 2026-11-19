@@ -46,4 +46,6 @@
     <string name="nav_subscriptions">Subscriptions</string>
     <string name="common_expanded">Expanded</string>
     <string name="common_collapsed">Collapsed</string>
+    <string name="chips_more_filter_one">1 more filter</string>
+    <string name="chips_more_filters">%1$d more filters</string>
 </resources>

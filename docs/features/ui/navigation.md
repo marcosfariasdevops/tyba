@@ -21,6 +21,10 @@ Not a destination: a gear in the top bar of the four top-level screens on a phon
 
 History, Downloads and Browse results share the Feed's grid and layout menu (`MediaGrid`, `LayoutAction`), each with its own `device.*.density` setting. The Queue is always a list, because it is reordered. A list row is capped at 960dp.
 
+## Chip rows
+
+Filter chip rows (Feed, Subscriptions, the Browse section bar) never scroll sideways, on touch or pointer: they show as many chips as fit on one line, then a "+N" chip whose popup holds the rest under segment headers. Categories collapse first, then groups, then (only on the narrowest windows) content types; "All", the Browse source chip and every picked chip stay inline. Form chip rows (the group editor) wrap instead. The Browse channel strip stays a scrolling strip of avatars. ([#7](https://gitlab.com/marcosFariasDev/tyba/-/work_items/7))
+
 ## Channel page
 
 Opened from any creator name, a subscription card, a Browse channel chip or the player. Banner, avatar, subscriber count, description, Subscribe/Unsubscribe (opens the subscribe dialog: groups multi-select, inline new group; the same dialog from every entry point, including the Browse result menu), then a tab row. Only the tabs the source reports show, Videos first; one tab means no row. Sources without a creator page show the channel's feed items instead.
