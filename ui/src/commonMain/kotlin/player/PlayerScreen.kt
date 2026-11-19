@@ -156,8 +156,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val engine = platform.engine
     val np by controller.nowPlaying.collectAsState()
     val es by engine.state.collectAsState()
-    val fullscreen by platform.fullscreen.collectAsState()
-    val inPip by platform.inPictureInPicture.collectAsState()
+    val fullscreen by platform.windowMode.fullscreen.collectAsState()
+    val inPip by platform.windowMode.inPictureInPicture.collectAsState()
     val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
     var dragVolume by remember { mutableStateOf<Float?>(null) }
     var theater by remember { mutableStateOf(false) }
@@ -176,10 +176,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
 
     fun poke() { interaction++ }
-    fun collapse() { if (fullscreen) platform.setFullscreen(false) else onCollapse() }
+    fun collapse() { if (fullscreen) platform.windowMode.setFullscreen(false) else onCollapse() }
     fun shoot() {
         scope.launch {
-            val where = platform.screenshot()
+            val where = platform.screenshots.save()
             snackbar.showSnackbar(
                 if (where != null) getString(Res.string.player_screenshot_saved, where) else getString(Res.string.player_screenshot_failed),
             )
@@ -228,7 +228,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                 is PlayerAction.SeekToFraction -> controller.seekToFraction(a.fraction)
                 is PlayerAction.Volume -> engine.setVolume((es.volume + a.delta).coerceIn(0f, 1f))
                 PlayerAction.ToggleMute -> engine.setMuted(!es.muted)
-                PlayerAction.ToggleFullscreen -> platform.setFullscreen(!fullscreen)
+                PlayerAction.ToggleFullscreen -> platform.windowMode.setFullscreen(!fullscreen)
                 PlayerAction.ToggleTheater -> theater = !theater
                 PlayerAction.ToggleSubtitles -> controller.toggleSubtitles()
                 is PlayerAction.FrameStep -> if (!playing) engine.frameStep(a.forward)
@@ -265,7 +265,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); poke() } }
                         }
                         .playerGestures(
-                            gestures, fullscreen, platform::setFullscreen,
+                            gestures, fullscreen, platform.windowMode::setFullscreen,
                             onVolumeByHeightFraction = { f ->
                                 val v = ((dragVolume ?: if (es.muted) 0f else es.volume) + f).coerceIn(0f, 1f)
                                 dragVolume = v
@@ -293,7 +293,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                         if (n != null) Controls(
                             n, es, comments, sideBySide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
-                            onFullscreen = { platform.setFullscreen(!fullscreen) },
+                            onFullscreen = { platform.windowMode.setFullscreen(!fullscreen) },
                             onPanel = { panelOpen = !panelOpen },
                             onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, engine = engine, scope = scope,
                         )
