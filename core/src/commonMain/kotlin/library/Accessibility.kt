@@ -15,3 +15,20 @@ public fun Animations.reduced(systemReduced: Boolean): Boolean = when (this) {
 
 public val HighContrastPref: Pref<Boolean> = boolPref(HIGH_CONTRAST_SETTING, false)
 public val AnimationsPref: Pref<Animations> = enumPref(ANIMATIONS_SETTING, Animations.SYSTEM)
+
+public const val COLOR_CORRECTION_SETTING: String = "accessibility.colorCorrection"
+public const val COLOR_CORRECTION_INTENSITY_SETTING: String = "accessibility.colorCorrectionIntensity"
+public const val COLOR_CORRECTION_SCOPE_SETTING: String = "accessibility.colorCorrectionScope"
+
+/** The color-vision deficiency the app corrects for; OFF leaves colors as they are. */
+public enum class CorrectionType { OFF, PROTANOPIA, DEUTERANOPIA, TRITANOPIA }
+
+/** How strongly colors are shifted. */
+public enum class CorrectionIntensity { LIGHT, MEDIUM, STRONG }
+
+/** APP_COLORS corrects the theme, segment and live colors; WHOLE_APP also corrects images and video. */
+public enum class CorrectionScope { APP_COLORS, WHOLE_APP }
+
+public val ColorCorrectionPref: Pref<CorrectionType> = enumPref(COLOR_CORRECTION_SETTING, CorrectionType.OFF)
+public val ColorCorrectionIntensityPref: Pref<CorrectionIntensity> = enumPref(COLOR_CORRECTION_INTENSITY_SETTING, CorrectionIntensity.MEDIUM)
+public val ColorCorrectionScopePref: Pref<CorrectionScope> = enumPref(COLOR_CORRECTION_SCOPE_SETTING, CorrectionScope.APP_COLORS)

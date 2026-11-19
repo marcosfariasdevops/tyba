@@ -62,6 +62,15 @@ class PrefTest {
         check(AnimationsPref, Animations.OFF)
     }
 
+    @Test fun colorCorrection() = runTest {
+        check(ColorCorrectionPref, CorrectionType.DEUTERANOPIA)
+        check(ColorCorrectionIntensityPref, CorrectionIntensity.STRONG)
+        check(ColorCorrectionScopePref, CorrectionScope.WHOLE_APP)
+        assertFalse(ColorCorrectionPref.deviceOnly)
+        assertFalse(ColorCorrectionIntensityPref.deviceOnly)
+        assertFalse(ColorCorrectionScopePref.deviceOnly)
+    }
+
     @Test fun highContrastFalseDeletesTheKey() = runTest {
         val lib = testLibrary()
         lib.set(HighContrastPref, true)
