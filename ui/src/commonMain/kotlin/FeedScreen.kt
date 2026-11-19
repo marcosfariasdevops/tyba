@@ -284,7 +284,7 @@ private fun FilterBar(groups: List<Group>, categories: List<String>, filter: Fee
     }
 }
 
-/** The quiet line atop the feed while a round runs on a source under heavy load: its name and channels done of due. */
+// why: a quiet line, not a banner: heavy load is the app pacing itself, nothing for the user to fix
 @Composable
 private fun HeavyLoadStrip(heavy: Map<String, RefreshProgress>, installed: List<InstalledExtension>, onOpen: () -> Unit) {
     val (source, p) = heavy.entries.maxByOrNull { it.value.total }?.toPair() ?: return

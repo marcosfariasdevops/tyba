@@ -152,7 +152,6 @@ private fun span(millis: Long): String =
     if (millis >= DAY) stringResource(Res.string.updates_days, ((millis + DAY / 2) / DAY).toInt())
     else stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
 
-/** "posts every ~30 days, next check in 12 days" for one channel. */
 @Composable
 internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
     val next = if (c.nextCheckAt <= now) stringResource(Res.string.updates_next_now) else stringResource(Res.string.updates_next_in, span(c.nextCheckAt - now))

@@ -90,7 +90,7 @@ internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List
 internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? =
     if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
-/** An extension whose page Settings > Extensions should open next (Settings > Updates links to its rate limit). */
+// why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
 
 @Composable

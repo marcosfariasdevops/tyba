@@ -1,9 +1,10 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitOf
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
@@ -27,7 +28,6 @@ public data class SourceOverview(
 public data class ChannelUpdate(val sub: Subscription, val watch: Watch, val cadence: UploadCadence?, val nextCheckAt: Long)
 
 /** Every subscribed source's overview, most subscriptions first, again after every round and subscription change. */
-@OptIn(ExperimentalCoroutinesApi::class)
 public fun Library.updateOverview(): Flow<List<SourceOverview>> =
     combine(db.subscriptions().observe(), updates) { subs, state -> subs to state.running }.mapLatest { (subs, _) -> overviewOf(subs) }
 

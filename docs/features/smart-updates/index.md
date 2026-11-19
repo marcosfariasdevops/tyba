@@ -4,10 +4,10 @@ Plans for [#20](https://gitlab.com/marcosFariasDev/tyba/-/work_items/20) "[Perfo
 
 | id | title | wave | parallel group | depends_on | status |
 |---|---|---|---|---|---|
-| 001.1 | Watch tiers, upload cadence and the refresh round | 001 | 001.1 | - | planned |
-| 002.1 | Heavy load per source and its effects | 002 | 002.1 | 001.1 | planned |
-| 003.1 | Update prefs and per-source stats | 003 | 003.1 | 002.1 | planned |
-| 004.1 | Feed strip, source-limit text, Settings > Updates | 004 | 004.1 | 003.1 | planned |
+| 001.1 | Watch tiers, upload cadence and the refresh round | 001 | 001.1 | - | done |
+| 002.1 | Heavy load per source and its effects | 002 | 002.1 | 001.1 | done |
+| 003.1 | Update prefs and per-source stats | 003 | 003.1 | 002.1 | done |
+| 004.1 | Feed strip, source-limit text, Settings > Updates | 004 | 004.1 | 003.1 | done |
 
 - **Wave 001**: 001.1.
 - **Wave 002**: 002.1.
