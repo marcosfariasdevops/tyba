@@ -133,6 +133,18 @@ class BackupTest {
         assertEquals(before, snapshot(lib))
     }
 
+    @Test fun deviceKeysNeverTravel() = runTest {
+        val src = testLibrary()
+        src.db.settings().put(Setting("device.a", "1"))
+        src.db.settings().put(Setting("a", "1"))
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{"device.b":"1","b":"1"}}""".encodeToByteArray()) }
+        assertTrue(src.exportBackup().let { b -> testLibrary().also { it.restoreBackup(b) }.db.settings().list().none { isDeviceKey(it.key) } })
+        src.restoreBackup(out.toByteArray())
+        assertNull(src.db.settings().get("device.b"))
+        assertEquals("1", src.db.settings().get("b"))
+    }
+
     @Test fun autoBackup() = runTest {
         var now = 1_000_000L
         val lib = Library(

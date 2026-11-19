@@ -1,9 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.core.integrations
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.ktor.client.request.get
@@ -42,15 +46,14 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
     RYD("integrations.ryd.enabled", false),
 }
 
-public fun Library.integrationSwitch(s: IntegrationSwitch): Flow<Boolean> =
-    db.settings().observe(s.key).map { it?.toBooleanStrictOrNull() ?: s.default }
+public val IntegrationSwitch.pref: Pref<Boolean> get() = boolPref(key, default)
+public val IntegrationServer.pref: Pref<String> get() = stringPref(key, default)
 
-public suspend fun Library.setIntegrationSwitch(s: IntegrationSwitch, on: Boolean) {
-    db.settings().put(Setting(s.key, on.toString()))
-}
+public fun Library.integrationSwitch(s: IntegrationSwitch): Flow<Boolean> = pref(s.pref)
 
-public fun Library.integrationServer(s: IntegrationServer): Flow<String> =
-    db.settings().observe(s.key).map { it ?: s.default }
+public suspend fun Library.setIntegrationSwitch(s: IntegrationSwitch, on: Boolean): Unit = set(s.pref, on)
+
+public fun Library.integrationServer(s: IntegrationServer): Flow<String> = pref(s.pref)
 
 /** An http(s) URL without its trailing slash, or null when [raw] is not one. */
 public fun normalizeServer(raw: String): String? {
@@ -61,9 +64,9 @@ public fun normalizeServer(raw: String): String? {
 
 /** Saves [raw] when it is a valid server URL (blank resets to the default); returns false and saves nothing otherwise. */
 public suspend fun Library.setIntegrationServer(s: IntegrationServer, raw: String): Boolean {
-    if (raw.isBlank()) { db.settings().delete(s.key); return true }
+    if (raw.isBlank()) { set(s.pref, s.default); return true }
     val url = normalizeServer(raw) ?: return false
-    if (url == s.default) db.settings().delete(s.key) else db.settings().put(Setting(s.key, url))
+    set(s.pref, url)
     return true
 }
 

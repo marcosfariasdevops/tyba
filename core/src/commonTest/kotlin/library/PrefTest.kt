@@ -1,6 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCardPref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationServer
+import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.SegmentAction
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentActionPref
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
@@ -128,6 +145,49 @@ class PrefTest {
         assertEquals(ThemePalette.DYNAMIC, b.pref(ThemePalettePref).first())
         assertTrue(b.pref(HighContrastPref).first())
         assertEquals(Animations.OFF, b.pref(AnimationsPref).first())
+    }
+
+    @Test fun remainingSettings() = runTest {
+        for (sw in IntegrationSwitch.entries) check(sw.pref, !sw.default)
+        for (sv in IntegrationServer.entries) check(sv.pref, "https://example.org", garbage = null)
+        check(DownloadQualityPref, Quality.Max(480), garbage = null)
+        check(ArchivePref, true)
+        check(ArchiveCapPref, 5L, garbage = "0")
+        check(ArchiveWifiOnlyPref, false)
+        check(ArchiveCardPref, true)
+        check(HistoryPausedPref, true)
+        check(AutoCategoryPref, true)
+        check(VideoCategoriesPref, true)
+        check(CommentsModePref, CommentsMode.OVERLAY)
+        check(QualityPref, Quality.Auto, garbage = null)
+        check(AudioQualityPref, AudioQuality.LOW)
+        val c = SegmentCategory.entries.first()
+        check(segmentActionPref(c), SegmentAction.ASK)
+        check(segmentColorPref(c), 0xFF112233L)
+        for (k in ImageKind.entries) check(imageQualityPref(k), ImageQuality.ORIGINAL)
+        val lib = testLibrary()
+        lib.db.settings().put(Setting(ArchiveCapPref.key, "-5"))
+        assertEquals(ArchiveCapPref.default, lib.pref(ArchiveCapPref).first())
+        lib.db.settings().put(Setting(ArchiveWifiOnlyPref.key, "bogus"))
+        assertTrue(lib.pref(ArchiveWifiOnlyPref).first())
+        lib.db.settings().put(Setting(CommentsModePref.key, "overlay"))
+        assertEquals(CommentsMode.OVERLAY, lib.pref(CommentsModePref).first())
+        lib.db.settings().put(Setting(QualityPref.key, "auto"))
+        assertEquals(Quality.Auto, lib.pref(QualityPref).first())
+    }
+
+    @Test fun deviceOnly() {
+        assertTrue(DownloadLocationPref.deviceOnly)
+        assertTrue(AutoBackupFolderPref.deviceOnly)
+        assertFalse(HistoryPausedPref.deviceOnly)
+    }
+
+    @Test fun deleteSyncedKeepsDeviceKeys() = runTest {
+        val lib = testLibrary()
+        lib.db.settings().put(Setting("device.x", "1"))
+        lib.db.settings().put(Setting("x", "1"))
+        lib.db.settings().deleteSynced()
+        assertEquals(listOf("device.x"), lib.db.settings().list().map { it.key })
     }
 
     @Test fun reducedTruthTable() {

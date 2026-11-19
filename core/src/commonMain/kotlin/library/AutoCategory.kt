@@ -22,14 +22,17 @@ internal const val VIDEO_BATCH: Int = 200
 // why: a source that is down would otherwise take a failed detail call for every pending video
 private const val MAX_FAILURES_IN_A_ROW = 3
 
-public fun Library.autoCategory(): Flow<Boolean> = db.settings().observe(AUTO_CATEGORY_SETTING).map { it == "true" }
-public fun Library.videoCategories(): Flow<Boolean> = db.settings().observe(VIDEO_CATEGORY_SETTING).map { it == "true" }
+public val AutoCategoryPref: Pref<Boolean> = boolPref(AUTO_CATEGORY_SETTING, false)
+public val VideoCategoriesPref: Pref<Boolean> = boolPref(VIDEO_CATEGORY_SETTING, false)
 
-public suspend fun Library.setAutoCategory(on: Boolean): Unit = setCategorySwitch(AUTO_CATEGORY_SETTING, on)
-public suspend fun Library.setVideoCategories(on: Boolean): Unit = setCategorySwitch(VIDEO_CATEGORY_SETTING, on)
+public fun Library.autoCategory(): Flow<Boolean> = pref(AutoCategoryPref)
+public fun Library.videoCategories(): Flow<Boolean> = pref(VideoCategoriesPref)
 
-private suspend fun Library.setCategorySwitch(key: String, on: Boolean) {
-    if (on) db.settings().put(Setting(key, "true")) else db.settings().delete(key)
+public suspend fun Library.setAutoCategory(on: Boolean): Unit = setCategorySwitch(AutoCategoryPref, on)
+public suspend fun Library.setVideoCategories(on: Boolean): Unit = setCategorySwitch(VideoCategoriesPref, on)
+
+private suspend fun Library.setCategorySwitch(p: Pref<Boolean>, on: Boolean) {
+    set(p, on)
     if (on) categorizeLater()
 }
 
@@ -41,8 +44,8 @@ public fun Library.categoryMode(): Flow<CategoryMode> = combine(autoCategory(), 
 }
 
 public suspend fun Library.setCategoryMode(mode: CategoryMode) {
-    setCategorySwitch(AUTO_CATEGORY_SETTING, mode == CategoryMode.CHANNEL)
-    setCategorySwitch(VIDEO_CATEGORY_SETTING, mode == CategoryMode.VIDEO)
+    setCategorySwitch(AutoCategoryPref, mode == CategoryMode.CHANNEL)
+    setCategorySwitch(VideoCategoriesPref, mode == CategoryMode.VIDEO)
 }
 
 public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, Set<String>>> = when (mode) {
@@ -101,8 +104,8 @@ private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem): St
  * Returns how many subscriptions it filed into a group.
  */
 public suspend fun Library.categorizePending(): Int = categorizing.withLock {
-    val channels = db.settings().get(AUTO_CATEGORY_SETTING) == "true"
-    val videos = db.settings().get(VIDEO_CATEGORY_SETTING) == "true"
+    val channels = prefValue(AutoCategoryPref)
+    val videos = prefValue(VideoCategoriesPref)
     if (!channels && !videos) return 0
     var filed = 0
     val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE }

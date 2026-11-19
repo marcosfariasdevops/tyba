@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
@@ -31,11 +33,11 @@ public fun decodeQuality(v: String?): Quality = when {
     else -> v?.toIntOrNull()?.takeIf { it > 0 }?.let { Quality.Max(it) } ?: DEFAULT_QUALITY
 }
 
-public fun Library.defaultQuality(): Flow<Quality> = db.settings().observe(QUALITY_SETTING).map(::decodeQuality)
+public val QualityPref: Pref<Quality> = Pref(QUALITY_SETTING, DEFAULT_QUALITY, Quality::encode) { decodeQuality(it) }
 
-public suspend fun Library.setDefaultQuality(q: Quality) {
-    db.settings().put(Setting(QUALITY_SETTING, q.encode()))
-}
+public fun Library.defaultQuality(): Flow<Quality> = pref(QualityPref)
+
+public suspend fun Library.setDefaultQuality(q: Quality): Unit = set(QualityPref, q)
 
 public enum class AudioQuality(public val maxBitrate: Long?) { LOW(64_000), MEDIUM(128_000), HIGH(null) }
 
@@ -43,12 +45,11 @@ public const val AUDIO_QUALITY_SETTING: String = "player.audio_quality"
 
 public fun decodeAudioQuality(v: String?): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == v }
 
-public fun Library.defaultAudioQuality(): Flow<AudioQuality> =
-    db.settings().observe(AUDIO_QUALITY_SETTING).map { decodeAudioQuality(it) ?: AudioQuality.HIGH }
+public val AudioQualityPref: Pref<AudioQuality> = Pref(AUDIO_QUALITY_SETTING, AudioQuality.HIGH, { it.name }) { decodeAudioQuality(it) }
 
-public suspend fun Library.setDefaultAudioQuality(q: AudioQuality) {
-    if (q == AudioQuality.HIGH) db.settings().delete(AUDIO_QUALITY_SETTING) else db.settings().put(Setting(AUDIO_QUALITY_SETTING, q.name))
-}
+public fun Library.defaultAudioQuality(): Flow<AudioQuality> = pref(AudioQualityPref)
+
+public suspend fun Library.setDefaultAudioQuality(q: AudioQuality): Unit = set(AudioQualityPref, q)
 
 private val VIDEO = setOf(StreamKind.PROGRESSIVE, StreamKind.VIDEO_ONLY)
 

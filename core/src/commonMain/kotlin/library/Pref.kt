@@ -30,3 +30,8 @@ public fun optionalStringPref(key: String): Pref<String?> = Pref(key, null, { it
 
 public inline fun <reified E : Enum<E>> enumPref(key: String, default: E): Pref<E> =
     Pref(key, default, { it.name }) { v -> enumValues<E>().firstOrNull { it.name == v } }
+
+/** Keys under this prefix stay on the device: backups neither export nor restore them. */
+public const val DEVICE_PREFIX: String = "device."
+public fun isDeviceKey(key: String): Boolean = key.startsWith(DEVICE_PREFIX)
+public val Pref<*>.deviceOnly: Boolean get() = isDeviceKey(key)
