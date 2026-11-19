@@ -159,7 +159,7 @@ test -f desktop/src/jvmTest/kotlin/shots/ShotsHost.kt
 ```
 
 ## Risks
-- `:testing` depends on `:core` and core's tests depend on `:testing`: no task cycle (core test compile needs core main only), but core's main classes appear twice on its test classpath. If Gradle or Kotlin complains, use `implementation(project(":testing")) { exclude(group = "tyba", module = "core") }` or the group Gradle reports.
+- `:testing` depends on `:core` and core's tests depend on `:testing`: no task cycle (core test compile needs core main only), but core's main classes appear twice on its test classpath. If Gradle or Kotlin complains, exclude it: `implementation(project(":testing")) { exclude(module = "core") }`.
 - `testLibrary()` in ui tests now uses a 404 mock HTTP client instead of a real one; a ui test that silently relied on the network would show up here. Pass a client through the wrapper only if a test needs one.
 - The shared `FakeEngine` reports `loaded/started` after `load` where the old ui fake did nothing; a ui test that expected an unloaded player may need its expectation updated.
 - Media3 is only compiled, not run against the contract. Keep its change to the two lines above.
