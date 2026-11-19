@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.16.0"
+public const val API_VERSION: String = "1.17.0"
 
 @Serializable
 public enum class Capability {
@@ -299,6 +299,25 @@ public data class PlaylistRef(
     /** Up to the first few item thumbnails, for the playlist's mosaic (API 1.15.0). Empty: the host fetches the first page itself. */
     val thumbnails: List<String> = emptyList(),
 )
+
+/** What a URL names (API 1.17.0). */
+// why: a kind from a newer extension must not fail the call on an older host; OTHER is a claim the host cannot open, so it treats the link as unclaimed
+@Serializable(with = UrlKindSerializer::class)
+public enum class UrlKind { ITEM, CREATOR, PLAYLIST, OTHER }
+
+public object UrlKindSerializer : KSerializer<UrlKind> {
+    override val descriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: UrlKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): UrlKind =
+        decoder.decodeString().let { s -> UrlKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: UrlKind.OTHER }
+}
+
+/**
+ * The answer of `resolveUrl(url)` (API 1.17.0): the item, creator or playlist a link names.
+ * [id] is what `detail`/`streams`, `creator` or `playlist` take for that [kind]. [timeSeconds]: a start time the link carries (`t=`), items only.
+ */
+@Serializable
+public data class UrlTarget(val kind: UrlKind, val id: String, val timeSeconds: Double? = null)
 
 @Serializable
 public data class PollChoice(val text: String, val votePercent: Double? = null, val image: String? = null)
