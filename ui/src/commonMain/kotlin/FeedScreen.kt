@@ -59,7 +59,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
@@ -225,7 +224,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
             Text(stringResource(Res.string.feed_filter_sources), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 sources.forEach { s ->
-                    val label = if (s == RSS_SOURCE) stringResource(Res.string.source_rss) else installed.firstOrNull { it.id == s }?.name ?: s
+                    val label = sourceLabel(s, installed)
                     FilterChip(s in filter.sources, { filter = filter.copy(sources = filter.sources.toggle(s)) }, { Text(label) })
                 }
             }
