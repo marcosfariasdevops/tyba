@@ -127,9 +127,8 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
         indeterminate = e.status == DownloadStatus.RUNNING && total == null,
         actions = row.menu.map { map(it) },
         primary = row.primary?.let { map(it) },
-        // why: queueing needs the file, and downloading again is what the primary action is for
+        // why: queueing needs the file
         queueActions = done,
-        downloadActions = false,
     )
 
     if (confirmDelete) ConfirmDialog(

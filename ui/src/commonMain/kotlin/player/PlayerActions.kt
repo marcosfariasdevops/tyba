@@ -41,11 +41,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
 import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.builtinsContaining
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.core.library.itemActions
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.ui.SaveToPlaylistDialog
 import io.gitlab.marcosfariasdev.tyba.ui.compactCount
@@ -83,9 +83,10 @@ private class Action(
 @Composable
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
     val host = LocalPlayerActions.current
-    val downloads by remember(host.player) { host.player.downloads.downloads() }.collectAsState(emptyList())
     val library = host.player.library
-    val builtins by remember(library, n.item) { library.builtinsContaining(n.item) }.collectAsState(emptySet())
+    val a by remember(library, n.item, n.live, n.offline, n.streams, n.audioOnly) {
+        library.itemActions(n.item, n.live, n.offline, n.streams?.let { chooseDownload(it, n.item.type, null, n.audioOnly, null, host.player.downloads.supportsManifests) })
+    }.collectAsState(ItemActions(download = null))
     var saving by remember { mutableStateOf(false) }
     fun toggle(b: BuiltinPlaylist, label: StringResource) {
         host.scope.launch {
@@ -100,9 +101,9 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     val dislikes = votes?.dislikes
     val dislikeCount = dislikes?.let(::compactCount)
     val dislikeLabel = dislikes?.let { stringResource(Res.string.ryd_dislikes, compactCount(it)) }
-    val liked = BuiltinPlaylist.LIKED in builtins
-    val disliked = BuiltinPlaylist.DISLIKED in builtins
-    val later = BuiltinPlaylist.WATCH_LATER in builtins
+    val liked = a.liked
+    val disliked = a.disliked
+    val later = a.watchLater
     val actions = buildList {
         add(
             Action(if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, if (liked) Res.string.playlists_liked else Res.string.playlists_like, true, likeCount, likeLabel, liked) {
@@ -122,25 +123,17 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             ) { toggle(BuiltinPlaylist.WATCH_LATER, Res.string.playlists_watch_later) },
         )
         add(Action(Icons.Default.BookmarkAdd, Res.string.playlists_save_to, true) { saving = true })
-        if (!n.live) {
-            val status = downloads.firstOrNull { it.source == n.item.source && it.itemId == n.item.itemId }?.status
-            val unavailable = n.streams?.let {
-                chooseDownload(it, n.item.type, null, n.audioOnly, null, host.player.downloads.supportsManifests)
-            } is DownloadChoice.Unavailable
-            add(
-                when {
-                    n.offline || status == DownloadStatus.DONE -> Action(Icons.Default.DownloadDone, Res.string.player_downloaded, false) {}
-                    status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING ->
-                        Action(Icons.Default.Downloading, Res.string.player_downloading, false) {}
-                    unavailable -> Action(Icons.Default.Download, Res.string.player_download_unavailable, false) {}
-                    else -> Action(Icons.Default.Download, Res.string.player_download, true) {
-                        host.scope.launch {
-                            host.player.downloads.download(n.item, audioOnly = n.audioOnly)
-                            host.snackbar.showSnackbar(getString(Res.string.player_download_added))
-                        }
-                    }
-                },
-            )
+        when (a.download) {
+            null -> {}
+            DownloadOffer.DONE -> add(Action(Icons.Default.DownloadDone, Res.string.player_downloaded, false) {})
+            DownloadOffer.QUEUED -> add(Action(Icons.Default.Downloading, Res.string.player_downloading, false) {})
+            DownloadOffer.UNAVAILABLE -> add(Action(Icons.Default.Download, Res.string.player_download_unavailable, false) {})
+            DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> add(Action(Icons.Default.Download, Res.string.player_download, true) {
+                host.scope.launch {
+                    host.player.downloads.download(n.item, audioOnly = n.audioOnly)
+                    host.snackbar.showSnackbar(getString(Res.string.player_download_added))
+                }
+            })
         }
     }
     if (compact) Row(modifier, verticalAlignment = Alignment.CenterVertically) {
