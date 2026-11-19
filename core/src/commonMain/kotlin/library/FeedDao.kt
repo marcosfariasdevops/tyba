@@ -13,6 +13,9 @@ private const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
     "AND (:anyType OR f.type IN (:types)) AND (:anySource OR f.source IN (:sources))"
 
+/** One known upload's publish time, for the upload cadence. */
+public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
+
 @Dao
 public interface FeedDao {
     @Query("SELECT * FROM feed_items ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC")
@@ -56,6 +59,7 @@ public interface FeedDao {
             "ORDER BY COALESCE(f.publishedAtMillis, f.fetchedAtMillis) DESC LIMIT :limit",
     )
     public suspend fun uncategorized(source: String, since: Long, limit: Int): List<FeedItem>
+    @Query("SELECT source, creatorId, publishedAtMillis FROM feed_items WHERE publishedAtMillis IS NOT NULL") public suspend fun publishedTimes(): List<PublishedAt>
     @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before") public suspend fun deleteFetchedBefore(before: Long)
     @Upsert public suspend fun upsertAll(items: List<FeedItem>)
 }

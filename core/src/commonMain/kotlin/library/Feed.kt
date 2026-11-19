@@ -9,7 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -79,12 +81,16 @@ internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
     sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly,
 )
 
-public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int)
+/** [skipped]: subscriptions smart updates left for a later round. */
+public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0)
 
 // why: a refresh rewrites fetchedAtMillis of items still in a channel's upload list, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
 internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
 
 public data class RefreshProgress(val done: Int, val total: Int)
+
+/** The refresh as the whole app sees it: whether a round runs and how far it got. */
+public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null)
 
 /** When a buffer of writes is due: [size] entries, or [every] since the last flush so a slow source still shows its results. */
 internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds) {
@@ -124,8 +130,36 @@ private class RefreshWrites(private val lib: Library) {
     }
 }
 
-public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): RefreshResult {
-    val subs = db.subscriptions().list()
+/**
+ * One refresh round, one at a time: [RefreshMode.SMART] refreshes the subscriptions [planRound] finds due, most watched first;
+ * [RefreshMode.ALL] every one. Progress counts the due ones. Smart updates off: every subscription, as before.
+ */
+public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult = refreshLock.withLock {
+    try {
+        updateState.value = UpdatesState(running = true)
+        val plan = planRound(db.subscriptions().list(), channelSignals(), tierCadencesNow(), clock(), mode, prefValue(SmartUpdatesPref))
+        refreshRound(plan) { p -> updateState.value = UpdatesState(true, p); onProgress(p) }
+    } finally {
+        updateState.value = UpdatesState()
+    }
+}
+
+/** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
+public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART): Job? {
+    if (refreshLock.isLocked) return null
+    return scope.launch {
+        try {
+            refresh(mode)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // the next round retries
+        }
+    }
+}
+
+private suspend fun Library.refreshRound(plan: RoundPlan, onProgress: (RefreshProgress) -> Unit): RefreshResult {
+    val subs = plan.due
     val failed = HashMap<SubKey, String>()
     var refreshed = 0
     var noExtension = 0
@@ -182,7 +216,7 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
     }
     db.feed().deleteFetchedBefore(clock() - FEED_KEEP_MILLIS)
     categorizeLater()
-    return RefreshResult(refreshed, failed, noExtension)
+    return RefreshResult(refreshed, failed, noExtension, plan.skippedByTier + plan.skippedByCadence)
 }
 
 /** Refreshes one subscription like [refresh] does; returns the error message or null on success (which clears lastError). */

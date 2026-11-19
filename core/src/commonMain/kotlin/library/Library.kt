@@ -42,6 +42,10 @@ public class Library(
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
     internal val categorizing: Mutex = Mutex()
+    internal val refreshLock: Mutex = Mutex()
+    internal val updateState: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
+    /** Whether a refresh round runs and its progress, for every screen. */
+    public val updates: StateFlow<UpdatesState> get() = updateState
     @Volatile internal var avatarJob: Job? = null
     public val pacers: Pacers = Pacers()
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered

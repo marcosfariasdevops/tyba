@@ -192,4 +192,31 @@ class FeedTest {
         assertEquals("extension not installed: youtube", l.refreshSubscription("youtube", "yt1"))
         assertEquals("extension not installed: youtube", l.db.subscriptions().list().first { it.creatorId == "yt1" }.lastError)
     }
+
+    private fun rssLibrary(now: () -> Long): Library = testLibrary(
+        HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, clock = now,
+    )
+
+    @Test fun smartRefreshSkipsWhatIsNotDueAndRefreshAllDoesNot() = runBlocking<Unit> {
+        var now = 1_000_000L
+        val l = rssLibrary { now }
+        l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/one", "One")))
+        assertEquals(1, l.refresh().refreshed)
+        now += 60_000
+        val second = l.refresh()
+        assertEquals(0, second.refreshed)
+        assertEquals(1, second.skipped)
+        assertEquals(1, l.refresh(RefreshMode.ALL).refreshed)
+        l.set(SmartUpdatesPref, false)
+        assertEquals(1, l.refresh().refreshed)
+    }
+
+    @Test fun refreshStateIsSharedWhileARoundRuns() = runBlocking<Unit> {
+        val l = rssLibrary { 1_000_000L }
+        l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/one", "One")))
+        val seen = mutableListOf<Boolean>()
+        l.refresh { seen += l.updates.value.running }
+        assertTrue(seen.all { it } && seen.isNotEmpty())
+        assertTrue(!l.updates.value.running)
+    }
 }
