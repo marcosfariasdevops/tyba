@@ -96,7 +96,7 @@ internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = rememberWide()
             }
         }
     } else {
-        ModalBottomSheet(onDismiss) { PickerBody(item, columns = 2, onDismiss, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.lg)) }
+        ModalBottomSheet(onDismiss) { PickerBody(item, columns = 2, onDismiss, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
     }
 }
 
