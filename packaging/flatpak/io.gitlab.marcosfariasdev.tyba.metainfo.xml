@@ -10,6 +10,7 @@
   </description>
   <launchable type="desktop-id">io.gitlab.marcosfariasdev.tyba.desktop</launchable>
   <releases>
+    <release version="0.5.0" date="2026-11-18" />
     <release version="0.4.0" date="2026-11-18" />
     <release version="0.3.0" date="2026-11-18" />
     <release version="0.2.0" date="2026-11-18" />
