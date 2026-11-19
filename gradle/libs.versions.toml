@@ -26,6 +26,8 @@ coil = "3.6.3"
 work = "2.12.0"
 # why: ADR 0017, the last stable line; 1.4.0 is still a release candidate
 biometric = "1.1.0"
+# why: biometric 1.1.0 brings fragment 1.2.5, whose FragmentActivity breaks registerForActivityResult (fixed in 1.3.0)
+fragment = "1.9.1"
 aboutlibraries = "15.3.0"
 
 [libraries]
@@ -56,6 +58,7 @@ media3-session = { module = "androidx.media3:media3-session", version.ref = "med
 media3-muxer = { module = "androidx.media3:media3-muxer", version.ref = "media3" }
 work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 mpv-kmp-core = { module = "com.guyuuan.kmp.mpv:core", version.ref = "mpv-kmp" }
 mpv-kmp-compose = { module = "com.guyuuan.kmp.mpv:compose", version.ref = "mpv-kmp" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
