@@ -7,8 +7,11 @@ interface WindowMode {
     val fullscreen: StateFlow<Boolean>
     fun setFullscreen(on: Boolean)
 
-    /** Always false on desktop. */
+    /** Android: the system picture-in-picture. Desktop: the window shrunk to an always-on-top corner player. */
     val inPictureInPicture: StateFlow<Boolean>
+    fun enterPictureInPicture()
+    /** Desktop only: Android leaves picture-in-picture through the system's own controls. */
+    fun exitPictureInPicture() {}
 }
 
 /** Saves the current video frame. */

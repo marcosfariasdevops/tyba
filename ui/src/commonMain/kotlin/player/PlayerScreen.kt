@@ -59,6 +59,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
@@ -284,6 +285,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             n, es, comments, sideBySide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.windowMode.setFullscreen(!fullscreen) },
+                            onPip = platform.windowMode::enterPictureInPicture,
                             onPanel = { panelOpen = !panelOpen },
                             onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, scope = scope,
                         )
@@ -358,6 +360,7 @@ private fun Controls(
     onCollapse: () -> Unit,
     onTheater: () -> Unit,
     onFullscreen: () -> Unit,
+    onPip: () -> Unit,
     onPanel: () -> Unit,
     onShoot: () -> Unit,
     onStats: () -> Unit,
@@ -514,6 +517,7 @@ private fun Controls(
                             stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
                         )
                     }
+                    if (!n.audioOnly) IconButton(onPip) { Icon(Icons.Default.PictureInPictureAlt, stringResource(Res.string.player_pip)) }
                     IconButton(onFullscreen) {
                         if (fullscreen) Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
                         else Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))
