@@ -11,10 +11,14 @@ internal sealed interface OsCorrection {
     // why: the OS may have one but its state cannot be read
     data object Unknown : OsCorrection
 
+    // why: the first read has not finished, so no row may offer or warn about the OS yet
+    data object Loading : OsCorrection
+
     data class Known(val on: Boolean, val type: OsCorrectionType?, val kde: Boolean = false) : OsCorrection
 }
 
 internal fun OsCorrection.wholeAppOffered(): Boolean = when (this) {
+    OsCorrection.Loading -> false
     OsCorrection.None, OsCorrection.Unknown -> true
     is OsCorrection.Known -> !on && kde
 }
