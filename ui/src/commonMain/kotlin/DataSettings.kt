@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupLastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Badge
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -30,11 +34,8 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
-import io.gitlab.marcosfariasdev.tyba.core.library.AUTO_BACKUP_FOLDER
-import io.gitlab.marcosfariasdev.tyba.core.library.AUTO_BACKUP_LAST
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportResult
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.autoBackupIfDue
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
@@ -59,7 +60,7 @@ import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.hours
 
 private suspend fun folder(library: Library): PlatformFile? =
-    library.db.settings().get(AUTO_BACKUP_FOLDER)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
+    library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
 @Composable
 internal fun DataSettings(library: Library, shown: SettingsSection?) {
@@ -67,8 +68,8 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     var busy by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
     var pendingRestore by remember { mutableStateOf<PlatformFile?>(null) }
-    val folderValue by remember { library.db.settings().observe(AUTO_BACKUP_FOLDER) }.collectAsState(null)
-    val lastValue by remember { library.db.settings().observe(AUTO_BACKUP_LAST) }.collectAsState(null)
+    val folderValue = rememberPref(library, AutoBackupFolderPref).value
+    val lastValue = rememberPref(library, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(folderValue) {
         folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
@@ -107,7 +108,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file -> pendingRestore = file }
     val folderPicker = rememberDirectoryPickerLauncher { dir ->
         if (dir != null) launchOp {
-            library.db.settings().put(Setting(AUTO_BACKUP_FOLDER, Base64.encode(dir.bookmarkData().bytes)))
+            library.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
             getString(Res.string.data_folder_set)
         }
     }
@@ -160,7 +161,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             stringResource(Res.string.data_auto), listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
             stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder), !busy,
             secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
-            onSecondary = { launchOp { library.db.settings().delete(AUTO_BACKUP_FOLDER); getString(Res.string.data_auto_off) } },
+            onSecondary = { launchOp { library.set(AutoBackupFolderPref, null); getString(Res.string.data_auto_off) } },
         ) { folderPicker.launch() }
     }
 }

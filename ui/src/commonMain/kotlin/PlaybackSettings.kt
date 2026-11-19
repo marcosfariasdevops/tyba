@@ -7,13 +7,14 @@ import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
-import io.gitlab.marcosfariasdev.tyba.core.library.setGestureEnabled
-import io.gitlab.marcosfariasdev.tyba.core.library.setGesturesEnabled
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.gesturePref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.historyPaused
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
@@ -65,7 +66,7 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         val g by remember { library.gestures() }.collectAsState(GestureSettings())
         Box(Modifier.testTag("gestures-all")) {
             SwitchRow(stringResource(Res.string.gestures_enabled), stringResource(Res.string.gestures_enabled_hint), g.enabled) {
-                scope.launch { library.setGesturesEnabled(it) }
+                scope.launch { library.set(GesturesPref, it) }
             }
         }
         Gesture.entries.forEach { gesture ->
@@ -76,7 +77,7 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
             }
             Box(Modifier.testTag("gesture-${gesture.name}")) {
                 SwitchRow(stringResource(title), hint?.let { stringResource(it) }, gesture !in g.off, enabled = g.enabled) {
-                    scope.launch { library.setGestureEnabled(gesture, it) }
+                    scope.launch { library.set(gesturePref(gesture), it) }
                 }
             }
         }

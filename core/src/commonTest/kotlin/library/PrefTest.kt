@@ -1,0 +1,135 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PrefTest {
+    /** [unset] reads as the default; [value] round-trips; the default deletes the key; [garbage] reads as the default. */
+    private suspend fun <T> check(p: Pref<T>, value: T, garbage: String? = "bogus", storesDefault: Boolean = false) {
+        val lib = testLibrary()
+        assertEquals(p.default, lib.pref(p).first(), p.key)
+        lib.set(p, value)
+        assertEquals(value, lib.pref(p).first(), p.key)
+        assertEquals(value, lib.prefValue(p), p.key)
+        assertEquals(p.encode(value), lib.db.settings().get(p.key), p.key)
+        lib.set(p, p.default)
+        if (storesDefault) assertEquals(p.encode(p.default), lib.db.settings().get(p.key), p.key) else assertNull(lib.db.settings().get(p.key), p.key)
+        if (garbage != null) {
+            lib.db.settings().put(Setting(p.key, garbage))
+            assertEquals(p.default, lib.pref(p).first(), p.key)
+        }
+    }
+
+    @Test fun appearance() = runTest {
+        check(ThemePalettePref, ThemePalette.TYBA)
+        check(ThemeModePref, ThemeMode.DARK)
+    }
+
+    @Test fun accessibility() = runTest {
+        check(HighContrastPref, true)
+        check(AnimationsPref, Animations.OFF)
+    }
+
+    @Test fun highContrastFalseDeletesTheKey() = runTest {
+        val lib = testLibrary()
+        lib.set(HighContrastPref, true)
+        lib.set(HighContrastPref, false)
+        assertNull(lib.db.settings().get(HIGH_CONTRAST_SETTING))
+    }
+
+    @Test fun layoutAndGestures() = runTest {
+        check(UiLayoutPref, UiLayout.TABLET)
+        check(GesturesPref, false)
+        for (g in Gesture.entries) check(gesturePref(g), false)
+        val lib = testLibrary()
+        lib.db.settings().put(Setting(UI_LAYOUT_SETTING, "MOBILE"))
+        assertEquals(UiLayout.PHONE, lib.pref(UiLayoutPref).first())
+        assertTrue(Gesture.entries.all(lib.gestures().first()::on))
+    }
+
+    @Test fun masterSwitchKeepsPerGestureChoices() = runTest {
+        val lib = testLibrary()
+        lib.set(gesturePref(Gesture.DRAG_VOLUME), false)
+        lib.set(GesturesPref, false)
+        assertTrue(Gesture.entries.none(lib.gestures().first()::on))
+        lib.set(GesturesPref, true)
+        val g = lib.gestures().first()
+        assertFalse(g.on(Gesture.DRAG_VOLUME))
+        assertTrue(g.on(Gesture.SWIPE_UP_FULLSCREEN))
+    }
+
+    @Test fun dataSaver() = runTest {
+        check(MeteredQualityPref, Quality.Max(360), garbage = null)
+        check(MeteredAudioQualityPref, AudioQuality.LOW)
+        check(MeteredImagesOffPref, true)
+        for (k in ImageKind.entries) check(meteredImagePref(k), ImageQuality.LOW)
+        // garbage video quality keeps reading as 1080, as before
+        val lib = testLibrary()
+        lib.db.settings().put(Setting(SAVER_VIDEO_SETTING, "bogus"))
+        assertEquals(Quality.Max(1080), lib.pref(MeteredQualityPref).first())
+    }
+
+    @Test fun density() = runTest {
+        for (s in LayoutScreen.entries) check(s.pref, FeedDensity.LIST, storesDefault = true)
+        val lib = testLibrary()
+        lib.setDensity(LayoutScreen.FEED, FeedDensity.AUTO)
+        assertEquals(FeedDensity.AUTO.encode(), lib.db.settings().get(LayoutScreen.FEED.setting))
+    }
+
+    @Test fun searchKeys() = runTest {
+        check(SearchTriggerPref, ":")
+        check(searchKeyPref("yt.ext"), "zz", garbage = null)
+        val lib = testLibrary()
+        lib.db.settings().put(Setting(SEARCH_TRIGGER_SETTING, "#"))
+        assertEquals("!", lib.pref(SearchTriggerPref).first())
+    }
+
+    @Test fun extensionAndPlayerAndStrings() = runTest {
+        check(rateLimitPref("x"), RateLimit.Fixed(30))
+        check(extensionSettingPref("x", "region"), "BR", garbage = null)
+        check(DownloadLocationPref, "/tmp/d", garbage = null)
+        check(AutoBackupFolderPref, "abc", garbage = null)
+        check(AutoBackupLastPref, "123", garbage = null)
+        check(AudioLanguagePref, "pt", garbage = null)
+        check(CaptionsLanguagePref, "en", garbage = null)
+    }
+
+    @Test fun deviceKeysStayOutOfBackups() = runTest {
+        val keys = listOf(
+            THEME_PALETTE_SETTING, THEME_MODE_SETTING, UI_LAYOUT_SETTING, GESTURES_SETTING, GESTURE_SETTING_PREFIX,
+            LayoutScreen.FEED.setting, AUTO_BACKUP_FOLDER, AUTO_BACKUP_LAST,
+        )
+        assertTrue(keys.all { it.startsWith("device.") })
+        val a = testLibrary()
+        a.set(ThemePalettePref, ThemePalette.TYBA)
+        a.set(HighContrastPref, true)
+        a.set(AnimationsPref, Animations.OFF)
+        val b = testLibrary()
+        b.restoreBackup(a.exportBackup())
+        assertEquals(ThemePalette.DYNAMIC, b.pref(ThemePalettePref).first())
+        assertTrue(b.pref(HighContrastPref).first())
+        assertEquals(Animations.OFF, b.pref(AnimationsPref).first())
+    }
+
+    @Test fun reducedTruthTable() {
+        assertTrue(Animations.SYSTEM.reduced(true))
+        assertFalse(Animations.SYSTEM.reduced(false))
+        assertFalse(Animations.ON.reduced(true))
+        assertTrue(Animations.OFF.reduced(false))
+    }
+}

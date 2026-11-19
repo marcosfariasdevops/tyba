@@ -5,8 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.imagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagesOff
-import io.gitlab.marcosfariasdev.tyba.core.library.meteredQuality
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredImagesOffPref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.defaultAudioQuality
@@ -48,10 +49,10 @@ class DataSaverSettingsTest {
         val library = testLibrary()
         show(library, SettingsSection.METERED)
         pick("metered-video", str(Res.string.datasaver_video), "360p")
-        waitUntil { runBlocking { library.meteredQuality().first() } == Quality.Max(360) }
+        waitUntil { runBlocking { library.pref(MeteredQualityPref).first() } == Quality.Max(360) }
         onNodeWithTag("metered-images-off").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("metered-images-off")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { runBlocking { library.meteredImagesOff().first() } }
+        waitUntil { runBlocking { library.pref(MeteredImagesOffPref).first() } }
     }
 
     @Test

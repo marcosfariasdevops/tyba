@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -49,7 +52,6 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.clearQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.moveInQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
@@ -72,20 +74,20 @@ internal enum class LibrarySection(val label: StringResource, val icon: ImageVec
 // why: `device.` keeps it out of backups, like the layout choices
 private const val SECTION_SETTING = "device.library.section"
 
+private val SectionPref = enumPref(SECTION_SETTING, LibrarySection.QUEUE)
+
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     val scope = rememberCoroutineScope()
     // why: null until the stored section is read, so the screen never opens on Queue and then jumps
-    val stored by remember {
-        library.db.settings().observe(SECTION_SETTING).map { v -> LibrarySection.entries.firstOrNull { it.name == v } ?: LibrarySection.QUEUE }
-    }.collectAsState(null)
+    val stored by remember { library.pref(SectionPref) }.collectAsState<LibrarySection?>(null)
     val section = stored
     if (section == null) {
         Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
         return
     }
     val sectionState = rememberSaveableStateHolder()
-    val select = { s: LibrarySection -> scope.launch { library.db.settings().put(Setting(SECTION_SETTING, s.name)) }; Unit }
+    val select = { s: LibrarySection -> scope.launch { library.set(SectionPref, s) }; Unit }
     // why: under the desktop header the sections are a side list, so each section's filters and actions get the full row
     val side = LocalShell.current.topNav
     Row(Modifier.fillMaxSize()) {

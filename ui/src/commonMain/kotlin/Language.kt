@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
@@ -15,10 +19,7 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.player.APP_LANGUAGE
-import io.gitlab.marcosfariasdev.tyba.core.player.AUDIO_SETTING
-import io.gitlab.marcosfariasdev.tyba.core.player.CAPTIONS_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.ui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -51,9 +52,11 @@ internal expect object LocalAppLocale {
     @Composable infix fun provides(tag: String?): ProvidedValue<*>
 }
 
+internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING)
+
 @Composable
 internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
-    val tag by remember { library.db.settings().observe(LANGUAGE_SETTING) }.collectAsState(null)
+    val tag = rememberPref(library, LanguagePref).value
     val manifests by remember(library) {
         library.db.extensions().observeInstalled().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
     }.collectAsState(emptyMap())
@@ -68,7 +71,7 @@ internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
 
 @Composable
 internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
-    val tag by remember { library.db.settings().observe(LANGUAGE_SETTING) }.collectAsState(null)
+    val tag = rememberPref(library, LanguagePref).value
     val scope = rememberCoroutineScope()
     Section(SettingsSection.LANGUAGE, shown) {
         ChoiceRow(
@@ -76,27 +79,27 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
             listOf<Pair<String?, String>>(null to stringResource(Res.string.lang_system)) + Languages, tag,
         ) { picked ->
             reopenLanguageSettings = picked != tag
-            scope.launch { if (picked == null) library.db.settings().delete(LANGUAGE_SETTING) else library.db.settings().put(Setting(LANGUAGE_SETTING, picked)) }
+            scope.launch { library.set(LanguagePref, picked) }
         }
     }
     Section(SettingsSection.AUDIO, shown) {
-        val audio by remember { library.db.settings().observe(AUDIO_SETTING) }.collectAsState(null)
+        val audio = rememberPref(library, AudioLanguagePref).value
         // why: the player saves the track's full tag (pt-BR); the row lists primary languages
-        val current = audio.orEmpty().let { if (it == ORIGINAL_AUDIO) it else it.substringBefore('-').substringBefore('_').lowercase() }
+        val current = audio.let { if (it == ORIGINAL_AUDIO) it else it.substringBefore('-').substringBefore('_').lowercase() }
         val languages = (CAPTION_LANGUAGES + listOfNotNull(current.takeIf { it.isNotEmpty() && it != ORIGINAL_AUDIO })).distinct()
         val options = listOf("" to stringResource(Res.string.playback_audio_auto), ORIGINAL_AUDIO to stringResource(Res.string.playback_audio_original)) +
             languages.map { it to displayLanguage(it) }.sortedBy { it.second }
         ChoiceRow(stringResource(Res.string.playback_audio), stringResource(Res.string.playback_audio_hint), options, current) {
-            scope.launch { if (it.isEmpty()) library.db.settings().delete(AUDIO_SETTING) else library.db.settings().put(Setting(AUDIO_SETTING, it)) }
+            scope.launch { library.set(AudioLanguagePref, it) }
         }
     }
     Section(SettingsSection.CAPTIONS, shown) {
-        val captions by remember { library.db.settings().observe(CAPTIONS_SETTING) }.collectAsState(null)
+        val captions = rememberPref(library, CaptionsLanguagePref).value
         val app = java.util.Locale.getDefault().language
         val options = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app))) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
-        ChoiceRow(stringResource(Res.string.playback_captions), stringResource(Res.string.playback_captions_hint), options, captions.orEmpty()) {
-            scope.launch { if (it.isEmpty()) library.db.settings().delete(CAPTIONS_SETTING) else library.db.settings().put(Setting(CAPTIONS_SETTING, it)) }
+        ChoiceRow(stringResource(Res.string.playback_captions), stringResource(Res.string.playback_captions_hint), options, captions) {
+            scope.launch { library.set(CaptionsLanguagePref, it) }
         }
     }
 }
