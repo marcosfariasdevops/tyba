@@ -134,7 +134,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val reduce = reduceMotion()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
-        val search = remember { SearchSession(scope, library.clock) }
+        val search = remember { BrowseSession(library, scope) }
         // why: synced playlists follow their source while the app is open; syncDuePlaylists skips those synced in the last 6 hours
         LaunchedEffect(library) {
             while (true) {
@@ -237,7 +237,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },
                     library = library,
                     search = search,
-                    onSearch = { q -> shell.pendingSearch = q; if (current != Routes.BROWSE) select(Destination.Browse) },
+                    onSearch = { q -> search.submit(q); if (current != Routes.BROWSE) select(Destination.Browse) },
                     onHome = { select(Destination.Feed) },
                     player = player,
                     content = content,

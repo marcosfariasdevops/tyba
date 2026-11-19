@@ -59,41 +59,27 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchCache
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchPage
+import io.gitlab.marcosfariasdev.tyba.core.library.exploreSession
 import io.gitlab.marcosfariasdev.tyba.core.library.parseSearchKey
-import io.gitlab.marcosfariasdev.tyba.core.library.searchScoped
+import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** Browse's search, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
-internal class SearchSession(val scope: CoroutineScope, now: () -> Long) {
+/** Browse's UI state, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
+internal class BrowseSession(library: Library, val scope: CoroutineScope) {
     var query by mutableStateOf("")
-    var results by mutableStateOf<List<SourcedItem>?>(null)
-    var cursors by mutableStateOf<Map<String, String>>(emptyMap())
-    var failed by mutableStateOf<Map<String, String>>(emptyMap())
-    var loading by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var searched by mutableStateOf("")
     val sources = SearchScope()
-    val cache = SearchCache(now)
-    /** The scope the shown results were fetched for. */
-    var ranScope by mutableStateOf<Set<String>>(emptySet())
-    private var generation = 0
     val grid = LazyGridState()
-    val explore = ExploreSession(scope)
-
-    /** A launch calls this first and drops its result when [isCurrent] turns false. */
-    fun begin(): Int = ++generation
-    fun isCurrent(gen: Int) = gen == generation
+    val exploreGrid = LazyGridState()
+    val search = library.searchSession(scope)
+    val explore = library.exploreSession(scope)
 
     /** Typing in either field: a `<trigger><key> ` prefix scopes the search to that source and leaves the rest as text. */
     fun onType(text: String, trigger: String, keys: Map<String, String>, searchable: List<String>): String {
@@ -109,20 +95,22 @@ internal class SearchSession(val scope: CoroutineScope, now: () -> Long) {
 
     /** Back to Explore: an empty query shows the feeds, not stale results. The scope stays. */
     fun clear() {
-        begin()
-        loading = false
         sources.panelOpen = false
         query = ""
-        searched = ""
-        results = null
-        cursors = emptyMap()
-        failed = emptyMap()
-        error = null
+        search.clear()
+    }
+
+    /** A search for [q] from either field. */
+    fun submit(q: String) {
+        query = q
+        scope.launch { grid.scrollToItem(0) }
+        search.submit(q)
+        sources.panelOpen = false
     }
 }
 
 @Composable
-internal fun BrowseScreen(library: Library, session: SearchSession) {
+internal fun BrowseScreen(library: Library, session: BrowseSession) {
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.installedExtensions() }.collectAsState(null)
     val browse = rememberBrowseSources(library).orEmpty()
@@ -134,13 +122,8 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     val names = installed.orEmpty().associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
     val subs by remember { library.subscriptions.all() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
-    var query by session::query
-    var results by session::results
-    var cursors by session::cursors
-    var failed by session::failed
-    var loading by session::loading
-    var error by session::error
-    var searched by session::searched
+    val query = session.query
+    val st by session.search.state.collectAsState()
     var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
@@ -150,82 +133,11 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
 
-    /** [asked]: how many sources this round queried; the error shows only when all of them failed and nothing is left to show. */
-    fun apply(page: SearchPage, asked: Int) {
-        results = page.items
-        cursors = page.cursors
-        if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
-            error = page.failed.values.joinToString("; ")
-            failed = emptyMap()
-        } else failed = page.failed
-    }
+    LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
 
-    fun fetch(sources: List<String>, more: Boolean, asked: Int, gen: Int) = session.scope.launch {
-        try {
-            val page = library.searchScoped(session.cache, searched, sources, more)
-            if (session.isCurrent(gen)) apply(page, asked)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (session.isCurrent(gen)) error = e.message ?: e::class.simpleName
-        } finally {
-            if (session.isCurrent(gen)) loading = false
-        }
-    }
-
-    fun run(more: Boolean) {
-        if (searchable.isEmpty() || loading || query.isBlank()) return
-        val sources = session.sources.effective(keys)
-        val asked = if (more) sources.count { it in cursors } else sources.count { !session.cache.isFresh(query.trim(), it) }
-        if (!more) {
-            searched = query.trim()
-            results = null
-            cursors = emptyMap()
-            failed = emptyMap()
-            session.ranScope = sources.toSet()
-            session.scope.launch { session.grid.scrollToItem(0) }
-        }
-        // why: set before the next frame, so the skeletons show at once and not "use the search field" first
-        loading = true
-        error = null
-        session.sources.panelOpen = false
-        fetch(sources, more, asked, session.begin())
-    }
-
-    // why: removing a source filters what is shown; adding one fetches only that source (the rest come from the cache)
-    LaunchedEffect(session.sources.picked, keys) {
-        val now = session.sources.effective(keys).toSet()
-        val shown = results != null || error != null || loading
-        if (!shown || searched.isEmpty() || now == session.ranScope) { if (!shown) session.ranScope = now; return@LaunchedEffect }
-        val had = if (results == null) emptySet() else session.ranScope
-        session.ranScope = now
-        if (had.any { it !in now }) {
-            results = results?.filter { it.key in now }
-            cursors = cursors.filterKeys { it in now }
-            failed = failed.filterKeys { it in now }
-        }
-        val added = now - had
-        if (added.isEmpty()) return@LaunchedEffect
-        val stale = keys.filter { it in added && !session.cache.isFresh(searched, it) }
-        if (stale.isNotEmpty()) loading = true
-        error = null
-        fetch(keys.filter { it in now }, false, stale.size, session.begin())
-    }
-
-    LaunchedEffect(shell.pendingSearch, searchable.isNotEmpty()) {
-        val q = shell.pendingSearch ?: return@LaunchedEffect
-        if (searchable.isEmpty()) return@LaunchedEffect
-        shell.pendingSearch = null
-        query = q
-        results = null
-        cursors = emptyMap()
-        failed = emptyMap()
-        run(more = false)
-    }
-
-    val explore = rememberExplore(library, session.explore, feedable, session.sources)
+    val explore = rememberExplore(session.explore, session.exploreGrid, feedable, session.sources)
     val exploreBar = explore?.takeIf { it.hasBar && searchable.isNotEmpty() }
-    val searching = results != null || loading || error != null
+    val searching = st.results != null || st.loading || st.error != null
     var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -252,7 +164,7 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
             // why: the same pill as the desktop header's search, so the field reads alike on every form factor
             if (!shell.topNav) TextField(
                 query,
-                { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !loading) session.clear() },
+                { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear() },
                 Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.formMax).fillMaxWidth()
                     .trackBounds { fieldBounds = it }.onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
                         val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && focused
@@ -275,32 +187,32 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { run(more = false) }),
+                keyboardActions = KeyboardActions(onSearch = { session.submit(query) }),
             )
             if (!shell.topNav) SearchScopePanel(session.sources, ss.sources, ss.icons, ss.names, fieldBounds, query, ss.trigger, ss.keys)
-            LoadingBar(loading)
+            LoadingBar(st.loading)
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
-            val all = results
-            if (all == null && !loading && error == null) {
-                ExplorePane(explore, session.explore, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
+            val all = st.results
+            if (all == null && !st.loading && st.error == null) {
+                ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
-            failed.forEach { (s, msg) ->
+            st.failed.forEach { (s, msg) ->
                 Text(
                     stringResource(Res.string.browse_source_failed, names[s] ?: s, msg),
                     Modifier.padding(horizontal = Spacing.gutter),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                 )
             }
-            error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
+            st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
             val list = all
-            val channels = list?.let { searchChannels(it, subs, searched) }.orEmpty()
-            var channelsOnly by remember(searched) { mutableStateOf(false) }
+            val channels = list?.let { searchChannels(it, subs, st.searched) }.orEmpty()
+            var channelsOnly by remember(st.searched) { mutableStateOf(false) }
             val layout = density?.let { GridLayout(it, width) }
             when {
                 layout == null -> {}
-                list == null -> if (loading) MediaGrid(layout) { loadingSkeletons(layout) }
-                list.isEmpty() && !loading && error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
+                list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
+                list.isEmpty() && !st.loading && st.error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
                 channelsOnly -> MediaGrid(layout) {
                     item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
                         Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -315,9 +227,9 @@ internal fun BrowseScreen(library: Library, session: SearchSession) {
                         ChannelStrip(channels) { channelsOnly = true }
                     }
                     sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
-                    if (loading) moreSkeletons(layout)
-                    else if (cursors.isNotEmpty()) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ run(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.browse_load_more)) }
+                    if (st.loading) moreSkeletons(layout)
+                    else if (st.cursors.isNotEmpty()) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                        TextButton({ session.search.loadMore() }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.browse_load_more)) }
                     }
                 }
             }

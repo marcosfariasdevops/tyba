@@ -128,9 +128,7 @@ internal class Shell(
     val reselectedRoutes: SharedFlow<String>,
     val topNav: Boolean = false,
     val openFailedSubscriptions: () -> Unit = {},
-) {
-    var pendingSearch by mutableStateOf<String?>(null)
-}
+)
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
