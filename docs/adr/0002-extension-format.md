@@ -125,3 +125,11 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 // new: interface SizedImage { url: string; width?: number; height?: number }
 // Item gains: thumbnails?: SizedImage[]; CreatorRef gains: avatars?: SizedImage[]; Creator gains: avatars?: SizedImage[]; banners?: SizedImage[]
 ```
+
+## API 1.17.0 (additive)
+- Optional `resolveUrl(url)` -> `UrlTarget | null` (`{kind: item | creator | playlist, id, timeSeconds?}`): what a link names, or null when it is not this source's. Details, the tie-break and the host's timeout in [ADR 0016](0016-url-claiming.md). No capability and no `minApi` bump: the host checks that the function exists.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: type UrlKind = "item" | "creator" | "playlist"; interface UrlTarget { kind: UrlKind; id: string; timeSeconds?: number | null }
+// Extension gains: resolveUrl?(url: string, source?: string): Promise<UrlTarget | null>
+```
