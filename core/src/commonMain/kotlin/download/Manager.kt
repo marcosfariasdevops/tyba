@@ -1,23 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.player.pickAudio
+import io.gitlab.marcosfariasdev.tyba.core.player.playbackPrefs
+import io.gitlab.marcosfariasdev.tyba.core.player.resolveMedia
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.STORED_AS_IS
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.forEngine
-import io.gitlab.marcosfariasdev.tyba.core.player.audioLanguagesOf
-import io.gitlab.marcosfariasdev.tyba.core.player.pickAudioLanguage
-import io.gitlab.marcosfariasdev.tyba.core.player.originalAudioOf
-import io.gitlab.marcosfariasdev.tyba.core.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -57,7 +54,7 @@ public class DownloadManager(
     private val scope: CoroutineScope = library.scope,
     private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
     /** Detail + streams for an item; tests replace it. */
-    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.resolveForDownload(it) },
+    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
 ) {
     private val dao get() = library.db.downloads()
     private val lock = Mutex()
@@ -68,7 +65,7 @@ public class DownloadManager(
     private val _busy = MutableStateFlow(false)
 
     public fun downloads(): Flow<List<DownloadEntry>> = dao.observe()
-    public val supportsManifests: Boolean get() = host.supportsManifests
+    public val supportsManifests: Boolean get() = host.manifests != null
     public fun locations(): List<DownloadLocation> = host.locations()
 
     public suspend fun currentLocation(): DownloadLocation {
@@ -245,7 +242,7 @@ public class DownloadManager(
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
-                streams, e.type, e.height, e.audioOnly, pickAudioLanguage(audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams)), host.supportsManifests,
+                streams, e.type, e.height, e.audioOnly, pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()), host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
                 dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
@@ -274,7 +271,7 @@ public class DownloadManager(
                     host.muxExtension
                 }
                 is DownloadChoice.Manifest -> {
-                    host.fetchManifest(choice.stream.url, streams.playerHeaders, choice.maxHeight, e.audioOnly, part) { report(it, null) }
+                    host.manifests!!.fetch(choice.stream.url, streams.playerHeaders, choice.maxHeight, e.audioOnly, part) { report(it, null) }
                     host.muxExtension
                 }
                 DownloadChoice.Unavailable -> error("unreachable")
@@ -336,8 +333,3 @@ public class DownloadManager(
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }
-
-internal suspend fun Library.resolveForDownload(item: PlayItem): Pair<Detail?, Streams> =
-    if (item.source == RSS_SOURCE) null to podcastStreams(item)
-    else (openRuntime(item.source) ?: throw IllegalStateException("No extension for ${item.source}"))
-        .use { rt -> runCatching { rt.detail(item.itemId) }.getOrNull() to rt.streams(item.itemId) }

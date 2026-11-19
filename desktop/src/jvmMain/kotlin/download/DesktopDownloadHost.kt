@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.core.download.ManifestFetcher
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +15,7 @@ import kotlinx.coroutines.withContext
 
 class DesktopDownloadHost(
     private val dataDir: File,
+    private val metered: StateFlow<Boolean>,
     private val ffmpeg: String = "ffmpeg",
     private val ffprobe: String = "ffprobe",
 ) : DownloadHost {
@@ -22,24 +25,15 @@ class DesktopDownloadHost(
         DownloadLocation(File(System.getProperty("user.home"), "Videos/tyba").absolutePath),
     )
 
-    // shortcut: NetworkManager's metered flag is not read, so Wi-Fi-only archives always run on desktop; read it over D-Bus if users ask
-    override fun unmetered() = true
+    override fun unmetered() = !metered.value
 
     override val muxExtension = "mkv"
-    override val supportsManifests = true
 
     override suspend fun mux(video: File, audio: File, out: File) {
         run(ffmpeg, muxArgs(video.path, audio.path, out.path))
     }
 
-    override suspend fun fetchManifest(
-        url: String,
-        headers: Map<String, String>,
-        maxHeight: Int?,
-        audioOnly: Boolean,
-        out: File,
-        onProgress: (bytes: Long) -> Unit,
-    ) {
+    override val manifests = ManifestFetcher { url, headers, maxHeight, audioOnly, out, onProgress ->
         val streams = parseProbe(run(ffprobe, probeArgs(url, headers)))
         val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
         if (indexes.isEmpty()) throw IOException("no streams in manifest")

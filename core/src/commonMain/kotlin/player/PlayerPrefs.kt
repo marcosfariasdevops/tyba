@@ -1,8 +1,38 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.core.library.playbackAudioQuality
+import io.gitlab.marcosfariasdev.tyba.core.library.playbackQuality
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.stringPref
 
 /** The empty string is unset: how the player stores "Auto". */
 public val AudioLanguagePref: Pref<String> = stringPref(AUDIO_SETTING)
 public val CaptionsLanguagePref: Pref<String> = stringPref(CAPTIONS_SETTING)
+public val SpeedPref: Pref<Float> = Pref(SPEED_SETTING, 1f, { it.toString() }) { it.toFloatOrNull()?.coerceIn(SPEEDS.first(), SPEEDS.last()) }
+public val AudioOnlyPref: Pref<Boolean> = boolPref(AUDIO_ONLY_SETTING, false)
+public val MusicAudioOnlyPref: Pref<Boolean> = boolPref(MUSIC_AUDIO_ONLY_SETTING, false)
+public val SubtitlesLanguagePref: Pref<String> = stringPref(SUBTITLES_SETTING)
+
+/** Everything the player reads from settings, read once per load. */
+public data class PlaybackPrefs(
+    val quality: Quality,
+    val audioQuality: AudioQuality,
+    /** [AUDIO_SETTING]: [ORIGINAL_AUDIO], a tag, or null when unset/empty. */
+    val savedAudio: String?,
+    val audioOnly: Boolean,
+    val musicAudioOnly: Boolean,
+    /** [CAPTIONS_SETTING]: a tag, [APP_LANGUAGE], or null when unset/empty. */
+    val captions: String?,
+    /** [SUBTITLES_SETTING], "" = off. */
+    val lastSubtitles: String,
+    val speed: Float,
+)
+
+public suspend fun Library.playbackPrefs(): PlaybackPrefs = PlaybackPrefs(
+    playbackQuality(), playbackAudioQuality(),
+    prefValue(AudioLanguagePref).ifEmpty { null }, prefValue(AudioOnlyPref), prefValue(MusicAudioOnlyPref),
+    prefValue(CaptionsLanguagePref).ifEmpty { null }, prefValue(SubtitlesLanguagePref), prefValue(SpeedPref),
+)
