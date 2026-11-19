@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 class PrefTest {
     /** [unset] reads as the default; [value] round-trips; the default deletes the key; [garbage] reads as the default. */
-    private suspend fun <T> check(p: Pref<T>, value: T, garbage: String? = "bogus", storesDefault: Boolean = false) {
+    private suspend fun <T> check(p: Pref<T>, value: T, garbage: String? = "bogus") {
         val lib = testLibrary()
         assertEquals(p.default, lib.pref(p).first(), p.key)
         lib.set(p, value)
@@ -28,7 +28,7 @@ class PrefTest {
         assertEquals(value, lib.prefValue(p), p.key)
         assertEquals(p.encode(value), lib.db.settings().get(p.key), p.key)
         lib.set(p, p.default)
-        if (storesDefault) assertEquals(p.encode(p.default), lib.db.settings().get(p.key), p.key) else assertNull(lib.db.settings().get(p.key), p.key)
+        assertNull(lib.db.settings().get(p.key), p.key)
         if (garbage != null) {
             lib.db.settings().put(Setting(p.key, garbage))
             assertEquals(p.default, lib.pref(p).first(), p.key)
@@ -85,10 +85,14 @@ class PrefTest {
     }
 
     @Test fun density() = runTest {
-        for (s in LayoutScreen.entries) check(s.pref, FeedDensity.LIST, storesDefault = true)
+        for (s in LayoutScreen.entries) check(s.pref, FeedDensity.LIST, garbage = null)
         val lib = testLibrary()
         lib.setDensity(LayoutScreen.FEED, FeedDensity.AUTO)
         assertEquals(FeedDensity.AUTO.encode(), lib.db.settings().get(LayoutScreen.FEED.setting))
+        // garbage in an own key reads as the screen's default, not the fallback
+        lib.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
+        lib.db.settings().put(Setting(LayoutScreen.CHANNEL.setting, "bogus"))
+        assertEquals(FeedDensity.AUTO, lib.density(LayoutScreen.CHANNEL).first())
     }
 
     @Test fun searchKeys() = runTest {
