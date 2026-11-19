@@ -58,10 +58,15 @@ private fun InputStream.readLimited(): ByteArray {
 }
 
 private fun unzip(bytes: ByteArray): Map<String, ByteArray> = buildMap {
+    var total = 0
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         while (true) {
             val e = zip.nextEntry ?: break
-            if (!e.isDirectory) put(e.name, zip.readLimited())
+            if (e.isDirectory) continue
+            val data = zip.readLimited()
+            total += data.size
+            if (total > MAX_BYTES) throw ExtensionRejected("archive is larger than 16 MB")
+            put(e.name, data)
         }
     }
 }

@@ -80,4 +80,9 @@ class ManualTest {
         l.installUnsigned(ext, approved = true)
         assertTrue(dao.grantsOf("test.ext").isEmpty())
     }
+
+    @Test fun zipTotalIsCapped() {
+        val big = "a".repeat(9 shl 20)
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(zip("manifest.json" to m, "a.txt" to big, "b.txt" to big, "index.js" to CODE)) }
+    }
 }
