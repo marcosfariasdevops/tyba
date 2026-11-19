@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -53,6 +54,15 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.clearPlayed
+import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.upNext
+import io.gitlab.marcosfariasdev.tyba.core.library.QueueEntry
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.ui.draw.alpha
+import io.gitlab.marcosfariasdev.tyba.ui.player.SwipeToRemove
+import io.gitlab.marcosfariasdev.tyba.ui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.core.library.moveInQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
@@ -161,6 +171,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
 
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(Res.string.nav_library)) {
+            BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.queue_clear_played), { scope.launch { library.clearPlayed() } }, enabled = (loaded?.pointerIndex() ?: -1) > 0)
             BarAction(Icons.Default.ClearAll, stringResource(Res.string.queue_clear), { confirmClear = true }, enabled = !loaded.isNullOrEmpty())
         }
         tabs()
@@ -170,25 +181,36 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
             entries.isEmpty() && current == null -> EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty))
             else -> {
-                // why: both layouts show the same Up next rows, so one lambda keeps header, reorder and remove identical
+                val pointer = entries.pointerIndex()
+                val pointerIsCurrent = current != null && entries.getOrNull(pointer)?.let { it.source == current.source && it.itemId == current.itemId } == true
+                val playedRows = entries.take(if (pointerIsCurrent) pointer else pointer + 1)
+                val upNextRows = entries.upNext()
+                fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
+                    items(rows, key = { it.id }) { e ->
+                        val i = entries.indexOf(e)
+                        val item = remember(e) { e.toPlayItem() }
+                        SwipeToRemove({ scope.launch { library.removeFromQueue(e.id) } }) {
+                            MediaRow(
+                                item, { scope.launch { library.playFromQueue(e.id); player.open(item) } },
+                                itemMotion().then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                                actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
+                                queueActions = false, thumbnail = l.thumbnail, large = l.cardRows,
+                                trailing = {
+                                    ReorderButtons(
+                                        canUp = i > 0, canDown = i < entries.lastIndex,
+                                        onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
+                                        onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                val played: LazyGridScope.(GridLayout) -> Unit = { l -> queueRows(l, playedRows, dim = true) }
                 val upNext: LazyGridScope.(GridLayout) -> Unit = { l ->
                     sectionHeader("next", l) { stringResource(Res.string.queue_up_next) }
-                    if (entries.isEmpty()) sectionNote("none", l) { stringResource(Res.string.queue_empty) }
-                    itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
-                        val item = remember(e) { e.toPlayItem() }
-                        MediaRow(
-                            item, { scope.launch { library.removeFromQueue(e.id); player.open(item) } }, itemMotion(),
-                            actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
-                            queueActions = false, thumbnail = l.thumbnail, large = l.cardRows,
-                            trailing = {
-                                ReorderButtons(
-                                    canUp = i > 0, canDown = i < entries.lastIndex,
-                                    onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
-                                    onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
-                                )
-                            },
-                        )
-                    }
+                    if (upNextRows.isEmpty()) sectionNote("none", l) { stringResource(Res.string.queue_empty) }
+                    queueRows(l, upNextRows, dim = false)
                 }
                 if (current != null && width >= Sizes.twoPane) Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
@@ -200,9 +222,10 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                         val l = GridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
-                        MediaGrid(l, gridState) { upNext(l) }
+                        MediaGrid(l, gridState) { played(l); upNext(l) }
                     }
                 } else MediaGrid(layout, gridState) {
+                    played(layout)
                     if (current != null) item(key = "now") {
                         MediaRow(
                             current, { player.expanded = true },

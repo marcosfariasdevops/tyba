@@ -156,6 +156,8 @@ public data class QueueEntry(
     val creatorName: String? = null,
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
+    /** The queue pointer: at most one row. Rows before it are played, rows after it are up next. */
+    @ColumnInfo(defaultValue = "0") val current: Boolean = false,
 )
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }

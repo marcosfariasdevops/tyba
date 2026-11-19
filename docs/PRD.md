@@ -44,7 +44,7 @@ Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stac
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))
-- speed, resume position, queue; a side panel with Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs
+- speed, resume position, a persisted queue that keeps played items dimmed above the current one (up to 50); a side panel with Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs
 - background audio, PiP (Android)
 - keyboard shortcuts, screenshot, theater/fullscreen, stats overlay
 

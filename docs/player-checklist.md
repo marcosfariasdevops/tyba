@@ -43,6 +43,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Pause history records nothing | [ ] | [ ] |
 | Queue: add, play next, reorder, clear, auto-advance | [ ] | [ ] |
 | Queue: Shift+N / Shift+P; notification next/previous | [ ] | [ ] |
+| Queue keeps played items: dimmed above Now playing, list opens at the current row, tap plays without removing, X and swipe remove, Clear played, survives a restart | [ ] | [ ] |
 | Background audio and mini-player | [ ] | [ ] |
 | Movable mini player (floating card on rail and desktop-header layouts; the phone strip stays docked): drag the card (desktop: from the title row, not the video) and it follows the pointer with anchor outlines, then snaps to the nearest of six anchors (left/right by top/middle/bottom), top anchors sit below the app bar, the choice survives a restart and is not in a backup, a snackbar on a bottom anchor rises above the card, screen reader actions move it, reduce motion jumps instead of gliding | [ ] | [ ] |
 | Lock-screen/notification controls | n/a | [ ] |
