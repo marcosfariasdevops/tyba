@@ -63,6 +63,15 @@ import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.MoreVert
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.feed
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
@@ -124,7 +133,9 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val installed = grouped?.extensions.orEmpty()
     val player = LocalPlayerUi.current
     val cardDone by remember { library.archiveCardDone() }.collectAsState(true)
-    var refreshing by remember { mutableStateOf(false) }
+    val updates by library.updates.collectAsState()
+    val refreshing = updates.running
+    var feedMenu by remember { mutableStateOf(false) }
     var sourceSheet by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
@@ -142,22 +153,17 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
     if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
 
-    var progress by remember { mutableStateOf<RefreshProgress?>(null) }
+    val progress = updates.progress
     val shell = LocalShell.current
-    fun refresh() {
+    fun refresh(mode: RefreshMode) {
         if (refreshing) return
         scope.launch {
-            refreshing = true
-            try {
-                val r = library.refresh { progress = it }
-                if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
-                if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
-            } finally {
-                refreshing = false
-                progress = null
-            }
+            val r = library.refresh(mode)
+            if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
+            if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
         }
     }
+    fun refresh() = refresh(RefreshMode.SMART)
     LaunchedEffect(Unit) {
         if (!refreshedOnStart) {
             refreshedOnStart = true
@@ -179,7 +185,20 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+                Box {
+                    BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { feedMenu = true })
+                    DropdownMenu(feedMenu, { feedMenu = false }) {
+                        DropdownMenuItem(
+                            { Text(stringResource(Res.string.feed_refresh_all)) },
+                            { feedMenu = false; refresh(RefreshMode.ALL) },
+                            Modifier.testTag("feed-refresh-all"),
+                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                            enabled = !refreshing,
+                        )
+                    }
+                }
             }
+            HeavyLoadStrip(updates.heavy, installed) { shell.openSettings(SettingsCategory.UPDATES) }
             progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
                 Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
                     LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
@@ -263,6 +282,20 @@ private fun FilterBar(groups: List<Group>, categories: List<String>, filter: Fee
         if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
         CategoryChips(categories, filter.categories) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) }
     }
+}
+
+/** The quiet line atop the feed while a round runs on a source under heavy load: its name and channels done of due. */
+@Composable
+private fun HeavyLoadStrip(heavy: Map<String, RefreshProgress>, installed: List<InstalledExtension>, onOpen: () -> Unit) {
+    val (source, p) = heavy.entries.maxByOrNull { it.value.total }?.toPair() ?: return
+    Text(
+        stringResource(Res.string.feed_heavy_strip, sourceLabel(source, installed), count(p.done), count(p.total)),
+        Modifier.fillMaxWidth().testTag("feed-heavy-strip")
+            .clickable(onClickLabel = stringResource(Res.string.feed_heavy_strip_open), role = Role.Button, onClick = onOpen)
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** The one-time archive offer, as an inline banner that never stretches across a wide window. */

@@ -90,6 +90,9 @@ internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List
 internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? =
     if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
+/** An extension whose page Settings > Extensions should open next (Settings > Updates links to its rate limit). */
+internal val requestedExtensionPage = mutableStateOf<String?>(null)
+
 @Composable
 internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
@@ -126,6 +129,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         mismatched = bad
     }
 
+    LaunchedEffect(requestedExtensionPage.value) { requestedExtensionPage.value?.let { openId = it; requestedExtensionPage.value = null } }
     val open = installed.firstOrNull { it.id == openId }
     if (open != null) {
         ExtensionPage(library, open, grants.filter { it.extensionId == open.id }, onBack = { openId = null })
