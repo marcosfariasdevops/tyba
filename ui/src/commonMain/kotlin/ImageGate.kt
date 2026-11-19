@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
+import coil3.memory.MemoryCache
 import coil3.intercept.Interceptor
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
@@ -23,5 +24,11 @@ private class CacheOnlyWhileBlocked(private val blocked: StateFlow<Boolean>) : I
 @Composable
 internal fun DataSaverImageLoader(library: Library) {
     val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
-    setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).components { add(CacheOnlyWhileBlocked(blocked)) }.build() }
+    setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context)
+            .components { add(CacheOnlyWhileBlocked(blocked)) }
+            // why: the default sizes the cache from available memory, and full-size decodes filled the desktop heap (#8)
+            .memoryCache { MemoryCache.Builder().maxSizeBytes(IMAGE_MEMORY_BYTES).build() }
+            .build() }
 }
+
+private const val IMAGE_MEMORY_BYTES = 96L * 1024 * 1024

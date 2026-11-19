@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
@@ -224,7 +225,7 @@ public class PlayerController(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val msg = e.message ?: e.toString()
+            val msg = e.errorText()
             _nowPlaying.update { it?.copy(loading = false, error = msg) }
             _notices.emit(PlayerNotice.Failed(msg))
         }
@@ -324,7 +325,7 @@ public class PlayerController(
                 engine.setSpeed(if (np.live) 1f else s.speed)
                 if (s.playing) engine.play() else engine.pause()
             }
-            .onFailure { scope.launch { _notices.emit(PlayerNotice.Failed(it.message ?: it.toString())) } }
+            .onFailure { scope.launch { _notices.emit(PlayerNotice.Failed(it.errorText())) } }
     }
 
     public fun setLoop(on: Boolean) { _loop.value = on }

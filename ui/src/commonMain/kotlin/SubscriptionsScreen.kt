@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -236,7 +237,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                                 library.addRssFeed(url.trim())
                                 adding = false
                             } catch (e: Exception) {
-                                error = e.message ?: e.toString()
+                                error = e.errorText()
                             } finally {
                                 busy = false
                             }

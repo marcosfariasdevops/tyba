@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
@@ -93,7 +94,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
                 moving = true
                 error = null
                 // why: the library scope lets the move survive leaving Settings
-                library.scope.launch { error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.message; moving = false }
+                library.scope.launch { error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.errorText(); moving = false }
             },
             onDismiss = { pending = null },
         )

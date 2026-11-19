@@ -4,7 +4,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import kotlinx.coroutines.CancellationException
 
 /** The one text for a failure shown to the user or stored as a lastError. */
-public fun Throwable.errorText(): String = message ?: this::class.simpleName ?: "error"
+public fun Throwable.errorText(): String =
+    generateSequence(this) { it.cause?.takeIf { c -> c !== it } }.take(8)
+        .firstNotNullOfOrNull { t -> t.message?.trim()?.takeIf { it.isNotEmpty() && it != "null" } }
+        ?: this::class.simpleName ?: "error"
 
 /** The one "not installed" outcome. */
 public fun notInstalled(source: String): ExtensionRejected = ExtensionRejected("extension not installed: $source")
