@@ -172,8 +172,8 @@ public class ExtensionRuntime private constructor(
                 sources.any { it.id == sourceId } -> sourceId
                 else -> throw ExtensionRejected("${ext.manifest.id}: unknown source $sourceId")
             }
-            grantedDomains.forEach { requireGrantable(ext.manifest, it) }
-            val allowed = ext.manifest.domains + grantedDomains
+            val grants = usableGrants(ext.manifest, grantedDomains)
+            val allowed = ext.manifest.domains + grants
             val guarded = AllowlistedHttp(allowed, http)
             val declared = ext.manifest.settings.map { it.key }.toSet()
             val defaults = ext.manifest.settings.mapNotNull { s -> s.default?.let { s.key to it } }.toMap()
@@ -186,7 +186,7 @@ public class ExtensionRuntime private constructor(
                         lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String)))
                     }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
-                    function("grants") { lenientJson.encodeToString(grantedDomains) }
+                    function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }

@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
+import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
+import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -132,10 +135,48 @@ class ReposTest {
 
     @Test fun restoredGrantsApplyToRepoInstall() = runBlocking<Unit> {
         val l = lib()
+        man = manifest(userDomains = true)
         l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
         l.trustRepo(l.previewRepo("repo.test"))
         l.install(url, entry(), approved = true)
         assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
+    }
+
+    @Test fun pendingGrantCheckedAtInstall() = runBlocking<Unit> {
+        val l = lib()
+        l.trustRepo(l.previewRepo("repo.test"))
+        suspend fun seed() = l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org"), Grant("test.ext", "bad host")))
+        seed()
+        l.install(url, entry(), approved = true)
+        assertTrue(l.db.extensions().grantsOf("test.ext").isEmpty())
+        l.uninstall("test.ext")
+        seed()
+        man = manifest(userDomains = true)
+        l.install(url, entry(), approved = true)
+        assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
+    }
+
+    @Test fun noOrphanGrants() = runBlocking<Unit> {
+        suspend fun installed(): Library = lib().also {
+            man = manifest(userDomains = true)
+            it.trustRepo(it.previewRepo("repo.test"))
+            it.install(url, entry(), approved = true)
+            it.addGrant("test.ext", "video.example.org")
+        }
+        fun backup(key: ByteArray) = testLibrary().let { s ->
+            runBlocking { s.db.extensions().insertRepos(listOf(io.gitlab.marcosfariasdev.tyba.core.library.Repo(url, Base64.encode(key)))); s.exportBackup() }
+        }
+        installed().let { it.uninstall("test.ext"); assertTrue(it.db.extensions().listGrants().isEmpty()) }
+        installed().let { it.removeRepo(url); assertTrue(it.db.extensions().listGrants().isEmpty()) }
+        installed().let {
+            it.restoreBackup(it.previewRestore(backup(keys.public)), trusted = emptySet())
+            assertTrue(it.db.extensions().grantsOf("test.ext").isEmpty())
+        }
+        installed().let {
+            it.restoreBackup(it.previewRestore(backup(Keys().public)), trusted = setOf(url))
+            assertNull(it.db.extensions().installed("test.ext"))
+            assertTrue(it.db.extensions().listGrants().isEmpty())
+        }
     }
 
     @Test fun refusesDowngrade() = runBlocking<Unit> {

@@ -42,4 +42,9 @@
     <string name="failed_retry">Retry</string>
     <string name="failed_retry_ok">Updated</string>
     <string name="failed_retry_failed">Still failing: %1$s</string>
+    <string name="data_restore_repos">Extension repositories</string>
+    <string name="data_restore_repo_new">New: trust this key</string>
+    <string name="data_restore_repo_same">Same key as trusted now</string>
+    <string name="data_restore_repo_changed">Different key from the one trusted now; checking it removes extensions installed under the old key</string>
+    <string name="data_restored_dropped">Backup restored. %1$d domain grants were dropped</string>
 </resources>

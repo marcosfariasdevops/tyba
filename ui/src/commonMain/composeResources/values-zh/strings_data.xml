@@ -42,4 +42,9 @@
     <string name="failed_retry">重试</string>
     <string name="failed_retry_ok">已更新</string>
     <string name="failed_retry_failed">仍然失败：%1$s</string>
+    <string name="data_restore_repos">扩展仓库</string>
+    <string name="data_restore_repo_new">新仓库：信任此密钥</string>
+    <string name="data_restore_repo_same">与当前信任的密钥相同</string>
+    <string name="data_restore_repo_changed">与当前信任的密钥不同；勾选会移除用旧密钥安装的扩展</string>
+    <string name="data_restored_dropped">备份已恢复。已丢弃 %1$d 个域名授权</string>
 </resources>

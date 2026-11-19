@@ -42,4 +42,9 @@
     <string name="failed_retry">Tentar de novo</string>
     <string name="failed_retry_ok">Atualizada</string>
     <string name="failed_retry_failed">Ainda com falha: %1$s</string>
+    <string name="data_restore_repos">Repositórios de extensões</string>
+    <string name="data_restore_repo_new">Novo: confiar nesta chave</string>
+    <string name="data_restore_repo_same">Mesma chave em que já se confia</string>
+    <string name="data_restore_repo_changed">Chave diferente da que é confiável agora; marcar remove as extensões instaladas com a chave antiga</string>
+    <string name="data_restored_dropped">Backup restaurado. %1$d permissões de domínio foram descartadas</string>
 </resources>

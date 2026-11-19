@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,7 @@ internal class ActionRunner(private val scope: CoroutineScope) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: e::class.simpleName
+                error = e.errorText()
             } finally {
                 busy = false
             }
@@ -116,7 +117,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                r.error = e.message ?: e::class.simpleName
+                r.error = e.errorText()
                 null
             }
         }

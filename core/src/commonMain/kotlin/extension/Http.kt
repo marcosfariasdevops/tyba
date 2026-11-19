@@ -30,16 +30,6 @@ public fun interface HttpFetcher {
     public suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse
 }
 
-/** True when [host] is one of [domains] or a subdomain of one; case and a trailing dot are ignored. */
-public fun hostAllowed(host: String, domains: List<String>): Boolean {
-    val h = host.lowercase().trimEnd('.')
-    return domains.any { h == it || h.endsWith(".$it") }
-}
-
-public fun isAllowed(url: Url, domains: List<String>): Boolean {
-    if (url.protocol.name != "https" && url.protocol.name != "http") return false
-    return hostAllowed(url.host, domains)
-}
 
 private const val MAX_REDIRECTS = 5
 

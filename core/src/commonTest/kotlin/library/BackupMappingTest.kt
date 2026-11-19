@@ -13,6 +13,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
+
 class BackupMappingTest {
     /** table -> columns of the newest Room schema; the jvm test task runs in core/. */
     private fun schema(): Map<String, Set<String>> {
@@ -50,7 +52,7 @@ class BackupMappingTest {
         src.db.subscriptions().insertIgnore(listOf(a, b))
         val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac"))
         src.db.groups().addMembers(listOf(GroupMember(g, a.source, a.creatorId), GroupMember(g, b.source, b.creatorId)))
-        src.db.extensions().insertRepos(listOf(Repo("http://repo", "pk", addedAtMillis = 77)))
+        src.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY, addedAtMillis = 77)))
         src.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         src.db.settings().put(Setting("theme", "dark"))
         src.db.settings().put(Setting("device.x", "1"))
