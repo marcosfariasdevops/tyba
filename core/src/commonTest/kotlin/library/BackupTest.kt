@@ -35,7 +35,7 @@ class BackupTest {
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
-        lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6))
+        lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6, remoteCreatorId = "UC1", remoteCreatorName = "Owner", remoteCreatorAvatar = "http://av"))
     }
 
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
