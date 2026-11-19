@@ -51,6 +51,9 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Audio-only mode | [ ] | [ ] |
 | Music player: music in audio-only mode opens the music layout; phone: cover, like/dislike/save/download, seek, loop/prev/play/next/speed, "Next" bar pulls up to Queue / Up next / About; tablet and desktop: queue beside the cover, "More like this" row, bottom dock (volume on desktop); the camera button switches back to video | [ ] | [ ] |
 | Every shortcut of grill §9 | [ ] | [ ] (hardware keyboard) |
+| Description links (ADR 0016, needs an extension with `resolveUrl`): a claimed video link opens the item menu at the tap with "Play: <title>" on top; a channel or playlist link opens its page and collapses the player; a spinner shows beside the link while it resolves (at most 3 s) | [ ] | [ ] |
+| Description timestamps seek; a link to the playing video with `t=` seeks; an unclaimed link asks (domain in bold, Open / Copy / Cancel, "Don't ask again for <domain>"), and a trusted domain is listed under Settings > Playback > Links and can be removed there | [ ] | [ ] |
+| Links in channel descriptions and community posts behave the same; tapping a post's link does not also open the post | [ ] | [ ] |
 | Screenshot: `~/Pictures/tyba/` inside the Flatpak (xdg-pictures) / `Pictures/tyba` | [ ] | [ ] |
 | Theater and fullscreen | [ ] | [ ] |
 | Stats overlay values | [ ] | [ ] |
