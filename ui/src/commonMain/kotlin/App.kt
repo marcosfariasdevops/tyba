@@ -72,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionIntensityPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionScopePref
 import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
@@ -127,11 +128,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
     val animations = rememberPref(library, AnimationsPref).value
     val correction = rememberPref(library, ColorCorrectionPref).value
     val correctionIntensity = rememberPref(library, ColorCorrectionIntensityPref).value
+    val correctionScope = rememberPref(library, ColorCorrectionScopePref).value
+    val wholeApp = wholeAppActive(correctionScope, systemColorCorrection())
     val palette = rememberPref(library, ThemePalettePref).value
     val mode = rememberPref(library, ThemeModePref).value
     val uiLayout = rememberPref(library, UiLayoutPref).value
     val colors = themeColors(palette, mode, systemTheme())
-    TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion()), correction, correctionIntensity), colors) {
+    TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion()), correction, correctionIntensity, wholeApp), colors) {
         SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
         val nav = rememberNavController()
         val reduce = reduceMotion()
@@ -148,7 +151,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
-            player.platform.VideoSurface(Modifier.fillMaxSize())
+            player.platform.VideoSurface(Modifier.fillMaxSize().wholeAppCorrection(LocalAccessibility.current.windowMatrix))
             return@TybaTheme
         }
         val nowPlaying by player.controller.nowPlaying.collectAsState()
@@ -183,7 +186,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
         }
 
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
+        BoxWithConstraints(Modifier.fillMaxSize().wholeAppCorrection(LocalAccessibility.current.windowMatrix)) {
             val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
             val topNav = layout == NavLayout.TOP
             val rail = layout == NavLayout.RAIL
