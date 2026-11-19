@@ -27,7 +27,7 @@ internal class DownloadStore(private val library: Library, private val host: Dow
     fun deleteFiles(e: DownloadEntry, base: String, dir: File) {
         e.path?.takeIf(::managed)?.let { File(it).delete() }
         decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) File(it.url).delete() }
-        listOf("part", "video.part", "audio.part").forEach { File(dir, "$base.$it").delete() }
+        listOf("part", "video.part", "audio.part", "part.total", "video.part.total", "audio.part.total").forEach { File(dir, "$base.$it").delete() }
     }
 
     /** Copies a DONE row's managed file and managed sidecars into [target], calls [save] with the updated row, then deletes the old copies. False when there is no managed file to move. */

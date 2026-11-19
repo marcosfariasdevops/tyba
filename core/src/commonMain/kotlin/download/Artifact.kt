@@ -31,7 +31,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                 fetchTo(http, choice.video.url, streams.playerHeaders, v) { d, t -> vd = d; vt = t; onProgress(vd + ad, vt?.let { x -> at?.let { x + it } }) }
                 fetchTo(http, choice.audio.url, streams.playerHeaders, a) { d, t -> ad = d; at = t; onProgress(vd + ad, vt?.let { x -> at?.let { x + it } }) }
                 host.mux(v, a, part)
-                v.delete(); a.delete()
+                v.delete(); a.delete(); totalFile(v).delete(); totalFile(a).delete()
                 host.muxExtension
             }
             is DownloadChoice.Manifest -> {
@@ -44,16 +44,16 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
             runCatching {
                 val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
                 val sub = File(dir, "$base.$lang.sub.part")
-                sub.delete()
+                sub.delete(); totalFile(sub).delete()
                 fetchTo(http, s.url, streams.playerHeaders, sub)
                 // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
-                if (sub.length() > 10L shl 20) { sub.delete(); return@runCatching null }
+                if (sub.length() > 10L shl 20) { sub.delete(); totalFile(sub).delete(); return@runCatching null }
                 val out = runCatching { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
                 if (out != null) {
                     val f = File(dir, "$base.$lang.${out.format.extension}")
                     f.delete()
                     f.writeText(out.text)
-                    sub.delete()
+                    sub.delete(); totalFile(sub).delete()
                     s.copy(url = f.path, format = out.format.name.lowercase())
                 } else {
                     val suffix = s.url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
@@ -61,6 +61,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                     val f = File(dir, "$base.$lang.$suffix")
                     f.delete()
                     check(sub.renameTo(f)) { "Cannot write ${f.path}" }
+                    totalFile(sub).delete()
                     s.copy(url = f.path)
                 }
             }.onFailure { if (it is CancellationException) throw it }.getOrNull()
@@ -68,6 +69,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
         val file = File(dir, "$base.$ext")
         file.delete()
         check(part.renameTo(file)) { "Cannot write ${file.path}" }
+        totalFile(part).delete()
         return Artifact(file, subs)
     }
 
