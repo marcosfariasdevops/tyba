@@ -7,7 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -62,5 +64,15 @@ class ArtifactTest {
         val a = run(DownloadChoice.Single(v("http://m/v.mp4")), listOf(Subtitle("http://m/s.ttml", "en", format = "ttml")))
         fetcher.discard(a)
         assertFalse(a.file.exists()); assertFalse(File(a.subtitles.single().url).exists())
+    }
+
+    @Test fun noTotalSidecarsRemain() = runTest {
+        val sized = ArtifactFetcher(HttpClient(MockEngine { req ->
+            bodies[req.url.toString()]?.let { respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, it.length.toString())) } ?: respond("", HttpStatusCode.NotFound)
+        }), host)
+        suspend fun go(c: DownloadChoice) = sized.fetch(c, Streams(emptyList(), emptyList()), false, dir, "B", "en") { _, _ -> }
+        go(DownloadChoice.Single(v("http://m/v.mp4")))
+        go(DownloadChoice.Separate(Stream("http://m/v.mp4", StreamKind.VIDEO_ONLY), Stream("http://m/a.m4a", StreamKind.AUDIO_ONLY)))
+        assertTrue(dir.list()!!.none { it.endsWith(".total") })
     }
 }

@@ -14,8 +14,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
+/** Sidecar of [part] holding the full size (decimal text) of the file being fetched into it. */
+internal fun totalFile(part: File): File = File(part.path + ".total")
+
+private const val RESTART = -1L
+
 /**
- * Downloads [url] into [part], resuming from part's current length with a Range request.
+ * Downloads [url] into [part], resuming from part's current length with a Range request, but only when it can prove
+ * the server serves the same file: the full size is kept in [totalFile] and must match the response's Content-Range.
+ * Otherwise (no sidecar, 416 with another size, a different range or total) it restarts from byte 0.
  * Sends [headers] (Streams.playerHeaders). Returns the final length. Throws IOException on an HTTP error.
  * Cancellation leaves [part] as is, so the next call resumes.
  */
@@ -26,29 +33,49 @@ public suspend fun fetchTo(
     part: File,
     onProgress: (done: Long, total: Long?) -> Unit = { _, _ -> },
 ): Long {
-    val have = if (part.exists()) part.length() else 0L
-    return http.prepareGet(url) {
-        headers.forEach { (k, v) -> header(k, v) }
-        if (have > 0) header(HttpHeaders.Range, "bytes=$have-")
-    }.execute { resp ->
-        if (resp.status == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) return@execute have
-        if (!resp.status.isSuccess()) throw java.io.IOException("HTTP ${resp.status.value} for $url")
-        val append = resp.status == HttpStatusCode.PartialContent
-        val total = resp.contentLength()?.let { if (append) it + have else it }
-        val channel = resp.bodyAsChannel()
-        withContext(Dispatchers.IO) {
-            FileOutputStream(part, append).use { out ->
-                var done = if (append) have else 0L
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val n = channel.readAvailable(buf, 0, buf.size)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    done += n
-                    onProgress(done, total)
+    val sidecar = totalFile(part)
+    fun reset() { part.delete(); sidecar.delete() }
+    repeat(2) {
+        var have = if (part.exists()) part.length() else 0L
+        val known = sidecar.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
+        if (have > 0 && known == null) { reset(); have = 0 }
+        val r = http.prepareGet(url) {
+            headers.forEach { (k, v) -> header(k, v) }
+            if (have > 0) header(HttpHeaders.Range, "bytes=$have-")
+        }.execute { resp ->
+            if (resp.status == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) {
+                if (have == known) return@execute have
+                reset(); return@execute RESTART
+            }
+            if (!resp.status.isSuccess()) throw java.io.IOException("HTTP ${resp.status.value} for $url")
+            val append = resp.status == HttpStatusCode.PartialContent
+            if (append) {
+                val m = Regex("""bytes (\d+)-\d+/(\d+)""").matchEntire(resp.headers[HttpHeaders.ContentRange]?.trim() ?: "")
+                if (m == null || m.groupValues[1].toLong() != have || m.groupValues[2].toLong() != known) {
+                    reset(); return@execute RESTART
+                }
+            } else {
+                val len = resp.contentLength()
+                if (len != null) sidecar.writeText(len.toString()) else sidecar.delete()
+            }
+            val total = if (append) known else resp.contentLength()
+            val channel = resp.bodyAsChannel()
+            withContext(Dispatchers.IO) {
+                FileOutputStream(part, append).use { out ->
+                    var done = if (append) have else 0L
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = channel.readAvailable(buf, 0, buf.size)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        onProgress(done, total)
+                    }
                 }
             }
+            part.length()
         }
-        part.length()
+        if (r != RESTART) return r
     }
+    error("unreachable: the second attempt starts from 0")
 }
