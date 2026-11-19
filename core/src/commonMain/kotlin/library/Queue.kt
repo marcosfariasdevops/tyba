@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** Played entries kept above the pointer; the oldest are trimmed when advancing. */
 public const val MAX_PLAYED: Int = 50
@@ -16,22 +17,63 @@ public fun List<QueueEntry>.played(): List<QueueEntry> = take(pointerIndex().coe
 
 public fun List<QueueEntry>.upNext(): List<QueueEntry> = drop(pointerIndex() + 1)
 
+/** What an enqueue or play-next did, so the UI can say it. */
+public enum class QueueOutcome {
+    /** A new row, or a played one moved back to up next. */
+    Added,
+    /** Already up next; nothing changed. */
+    AlreadyQueued,
+    /** An up-next row moved to right after the pointer. */
+    MovedNext,
+    /** Already right after the pointer; nothing changed. */
+    AlreadyNext,
+}
+
+/** [previousIndex] is where an existing row sat before it moved, for undo; [upNextWasEmpty] tells a play next on an empty queue from a real jump. */
+public data class QueueResult(val outcome: QueueOutcome, val previousIndex: Int? = null, val upNextWasEmpty: Boolean = false)
+
 /** Appends [item] as up next; a played or current row is moved to the end, an already pending one stays. */
-public suspend fun Library.enqueue(item: PlayItem) {
+public suspend fun Library.enqueue(item: PlayItem): QueueResult {
+    var result = QueueResult(QueueOutcome.Added)
     edit { q ->
         val existing = q.find { it.matches(item) }
-        val pending = existing != null && q.indexOf(existing) > q.pointerIndex()
-        if (pending) q else detach(q, existing) + (existing?.copy(current = false) ?: item.toQueueEntry(0))
+        val at = q.indexOfFirst { it.matches(item) }
+        result = QueueResult(if (existing != null && at > q.pointerIndex()) QueueOutcome.AlreadyQueued else QueueOutcome.Added, at.takeIf { it >= 0 }, q.upNext().isEmpty())
+        if (result.outcome == QueueOutcome.AlreadyQueued) q else detach(q, existing) + (existing?.copy(current = false) ?: item.toQueueEntry(0))
     }
+    return result
 }
 
 /** Puts [item] right after the pointer, moving it if already queued. */
-public suspend fun Library.playNext(item: PlayItem) {
+public suspend fun Library.playNext(item: PlayItem): QueueResult {
+    var result = QueueResult(QueueOutcome.Added)
     edit { q ->
-        val rest = detach(q, q.find { it.matches(item) })
-        val at = rest.pointerIndex() + 1
-        val entry = q.find { it.matches(item) }?.copy(current = false) ?: item.toQueueEntry(0)
-        rest.toMutableList().apply { add(at, entry) }
+        val existing = q.find { it.matches(item) }
+        val at = q.indexOfFirst { it.matches(item) }
+        val target = q.pointerIndex() + 1
+        val pending = existing != null && at >= target
+        result = QueueResult(
+            when {
+                existing == null || !pending -> QueueOutcome.Added
+                at == target -> QueueOutcome.AlreadyNext
+                else -> QueueOutcome.MovedNext
+            },
+            at.takeIf { it >= 0 }, q.upNext().isEmpty(),
+        )
+        if (result.outcome == QueueOutcome.AlreadyNext) return@edit q
+        val rest = detach(q, existing)
+        rest.toMutableList().apply { add(rest.pointerIndex() + 1, existing?.copy(current = false) ?: item.toQueueEntry(0)) }
+    }
+    return result
+}
+
+/** Reverts what [enqueue] or [playNext] did to [item]: a new row is removed, a moved one goes back to its old index. */
+public suspend fun Library.undoQueue(item: PlayItem, result: QueueResult) {
+    val row = queue().first().find { it.matches(item) } ?: return
+    when {
+        result.outcome == QueueOutcome.AlreadyQueued || result.outcome == QueueOutcome.AlreadyNext -> Unit
+        result.previousIndex == null -> removeFromQueue(row.id)
+        else -> moveInQueue(row.id, result.previousIndex)
     }
 }
 
