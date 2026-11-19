@@ -139,7 +139,7 @@ private val NAME_TAP_GAP = 600.milliseconds
 
 /** The tyba wordmark: a tap goes home, [NAME_TAPS] quick taps tell where the name comes from. */
 @Composable
-private fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
+internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     val text = @Composable { m: Modifier -> Text(stringResource(Res.string.shell_wordmark), m, style = style, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary) }
     if (onHome == null) return text(Modifier)
     var taps by remember { mutableStateOf(0) }
