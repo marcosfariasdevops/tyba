@@ -76,7 +76,6 @@ class LinkResolverTest {
         val r = LinkResolver(library(exts = standard))
         assertEquals("abc@ytm", r.resolve("https://youtube.com/watch?v=abc", LinkContext("ytm")).target().id)
         assertEquals("abc@yt", r.resolve("https://youtube.com/watch?v=abc", LinkContext("yt")).target().id)
-        // a source outside the youtube space leaves installation order
         assertEquals("abc@yt", r.resolve("https://youtube.com/watch?v=abc", LinkContext("other")).target().id)
     }
 
