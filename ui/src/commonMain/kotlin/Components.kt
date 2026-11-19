@@ -61,6 +61,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -116,6 +118,23 @@ internal class Notices(val host: SnackbarHostState, private val scope: Coroutine
 }
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
+
+/** A snackbar host drawn with the theme's shape and colour roles; the app's and the player's hosts both use it. */
+@Composable
+internal fun ThemedSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    SnackbarHost(state, modifier) { data ->
+        Snackbar(
+            data,
+            Modifier.padding(Spacing.md),
+            shape = MaterialTheme.shapes.medium,
+            containerColor = colors.inverseSurface,
+            contentColor = colors.inverseOnSurface,
+            actionColor = colors.inversePrimary,
+            dismissActionContentColor = colors.inverseOnSurface,
+        )
+    }
+}
 
 /** True when the app runs with a mouse and keyboard (the desktop build). */
 internal val LocalDesktop = staticCompositionLocalOf { false }

@@ -105,6 +105,7 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
         fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == t.externalFilename }
         fun label(t: MpvTrack) = t.title ?: sub(t)?.let { it.label ?: it.language }
         val v = tracksOf("video")
+        val cacheAhead = secs("demuxer-cache-duration")
         val stats = PlaybackStats(
             width = prop("video-params/w")?.toIntOrNull(),
             height = prop("video-params/h")?.toIntOrNull(),
@@ -112,7 +113,7 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
             audioCodec = prop("audio-codec-name"),
             fps = prop("estimated-vf-fps")?.toDoubleOrNull(),
             droppedFrames = prop("frame-drop-count")?.toLongOrNull(),
-            bufferMillis = secs("demuxer-cache-duration"),
+            bufferMillis = cacheAhead,
             bitrate = prop("video-bitrate")?.toDoubleOrNull()?.toLong(),
             streamKind = if (src.audioUrl != null) "video+audio" else src.kind.name.lowercase(),
         )
@@ -127,7 +128,8 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
             started = started,
             positionMillis = if (started) posMs else src.startMillis,
             durationMillis = duration,
-            bufferedMillis = secs("demuxer-cache-duration") ?: 0,
+            // why: demuxer-cache-duration is seconds cached ahead of the playhead, not an absolute position
+            bufferedMillis = (if (started) posMs else src.startMillis) + (cacheAhead ?: 0),
             playing = prop("pause") == "no" && !eof,
             // why: paused-for-cache stays "no" while mpv opens the file and while it seeks, which is most of the wait on a remote stream
             buffering = prop("paused-for-cache") == "yes" || prop("seeking") == "yes" ||

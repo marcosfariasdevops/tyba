@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.size
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.ui.Scrim
+import io.gitlab.marcosfariasdev.tyba.ui.ThemedSnackbarHost
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -53,7 +54,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -338,7 +338,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     } }
 }
 
@@ -587,7 +587,7 @@ private fun Details(
             n.detail?.category?.let { categoryLabelOrSourceName(it) },
         ).joinToString(" · ")
         if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        n.detail?.description?.takeIf { it.isNotBlank() }?.let {
+        n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.md).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md)) {
                 Text(it, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                 TextButton({ expanded = !expanded }) {

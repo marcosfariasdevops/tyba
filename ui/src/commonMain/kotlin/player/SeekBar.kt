@@ -7,7 +7,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -195,7 +197,16 @@ fun SeekBar(
             Text(
                 parts.joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.align(Alignment.TopStart).offset(x = with(androidx.compose.ui.platform.LocalDensity.current) { (d * widthPx).toDp() }, y = (-20).dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // why: centred on the pointer but kept inside the bar, so long chapter names and the last chapter never spill past the player
+                modifier = Modifier.align(Alignment.TopStart).layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widthPx))
+                    layout(widthPx, label.height) {
+                        val x = (d * widthPx - label.width / 2f).roundToInt().coerceIn(0, widthPx - label.width)
+                        label.place(x, (-20).dp.roundToPx())
+                    }
+                },
             )
         }
     }

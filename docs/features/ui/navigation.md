@@ -4,7 +4,7 @@ Owner decision, 2026-11-17. Before it the app had five tabs (Feed, Library, Hist
 
 ## Destinations
 
-The same four on every size: a bottom bar under 600dp of window width, a rail from there up, and on the desktop build from 1100dp a header instead of the rail (picked from the `prototype/desktop-shell` tag, variant B). On Android a portrait window keeps the bottom bar at any width (a tablet held upright). Settings > Appearance > Layout > Interface overrides this per device: Desktop always shows the rail (the header from 1100dp, on Android too), Mobile always the bottom bar.
+The same four on every size: a bottom bar under 600dp of window width, a rail from there up, and on the desktop build from 1100dp a header instead of the rail (picked from the `prototype/desktop-shell` tag, variant B). On Android a portrait window keeps the bottom bar at any width (a tablet held upright). Settings > Appearance > Layout > Interface overrides this per device: Desktop always shows the header (on Android too), Tablet always the rail, Mobile always the bottom bar; an explicit choice wins over the window size, which only Auto follows.
 
 1. **Feed**: the merged feed.
 2. **Subscriptions**: the channels grid with group chips. "Manage groups" in the top bar opens the groups list; the group editor is its own route, so Back returns to the list and asks before dropping unsaved edits.
@@ -15,7 +15,7 @@ Selecting the destination that is already showing scrolls its list to the top; f
 
 ## Settings
 
-Not a destination: a gear in the top bar of the four top-level screens on a phone, an item pinned to the bottom of the rail elsewhere. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. From 840dp of window width it is two-pane (categories left, content right); below that it drills down. Content is capped at 720dp.
+Not a destination: a gear in the top bar of the four top-level screens on a phone, the last item of the rail elsewhere, centred vertically with the destinations as one group. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. From 840dp of window width it is two-pane (categories left, content right); below that it drills down. Content is capped at 720dp.
 
 ## Lists
 
@@ -29,6 +29,6 @@ Playlists opens a source playlist page. Community posts are read-only (text, ima
 
 ## Desktop header
 
-From 1100dp of window width the desktop build shows one header: wordmark, the four destinations as a connected button group, a search field and Settings. Its search field is the only search bar there: it runs its query in Browse across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Narrower desktop windows fall back to the rail.
+From 1100dp of window width the desktop build shows one header: wordmark, the four destinations as a connected button group, a search field and Settings. Its search field is the only search bar there: it runs its query in Browse across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Under Auto, narrower desktop windows fall back to the rail.
 
 The desktop window is undecorated: the header is its title bar (below 1100dp, and over the expanded player, a slim title bar with the wordmark takes its place). Drag it to move the window, double-click it to maximize or restore; minimize, maximize/restore and close sit at its right end. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.

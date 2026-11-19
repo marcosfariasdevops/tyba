@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -35,7 +35,6 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -109,7 +108,7 @@ internal enum class NavLayout { BOTTOM, RAIL, TOP }
 internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp): NavLayout = when (mode) {
     UiLayout.PHONE -> NavLayout.BOTTOM
     UiLayout.TABLET -> NavLayout.RAIL
-    UiLayout.DESKTOP -> if (width >= Sizes.topNavWindow) NavLayout.TOP else NavLayout.RAIL
+    UiLayout.DESKTOP -> NavLayout.TOP
     UiLayout.AUTO -> when {
         desktop && width >= Sizes.topNavWindow -> NavLayout.TOP
         width < Sizes.railWindow -> NavLayout.BOTTOM
@@ -184,8 +183,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
             val topNav = layout == NavLayout.TOP
             val rail = layout == NavLayout.RAIL
-            // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card (the top bar draws its own)
-            val floatingPlayer = !topNav && maxWidth >= Sizes.railWindow
+            // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card (the top bar draws its own); an explicit mode picks it regardless of width
+            val floatingPlayer = if (uiLayout == UiLayout.AUTO) !topNav && maxWidth >= Sizes.railWindow else rail
             val shell = remember(rail, maxWidth >= Sizes.wideWindow, topNav) {
                 Shell(
                     rail = rail, wide = maxWidth >= Sizes.wideWindow, reselectedRoutes = reselected, topNav = topNav,
@@ -225,7 +224,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             }
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
-                        SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
+                        ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
                         if (floatingPlayer) FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
                     }
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
@@ -248,7 +247,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             Modifier.width(Sizes.rail).fillMaxHeight(),
                             colors = WideNavigationRailDefaults.colors(containerColor = chrome),
                         ) {
-                            Column(Modifier.fillMaxHeight()) {
+                            Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                                 for (d in Destination.entries) WideNavigationRailItem(
                                     selected = !inSettings && d == lastDestination,
                                     onClick = { select(d) },
@@ -256,7 +255,6 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                     label = { Text(stringResource(d.label), maxLines = 1) },
                                     railExpanded = false,
                                 )
-                                Spacer(Modifier.weight(1f))
                                 WideNavigationRailItem(
                                     selected = inSettings,
                                     onClick = { if (!inSettings) shell.openSettings(settingsSection?.category) },
