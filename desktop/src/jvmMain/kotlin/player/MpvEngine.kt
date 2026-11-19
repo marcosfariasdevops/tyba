@@ -39,7 +39,8 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
 
     init {
         forceCNumericLocale()
-        mpv = Mpv(MpvConfig(other = mapOf("cache" to "yes", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES)))
+        // why: the app draws its own controls; mpv's OSD otherwise paints its progress bar into the video on every seek
+        mpv = Mpv(MpvConfig(other = mapOf("osd-level" to "0", "osd-bar" to "no", "cache" to "yes", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES)))
         local = LocalMpvPlayer(mpv, scope) {}
     }
 
