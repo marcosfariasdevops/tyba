@@ -49,14 +49,3 @@ public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: Byte
     return VerifiedExtension(m, bundle.decodeToString())
 }
 
-public sealed interface KeyCheck {
-    public data object Trusted : KeyCheck
-    public data class FirstUse(val fingerprint: String) : KeyCheck
-    public data object Mismatch : KeyCheck
-}
-
-public fun checkRepoKey(pinned: ByteArray?, presented: ByteArray): KeyCheck = when {
-    pinned == null -> KeyCheck.FirstUse(fingerprint(presented))
-    pinned.contentEquals(presented) -> KeyCheck.Trusted
-    else -> KeyCheck.Mismatch
-}

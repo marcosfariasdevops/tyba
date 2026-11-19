@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
-import io.ktor.http.Url
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
@@ -28,11 +27,6 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 
 public class ChatUrlRejected(message: String) : ExtensionRejected(message)
 
-/** A chat socket URL is allowed when it is `wss` and its host is one of [domains] or a subdomain of one (same host rule as [isAllowed]). */
-public fun isAllowedChatUrl(url: Url, domains: List<String>): Boolean {
-    if (url.protocol.name != "wss") return false
-    return hostAllowed(url.host, domains)
-}
 
 /**
  * An open chat socket: [frames] are the frames received (closed when the socket drops). Text sockets deliver text frames and ignore binary ones;
