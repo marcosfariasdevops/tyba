@@ -275,7 +275,7 @@ private fun About(n: NowPlaying) {
         n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
     ).joinToString(" · ")
     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f))
-    n.detail?.description?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium) }
+    n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
