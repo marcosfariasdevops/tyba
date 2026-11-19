@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import io.gitlab.marcosfariasdev.tyba.core.library.currentImagePrefs
+import io.gitlab.marcosfariasdev.tyba.core.library.isHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.core.library.underHeavyLoad
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
@@ -88,6 +90,6 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
         extensionSettings(verified.manifest),
         sourceId = sourceId,
-        images = currentImagePrefs(),
+        images = currentImagePrefs().let { if (isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
     )
 }

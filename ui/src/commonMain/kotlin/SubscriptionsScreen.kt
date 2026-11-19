@@ -1,5 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.failed
+import io.gitlab.marcosfariasdev.tyba.core.library.fetchAvatarsOnScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceLimitRetryAt
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -121,6 +130,15 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
         subs.filter { it.key in shownKeys }
     }
     val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
+    // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
+    val latestShown by rememberUpdatedState(shown)
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
+            delay(300)
+            val onScreen = keys.toSet()
+            library.fetchAvatarsOnScreen(latestShown.filter { (it.source + "\u0000" + it.creatorId) in onScreen })
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val width = maxWidth
@@ -150,7 +168,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
                 items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
-                    val label = sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
+                    val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                        ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
                     var menu by remember { mutableStateOf(false) }
                     val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
                     Box {
@@ -309,7 +328,7 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
         Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
         tint = MaterialTheme.colorScheme.onPrimary,
     )
-    if (sub.lastError != null) Icon(
+    if (sub.failed) Icon(
         Icons.Default.Warning,
         stringResource(Res.string.subs_failed_badge),
         Modifier.testTag("failed-badge").align(Alignment.TopEnd).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(2.dp).size(Spacing.lg),
