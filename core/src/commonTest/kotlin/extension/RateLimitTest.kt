@@ -6,6 +6,8 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class RateLimitTest {
     private fun TestScope.http(limit: RateLimit, statuses: MutableList<Int>, starts: MutableList<Long>, headers: Map<String, String> = emptyMap()) =
@@ -58,5 +60,23 @@ class RateLimitTest {
         val h = http(RateLimit.Off, mutableListOf(429, 429), starts)
         repeat(3) { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
         assertEquals(listOf(0L, 0L, 0L), starts)
+    }
+
+    @Test fun longRetryAfterFailsFast() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(429), starts, mapOf("retry-after" to "3600"))
+        assertEquals(429, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        val e = assertFailsWith<ExtensionRejected> { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
+        assertTrue("a.example" in e.message.orEmpty() && "60 min" in e.message.orEmpty())
+        assertEquals(1, starts.size)
+        assertEquals(0L, currentTime)
+    }
+
+    @Test fun fixedRejectsACallThatWouldWaitPastTheTimeout() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Fixed(1), mutableListOf(), starts)
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        assertFailsWith<ExtensionRejected> { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
+        assertEquals(listOf(0L), starts)
     }
 }
