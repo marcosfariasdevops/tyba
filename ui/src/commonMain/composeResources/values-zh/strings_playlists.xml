@@ -40,4 +40,9 @@
     <string name="playlists_sync_failed">同步失败：%1$s</string>
     <string name="playlists_read_only">从来源同步：复制后可编辑</string>
     <string name="playlists_save_synced">保存到媒体库</string>
+    <string name="playlists_pick_filter">筛选播放列表</string>
+    <string name="playlists_pick_none">没有名为 %1$s 的播放列表</string>
+    <string name="playlists_pick_first">创建你的第一个播放列表</string>
+    <string name="playlists_pick_saved">%1$s，%2$s，已保存</string>
+    <string name="playlists_pick_unsaved">%1$s，%2$s，未保存</string>
 </resources>
