@@ -35,6 +35,16 @@ class FeedTest {
 
     private fun ids(g: Group?, m: Set<SubKey>, f: FeedFilter = none) = filterFeed(items, g, m, f).map { it.itemId }
 
+    @Test fun groupIncludesAppliesSourcesToExplicitMembers() {
+        val g = Group(1, "g", 0, sources = setOf("a"))
+        assertTrue(g.includes("a", member = true))
+        assertTrue(!g.includes("b", member = true))
+        assertTrue(!g.includes("a", member = false))
+        assertTrue(g.copy(allChannels = true).includes("a", member = false))
+        assertTrue(!g.copy(allChannels = true).includes("b", member = false))
+        assertTrue(Group(1, "g", 0).includes("b", member = true))
+    }
+
     @Test fun filtering() {
         assertEquals(listOf("1", "2", "3", "4"), ids(null, emptySet()))
         assertEquals(listOf("1"), ids(Group(1, "g", 0), setOf(SubKey("a", "c1"))))

@@ -73,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groups
+import io.gitlab.marcosfariasdev.tyba.core.library.includes
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
@@ -112,11 +113,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
     val group = groups.orEmpty().firstOrNull { it.id == groupId }
     val subs = loaded.orEmpty()
-    val inGroup = when {
-        group == null -> subs
-        group.allChannels -> subs.filter { group.sources.isEmpty() || it.source in group.sources }
-        else -> subs.filter { s -> memberships[s.key].orEmpty().any { it.id == group.id } }
-    }
+    val inGroup = if (group == null) subs else subs.filter { s -> group.includes(s.source, memberships[s.key].orEmpty().any { it.id == group.id }) }
     val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {

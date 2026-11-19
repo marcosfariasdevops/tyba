@@ -106,6 +106,9 @@ public class BackupRejected(message: String) : Exception(message)
     val remoteSource: String? = null,
     val remoteId: String? = null,
     val syncedAtMillis: Long? = null,
+    val remoteCreatorId: String? = null,
+    val remoteCreatorName: String? = null,
+    val remoteCreatorAvatar: String? = null,
 )
 @Serializable internal data class Backup(
     val version: Int,
@@ -142,7 +145,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         db.playlists().list().map { p ->
             BPlaylist(p.name, p.builtin, p.createdAtMillis, entries[p.id].orEmpty().map {
                 BPlaylistItem(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
-            }, p.remoteSource, p.remoteId, p.syncedAtMillis)
+            }, p.remoteSource, p.remoteId, p.syncedAtMillis, p.remoteCreatorId, p.remoteCreatorName, p.remoteCreatorAvatar)
         },
         db.partProgress().list().map { BPartProgress(it.source, it.itemId, it.partId, it.positionMillis, it.durationMillis, it.finished, it.updatedAtMillis) },
     )
@@ -210,7 +213,7 @@ public suspend fun Library.restoreBackup(bytes: ByteArray) {
             if (b.playlists != null) {
                 db.playlists().deleteAll()
                 for (p in b.playlists) {
-                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis, remoteSource = p.remoteSource, remoteId = p.remoteId, syncedAtMillis = p.syncedAtMillis))
+                    val id = db.playlists().insert(Playlist(name = p.name, builtin = p.builtin, createdAtMillis = p.createdAtMillis, remoteSource = p.remoteSource, remoteId = p.remoteId, syncedAtMillis = p.syncedAtMillis, remoteCreatorId = p.remoteCreatorId, remoteCreatorName = p.remoteCreatorName, remoteCreatorAvatar = p.remoteCreatorAvatar))
                     db.playlists().insertEntries(p.items.map {
                         PlaylistEntry(id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, it.position, it.addedAtMillis)
                     })
