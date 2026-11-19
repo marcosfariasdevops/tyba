@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.foundation.layout.size
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
@@ -594,7 +596,7 @@ private fun Details(
         if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.md).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md)) {
-                Text(it, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                LinkedText(it, LinkContext(n.item.source, n.item.sourceId), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, current = n.item, onSeek = onSeek)
                 TextButton({ expanded = !expanded }) {
                     Text(stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more))
                 }

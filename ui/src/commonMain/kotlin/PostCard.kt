@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.semantics.contentDescription
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -60,8 +61,8 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
             if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }
                 var overflow by remember(post.id) { mutableStateOf(false) }
-                Text(
-                    post.text, style = MaterialTheme.typography.bodyMedium,
+                LinkedText(
+                    post.text, LinkContext(source), style = MaterialTheme.typography.bodyMedium,
                     maxLines = if (expanded) Int.MAX_VALUE else 6, overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
                 )
