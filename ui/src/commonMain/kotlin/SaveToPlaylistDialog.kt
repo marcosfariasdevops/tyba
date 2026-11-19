@@ -55,7 +55,8 @@ internal fun SaveToPlaylistDialog(item: PlayItem, onDismiss: () -> Unit) {
         title = { Text(stringResource(Res.string.playlists_save_to), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                playlists.filterNot { it.playlist.synced }.forEach { s ->
+                // why: Liked, Disliked and Watch later have their own controls next to Save
+                playlists.filter { !it.playlist.synced && it.playlist.builtin == null }.forEach { s ->
                     val id = s.playlist.id
                     val on = id in containing
                     Row(

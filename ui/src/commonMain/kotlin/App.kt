@@ -35,7 +35,6 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -225,7 +224,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             }
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
-                        SnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
+                        ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
                         if (floatingPlayer) FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
                     }
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
