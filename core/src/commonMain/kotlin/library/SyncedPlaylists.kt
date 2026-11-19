@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import kotlinx.coroutines.CancellationException
@@ -21,7 +21,7 @@ public suspend fun Library.resolvePlaylistLink(url: String): Pair<String, Playli
     var failure: Exception? = null
     for (ext in db.extensions().observeInstalled().first()) {
         try {
-            openRuntime(ext.id)?.use { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
+            callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -48,7 +48,7 @@ public suspend fun Library.syncPlaylist(id: Long) {
     val source = p.remoteSource ?: return
     val remoteId = checkNotNull(p.remoteId)
     val items = mutableListOf<Item>()
-    (openRuntime(source) ?: throw ExtensionRejected("extension not installed: $source")).use { rt ->
+    callSource(source) { rt ->
         var cursor: String? = null
         var pages = 0
         do {

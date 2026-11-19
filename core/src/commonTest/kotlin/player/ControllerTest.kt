@@ -206,7 +206,7 @@ class ControllerTest {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         l.insertDownload(java.io.File(dir, "v.mp4"), java.io.File(dir, "v.en.vtt"))
         withContext(Dispatchers.Default) { c.play(localItem) }
-        assertTrue(c.nowPlaying.value!!.error!!.contains("No extension for ext.none"))
+        assertTrue(c.nowPlaying.value!!.error!!.contains("extension not installed: ext.none"))
         assertEquals(false, c.nowPlaying.value!!.offline)
     }
 

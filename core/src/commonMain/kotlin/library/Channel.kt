@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
@@ -71,7 +73,7 @@ public suspend fun Library.cachedTab(source: String, creatorId: String, tab: Cre
 
 /** Fetches one page; VIDEOS -> uploads(), SHORTS/LIVE -> tabItems(), PLAYLISTS -> playlists(), COMMUNITY -> posts(). With cursor == null the result replaces the cached first page. ExtensionRejected when the extension is not installed. */
 public suspend fun Library.channelTab(source: String, creatorId: String, tab: CreatorTab, cursor: String? = null): TabPage {
-    val page = (openRuntime(source) ?: throw ExtensionRejected("extension not installed: $source")).use { rt ->
+    val page = callSource(source) { rt ->
         when (tab) {
             CreatorTab.VIDEOS -> rt.uploads(creatorId, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
             CreatorTab.SHORTS, CreatorTab.LIVE -> rt.tabItems(creatorId, tab, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
@@ -85,7 +87,7 @@ public suspend fun Library.channelTab(source: String, creatorId: String, tab: Cr
 
 /** One page of a source playlist (opened from the Playlists tab); not cached. */
 public suspend fun Library.remotePlaylist(source: String, playlistId: String, cursor: String? = null): Page<Item> =
-    (openRuntime(source) ?: throw ExtensionRejected("extension not installed: $source")).use { it.playlist(playlistId, cursor) }
+    callSource(source) { it.playlist(playlistId, cursor) }
 
 public suspend fun Library.supportsCreator(source: String): Boolean {
     if (source == RSS_SOURCE) return false
@@ -104,20 +106,20 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     val local = ChannelInfo(source, creatorId, sub?.name ?: fallbackName ?: creatorId, url = sub?.url, avatar = sub?.avatar)
     if (!supportsCreator(source)) return local
     return try {
-        val c = openRuntime(source)?.use { it.creator(creatorId) } ?: return local
+        val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
         cachePut(source, creatorId, "creator", c)
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        val msg = e.message ?: e::class.simpleName ?: "error"
+        val msg = e.errorText()
         cachedChannelInfo(source, creatorId)?.copy(error = msg)
             ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)
     }
 }
 
 public suspend fun Library.channelUploads(source: String, creatorId: String, cursor: String? = null): Page<Item> =
-    (openRuntime(source) ?: throw ExtensionRejected("extension not installed: $source")).use { it.uploads(creatorId, cursor) }
+    callSource(source) { it.uploads(creatorId, cursor) }
 
 public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> =
     db.feed().observeByCreator(source, creatorId)

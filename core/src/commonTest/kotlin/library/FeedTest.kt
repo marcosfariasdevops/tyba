@@ -126,4 +126,10 @@ class FeedTest {
         assertEquals(listOf("yt1"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
         assertEquals("not subscribed", l.refreshSubscription("youtube", "nope"))
     }
+
+    @Test fun refreshSubscriptionMissingExtension() = runBlocking<Unit> {
+        val l = mixedLibrary()
+        assertEquals("extension not installed: youtube", l.refreshSubscription("youtube", "yt1"))
+        assertEquals("extension not installed: youtube", l.db.subscriptions().list().first { it.creatorId == "yt1" }.lastError)
+    }
 }
