@@ -208,10 +208,9 @@ internal object Sizes {
     val header = 64.dp
     val headerSearch = 360.dp
     val floatingPlayer = 360.dp
-    val snackbarMax = 600.dp // Material's widest snackbar, what the mini-player's lift assumes
+    val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes
 }
 
-/** Behind text and badges drawn over artwork. */
 internal val Scrim = Color(0xC7000000)
 internal val OnScrim = Color.White
 internal val LiveRed = Color(0xFFD7334A)

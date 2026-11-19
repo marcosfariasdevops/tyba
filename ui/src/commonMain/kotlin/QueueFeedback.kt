@@ -38,7 +38,6 @@ internal class QueueFeedback {
 
 internal val LocalQueueFeedback = staticCompositionLocalOf { QueueFeedback() }
 
-/** One bounce (1 to 1.15 to 1, about 250 ms) each time [pulse] changes; none under reduce motion. */
 @Composable
 internal fun Modifier.queueBounce(pulse: Int): Modifier {
     val reduce = reduceMotion()
@@ -52,7 +51,6 @@ internal fun Modifier.queueBounce(pulse: Int): Modifier {
     return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
 
-/** Says what [result] did to [item]: a snackbar with Undo (or Play next when it was already queued), and a bounce when the queue changed. */
 internal suspend fun announceQueue(
     library: Library, notices: Notices, feedback: QueueFeedback, inPlayer: Boolean,
     item: PlayItem, result: QueueResult, wasPlayNext: Boolean,
