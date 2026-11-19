@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +47,7 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
         if (!files.isNullOrEmpty()) r.run {
             reset()
             val read = files.map { f -> f.name to runCatching { readExtensionArchive(f.readBytes()) } }
-            rejected = read.mapNotNull { (name, res) -> res.exceptionOrNull()?.let { "$name: ${it.message ?: it::class.simpleName}" } }
+            rejected = read.mapNotNull { (name, res) -> res.exceptionOrNull()?.let { "$name: ${it.errorText()}" } }
             pending = read.mapNotNull { it.second.getOrNull() }
         }
     }
