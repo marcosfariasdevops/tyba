@@ -137,4 +137,19 @@ class ReposTest {
         l.install(url, entry(), approved = true)
         assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
     }
+
+    @Test fun refusesDowngrade() = runBlocking<Unit> {
+        val l = lib()
+        l.trustRepo(l.previewRepo("repo.test"))
+        l.install(url, entry(), approved = true)
+        man = manifest().copy(version = "0.9.0")
+        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = true) }
+        assertEquals("1.0.0", l.db.extensions().installed("test.ext")!!.version)
+        man = manifest().copy(version = "1.1.0")
+        assertEquals(InstallResult.Installed, l.install(url, entry(), approved = true))
+        assertTrue(isNewerVersion("1.10.0", "1.9.0"))
+        assertTrue(!isNewerVersion("1.0.0", "1.0.0"))
+        assertTrue(!isNewerVersion("0.9.0", "1.0.0"))
+        assertTrue(!isNewerVersion("bad", "1.0.0"))
+    }
 }

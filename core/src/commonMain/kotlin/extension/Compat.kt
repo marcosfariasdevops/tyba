@@ -17,8 +17,11 @@ internal fun semver(v: String): Triple<Int, Int, Int> {
     return Triple(parts[0]!!, parts[1]!!, parts[2]!!)
 }
 
-private operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>): Int =
+internal operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>): Int =
     compareValuesBy(this, o, { it.first }, { it.second }, { it.third })
+
+public fun isNewerVersion(candidate: String, installed: String): Boolean =
+    try { semver(candidate) > semver(installed) } catch (_: ExtensionRejected) { false }
 
 public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (!ID.matches(m.id)) throw ExtensionRejected("bad id: ${m.id}")

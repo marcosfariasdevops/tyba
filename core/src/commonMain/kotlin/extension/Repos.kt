@@ -71,6 +71,7 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
     val m = verified.manifest
     val existing = dao.installed(m.id)
     if (existing != null && existing.repoUrl != repoUrl) throw ExtensionRejected("${m.id} is installed from another repo")
+    if (existing != null && semver(m.version) < semver(existing.version)) throw ExtensionRejected("${m.id} ${m.version} is older than the installed ${existing.version}")
     val newDomains = domainsNeedingApproval(existing?.parsedManifest(), m)
     if (newDomains.isNotEmpty() && !approved) return InstallResult.NeedsApproval(newDomains)
     dao.upsertInstalled(

@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.core.extension.install
+import io.gitlab.marcosfariasdev.tyba.core.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.core.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeRepo
@@ -79,7 +80,10 @@ internal fun rememberActionRunner(): ActionRunner {
     return remember { ActionRunner(scope) }
 }
 
-private data class Available(val repoUrl: String, val entry: IndexEntry)
+internal data class Available(val repoUrl: String, val entry: IndexEntry)
+
+internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? =
+    if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
 @Composable
 internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
@@ -155,7 +159,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
 
     if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
         installed.forEach { ext ->
-            val update = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && it.entry.version != ext.version }
+            val update = if (ext.isLocal) null else updateFor(ext, offered)
             SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
                 if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
                     Text(stringResource(Res.string.ext_update))
