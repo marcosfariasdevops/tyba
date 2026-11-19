@@ -233,8 +233,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             }
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
-                        ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter))
-                        if (floatingPlayer) FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
+                        ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
+                        if (floatingPlayer || topNav) FloatingPlayer(player, Modifier)
                     }
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
@@ -247,7 +247,6 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     search = search,
                     onSearch = { q -> search.submit(q); if (current != Routes.BROWSE) select(Destination.Browse) },
                     onHome = { select(Destination.Feed) },
-                    player = player,
                     content = content,
                 ) else if (rail) Column(Modifier.fillMaxSize()) {
                     WindowTitleBar(onHome = { select(Destination.Feed) })

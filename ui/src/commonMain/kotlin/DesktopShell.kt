@@ -52,6 +52,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchor
+import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchorPref
+import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerArea
+import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerSpot
+import io.gitlab.marcosfariasdev.tyba.core.player.nearest
+import io.gitlab.marcosfariasdev.tyba.core.player.snackbarLift
+import io.gitlab.marcosfariasdev.tyba.core.player.spot
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_move_bottom_left
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_move_bottom_right
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_move_middle_left
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_move_middle_right
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_move_top_left
+import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_move_top_right
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -169,7 +201,6 @@ internal fun TopNavShell(
     search: BrowseSession,
     onSearch: (String) -> Unit,
     onHome: () -> Unit,
-    player: PlayerUi,
     content: @Composable (Modifier) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
@@ -186,7 +217,6 @@ internal fun TopNavShell(
             Header(entries, settings, library, search, onSearch, onHome, focus)
             content(Modifier.weight(1f))
         }
-        FloatingPlayer(player, Modifier.align(Alignment.BottomEnd).padding(Spacing.xl))
     }
 }
 
@@ -284,7 +314,7 @@ private fun SearchField(library: Library, search: BrowseSession, onSearch: (Stri
     )
 }
 
-/** The mini-player as a card over the content: the top-bar and rail layouts. */
+/** The mini-player as a card over the content: the top-bar and rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions. */
 @Composable
 internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     if (player.expanded) return
@@ -292,36 +322,100 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     val st by player.platform.engine.state.collectAsState()
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
-    Surface(modifier.semantics { isTraversalGroup = true }.width(Sizes.floatingPlayer).shadow(12.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+    val anchorPref = rememberPref(player.library, MiniPlayerAnchorPref)
+    val anchor = anchorPref.value
+    val reduce = reduceMotion()
+    val density = LocalDensity.current
+    DisposableEffect(Unit) { onDispose { player.floatingLift = 0.dp } }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        var card by remember { mutableStateOf(IntSize.Zero) }
+        val area = MiniPlayerArea(
+            constraints.maxWidth, constraints.maxHeight, card.width, card.height,
+            with(density) { Spacing.xl.roundToPx() }, with(density) { Sizes.header.roundToPx() },
+        )
+        val target = area.spot(anchor)
+        val position = remember { Animatable(Offset(target.x.toFloat(), target.y.toFloat()), Offset.VectorConverter) }
+        var dragging by remember { mutableStateOf(false) }
+        suspend fun settle(s: MiniPlayerSpot) {
+            val to = Offset(s.x.toFloat(), s.y.toFloat())
+            if (reduce || card == IntSize.Zero) position.snapTo(to) else position.animateTo(to, spring(stiffness = Spring.StiffnessMediumLow))
+        }
+        LaunchedEffect(target, card) { if (!dragging) settle(target) }
+        LaunchedEffect(anchor, area) {
+            player.floatingLift = with(density) { area.snackbarLift(anchor, Sizes.snackbarMax.roundToPx().coerceAtMost(area.width)).toDp() }
+        }
+        if (dragging) for (a in MiniPlayerAnchor.entries) {
+            val s = area.spot(a)
+            Box(Modifier.offset { IntOffset(s.x, s.y) }.size(with(density) { card.width.toDp() }, with(density) { card.height.toDp() }).border(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), shape))
+        }
+        val labels = MiniPlayerAnchor.entries.map { it to stringResource(it.moveLabel()) }
         val open = stringResource(Res.string.shell_open_player)
         val loading = stringResource(Res.string.a11y_sr_loading)
-        // why: mpv's video is a heavyweight GL canvas that takes every click over it, so the rest of the card opens the player
-        Column(Modifier.clickable(onClickLabel = open) { player.expanded = true }) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
-                // why: the desktop renderer needs a composed surface to keep drawing video
-                if (!np.audioOnly) player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
-                else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
-                // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
-                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
-                if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
-                ScrimIcon(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd))
-            }
-            if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
-            Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                    np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Surface(
+            Modifier
+                .offset { position.value.round() }
+                .graphicsLayer { alpha = if (card == IntSize.Zero) 0f else 1f }
+                .onSizeChanged { card = it }
+                .semantics {
+                    isTraversalGroup = true
+                    customActions = labels.map { (a, label) -> CustomAccessibilityAction(label) { anchorPref.set(a); true } }
                 }
-                FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
-                    if (st.buffering) LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
-                    else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
-                    else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                .width(Sizes.floatingPlayer)
+                .shadow(if (dragging) 24.dp else 12.dp, shape),
+            shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ) {
+            // why: mpv's video is a heavyweight GL canvas that takes every pointer event over it, so on desktop only the title row and the rest of the card start a drag, and a tap there opens the player
+            Column(
+                Modifier
+                    .pointerInput(area, reduce) {
+                        detectDragGestures(
+                            onDragStart = { dragging = true },
+                            onDrag = { change, delta -> change.consume(); scope.launch { position.snapTo(position.value + Offset(delta.x, delta.y)) } },
+                            onDragEnd = {
+                                val to = area.nearest(position.value.x, position.value.y)
+                                anchorPref.set(to)
+                                scope.launch { settle(area.spot(to)); dragging = false }
+                            },
+                            onDragCancel = { scope.launch { settle(area.spot(anchor)); dragging = false } },
+                        )
+                    }
+                    .clickable(onClickLabel = open) { player.expanded = true },
+            ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+                    // why: the desktop renderer needs a composed surface to keep drawing video
+                    if (!np.audioOnly) player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
+                    else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                    // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
+                    if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
+                    ScrimIcon(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd))
                 }
-                IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { scope.launch { player.controller.next() } })
-                IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
+                if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
+                Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
+                        if (st.buffering) LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
+                        else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+                        else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                    }
+                    IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { scope.launch { player.controller.next() } })
+                    IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
+                }
             }
         }
     }
+}
+
+private fun MiniPlayerAnchor.moveLabel(): StringResource = when (this) {
+    MiniPlayerAnchor.TOP_LEFT -> Res.string.miniplayer_move_top_left
+    MiniPlayerAnchor.TOP_RIGHT -> Res.string.miniplayer_move_top_right
+    MiniPlayerAnchor.MIDDLE_LEFT -> Res.string.miniplayer_move_middle_left
+    MiniPlayerAnchor.MIDDLE_RIGHT -> Res.string.miniplayer_move_middle_right
+    MiniPlayerAnchor.BOTTOM_LEFT -> Res.string.miniplayer_move_bottom_left
+    MiniPlayerAnchor.BOTTOM_RIGHT -> Res.string.miniplayer_move_bottom_right
 }
 
 /** White icon button with a soft dark shadow copy beneath it, for controls drawn over the picture. */
