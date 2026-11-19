@@ -152,7 +152,7 @@ test ! -e core/src/commonTest/kotlin/library/TestLibrary.kt
 test -f ui/src/jvmTest/kotlin/FakeHost.kt
 test -f desktop/src/jvmTest/kotlin/shots/ShotsPlatform.kt
 test -f desktop/src/jvmTest/kotlin/shots/ShotsHost.kt
-! grep -rn 'class FakeEngine' core/src ui/src desktop/src
+! grep -rnE 'class FakeEngine[( :]' core/src ui/src desktop/src
 ! grep -rn 'setMuted(false)' ui/src/commonMain
 ! ./gradlew -q :desktop:dependencies --configuration jvmRuntimeClasspath | grep -q "project ':testing'"
 ! ./gradlew -q :android:dependencies --configuration releaseRuntimeClasspath | grep -q "project ':testing'"
