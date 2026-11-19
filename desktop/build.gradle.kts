@@ -59,6 +59,10 @@ compose.desktop {
         mainClass = "io.gitlab.marcosfariasdev.tyba.desktop.MainKt"
         // why: the Flatpak builds libmpv into /app/lib (player comes in a later step).
         jvmArgs("-Djna.library.path=/app/lib", "-Dmpv.kmp.native.dir=/app/lib")
+        // why: with no cap the heap grows to a quarter of RAM and never gives it back (1.9-3 GB measured, #8); 512m held at 2000 subscriptions
+        // with no OOM, so 768m leaves headroom for image decodes. The periodic GC and free ratios return idle heap to the OS.
+        // Keep scripts/portable.sh (which bypasses jvmArgs) in step.
+        jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30")
         nativeDistributions {
             packageName = "tyba"
             packageVersion = project.version.toString()

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
@@ -91,7 +92,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
     }
 
-    fun launchOp(errorKey: suspend (Throwable) -> String = { getString(Res.string.common_failed, it.message ?: it.toString()) }, block: suspend () -> String) {
+    fun launchOp(errorKey: suspend (Throwable) -> String = { getString(Res.string.common_failed, it.errorText()) }, block: suspend () -> String) {
         scope.launch {
             busy = true
             try { notices.show(try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { errorKey(e) }) } finally { busy = false }
@@ -124,7 +125,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
         if (file != null) scope.launch {
             try { pendingRestore = library.previewRestore(file.readBytes()) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
-                notices.show(getString(Res.string.common_failed, e.message ?: e.toString()))
+                notices.show(getString(Res.string.common_failed, e.errorText()))
             }
         }
     }

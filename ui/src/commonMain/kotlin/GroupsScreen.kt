@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
@@ -289,7 +290,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                         else library.updateGroup(start.copy(name = name, types = types, sources = sources, allChannels = all), picked)
                         onBack()
                     } catch (e: IllegalArgumentException) {
-                        error = e.message
+                        error = e.errorText()
                     }
                 }
             }) { Text(stringResource(Res.string.common_save)) }
