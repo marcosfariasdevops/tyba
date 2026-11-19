@@ -40,7 +40,6 @@ public class Pacer(private val now: () -> Long) {
         private set
     private var streak = 0
 
-    /** How long the next call would wait now. */
     internal fun blockedFor(): Long = (nextAt - now()).coerceAtLeast(0)
 
     internal suspend fun acquire(limit: RateLimit, host: String) {
