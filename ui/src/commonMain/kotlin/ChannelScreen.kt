@@ -69,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.localChannelItems
@@ -177,8 +176,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     val c = info
                     if (c == null) return@item ChannelHeaderSkeleton(layout, compact)
                     val name = c.name
-                    val sourceName = if (route.source == RSS_SOURCE) stringResource(Res.string.source_rss)
-                    else extensions.firstOrNull { it.id == route.source }?.name ?: route.source
+                    val sourceName = sourceLabel(route.source, extensions)
                     val bannerHeight = ((width - layout.inset * 2) / 6).coerceAtMost(120.dp)
                     val subButton: @Composable () -> Unit = {
                         if (sub == null) FilledTonalButton({ subscribing = true }) {

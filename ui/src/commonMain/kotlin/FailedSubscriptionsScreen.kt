@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.refreshSubscription
@@ -51,10 +50,7 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
             else -> SettingsPage {
                 SettingsGroup {
                     for (sub in list) {
-                        val source = when (sub.source) {
-                            RSS_SOURCE -> stringResource(Res.string.source_rss)
-                            else -> extensions.firstOrNull { it.id == sub.source }?.name ?: stringResource(Res.string.subs_source_missing, sub.source)
-                        }
+                        val source = sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
                         var menu by remember { mutableStateOf(false) }
                         val busy = sub.key.toString() in retrying
                         SettingRow(

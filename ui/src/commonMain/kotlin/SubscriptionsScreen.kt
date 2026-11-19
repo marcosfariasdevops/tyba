@@ -73,11 +73,12 @@ import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groups
-import io.gitlab.marcosfariasdev.tyba.core.library.includes
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
@@ -95,6 +96,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     val groups by remember { library.groups() }.collectAsState(null)
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
     var pickedCategories by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -113,7 +115,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
     val group = groups.orEmpty().firstOrNull { it.id == groupId }
     val subs = loaded.orEmpty()
-    val inGroup = if (group == null) subs else subs.filter { s -> group.includes(s.source, memberships[s.key].orEmpty().any { it.id == group.id }) }
+    val inGroup = if (group == null) subs else {
+        val shownKeys = grouped?.membersOf(group.id).orEmpty().map { it.key }.toSet()
+        subs.filter { it.key in shownKeys }
+    }
     val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -144,11 +149,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
                 items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
-                    val label = when (sub.source) {
-                        RSS_SOURCE -> stringResource(Res.string.source_rss)
-                        else -> extensions.firstOrNull { it.id == sub.source }?.name
-                            ?: stringResource(Res.string.subs_source_missing, sub.source)
-                    }
+                    val label = sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
                     var menu by remember { mutableStateOf(false) }
                     val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
                     Box {
@@ -342,3 +343,7 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
         categories?.let { CategoryIcons(it) }
     }
 }
+
+@Composable
+internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String =
+    sourceName(source, extensions, stringResource(Res.string.source_rss), missing)
