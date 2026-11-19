@@ -59,6 +59,9 @@ Casting comes later.
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.
   - Pinned items and manual downloads are never evicted.
 
+### Privacy
+- An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0017](adr/0017-app-lock-gates-ui.md))
+
 ### Updates
 - Desktop: Flathub, once public. Until then, a `.flatpak` bundle from releases.
 - Android: an in-app check of GitLab releases. F-Droid later.

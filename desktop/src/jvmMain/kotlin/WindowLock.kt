@@ -26,7 +26,7 @@ internal fun LockOnLeave(window: Window, lock: AppLock) = DisposableEffect(windo
     onDispose { window.removeWindowFocusListener(listener) }
 }
 
-/** Ctrl+L locks; the key passes on while the lock is off. */
+// why: while the lock is off Ctrl+L passes on to the focused field
 internal fun lockShortcut(lock: AppLock, e: KeyEvent): Boolean {
     if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || e.key != Key.L || !lock.enabled.value) return false
     lock.lockNow()
