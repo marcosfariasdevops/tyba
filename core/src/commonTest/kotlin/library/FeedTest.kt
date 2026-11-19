@@ -86,6 +86,15 @@ class FeedTest {
         return l
     }
 
+    @Test fun refreshPrunesOldItems() = runBlocking<Unit> {
+        val day = 86_400_000L
+        val l = testLibrary(now = 200 * day)
+        l.db.subscriptions().upsert(Subscription("a", "c1", "c1"))
+        l.db.feed().upsertAll(listOf(item("old").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh").copy(fetchedAtMillis = 200 * day - 1 * day)))
+        l.refresh()
+        assertEquals(listOf("fresh"), l.db.feed().observe().first().map { it.itemId })
+    }
+
     @Test fun refreshReportsProgress() = runBlocking<Unit> {
         val seen = java.util.Collections.synchronizedList(mutableListOf<RefreshProgress>())
         mixedLibrary().refresh { seen += it }
