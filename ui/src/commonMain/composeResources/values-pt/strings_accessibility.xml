@@ -8,4 +8,8 @@
     <string name="a11y_animations_system">Seguir o sistema</string>
     <string name="a11y_animations_on">Ativadas</string>
     <string name="a11y_animations_off">Desativadas</string>
+    <string name="a11y_cc_off">Desativada</string>
+    <string name="a11y_cc_protan">Protanopia</string>
+    <string name="a11y_cc_deutan">Deuteranopia</string>
+    <string name="a11y_cc_tritan">Tritanopia</string>
 </resources>

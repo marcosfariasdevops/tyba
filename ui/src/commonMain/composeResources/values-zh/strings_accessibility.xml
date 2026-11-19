@@ -8,4 +8,8 @@
     <string name="a11y_animations_system">跟随系统</string>
     <string name="a11y_animations_on">开启</string>
     <string name="a11y_animations_off">关闭</string>
+    <string name="a11y_cc_off">关闭</string>
+    <string name="a11y_cc_protan">红色盲（Protanopia）</string>
+    <string name="a11y_cc_deutan">绿色盲（Deuteranopia）</string>
+    <string name="a11y_cc_tritan">蓝色盲（Tritanopia）</string>
 </resources>
