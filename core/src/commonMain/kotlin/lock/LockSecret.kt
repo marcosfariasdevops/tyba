@@ -57,7 +57,7 @@ internal fun hashSecret(secret: String, iterations: Int = PBKDF2_ITERATIONS): St
     return "$HASH_SCHEME\$$iterations\$${b64.encodeToString(salt)}\$${b64.encodeToString(pbkdf2(secret, salt, iterations))}"
 }
 
-/** False for a stored value it cannot read, never an exception: a damaged hash must not open the lock. */
+// why: a stored value it cannot read is false, never an exception, so a damaged hash cannot open the lock
 internal fun verifySecret(secret: String, stored: String?): Boolean {
     val parts = stored?.split('$') ?: return false
     if (parts.size != 4 || parts[0] != HASH_SCHEME) return false
@@ -76,7 +76,7 @@ private fun pbkdf2(secret: String, salt: ByteArray, iterations: Int): ByteArray 
     }
 }
 
-/** 0 while the first failures are free, then 30 s doubling per failure, capped at an hour. */
+// why: capped at an hour, since the recovery code shares this count
 internal fun waitAfter(failures: Int): Long {
     if (failures <= FREE_FAILURES) return 0
     val doublings = (failures - FREE_FAILURES - 1).coerceAtMost(8)
@@ -88,7 +88,6 @@ internal fun newRecoveryCode(): String = String(CharArray(RECOVERY_LENGTH) { REC
 /** XXXX-XXXX-XXXX, as shown at setup. */
 public fun formatRecoveryCode(code: String): String = code.chunked(4).joinToString("-")
 
-/** Typed case, spaces and dashes do not matter. */
 internal fun normalizeRecoveryCode(input: String): String = input.uppercase().filter { it.isLetterOrDigit() }
 
 /** One try at the PIN, password or recovery code. */
