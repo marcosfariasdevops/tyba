@@ -166,7 +166,7 @@ internal fun TopNavShell(
     entries: List<NavEntry>,
     settings: NavEntry,
     library: Library,
-    search: SearchSession,
+    search: BrowseSession,
     onSearch: (String) -> Unit,
     onHome: () -> Unit,
     player: PlayerUi,
@@ -191,14 +191,14 @@ internal fun TopNavShell(
 }
 
 @Composable
-private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: SearchSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester) {
+private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester) {
     val controls = LocalWindowControls.current
     if (controls == null) HeaderRow(entries, settings, library, search, onSearch, onHome, focus, null)
     else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, library, search, onSearch, onHome, focus, controls) }
 }
 
 @Composable
-private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: SearchSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
+private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.semantics { isTraversalGroup = true }.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
@@ -235,7 +235,7 @@ private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Libr
 }
 
 @Composable
-private fun SearchField(library: Library, search: SearchSession, onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
+private fun SearchField(library: Library, search: BrowseSession, onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
