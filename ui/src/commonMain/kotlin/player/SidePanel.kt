@@ -47,7 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.observePartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
-import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
@@ -142,7 +142,8 @@ internal fun SidePanel(
             }
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
-                onPlay = { scope.launch { player.library.removeFromQueue(it.id); player.controller.open(it.toPlayItem()) } },
+                playing = n.item,
+                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let(player.controller::open) } },
                 modifier = content,
                 thumbnail = thumbnail,
             )

@@ -32,6 +32,122 @@ class QueueTest {
     }
 
     @Test
+    fun advanceKeepsPlayedAndPointsAtCurrent() = runTest {
+        val l = filled()
+        assertEquals("a", l.advanceQueue()?.itemId)
+        assertEquals("b", l.advanceQueue()?.itemId)
+        val q = l.queue().first()
+        assertEquals(listOf("a", "b", "c"), q.map { it.itemId })
+        assertEquals(1, q.pointerIndex())
+        assertEquals(listOf("a"), q.played().map { it.itemId })
+        assertEquals(listOf("c"), q.upNext().map { it.itemId })
+    }
+
+    @Test
+    fun endOfQueueKeepsPointerOnLast() = runTest {
+        val l = filled()
+        repeat(3) { l.advanceQueue() }
+        assertNull(l.advanceQueue())
+        assertEquals(2, l.queue().first().pointerIndex())
+    }
+
+    @Test
+    fun retreatMovesPointerBackThenReleasesFirstRow() = runTest {
+        val l = filled()
+        repeat(3) { l.advanceQueue() }
+        assertEquals("b", l.retreatQueue(item("c"))?.itemId)
+        assertEquals("a", l.retreatQueue(item("b"))?.itemId)
+        assertNull(l.retreatQueue(item("a")))
+        assertEquals(-1, l.queue().first().pointerIndex())
+        assertNull(l.retreatQueue(item("zzz")))
+    }
+
+    @Test
+    fun retreatIgnoresItemsFromOutsideTheQueue() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        assertNull(l.retreatQueue(item("outside")))
+        assertEquals(1, l.queue().first().pointerIndex())
+    }
+
+    @Test
+    fun playFromQueueMovesPointerWithoutRemoving() = runTest {
+        val l = filled()
+        val c = l.queue().first()[2]
+        assertEquals("c", l.playFromQueue(c.id)?.itemId)
+        assertEquals(listOf("a", "b", "c"), l.ids())
+        assertEquals(2, l.queue().first().pointerIndex())
+    }
+
+    @Test
+    fun playNextInsertsAfterPointer() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        l.playNext(item("x"))
+        assertEquals(listOf("a", "b", "x", "c"), l.ids())
+    }
+
+    @Test
+    fun playNextOfAPlayedItemMovesItAfterPointer() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        l.playNext(item("a"))
+        assertEquals(listOf("b", "a", "c"), l.ids())
+        assertEquals(0, l.queue().first().pointerIndex())
+    }
+
+    @Test
+    fun enqueueOfAPlayedItemMovesItToTheEnd() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        l.enqueue(item("a"))
+        assertEquals(listOf("b", "c", "a"), l.ids())
+        assertEquals(listOf("c", "a"), l.queue().first().upNext().map { it.itemId })
+        l.enqueue(item("c"))
+        assertEquals(listOf("b", "c", "a"), l.ids())
+    }
+
+    @Test
+    fun removingTheCurrentRowFallsBackToThePreviousOne() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        l.removeFromQueue(l.queue().first()[1].id)
+        assertEquals(listOf("a", "c"), l.ids())
+        assertEquals(0, l.queue().first().pointerIndex())
+        l.removeFromQueue(l.queue().first()[0].id)
+        assertEquals(-1, l.queue().first().pointerIndex())
+    }
+
+    @Test
+    fun reorderingAcrossThePointerChangesPlayedness() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        l.moveInQueue(l.queue().first()[0].id, 2)
+        assertEquals(listOf("b", "c", "a"), l.ids())
+        assertEquals(listOf("c", "a"), l.queue().first().upNext().map { it.itemId })
+    }
+
+    @Test
+    fun clearPlayedKeepsCurrentAndUpNext() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        l.clearPlayed()
+        assertEquals(listOf("b", "c"), l.ids())
+        assertEquals(0, l.queue().first().pointerIndex())
+    }
+
+    @Test
+    fun playedIsTrimmedToTheCap() = runTest {
+        val l = testLibrary()
+        repeat(MAX_PLAYED + 10) { l.enqueue(item("i$it")) }
+        repeat(MAX_PLAYED + 10) { l.advanceQueue() }
+        val q = l.queue().first()
+        assertEquals(MAX_PLAYED, q.played().size)
+        assertEquals("i${MAX_PLAYED + 9}", q.last().itemId)
+        assertEquals("i9", q.first().itemId)
+    }
+
+    @Test
     fun move() = runTest {
         val l = filled()
         suspend fun idOf(x: String) = l.queue().first().first { it.itemId == x }.id
@@ -47,14 +163,10 @@ class QueueTest {
     }
 
     @Test
-    fun removeClearTake() = runTest {
+    fun removeAndClear() = runTest {
         val l = filled()
         l.removeFromQueue(l.queue().first()[1].id)
         assertEquals(listOf("a", "c"), l.ids())
-        assertEquals("a", l.takeNext()?.itemId)
-        assertEquals("c", l.takeNext()?.itemId)
-        assertNull(l.takeNext())
-        l.enqueue(item("z"))
         l.clearQueue()
         assertEquals(emptyList(), l.ids())
     }

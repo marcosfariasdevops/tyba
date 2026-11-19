@@ -38,6 +38,7 @@
     <string name="queue_title">Fila</string>
     <string name="queue_now_playing">Reproduzindo agora</string>
     <string name="queue_clear">Limpar fila</string>
+    <string name="queue_clear_played">Limpar reproduzidos</string>
     <string name="queue_clear_title">Limpar a fila?</string>
     <string name="player_volume">Volume</string>
     <string name="player_mute">Silenciar</string>

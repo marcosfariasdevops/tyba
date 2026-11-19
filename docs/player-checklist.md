@@ -43,6 +43,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Pause history records nothing | [ ] | [ ] |
 | Queue: add, play next, reorder, clear, auto-advance | [ ] | [ ] |
 | Queue: Shift+N / Shift+P; notification next/previous | [ ] | [ ] |
+| Queue keeps played items: dimmed above Now playing, list opens at the current row, tap plays without removing, X and swipe remove, Clear played, survives a restart | [ ] | [ ] |
 | Background audio and mini-player | [ ] | [ ] |
 | Lock-screen/notification controls | n/a | [ ] |
 | Auto PiP on Home with video | n/a | [ ] |
