@@ -29,6 +29,7 @@ Research, implement only if valid (see answer 6):
 7. **Unchecked repo on restore**: not restored, and the grants of extensions installed from it are dropped. Subscriptions, history and other data restore as usual.
 8. **Checked repo with a different key**: the backup's key replaces the pinned one (same outcome as remove and re-add). Unchecked: the current key stays.
 9. **Backup without repos**: the restore dialog looks as today, no repo list.
+10. **Grants for extensions not installed (supersedes the "extension not installed" part of answer 2)**: keep them pending. Restore keeps a backup grant whose extension is not installed (normalised; dropped only if the domain is invalid), and it applies when the extension is installed later, as today (`ReposTest.restoredGrantsApplyToRepoInstall`). A grant row holds only extensionId + domain, so its repo is unknowable offline; this is safe because the extension can only be installed from a pinned repo, and the trust module checks pending grants against that manifest at install time and drops the ones that fail. Grants of installed extensions whose repo is unchecked are still dropped (answer 7); grants that fail validation for an installed extension are still dropped and counted (answer 2). A manual install still never inherits pending grants.
 
 ## Assumptions
 
