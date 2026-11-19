@@ -53,25 +53,40 @@ class WholeAppCorrectionTest {
 
     @Test fun nullMatrixLeavesPixelUnchanged() = assertClose(source, render(null))
 
-    @Test fun wholeAppLeavesRolesUncorrected() = runComposeUiTest {
-        var primary: Color? = null
-        var applied: Color? = null
-        setContent {
-            TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true)) {
-                primary = MaterialTheme.colorScheme.primary
-                applied = source.appCorrected
+    private fun renderMedia(wholeApp: Boolean): Color {
+        var pixel = Color.Unspecified
+        runComposeUiTest {
+            setContent {
+                TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA, correctionIntensity = CorrectionIntensity.STRONG, wholeApp = wholeApp)) {
+                    Box(Modifier.testTag("box").size(8.dp).mediaCorrection().background(source))
+                }
             }
+            waitForIdle()
+            val map = onNodeWithTag("box").captureToImage().toPixelMap()
+            pixel = map[map.width / 2, map.height / 2]
         }
-        waitForIdle()
-        assertEquals(TybaDark.primary, primary)
-        assertEquals(source, applied)
+        return pixel
     }
 
-    @Test fun windowMatrixOnlyInWholeApp() {
-        assertNull(Accessibility(correction = CorrectionType.DEUTERANOPIA).windowMatrix)
-        assertTrue(Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true).windowMatrix != null)
-        assertNull(Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true, highContrast = true).windowMatrix)
-        assertNull(Accessibility(wholeApp = true).windowMatrix)
+    @Test fun wholeAppCorrectsRolesToo() = runComposeUiTest {
+        var primary: Color? = null
+        setContent {
+            TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true)) { primary = MaterialTheme.colorScheme.primary }
+        }
+        waitForIdle()
+        assertTrue(primary != TybaDark.primary)
+    }
+
+    @Test fun mediaMatrixOnlyInWholeApp() {
+        assertNull(Accessibility(correction = CorrectionType.DEUTERANOPIA).mediaMatrix)
+        assertTrue(Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true).mediaMatrix != null)
+        assertNull(Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true, highContrast = true).mediaMatrix)
+        assertNull(Accessibility(wholeApp = true).mediaMatrix)
+    }
+
+    @Test fun mediaCorrectionFiltersOnlyInWholeApp() {
+        assertClose(source.corrected(matrix), renderMedia(true))
+        assertClose(source, renderMedia(false))
     }
 
     @Test fun wholeAppActiveTable() {
