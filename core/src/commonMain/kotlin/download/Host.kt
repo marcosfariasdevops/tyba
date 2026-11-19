@@ -19,20 +19,15 @@ public interface DownloadHost {
     /** Joins a video-only and an audio-only file into [out] without re-encoding. [out] may have any extension (it is a temp name). */
     public suspend fun mux(video: File, audio: File, out: File)
 
-    /** True when [fetchManifest] works (desktop, ffmpeg). Android: false, manifest-only items are "Download unavailable". */
-    public val supportsManifests: Boolean
+    /** Null where manifests cannot be saved (Android): manifest-only items are "Download unavailable". */
+    public val manifests: ManifestFetcher?
+}
 
-    /**
-     * Saves the HLS/DASH manifest at [url] into [out] ([muxExtension] container, any file name), sending [headers],
-     * video capped at [maxHeight] (null: best), no video when [audioOnly]. Reports bytes written so far.
-     * Cancelling the coroutine stops the work.
-     */
-    public suspend fun fetchManifest(
-        url: String,
-        headers: Map<String, String>,
-        maxHeight: Int?,
-        audioOnly: Boolean,
-        out: File,
-        onProgress: (bytes: Long) -> Unit,
-    )
+/**
+ * Saves the HLS/DASH manifest at [url] into [out] ([DownloadHost.muxExtension] container, any file name), sending [headers],
+ * video capped at [maxHeight] (null: best), no video when [audioOnly]. Reports bytes written so far.
+ * Cancelling the coroutine stops the work.
+ */
+public fun interface ManifestFetcher {
+    public suspend fun fetch(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (bytes: Long) -> Unit)
 }

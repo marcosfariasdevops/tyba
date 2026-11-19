@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
-import io.gitlab.marcosfariasdev.tyba.core.library.playbackAudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.playbackQuality
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
@@ -10,7 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.recordPartProgress
@@ -50,8 +49,8 @@ public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 /** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
 public const val MUSIC_AUDIO_ONLY_SETTING: String = "player.musicAudioOnly"
 
-public fun Library.musicAudioOnly(): Flow<Boolean> = db.settings().observe(MUSIC_AUDIO_ONLY_SETTING).map { it == "true" }
-public suspend fun Library.setMusicAudioOnly(on: Boolean): Unit = db.settings().put(Setting(MUSIC_AUDIO_ONLY_SETTING, on.toString()))
+public fun Library.musicAudioOnly(): Flow<Boolean> = pref(MusicAudioOnlyPref)
+public suspend fun Library.setMusicAudioOnly(on: Boolean): Unit = set(MusicAudioOnlyPref, on)
 
 internal fun isMusic(item: PlayItem, detail: Detail?): Boolean =
     item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
@@ -167,7 +166,7 @@ public class PlayerController(
         library.recordPartProgress(np.item, PartRef(p.id, np.partIndex!! + 1, np.parts.size, kind), pos, dur)
     }
 
-    private fun titled(np: NowPlaying): PlayItem = np.part?.takeIf { np.parts.size >= 2 }?.let { np.item.copy(title = "${np.item.title} · ${it.title}") } ?: np.item
+    private fun titled(np: NowPlaying): PlayItem = titled(np.item, np.detail, np.partIndex)
 
     /** The only way a load starts: cancels the previous one, so the last request wins. */
     private fun launchLoad(block: suspend () -> Unit): Job {
@@ -194,57 +193,28 @@ public class PlayerController(
         lastRecordMillis = library.clock()
         var index: Int? = null
         try {
-            val local = library.localMedia(item.source, item.itemId)
-            val (detail, fetched, segments) = coroutineScope {
+            val (r, segments) = coroutineScope {
                 val seg = async { if (item.source == RSS_SOURCE) emptyList() else library.fetchSegments(item) }
-                if (local != null) Triple(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), seg.await())
-                else if (item.source == RSS_SOURCE) Triple(null, podcastStreams(item), seg.await())
-                else {
-                    val rt = library.openRuntime(item.source, item.sourceId) ?: throw IllegalStateException("No extension for ${item.source}")
-                    rt.use {
-                        val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
-                        val parts = d?.parts.orEmpty()
-                        if (parts.isEmpty()) Triple(d, it.streams(item.itemId), seg.await())
-                        else {
-                            val i = partIndex ?: parts.map { p -> p.id }.let { ids -> library.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
-                            index = i
-                            seg.cancel()
-                            Triple(d, it.streams(parts[i].id), emptyList())
-                        }
-                    }
-                }
+                val r = library.resolveMedia(item, partIndex, reuse)
+                if (r.partIndex != null) seg.cancel()
+                r to (if (r.partIndex != null) emptyList() else seg.await())
             }
-            val streams = fetched.copy(subtitles = prepared(fetched.subtitles, fetched.playerHeaders))
-            val live = streams.live || item.type == ContentType.LIVE
-            val quality = library.playbackQuality()
-            val audioQuality = library.playbackAudioQuality()
-            val language = pickAudioLanguage(
-                audioLanguagesOf(streams), systemLanguage(), originalAudioOf(streams), library.db.settings().get(AUDIO_SETTING),
-            )
-            val audioOnly = local?.audioOnly == true || library.db.settings().get(AUDIO_ONLY_SETTING) == "true" ||
-                (isMusic(item, detail) && library.db.settings().get(MUSIC_AUDIO_ONLY_SETTING) == "true")
-            subtitleLanguage = when (val want = library.db.settings().get(CAPTIONS_SETTING)?.ifEmpty { null }) {
-                null -> library.db.settings().get(SUBTITLES_SETTING).orEmpty()
-                else -> {
-                    val target = if (want == APP_LANGUAGE) systemLanguage() else want
-                    val spoken = spokenLanguage(streams, language)
-                    // why: an unknown spoken language is more often the user's own than not; captions stay off
-                    if (spoken != null && primary(spoken) != primary(target)) target else ""
-                }
-            }
-            val shown = NowPlaying(item, detail = detail, partIndex = index)
-            val start = if (live) 0 else shown.part?.let { library.resumePartPosition(item, it.id) } ?: library.resumePosition(item)
-            // why: the remembered captions language follows the user to sources that only offer it machine-translated
-            val translation = subtitleLanguage.takeIf { it.isNotEmpty() && !hasSubtitle(streams, it) }
-                ?.let { translatedSubtitle(streams, it, translatedLabel(it)) }?.let { prepared(listOf(it), streams.playerHeaders).single() }
+            index = r.partIndex
+            val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
+            val prefs = library.playbackPrefs()
+            val part = r.detail?.parts?.getOrNull(index ?: -1)
+            val start = if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
+            val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
+            subtitleLanguage = p.subtitleLanguage
+            val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
             preparedTranslation = translation
-            val source = buildSource(titled(shown), streams, quality, language, audioOnly, start, translation, audioQuality)
+            val source = if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation)
             engine.load(source)
-            engine.setSpeed(if (live) 1f else savedSpeed())
+            engine.setSpeed(p.speed)
             engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, detail, streams, segments, live, quality, language, audioOnly, local != null, translation?.language, index, audioQuality)
+            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality)
             updateNavigation()
-            if (live) library.recordProgress(item, 0, null, true)
+            if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -253,8 +223,6 @@ public class PlayerController(
             _notices.emit(PlayerNotice.Failed(msg))
         }
     }
-
-    private suspend fun savedSpeed(): Float = library.db.settings().get(SPEED_SETTING)?.toFloatOrNull()?.coerceIn(SPEEDS.first(), SPEEDS.last()) ?: 1f
 
     private suspend fun saveProgress() {
         val np = _nowPlaying.value ?: return
@@ -275,7 +243,7 @@ public class PlayerController(
         if (_nowPlaying.value?.live == true) return
         val v = speed.coerceIn(SPEEDS.first(), SPEEDS.last())
         engine.setSpeed(v)
-        scope.launch { library.db.settings().put(Setting(SPEED_SETTING, v.toString())) }
+        scope.launch { library.set(SpeedPref, v) }
     }
 
     public fun stepSpeed(up: Boolean) {
@@ -295,7 +263,7 @@ public class PlayerController(
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioLanguage = lang)
         val remember = if (lang == np.streams?.let(::originalAudioOf)) ORIGINAL_AUDIO else lang
-        scope.launch { library.db.settings().put(Setting(AUDIO_SETTING, remember.orEmpty())) }
+        scope.launch { library.set(AudioLanguagePref, remember.orEmpty()) }
         if (np.streams?.let(::hasAdaptive) == true) {
             val p = lang?.substringBefore('-')?.lowercase()
             engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
@@ -306,7 +274,7 @@ public class PlayerController(
     public fun setAudioOnly(on: Boolean) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioOnly = on)
-        scope.launch { library.db.settings().put(Setting(AUDIO_ONLY_SETTING, on.toString())) }
+        scope.launch { library.set(AudioOnlyPref, on) }
         reload()
     }
 
@@ -332,7 +300,7 @@ public class PlayerController(
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
         subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
-        scope.launch { library.db.settings().put(Setting(SUBTITLES_SETTING, subtitleLanguage)) }
+        scope.launch { library.set(SubtitlesLanguagePref, subtitleLanguage) }
     }
 
     /**
@@ -346,7 +314,7 @@ public class PlayerController(
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
         subtitleLanguage = language
-        scope.launch { library.db.settings().put(Setting(SUBTITLES_SETTING, language)) }
+        scope.launch { library.set(SubtitlesLanguagePref, language) }
         if (np.subtitleTranslation == language) { own?.let { engine.selectSubtitle(it.id) }; return }
         scope.launch {
             val sub = translatedSubtitle(streams, language, translatedLabel(language))?.let { prepared(listOf(it), streams.playerHeaders).single() }

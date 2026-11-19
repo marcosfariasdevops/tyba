@@ -119,7 +119,7 @@ class ManagerTest {
         yes.m.download(item("1")); yes.m.runNext()
         assertEquals(DownloadStatus.DONE, yes.row("1").status)
         assertTrue(yes.row("1").path!!.endsWith(".mkv"))
-        assertEquals("manifest:https://m/x.m3u8:1080:false", yes.host.manifests.single())
+        assertEquals("manifest:https://m/x.m3u8:1080:false", yes.host.fetched.single())
     }
 
     @Test fun retries() = runTest {

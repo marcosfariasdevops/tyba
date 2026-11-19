@@ -32,7 +32,7 @@ fun main() {
     val platform = DesktopPlayerPlatform(scope) { windowState }
     val controller = PlayerController(library, platform.engine, scope)
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
-    val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir())).apply { start(); watchPlayback(controller, scope, library.clock) }
+    val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply { start(); watchPlayback(controller, scope, library.clock) }
     val player = PlayerUi(library, controller, platform, downloads)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"

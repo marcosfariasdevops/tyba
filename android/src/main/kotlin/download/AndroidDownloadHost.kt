@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.muxer.MediaMuxerCompat
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.core.download.ManifestFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -36,11 +37,7 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
     }
 
     override val muxExtension = "mp4"
-    override val supportsManifests = false
-
-    override suspend fun fetchManifest(
-        url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (bytes: Long) -> Unit,
-    ): Unit = throw UnsupportedOperationException("HLS/DASH downloads are desktop only")
+    override val manifests: ManifestFetcher? = null
 
     @OptIn(UnstableApi::class)
     override suspend fun mux(video: File, audio: File, out: File) = withContext(Dispatchers.IO) {
