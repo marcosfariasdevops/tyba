@@ -6,6 +6,8 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -117,9 +119,10 @@ private class CategoryWrites(private val lib: Library) {
     }
 }
 
-private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem, writes: CategoryWrites): String? {
+private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem, writes: CategoryWrites, pause: Long = 0): String? {
     writes.cached(item)?.let { return it }
     db.itemCategories().get(item.source, item.itemId)?.let { return it }
+    if (pause > 0) delay(pause)
     val category = try {
         rt.detail(item.itemId).category?.trim().orEmpty()
     } catch (e: CancellationException) {
@@ -131,11 +134,15 @@ private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem, wri
     return category
 }
 
+/** Pause before each detail call to a source under heavy load. */
+public const val HEAVY_CATEGORY_PAUSE_MILLIS: Long = 1_000
+
 /**
  * Reads the source's category of items through their detail, cached per item, for whichever switch is on:
  * auto-grouping puts every subscription not looked at yet into the group for the most common category of its
  * [CHANNEL_SAMPLE] newest items (looked at once, so taking it out of the group sticks); video categories fills in
  * up to [VIDEO_BATCH] items per source from the last 30 days, newest first. A failed call is retried on the next run.
+ * A source under heavy load waits for the refresh round, takes only channels refreshed without error and pauses between calls.
  * Results are written in batches. Returns how many subscriptions it filed into a group.
  */
 public suspend fun Library.categorizePending(): Int = categorizing.withLock {
@@ -146,7 +153,10 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
     val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE }
     try {
         for ((source, ofSource) in subs.groupBy { it.source }) {
-            val pending = if (channels) ofSource.filter { it.category == null } else emptyList()
+            val heavy = isHeavyLoad(source)
+            if (heavy) updates.first { !it.running }
+            val pause = if (heavy) HEAVY_CATEGORY_PAUSE_MILLIS else 0
+            val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()
             val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
             if (pending.isEmpty() && items.isEmpty()) continue
             try { callSourceOrNull(source) { rt ->
@@ -154,14 +164,14 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
                 for (sub in pending) {
                     val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)
                     if (recent.isEmpty()) continue
-                    val categories = recent.map { categoryOf(rt, it, writes) }
+                    val categories = recent.map { categoryOf(rt, it, writes, pause) }
                     if (null in categories) { if (++failures >= MAX_FAILURES_IN_A_ROW) break else continue }
                     failures = 0
                     writes.file(sub, channelCategory(categories.filterNotNull()))
                 }
                 failures = 0
                 for (item in items) {
-                    if (categoryOf(rt, item, writes) == null) { if (++failures >= MAX_FAILURES_IN_A_ROW) break } else failures = 0
+                    if (categoryOf(rt, item, writes, pause) == null) { if (++failures >= MAX_FAILURES_IN_A_ROW) break } else failures = 0
                 }
             } } catch (e: CancellationException) { throw e } catch (e: Exception) { }
         }

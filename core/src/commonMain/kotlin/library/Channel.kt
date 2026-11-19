@@ -82,7 +82,16 @@ public suspend fun Library.channelTab(source: String, creatorId: String, tab: Cr
         }
     }
     if (cursor == null) cachePut(source, creatorId, tab.cacheKey(), page)
+    if (cursor == null && tab == CreatorTab.VIDEOS) countAsCheck(source, creatorId, page.items)
     return page
+}
+
+// why: opening a subscribed channel's page always refreshes it (smart updates), so its first uploads page is that check
+private suspend fun Library.countAsCheck(source: String, creatorId: String, items: List<Item>) {
+    val sub = db.subscriptions().get(source, creatorId) ?: return
+    val now = clock()
+    db.feed().upsertAll(items.map { it.toFeedItem(sub, now) })
+    db.subscriptions().setRefreshed(source, creatorId, now, null)
 }
 
 /** One page of a source playlist (opened from the Playlists tab); not cached. */

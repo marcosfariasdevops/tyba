@@ -87,7 +87,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
-import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.upNext
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
@@ -236,14 +237,14 @@ private class Queued(val id: Long, val item: PlayItem)
 private fun rememberQueue(): List<Queued> {
     val library = LocalPlayerUi.current.library
     val entries by remember(library) { library.queue() }.collectAsState(emptyList())
-    return remember(entries) { entries.map { Queued(it.id, it.toPlayItem()) } }
+    return remember(entries) { entries.upNext().map { Queued(it.id, it.toPlayItem()) } }
 }
 
 @Composable
 private fun rememberPlayQueued(): (Queued) -> Unit {
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    return { q -> scope.launch { player.library.removeFromQueue(q.id); player.controller.open(q.item) } }
+    return { q -> scope.launch { player.library.playFromQueue(q.id)?.let(player.controller::open) } }
 }
 
 @Composable
