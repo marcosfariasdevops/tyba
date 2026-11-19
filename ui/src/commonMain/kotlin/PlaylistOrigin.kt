@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -47,7 +48,7 @@ internal fun OriginChips(library: Library, origin: PlaylistOrigin) {
     val shell = LocalShell.current
     val icons = rememberExtensionIcons(library)
     val extName = origin.extensionId?.let { id ->
-        val names by remember(library) { library.db.extensions().observeInstalled().map { l -> l.associate { it.id to it.name } } }.collectAsState(emptyMap())
+        val names by remember(library) { library.installedExtensions().map { l -> l.associate { it.id to it.name } } }.collectAsState(emptyMap())
         LocalExtensionTexts.current.of(id, names[id] ?: id)
     }.orEmpty()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

@@ -103,10 +103,10 @@ class ChannelTest {
         l.db.subscriptions().upsert(Subscription("s.ext", "b", "B"))
         l.db.feed().upsertAll(listOf(feedItem("s.ext", "a", "a1"), feedItem("s.ext", "b", "b1")))
         assertEquals(listOf("a1"), l.localChannelItems("s.ext", "a").first().map { it.itemId })
-        assertEquals("A", l.subscription("s.ext", "a").first()?.name)
+        assertEquals("A", l.subscriptions.of("s.ext", "a").first()?.name)
 
-        l.unsubscribe("s.ext", "a")
-        assertNull(l.subscription("s.ext", "a").first())
+        l.subscriptions.remove("s.ext", "a")
+        assertNull(l.subscriptions.of("s.ext", "a").first())
         assertEquals(emptyList(), l.localChannelItems("s.ext", "a").first())
         assertEquals(listOf("b1"), l.db.feed().observe().first().map { it.itemId })
     }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.core.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.ui.player.displayLanguage
@@ -58,7 +59,7 @@ internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING)
 internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
     val tag = rememberPref(library, LanguagePref).value
     val manifests by remember(library) {
-        library.db.extensions().observeInstalled().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
+        library.installedExtensions().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
     }.collectAsState(emptyMap())
     CompositionLocalProvider(LocalAppLocale provides tag) {
         // why: Compose resources read the locale once per composition, so a new language needs a fresh tree

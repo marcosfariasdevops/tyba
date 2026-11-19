@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 
 public class Library(
-    public val db: TybaDatabase,
+    internal val db: TybaDatabase,
     public val http: HttpClient = HttpClient {
         expectSuccess = true
         install(HttpTimeout) { requestTimeoutMillis = 30_000 }
@@ -26,6 +26,7 @@ public class Library(
     public val clock: () -> Long = { System.currentTimeMillis() },
     public val chatConnector: ChatConnector = KtorChatConnector(),
 ) {
+    public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
     internal val categorizing: Mutex = Mutex()

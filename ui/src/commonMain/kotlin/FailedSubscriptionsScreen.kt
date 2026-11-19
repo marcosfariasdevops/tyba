@@ -22,11 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.refreshSubscription
-import io.gitlab.marcosfariasdev.tyba.core.library.unsubscribe
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -34,8 +34,8 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
-    val failed by remember { library.db.subscriptions().observeFailed() }.collectAsState(null)
-    val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val failed by remember { library.subscriptions.failed() }.collectAsState(null)
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val shell = LocalShell.current
@@ -94,7 +94,7 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
             text = stringResource(Res.string.subs_unsub_body, sub.name),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.unsubscribe(sub.source, sub.creatorId) } },
+            onConfirm = { scope.launch { library.subscriptions.remove(sub.source, sub.creatorId) } },
             onDismiss = { unsubFor = null },
         )
     }

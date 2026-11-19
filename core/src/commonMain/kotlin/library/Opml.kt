@@ -43,7 +43,7 @@ public suspend fun Library.importOpml(xml: String): ImportResult {
         val k = keyOf(f.xmlUrl)
         Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
     }
-    return mergeImport(subs, opml.folders.map { (name, urls) -> name to urls.map(::keyOf) })
+    return subscriptions.importAll(subs, opml.folders.map { (name, urls) -> name to urls.map(::keyOf) })
 }
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")

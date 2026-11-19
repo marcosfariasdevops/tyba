@@ -131,7 +131,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
             CategoryMode.VIDEO -> Res.string.data_category_video_hint
         }
-        val failed by remember { library.db.subscriptions().observeFailed() }.collectAsState(emptyList())
+        val failed by remember { library.subscriptions.failed() }.collectAsState(emptyList())
         SettingRow(
             stringResource(Res.string.failed_title),
             hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),

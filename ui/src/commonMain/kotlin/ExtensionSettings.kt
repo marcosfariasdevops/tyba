@@ -42,6 +42,9 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.trustRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.uninstall
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.grants
+import io.gitlab.marcosfariasdev.tyba.core.library.extensionRepos
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -80,11 +83,10 @@ private data class Available(val repoUrl: String, val entry: IndexEntry)
 
 @Composable
 internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
-    val dao = library.db.extensions()
-    val allRepos by remember { dao.observeRepos() }.collectAsState(emptyList())
+    val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
     val repos = allRepos.filter { !it.isLocal }
-    val installed by remember { dao.observeInstalled() }.collectAsState(emptyList())
-    val grants by remember { dao.observeGrants() }.collectAsState(emptyList())
+    val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val grants by remember { library.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
     var uninstallId by remember { mutableStateOf<String?>(null) }

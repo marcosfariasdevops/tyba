@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -24,14 +25,14 @@ import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class LayoutSectionsTest {
-    private fun seeded(screen: LayoutScreen, density: FeedDensity): Library = testLibrary().also { lib ->
+    private fun seeded(screen: LayoutScreen, density: FeedDensity): Library = testDatabase().let { db -> testLibrary(db).also { lib ->
         runBlocking {
             lib.createPlaylist("Road trip")
-            lib.db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
+            db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
             lib.createGroup("Fun")
             lib.setDensity(screen, density)
         }
-    }
+    } }
 
     private fun check(screen: LayoutScreen, card: String, row: String, content: @androidx.compose.runtime.Composable (Library) -> Unit) {
         for ((density, shown, hidden) in listOf(Triple(FeedDensity.LIST, row, card), Triple(FeedDensity.AUTO, card, row))) runComposeUiTest {

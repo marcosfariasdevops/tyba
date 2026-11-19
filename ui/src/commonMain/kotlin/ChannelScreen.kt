@@ -67,14 +67,13 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.localChannelItems
-import io.gitlab.marcosfariasdev.tyba.core.library.subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.unsubscribe
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -141,9 +140,9 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         value = library.cachedChannelInfo(route.source, route.creatorId)
         value = library.channelInfo(route.source, route.creatorId, route.name)
     }
-    val sub by remember(route) { library.subscription(route.source, route.creatorId) }.collectAsState(null)
+    val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
-    val extensions by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var confirmUnsub by remember { mutableStateOf(false) }
@@ -310,7 +309,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             text = stringResource(Res.string.subs_unsub_body, name),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.unsubscribe(route.source, route.creatorId) } },
+            onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.creatorId) } },
             onDismiss = { confirmUnsub = false },
         )
     }

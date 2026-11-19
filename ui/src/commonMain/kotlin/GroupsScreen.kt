@@ -74,6 +74,7 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.alsoIn
@@ -89,10 +90,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not the empty state
-    val loaded by remember { library.db.groups().observe() }.collectAsState(null)
-    val members by remember { library.db.groups().observeMembers() }.collectAsState(emptyList())
-    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
-    val subs by remember { library.db.subscriptions().observe() }.collectAsState(emptyList())
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val loaded = grouped?.groups
+    val members = grouped?.members.orEmpty()
+    val installed = grouped?.extensions.orEmpty()
+    val subs = grouped?.subscriptions.orEmpty()
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
     val rssLabel = stringResource(Res.string.source_rss)
@@ -254,10 +256,11 @@ private val KeysSaver = listSaver<Set<SubKey>, String>({ it.flatMap { k -> listO
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
-    val groups by remember { library.db.groups().observe() }.collectAsState(null)
-    val members by remember { library.db.groups().observeMembers() }.collectAsState(null)
-    val subs by remember { library.db.subscriptions().observe() }.collectAsState(null)
-    val installed by remember { library.db.extensions().observeInstalled() }.collectAsState(emptyList())
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val groups = grouped?.groups
+    val members = grouped?.members
+    val subs = grouped?.subscriptions
+    val installed = grouped?.extensions.orEmpty()
     val title = stringResource(if (groupId == null) Res.string.groups_new else Res.string.groups_edit)
     val allGroups = groups
     val allMembers = members
