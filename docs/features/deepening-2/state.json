@@ -22,5 +22,10 @@
       "status": "planned"
     }
   },
-  "waves": {}
+  "waves": {
+    "001": {
+      "note": "001.1: `./gradlew :core:jvmTest :ui:jvmTest :desktop:jvmTest :harness:test` exited 1; 001.4: `./gradlew :core:jvmTest --tests '*ItemStatusTest*'` exited 1",
+      "status": "blocked"
+    }
+  }
 }
