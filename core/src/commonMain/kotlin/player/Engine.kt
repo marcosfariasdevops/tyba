@@ -84,7 +84,11 @@ public sealed interface EngineEvent {
     public data object PreviousRequested : EngineEvent
 }
 
-/** The platform player: Media3 on Android, libmpv on desktop. All calls are made from the main thread. */
+/**
+ * The platform player: Media3 on Android, libmpv on desktop. All calls are made from the main thread.
+ * Every engine follows the same rules (checked by EngineContract): [setVolume] unmutes; mute and volume carry over
+ * to the next [load]; [EngineEvent.Ended] fires once per source; [EngineState.started] stays false until frames advance.
+ */
 public interface PlayerEngine {
     public val state: StateFlow<EngineState>
     public val events: Flow<EngineEvent>

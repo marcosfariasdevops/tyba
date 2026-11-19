@@ -220,7 +220,7 @@ private fun Volume(es: EngineState, modifier: Modifier) {
             if (es.muted || es.volume == 0f) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
             else Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
         }
-        Slider(if (es.muted) 0f else es.volume, { engine.setMuted(false); engine.setVolume(it) }, Modifier.weight(1f).semantics { contentDescription = label })
+        Slider(if (es.muted) 0f else es.volume, { engine.setVolume(it) }, Modifier.weight(1f).semantics { contentDescription = label })
     }
 }
 

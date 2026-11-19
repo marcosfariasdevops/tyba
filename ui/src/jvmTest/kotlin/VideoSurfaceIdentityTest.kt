@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi

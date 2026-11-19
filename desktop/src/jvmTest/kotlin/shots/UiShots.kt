@@ -98,52 +98,6 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
     }
 
-    private class FakeEngine : PlayerEngine {
-        val s = MutableStateFlow(EngineState())
-        var position = 754_000L
-        override val state: StateFlow<EngineState> = s
-        override val events = emptyFlow<EngineEvent>()
-        override fun load(source: MediaSource) {
-            s.value = EngineState(
-                loaded = true, positionMillis = position, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
-                videoHeights = listOf(360, 720, 1080), audioTracks = listOf(Track("a1", "English", "en"), Track("a2", "Portuguese", "pt")),
-                selectedAudio = "a1", subtitleTracks = listOf(Track("s1", "English", "en")),
-            )
-        }
-        override fun play() {}
-        override fun pause() {}
-        override fun stop() { s.value = EngineState() }
-        override fun seekTo(millis: Long) {}
-        override fun seekToLiveEdge() {}
-        override fun setSpeed(speed: Float) {}
-        override fun setVolume(volume: Float) {}
-        override fun setMuted(muted: Boolean) {}
-        override fun setMaxHeight(height: Int?) {}
-        override fun selectAudio(trackId: String) {}
-        override fun selectSubtitle(trackId: String?) {}
-        override fun frameStep(forward: Boolean) {}
-        override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
-        override fun release() {}
-    }
-
-    private class FakePlatform : PlayerPlatform {
-        override val engine: PlayerEngine = FakeEngine()
-        @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
-        override val fullscreen: StateFlow<Boolean> = MutableStateFlow(false)
-        override fun setFullscreen(on: Boolean) {}
-        override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
-        override suspend fun screenshot(): String? = null
-    }
-
-    private object FakeHost : DownloadHost {
-        override fun locations() = listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))
-        override fun unmetered() = true
-        override val muxExtension = "mkv"
-        override val supportsManifests = true
-        override suspend fun mux(video: File, audio: File, out: File) {}
-        override suspend fun fetchManifest(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (Long) -> Unit) {}
-    }
-
     // why: never closed, so the chat session stays connected and does not reconnect during a shot
     private val scriptedChat = ChatConnector {
         val lines = File(System.getProperty("fixtures.dir"), "fake-channel/chat-frames.txt").readLines().filter { it.isNotBlank() }
@@ -160,10 +114,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private fun env(seed: Boolean): Env {
         val builder = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path) else Room.inMemoryDatabaseBuilder<TybaDatabase>()
         val library = Library(builder.setDriver(BundledSQLiteDriver()).build(), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), chatConnector = scriptedChat)
-        val platform = FakePlatform()
+        val platform = ShotsPlatform()
         val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // not started: queued downloads stay as seeded rows and nothing touches the network
-        return Env(library, PlayerUi(library, controller, platform, DownloadManager(library, FakeHost)))
+        return Env(library, PlayerUi(library, controller, platform, DownloadManager(library, ShotsHost)))
     }
 
     // virtual time: transitions and menu animations finish without wall-clock sleeps
@@ -369,7 +323,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         fun ComposeUiTest.fcOpen(e: Env, id: String, mode: CommentsMode? = null, positionMillis: Long? = null, type: ContentType = ContentType.VIDEO) {
             mode?.let { runBlocking { e.library.setCommentsMode(it) } }
-            positionMillis?.let { (e.ui.platform.engine as FakeEngine).position = it }
+            positionMillis?.let { shotPosition = it }
             e.ui.open(PlayItem("fake-channel", id, type, "Item $id", "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel"))
         }
         // why: the overlay's frame loop never lets waitForIdle return while the clock auto-advances, so these shots step virtual time by hand

@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import com.guyuuan.kmp.mpv.LocalMpvPlayer
-import com.guyuuan.kmp.mpv.Mpv
-import com.guyuuan.kmp.mpv.config.MpvConfig
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
@@ -22,35 +19,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val GLIBC_LC_NUMERIC = 1
-
-// why: googlevideo.com answers 403 to open-ended Range requests (mpv's default) and only serves bounded chunks
-private const val CHUNK_BYTES = "10485760"
-
-// why: mpv_kmp 0.1.0 calls setlocale(4, "C"), which is LC_NUMERIC on macOS but LC_MONETARY on glibc, so mpv_create refuses to start.
-private fun forceCNumericLocale() {
-    com.sun.jna.NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
-}
-
 /** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
-class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
-    private val mpv: Mpv
-    private val local: LocalMpvPlayer
+class MpvEngine internal constructor(private val scope: CoroutineScope, private val port: MpvPort, autoPoll: Boolean) : PlayerEngine {
+    constructor(scope: CoroutineScope) : this(scope, LibMpvPort(scope), true)
 
-    init {
-        forceCNumericLocale()
-        // why: the app draws its own controls; mpv's OSD otherwise paints its progress bar into the video on every seek
-        mpv = Mpv(MpvConfig(other = mapOf("osd-level" to "0", "osd-bar" to "no", "cache" to "yes", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES)))
-        local = LocalMpvPlayer(mpv, scope) {}
-    }
-
-    // why: setup() runs mpv_initialize and starts the event loop (rememberMpvPlayer does it for you); without it the render context fails and mpv's event queue fills. Lazy, so a host without libmpv fails only on playback.
-    internal val renderer = MpvRenderer(mpv)
-    private val ready by lazy {
-        check(local.setup()) { "libmpv failed to initialize" }
-        renderer.ensureContext()
-    }
-    val player: LocalMpvPlayer get() = local.also { ready }
+    internal val renderer get() = (port as LibMpvPort).renderer
 
     private val _state = MutableStateFlow(EngineState())
     override val state: StateFlow<EngineState> = _state.asStateFlow()
@@ -71,7 +44,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     @Volatile private var loadedPath: String? = null
 
     init {
-        scope.launch(Dispatchers.Default) {
+        if (autoPoll) scope.launch(Dispatchers.Default) {
             while (true) {
                 delay(250)
                 if (source != null) runCatching { poll() }
@@ -79,9 +52,9 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         }
     }
 
-    private fun prop(name: String) = ready.let { mpv.getProperty(name) }
-    private fun cmd(c: String) { ready; mpv.commandString(c) }
-    private fun set(name: String, value: String) { ready; mpv.setProperty(name, value) }
+    private fun prop(name: String) = port.get(name)
+    private fun cmd(c: String) = port.command(c)
+    private fun set(name: String, value: String) = port.set(name, value)
 
     override fun load(source: MediaSource) {
         synchronized(stateLock) {
@@ -89,7 +62,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
             started = false
             loadedAtNanos = System.nanoTime()
             loadedPath = null
-            _state.value = EngineState(loaded = true, live = source.live, buffering = true)
+            _state.value = EngineState(loaded = true, live = source.live, buffering = true, volume = volumeOf(), muted = prop("mute") == "yes")
         }
         trace("load start=${source.startMillis}ms live=${source.live} kind=${source.kind} separateAudio=${source.audioUrl != null}")
         this.source = source
@@ -108,10 +81,10 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "")
         val path = if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url
         loadedPath = path
-        mpv.load(path)
+        port.load(path)
     }
 
-    private fun poll() {
+    internal fun poll() {
         val generation = loadGeneration
         val src = source ?: return
         if (prop("path") != loadedPath) return
@@ -161,7 +134,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
                 (prop("pause") == "no" && prop("core-idle") == "yes" && !eof),
             ended = eof && !src.live,
             speed = prop("speed")?.toFloatOrNull() ?: 1f,
-            volume = (prop("volume")?.toFloatOrNull() ?: 100f) / 100f,
+            volume = volumeOf(),
             muted = prop("mute") == "yes",
             live = src.live,
             atLiveEdge = src.live && (duration ?: 0) - posMs < 10_000,
@@ -198,7 +171,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
             loadedPath = null
             _state.value = EngineState()
         }
-        mpv.stop()
+        port.stop()
     }
     override fun seekTo(millis: Long) {
         trace("seek to ${millis}ms from ${_state.value.positionMillis}ms")
@@ -207,8 +180,17 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     }
     override fun seekToLiveEdge() = cmd("seek 100 absolute-percent")
     override fun setSpeed(speed: Float) = set("speed", speed.toString())
-    override fun setVolume(volume: Float) = set("volume", (volume * 100).toString())
-    override fun setMuted(muted: Boolean) = set("mute", if (muted) "yes" else "no")
+    // why: publish at once, the next poll may be 250 ms away and the UI reads the state right after the call
+    override fun setVolume(volume: Float) {
+        set("volume", (volume * 100).toString())
+        set("mute", "no")
+        synchronized(stateLock) { _state.value = _state.value.copy(volume = volume, muted = false) }
+    }
+    override fun setMuted(muted: Boolean) {
+        set("mute", if (muted) "yes" else "no")
+        synchronized(stateLock) { _state.value = _state.value.copy(muted = muted) }
+    }
+    private fun volumeOf() = (prop("volume")?.toFloatOrNull() ?: 100f) / 100f
     override fun setMaxHeight(height: Int?) {
         maxHeight = height
         applyCap(parseTracks(::prop))
@@ -217,10 +199,7 @@ class MpvEngine(private val scope: CoroutineScope) : PlayerEngine {
     override fun selectSubtitle(trackId: String?) = set("sid", trackId ?: "no")
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
-    override fun release() {
-        renderer.release()
-        local.close()
-    }
+    override fun release() = port.close()
 
     suspend fun screenshot(file: File): Boolean = withContext(Dispatchers.IO) {
         cmd("screenshot-to-file ${quoted(file.path)} video")

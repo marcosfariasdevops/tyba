@@ -27,6 +27,7 @@ kotlin {
         jvmMain.dependencies { implementation(libs.ktor.client.okhttp) }
         androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
         commonTest.dependencies {
+            implementation(project(":testing"))
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
             implementation(libs.ktor.client.mock)
