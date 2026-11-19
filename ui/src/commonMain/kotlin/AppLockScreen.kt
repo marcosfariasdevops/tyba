@@ -77,7 +77,7 @@ interface OsAuth {
     suspend fun verify(reason: String): Boolean
 }
 
-/** [osAuth] null: the in-app PIN or password. */
+// why: no osAuth means the in-app PIN or password
 internal class LockUi(val lock: AppLock, val osAuth: OsAuth?)
 
 internal val LocalLock = staticCompositionLocalOf<LockUi?> { null }
@@ -206,7 +206,7 @@ private fun AttemptField(
     Button({ submit() }, Modifier.padding(top = Spacing.md), enabled = !busy && !waiting && text.isNotEmpty()) { Text(action) }
 }
 
-/** Picks a PIN or password, stores it, then shows the recovery code once; [onDone] after the user confirms saving it. */
+// why: the code is shown only here, so onDone waits until the user says it is saved
 @Composable
 internal fun ColumnScope.SecretSetup(library: Library, title: String, onCancel: (() -> Unit)?, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
