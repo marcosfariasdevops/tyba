@@ -93,6 +93,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
+    LINKS(SettingsCategory.PLAYBACK, Res.string.links_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
     IMAGES(SettingsCategory.DATA_SAVER, Res.string.appearance_images),

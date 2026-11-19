@@ -12,6 +12,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.setLinkDomainTrusted
+import io.gitlab.marcosfariasdev.tyba.core.library.trustedLinkDomains
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import io.gitlab.marcosfariasdev.tyba.core.library.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.gesturePref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
@@ -78,6 +84,20 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
             Box(Modifier.testTag("gesture-${gesture.name}")) {
                 SwitchRow(stringResource(title), hint?.let { stringResource(it) }, gesture !in g.off, enabled = g.enabled) {
                     scope.launch { library.set(gesturePref(gesture), it) }
+                }
+            }
+        }
+    }
+    Section(SettingsSection.LINKS, shown) {
+        val trusted by remember { library.trustedLinkDomains() }.collectAsState(emptySet())
+        if (trusted.isEmpty()) SettingNote(stringResource(Res.string.links_trusted_empty))
+        else {
+            SettingNote(stringResource(Res.string.links_trusted))
+            trusted.sorted().forEach { domain ->
+                SettingRow(domain) {
+                    IconButton({ scope.launch { library.setLinkDomainTrusted(domain, false) } }, TrailingIcon) {
+                        Icon(Icons.Default.Close, stringResource(Res.string.links_remove, domain))
+                    }
                 }
             }
         }
