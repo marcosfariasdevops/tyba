@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +40,8 @@ class VideoSurfaceIdentityTest {
             }
             Box(modifier)
         }
-        private val _fullscreen = MutableStateFlow(false)
-        override val fullscreen: StateFlow<Boolean> = _fullscreen
-        override fun setFullscreen(on: Boolean) { _fullscreen.value = on }
-        override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
-        override suspend fun screenshot(): String? = null
+        override val windowMode = FakeWindowMode()
+        override val screenshots = Screenshots { null }
     }
 
     @Test fun fullscreenToggleKeepsTheSameSurface() = runComposeUiTest {
@@ -62,9 +60,9 @@ class VideoSurfaceIdentityTest {
         waitForIdle()
         assertEquals(1, platform.enters)
         repeat(3) {
-            platform.setFullscreen(true); waitForIdle()
+            platform.windowMode.setFullscreen(true); waitForIdle()
             platform.engine.seekTo(5_000)
-            platform.setFullscreen(false); waitForIdle()
+            platform.windowMode.setFullscreen(false); waitForIdle()
         }
         assertEquals(1, platform.enters)
         assertEquals(0, platform.disposals)

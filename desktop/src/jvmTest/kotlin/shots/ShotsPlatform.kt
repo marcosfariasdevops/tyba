@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.Track
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,8 +27,10 @@ internal class ShotsPlatform : PlayerPlatform {
         )
     })
     @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
-    override val fullscreen: StateFlow<Boolean> = MutableStateFlow(false)
-    override fun setFullscreen(on: Boolean) {}
-    override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
-    override suspend fun screenshot(): String? = null
+    override val windowMode = object : WindowMode {
+        override val fullscreen: StateFlow<Boolean> = MutableStateFlow(false)
+        override fun setFullscreen(on: Boolean) {}
+        override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
+    }
+    override val screenshots = Screenshots { null }
 }

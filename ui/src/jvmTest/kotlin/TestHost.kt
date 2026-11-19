@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.player.*
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,10 +38,15 @@ internal fun testLibrary(db: TybaDatabase = testDatabase()): Library =
 private class FakePlatform : PlayerPlatform {
     override val engine: PlayerEngine = FakeEngine()
     @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
-    override val fullscreen: StateFlow<Boolean> = MutableStateFlow(false)
-    override fun setFullscreen(on: Boolean) {}
+    override val windowMode: WindowMode = FakeWindowMode()
+    override val screenshots = Screenshots { null }
+}
+
+internal class FakeWindowMode : WindowMode {
+    private val _fullscreen = MutableStateFlow(false)
+    override val fullscreen: StateFlow<Boolean> = _fullscreen
+    override fun setFullscreen(on: Boolean) { _fullscreen.value = on }
     override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
-    override suspend fun screenshot(): String? = null
 }
 
 internal fun testPlayerUi(library: Library): PlayerUi {

@@ -143,7 +143,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
         }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
-        val pip by player.platform.inPictureInPicture.collectAsState()
+        val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
             player.platform.VideoSurface(Modifier.fillMaxSize())
             return@TybaTheme
@@ -293,7 +293,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
 /** The expanded player page. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
 @Composable
 internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
-    val fullscreen by player.platform.fullscreen.collectAsState()
+    val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
     Surface(Modifier.fillMaxSize()) {
         // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
         Column {
