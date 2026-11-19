@@ -1,0 +1,166 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private typealias Targets = List<Pair<String, String?>>
+
+private fun okResult(key: String, vararg ids: String, cursor: String? = null) =
+    SourceResult(key, key, null, ids.map { Item(it, ContentType.VIDEO, it, "https://e/$it") }, cursor, null)
+
+private fun badResult(key: String, msg: String) = SourceResult(key, key, null, emptyList(), null, msg)
+
+private class SearchFx(val scope: TestScope) {
+    var t = 0L
+    val calls = mutableListOf<Pair<String, Targets>>()
+    var answer: suspend (String, Targets) -> List<SourceResult> = { q, targets -> targets.map { okResult(it.first, "$q-${it.first}${it.second ?: ""}") } }
+    private val lib = testLibrary()
+    val session = SearchSession(scope.backgroundScope, SearchCache({ t })) { c, q, s, m ->
+        lib.searchScopedWith({ qq, targets -> calls += qq to targets; answer(qq, targets) }, c, q, s, m)
+    }
+    /** The state once the running round is over (the fetch's cache work runs off the test dispatcher). */
+    suspend fun idle(): SearchState { scope.runCurrent(); return session.state.first { !it.loading } }
+    val state get() = session.state.value
+}
+
+class SearchSessionTest {
+    @Test fun staleGenerationDropped() = runTest {
+        val f = SearchFx(this)
+        val gate = CompletableDeferred<Unit>()
+        f.answer = { q, targets -> if (q == "a") gate.await(); targets.map { okResult(it.first, "$q-1") } }
+        f.session.setScope(listOf("x"))
+        f.session.submit("a")
+        runCurrent()
+        f.session.submit("b")
+        runCurrent()
+        gate.complete(Unit)
+        f.idle()
+        assertEquals("b", f.state.searched)
+        assertEquals(listOf("b-1"), f.state.results!!.map { it.item.id })
+        assertFalse(f.state.loading)
+    }
+
+    @Test fun clearDropsRunning() = runTest {
+        val f = SearchFx(this)
+        val gate = CompletableDeferred<Unit>()
+        f.answer = { _, targets -> gate.await(); targets.map { okResult(it.first, "1") } }
+        f.session.setScope(listOf("x"))
+        f.session.submit("a")
+        runCurrent()
+        f.session.clear()
+        gate.complete(Unit)
+        f.idle()
+        assertEquals(SearchState(), f.state)
+    }
+
+    @Test fun allSourcesFailedIsError() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets -> targets.map { badResult(it.first, "boom ${it.first}") } }
+        f.session.setScope(listOf("a", "b"))
+        f.session.submit("q")
+        f.idle()
+        assertEquals("boom a; boom b", f.state.error)
+        assertTrue(f.state.failed.isEmpty())
+        assertFalse(f.state.loading)
+    }
+
+    @Test fun partialFailure() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets -> targets.map { if (it.first == "a") badResult("a", "boom") else okResult("b", "b1") } }
+        f.session.setScope(listOf("a", "b"))
+        f.session.submit("q")
+        f.idle()
+        assertEquals(listOf("b1"), f.state.results!!.map { it.item.id })
+        assertEquals(setOf("a"), f.state.failed.keys)
+        assertNull(f.state.error)
+    }
+
+    @Test fun scopeGrowFetchesOnlyAdded() = runTest {
+        val f = SearchFx(this)
+        f.session.setScope(listOf("a"))
+        f.session.submit("q")
+        f.idle()
+        f.session.setScope(listOf("a", "b"))
+        f.idle()
+        assertEquals(listOf("b" to null), f.calls.last().second)
+        assertEquals(setOf("q-a", "q-b"), f.state.results!!.map { it.item.id }.toSet())
+    }
+
+    @Test fun scopeShrinkFilters() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets -> targets.map { badResult("b", "boom").takeIf { _ -> it.first == "b" } ?: okResult("a", "a1", cursor = "n") } }
+        f.session.setScope(listOf("a", "b"))
+        f.session.submit("q")
+        f.idle()
+        val calls = f.calls.size
+        assertEquals(setOf("b"), f.state.failed.keys)
+        f.session.setScope(listOf("a"))
+        f.idle()
+        assertEquals(calls, f.calls.size)
+        assertEquals(listOf("a1"), f.state.results!!.map { it.item.id })
+        assertEquals(setOf("a"), f.state.cursors.keys)
+        assertTrue(f.state.failed.isEmpty())
+    }
+
+    @Test fun repeatedQueryHitsCache() = runTest {
+        val f = SearchFx(this)
+        f.session.setScope(listOf("a"))
+        f.session.submit("q")
+        f.idle()
+        f.session.submit("q")
+        f.idle()
+        assertEquals(emptyList(), f.calls.last().second)
+        assertEquals(listOf("q-a"), f.state.results!!.map { it.item.id })
+        f.t = SEARCH_CACHE_TTL_MILLIS
+        f.session.submit("q")
+        f.idle()
+        assertEquals(listOf("a" to null), f.calls.last().second)
+    }
+
+    @Test fun submitBeforeScopeRunsLater() = runTest {
+        val f = SearchFx(this)
+        f.session.submit(" q ")
+        f.idle()
+        assertTrue(f.calls.isEmpty())
+        f.session.setScope(listOf("a"))
+        f.idle()
+        assertEquals(1, f.calls.size)
+        assertEquals("q", f.calls.single().first)
+        assertEquals("q", f.state.searched)
+    }
+
+    @Test fun loadMoreAppendsAndIgnoredWhileLoading() = runTest {
+        val f = SearchFx(this)
+        val gate = CompletableDeferred<Unit>()
+        f.answer = { _, targets ->
+            if (targets.single().second != null) gate.await()
+            targets.map { if (it.second == null) okResult("a", "a1", cursor = "p2") else okResult("a", "a2") }
+        }
+        f.session.setScope(listOf("a"))
+        f.session.loadMore()
+        f.session.submit("q")
+        f.idle()
+        f.session.loadMore()
+        f.session.loadMore()
+        runCurrent()
+        assertEquals(2, f.calls.size)
+        assertTrue(f.state.loading)
+        gate.complete(Unit)
+        f.idle()
+        assertEquals(listOf("a1", "a2"), f.state.results!!.map { it.item.id })
+        assertTrue(f.state.cursors.isEmpty())
+        f.session.loadMore()
+        runCurrent()
+        assertEquals(2, f.calls.size)
+    }
+}
