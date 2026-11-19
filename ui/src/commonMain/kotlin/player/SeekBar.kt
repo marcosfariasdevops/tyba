@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.ui.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -111,6 +112,7 @@ fun SeekBar(
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
     val buffered = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
     val played = MaterialTheme.colorScheme.primary
+    val accessibility = LocalAccessibility.current
     val desc = stringResource(Res.string.seekbar_description)
     val state = stringResource(Res.string.a11y_sr_seek_state, formatTime(positionMillis - seekableStartMillis), formatTime(range))
 
@@ -179,7 +181,7 @@ fun SeekBar(
                         bar(0f, shown, played)
                         // why: a segment that crosses a chapter boundary is drawn in each span it covers, so its colour, not a gap, marks it
                         if (durationMillis != null) segments.forEach {
-                            bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: segmentColor(it.category))
+                            bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: accessibility.correct(segmentColor(it.category)))
                         }
                     }
                 }

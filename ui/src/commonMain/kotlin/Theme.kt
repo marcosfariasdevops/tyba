@@ -12,6 +12,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -215,7 +216,7 @@ internal val OnScrim = Color.White
 internal val LiveRed = Color(0xFFD7334A)
 
 // why: white on LiveRed is under 7:1
-internal val LiveBadge: Color @Composable get() = if (LocalAccessibility.current.highContrast) Color.Black else LiveRed
+internal val LiveBadge: Color @Composable get() = if (LocalAccessibility.current.highContrast) Color.Black else LiveRed.appCorrected
 
 /** WCAG 2 contrast ratio, lighter over darker. */
 internal fun contrastRatio(a: Color, b: Color): Double {
@@ -249,5 +250,8 @@ internal fun seedScheme(seed: Color, dark: Boolean): ColorScheme =
 @Composable
 internal fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalAccessibility provides accessibility) {
-        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else colors, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+        val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity) {
+            accessibility.matrix?.let(colors::corrected) ?: colors
+        }
+        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else corrected, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
     }
