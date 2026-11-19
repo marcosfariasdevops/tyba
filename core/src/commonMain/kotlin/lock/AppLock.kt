@@ -63,12 +63,13 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
         if (timeout.millis == 0L) lockNow() else timer = scope.launch { delay(timeout.millis); lockNow() }
     }
 
-    // why: a frozen process may fire the timer late, so coming back checks the elapsed time too
+    // why: a frozen process may fire the timer late, so coming back checks the elapsed time too; Immediately already locked
+    // on leaving, and checking again could relock after an unlock that the OS prompt delivered before onStart
     public fun back() {
         val since = awaySince ?: return
         awaySince = null
         timer?.cancel()
-        if (_enabled.value && now() - since >= timeout.millis) lockNow()
+        if (_enabled.value && timeout.millis > 0 && now() - since >= timeout.millis) lockNow()
     }
 
     public fun lockNow() {

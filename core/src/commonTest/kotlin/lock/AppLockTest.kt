@@ -64,6 +64,14 @@ class AppLockTest {
         assertEquals(LockState.LOCKED, l.state.value)
     }
 
+    @Test fun immediatelyDoesNotRelockAnUnlockThatCameBeforeBack() = runTest {
+        val l = lock(timeout = LockTimeout.IMMEDIATELY).apply { unlock() }
+        l.away()
+        l.unlock()
+        l.back()
+        assertEquals(LockState.OPEN, l.state.value)
+    }
+
     @Test fun repeatedAwayKeepsTheFirstTime() = runTest {
         val l = lock().apply { unlock() }
         l.away()
