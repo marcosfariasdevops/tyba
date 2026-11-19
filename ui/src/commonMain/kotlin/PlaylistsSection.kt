@@ -234,7 +234,8 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                         Box(itemMotion()) {
                             MediaEntry(
                                 item, { onPlay(item) }, layout,
-                                actions = if (synced) emptyList() else listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
+                                // why: a built-in playlist's own toggle in the item menu removes the item
+                                actions = if (synced || playlist?.builtin != null) emptyList() else listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
                                     scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
                                 }),
                             )
