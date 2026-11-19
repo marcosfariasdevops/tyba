@@ -1,23 +1,23 @@
 [project]
 default_branch = "master"
+integration_branch = "dev"
 forge = "gitlab"
 stale_after_days = 30
 
 [checks]
-jvm-lint = "./gradlew check -x test"
-jvm-test = "./gradlew test"
+jvm-check = "./gradlew {gradle:check}"
 
 [stages.alpha]
 checks = ["secrets"]
 process = { issue = "umbrella", pr = false }
 
 [stages.beta]
-checks = ["jvm-lint", "jvm-test", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
+checks = ["jvm-check", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
 coverage = 50.0
 process = { issue = "required", pr = true }
 
 [stages.stable]
-checks = ["jvm-lint", "jvm-test", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
+checks = ["jvm-check", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
 coverage = 85.0
 demote_hint = 0.4
 process = { issue = "required", pr = true, review = true }
