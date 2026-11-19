@@ -83,7 +83,7 @@ private fun readSystemCorrection(): OsCorrection {
 
 @Composable
 internal actual fun systemColorCorrection(): OsCorrection {
-    var state by remember { mutableStateOf<OsCorrection>(OsCorrection.None) }
+    var state by remember { mutableStateOf<OsCorrection>(OsCorrection.Loading) }
     val focused = LocalWindowInfo.current.isWindowFocused
     // why: the OS setting is changed in another window, so re-read whenever this one regains focus
     LaunchedEffect(focused) {
@@ -109,3 +109,5 @@ private fun openSettings(): Boolean {
 
 @Composable
 internal actual fun rememberOpenSystemColorCorrection(): () -> Boolean = ::openSettings
+
+internal actual fun isMacOs(): Boolean = "mac" in osName()

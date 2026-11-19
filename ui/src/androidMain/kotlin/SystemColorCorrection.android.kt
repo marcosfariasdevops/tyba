@@ -50,3 +50,5 @@ internal actual fun rememberOpenSystemColorCorrection(): () -> Boolean {
         } catch (_: Exception) { false }
     }
 }
+
+internal actual fun isMacOs(): Boolean = false

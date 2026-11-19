@@ -62,6 +62,7 @@ class SystemColorCorrectionTest {
 
     @Test fun wholeAppOfferedTable() {
         val cases = listOf(
+            OsCorrection.Loading to false,
             OsCorrection.None to true,
             OsCorrection.Unknown to true,
             OsCorrection.Known(false, null, kde = true) to true,
