@@ -247,8 +247,10 @@ public class DownloadManager(
     }
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {
+        val subs = library.db.subscriptions().list()
+        if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(library.db.subscriptions().list(), feed, dao.list().map { it.key }.toSet())
+        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet())
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }

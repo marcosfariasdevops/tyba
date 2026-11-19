@@ -254,6 +254,14 @@ class ManagerTest {
         assertEquals(DownloadKind.ARCHIVE, rows.single().kind)
     }
 
+    @Test fun alwaysArchiveIgnoredWithoutOptIn() = runTest {
+        val t = Env()
+        t.lib.db.subscriptions().upsert(Subscription("ext", "c", "C"))
+        t.lib.db.feed().upsertAll(listOf(FeedItem("ext", "new", "c", "C", ContentType.VIDEO, "T", "u", publishedAtMillis = 2000)))
+        t.m.queueAlwaysArchive(t.lib.db.feed().observe().first())
+        assertEquals(emptyList(), t.dao.list())
+    }
+
     @Test fun subtitlesAndCancel() = runTest {
         val t = Env()
         t.streams = Streams(listOf(prog("https://m/v.mp4")), subtitles = listOf(Subtitle("https://m/en.srt", "en"), Subtitle("https://m/de.vtt", "de")))

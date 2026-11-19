@@ -69,7 +69,9 @@ internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
 
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int)
 
-// shortcut: cached items are never pruned; add pruning if the cache grows unbounded
+// why: a refresh rewrites fetchedAtMillis of items still in a channel's upload list, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
+internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
+
 public data class RefreshProgress(val done: Int, val total: Int)
 
 public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): RefreshResult {
@@ -125,6 +127,7 @@ public suspend fun Library.refresh(onProgress: (RefreshProgress) -> Unit = {}): 
             }
         jobs.awaitAll()
     }
+    db.feed().deleteFetchedBefore(clock() - FEED_KEEP_MILLIS)
     categorizeLater()
     return RefreshResult(refreshed, failed, noExtension)
 }
