@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -60,8 +61,8 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth().height(64.dp).clickable(onClickLabel = stringResource(Res.string.shell_open_player), role = Role.Button) { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
                     // The desktop renderer needs a composed surface to keep drawing video.
-                    if (!np.audioOnly) player.platform.VideoSurface(Modifier.matchParentSize())
-                    else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    if (!np.audioOnly) player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
+                    else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
                     if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(4.dp), label = false)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {

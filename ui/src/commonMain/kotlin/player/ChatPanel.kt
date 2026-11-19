@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -117,7 +118,7 @@ private fun ChatRow(m: ChatMessage) {
     val inline = HashMap<String, InlineTextContent>()
     fun image(id: String, url: String, name: String, size: Float) {
         inline.getOrPut(id) {
-            InlineTextContent(Placeholder(size.em, size.em, PlaceholderVerticalAlign.Center)) { AsyncImage(url, name, Modifier.fillMaxSize()) }
+            InlineTextContent(Placeholder(size.em, size.em, PlaceholderVerticalAlign.Center)) { AsyncImage(url, name, Modifier.fillMaxSize().mediaCorrection()) }
         }
     }
     val text = buildAnnotatedString {

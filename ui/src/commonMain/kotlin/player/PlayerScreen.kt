@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import androidx.compose.foundation.layout.size
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
@@ -230,7 +231,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
         }
 
     if (inPip) {
-        platform.VideoSurface(Modifier.fillMaxSize())
+        platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
         return
     }
 
@@ -266,7 +267,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                 ) {
                     // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
                     if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
-                    else platform.VideoSurface(Modifier.fillMaxSize())
+                    else platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
                     if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
                         CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
                     }
@@ -603,7 +604,7 @@ private fun shortError(s: String) = s.lineSequence().first().trim().take(160)
 @Composable
 private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
     Box(modifier) {
-        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Fit, alpha = 0.6f)
+        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Fit, alpha = 0.6f)
         AudioOnlyBadge(Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
     }
 }

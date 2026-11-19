@@ -398,6 +398,6 @@ private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
 @Composable
 private fun MosaicTile(thumbnail: String?, modifier: Modifier) =
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-        if (thumbnail != null) AsyncImage(thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (thumbnail != null) AsyncImage(thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
         else Icon(Icons.Default.PlayArrow, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
     }

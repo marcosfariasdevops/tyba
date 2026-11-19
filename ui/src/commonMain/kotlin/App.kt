@@ -151,7 +151,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
-            player.platform.VideoSurface(Modifier.fillMaxSize())
+            player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
             return@TybaTheme
         }
         val nowPlaying by player.controller.nowPlaying.collectAsState()

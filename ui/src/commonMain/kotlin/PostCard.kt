@@ -70,9 +70,9 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
             val image = stringResource(Res.string.channel_post_image)
             when (post.images.size) {
                 0 -> {}
-                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Crop)
+                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection(), contentScale = ContentScale.Crop)
                 else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit) }
+                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection(), contentScale = ContentScale.Fit) }
                 }
             }
             post.video?.let { v ->

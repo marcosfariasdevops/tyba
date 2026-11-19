@@ -409,7 +409,7 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
             },
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
-        if (imageUrl != null) AsyncImage(imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (imageUrl != null) AsyncImage(imageUrl, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
     }
 }
 

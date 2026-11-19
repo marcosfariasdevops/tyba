@@ -47,7 +47,7 @@ internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, 
             for (k in 0 until Grooves) drawCircle(Color.White.copy(alpha = 0.06f), r * (RecordLabelFraction + 0.06f + k * (0.9f - RecordLabelFraction) / Grooves), center, style = Stroke(1f))
             drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent), Offset.Zero, Offset(size.width, size.height)), r, center)
         }
-        AsyncImage(url, null, Modifier.fillMaxSize(RecordLabelFraction).align(Alignment.Center).clip(CircleShape), contentScale = ContentScale.Crop, onError = { onError() })
+        AsyncImage(url, null, Modifier.fillMaxSize(RecordLabelFraction).align(Alignment.Center).clip(CircleShape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError() })
         Box(Modifier.fillMaxSize(0.05f).align(Alignment.Center).clip(CircleShape).background(Vinyl))
     }
 
@@ -55,7 +55,7 @@ internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, 
 internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, onError: () -> Unit) =
     Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         val shape = MaterialTheme.shapes.medium
-        AsyncImage(url, null, Modifier.fillMaxHeight().aspectRatio(1f).shadow(6.dp, shape).clip(shape), contentScale = ContentScale.Crop, onError = { onError() })
+        AsyncImage(url, null, Modifier.fillMaxHeight().aspectRatio(1f).shadow(6.dp, shape).clip(shape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError() })
         Canvas(Modifier.fillMaxHeight(0.6f).weight(1f)) {
             val w = size.width / (WaveHeights.size * 2 - 1)
             WaveHeights.forEachIndexed { i, f ->

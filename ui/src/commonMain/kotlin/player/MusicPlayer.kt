@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -121,7 +122,7 @@ internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCol
 
 @Composable
 private fun BoxScope.Backdrop(n: NowPlaying) {
-    AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().blur(60.dp), contentScale = ContentScale.Crop)
+    AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.75f)))))
 }
 
@@ -143,7 +144,7 @@ private fun Cover(n: NowPlaying, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
     AsyncImage(
         rememberBranded(n.item).thumbnail, null,
-        modifier.aspectRatio(1f).shadow(20.dp, shape).clip(shape).background(ArtPlaceholder),
+        modifier.aspectRatio(1f).shadow(20.dp, shape).clip(shape).background(ArtPlaceholder).mediaCorrection(),
         contentScale = ContentScale.Crop,
     )
 }
@@ -248,7 +249,7 @@ private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
     val dim = LocalContentColor.current.copy(alpha = 0.65f)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.md, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Text("$number", Modifier.width(24.dp), style = MaterialTheme.typography.labelLarge, color = dim)
-        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.creatorName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -350,7 +351,7 @@ private fun NextUpBar(onOpen: () -> Unit) {
         val next = queue.firstOrNull()?.item
         if (next == null) Text(stringResource(Res.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         else {
-            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(stringResource(Res.string.music_next).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(listOfNotNull(next.title, next.creatorName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -391,7 +392,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                     LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         items(related, key = { it.itemId }) { r ->
                             Column(Modifier.width(112.dp).clickable { player.controller.open(r) }) {
-                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(RoundedCornerShape(10.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(RoundedCornerShape(10.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                                 Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -414,7 +415,7 @@ private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, roomy: Boolean
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                 Column(Modifier.padding(horizontal = Spacing.md)) { TrackTitle(n, large = false) }
             }
             Column(Modifier.weight(1.3f)) {
