@@ -35,10 +35,13 @@ private const val RETRIES = 2
 // why: in Auto the server sets the pace: a refusal doubles the gap between call starts, ten successes in a row shrink it by a quarter
 public class Pacer(private val now: () -> Long) {
     private val lock = Mutex()
-    private var nextAt = 0L
-    internal var autoGap = 0L
+    @Volatile private var nextAt = 0L
+    @Volatile internal var autoGap = 0L
         private set
     private var streak = 0
+
+    /** How long the next call would wait now. */
+    internal fun blockedFor(): Long = (nextAt - now()).coerceAtLeast(0)
 
     internal suspend fun acquire(limit: RateLimit, host: String) {
         val spacing = if (limit is RateLimit.Fixed) 60_000L / limit.perMinute else autoGap
@@ -53,7 +56,7 @@ public class Pacer(private val now: () -> Long) {
     }
 
     internal suspend fun waitAskedBy(limit: RateLimit, res: HttpResponse): Long? = lock.withLock {
-        val refused = res.status == 429 || res.status == 503
+        val refused = res.refused()
         if (!refused) {
             if (limit == RateLimit.Auto && res.status < 400 && autoGap > 0 && ++streak >= SPEED_UP_AFTER_SUCCESSES) {
                 streak = 0
@@ -70,11 +73,32 @@ public class Pacer(private val now: () -> Long) {
     }
 }
 
+/** Calls an extension made and how many of them the server refused (429 or 503). */
+public data class CallCount(val calls: Int = 0, val refusals: Int = 0) {
+    public operator fun plus(o: CallCount): CallCount = CallCount(calls + o.calls, refusals + o.refusals)
+}
+
 // why: runtimes are opened per call, so the pace lives here, one pacer per (extension, host), for the app's lifetime
 public class Pacers(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
     private val map = ConcurrentHashMap<Pair<String, String>, Pacer>()
+    private val counts = ConcurrentHashMap<String, CallCount>()
     public fun of(extensionId: String, host: String): Pacer = map.getOrPut(extensionId to host) { Pacer(now) }
+
+    internal fun count(extensionId: String, refused: Boolean) {
+        counts.merge(extensionId, CallCount(1, if (refused) 1 else 0), CallCount::plus)
+    }
+
+    /** The calls counted for [extensionId] since the last drain; the count starts again from zero. */
+    public fun drain(extensionId: String): CallCount = counts.remove(extensionId) ?: CallCount()
+
+    /** The longest wait any of [extensionId]'s hosts would impose on a call now. */
+    public fun blockedFor(extensionId: String): Long = map.entries.filter { it.key.first == extensionId }.maxOfOrNull { it.value.blockedFor() } ?: 0
+
+    /** The widest gap Auto keeps between calls to one of [extensionId]'s hosts now; 0 = full speed. */
+    public fun autoGap(extensionId: String): Long = map.entries.filter { it.key.first == extensionId }.maxOfOrNull { it.value.autoGap } ?: 0
 }
+
+private fun HttpResponse.refused(): Boolean = status == 429 || status == 503
 
 public class RateLimitedHttp(
     private val inner: HttpFetcher,
@@ -83,13 +107,14 @@ public class RateLimitedHttp(
     private val pacers: Pacers,
 ) : HttpFetcher {
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
-        if (limit == RateLimit.Off) return inner.fetchWithoutRedirects(request)
+        if (limit == RateLimit.Off) return inner.fetchWithoutRedirects(request).also { pacers.count(extensionId, it.refused()) }
         val host = Url(request.url).host.lowercase()
         val pacer = pacers.of(extensionId, host)
         var attempt = 0
         while (true) {
             pacer.acquire(limit, host)
             val res = inner.fetchWithoutRedirects(request)
+            pacers.count(extensionId, res.refused())
             val wait = pacer.waitAskedBy(limit, res) ?: return res
             // why: only Auto retries, and only a short wait, so a call still fits the 30 s call timeout
             if (limit != RateLimit.Auto || attempt++ >= RETRIES || wait > MAX_RETRY_WAIT_MILLIS) return res

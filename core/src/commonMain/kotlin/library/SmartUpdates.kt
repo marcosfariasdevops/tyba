@@ -74,7 +74,9 @@ public fun nextCheckAt(lastCheck: Long?, tier: WatchTier, cadence: UploadCadence
 public enum class RefreshMode { SMART, ALL }
 
 /** The subscriptions a round refreshes, in order, and how many it left for later: by tier cadence or by upload cadence. */
-public data class RoundPlan(val due: List<Subscription>, val skippedByTier: Int = 0, val skippedByCadence: Int = 0)
+public data class RoundPlan(val due: List<Subscription>, val skippedByTier: List<SubKey> = emptyList(), val skippedByCadence: List<SubKey> = emptyList()) {
+    val skipped: Int get() = skippedByTier.size + skippedByCadence.size
+}
 
 /** What a round needs to know about one subscription besides its row. */
 public data class ChannelSignals(val watch: Watch = UNWATCHED, val cadence: UploadCadence? = null)
@@ -98,15 +100,15 @@ public fun planRound(
         compareBy<Subscription> { signalOf(it).watch.tier.ordinal }.thenByDescending { signalOf(it).watch.score }.thenBy { it.addedAtMillis },
     )
     if (mode == RefreshMode.ALL) return RoundPlan(ordered)
-    var byTier = 0
-    var byCadence = 0
+    val byTier = ArrayList<SubKey>()
+    val byCadence = ArrayList<SubKey>()
     val due = ordered.filter { sub ->
         val retryAt = sub.sourceLimitRetryAt()
         if (retryAt != null) return@filter retryAt <= now
         if (sub.lastError != null) return@filter true
         val s = signalOf(sub)
         if (nextCheckAt(sub.lastRefreshMillis, s.watch.tier, s.cadence, cadences) <= now) return@filter true
-        if (nextCheckAt(sub.lastRefreshMillis, s.watch.tier, null, cadences) <= now) byCadence++ else byTier++
+        if (nextCheckAt(sub.lastRefreshMillis, s.watch.tier, null, cadences) <= now) byCadence += sub.key else byTier += sub.key
         false
     }
     return RoundPlan(due, byTier, byCadence)
@@ -126,7 +128,7 @@ public fun Library.tierCadences(): Flow<TierCadences> =
 internal suspend fun Library.tierCadencesNow(): TierCadences =
     TierCadences(prefValue(tierCadencePref(WatchTier.FREQUENT)), prefValue(tierCadencePref(WatchTier.OCCASIONAL)), prefValue(tierCadencePref(WatchTier.RARE)))
 
-/** Watch tier and upload cadence of every subscribed channel, from history and the known uploads in the feed. */
+// why: tiers come from history, cadence from the known uploads already in the feed, so planning a round costs no calls
 internal suspend fun Library.channelSignals(): Map<SubKey, ChannelSignals> {
     val watch = watchTiers(db.history().list(), clock())
     val uploads = db.feed().publishedTimes().groupBy({ SubKey(it.source, it.creatorId) }, { it.publishedAtMillis })

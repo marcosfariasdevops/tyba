@@ -88,8 +88,8 @@ class SmartUpdatesTest {
         )
         val plan = planRound(subs, signals, TierCadences(), NOW, RefreshMode.SMART, smart = true)
         assertEquals(setOf("freq", "failed", "limited"), plan.due.map { it.creatorId }.toSet())
-        assertEquals(1, plan.skippedByCadence)
-        assertEquals(1, plan.skippedByTier)
+        assertEquals(listOf(SubKey("a", "monthly")), plan.skippedByCadence)
+        assertEquals(listOf(SubKey("a", "rare")), plan.skippedByTier)
     }
 
     @Test fun refreshAllAndSmartOffTakeEverything() {

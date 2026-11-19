@@ -43,10 +43,13 @@ public class Library(
     }
     internal val categorizing: Mutex = Mutex()
     internal val refreshLock: Mutex = Mutex()
+    internal val retries: java.util.concurrent.ConcurrentHashMap<String, Job> = java.util.concurrent.ConcurrentHashMap()
     internal val updateState: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
     /** Whether a refresh round runs and its progress, for every screen. */
     public val updates: StateFlow<UpdatesState> get() = updateState
     @Volatile internal var avatarJob: Job? = null
+    internal val onScreenAvatars: Mutex = Mutex()
+    internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     public val pacers: Pacers = Pacers()
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
