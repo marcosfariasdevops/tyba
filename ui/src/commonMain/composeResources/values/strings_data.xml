@@ -47,4 +47,10 @@
     <string name="data_restore_repo_same">Same key as trusted now</string>
     <string name="data_restore_repo_changed">Different key from the one trusted now; checking it removes extensions installed under the old key</string>
     <string name="data_restored_dropped">Backup restored. %1$d domain grants were dropped</string>
+    <string name="data_clear_categories">Clear categories</string>
+    <string name="data_clear_categories_hint">Deletes the categories. Your own groups stay.</string>
+    <string name="data_clear_categories_action">Clear</string>
+    <string name="data_clear_categories_title">Clear categories?</string>
+    <string name="data_clear_categories_body">Every category goes. Turning categories on again looks each channel up again.</string>
+    <string name="data_categories_cleared">Categories cleared</string>
 </resources>

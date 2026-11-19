@@ -142,7 +142,7 @@ class AutoCategoryTest {
         l.categorizePending()
         l.createGroup("Gaming")
         val category = l.db.groups().byAutoCategory("Gaming")!!
-        val copy = l.copyCategoryToGroup(category.id)
+        val copy = l.copyCategoryToGroup(category.id).id
         assertEquals("Gaming 2", l.db.groups().get(copy)!!.name)
         assertNull(l.db.groups().get(copy)!!.autoCategory)
         l.removeFromCategory(category.id, SubKey("test.ext", "a"))

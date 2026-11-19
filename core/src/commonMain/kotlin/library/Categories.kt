@@ -21,15 +21,19 @@ public suspend fun Library.setCategoryHidden(category: String, hidden: Boolean) 
     set(HiddenCategoriesPref, if (hidden) now + category else now - category)
 }
 
-/** A new user group with the category's current members, named after it ("<name> 2" and up when taken); independent afterwards. Returns its id. */
-public suspend fun Library.copyCategoryToGroup(categoryId: Long): Long = db.useWriterConnection { tx ->
+/**
+ * A new user group with the category's current members, named [baseName] (the category's name unless the screen shows a
+ * translated one), "<name> 2" and up when taken; independent afterwards. Returns the new group.
+ */
+public suspend fun Library.copyCategoryToGroup(categoryId: Long, baseName: String? = null): Group = db.useWriterConnection { tx ->
     tx.immediateTransaction {
         val category = db.groups().get(categoryId)?.takeIf { it.isCategory } ?: throw IllegalArgumentException("Not a category: $categoryId")
-        val name = generateSequence(1) { it + 1 }.map { if (it == 1) category.name else "${category.name} $it" }
+        val base = baseName?.trim()?.takeIf { it.isNotEmpty() } ?: category.name
+        val name = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }
             .first { db.groups().nameTaken(it, 0) == null }
-        val id = db.groups().insert(Group(name = name, position = db.groups().nextPosition()))
-        db.groups().addMembers(db.groups().membersOf(categoryId).map { it.copy(groupId = id) })
-        id
+        val group = Group(name = name, position = db.groups().nextPosition()).let { it.copy(id = db.groups().insert(it)) }
+        db.groups().addMembers(db.groups().membersOf(categoryId).map { it.copy(groupId = group.id) })
+        group
     }
 }
 

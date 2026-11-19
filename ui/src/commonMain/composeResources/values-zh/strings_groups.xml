@@ -21,4 +21,18 @@
     <string name="groups_all_channels_hint">所有符合上述类型和来源的订阅</string>
     <string name="groups_discard_title">放弃更改？</string>
     <string name="groups_discard_confirm">放弃</string>
+    <string name="groups_yours">你的分组</string>
+    <string name="groups_yours_none">还没有分组。创建一个，或复制一个分类。</string>
+    <string name="groups_categories">分类</string>
+    <string name="groups_categories_hint">根据每个频道在来源上的分类生成。</string>
+    <string name="groups_category_hidden">已从筛选条中隐藏</string>
+    <string name="groups_category_hide">隐藏</string>
+    <string name="groups_category_show">显示</string>
+    <string name="groups_category_copy">复制为新分组</string>
+    <string name="groups_category_copied">已复制到“%1$s”</string>
+    <string name="groups_category_channels">移除频道</string>
+    <string name="groups_category_channels_title">%1$s 中的频道</string>
+    <string name="groups_category_remove">从此分类移除 %1$s</string>
+    <string name="groups_category_remove_hint">移除的频道不会再被归入此分类。</string>
+    <string name="groups_kept_notice">你编辑过的分组已保留为你自己的分组</string>
 </resources>

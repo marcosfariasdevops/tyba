@@ -1,6 +1,24 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
+import io.gitlab.marcosfariasdev.tyba.core.library.copyCategoryToGroup
+import io.gitlab.marcosfariasdev.tyba.core.library.hiddenCategories
+import io.gitlab.marcosfariasdev.tyba.core.library.key
+import io.gitlab.marcosfariasdev.tyba.core.library.removeFromCategory
+import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryHidden
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
@@ -85,16 +103,20 @@ import io.gitlab.marcosfariasdev.tyba.core.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val loaded = grouped?.groups
+    val mode by remember { library.categoryMode() }.collectAsState(null)
+    val hidden by remember { library.hiddenCategories() }.collectAsState(emptySet())
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
+    val notices = LocalNotices.current
     var deleting by remember { mutableStateOf<Group?>(null) }
+    var channelsOf by remember { mutableStateOf<Group?>(null) }
     val density by remember { library.density(LayoutScreen.GROUPS) }.collectAsState(null)
     val d = density ?: LayoutScreen.GROUPS.default
 
@@ -105,43 +127,76 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
             LayoutAction(library, LayoutScreen.GROUPS, density, width)
             IconAction(Icons.Default.Add, stringResource(Res.string.groups_new), { onEdit(null) })
         }
-        val groups = loaded
+        val all = grouped
+        val groups = all?.userGroups
+        // why: by video no channel is filed, and with categorization off they are kept but out of sight
+        val categories = if (mode == CategoryMode.CHANNEL) all?.categories.orEmpty() else emptyList()
         when {
-            groups == null -> {}
-            groups.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
+            groups == null || mode == null -> {}
+            groups.isEmpty() && categories.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
             else -> LazyVerticalGrid(
                 GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt())), Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
-                itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
-                    val count = grouped?.countOf(g.id) ?: 0
-                    val channels = when {
-                        g.allChannels -> stringResource(Res.string.groups_all_channels)
-                        count == 0 -> stringResource(Res.string.groups_no_channels)
-                        count == 1 -> stringResource(Res.string.groups_one_channel)
-                        else -> stringResource(Res.string.groups_n_channels, count)
+                if (categories.isNotEmpty()) {
+                    item(key = "h/groups", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(Res.string.groups_yours), Spacing.sm) }
+                    if (groups.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            stringResource(Res.string.groups_yours_none), Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                }
+                itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
+                    val count = all.countOf(g.id)
                     val typeNames = g.types.map { stringResource(typeLabel(it)) }
                     val sourceNames = g.sources.map { s -> sourceLabel(s, installed) }
                     val summary = listOfNotNull(
                         if (typeNames.isEmpty()) null else stringResource(Res.string.groups_types_summary, typeNames.joinToString()),
                         if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
                     ).joinToString(" · ")
-                    val avatars = grouped?.membersOf(g.id).orEmpty()
-                    if (d.list) GroupRow(
-                        g, channels, summary, avatars, count,
-                        canUp = i > 0, canDown = i < groups.lastIndex,
-                        onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
-                        onDown = { scope.launch { library.moveGroup(g.id, i + 1) } },
-                        onEdit = { onEdit(g.id) }, onDelete = { deleting = g },
+                    val trailing: @Composable () -> Unit = {
+                        ReorderButtons(i > 0, i < groups.lastIndex, { scope.launch { library.moveGroup(g.id, i - 1) } }, { scope.launch { library.moveGroup(g.id, i + 1) } })
+                        GroupMenu(onEdit = { onEdit(g.id) }, onDelete = { deleting = g })
+                    }
+                    GroupEntry(
+                        d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
+                        stringResource(Res.string.groups_edit), { onEdit(g.id) }, trailing = trailing,
                     )
-                    else GroupCard(
-                        g, channels, summary, avatars, count,
-                        canUp = i > 0, canDown = i < groups.lastIndex,
-                        onUp = { scope.launch { library.moveGroup(g.id, i - 1) } },
-                        onDown = { scope.launch { library.moveGroup(g.id, i + 1) } },
-                        onEdit = { onEdit(g.id) }, onDelete = { deleting = g },
-                    )
+                }
+                if (categories.isNotEmpty()) {
+                    item(key = "h/categories", span = { GridItemSpan(maxLineSpan) }) {
+                        Column {
+                            SectionHeader(stringResource(Res.string.groups_categories), Spacing.sm)
+                            Text(
+                                stringResource(Res.string.groups_categories_hint), Modifier.padding(horizontal = Spacing.sm),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    gridItems(categories, key = { it.id }) { c ->
+                        val count = all.countOf(c.id)
+                        val name = categoryLabelOrSourceName(c.name)
+                        val isHidden = c.autoCategory in hidden
+                        GroupEntry(
+                            d.list, name, channelsLabel(false, count), if (isHidden) stringResource(Res.string.groups_category_hidden) else "",
+                            all.membersOf(c.id), count, stringResource(Res.string.groups_category_channels), { channelsOf = c },
+                            dimmed = isHidden,
+                            icon = categoryIcon(c.name),
+                            trailing = {
+                                CategoryMenu(
+                                    isHidden,
+                                    onHide = { scope.launch { library.setCategoryHidden(c.autoCategory!!, !isHidden) } },
+                                    onCopy = {
+                                        scope.launch {
+                                            notices.show(getString(Res.string.groups_category_copied, library.copyCategoryToGroup(c.id, name).name))
+                                        }
+                                    },
+                                    onChannels = { channelsOf = c },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -158,66 +213,73 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
             onDismiss = { deleting = null },
         )
     }
+    channelsOf?.let { c ->
+        CategoryChannelsDialog(
+            categoryLabelOrSourceName(c.name), grouped?.membersOf(c.id).orEmpty(),
+            onRemove = { sub -> scope.launch { library.removeFromCategory(c.id, sub.key) } },
+            onDismiss = { channelsOf = null },
+        )
+    }
+}
+
+@Composable
+private fun channelsLabel(allChannels: Boolean, count: Int): String = when {
+    allChannels -> stringResource(Res.string.groups_all_channels)
+    count == 0 -> stringResource(Res.string.groups_no_channels)
+    count == 1 -> stringResource(Res.string.groups_one_channel)
+    else -> stringResource(Res.string.groups_n_channels, count)
 }
 
 private const val SHOWN_AVATARS = 4
 
+/** A group or category as a card or, with [list], a row; [trailing] holds its reorder buttons and menu. */
 @Composable
-private fun GroupCard(
-    g: Group, channels: String, summary: String, avatars: List<Subscription>, total: Int,
-    canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+private fun GroupEntry(
+    list: Boolean, name: String, channels: String, summary: String, avatars: List<Subscription>, total: Int,
+    clickLabel: String, onClick: () -> Unit, dimmed: Boolean = false, icon: ImageVector = Icons.AutoMirrored.Outlined.Label,
+    trailing: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val ring = MaterialTheme.colorScheme.surfaceContainerHigh
-    Column(
-        Modifier.testTag("group-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
-            .clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.groups_edit), role = Role.Button, onClick = onEdit).padding(Spacing.sm),
+    val fade = if (dimmed) Modifier.alpha(DIMMED) else Modifier
+    val text: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(channels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    if (list) Row(
+        Modifier.testTag("group-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+            .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(fade) {
+            if (avatars.isEmpty()) Icon(icon, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.outline)
+            else AvatarStack(avatars, total, Sizes.avatar, MaterialTheme.colorScheme.surface, MaterialTheme.typography.labelMedium, 3)
+        }
+        text(Modifier.weight(1f).padding(start = Spacing.md).then(fade))
+        trailing()
+    }
+    else Column(
+        Modifier.testTag("group-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+            .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick).padding(Spacing.sm),
+    ) {
+        val ring = MaterialTheme.colorScheme.surfaceContainerHigh
         Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(ring),
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(ring).then(fade),
             contentAlignment = Alignment.Center,
         ) {
-            if (avatars.isEmpty()) Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
-            else {
-                // why: the last slot becomes the "+n" circle when members overflow, so the row never exceeds SHOWN_AVATARS circles
-                val shown = if (total > SHOWN_AVATARS) SHOWN_AVATARS - 1 else avatars.size.coerceAtMost(SHOWN_AVATARS)
-                AvatarStack(avatars, total, Sizes.avatarLarge, ring, MaterialTheme.typography.titleMedium)
-            }
+            if (avatars.isEmpty()) Icon(icon, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+            else AvatarStack(avatars, total, Sizes.avatarLarge, ring, MaterialTheme.typography.titleMedium)
         }
         Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(g.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(channels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            ReorderButtons(canUp, canDown, onUp, onDown)
-            GroupMenu(onEdit, onDelete)
+            text(Modifier.weight(1f).then(fade))
+            trailing()
         }
     }
 }
 
-@Composable
-private fun GroupRow(
-    g: Group, channels: String, summary: String, avatars: List<Subscription>, total: Int,
-    canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        Modifier.testTag("group-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.groups_edit), role = Role.Button, onClick = onEdit)
-            .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (avatars.isEmpty()) Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.outline)
-        else AvatarStack(avatars, total, Sizes.avatar, MaterialTheme.colorScheme.surface, MaterialTheme.typography.labelMedium, 3)
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-            Text(g.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(channels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        ReorderButtons(canUp, canDown, onUp, onDown)
-        GroupMenu(onEdit, onDelete)
-    }
-}
+private const val DIMMED = 0.5f
 
 // why: the last slot becomes the "+n" circle when members overflow, so the row never exceeds [max] circles
 @Composable
@@ -243,6 +305,48 @@ private fun GroupMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
             DropdownMenuItem({ Text(stringResource(Res.string.groups_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
         }
     }
+}
+
+@Composable
+private fun CategoryMenu(hidden: Boolean, onHide: () -> Unit, onCopy: () -> Unit, onChannels: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(
+                { Text(stringResource(if (hidden) Res.string.groups_category_show else Res.string.groups_category_hide)) }, { menu = false; onHide() },
+                leadingIcon = { Icon(if (hidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) },
+            )
+            DropdownMenuItem({ Text(stringResource(Res.string.groups_category_copy)) }, { menu = false; onCopy() }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
+            DropdownMenuItem({ Text(stringResource(Res.string.groups_category_channels)) }, { menu = false; onChannels() }, leadingIcon = { Icon(Icons.Default.PersonRemove, null) })
+        }
+    }
+}
+
+@Composable
+private fun CategoryChannelsDialog(name: String, members: List<Subscription>, onRemove: (Subscription) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.groups_category_channels_title, name), Modifier.semantics { heading() }) },
+        text = {
+            LazyColumn {
+                item {
+                    Text(
+                        stringResource(Res.string.groups_category_remove_hint), Modifier.padding(bottom = Spacing.sm),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                items(members, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
+                        Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        IconAction(Icons.Default.Close, stringResource(Res.string.groups_category_remove, sub.name), { onRemove(sub) })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+    )
 }
 
 private val TypesSaver = listSaver<Set<ContentType>, String>({ it.map(ContentType::name) }, { it.map(ContentType::valueOf).toSet() })
