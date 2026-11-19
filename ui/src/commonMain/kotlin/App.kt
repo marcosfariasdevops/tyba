@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.reduced
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
+import io.gitlab.marcosfariasdev.tyba.ui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreen
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -151,7 +152,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
-            player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+            if (desktop) PipOverlay(player, window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
             return@TybaTheme
         }
         val nowPlaying by player.controller.nowPlaying.collectAsState()

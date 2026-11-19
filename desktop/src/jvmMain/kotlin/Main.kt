@@ -2,7 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.loadSvgPainter
@@ -40,9 +41,11 @@ fun main() {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
         val quit = { platform.engine.release(); exitApplication() }
-        Window(onCloseRequest = quit, state = state, title = "Tyba", icon = icon, undecorated = !decorated) {
-            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(640, 480) }
-            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, quit) }
+        val pip by platform.windowMode.inPictureInPicture.collectAsState()
+        // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
+        Window(onCloseRequest = quit, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip) {
+            PipGeometry(pip, state, platform)
+            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, quit, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
                 App(library, player, desktop = true, window = controls)
                 if (controls != null) ResizeEdges(state)
