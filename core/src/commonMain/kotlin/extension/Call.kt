@@ -1,0 +1,64 @@
+package io.gitlab.marcosfariasdev.tyba.core.extension
+
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import kotlinx.coroutines.CancellationException
+
+/** The one text for a failure shown to the user or stored as a lastError. */
+public fun Throwable.errorText(): String = message ?: this::class.simpleName ?: "error"
+
+/** The one "not installed" outcome. */
+public fun notInstalled(source: String): ExtensionRejected = ExtensionRejected("extension not installed: $source")
+
+/** Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not installed: throws [notInstalled]. */
+public suspend inline fun <T> Library.callSource(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T =
+    (openRuntime(source, sourceId) ?: throw notInstalled(source)).use(block)
+
+/** Like [callSource]; null when [source] is not installed. A failure to open or inside [block] still throws. */
+public suspend inline fun <T> Library.callSourceOrNull(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T? =
+    openRuntime(source, sourceId)?.use(block)
+
+/** How one item of a [forEachOfSource] batch ended. */
+public sealed interface CallOutcome {
+    public data object Ok : CallOutcome
+    public data class Failed(val error: String) : CallOutcome
+    public data object NotInstalled : CallOutcome
+}
+
+/**
+ * Opens [source] once and runs [each] for every item in order; one item's failure does not stop the rest.
+ * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text.
+ * [onOutcome] runs after each item. CancellationException always propagates; the runtime is closed at the end.
+ */
+public suspend fun <K> Library.forEachOfSource(
+    source: String,
+    items: List<K>,
+    onOutcome: suspend (K, CallOutcome) -> Unit,
+    each: suspend (ExtensionRuntime, K) -> Unit,
+) {
+    val rt = try {
+        openRuntime(source)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val failed = CallOutcome.Failed(e.errorText())
+        for (k in items) onOutcome(k, failed)
+        return
+    }
+    if (rt == null) {
+        for (k in items) onOutcome(k, CallOutcome.NotInstalled)
+        return
+    }
+    rt.use {
+        for (k in items) {
+            val outcome = try {
+                each(rt, k)
+                CallOutcome.Ok
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CallOutcome.Failed(e.errorText())
+            }
+            onOutcome(k, outcome)
+        }
+    }
+}

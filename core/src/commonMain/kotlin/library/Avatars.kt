@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -22,14 +23,8 @@ public suspend fun Library.fetchMissingAvatars(): Int = coroutineScope {
         List(minOf(AVATAR_CONCURRENCY, subs.size)) {
             async {
                 // runtimes are per worker: QuickJS is not shared between coroutines
-                val rt = try {
-                    openRuntime(source)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                } ?: return@async 0
-                rt.use {
+                try {
+                  callSourceOrNull(source) { rt ->
                     var saved = 0
                     for (sub in queue) {
                         try {
@@ -38,10 +33,15 @@ public suspend fun Library.fetchMissingAvatars(): Int = coroutineScope {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            dao.setError(source, sub.creatorId, e.message ?: e::class.simpleName ?: "error")
+                            dao.setError(source, sub.creatorId, e.errorText())
                         }
                     }
                     saved
+                  } ?: 0
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    0
                 }
             }
         }

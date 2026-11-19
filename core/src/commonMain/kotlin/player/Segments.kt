@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -64,7 +64,7 @@ private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> =
     }.flatMap { ext ->
         try {
             withTimeoutOrNull(10_000) {
-                openRuntime(ext.id)?.use { it.segments(item.source, item.itemId, item.url) }
+                callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
             } ?: emptyList()
         } catch (e: CancellationException) {
             throw e

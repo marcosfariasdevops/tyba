@@ -1,8 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.capabilitiesOf
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
@@ -138,7 +137,7 @@ public class TimedCommentsTrack(
 public fun Library.timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack =
     TimedCommentsTrack(
         fetch = { from ->
-            (openRuntime(source, sourceId) ?: throw ExtensionRejected("extension not installed: $source")).use { it.timedComments(playId, from) }
+            callSource(source, sourceId) { it.timedComments(playId, from) }
         },
         clock = clock,
     )

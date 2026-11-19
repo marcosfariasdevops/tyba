@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
@@ -110,8 +110,7 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
         val pending = if (channels) ofSource.filter { it.category == null } else emptyList()
         val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
         if (pending.isEmpty() && items.isEmpty()) continue
-        val rt = try { openRuntime(source) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: continue
-        rt.use {
+        try { callSourceOrNull(source) { rt ->
             var failures = 0
             for (sub in pending) {
                 val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)
@@ -125,7 +124,7 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
             for (item in items) {
                 if (categoryOf(rt, item) == null) { if (++failures >= MAX_FAILURES_IN_A_ROW) break } else failures = 0
             }
-        }
+        } } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
     filed
 }

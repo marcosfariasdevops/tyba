@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.core.download.encodeDetail
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
@@ -44,6 +45,6 @@ class ResolveTest {
     }
 
     @Test fun missingExtensionFails() = runTest {
-        assertFailsWith<IllegalStateException> { testLibrary().resolveMedia(PlayItem("ext.none", "v", ContentType.VIDEO, "T", "u")) }
+        assertFailsWith<ExtensionRejected> { testLibrary().resolveMedia(PlayItem("ext.none", "v", ContentType.VIDEO, "T", "u")) }
     }
 }

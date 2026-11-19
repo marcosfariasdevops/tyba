@@ -139,7 +139,7 @@ public fun chatSession(
             send(ChatEvent.Failed(e.message ?: "socket not allowed"))
             return@channelFlow
         } catch (e: Exception) {
-            reason = e.message ?: e::class.simpleName ?: "error"
+            reason = e.errorText()
         }
         if (delivered) failures = 0
         failures++
@@ -165,6 +165,5 @@ public suspend fun Library.hasChat(source: String, sourceId: String? = null): Bo
 
 /** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed. */
 public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
-    val rt = openRuntime(source, sourceId) ?: run { emit(ChatEvent.Failed("extension not installed: $source")); return@flow }
-    rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
+    callSourceOrNull(source, sourceId) { emitAll(chatSession(it, itemId, chatConnector)) } ?: emit(ChatEvent.Failed(notInstalled(source).message!!))
 }

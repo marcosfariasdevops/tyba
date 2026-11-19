@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +85,7 @@ public class ChannelTabs(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                st.update { it.copy(error = e.message ?: e::class.simpleName, page = it.page ?: TabPage()) }
+                st.update { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
             } finally {
                 st.update { it.copy(loading = false, loadingMore = false) }
             }

@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.download.LocalMedia
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
@@ -24,8 +24,7 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
     val local = if (forDownload) null else localMedia(item.source, item.itemId)
     if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
     if (item.source == RSS_SOURCE) return ResolvedMedia(null, podcastStreams(item), null, null)
-    val rt = openRuntime(item.source, item.sourceId) ?: throw IllegalStateException("No extension for ${item.source}")
-    return rt.use {
+    return callSource(item.source, item.sourceId) {
         val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
         val parts = d?.parts.orEmpty()
         if (forDownload || parts.isEmpty()) ResolvedMedia(d, it.streams(item.itemId), null, null)
