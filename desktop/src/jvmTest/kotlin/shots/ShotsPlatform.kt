@@ -31,6 +31,7 @@ internal class ShotsPlatform : PlayerPlatform {
         override val fullscreen: StateFlow<Boolean> = MutableStateFlow(false)
         override fun setFullscreen(on: Boolean) {}
         override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
+        override fun enterPictureInPicture() {}
     }
     override val screenshots = Screenshots { null }
 }

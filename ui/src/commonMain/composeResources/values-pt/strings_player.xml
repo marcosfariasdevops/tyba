@@ -14,6 +14,8 @@
     <string name="player_stats">Estatísticas</string>
     <string name="player_theater">Modo cinema</string>
     <string name="player_loop">Repetir</string>
+    <string name="player_pip">Picture-in-picture</string>
+    <string name="player_pip_exit">Voltar ao app</string>
     <string name="player_fullscreen">Tela cheia</string>
     <string name="player_exit_fullscreen">Sair da tela cheia</string>
     <string name="player_retry">Tentar de novo</string>
