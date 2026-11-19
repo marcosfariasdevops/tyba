@@ -1,0 +1,107 @@
+package io.gitlab.marcosfariasdev.tyba.core.lock
+
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AppLockTest {
+    private fun TestScope.lock(enabled: Boolean = true, timeout: LockTimeout = LockTimeout.ONE_MINUTE) =
+        AppLock(backgroundScope) { testScheduler.currentTime }.apply { configure(enabled, timeout) }
+
+    @Test fun coldStartLocksOnlyWhenEnabled() = runTest {
+        val unread = AppLock(backgroundScope) { 0 }
+        assertEquals(LockState.CHECKING, unread.state.value)
+        assertEquals(LockState.LOCKED, lock().state.value)
+        assertEquals(LockState.OPEN, lock(enabled = false).state.value)
+    }
+
+    @Test fun turningItOnLeavesTheAppOpen() = runTest {
+        val l = lock(enabled = false)
+        l.configure(true, LockTimeout.ONE_MINUTE)
+        assertEquals(LockState.OPEN, l.state.value)
+    }
+
+    @Test fun turningItOffOpens() = runTest {
+        val l = lock()
+        l.configure(false, LockTimeout.ONE_MINUTE)
+        assertEquals(LockState.OPEN, l.state.value)
+    }
+
+    @Test fun shortAbsenceKeepsItOpen() = runTest {
+        val l = lock().apply { unlock() }
+        l.away()
+        advanceTimeBy(59_000)
+        l.back()
+        advanceTimeBy(120_000)
+        assertEquals(LockState.OPEN, l.state.value)
+    }
+
+    @Test fun timeoutAwayLocksWhileStillAway() = runTest {
+        val l = lock().apply { unlock() }
+        l.away()
+        advanceTimeBy(60_001)
+        assertEquals(LockState.LOCKED, l.state.value)
+    }
+
+    @Test fun backAfterTheTimeoutLocksEvenIfTheTimerDidNotFire() = runTest {
+        var now = 0L
+        val l = AppLock(backgroundScope) { now }.apply { configure(true, LockTimeout.FIVE_MINUTES); unlock() }
+        l.away()
+        now = 300_000
+        l.back()
+        assertEquals(LockState.LOCKED, l.state.value)
+    }
+
+    @Test fun immediatelyLocksOnLeaving() = runTest {
+        val l = lock(timeout = LockTimeout.IMMEDIATELY).apply { unlock() }
+        l.away()
+        assertEquals(LockState.LOCKED, l.state.value)
+    }
+
+    @Test fun immediatelyDoesNotRelockAnUnlockThatCameBeforeBack() = runTest {
+        val l = lock(timeout = LockTimeout.IMMEDIATELY).apply { unlock() }
+        l.away()
+        l.unlock()
+        l.back()
+        assertEquals(LockState.OPEN, l.state.value)
+    }
+
+    @Test fun repeatedAwayKeepsTheFirstTime() = runTest {
+        val l = lock().apply { unlock() }
+        l.away()
+        advanceTimeBy(40_000)
+        l.away()
+        advanceTimeBy(30_000)
+        l.back()
+        assertEquals(LockState.LOCKED, l.state.value)
+    }
+
+    @Test fun lockNowNeedsTheLockOn() = runTest {
+        val off = lock(enabled = false)
+        off.lockNow()
+        assertEquals(LockState.OPEN, off.state.value)
+        val on = lock().apply { unlock() }
+        on.lockNow()
+        assertEquals(LockState.LOCKED, on.state.value)
+    }
+
+    @Test fun followsTheSettings() = runTest {
+        val lib = testLibrary()
+        lib.set(AppLockPref, true)
+        val android = lib.appLock(backgroundScope, needsSecret = false)
+        runCurrent()
+        assertEquals(LockState.LOCKED, android.state.first { it != LockState.CHECKING })
+        val desktop = lib.appLock(backgroundScope, needsSecret = true)
+        runCurrent()
+        assertEquals(LockState.OPEN, desktop.state.first { it != LockState.CHECKING })
+        lib.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
+        runCurrent()
+        assertEquals(true, desktop.enabled.value)
+    }
+}

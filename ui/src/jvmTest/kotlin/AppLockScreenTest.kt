@@ -1,0 +1,130 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.core.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockState
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeout
+import io.gitlab.marcosfariasdev.tyba.core.lock.SecretKind
+import io.gitlab.marcosfariasdev.tyba.core.lock.checkLockSecret
+import io.gitlab.marcosfariasdev.tyba.core.lock.lockSecretKind
+import io.gitlab.marcosfariasdev.tyba.core.lock.setLockSecret
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalTestApi::class)
+class AppLockScreenTest {
+    private fun str(r: StringResource) = runBlocking { getString(r) }
+
+    private class DeviceAuth(var secure: Boolean, var answer: Boolean = true) : OsAuth {
+        var asked = 0
+        override fun available() = secure
+        override suspend fun verify(reason: String): Boolean { asked++; return answer }
+    }
+
+    private fun locked(library: Library) = AppLock(CoroutineScope(Dispatchers.Unconfined), library.clock).apply { configure(true, LockTimeout.ONE_MINUTE) }
+
+    private fun ComposeUiTest.showLock(library: Library, lock: AppLock, auth: OsAuth? = null) =
+        setContent { TestHost(library) { LockScreen(library, LockUi(lock, auth)) } }
+
+    private fun ComposeUiTest.settings(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent {
+        TestHost(library, shell = testShell(wide = true)) {
+            CompositionLocalProvider(LocalLock provides LockUi(lock, auth)) { SettingsScreen(library, SettingsSection.APP_LOCK, {}, null) }
+        }
+    }
+
+    @Test
+    fun privacyCategoryHoldsTheLock() = assertEquals(listOf(SettingsSection.APP_LOCK), SettingsCategory.PRIVACY.sections)
+
+    @Test
+    fun wrongPinThenRightPinUnlocks() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.setLockSecret(SecretKind.PIN, "2468") }
+        val lock = locked(library)
+        showLock(library, lock)
+        onNodeWithTag("lock-field").performTextInput("1111")
+        onNodeWithText(str(Res.string.lock_unlock)).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(str(Res.string.lock_wrong_pin)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(LockState.LOCKED, lock.state.value)
+        onNodeWithTag("lock-field").performTextInput("2468")
+        onNodeWithText(str(Res.string.lock_unlock)).performClick()
+        waitUntil(timeoutMillis = 5_000) { lock.state.value == LockState.OPEN }
+    }
+
+    @Test
+    fun recoveryCodeSetsANewPinAndShowsANewCode() = runComposeUiTest {
+        val library = testLibrary()
+        val code = runBlocking { library.setLockSecret(SecretKind.PIN, "2468") }
+        val lock = locked(library)
+        showLock(library, lock)
+        onNodeWithText(str(Res.string.lock_forgot)).performClick()
+        onNodeWithTag("lock-field").performTextInput(code)
+        onNodeWithText(str(Res.string.lock_recovery_use)).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("lock-new").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("lock-new").performTextInput("1357")
+        onNodeWithTag("lock-repeat").performTextInput("1357")
+        onNodeWithText(str(Res.string.lock_next)).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("lock-code").assert(hasText(code).not())
+        onNodeWithText(str(Res.string.common_done)).assertIsNotEnabled()
+        assertEquals(LockState.LOCKED, lock.state.value)
+        onNodeWithText(str(Res.string.lock_code_saved)).performClick()
+        onNodeWithText(str(Res.string.common_done)).performClick()
+        waitUntil(timeoutMillis = 5_000) { lock.state.value == LockState.OPEN }
+        assertIs<Attempt.Wrong>(runBlocking { library.checkLockSecret("2468") })
+        assertEquals(Attempt.Ok, runBlocking { library.checkLockSecret("1357") })
+    }
+
+    @Test
+    fun deviceCredentialIsAskedAtOnce() = runComposeUiTest {
+        val library = testLibrary()
+        val auth = DeviceAuth(secure = true, answer = false)
+        val lock = locked(library)
+        showLock(library, lock, auth)
+        waitUntil(timeoutMillis = 5_000) { auth.asked == 1 }
+        assertEquals(LockState.LOCKED, lock.state.value)
+        auth.answer = true
+        onNodeWithText(str(Res.string.lock_unlock)).performClick()
+        waitUntil(timeoutMillis = 5_000) { lock.state.value == LockState.OPEN }
+    }
+
+    @Test
+    fun noScreenLockDisablesTheSwitch() = runComposeUiTest {
+        val library = testLibrary()
+        settings(library, locked(library), DeviceAuth(secure = false))
+        onNodeWithText(str(Res.string.lock_no_screen_lock)).assertExists()
+        onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).assertIsNotEnabled()
+    }
+
+    @Test
+    fun desktopSwitchTurnsOnOnlyAfterTheCodeIsSaved() = runComposeUiTest {
+        val library = testLibrary()
+        settings(library, AppLock(CoroutineScope(Dispatchers.Unconfined), library.clock).apply { configure(false, LockTimeout.ONE_MINUTE) })
+        onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
+        onNodeWithTag("lock-new").performTextInput("2468")
+        onNodeWithTag("lock-repeat").performTextInput("2468")
+        onNodeWithText(str(Res.string.lock_next)).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(false, runBlocking { library.pref(AppLockPref).first() })
+        onNodeWithText(str(Res.string.lock_code_saved)).performClick()
+        onNodeWithText(str(Res.string.common_done)).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.pref(AppLockPref).first() } }
+        onNodeWithText(str(Res.string.lock_now)).assertExists()
+        onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { !library.pref(AppLockPref).first() } }
+        assertNull(runBlocking { library.lockSecretKind() })
+    }
+}

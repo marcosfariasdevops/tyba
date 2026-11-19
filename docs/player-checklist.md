@@ -84,6 +84,21 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Background: Android keeps downloading with the app in the background and shows a progress notification; desktop resumes unfinished downloads at the next launch | [ ] | [ ] |
 | Backup restore on another device: downloads show "File missing" with "Download again"; always-archive flags and pinned state survive | [ ] | [ ] |
 
+## App lock (ADR 0017)
+
+| Check | Android | Desktop |
+|---|---|---|
+| Off by default; with it on, a cold start shows the lock screen and nothing else | [ ] | [ ] |
+| Android: the prompt opens by itself; fingerprint, face and the screen-lock PIN all unlock, on API 26-27, 28-29 and 30+; with no screen lock the switch is disabled with "Set a screen lock first" | [ ] | n/a |
+| Android: Overview shows no app content while the lock is on (13+: recents snapshot off; 8-12: FLAG_SECURE, and screenshots of the app come out black; the player's own screenshot still saves) | [ ] | n/a |
+| Desktop: setup shows the recovery code once and Done waits for "I saved this code"; the code sets a new PIN and shows a new code; the old code no longer works | n/a | [ ] |
+| Desktop: 5 wrong tries start a 30 s wait that doubles, and a restart keeps it | n/a | [ ] |
+| Timeout: 1 min away (Activity stopped / window minimised or unfocused) locks, a shorter absence does not; Immediately locks on leaving; opening one of the app's own dialogs does not count as away | [ ] | [ ] |
+| Desktop: Ctrl+L and Settings › Privacy & security › Lock now lock at once; Enter in the PIN field unlocks | n/a | [ ] |
+| Locked, playback goes on: audio, video, the media notification, headset and lock-screen controls; PiP keeps playing and expanding it shows the lock screen; downloads continue | [ ] | [ ] |
+| Unlocking returns to the screen that was open | [ ] | [ ] |
+| A backup restored on another device neither sets nor clears its lock | [ ] | [ ] |
+
 ## Hardware (open from ADR 0001)
 
 Not blocking step 5 (grill §10).

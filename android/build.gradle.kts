@@ -33,4 +33,6 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.media3.muxer)
     implementation(libs.work.runtime)
+    implementation(libs.biometric)
+    implementation(libs.fragment)
 }

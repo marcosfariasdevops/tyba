@@ -5,6 +5,7 @@ import kotlin.time.Duration.Companion.minutes
 import io.gitlab.marcosfariasdev.tyba.core.library.syncDuePlaylists
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -78,6 +79,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.reduced
+import io.gitlab.marcosfariasdev.tyba.core.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.ui.player.PipOverlay
@@ -123,7 +126,7 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null) = AppLanguage(library) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null) = AppLanguage(library) {
     DataSaverImageLoader(library)
     val highContrast = rememberPref(library, HighContrastPref).value
     val animations = rememberPref(library, AnimationsPref).value
@@ -154,6 +157,15 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
             if (desktop) PipOverlay(player, window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+            return@TybaTheme
+        }
+        val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }
+        val lockState = lock?.state?.collectAsState()?.value ?: LockState.OPEN
+        // why: ADR 0017, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
+        if (lockUi != null && lockState != LockState.OPEN) {
+            CompositionLocalProvider(LocalWindowControls provides window) {
+                if (lockState == LockState.LOCKED) LockScreen(library, lockUi) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+            }
             return@TybaTheme
         }
         val nowPlaying by player.controller.nowPlaying.collectAsState()
@@ -241,7 +253,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window) {
+            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },
