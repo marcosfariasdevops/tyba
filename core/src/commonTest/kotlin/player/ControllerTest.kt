@@ -134,6 +134,22 @@ class ControllerTest {
         assertNull(l.row("a"))
     }
 
+    @Test fun watchSessionCountsPlayingTimeOnly() = runTest {
+        var now = 1_000_000L
+        val l = testLibrary(clock = { now })
+        val e = FakeEngine()
+        val c = PlayerController(l, e, backgroundScope)
+        c.play(rss("a"))
+        fun state(playing: Boolean, buffering: Boolean = false) = EngineState(loaded = true, started = true, playing = playing, buffering = buffering, positionMillis = 1_000, durationMillis = 600_000)
+        for (i in 0..12) { c.onState(state(true)); now += 1_000 }
+        c.onState(state(true, buffering = true)); now += 30_000
+        c.onState(state(false)); now += 60_000
+        c.play(rss("b"))
+        val rows = l.db.watchSessions().list()
+        assertEquals(listOf("a"), rows.map { it.itemId })
+        assertEquals(13_000, rows.single().watchedMillis)
+    }
+
     @Test fun endedAdvancesQueueAndPreviousGoesBack() = runTest {
         val (l, e, c) = setup()
         l.enqueue(rss("b"))

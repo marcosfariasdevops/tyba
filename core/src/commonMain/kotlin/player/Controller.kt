@@ -13,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.recordWatch
+import io.gitlab.marcosfariasdev.tyba.core.library.WatchMeter
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePartPosition
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePosition
@@ -131,6 +133,8 @@ public class PlayerController(
     private var queueHasPrevious = false
     private var wasPlaying = false
     private var lastRecordMillis = 0L
+    private val meter = WatchMeter()
+    private var sessionStartMillis = 0L
     private var loadJob: Job? = null
     private val _loop = MutableStateFlow(false)
     /** Replay the current item when it ends instead of moving on in the queue. */
@@ -191,6 +195,9 @@ public class PlayerController(
     private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null) {
         val current = _nowPlaying.value
         saveProgress()
+        saveSession()
+        meter.reset()
+        sessionStartMillis = library.clock()
         if (push && current != null) {
             played.addLast(current.item)
             if (played.size > PLAYED_CAP) played.removeFirst()
@@ -232,6 +239,11 @@ public class PlayerController(
             _nowPlaying.update { it?.copy(loading = false, error = msg) }
             _notices.emit(PlayerNotice.Failed(msg))
         }
+    }
+
+    private suspend fun saveSession() {
+        val np = _nowPlaying.value ?: return
+        library.recordWatch(np.item, sessionStartMillis, meter.watchedMillis)
     }
 
     private suspend fun saveProgress() {
@@ -400,6 +412,8 @@ public class PlayerController(
     public suspend fun close() {
         loadJob?.cancel()
         saveProgress()
+        saveSession()
+        meter.reset()
         engine.stop()
         _nowPlaying.value = null
         wasPlaying = false
@@ -412,14 +426,17 @@ public class PlayerController(
             subtitleApplied = true
             subtitleTrack(s)?.let { engine.selectSubtitle(it.id) }
         }
-        if (np.live || !s.started) return
+        if (!s.started) return
         val now = library.clock()
+        meter.tick(now, s.playing && !s.buffering)
         val paused = wasPlaying && !s.playing
         wasPlaying = s.playing
         if (paused || (s.playing && now - lastRecordMillis >= RECORD_EVERY_MILLIS)) {
             lastRecordMillis = now
-            record(np, s.positionMillis, s.durationMillis)
+            if (!np.live) record(np, s.positionMillis, s.durationMillis)
+            saveSession()
         }
+        if (np.live) return
         // why: while a seek settles the engine still reports the position before it, so a skip there lands at the wrong time
         if (!s.playing || s.buffering) return
         when (val d = decideSkip(s.positionMillis, np.segments, actions, handled)) {
@@ -442,6 +459,7 @@ public class PlayerController(
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
                 record(np, d, d)
+                saveSession()
                 next()
             }
             EngineEvent.NextRequested -> next()

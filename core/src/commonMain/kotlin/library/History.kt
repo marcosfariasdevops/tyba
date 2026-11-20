@@ -106,9 +106,11 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
 public suspend fun Library.removeFromHistory(source: String, itemId: String) {
     db.history().delete(source, itemId)
     db.partProgress().deleteForItem(source, itemId)
+    db.watchSessions().deleteForItem(source, itemId)
 }
 
 public suspend fun Library.clearHistory() {
     db.history().deleteAll()
     db.partProgress().deleteAll()
+    db.watchSessions().deleteAll()
 }
