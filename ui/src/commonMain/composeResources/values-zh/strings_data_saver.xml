@@ -1,6 +1,6 @@
 <resources>
     <string name="datasaver_title">省流量</string>
-    <string name="settings_datasaver_hint">图片尺寸、移动数据下的画质</string>
+    <string name="settings_datasaver_hint">图片尺寸、移动数据下的画质、滚动时自动加载</string>
     <string name="datasaver_metered">使用移动数据时</string>
     <string name="datasaver_metered_hint">用于移动数据和其他按流量计费的网络（如热点）。“与 Wi-Fi 相同”沿用你平时的选择。</string>
     <string name="datasaver_metered_now">当前为按流量计费的网络，以下选择正在生效。“与 Wi-Fi 相同”沿用你平时的选择。</string>
@@ -11,4 +11,12 @@
     <string name="datasaver_images_off_hint">缩略图、频道图标和横幅留空。设备上已有的图片仍会显示。</string>
     <string name="playback_audio_quality">默认音频质量</string>
     <string name="playback_audio_quality_hint">在来源提供多种音质时使用。低：最高 64 kb/s。中：最高 128 kb/s。高：最佳。</string>
+    <string name="autoload_title">滚动时自动加载</string>
+    <string name="autoload_feed">订阅动态</string>
+    <string name="autoload_comments">视频下方的评论</string>
+    <string name="autoload_search">搜索结果</string>
+    <string name="autoload_channel">频道页面</string>
+    <string name="autoload_explore">探索</string>
+    <string name="autoload_hint">开启：接近列表末尾时自动加载下一页。关闭：点击“加载更多”按钮加载。</string>
+    <string name="comments_load_more">加载更多评论</string>
 </resources>

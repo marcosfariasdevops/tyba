@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,6 +125,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
     val query = session.query
     val st by session.search.state.collectAsState()
+    val autoSearch = autoload(AutoloadList.SEARCH)
     var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
@@ -228,9 +230,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     }
                     sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
                     if (st.loading) moreSkeletons(layout)
-                    else if (st.cursors.isNotEmpty()) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ session.search.loadMore() }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.browse_load_more)) }
-                    }
+                    else if (st.cursors.isNotEmpty()) loadMore(autoSearch, list.size, session.search::loadMore)
                 }
             }
         }

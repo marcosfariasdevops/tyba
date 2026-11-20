@@ -19,6 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.ui.player.CommentsBelow
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -50,6 +54,19 @@ class CommentsBelowTest {
         onNodeWithText("Hide replies").performClick()
         waitForIdle()
         onNodeWithText("a reply").assertDoesNotExist()
+    }
+
+    @Test fun withAutoloadOffTheNextPageWaitsForTheButton() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
+        val threads = CommentThreads { pages.getValue(it) }
+        setContent { TestHost(library) { Page { CommentsBelow(threads, item, {}, it) } } }
+        waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
+        waitForIdle()
+        onNodeWithText("second page comment").assertDoesNotExist()
+        onNodeWithText("Load more comments").performClick()
+        waitUntil { runCatching { onNodeWithText("second page comment").assertExists() }.isSuccess }
+        onNodeWithText("Load more comments").assertDoesNotExist()
     }
 
     @Test fun aFailedPageOffersRetry() = runComposeUiTest {

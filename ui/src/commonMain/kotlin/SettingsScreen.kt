@@ -102,6 +102,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
     IMAGES(SettingsCategory.DATA_SAVER, Res.string.appearance_images),
     METERED(SettingsCategory.DATA_SAVER, Res.string.datasaver_metered),
+    AUTOLOAD(SettingsCategory.DATA_SAVER, Res.string.autoload_title),
     UPDATES_SMART(SettingsCategory.UPDATES, Res.string.updates_section_smart),
     UPDATES_SOURCES(SettingsCategory.UPDATES, Res.string.updates_section_sources),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),

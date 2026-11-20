@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -140,13 +142,15 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     var sourceSheet by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
+    val auto = autoload(AutoloadList.FEED)
+    val autoNow by rememberUpdatedState(auto)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
     LaunchedEffect(gridState) {
         snapshotFlow {
             val info = gridState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD && (items?.size ?: 0) >= limit
+            autoNow && info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD && (items?.size ?: 0) >= limit
         }.collect { nearEnd -> if (nearEnd) limit += FEED_PAGE }
     }
 
@@ -249,6 +253,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                                     )
                                 }
                             }
+                            if (!auto && (items?.size ?: 0) >= limit) loadMore(false, limit, { limit += FEED_PAGE })
                         }
                     }
                 }

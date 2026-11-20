@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import org.jetbrains.compose.resources.StringResource
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -560,6 +562,18 @@ internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12)
 
 /** Two rows of skeletons under a page that is loading more. */
 internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2)
+
+/**
+ * The grid's last entry while more pages exist. With [auto] it asks for the next page once it comes into view, and again when
+ * [loaded] changes while it stays in view (a short page). Without it, it is a button.
+ */
+internal fun LazyGridScope.loadMore(auto: Boolean, loaded: Int, onMore: () -> Unit, label: StringResource = Res.string.browse_load_more) =
+    item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+        if (auto) {
+            LaunchedEffect(loaded) { onMore() }
+            Spacer(Modifier.fillMaxWidth().height(1.dp))
+        } else TextButton(onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(label)) }
+    }
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable
