@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -59,26 +57,8 @@ private fun <T> withSame(options: List<Pair<T, String>>): List<Pair<T?, String>>
 internal fun DataSaverSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.IMAGES, shown) { ImageRows(library) }
     Section(SettingsSection.METERED, shown) { MeteredRows(library) }
-    Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
 }
 
-private val AutoloadList.title: StringResource
-    get() = when (this) {
-        AutoloadList.FEED -> Res.string.autoload_feed
-        AutoloadList.COMMENTS -> Res.string.autoload_comments
-        AutoloadList.SEARCH -> Res.string.autoload_search
-        AutoloadList.CHANNEL -> Res.string.autoload_channel
-        AutoloadList.EXPLORE -> Res.string.autoload_explore
-    }
-
-@Composable
-private fun AutoloadRows(library: Library) {
-    SettingNote(stringResource(Res.string.autoload_hint))
-    AutoloadList.entries.forEach { list ->
-        val on = rememberPref(library, autoloadPref(list))
-        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(stringResource(list.title), null, on.value) { on.set(it) } }
-    }
-}
 
 @Composable
 private fun ImageRows(library: Library) {

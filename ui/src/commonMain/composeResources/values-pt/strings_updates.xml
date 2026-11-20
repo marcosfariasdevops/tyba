@@ -41,4 +41,12 @@
     <string name="feed_refresh_all">Atualizar tudo</string>
     <string name="feed_heavy_strip">Atualizando devagar para não sobrecarregar o %1$s: %2$s de %3$s canais, mais assistidos primeiro</string>
     <string name="feed_heavy_strip_open">Mostrar estatísticas de atualização</string>
+    <string name="autoload_title">Carregar mais ao rolar</string>
+    <string name="autoload_feed">Feed</string>
+    <string name="autoload_comments">Comentários abaixo do vídeo</string>
+    <string name="autoload_search">Resultados da busca</string>
+    <string name="autoload_channel">Páginas de canal</string>
+    <string name="autoload_explore">Explorar</string>
+    <string name="autoload_hint">Ligado: a próxima página carrega quando você chega perto do fim da lista. Desligado: um botão Carregar mais pede a próxima. Enquanto uma fonte está sobrecarregada (recusando ou atrasando chamadas), as listas dela mostram o botão mesmo assim.</string>
+    <string name="autoload_busy">Pausado enquanto esta fonte está sobrecarregada. Carregar mais</string>
 </resources>

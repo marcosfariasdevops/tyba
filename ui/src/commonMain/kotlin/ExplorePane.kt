@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,6 +161,7 @@ internal fun ExplorePane(
     }
     val state = view.state
     val auto = autoload(AutoloadList.EXPLORE)
+    val library = LocalPlayerUi.current.library
     LoadingBar(view.sections == null || state?.loading == true)
     state?.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
@@ -170,7 +173,7 @@ internal fun ExplorePane(
         else -> MediaGrid(layout, grid) {
             sourcedItems(state.items, layout, subs, names, icons, onSubscribe)
             if (state.loading) moreSkeletons(layout)
-            else if (state.cursor != null) loadMore(auto, state.items.size, { view.loadMore?.invoke() })
+            else if (state.cursor != null) loadMore(auto, state.items.size, { view.loadMore?.invoke() }, busy = { view.source != EXPLORE_ALL && library.sourceBusy(view.source) })
         }
     }
 }

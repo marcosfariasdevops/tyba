@@ -41,4 +41,12 @@
     <string name="feed_refresh_all">Refresh all</string>
     <string name="feed_heavy_strip">Updating slowly so %1$s isn't overloaded: %2$s of %3$s channels, most watched first</string>
     <string name="feed_heavy_strip_open">Show update stats</string>
+    <string name="autoload_title">Load more as you scroll</string>
+    <string name="autoload_feed">Feed</string>
+    <string name="autoload_comments">Comments below the video</string>
+    <string name="autoload_search">Search results</string>
+    <string name="autoload_channel">Channel pages</string>
+    <string name="autoload_explore">Explore</string>
+    <string name="autoload_hint">On: the next page loads as you near the end of the list. Off: a Load more button asks for it. While a source is busy (refusing or slowing calls), its lists show the button anyway.</string>
+    <string name="autoload_busy">Paused while this source is busy. Load more</string>
 </resources>

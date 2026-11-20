@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
@@ -294,7 +295,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                     }
                     if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
-                    else if (state.cursor != null && !state.loading) loadMore(autoChannel, (page?.items?.size ?: 0) + (page?.posts?.size ?: 0), holder::loadMore, Res.string.channel_load_more)
+                    else if (state.cursor != null && !state.loading) loadMore(autoChannel, (page?.items?.size ?: 0) + (page?.posts?.size ?: 0), holder::loadMore, Res.string.channel_load_more, busy = { library.sourceBusy(route.source) })
                 }
             }
         }
