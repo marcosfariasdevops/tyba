@@ -80,6 +80,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.setNotify
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
@@ -305,6 +309,12 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             { dismiss(); scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
+        )
+        if (rememberPref(library, NewUploadsPref).value) DropdownMenuItem(
+            { Text(stringResource(Res.string.notify_channel)) },
+            { dismiss(); scope.launch { library.setNotify(sub, !sub.notify) } },
+            leadingIcon = { Icon(if (sub.notify) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff, null) },
+            trailingIcon = { Checkbox(sub.notify, null) },
         )
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_unsubscribe)) },

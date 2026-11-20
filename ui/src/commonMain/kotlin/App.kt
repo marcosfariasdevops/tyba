@@ -117,7 +117,7 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null) = AppLanguage(library) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false) = AppLanguage(library) {
     DataSaverImageLoader(library)
     val look by remember(library) { library.appearance() }.collectAsState(Appearance())
     val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())
@@ -233,7 +233,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
+            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, !inSettings && d == lastDestination) { select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings) { if (!inSettings) shell.openSettings(settingsSection?.category) },

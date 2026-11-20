@@ -1,0 +1,19 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.runtime.Composable
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+
+/** The desktop tray's texts, in the app's language. */
+class TrayTexts(val open: String, val refresh: String, val quit: String)
+
+@Composable
+fun trayTexts(): TrayTexts = TrayTexts(stringResource(Res.string.tray_open), stringResource(Res.string.tray_refresh), stringResource(Res.string.tray_quit))
+
+/** The summary line of a desktop notification about [count] new uploads. */
+suspend fun newUploadsSummary(count: Int): String = getPluralString(Res.plurals.notify_summary, count, count)
+
+/** The notification shown the first time closing the window leaves the app in the tray. */
+suspend fun inTrayNotice(): Pair<String, String> = getString(Res.string.tray_still_running) to getString(Res.string.tray_still_running_hint)

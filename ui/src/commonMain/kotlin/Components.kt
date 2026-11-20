@@ -153,6 +153,9 @@ internal fun ThemedSnackbarHost(state: SnackbarHostState, modifier: Modifier = M
 /** True when the app runs with a mouse and keyboard (the desktop build). */
 internal val LocalDesktop = staticCompositionLocalOf { false }
 
+/** The desktop has a system tray the app can stay in. */
+internal val LocalTray = staticCompositionLocalOf { false }
+
 internal class Shell(
     val rail: Boolean,
     val wide: Boolean,

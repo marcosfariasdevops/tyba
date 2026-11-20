@@ -66,6 +66,8 @@ public interface FeedDao {
     @Query("SELECT publishedAtMillis FROM feed_items WHERE source = :source AND creatorId = :creatorId AND publishedAtMillis IS NOT NULL")
     public suspend fun publishedTimesOf(source: String, creatorId: String): List<Long>
     @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before") public suspend fun deleteFetchedBefore(before: Long)
+    @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId") public suspend fun get(source: String, itemId: String): FeedItem?
+    @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)") public suspend fun known(source: String, ids: List<String>): List<String>
     @Upsert public suspend fun upsertAll(items: List<FeedItem>)
     @Query("SELECT * FROM feed_items") public suspend fun list(): List<FeedItem>
 }

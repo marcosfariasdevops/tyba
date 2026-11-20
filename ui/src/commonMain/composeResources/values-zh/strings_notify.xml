@@ -1,0 +1,24 @@
+<resources>
+    <string name="notify_section">通知</string>
+    <string name="notify_uploads">新上传</string>
+    <string name="notify_uploads_hint">在后台检查你的订阅，并在有新视频、直播和单集时通知你。可在“订阅”中通过频道菜单将其静音。</string>
+    <string name="notify_every">检查间隔</string>
+    <plurals name="notify_every_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="notify_every_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <string name="notify_tray">关闭时保留在托盘中</string>
+    <string name="notify_tray_hint">关闭窗口后 Tyba 会留在系统托盘中，继续检查新上传。可通过托盘图标退出。</string>
+    <string name="notify_no_tray">你的桌面没有系统托盘，因此只有在窗口打开时才会通知新上传。</string>
+    <string name="notify_channel">上传时通知</string>
+    <string name="tray_open">打开 Tyba</string>
+    <string name="tray_refresh">立即检查上传</string>
+    <string name="tray_quit">退出</string>
+    <string name="tray_still_running">Tyba 仍在运行</string>
+    <string name="tray_still_running_hint">它会继续检查新上传。可通过托盘图标打开或退出。</string>
+    <plurals name="notify_summary">
+        <item quantity="other">%1$d 个新上传</item>
+    </plurals>
+</resources>

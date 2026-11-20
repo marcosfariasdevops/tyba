@@ -25,6 +25,38 @@ import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.App
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.window.Notification
+import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.TrayState
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseToTrayPref
+import io.gitlab.marcosfariasdev.tyba.core.library.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
+import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
+import java.awt.SystemTray
+
+private val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
+
+/** The first close to the tray says the app is still running, so it does not look like it quit. */
+private suspend fun announceTrayOnce(library: Library, tray: TrayState) {
+    if (library.prefValue(TrayAnnouncedPref)) return
+    library.set(TrayAnnouncedPref, true)
+    val (title, body) = inTrayNotice()
+    tray.sendNotification(Notification(title, body))
+}
 
 fun main() {
     val library = openLibrary(desktopDataDir())
@@ -40,18 +72,45 @@ fun main() {
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
+    // why: GNOME has no tray without an extension; there closing quits and notifications come only while the window is open
+    val trayAvailable = runCatching { SystemTray.isSupported() }.getOrDefault(false)
+    val tray = TrayState()
+    var visible by mutableStateOf(true)
+    var focused = true
+    watchUploads(library, scope, tray) { visible && focused }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
         val quit = { platform.engine.release(); exitApplication() }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
+        val notifying by remember { library.pref(NewUploadsPref) }.collectAsState(false)
+        val toTray by remember { library.pref(CloseToTrayPref) }.collectAsState(true)
+        val closeToTray = trayAvailable && notifying && toTray
+        val texts = trayTexts()
+        if (closeToTray || (trayAvailable && !visible)) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
+            Item(texts.open) { visible = true }
+            Item(texts.refresh) { library.refreshLater(RefreshMode.ALL) }
+            Separator()
+            Item(texts.quit, onClick = quit)
+        }
+        val close: () -> Unit = {
+            if (!closeToTray) quit()
+            else {
+                // why: the video surface goes with the hidden window, so playback stops rather than play unseen
+                platform.engine.pause()
+                visible = false
+                scope.launch { announceTrayOnce(library, tray) }
+            }
+        }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = quit, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) }) {
+            focused = LocalWindowInfo.current.isWindowFocused
+            LaunchedEffect(visible) { if (visible) { window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
-            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, quit, platform.windowMode) }
+            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = true, window = controls, lock = lock)
+                App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable)
                 if (controls != null) ResizeEdges(state)
             }
         }

@@ -55,6 +55,8 @@ public class Library(
     public val pacers: Pacers = Pacers()
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    /** The platform posts these; set once at start. See [NewUploadsPref]. */
+    @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
     internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
 }

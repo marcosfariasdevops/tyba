@@ -28,6 +28,10 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheck
+import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseToTrayPref
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceOverview
@@ -38,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.tierCadencePref
 import io.gitlab.marcosfariasdev.tyba.core.library.updateOverview
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.text.NumberFormat
 import java.time.Instant
@@ -81,7 +86,26 @@ private fun dateTime(millis: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
 @Composable
+private fun NotificationRows(library: Library) {
+    val on = rememberPref(library, NewUploadsPref)
+    val every = rememberPref(library, BackgroundCheckPref)
+    val tray = rememberPref(library, CloseToTrayPref)
+    SwitchRow(stringResource(Res.string.notify_uploads), stringResource(Res.string.notify_uploads_hint), on.value, onChange = on::set)
+    if (!on.value) return
+    ChoiceRow(stringResource(Res.string.notify_every), null, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
+    if (!LocalDesktop.current) return
+    if (LocalTray.current) SwitchRow(stringResource(Res.string.notify_tray), stringResource(Res.string.notify_tray_hint), tray.value, onChange = tray::set)
+    else SettingNote(stringResource(Res.string.notify_no_tray))
+}
+
+@Composable
+private fun checkLabel(c: BackgroundCheck): String =
+    if (c.minutes < 60) pluralStringResource(Res.plurals.notify_every_minutes, c.minutes.toInt(), c.minutes.toInt())
+    else pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
+
+@Composable
 internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
+    Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(library) }
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(library) }
     Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
     Section(SettingsSection.UPDATES_SOURCES, shown) { SourceRows(library) }

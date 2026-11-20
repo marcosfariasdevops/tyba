@@ -21,6 +21,8 @@ public interface SubscriptionDao {
     public suspend fun setRefreshed(source: String, creatorId: String, at: Long, error: String?)
     @Query("UPDATE subscriptions SET alwaysArchiveSinceMillis = :since WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setAlwaysArchive(source: String, creatorId: String, since: Long?)
+    @Query("UPDATE subscriptions SET notify = :on WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setNotify(source: String, creatorId: String, on: Boolean)
     @Query("DELETE FROM subscriptions") public suspend fun deleteAll()
     @Query("SELECT COUNT(*) FROM subscriptions WHERE source = :source") public suspend fun countOf(source: String): Int
     @Query("UPDATE subscriptions SET category = :category WHERE source = :source AND creatorId = :creatorId")
