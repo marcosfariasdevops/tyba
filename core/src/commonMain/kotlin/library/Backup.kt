@@ -19,8 +19,8 @@ import java.util.zip.GZIPOutputStream
 public const val BACKUP_VERSION: Int = 1
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
-public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER)
-public val AutoBackupLastPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_LAST)
+public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
+public val AutoBackupLastPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_LAST, PrefScope.DEVICE)
 public const val AUTO_BACKUP_INTERVAL_MILLIS: Long = 24 * 60 * 60 * 1000L
 
 private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
@@ -274,7 +274,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         groups = db.groups().list().map { it.toWire(members[it.id].orEmpty()) },
         repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
         grants = db.extensions().listGrants().map { it.toWire() },
-        settings = db.settings().list().filter { !isDeviceKey(it.key) }.associate { it.key to it.value },
+        settings = db.settings().list().filter { PrefScope.of(it.key) == PrefScope.SYNCED }.associate { it.key to it.value },
         history = db.history().list().map { it.toWire() },
         downloads = db.downloads().list().map { it.toWire() },
         playlists = db.playlists().list().map { it.toWire(entries[it.id].orEmpty(), playlistFolders[it.id].orEmpty().sorted(), excluded[it.id].orEmpty()) },
@@ -339,7 +339,7 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             }
             dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
             db.settings().deleteSynced()
-            for ((k, v) in b.settings) if (!isDeviceKey(k)) db.settings().put(Setting(k, v))
+            for ((k, v) in b.settings) if (PrefScope.of(k) == PrefScope.SYNCED) db.settings().put(Setting(k, v))
             db.history().deleteAll()
             db.history().insertAll(b.history.map { it.toEntity() })
             db.partProgress().deleteAll()

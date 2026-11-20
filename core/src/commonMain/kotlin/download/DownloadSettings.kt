@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
@@ -26,15 +27,15 @@ public const val ARCHIVE_WIFI_ONLY_SETTING: String = "downloads.archiveWifiOnly"
 public const val ARCHIVE_CARD_SETTING: String = "downloads.archiveCardDone"
 /** Path of the chosen DownloadLocation; device-only (the `device.` prefix keeps it out of backups). */
 public const val DOWNLOAD_LOCATION_SETTING: String = "device.downloads.location"
-public val DownloadLocationPref: Pref<String?> = optionalStringPref(DOWNLOAD_LOCATION_SETTING)
+public val DownloadLocationPref: Pref<String?> = optionalStringPref(DOWNLOAD_LOCATION_SETTING, PrefScope.DEVICE)
 public const val DEFAULT_ARCHIVE_CAP_BYTES: Long = 10_000_000_000L
 
-public val DownloadQualityPref: Pref<Quality?> = Pref(DOWNLOAD_QUALITY_SETTING, null, { it!!.encode() }) { decodeQuality(it) }
-public val ArchivePref: Pref<Boolean> = boolPref(ARCHIVE_SETTING, false)
+public val DownloadQualityPref: Pref<Quality?> = Pref(DOWNLOAD_QUALITY_SETTING, PrefScope.SYNCED, null, { it!!.encode() }) { decodeQuality(it) }
+public val ArchivePref: Pref<Boolean> = boolPref(ARCHIVE_SETTING, PrefScope.SYNCED, false)
 public val ArchiveCapPref: Pref<Long> =
-    Pref(ARCHIVE_CAP_SETTING, DEFAULT_ARCHIVE_CAP_BYTES, Long::toString) { it.toLongOrNull()?.takeIf { v -> v > 0 } }
-public val ArchiveWifiOnlyPref: Pref<Boolean> = boolPref(ARCHIVE_WIFI_ONLY_SETTING, true)
-public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, false)
+    Pref(ARCHIVE_CAP_SETTING, PrefScope.SYNCED, DEFAULT_ARCHIVE_CAP_BYTES, Long::toString) { it.toLongOrNull()?.takeIf { v -> v > 0 } }
+public val ArchiveWifiOnlyPref: Pref<Boolean> = boolPref(ARCHIVE_WIFI_ONLY_SETTING, PrefScope.SYNCED, true)
+public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefScope.SYNCED, false)
 
 public fun Library.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), defaultQuality()) { d, p -> d ?: p }
 public fun Library.downloadQualityFollowsPlayback(): Flow<Boolean> = pref(DownloadQualityPref).map { it == null }

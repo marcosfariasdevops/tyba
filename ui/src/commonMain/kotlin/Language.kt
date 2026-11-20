@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
@@ -53,7 +54,7 @@ internal expect object LocalAppLocale {
     @Composable infix fun provides(tag: String?): ProvidedValue<*>
 }
 
-internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING)
+internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING, PrefScope.DEVICE)
 
 @Composable
 internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {

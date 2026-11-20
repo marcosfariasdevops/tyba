@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.integrations
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.stringPref
@@ -46,8 +47,8 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
     RYD("integrations.ryd.enabled", false),
 }
 
-public val IntegrationSwitch.pref: Pref<Boolean> get() = boolPref(key, default)
-public val IntegrationServer.pref: Pref<String> get() = stringPref(key, default)
+public val IntegrationSwitch.pref: Pref<Boolean> get() = boolPref(key, PrefScope.SYNCED, default)
+public val IntegrationServer.pref: Pref<String> get() = stringPref(key, PrefScope.SYNCED, default)
 
 public fun Library.integrationSwitch(s: IntegrationSwitch): Flow<Boolean> = pref(s.pref)
 

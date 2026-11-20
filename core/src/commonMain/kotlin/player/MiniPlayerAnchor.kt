@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
 
@@ -15,7 +16,7 @@ public enum class MiniPlayerAnchor(public val left: Boolean, public val row: Int
 // why: the `device.` prefix keeps it out of backups, because the corner suits this screen
 public const val MINI_PLAYER_ANCHOR_SETTING: String = "device.player.anchor"
 
-public val MiniPlayerAnchorPref: Pref<MiniPlayerAnchor> = enumPref(MINI_PLAYER_ANCHOR_SETTING, MiniPlayerAnchor.BOTTOM_RIGHT)
+public val MiniPlayerAnchorPref: Pref<MiniPlayerAnchor> = enumPref(MINI_PLAYER_ANCHOR_SETTING, PrefScope.DEVICE, MiniPlayerAnchor.BOTTOM_RIGHT)
 
 /** Top-left corner of a card, in pixels of the content area. */
 public data class MiniPlayerSpot(val x: Int, val y: Int)

@@ -26,8 +26,8 @@ internal const val VIDEO_BATCH: Int = 200
 // why: a source that is down would otherwise take a failed detail call for every pending video
 private const val MAX_FAILURES_IN_A_ROW = 3
 
-public val AutoCategoryPref: Pref<Boolean> = boolPref(AUTO_CATEGORY_SETTING, false)
-public val VideoCategoriesPref: Pref<Boolean> = boolPref(VIDEO_CATEGORY_SETTING, false)
+public val AutoCategoryPref: Pref<Boolean> = boolPref(AUTO_CATEGORY_SETTING, PrefScope.SYNCED, false)
+public val VideoCategoriesPref: Pref<Boolean> = boolPref(VIDEO_CATEGORY_SETTING, PrefScope.SYNCED, false)
 
 public fun Library.autoCategory(): Flow<Boolean> = pref(AutoCategoryPref)
 public fun Library.videoCategories(): Flow<Boolean> = pref(VideoCategoriesPref)

@@ -1,36 +1,32 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCardPref
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationServer
-import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
-import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
-import io.gitlab.marcosfariasdev.tyba.core.player.SegmentAction
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentActionPref
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
-import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockRecoveryPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import java.io.File
+import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -46,29 +42,92 @@ class PrefTest {
         assertEquals(p.encode(value), lib.db.settings().get(p.key), p.key)
         lib.set(p, p.default)
         assertNull(lib.db.settings().get(p.key), p.key)
-        if (garbage != null) {
+        if (garbage != null && p.decode(garbage) == null) {
             lib.db.settings().put(Setting(p.key, garbage))
             assertEquals(p.default, lib.pref(p).first(), p.key)
         }
     }
 
-    @Test fun appearance() = runTest {
-        check(ThemePalettePref, ThemePalette.TYBA)
-        check(ThemeModePref, ThemeMode.DARK)
+    private val samples: Map<String, Any> = mapOf(
+        QualityPref.key to Quality.Auto,
+        MeteredQualityPref.key to Quality.Max(360),
+        MeteredAudioQualityPref.key to AudioQuality.LOW,
+        DownloadQualityPref.key to Quality.Max(480),
+        SearchTriggerPref.key to ":",
+        rateLimitPref(SAMPLE_ID).key to RateLimit.Fixed(30),
+        sourceStatsPref(SAMPLE_ID).key to SourceStats(heavy = true, failures = 2),
+        ProxyPref.key to ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050),
+        DownloadLocationPref.key to "/tmp/d",
+        AutoBackupFolderPref.key to "abc",
+        AutoBackupLastPref.key to "123",
+        extensionSettingPref(SAMPLE_ID, "region").key to "BR",
+        LockSecretPref.key to "secret",
+        LockRecoveryPref.key to "recovery",
+    )
+
+    /** A value other than the default that [p] can store. */
+    private fun sample(p: Pref<*>): Any = samples[p.key] ?: when {
+        p.key.startsWith("datasaver.images.") -> ImageQuality.LOW
+        p.key.endsWith(".density") -> FeedDensity.LIST
+        p.key.startsWith("segments.") && p.key.endsWith(".color") -> 0xFF112233L
+        else -> when (val d = p.default) {
+            is Boolean -> !d
+            is Enum<*> -> d.declaringJavaClass.enumConstants.first { it != d }
+            is String -> d + "x"
+            is Int -> d + 3
+            is Long -> d + 7
+            is Float -> 1.5f
+            is Set<*> -> setOf("a.example")
+            else -> null
+        }
+    } ?: error("${p.key}: add a sample value to PrefTest")
+
+    @Suppress("UNCHECKED_CAST")
+    private fun Pref<*>.any(): Pref<Any?> = this as Pref<Any?>
+
+    @Test fun everyPrefRoundTrips() = runTest {
+        for (p in AllPrefs) check(p.any(), sample(p))
     }
 
-    @Test fun accessibility() = runTest {
-        check(HighContrastPref, true)
-        check(AnimationsPref, Animations.OFF)
+    @Test fun registryKeysAreUnique() {
+        assertEquals(AllPrefs.size, AllPrefs.map { it.key }.toSet().size)
     }
 
-    @Test fun colorCorrection() = runTest {
-        check(ColorCorrectionPref, CorrectionType.DEUTERANOPIA)
-        check(ColorCorrectionIntensityPref, CorrectionIntensity.STRONG)
-        check(ColorCorrectionScopePref, CorrectionScope.WHOLE_APP)
-        assertFalse(ColorCorrectionPref.deviceOnly)
-        assertFalse(ColorCorrectionIntensityPref.deviceOnly)
-        assertFalse(ColorCorrectionScopePref.deviceOnly)
+    @Test fun scopeMustMatchTheKey() {
+        assertFailsWith<IllegalArgumentException> { boolPref("device.x", PrefScope.SYNCED, false) }
+        assertFailsWith<IllegalArgumentException> { boolPref("x", PrefScope.DEVICE, false) }
+        assertEquals(PrefScope.DEVICE, PrefScope.of("device.x"))
+        assertEquals(PrefScope.SYNCED, PrefScope.of("x"))
+    }
+
+    @Test fun devicePrefsNeverLeaveTheDevice() = runTest {
+        val a = testLibrary()
+        for (p in AllPrefs) a.set(p.any(), sample(p))
+        val bytes = a.exportBackup()
+        val text = GZIPInputStream(bytes.inputStream()).use { it.readBytes().decodeToString() }
+        val exported = Json.parseToJsonElement(text).jsonObject.getValue("settings").jsonObject.keys
+        val (device, synced) = AllPrefs.partition { it.scope == PrefScope.DEVICE }
+        assertTrue(device.isNotEmpty() && synced.isNotEmpty())
+        for (p in device) assertFalse(p.key in exported, p.key)
+        for (p in synced) assertTrue(p.key in exported, p.key)
+        val b = testLibrary()
+        b.restoreBackup(bytes)
+        for (p in device) assertNull(b.db.settings().get(p.key), p.key)
+        for (p in synced) assertEquals(sample(p), b.prefValue(p.any()), p.key)
+    }
+
+    /** A Pref defined in core but missing from [AllPrefs] would skip both checks above. */
+    @Test fun registryListsEveryPref() {
+        val sources = File("src/commonMain/kotlin").walk().filter { it.extension == "kt" && it.name != "Pref.kt" }
+        val registry = File("src/commonMain/kotlin/library/PrefRegistry.kt").readLines().filterNot { it.startsWith("import ") }.joinToString("\n")
+        val named = Regex("""^(?:public |internal )?(?:val|fun) (\w+)(?:\([^)]*\))?\s*:\s*Pref<""")
+        val onEnum = Regex("""^(?:public |internal )?val (\w+)\.\w+\s*:\s*Pref<""")
+        val found = sources.flatMap { it.readLines() }.mapNotNull { line ->
+            named.find(line)?.groupValues?.get(1) ?: onEnum.find(line)?.groupValues?.get(1)?.let { "$it.entries" }
+        }.toList()
+        assertTrue(found.size > 40, "scan found only $found")
+        val missing = found.filter { !Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(registry) }
+        assertTrue(missing.isEmpty(), "not in AllPrefs: $missing")
     }
 
     @Test fun highContrastFalseDeletesTheKey() = runTest {
@@ -78,10 +137,7 @@ class PrefTest {
         assertNull(lib.db.settings().get(HIGH_CONTRAST_SETTING))
     }
 
-    @Test fun layoutAndGestures() = runTest {
-        check(UiLayoutPref, UiLayout.TABLET)
-        check(GesturesPref, false)
-        for (g in Gesture.entries) check(gesturePref(g), false)
+    @Test fun legacyLayoutReadsAsPhone() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting(UI_LAYOUT_SETTING, "MOBILE"))
         assertEquals(UiLayout.PHONE, lib.pref(UiLayoutPref).first())
@@ -99,82 +155,32 @@ class PrefTest {
         assertTrue(g.on(Gesture.SWIPE_UP_FULLSCREEN))
     }
 
-    @Test fun dataSaver() = runTest {
-        check(MeteredQualityPref, Quality.Max(360), garbage = null)
-        check(MeteredAudioQualityPref, AudioQuality.LOW)
-        check(MeteredImagesOffPref, true)
-        for (k in ImageKind.entries) check(meteredImagePref(k), ImageQuality.LOW)
-        // garbage video quality keeps reading as 1080, as before
+    @Test fun garbageSaverVideoQualityReadsAs1080() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting(SAVER_VIDEO_SETTING, "bogus"))
         assertEquals(Quality.Max(1080), lib.pref(MeteredQualityPref).first())
     }
 
     @Test fun density() = runTest {
-        for (s in LayoutScreen.entries) check(s.pref, FeedDensity.LIST, garbage = null)
         val lib = testLibrary()
         lib.setDensity(LayoutScreen.FEED, FeedDensity.AUTO)
         assertEquals(FeedDensity.AUTO.encode(), lib.db.settings().get(LayoutScreen.FEED.setting))
-        // garbage in an own key reads as the screen's default, not the fallback
+        // why: garbage in an own key reads as the screen's default, not the fallback
         lib.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
         lib.db.settings().put(Setting(LayoutScreen.CHANNEL.setting, "bogus"))
         assertEquals(FeedDensity.AUTO, lib.density(LayoutScreen.CHANNEL).first())
     }
 
-    @Test fun searchKeys() = runTest {
-        check(SearchTriggerPref, ":")
-        check(searchKeyPref("yt.ext"), "zz", garbage = null)
+    @Test fun unknownSearchTriggerReadsAsDefault() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting(SEARCH_TRIGGER_SETTING, "#"))
         assertEquals("!", lib.pref(SearchTriggerPref).first())
     }
 
-    @Test fun extensionAndPlayerAndStrings() = runTest {
-        check(rateLimitPref("x"), RateLimit.Fixed(30))
-        check(extensionSettingPref("x", "region"), "BR", garbage = null)
-        check(DownloadLocationPref, "/tmp/d", garbage = null)
-        check(AutoBackupFolderPref, "abc", garbage = null)
-        check(AutoBackupLastPref, "123", garbage = null)
-        check(AudioLanguagePref, "pt", garbage = null)
-        check(CaptionsLanguagePref, "en", garbage = null)
-    }
-
-    @Test fun deviceKeysStayOutOfBackups() = runTest {
-        val keys = listOf(
-            THEME_PALETTE_SETTING, THEME_MODE_SETTING, UI_LAYOUT_SETTING, GESTURES_SETTING, GESTURE_SETTING_PREFIX,
-            LayoutScreen.FEED.setting, AUTO_BACKUP_FOLDER, AUTO_BACKUP_LAST,
-        )
-        assertTrue(keys.all { it.startsWith("device.") })
-        val a = testLibrary()
-        a.set(ThemePalettePref, ThemePalette.TYBA)
-        a.set(HighContrastPref, true)
-        a.set(AnimationsPref, Animations.OFF)
-        val b = testLibrary()
-        b.restoreBackup(a.exportBackup())
-        assertEquals(ThemePalette.DYNAMIC, b.pref(ThemePalettePref).first())
-        assertTrue(b.pref(HighContrastPref).first())
-        assertEquals(Animations.OFF, b.pref(AnimationsPref).first())
-    }
-
-    @Test fun remainingSettings() = runTest {
-        for (sw in IntegrationSwitch.entries) check(sw.pref, !sw.default)
-        for (sv in IntegrationServer.entries) check(sv.pref, "https://example.org", garbage = null)
-        check(DownloadQualityPref, Quality.Max(480), garbage = null)
-        check(ArchivePref, true)
-        check(ArchiveCapPref, 5L, garbage = "0")
-        check(ArchiveWifiOnlyPref, false)
-        check(ArchiveCardPref, true)
-        check(HistoryPausedPref, true)
-        check(AutoCategoryPref, true)
-        check(VideoCategoriesPref, true)
-        check(CommentsModePref, CommentsMode.OVERLAY)
-        check(QualityPref, Quality.Auto, garbage = null)
-        check(AudioQualityPref, AudioQuality.LOW)
-        val c = SegmentCategory.entries.first()
-        check(segmentActionPref(c), SegmentAction.ASK)
-        check(segmentColorPref(c), 0xFF112233L)
-        for (k in ImageKind.entries) check(imageQualityPref(k), ImageQuality.ORIGINAL)
+    @Test fun lenientDecoding() = runTest {
         val lib = testLibrary()
+        lib.db.settings().put(Setting(ArchiveCapPref.key, "0"))
+        assertEquals(ArchiveCapPref.default, lib.pref(ArchiveCapPref).first())
         lib.db.settings().put(Setting(ArchiveCapPref.key, "-5"))
         assertEquals(ArchiveCapPref.default, lib.pref(ArchiveCapPref).first())
         lib.db.settings().put(Setting(ArchiveWifiOnlyPref.key, "bogus"))
@@ -185,10 +191,15 @@ class PrefTest {
         assertEquals(Quality.Auto, lib.pref(QualityPref).first())
     }
 
-    @Test fun deviceOnly() {
+    @Test fun scopes() {
         assertTrue(DownloadLocationPref.deviceOnly)
         assertTrue(AutoBackupFolderPref.deviceOnly)
+        assertTrue(ThemePalettePref.deviceOnly)
         assertFalse(HistoryPausedPref.deviceOnly)
+        assertFalse(HighContrastPref.deviceOnly)
+        assertFalse(ColorCorrectionPref.deviceOnly)
+        assertFalse(ColorCorrectionIntensityPref.deviceOnly)
+        assertFalse(ColorCorrectionScopePref.deviceOnly)
     }
 
     @Test fun deleteSyncedKeepsDeviceKeys() = runTest {

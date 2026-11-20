@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
@@ -20,7 +21,7 @@ public const val COMMENTS_SETTING: String = "player.comments"
 
 /** Stored as the lowercase name; unset or unknown reads PANEL. Applies to time-synced comments and live chat alike. */
 public val CommentsModePref: Pref<CommentsMode> =
-    Pref(COMMENTS_SETTING, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
+    Pref(COMMENTS_SETTING, PrefScope.SYNCED, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
 
 public fun Library.commentsMode(): Flow<CommentsMode> = pref(CommentsModePref)
 

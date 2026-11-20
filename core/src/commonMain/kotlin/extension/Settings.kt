@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
@@ -13,12 +14,12 @@ public fun rateLimitKey(extensionId: String): String = "device.ext.$extensionId.
 public fun extensionSettingKey(extensionId: String, key: String): String = "ext.$extensionId.setting.$key"
 
 public fun rateLimitPref(extensionId: String): Pref<RateLimit> =
-    Pref(rateLimitKey(extensionId), RateLimit.Auto, RateLimit::encode) { RateLimit.parse(it) }
+    Pref(rateLimitKey(extensionId), PrefScope.DEVICE, RateLimit.Auto, RateLimit::encode) { RateLimit.parse(it) }
 
-public fun extensionSettingPref(extensionId: String, key: String): Pref<String?> = optionalStringPref(extensionSettingKey(extensionId, key))
+public fun extensionSettingPref(extensionId: String, key: String): Pref<String?> = optionalStringPref(extensionSettingKey(extensionId, key), PrefScope.SYNCED)
 
 /** Whether the player shows [extensionId]'s comments below the video (on by default). */
-public fun commentsPref(extensionId: String): Pref<Boolean> = boolPref("ext.$extensionId.comments", true)
+public fun commentsPref(extensionId: String): Pref<Boolean> = boolPref("ext.$extensionId.comments", PrefScope.SYNCED, true)
 
 public suspend fun Library.rateLimitOf(extensionId: String): RateLimit = prefValue(rateLimitPref(extensionId))
 

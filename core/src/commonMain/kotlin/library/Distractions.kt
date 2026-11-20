@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** Whether the player shows comments below the video for any source; off overrides every per-source switch. */
-public val CommentsBelowPref: Pref<Boolean> = boolPref("player.commentsBelow", true)
-public val HideShortsPref: Pref<Boolean> = boolPref("distractions.hideShorts", false)
-public val HideLivesPref: Pref<Boolean> = boolPref("distractions.hideLives", false)
-public val HideUpNextPref: Pref<Boolean> = boolPref("distractions.hideUpNext", false)
-public val HideExploreFeedsPref: Pref<Boolean> = boolPref("distractions.hideExploreFeeds", false)
+public val CommentsBelowPref: Pref<Boolean> = boolPref("player.commentsBelow", PrefScope.SYNCED, true)
+public val HideShortsPref: Pref<Boolean> = boolPref("distractions.hideShorts", PrefScope.SYNCED, false)
+public val HideLivesPref: Pref<Boolean> = boolPref("distractions.hideLives", PrefScope.SYNCED, false)
+public val HideUpNextPref: Pref<Boolean> = boolPref("distractions.hideUpNext", PrefScope.SYNCED, false)
+public val HideExploreFeedsPref: Pref<Boolean> = boolPref("distractions.hideExploreFeeds", PrefScope.SYNCED, false)
 
 /** The parts of the app the user turned off in Settings → Distractions. */
 public data class Distractions(

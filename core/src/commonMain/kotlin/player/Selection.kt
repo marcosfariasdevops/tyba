@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
@@ -33,7 +34,7 @@ public fun decodeQuality(v: String?): Quality = when {
     else -> v?.toIntOrNull()?.takeIf { it > 0 }?.let { Quality.Max(it) } ?: DEFAULT_QUALITY
 }
 
-public val QualityPref: Pref<Quality> = Pref(QUALITY_SETTING, DEFAULT_QUALITY, Quality::encode) { decodeQuality(it) }
+public val QualityPref: Pref<Quality> = Pref(QUALITY_SETTING, PrefScope.SYNCED, DEFAULT_QUALITY, Quality::encode) { decodeQuality(it) }
 
 public fun Library.defaultQuality(): Flow<Quality> = pref(QualityPref)
 
@@ -45,7 +46,7 @@ public const val AUDIO_QUALITY_SETTING: String = "player.audio_quality"
 
 public fun decodeAudioQuality(v: String?): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == v }
 
-public val AudioQualityPref: Pref<AudioQuality> = Pref(AUDIO_QUALITY_SETTING, AudioQuality.HIGH, { it.name }) { decodeAudioQuality(it) }
+public val AudioQualityPref: Pref<AudioQuality> = Pref(AUDIO_QUALITY_SETTING, PrefScope.SYNCED, AudioQuality.HIGH, { it.name }) { decodeAudioQuality(it) }
 
 public fun Library.defaultAudioQuality(): Flow<AudioQuality> = pref(AudioQualityPref)
 

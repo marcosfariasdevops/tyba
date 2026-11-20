@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
@@ -24,7 +25,7 @@ public enum class SegmentAction { SKIP, ASK, IGNORE }
 
 public fun segmentSettingKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}"
 
-public fun segmentActionPref(c: SegmentCategory): Pref<SegmentAction> = enumPref(segmentSettingKey(c), SegmentAction.SKIP)
+public fun segmentActionPref(c: SegmentCategory): Pref<SegmentAction> = enumPref(segmentSettingKey(c), PrefScope.SYNCED, SegmentAction.SKIP)
 
 public fun Library.segmentActions(): Flow<Map<SegmentCategory, SegmentAction>> {
     val cats = SegmentCategory.entries
@@ -36,7 +37,7 @@ public suspend fun Library.setSegmentAction(c: SegmentCategory, a: SegmentAction
 public fun segmentColorKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}.color"
 
 public fun segmentColorPref(c: SegmentCategory): Pref<Long?> =
-    Pref(segmentColorKey(c), null, { it!!.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
+    Pref(segmentColorKey(c), PrefScope.SYNCED, null, { it!!.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
 
 /** The colours the user picked, as ARGB; a category without one uses the UI's default. */
 public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {

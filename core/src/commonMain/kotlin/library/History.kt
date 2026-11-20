@@ -17,7 +17,7 @@ public fun isFinished(positionMillis: Long, durationMillis: Long?): Boolean =
 public fun resumePositionOf(entry: HistoryEntry?): Long =
     if (entry == null || entry.finished || entry.positionMillis <= RESUME_MIN_MILLIS) 0 else entry.positionMillis
 
-public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, false)
+public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
 
 public fun Library.historyPaused(): Flow<Boolean> = pref(HistoryPausedPref)
 
