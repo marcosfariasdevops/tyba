@@ -125,6 +125,8 @@ public class ExtensionRuntime private constructor(
     // why: extensions before API 1.18.0 lack comments; their items have none
     public suspend fun hasComments(): Boolean = implements("comments")
     public suspend fun comments(id: String, cursor: String? = null): Page<Comment>? = if (implements("comments")) call("comments", JsonPrimitive(id), cursor.js()) else null
+    // why: extensions before API 1.20.0 lack suggestions; they offer none
+    public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

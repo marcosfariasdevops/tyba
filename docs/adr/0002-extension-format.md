@@ -148,3 +148,10 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 ```ts
 // Item gains: short?: boolean
 ```
+
+## API 1.20.0 (additive)
+- Optional `suggestions(query)` -> `string[]`: what the source would complete the typed text to, best first. The host asks only while Settings › Privacy & security › Search suggestions from sources is on, after a short pause in typing and for at least two characters, waits at most 3 s, and shows at most 8 across sources; a failure shows nothing. No capability and no `minApi` bump: the host checks that the function exists.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// Extension gains: suggestions?(query: string, source?: string): Promise<string[]>
+```

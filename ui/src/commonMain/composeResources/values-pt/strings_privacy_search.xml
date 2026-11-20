@@ -1,0 +1,11 @@
+<resources>
+    <string name="privacy_search_section">Busca</string>
+    <string name="privacy_search_history">Salvar histórico de busca</string>
+    <string name="privacy_search_history_hint">Guarda neste aparelho o que você pesquisa e oferece de novo embaixo do campo de busca. Os backups não incluem.</string>
+    <string name="privacy_search_suggestions">Sugestões das fontes</string>
+    <string name="privacy_search_suggestions_hint">Envia o que você digita no campo de busca às fontes pesquisadas, para que sugiram buscas. Desligado: só o seu histórico é oferecido.</string>
+    <string name="privacy_search_clear">Limpar histórico de busca</string>
+    <string name="privacy_search_clear_confirm">Limpar o histórico de busca?</string>
+    <string name="privacy_search_clear_action">Limpar</string>
+    <string name="privacy_search_cleared">Histórico de busca limpo</string>
+</resources>

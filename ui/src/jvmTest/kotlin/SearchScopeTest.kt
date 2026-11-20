@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchSuggestions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -49,5 +50,24 @@ class SearchScopeTest {
         assertEquals(setOf("b"), scope.picked)
         query = "!"
         onNodeWithText("Beta · !be").assertExists()
+    }
+
+    @Test
+    fun panelOffersPastSearchesAndSuggestions() = runComposeUiTest {
+        val scope = SearchScope().apply { panelOpen = true }
+        val picked = mutableListOf<String>()
+        val forgot = mutableListOf<String>()
+        setContent {
+            TestHost(testLibrary()) {
+                SearchScopePanel(
+                    scope, emptyList(), emptyMap(), emptyMap(), IntRect(0, 0, 400, 48), "ca", "!", emptyMap(),
+                    SearchSuggestions(listOf("cats"), listOf("cat videos")), onPick = { picked += it }, onForget = { forgot += it },
+                )
+            }
+        }
+        onNodeWithText("cat videos").performClick()
+        onNodeWithContentDescription("Remove cats from search history").performClick()
+        assertEquals(listOf("cat videos"), picked)
+        assertEquals(listOf("cats"), forgot)
     }
 }
