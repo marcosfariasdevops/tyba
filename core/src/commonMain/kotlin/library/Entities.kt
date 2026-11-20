@@ -27,6 +27,8 @@ public data class Subscription(
     val alwaysArchiveSinceMillis: Long? = null,
     /** The channel's category (most common among its newest items), set once by auto-grouping (AutoCategory.kt); null = not looked at yet, "" = none. */
     val category: String? = null,
+    /** The median gap between the channel's known uploads ([uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
+    val uploadGapMillis: Long? = null,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)

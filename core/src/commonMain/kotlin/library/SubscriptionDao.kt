@@ -30,6 +30,8 @@ public interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions WHERE avatar IS NULL AND source != 'rss' ORDER BY addedAtMillis DESC") public suspend fun missingAvatars(): List<Subscription>
     @Query("UPDATE subscriptions SET avatar = :avatar WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setAvatar(source: String, creatorId: String, avatar: String)
+    @Query("UPDATE subscriptions SET uploadGapMillis = :gap WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setUploadGap(source: String, creatorId: String, gap: Long?)
     @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setError(source: String, creatorId: String, error: String?)
 }
