@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -43,6 +44,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import kotlinx.coroutines.flow.MutableSharedFlow
 import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
 import java.awt.SystemTray
@@ -76,7 +79,16 @@ fun main() {
     val tray = TrayState()
     var visible by mutableStateOf(true)
     var focused = true
-    watchUploads(library, scope, tray) { visible && focused }
+    var raise by mutableIntStateOf(0)
+    val feedRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    // why: a click on a notification brings the window up from the tray or behind others, then opens the item, or the Feed for a summary
+    watchUploads(library, scope, tray, { visible && focused }) { items ->
+        scope.launch {
+            visible = true
+            raise++
+            if (items.size == 1) player.open(items[0].toPlayItem()) else feedRequests.tryEmit(Unit)
+        }
+    }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
@@ -104,12 +116,12 @@ fun main() {
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
         Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) }) {
             focused = LocalWindowInfo.current.isWindowFocused
-            LaunchedEffect(visible) { if (visible) { window.toFront(); window.requestFocus() } }
+            LaunchedEffect(visible, raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable)
+                App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable, openFeed = feedRequests)
                 if (controls != null) ResizeEdges(state)
             }
         }
