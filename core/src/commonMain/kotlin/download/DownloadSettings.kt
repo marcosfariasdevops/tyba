@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
@@ -52,6 +54,16 @@ public suspend fun Library.setArchiveWifiOnly(on: Boolean): Unit = set(ArchiveWi
 
 public fun Library.archiveCardDone(): Flow<Boolean> = pref(ArchiveCardPref)
 public suspend fun Library.setArchiveCardDone(): Unit = set(ArchiveCardPref, true)
+
+/** Yes to the feed's one-time archive offer: turns archiving on and retires the offer, together. */
+public suspend fun Library.acceptArchiveOffer() {
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            setArchiveEnabled(true)
+            setArchiveCardDone()
+        }
+    }
+}
 
 /** Sets or clears "always archive" for a subscription; only items published after now are archived (grill §5). */
 public suspend fun Library.setAlwaysArchive(key: SubKey, on: Boolean): Unit =

@@ -48,6 +48,13 @@ class DownloadSettingsTest {
         assertTrue(lib.archiveCardDone().first())
     }
 
+    @Test fun acceptingTheArchiveOfferTurnsArchivingOnAndRetiresIt() = runTest {
+        val lib = testLibrary()
+        lib.acceptArchiveOffer()
+        assertTrue(lib.archiveEnabled().first())
+        assertTrue(lib.archiveCardDone().first())
+    }
+
     @Test fun alwaysArchiveStoresClock() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().upsert(Subscription("rss", "f", "F"))

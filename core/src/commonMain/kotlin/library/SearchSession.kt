@@ -26,6 +26,20 @@ public data class SearchState(
     val loaded: Int = 0,
 )
 
+/** What Browse shows below its search field. [FAILED]: every source failed and nothing is left, so only the error line shows. */
+public enum class BrowseView { EXPLORE, EXPLORE_HIDDEN, LOADING, FAILED, NO_RESULTS, RESULTS }
+
+/** Which [BrowseView] shows; with no search under way it is Explore, unless Distractions hide it ([exploreHidden]). */
+public fun SearchState.view(exploreHidden: Boolean): BrowseView = when {
+    results == null && !loading && error == null -> if (exploreHidden) BrowseView.EXPLORE_HIDDEN else BrowseView.EXPLORE
+    results == null -> if (loading) BrowseView.LOADING else BrowseView.FAILED
+    loaded == 0 && !loading && error == null -> BrowseView.NO_RESULTS
+    else -> BrowseView.RESULTS
+}
+
+/** Whether a search is under way or shown, so Browse leaves Explore. */
+public val BrowseView.searching: Boolean get() = this != BrowseView.EXPLORE && this != BrowseView.EXPLORE_HIDDEN
+
 /** Browse's search; [state] holds only the results Distractions leave visible. Outlives the Browse destination (App holds it). Not thread-safe: call from one dispatcher (the UI's). */
 public class SearchSession internal constructor(
     private val scope: CoroutineScope,
