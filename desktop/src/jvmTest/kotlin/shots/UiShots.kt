@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryHidden
 import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.WatchSession
 import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -258,6 +259,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-history-list") { e -> density(FeedDensity.LIST, LayoutScreen.HISTORY)(this, e); library("History") }
         shot("library-history-search") { library("History"); clickDesc("Search history"); onAllNodes(hasSetTextAction()).onLast().performTextInput("build"); settle() }
         shot("library-history-item-menu") { library("History"); clickDesc("More") }
+        shot("library-history-stats") { library("History"); click("Stats") }
         shot("library-downloads") { library("Downloads") }
         shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
@@ -473,6 +475,13 @@ private suspend fun seed(db: TybaDatabase, thumbs: File) {
             if (i % 2 == 0) dur else dur / 3, dur, now - i * 5 * h, finished = i % 2 == 0))
     }
     items.drop(6).take(4).forEachIndexed { i, f -> db.history().upsert(HistoryEntry(f.source, f.itemId, f.type, f.title, f.url, f.creatorId, f.creatorName, f.thumbnail, 120_000, 900_000, now - (30 + i * 20) * h)) }
+    // watch sessions over the last week, uneven per channel and day
+    items.take(12).forEachIndexed { i, f ->
+        repeat(1 + i % 3) { k ->
+            val start = now - ((i * 13 + k * 29) % 7) * 24 * h - k * h
+            db.watchSessions().upsert(WatchSession(f.source, f.itemId, f.type, f.title, f.creatorId, f.creatorName, start, start + 3_000_000, (10 + (i * 17 + k * 11) % 50) * 60_000L))
+        }
+    }
     // queue
     items.drop(10).take(4).forEach { lib.enqueue(it.toPlayItem()) }
     // downloads in every state
