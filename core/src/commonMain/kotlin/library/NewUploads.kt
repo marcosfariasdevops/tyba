@@ -8,8 +8,8 @@ public val NewUploadsPref: Pref<Boolean> = boolPref("notify.newUploads", PrefSco
 /** How often the app checks in the background while [NewUploadsPref] is on. */
 public enum class BackgroundCheck(public val minutes: Long) { MIN_30(30), HOUR_1(60), HOURS_3(180), HOURS_6(360), HOURS_12(720) }
 
-/** Desktop: closing the window while [NewUploadsPref] is on leaves the app in the system tray. Device-only: another computer may have no tray. */
-public val CloseToTrayPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}desktop.closeToTray", PrefScope.DEVICE, true)
+/** Desktop: closing the window hides the app in the system tray, or minimizes it where there is none, instead of quitting. Device-only: another computer may have no tray. */
+public val CloseMinimizesPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}desktop.closeMinimizes", PrefScope.DEVICE, false)
 
 public val BackgroundCheckPref: Pref<BackgroundCheck> = enumPref("notify.every", PrefScope.SYNCED, BackgroundCheck.HOUR_1)
 

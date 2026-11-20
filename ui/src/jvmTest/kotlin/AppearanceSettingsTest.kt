@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.density
@@ -16,6 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -32,6 +35,18 @@ class AppearanceSettingsTest {
     fun everyScreenHasARow() = runComposeUiTest {
         show(testLibrary())
         LayoutScreen.entries.forEach { onNodeWithTag("layout-row-${it.name}").assertExists() }
+    }
+
+    @Test
+    fun closeRowOnlyOnTheDesktopAndWritesTheSetting() = runComposeUiTest {
+        val library = testLibrary()
+        var desktop by androidx.compose.runtime.mutableStateOf(false)
+        setContent { TestHost(library, shell = testShell(wide = true), desktop = desktop) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
+        onNodeWithTag("close-minimizes").assertDoesNotExist()
+        desktop = true
+        onNodeWithTag("close-minimizes").performScrollTo()
+        onNode(hasAnyAncestor(hasTestTag("close-minimizes")) and isToggleable(), useUnmergedTree = true).performClick()
+        waitUntil { runBlocking { library.pref(CloseMinimizesPref).first() } }
     }
 
     @Test

@@ -11,15 +11,13 @@
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
     </plurals>
-    <string name="notify_tray">Keep running in the tray when closed</string>
-    <string name="notify_tray_hint">Closing the window leaves Tyba in the system tray, where it keeps checking for uploads. Quit from the tray icon.</string>
-    <string name="notify_no_tray">Your desktop has no system tray, so new uploads notify only while the window is open.</string>
+    <string name="notify_close_quits">Closing the window quits Tyba, so the checks stop. Turn on Minimize when closed in Appearance › Layout to keep them running.</string>
     <string name="notify_channel">Notify about uploads</string>
     <string name="tray_open">Open Tyba</string>
     <string name="tray_refresh">Check for uploads now</string>
     <string name="tray_quit">Quit</string>
     <string name="tray_still_running">Tyba is still running</string>
-    <string name="tray_still_running_hint">It keeps checking for new uploads. Open or quit it from the tray icon.</string>
+    <string name="tray_still_running_hint">Open or quit it from the tray icon.</string>
     <plurals name="notify_summary">
         <item quantity="one">%1$d new upload</item>
         <item quantity="other">%1$d new uploads</item>
