@@ -6,7 +6,9 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.lock.LockRecoveryPref
 import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretPref
@@ -61,6 +63,7 @@ class PrefTest {
         AutoBackupFolderPref.key to "abc",
         AutoBackupLastPref.key to "123",
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
+        commentSortPref(SAMPLE_ID, null).key to CommentSort.NEWEST,
         LockSecretPref.key to "secret",
         LockRecoveryPref.key to "recovery",
     )
