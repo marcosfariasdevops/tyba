@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.runtime.produceState
-import io.gitlab.marcosfariasdev.tyba.core.player.hasComments
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.core.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.core.player.commentSurfaces
+import io.gitlab.marcosfariasdev.tyba.core.player.setSourceComments
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics
@@ -93,12 +93,11 @@ private val RATE_PRESETS = listOf(10, 30, 60, 120)
 
 @Composable
 private fun CommentsRow(library: Library, extensionId: String) {
-    val has by produceState(false, extensionId) { value = library.hasComments(extensionId, null) }
-    if (!has) return
-    val all = rememberPref(library, CommentsBelowPref)
-    val on = rememberPref(library, commentsPref(extensionId))
-    val hint = if (all.value) Res.string.ext_comments_hint else Res.string.ext_comments_all_off
-    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), on.value && all.value, enabled = all.value) { on.set(it) }
+    val s by remember(library, extensionId) { library.commentSurfaces(extensionId, null, false) }.collectAsState(CommentSurfaces())
+    if (s.below.off == SurfaceOff.UNSUPPORTED) return
+    val scope = rememberCoroutineScope()
+    val hint = if (s.belowSwitch) Res.string.ext_comments_hint else Res.string.ext_comments_all_off
+    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch) { scope.launch { library.setSourceComments(extensionId, it) } }
 }
 
 @Composable

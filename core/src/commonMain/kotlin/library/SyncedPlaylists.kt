@@ -7,7 +7,10 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 public const val SYNC_EVERY_MILLIS: Long = 6 * 60 * 60 * 1000L
 public const val SYNC_ON_OPEN_MILLIS: Long = 5 * 60 * 1000L
@@ -88,6 +91,14 @@ public suspend fun Library.syncDuePlaylists() {
         } catch (_: Exception) {
             // why: offline or a broken extension; the playlist keeps its last copy and the next round retries
         }
+    }
+}
+
+/** Runs until cancelled: synced playlists follow their source while the app is open, checking every [every]. */
+public suspend fun Library.runPlaylistSync(every: Duration = 30.minutes) {
+    while (true) {
+        syncDuePlaylists()
+        delay(every)
     }
 }
 
