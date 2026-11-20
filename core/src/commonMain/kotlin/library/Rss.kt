@@ -94,6 +94,6 @@ public suspend fun Library.addRssFeed(input: String): Subscription {
         addedAtMillis = db.subscriptions().get(RSS_SOURCE, url)?.addedAtMillis ?: now, lastRefreshMillis = now,
     )
     db.subscriptions().upsert(sub)
-    writeFeed(feed.items)
+    storeFeed(feed.items)
     return sub
 }
