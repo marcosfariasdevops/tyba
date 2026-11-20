@@ -25,3 +25,8 @@ Users want to route tyba through Tor, Orbot or a company proxy, and to keep thei
 
 ## Amendment (2026-11-20)
 - Mullvad was a preset until Mullvad announced the end of its DNS-over-HTTPS service; it was removed. A saved Mullvad choice no longer decodes and reads as Off (the system resolver), like any unknown value.
+
+## Amendment (2026-11-20): service variants
+- Cloudflare and Quad9 each run several services, which differ in what they block. Each one is now its own preset, with its own URL and bootstrap addresses taken from the provider's docs: Cloudflare (no filtering), Cloudflare malware (`security.cloudflare-dns.com`, 1.1.1.2), Cloudflare family (`family.cloudflare-dns.com`, 1.1.1.3, malware and adult sites); Quad9 (`dns.quad9.net`, 9.9.9.9, malware blocking), Quad9 with ECS (`dns11.quad9.net`, 9.9.9.11), Quad9 unfiltered (`dns10.quad9.net`, 9.9.9.10). Google runs only one service.
+- Presets are stored by name, so the existing `CLOUDFLARE`, `GOOGLE` and `QUAD9` values keep their meaning and no saved choice changes.
+- Other providers (AdGuard, DNS4EU, CleanBrowsing, Control D) stay reachable through a custom URL; they are not presets yet.

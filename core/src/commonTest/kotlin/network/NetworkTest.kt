@@ -28,6 +28,15 @@ class NetworkTest {
         assertNull(parseDohUrl("dns.example"))
     }
 
+    @Test fun `every preset is an https URL with literal IPv4 and IPv6 bootstrap addresses`() {
+        DohProvider.entries.filter { it.url.isNotEmpty() }.forEach { p ->
+            assertEquals(p.url, parseDohUrl(p.url), p.name)
+            assertTrue(p.bootstrap.any { '.' in it } && p.bootstrap.any { ':' in it }, p.name)
+            // why: a hostname here would send the bootstrap itself to the system resolver
+            p.bootstrap.forEach { assertTrue(it.all { c -> c.isDigit() || c in "abcdef.:" }, "${p.name} $it") }
+        }
+    }
+
     @Test fun `local names never reach the public resolver`() {
         listOf("localhost", "nas", "piped.lan", "printer.local", "box.home.arpa").forEach { assertTrue(isLocalName(it), it) }
         assertTrue(!isLocalName("example.com"))

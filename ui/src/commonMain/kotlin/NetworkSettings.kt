@@ -61,7 +61,23 @@ internal fun NetworkRows(library: Library) {
     )
     val off = stringResource(Res.string.net_doh_off)
     val custom = stringResource(Res.string.net_doh_custom)
-    val options = DohProvider.entries.map { it to when (it) { DohProvider.OFF -> off; DohProvider.CUSTOM -> custom; else -> providerName(it) } }
+    val malware = stringResource(Res.string.net_doh_malware)
+    val family = stringResource(Res.string.net_doh_family)
+    val ecs = stringResource(Res.string.net_doh_malware_ecs)
+    val unfiltered = stringResource(Res.string.net_doh_unfiltered)
+    val options = DohProvider.entries.map {
+        it to when (it) {
+            DohProvider.OFF -> off
+            DohProvider.CUSTOM -> custom
+            DohProvider.CLOUDFLARE -> "Cloudflare"
+            DohProvider.CLOUDFLARE_MALWARE -> "Cloudflare · $malware"
+            DohProvider.CLOUDFLARE_FAMILY -> "Cloudflare · $family"
+            DohProvider.GOOGLE -> "Google"
+            DohProvider.QUAD9 -> "Quad9 · $malware"
+            DohProvider.QUAD9_ECS -> "Quad9 · $ecs"
+            DohProvider.QUAD9_UNFILTERED -> "Quad9 · $unfiltered"
+        }
+    }
     ChoiceRow(stringResource(Res.string.net_doh), stringResource(Res.string.net_doh_hint), options, doh) { pick ->
         if (pick == DohProvider.CUSTOM) editUrl = true else scope.launch { library.set(DohPref, pick) }
     }
@@ -75,13 +91,6 @@ internal fun NetworkRows(library: Library) {
         editUrl = false
         scope.launch { library.set(DohUrlPref, url); library.set(DohPref, DohProvider.CUSTOM) }
     }
-}
-
-private fun providerName(p: DohProvider) = when (p) {
-    DohProvider.CLOUDFLARE -> "Cloudflare"
-    DohProvider.GOOGLE -> "Google"
-    DohProvider.QUAD9 -> "Quad9"
-    else -> p.name
 }
 
 private fun proxyLabel(p: ProxySetting) = "${typeName(p.type)} · ${if (':' in p.host) "[${p.host}]" else p.host}:${p.port}"
