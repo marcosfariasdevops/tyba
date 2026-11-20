@@ -1,17 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.PushPin
@@ -26,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,31 +55,29 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private const val COLLAPSED_LINES = 6
-private const val PREFETCH_ROWS = 5
+private val PREFETCH_DISTANCE = 600.dp
 
-/** The side panel's list of comments below the video: pages load as the list nears its end, replies when a thread is expanded. */
+/** The comments under the video's description, in the page's own scroll ([page]): pages load as the page nears its end, replies when a thread is expanded. */
 @Composable
-internal fun CommentsBelowList(threads: CommentThreads, item: PlayItem, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Long) -> Unit, page: ScrollState, modifier: Modifier = Modifier) {
     val state by threads.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val list = rememberLazyListState()
-    val nearEnd by remember {
-        derivedStateOf {
-            val info = list.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= info.totalItemsCount - PREFETCH_ROWS
-        }
-    }
+    val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
+    val nearEnd by remember(page) { derivedStateOf { page.maxValue - page.value <= prefetch } }
     LaunchedEffect(threads) {
         snapshotFlow { nearEnd }.distinctUntilChanged().filter { it }.collect { threads.more() }
     }
     // why: a page appended while the end stays in view must pull the next one too, or a short page stalls the list
     LaunchedEffect(threads, state.threads.size) { if (nearEnd && !state.failed) threads.more() }
     val context = LinkContext(item.source, item.sourceId)
-    LazyColumn(modifier, list, contentPadding = PaddingValues(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        items(state.threads, key = { it.comment.id }) { t ->
-            ThreadView(t, context, item, onSeek, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
+    Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Text(stringResource(Res.string.player_comments_below), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        state.threads.forEach { t ->
+            key(t.comment.id) {
+                ThreadView(t, context, item, onSeek, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
+            }
         }
-        footer(
+        Footer(
             loading = state.loading,
             failed = state.failed,
             empty = state.end && state.threads.isEmpty(),
@@ -88,17 +86,16 @@ internal fun CommentsBelowList(threads: CommentThreads, item: PlayItem, onSeek: 
     }
 }
 
-private fun LazyListScope.footer(loading: Boolean, failed: Boolean, empty: Boolean, onRetry: () -> Unit) {
-    item(key = "footer") {
-        Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
-            when {
-                loading -> CircularProgressIndicator(Modifier.size(24.dp))
-                failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(Res.string.comments_below_failed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
-                }
-                empty -> Text(stringResource(Res.string.comments_below_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable
+private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, onRetry: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
+        when {
+            loading -> CircularProgressIndicator(Modifier.size(24.dp))
+            failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(Res.string.comments_below_failed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
             }
+            empty -> Text(stringResource(Res.string.comments_below_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

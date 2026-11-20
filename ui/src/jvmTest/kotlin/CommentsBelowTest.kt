@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
@@ -13,15 +18,18 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
-import io.gitlab.marcosfariasdev.tyba.ui.player.CommentsBelowList
-import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
-import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
+import io.gitlab.marcosfariasdev.tyba.ui.player.CommentsBelow
 import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class CommentsBelowTest {
     private val item = PlayItem("s", "v", ContentType.VIDEO, "t", "u")
+
+    @Composable
+    private fun Page(content: @Composable (ScrollState) -> Unit) {
+        val page = rememberScrollState()
+        Column(Modifier.height(600.dp).verticalScroll(page)) { content(page) }
+    }
 
     private val pages = mapOf<String?, Page<Comment>>(
         null to Page(listOf(Comment("a", "first comment", CreatorRef("UC1", "@alice"), likes = 1200, replies = 2, repliesCursor = "ra", pinned = true)), "p2"),
@@ -29,14 +37,9 @@ class CommentsBelowTest {
         "ra" to Page(listOf(Comment("a.1", "a reply", CreatorRef("UC3", "@carol")))),
     )
 
-    @Test fun commentsTabOnlyWhenTheSourceHasThem() {
-        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.COMMENTS, PanelTab.UP_NEXT), panelTabs(true, true, false, comments = true))
-        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.UP_NEXT), panelTabs(true, true, false))
-    }
-
     @Test fun pagesInAndExpandsReplies() = runComposeUiTest {
         val threads = CommentThreads { pages.getValue(it) }
-        setContent { TestHost(testLibrary()) { CommentsBelowList(threads, item, {}, Modifier.height(600.dp)) } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads, item, {}, it) } } }
         waitUntil { runCatching { onNodeWithText("second page comment").assertExists() }.isSuccess }
         onNodeWithText("@alice").assertExists()
         onNodeWithText("Pinned").assertExists()
@@ -52,7 +55,7 @@ class CommentsBelowTest {
     @Test fun aFailedPageOffersRetry() = runComposeUiTest {
         var fail = true
         val threads = CommentThreads { if (fail) error("offline") else pages.getValue(it) }
-        setContent { TestHost(testLibrary()) { CommentsBelowList(threads, item, {}, Modifier.height(600.dp)) } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads, item, {}, it) } } }
         waitUntil { runCatching { onNodeWithText("Comments could not be loaded").assertExists() }.isSuccess }
         fail = false
         onNodeWithText("Retry").performClick()
