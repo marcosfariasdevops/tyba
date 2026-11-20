@@ -80,6 +80,7 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
                 Gesture.SWIPE_UP_FULLSCREEN -> Res.string.gestures_swipe_up to null
                 Gesture.SWIPE_DOWN_EXIT_FULLSCREEN -> Res.string.gestures_swipe_down to null
                 Gesture.DRAG_VOLUME -> Res.string.gestures_volume to Res.string.gestures_volume_hint
+                Gesture.DOUBLE_TAP_SEEK -> Res.string.gestures_double_tap to Res.string.gestures_double_tap_hint
             }
             Box(Modifier.testTag("gesture-${gesture.name}")) {
                 SwitchRow(stringResource(title), hint?.let { stringResource(it) }, gesture !in g.off, enabled = g.enabled) {

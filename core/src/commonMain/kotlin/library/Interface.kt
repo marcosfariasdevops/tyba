@@ -14,6 +14,7 @@ public enum class Gesture {
     SWIPE_UP_FULLSCREEN,
     SWIPE_DOWN_EXIT_FULLSCREEN,
     DRAG_VOLUME,
+    DOUBLE_TAP_SEEK,
 }
 
 // why: the master switch keeps each gesture's own choice, so turning it back on restores them
