@@ -1,0 +1,11 @@
+<resources>
+    <string name="privacy_search_section">搜索</string>
+    <string name="privacy_search_history">保存搜索历史</string>
+    <string name="privacy_search_history_hint">在本设备上保存你的搜索，并在搜索框下方再次提供。备份不包含它。</string>
+    <string name="privacy_search_suggestions">来源的搜索建议</string>
+    <string name="privacy_search_suggestions_hint">把你在搜索框中输入的内容发送给正在搜索的来源，以便它们提供建议。关闭时只提供你自己的历史。</string>
+    <string name="privacy_search_clear">清除搜索历史</string>
+    <string name="privacy_search_clear_confirm">清除搜索历史？</string>
+    <string name="privacy_search_clear_action">清除</string>
+    <string name="privacy_search_cleared">搜索历史已清除</string>
+</resources>

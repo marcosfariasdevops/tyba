@@ -122,6 +122,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
     BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
     APP_LOCK(SettingsCategory.PRIVACY, Res.string.lock_section),
+    SEARCH_PRIVACY(SettingsCategory.PRIVACY, Res.string.privacy_search_section),
     NETWORK(SettingsCategory.PRIVACY, Res.string.net_section),
     LANGUAGE(SettingsCategory.LANGUAGE, Res.string.lang_title),
     AUDIO(SettingsCategory.LANGUAGE, Res.string.player_audio_language),

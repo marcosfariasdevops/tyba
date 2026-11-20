@@ -208,6 +208,9 @@ public data class PlaylistFolder(
 )
 public data class PlaylistFolderMember(val folderId: Long, val playlistId: Long)
 
+/** An item by its source and the source's id. */
+public data class ItemKey(val source: String, val itemId: String)
+
 /** An item the user removed from a smart playlist, so the rules never collect it again. */
 @Entity(
     tableName = "smart_exclusions",

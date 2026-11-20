@@ -11,4 +11,6 @@
     <string name="history_remove">Remove from history</string>
     <string name="history_empty">Nothing watched yet.</string>
     <string name="history_no_matches">No matches.</string>
+    <string name="history_mark_watched">Mark as watched</string>
+    <string name="history_mark_unwatched">Mark as unwatched</string>
 </resources>

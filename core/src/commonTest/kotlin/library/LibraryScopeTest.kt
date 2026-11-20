@@ -1,0 +1,81 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LibraryScopeTest {
+    private val news = Group(1, "News", 0)
+    private val music = Group(2, "Music", 1)
+    private val picked = FeedFilter(groupId = 1, types = setOf(ContentType.VIDEO), sources = setOf("a"), categories = setOf("Gaming", "Music"), frequencies = setOf(UploadFrequency.DAILY))
+
+    @Test fun aGroupDeletedWhileSelectedDropsOut() {
+        val scope = picked.within(ScopeChoices(listOf(music), CategoryMode.VIDEO))
+        assertNull(scope.selection.groupId)
+        assertNull(scope.group)
+        assertEquals(picked.copy(groupId = null), scope.selection)
+        assertEquals(news, picked.within(ScopeChoices(listOf(news, music), CategoryMode.VIDEO)).group)
+    }
+
+    @Test fun categoryModeOffDropsEveryCategory() {
+        assertEquals(emptySet(), picked.within(ScopeChoices(listOf(news), CategoryMode.OFF, listOf("Gaming"))).selection.categories)
+    }
+
+    @Test fun byChannelKeepsOnlyCategoriesStillOffered() {
+        val scope = picked.within(ScopeChoices(listOf(news), CategoryMode.CHANNEL, listOf("Gaming", "Sports")))
+        assertEquals(setOf("Gaming"), scope.selection.categories)
+        assertEquals(listOf("Gaming", "Sports"), scope.categories)
+    }
+
+    @Test fun byVideoKeepsEveryPickedCategory() {
+        assertEquals(picked.categories, picked.within(ScopeChoices(listOf(news), CategoryMode.VIDEO)).selection.categories)
+    }
+
+    @Test fun aRestoredSelectionSurvivesUntilTheChoicesLoad() {
+        val scope = picked.within(null)
+        assertEquals(picked, scope.selection)
+        assertNull(scope.groups)
+        assertEquals(emptyList(), scope.categories)
+    }
+
+    @Test fun savedAndRestoredSelectionIsTheSame() {
+        assertEquals(picked, feedFilterOf(picked.saved()))
+        assertEquals(FeedFilter(), feedFilterOf(FeedFilter().saved()))
+    }
+
+    @Test fun togglesReturnTheNextSelection() {
+        val scope = FeedFilter().within(ScopeChoices(listOf(news)))
+        assertFalse(scope.narrowed)
+        assertEquals(FeedFilter(groupId = 1), scope.selectGroup(1))
+        assertEquals(setOf(ContentType.LIVE), scope.toggleType(ContentType.LIVE).types)
+        assertEquals(setOf("b"), scope.toggleSource("b").sources)
+        assertEquals(setOf("Gaming"), scope.toggleCategory("Gaming").categories)
+        assertEquals(setOf(UploadFrequency.WEEKLY), scope.toggleFrequency(UploadFrequency.WEEKLY).frequencies)
+        val on = scope.toggleType(ContentType.LIVE).within(ScopeChoices(listOf(news)))
+        assertTrue(on.narrowed)
+        assertEquals(emptySet(), on.toggleType(ContentType.LIVE).types)
+    }
+
+    @Test fun shownNarrowsSubscriptionsByGroupAndCategory() = runBlocking<Unit> {
+        val l = testLibrary()
+        val subs = listOf(Subscription("a", "c1", "One"), Subscription("a", "c2", "Two"), Subscription("b", "c3", "Three"))
+        l.db.subscriptions().insertIgnore(subs)
+        val id = l.createGroup("g", members = listOf(SubKey("a", "c1"), SubKey("b", "c3")))
+        val choices = l.scopeChoices().first()
+        val grouped = l.groupedSubscriptions().first()
+        val categoriesOf = mapOf(SubKey("a", "c1") to setOf("Gaming"), SubKey("a", "c2") to setOf("Gaming"))
+        val all = grouped.subscriptions
+        assertEquals(listOf("g"), choices.groups.map { it.name })
+        assertEquals(all, FeedFilter().within(choices).shown(all, grouped, categoriesOf))
+        assertEquals(listOf("c1", "c3"), FeedFilter(groupId = id).within(choices).shown(all, grouped, categoriesOf).map { it.creatorId }.sorted())
+        val byVideo = choices.copy(categoryMode = CategoryMode.VIDEO)
+        assertEquals(listOf("c1"), FeedFilter(groupId = id, categories = setOf("Gaming")).within(byVideo).shown(all, grouped, categoriesOf).map { it.creatorId })
+        l.deleteGroup(id)
+        assertEquals(3, FeedFilter(groupId = id).within(l.scopeChoices().first()).shown(all, l.groupedSubscriptions().first(), categoriesOf).size)
+    }
+}

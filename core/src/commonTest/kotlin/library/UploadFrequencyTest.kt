@@ -25,8 +25,8 @@ class UploadFrequencyTest {
         val l = testLibrary()
         val gaps = mapOf("daily" to DAY_MILLIS, "few" to 3 * DAY_MILLIS, "weekly" to 7 * DAY_MILLIS, "monthly" to 30 * DAY_MILLIS)
         l.db.subscriptions().insertIgnore((gaps.keys + "new").map { Subscription("a", it, it) })
-        for ((c, gap) in gaps) l.writeFeed(uploads(c, gap))
-        l.writeFeed(uploads("new", DAY_MILLIS, n = 2))
+        for ((c, gap) in gaps) l.storeFeed(uploads(c, gap))
+        l.storeFeed(uploads("new", DAY_MILLIS, n = 2))
         assertEquals(30 * DAY_MILLIS, l.db.subscriptions().get("a", "monthly")?.uploadGapMillis)
         assertNull(l.db.subscriptions().get("a", "new")?.uploadGapMillis)
 

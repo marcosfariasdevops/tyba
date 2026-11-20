@@ -1,6 +1,6 @@
 <resources>
     <string name="privacy_title">Privacidade e segurança</string>
-    <string name="settings_privacy_hint">Bloqueio do app, proxy, DNS-over-HTTPS</string>
+    <string name="settings_privacy_hint">Bloqueio do app, histórico de busca, proxy, DNS-over-HTTPS</string>
     <string name="lock_section">Bloqueio do app</string>
     <string name="lock_switch">Bloquear o app</string>
     <string name="lock_hint">Esconde o app até você desbloquear. Não criptografa seus dados neste aparelho. A reprodução e os downloads continuam durante o bloqueio.</string>

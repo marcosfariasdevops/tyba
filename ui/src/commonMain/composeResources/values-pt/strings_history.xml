@@ -11,4 +11,6 @@
     <string name="history_remove">Remover do histórico</string>
     <string name="history_empty">Nada assistido ainda.</string>
     <string name="history_no_matches">Nenhum resultado.</string>
+    <string name="history_mark_watched">Marcar como assistido</string>
+    <string name="history_mark_unwatched">Marcar como não assistido</string>
 </resources>

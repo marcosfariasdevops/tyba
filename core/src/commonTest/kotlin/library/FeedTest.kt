@@ -174,6 +174,23 @@ class FeedTest {
         assertNull(subs.getValue("yt1").lastRefreshMillis)
     }
 
+    @Test fun refreshTalliesTheSameWithSmartPlaylistsCollecting() = runBlocking<Unit> {
+        val l = mixedLibrary()
+        val all = l.createSmartPlaylist("All", SmartRules())
+        val none = l.createSmartPlaylist("None", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "no such title"))))
+        val r = l.refresh()
+        assertEquals(RefreshResult(2, r.failed, 1), r)
+        assertEquals(setOf(SubKey(RSS_SOURCE, "https://h/bad")), r.failed.keys)
+        assertEquals(setOf("u1", "u2"), l.db.playlists().entries(all).filter { it.source == "test.ext" }.map { it.itemId }.toSet())
+        assertEquals(3, l.db.playlists().entries(all).size)
+        assertTrue(l.db.playlists().entries(none).isEmpty())
+        val subs = l.db.subscriptions().list().associateBy { it.creatorId }
+        assertNotNull(subs.getValue("https://h/bad").lastError)
+        assertNotNull(subs.getValue("https://h/good").lastRefreshMillis)
+        assertNotNull(subs.getValue("ch1").lastRefreshMillis)
+        assertNull(subs.getValue("yt1").lastRefreshMillis)
+    }
+
     @Test fun failedListAndRetry() = runBlocking<Unit> {
         badOk = false
         val l = mixedLibrary()

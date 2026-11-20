@@ -78,6 +78,7 @@ class PrefTest {
             is Long -> d + 7
             is Float -> 1.5f
             is Set<*> -> setOf("a.example")
+            is List<*> -> listOf("a query")
             else -> null
         }
     } ?: error("${p.key}: add a sample value to PrefTest")

@@ -104,10 +104,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
+import io.gitlab.marcosfariasdev.tyba.core.library.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** The app's one snackbar: [show] returns at once and outlives the screen that called it. */
@@ -120,6 +122,13 @@ internal class Notices(val host: SnackbarHostState, private val scope: Coroutine
     fun showSuspending(message: String, action: String, onAction: suspend () -> Unit) {
         scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
     }
+}
+
+/** Shows what start-up or a refresh round wants the user told; a refresh failure offers to show the failed subscriptions. */
+internal suspend fun Notices.show(notice: StartupNotice, shell: Shell) = when (notice) {
+    StartupNotice.CategoriesSplit -> show(getString(Res.string.groups_kept_notice))
+    is StartupNotice.RefreshFailed -> show(getString(Res.string.feed_failed, notice.count), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
+    is StartupNotice.NoExtension -> show(getString(Res.string.feed_no_extension, notice.count))
 }
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
