@@ -60,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -114,9 +115,12 @@ internal fun duration(s: Long): String {
 
 @Suppress("UNCHECKED_CAST")
 private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
-    save = { listOf(it.groupId, it.types.map(ContentType::name), it.sources.toList(), it.categories.toList()) },
+    save = { listOf(it.groupId, it.types.map(ContentType::name), it.sources.toList(), it.categories.toList(), it.frequencies.map(UploadFrequency::name)) },
     restore = {
-        FeedFilter(it[0] as Long?, (it[1] as List<String>).map(ContentType::valueOf).toSet(), (it[2] as List<String>).toSet(), (it[3] as List<String>).toSet())
+        FeedFilter(
+            it[0] as Long?, (it[1] as List<String>).map(ContentType::valueOf).toSet(), (it[2] as List<String>).toSet(), (it[3] as List<String>).toSet(),
+            (it[4] as List<String>).map(UploadFrequency::valueOf).toSet(),
+        )
     },
 )
 
@@ -273,7 +277,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     }
 }
 
-/** Group chips (pick one), type chips (pick any), then category chips (pick any) on one line; categories, then groups, then types go behind "+N". */
+// why: on a narrow row, categories and frequencies go behind "+N" first, then groups, then types
 @Composable
 private fun FilterBar(groups: List<Group>, categories: List<String>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
     val types = ChipSegment(
@@ -293,10 +297,32 @@ private fun FilterBar(groups: List<Group>, categories: List<String>, filter: Fee
         listOfNotNull(
             if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title)) { onChange(filter.copy(groupId = it)) },
             types,
+            frequencySegment(filter.frequencies) { f -> onChange(filter.copy(frequencies = filter.frequencies.toggle(f))) },
             categorySegment(categories, filter.categories, stringResource(Res.string.groups_categories)) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) },
         ),
     )
 }
+
+private val UploadFrequency.label get() = when (this) {
+    UploadFrequency.DAILY -> Res.string.feed_frequency_daily
+    UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
+    UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
+    UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
+}
+
+@Composable
+private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
+    UploadFrequency.entries.map { f ->
+        val on = f in picked
+        RowChip("frequency/$f", on) {
+            FilterChip(
+                on, { onToggle(f) }, { Text(stringResource(f.label)) },
+                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+            )
+        }
+    },
+    collapseRank = 0, title = stringResource(Res.string.feed_frequency), divider = true,
+)
 
 // why: a quiet line, not a banner: heavy load is the app pacing itself, nothing for the user to fix
 @Composable

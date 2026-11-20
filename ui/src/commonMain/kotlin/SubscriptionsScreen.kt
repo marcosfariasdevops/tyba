@@ -170,7 +170,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             ) {
                 items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
                     val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
-                        ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
+                        ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
+                        sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
                     var menu by remember { mutableStateOf(false) }
                     val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
                     Box {

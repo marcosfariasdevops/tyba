@@ -140,7 +140,7 @@ internal class TableMapping(val table: String, val mapped: Set<String>, val excl
 
 internal val BACKED_UP: List<TableMapping> = listOf(
     TableMapping("subscriptions", setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category"),
-        mapOf("lastRefreshMillis" to "refresh state; the next refresh rebuilds it", "lastError" to "refresh state; the next refresh rebuilds it")),
+        mapOf("lastRefreshMillis" to "refresh state; the next refresh rebuilds it", "lastError" to "refresh state; the next refresh rebuilds it", "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it")),
     TableMapping("user_groups", setOf("name", "position", "types", "sources", "allChannels", "autoCategory"),
         mapOf("id" to "the restore inserts new ids")),
     TableMapping("group_members", setOf("source", "creatorId"),

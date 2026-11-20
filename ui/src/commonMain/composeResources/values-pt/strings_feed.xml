@@ -14,4 +14,10 @@
     <string name="feed_clear_filters">Limpar filtros</string>
     <string name="feed_progress">Atualizando %1$d / %2$d</string>
     <string name="feed_failed_show">Mostrar</string>
+    <string name="feed_frequency">Frequência de upload</string>
+    <string name="feed_frequency_daily">Diário</string>
+    <string name="feed_frequency_few_per_week">Alguns por semana</string>
+    <string name="feed_frequency_weekly">Semanal</string>
+    <string name="feed_frequency_rarely">Raro</string>
+    <string name="subs_upload_gap">a cada ~%1$s</string>
 </resources>
