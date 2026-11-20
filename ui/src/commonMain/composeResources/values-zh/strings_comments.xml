@@ -6,4 +6,14 @@
     <string name="comments_none">暂无弹幕</string>
     <string name="comments_failed">弹幕加载失败</string>
     <string name="comments_seek">跳转到此时刻</string>
+    <string name="player_comments_below">评论</string>
+    <string name="comments_below_none">暂无评论</string>
+    <string name="comments_below_failed">评论加载失败</string>
+    <string name="comments_replies">%1$s 条回复</string>
+    <string name="comments_hide_replies">收起回复</string>
+    <string name="comments_more_replies">更多回复</string>
+    <string name="comments_pinned">置顶</string>
+    <string name="comments_hearted">创作者已点赞</string>
+    <string name="comments_by_creator">创作者</string>
+    <string name="comments_read_more">展开</string>
 </resources>

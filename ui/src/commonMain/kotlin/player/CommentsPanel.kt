@@ -38,6 +38,9 @@ import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.TimedCommentsTrack
 import io.gitlab.marcosfariasdev.tyba.core.player.hasTimedComments
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.core.player.commentThreads
+import io.gitlab.marcosfariasdev.tyba.core.player.hasComments
 import io.gitlab.marcosfariasdev.tyba.core.player.timedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
@@ -57,6 +60,8 @@ internal class CommentsUi(
     val mode: CommentsMode,
     val chat: ChatState?,
     val track: TimedCommentsTrack?,
+    /** Comments below the video, when the item's source has them; independent of [mode]. */
+    val below: CommentThreads? = null,
 ) {
     /** The control on the bar: only for items with chat or time-synced comments. */
     val available get() = chatOn || timedOn
@@ -76,7 +81,9 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val timedOn by produceState(false, source, sourceId, live) { value = !live && source != null && library.hasTimedComments(source, sourceId) }
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track)
+    val belowOn by produceState(false, source, sourceId, live) { value = !live && source != null && library.hasComments(source, sourceId) }
+    val below = remember(source, sourceId, n?.item?.itemId, belowOn) { if (belowOn && n != null) library.commentThreads(n.item.source, n.item.sourceId, n.item.itemId) else null }
+    return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below)
 }
 
 /** The track for the playing part (or item), loaded as the position moves by 5 s or more or jumps; null when [enabled] is false. */

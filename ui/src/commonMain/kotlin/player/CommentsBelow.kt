@@ -1,0 +1,174 @@
+package io.gitlab.marcosfariasdev.tyba.ui.player
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentThread
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.ui.Avatar
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.ui.Spacing
+import io.gitlab.marcosfariasdev.tyba.ui.compactCount
+import io.gitlab.marcosfariasdev.tyba.ui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+private const val COLLAPSED_LINES = 6
+private const val PREFETCH_ROWS = 5
+
+/** The side panel's list of comments below the video: pages load as the list nears its end, replies when a thread is expanded. */
+@Composable
+internal fun CommentsBelowList(threads: CommentThreads, item: PlayItem, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val state by threads.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val list = rememberLazyListState()
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = list.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= info.totalItemsCount - PREFETCH_ROWS
+        }
+    }
+    LaunchedEffect(threads) {
+        snapshotFlow { nearEnd }.distinctUntilChanged().filter { it }.collect { threads.more() }
+    }
+    // why: a page appended while the end stays in view must pull the next one too, or a short page stalls the list
+    LaunchedEffect(threads, state.threads.size) { if (nearEnd && !state.failed) threads.more() }
+    val context = LinkContext(item.source, item.sourceId)
+    LazyColumn(modifier, list, contentPadding = PaddingValues(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        items(state.threads, key = { it.comment.id }) { t ->
+            ThreadView(t, context, item, onSeek, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
+        }
+        footer(
+            loading = state.loading,
+            failed = state.failed,
+            empty = state.end && state.threads.isEmpty(),
+            onRetry = { scope.launch { threads.more() } },
+        )
+    }
+}
+
+private fun LazyListScope.footer(loading: Boolean, failed: Boolean, empty: Boolean, onRetry: () -> Unit) {
+    item(key = "footer") {
+        Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
+            when {
+                loading -> CircularProgressIndicator(Modifier.size(24.dp))
+                failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(Res.string.comments_below_failed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
+                }
+                empty -> Text(stringResource(Res.string.comments_below_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, onToggle: () -> Unit, onMore: () -> Unit) {
+    Column {
+        CommentView(t.comment, context, item, onSeek)
+        val count = t.comment.replies
+        if (t.comment.repliesCursor != null) {
+            TextButton(onToggle, Modifier.padding(start = Spacing.xl)) {
+                Text(
+                    if (t.expanded) stringResource(Res.string.comments_hide_replies)
+                    else stringResource(Res.string.comments_replies, count?.let(::compactCount) ?: "…"),
+                )
+            }
+        }
+        if (t.expanded) {
+            Column(Modifier.padding(start = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                t.replies.forEach { CommentView(it, context, item, onSeek, reply = true) }
+                when {
+                    t.loadingReplies -> CircularProgressIndicator(Modifier.size(20.dp).padding(Spacing.xs))
+                    t.repliesFailed -> TextButton(onMore) { Text(stringResource(Res.string.player_retry)) }
+                    t.repliesNext != null -> TextButton(onMore) { Text(stringResource(Res.string.comments_more_replies)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, reply: Boolean = false) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        val name = c.author?.name.orEmpty()
+        Avatar(name, c.author?.avatar, if (reply) 24.dp else 32.dp)
+        Column(Modifier.weight(1f)) {
+            if (c.pinned) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Icon(Icons.Outlined.PushPin, null, Modifier.size(14.dp), tint = muted)
+                    Text(stringResource(Res.string.comments_pinned), style = MaterialTheme.typography.labelSmall, color = muted)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(
+                    name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (c.byCreator) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (c.byCreator) Text(stringResource(Res.string.comments_by_creator), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1) }
+            }
+            var expanded by remember(c.id) { mutableStateOf(false) }
+            var overflow by remember(c.id) { mutableStateOf(false) }
+            LinkedText(
+                c.text, context, style = MaterialTheme.typography.bodyMedium,
+                maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES, overflow = TextOverflow.Ellipsis,
+                current = item, onSeek = onSeek,
+                onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
+            )
+            if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(Res.string.comments_read_more)) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                c.likes?.let { likes ->
+                    val label = stringResource(Res.string.channel_post_likes, compactCount(likes))
+                    Row(Modifier.clearAndSetSemantics { contentDescription = label }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Icon(Icons.Outlined.ThumbUp, null, Modifier.size(14.dp), tint = muted)
+                        Text(compactCount(likes), style = MaterialTheme.typography.labelSmall, color = muted)
+                    }
+                }
+                if (c.hearted) Icon(Icons.Default.Favorite, stringResource(Res.string.comments_hearted), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
