@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.historyPaused
 import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.extension.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.core.player.DEFAULT_QUALITY
 import io.gitlab.marcosfariasdev.tyba.core.player.defaultAudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultAudioQuality
@@ -62,12 +61,6 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         val music by remember { library.musicAudioOnly() }.collectAsState(false)
         SwitchRow(stringResource(Res.string.playback_music_audio_only), stringResource(Res.string.playback_music_audio_only_hint), music) {
             scope.launch { library.setMusicAudioOnly(it) }
-        }
-    }
-    Section(SettingsSection.COMMENTS, shown) {
-        val below = rememberPref(library, CommentsBelowPref)
-        Box(Modifier.testTag("comments-below")) {
-            SwitchRow(stringResource(Res.string.playback_comments_below), stringResource(Res.string.playback_comments_below_hint), below.value) { below.set(it) }
         }
     }
     Section(SettingsSection.HISTORY, shown) {

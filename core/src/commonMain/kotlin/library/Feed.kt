@@ -55,11 +55,11 @@ public const val FEED_PAGE: Int = 200
 public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE): Flow<List<FeedItem>> {
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
-    return combine(group, mode) { g, m -> g to m }.distinctUntilChanged().flatMapLatest { (g, m) -> feedQuery(filter, g, m, limit) }
+    return combine(group, mode, distractions()) { g, m, d -> Triple(g, m, d) }.distinctUntilChanged().flatMapLatest { (g, m, d) -> feedQuery(filter, g, m, d, limit) }
 }
 
 // why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
-private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryMode, limit: Int): Flow<List<FeedItem>> {
+private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryMode, d: Distractions, limit: Int): Flow<List<FeedItem>> {
     val dao = db.feed()
     val gSources = group?.sources.orEmpty().toList()
     val gTypes = group?.types.orEmpty().map { it.name }
@@ -71,16 +71,16 @@ private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryM
     val id = group?.id ?: 0
     return when {
         categories.isEmpty() ->
-            dao.observeFiltered(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, limit)
+            dao.observeFiltered(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, limit)
         mode == CategoryMode.CHANNEL ->
-            dao.observeFilteredByChannelCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, categories, limit)
+            dao.observeFilteredByChannelCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, categories, limit)
         else ->
-            dao.observeFilteredByItemCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, categories, limit)
+            dao.observeFilteredByItemCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, categories, limit)
     }
 }
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly,
+    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short,
 )
 
 /** [skipped]: subscriptions smart updates left for a later round. */
@@ -94,7 +94,7 @@ public data class RefreshProgress(val done: Int, val total: Int)
 /** The refresh as the whole app sees it: whether a round runs, how far it got and, per source under heavy load, its channels done of due. */
 public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
 
-/** When a buffer of writes is due: [size] entries, or [every] since the last flush so a slow source still shows its results. */
+// why: a buffer of writes is due after [size] entries or [every] since the last flush, so a slow source still shows its results
 internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds) {
     private var last = TimeSource.Monotonic.markNow()
     fun due(pending: Int): Boolean = pending >= size || (pending > 0 && last.elapsedNow() >= every)

@@ -1,0 +1,15 @@
+<resources>
+    <string name="distractions_title">Distractions</string>
+    <string name="settings_distractions_hint">Hide comments, Shorts, lives, up next</string>
+    <string name="distractions_comments">Comments below the video</string>
+    <string name="distractions_comments_hint">Off hides comments under the video for every source. Each source can also be turned off on its page under Extensions.</string>
+    <string name="distractions_shorts">Hide Shorts</string>
+    <string name="distractions_shorts_hint">In the feed, search, Explore and channel pages. Needs a source that marks its Shorts.</string>
+    <string name="distractions_lives">Hide live streams</string>
+    <string name="distractions_lives_hint">Live and upcoming streams, their chat and the channel Live tab.</string>
+    <string name="distractions_up_next">Hide Up next</string>
+    <string name="distractions_up_next_hint">The related videos in the player.</string>
+    <string name="distractions_explore">Hide Explore feeds</string>
+    <string name="distractions_explore_hint">Browse opens on search only, without trending or charts.</string>
+    <string name="distractions_explore_hidden">Explore feeds are hidden. Search to find something to watch.</string>
+</resources>

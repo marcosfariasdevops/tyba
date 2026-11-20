@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Download
@@ -78,6 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 // why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val overviewGroup: Int) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, 0),
+    DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, 0),
     APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, 0),
     DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, 0),
     UPDATES(Icons.Default.Update, Res.string.updates_title, Res.string.settings_updates_hint, 0),
@@ -95,10 +97,10 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
 
 internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
-    COMMENTS(SettingsCategory.PLAYBACK, Res.string.player_comments_below),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
     LINKS(SettingsCategory.PLAYBACK, Res.string.links_title),
+    DISTRACTIONS(SettingsCategory.DISTRACTIONS, Res.string.distractions_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
     IMAGES(SettingsCategory.DATA_SAVER, Res.string.appearance_images),
@@ -157,6 +159,7 @@ private val GroupInset = Spacing.lg
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?) = when (category) {
     SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
+    SettingsCategory.DISTRACTIONS -> DistractionsSettings(library, shown)
     SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
     SettingsCategory.DATA_SAVER -> DataSaverSettings(library, shown)
     SettingsCategory.UPDATES -> UpdatesSettings(library, shown)

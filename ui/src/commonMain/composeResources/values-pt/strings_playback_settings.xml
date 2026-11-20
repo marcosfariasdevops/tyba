@@ -29,6 +29,4 @@
     <string name="playback_audio_hint">Toca neste idioma quando o vídeo tiver, senão no original. Escolher uma faixa de áudio no player também muda esta opção.</string>
     <string name="playback_audio_auto">Automático (idioma do app, senão original)</string>
     <string name="playback_audio_original">Original</string>
-    <string name="playback_comments_below">Comentários abaixo do vídeo</string>
-    <string name="playback_comments_below_hint">Desligado esconde os comentários abaixo do vídeo em todas as fontes. Cada fonte também pode ser desligada na página dela em Extensões.</string>
 </resources>

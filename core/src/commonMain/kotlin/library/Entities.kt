@@ -76,6 +76,7 @@ public data class FeedItem(
     val publishedAtMillis: Long? = null,
     val fetchedAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") val membersOnly: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val short: Boolean = false,
 )
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
@@ -159,7 +160,7 @@ public data class QueueEntry(
     val creatorName: String? = null,
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
-    /** The queue pointer: at most one row. Rows before it are played, rows after it are up next. */
+    // why: the queue pointer is at most one row, so rows before it are played and rows after it are up next
     @ColumnInfo(defaultValue = "0") val current: Boolean = false,
 )
 

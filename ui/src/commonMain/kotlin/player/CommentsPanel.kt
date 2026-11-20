@@ -4,7 +4,7 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.flowOf
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
 import kotlinx.coroutines.flow.combine
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -66,7 +66,7 @@ internal class CommentsUi(
     val mode: CommentsMode,
     val chat: ChatState?,
     val track: TimedCommentsTrack?,
-    /** Comments below the video, when the item's source has them; independent of [mode]. */
+    // why: comments below the video do not depend on [mode], which only picks how timed comments and chat are drawn
     val below: CommentThreads? = null,
 ) {
     /** The control on the bar: only for items with chat or time-synced comments. */

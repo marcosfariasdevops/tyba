@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.distractions
+import io.gitlab.marcosfariasdev.tyba.core.library.Distractions
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
@@ -269,7 +271,8 @@ private fun QueueList(modifier: Modifier) {
     else LazyColumn(modifier) { itemsIndexed(queue, key = { _, q -> q.id }) { i, q -> TrackRow(q.item, i + 1) { play(q) } } }
 }
 
-private fun relatedOf(n: NowPlaying): List<PlayItem> = n.detail?.related.orEmpty().map { it.toPlayItem(n.item.source) }
+private fun relatedOf(n: NowPlaying, hidden: Distractions): List<PlayItem> =
+    if (hidden.hideUpNext) emptyList() else n.detail?.related.orEmpty().filterNot { hidden.hides(it) }.map { it.toPlayItem(n.item.source) }
 
 @Composable
 private fun About(n: NowPlaying) {
@@ -289,10 +292,13 @@ private fun About(n: NowPlaying) {
 private fun ColumnScope.QueueTabs(n: NowPlaying) {
     val controller = LocalPlayerUi.current.controller
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val related = remember(n.detail) { relatedOf(n) }
+    val hidden = distractions()
+    val related = remember(n.detail, hidden) { relatedOf(n, hidden) }
     val labels = listOf(stringResource(Res.string.music_queue_count, rememberQueue().size), stringResource(Res.string.queue_up_next), stringResource(Res.string.music_about))
-    PrimaryTabRow(tab, containerColor = Color.Transparent, contentColor = LocalContentColor.current) {
-        labels.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
+    val shownTabs = listOfNotNull(0, 1.takeUnless { hidden.hideUpNext }, 2)
+    if (tab !in shownTabs) tab = 0
+    PrimaryTabRow(shownTabs.indexOf(tab), containerColor = Color.Transparent, contentColor = LocalContentColor.current) {
+        shownTabs.forEach { i -> Tab(tab == i, { tab = i }, text = { Text(labels[i], maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
     }
     val body = Modifier.weight(1f).fillMaxWidth()
     when (tab) {
@@ -375,7 +381,8 @@ private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 
 @Composable
 private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c: ControlState, onCollapse: () -> Unit, roomy: Boolean) {
-    val related = remember(n.detail) { relatedOf(n) }
+    val hidden = distractions()
+    val related = remember(n.detail, hidden) { relatedOf(n, hidden) }
     Column(Modifier.fillMaxSize()) {
         TopBar(n, onCollapse)
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
