@@ -16,4 +16,6 @@
     <string name="comments_hearted">Loved by the creator</string>
     <string name="comments_by_creator">Creator</string>
     <string name="comments_read_more">Read more</string>
+    <string name="comments_sort_top">Top</string>
+    <string name="comments_sort_newest">Newest</string>
 </resources>

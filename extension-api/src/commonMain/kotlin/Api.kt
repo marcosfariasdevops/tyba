@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.20.0"
+public const val API_VERSION: String = "1.21.0"
 
 @Serializable
 public enum class Capability {
@@ -23,6 +23,10 @@ public enum class Capability {
     @SerialName("timed-comments") TIMED_COMMENTS,
 }
 
+/**
+ * What an extension declares about itself. [commentSorts] (API 1.21.0) lists the orders `comments` accepts as [CommentSort.id] values,
+ * the default first; empty means the source's own order only. A [SourceSpec.commentSorts] overrides it, and unknown ids are ignored by the host.
+ */
 @Serializable
 public data class Manifest(
     val id: String,
@@ -38,6 +42,7 @@ public data class Manifest(
     /** Extensions with the same idSpace use the same item ids (e.g. two YouTube front ends), so the host shows one result per id. Null: the extension's own ids. */
     val idSpace: String? = null,
     val settings: List<SettingSpec> = emptyList(),
+    val commentSorts: List<String> = emptyList(),
     // why: the bundle stays English; the host translates the texts it shows (section titles, categories, setting labels) by language tag, then by English text
     val strings: Map<String, Map<String, String>> = emptyMap(),
     val sources: List<SourceSpec> = emptyList(),
@@ -48,6 +53,7 @@ public data class Manifest(
  * [id]: `[a-z][a-z0-9-]{0,31}`, unique in the manifest; the host passes it as the last argument of every call.
  * [name]: English; translated through [Manifest.strings]. [icon]: same rules as [Manifest.icon]; null or invalid uses the manifest's.
  * [capabilities]: a subset of the manifest's; empty means all of them.
+ * [commentSorts] (API 1.21.0): like [Manifest.commentSorts] for this source; null uses the manifest's.
  */
 @Serializable
 public data class SourceSpec(
@@ -55,6 +61,7 @@ public data class SourceSpec(
     val name: String,
     val icon: String? = null,
     val capabilities: Set<Capability> = emptySet(),
+    val commentSorts: List<String>? = null,
 )
 
 // why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
@@ -366,6 +373,20 @@ public data class TimedComment(
 /** What `timedComments(id, fromSeconds)` returns: comments with atSeconds in [fromSeconds, untilSeconds); [untilSeconds] null = to the end. */
 @Serializable
 public data class TimedComments(val comments: List<TimedComment> = emptyList(), val untilSeconds: Double? = null)
+
+/**
+ * An order of the comments below the video (API 1.21.0), advertised in [Manifest.commentSorts] and passed as the third argument of `comments`.
+ * [id] is the wire text; [TOP] is the source's ranking (most liked or relevant first), [NEWEST] the latest first.
+ */
+public enum class CommentSort(public val id: String) {
+    TOP("top"),
+    NEWEST("newest");
+
+    public companion object {
+        /** The sort named [id], or null for an id this API does not know. */
+        public fun of(id: String): CommentSort? = entries.firstOrNull { it.id == id }
+    }
+}
 
 /**
  * A comment below the video (API 1.18.0), from the optional `comments(id, cursor)` call.
