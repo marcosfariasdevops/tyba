@@ -34,4 +34,21 @@ public interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertEntry(e: PlaylistEntry)
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertEntries(es: List<PlaylistEntry>)
     @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId AND source = :source AND itemId = :itemId") public suspend fun deleteEntry(playlistId: Long, source: String, itemId: String)
+
+    @Query("SELECT * FROM playlists WHERE rules IS NOT NULL") public suspend fun listSmart(): List<Playlist>
+    @Query("UPDATE playlists SET rules = :rules WHERE id = :id") public suspend fun setRules(id: Long, rules: SmartRules?)
+    @Query("SELECT * FROM smart_exclusions") public suspend fun listExclusions(): List<SmartExclusion>
+    @Query("SELECT * FROM smart_exclusions WHERE playlistId = :playlistId") public suspend fun exclusions(playlistId: Long): List<SmartExclusion>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertExclusions(es: List<SmartExclusion>)
+
+    @Query("SELECT * FROM playlist_folders ORDER BY createdAtMillis, id") public fun observeFolders(): Flow<List<PlaylistFolder>>
+    @Query("SELECT * FROM playlist_folders ORDER BY createdAtMillis, id") public suspend fun listFolders(): List<PlaylistFolder>
+    @Query("SELECT * FROM playlist_folder_members") public fun observeFolderMembers(): Flow<List<PlaylistFolderMember>>
+    @Query("SELECT * FROM playlist_folder_members") public suspend fun listFolderMembers(): List<PlaylistFolderMember>
+    @Insert public suspend fun insertFolder(f: PlaylistFolder): Long
+    @Query("UPDATE playlist_folders SET name = :name WHERE id = :id") public suspend fun renameFolder(id: Long, name: String)
+    @Query("DELETE FROM playlist_folders WHERE id = :id") public suspend fun deleteFolder(id: Long)
+    @Query("DELETE FROM playlist_folders") public suspend fun deleteAllFolders()
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertFolderMembers(ms: List<PlaylistFolderMember>)
+    @Query("DELETE FROM playlist_folder_members WHERE folderId = :folderId AND playlistId = :playlistId") public suspend fun deleteFolderMember(folderId: Long, playlistId: Long)
 }

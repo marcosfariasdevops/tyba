@@ -180,9 +180,39 @@ public data class Playlist(
     val remoteCreatorId: String? = null,
     val remoteCreatorName: String? = null,
     val remoteCreatorAvatar: String? = null,
+    /** Non-null: a smart playlist that collects feed items matching these rules (ADR 0023). */
+    val rules: SmartRules? = null,
 ) {
     val synced: Boolean get() = remoteSource != null
+    val smart: Boolean get() = rules != null
 }
+
+/** A tag over playlists: a playlist can be in any number of folders (ADR 0023). */
+@Entity(tableName = "playlist_folders")
+public data class PlaylistFolder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAtMillis: Long = 0,
+)
+
+@Entity(
+    tableName = "playlist_folder_members",
+    primaryKeys = ["folderId", "playlistId"],
+    foreignKeys = [
+        ForeignKey(PlaylistFolder::class, ["id"], ["folderId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("playlistId")],
+)
+public data class PlaylistFolderMember(val folderId: Long, val playlistId: Long)
+
+/** An item the user removed from a smart playlist, so the rules never collect it again. */
+@Entity(
+    tableName = "smart_exclusions",
+    primaryKeys = ["playlistId", "source", "itemId"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)],
+)
+public data class SmartExclusion(val playlistId: Long, val source: String, val itemId: String)
 
 @Entity(
     tableName = "playlist_items",
@@ -249,4 +279,8 @@ public class Converters {
     @TypeConverter public fun toTypes(v: String): Set<ContentType> = v.split(',').filter { it.isNotEmpty() }.map { ContentType.valueOf(it) }.toSet()
     @TypeConverter public fun fromStrings(v: Set<String>): String = v.joinToString(",")
     @TypeConverter public fun toStrings(v: String): Set<String> = v.split(',').filter { it.isNotEmpty() }.toSet()
+    @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
+    @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }
+
+private val rulesJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

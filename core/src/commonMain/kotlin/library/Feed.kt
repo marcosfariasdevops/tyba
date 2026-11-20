@@ -123,6 +123,7 @@ private class RefreshWrites(private val lib: Library) {
         lib.db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 lib.db.feed().upsertAll(items)
+                lib.collectSmart(items)
                 for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
             }
         }
@@ -326,7 +327,7 @@ public suspend fun Library.refreshSubscription(source: String, creatorId: String
         val items = if (source == RSS_SOURCE) fetchFeed(creatorId).items else {
             callSource(source) { rt -> rt.uploads(creatorId).items.map { it.toFeedItem(sub, clock()) } }
         }
-        db.feed().upsertAll(items)
+        writeFeed(items)
         null
     } catch (e: CancellationException) {
         throw e

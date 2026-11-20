@@ -78,9 +78,16 @@ public suspend fun Library.addToPlaylist(id: Long, item: PlayItem) {
     db.useWriterConnection { tx -> tx.immediateTransaction { add(id, item) } }
 }
 
+/** On a smart playlist the item is remembered, so its rules never collect it again. */
 public suspend fun Library.removeFromPlaylist(id: Long, source: String, itemId: String) {
-    require(db.playlists().get(id)?.synced != true) { "A synced playlist is read-only" }
-    db.playlists().deleteEntry(id, source, itemId)
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val p = db.playlists().get(id)
+            require(p?.synced != true) { "A synced playlist is read-only" }
+            if (p?.smart == true) db.playlists().insertExclusions(listOf(SmartExclusion(id, source, itemId)))
+            db.playlists().deleteEntry(id, source, itemId)
+        }
+    }
 }
 
 public suspend fun Library.setInPlaylist(id: Long, item: PlayItem, on: Boolean) {
@@ -110,6 +117,7 @@ private suspend fun Library.requireUserPlaylist(id: Long) {
 /** Call inside a transaction. */
 private suspend fun Library.add(id: Long, item: PlayItem) {
     require(db.playlists().get(id)?.synced != true) { "A synced playlist is read-only" }
+    require(db.playlists().get(id)?.smart != true) { "A smart playlist fills from its rules" }
     // why: like and dislike are mutually exclusive (grill Q6).
     val opposite = when (db.playlists().get(id)?.builtin) {
         BuiltinPlaylist.LIKED -> BuiltinPlaylist.DISLIKED
