@@ -29,4 +29,6 @@
     <string name="playback_audio_hint">Plays in this language when the video has it, else in the original. Picking an audio track in the player changes it too.</string>
     <string name="playback_audio_auto">Automatic (app language, else original)</string>
     <string name="playback_audio_original">Original</string>
+    <string name="gestures_double_tap">Double-tap to skip</string>
+    <string name="gestures_double_tap_hint">Double-tap the left or right half of the video to go back or forward 10 s</string>
 </resources>

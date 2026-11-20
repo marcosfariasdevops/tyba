@@ -108,6 +108,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.scaleOut
 import androidx.compose.ui.input.pointer.pointerInput
@@ -189,6 +192,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     var flash by remember { mutableStateOf<Boolean?>(null) }
     var flashes by remember { mutableIntStateOf(0) }
     LaunchedEffect(flashes) { delay(500); flash = null }
+    var seekBadge by remember { mutableStateOf<Long?>(null) }
+    var seeks by remember { mutableIntStateOf(0) }
+    LaunchedEffect(seeks) { delay(800); seekBadge = null }
     fun collapse() { if (fullscreen) platform.windowMode.setFullscreen(false) else onCollapse() }
     fun shoot() {
         scope.launch {
@@ -288,11 +294,23 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         )
                         // why: the convention of YouTube and most web players: a click plays or pauses and a double-click toggles fullscreen; a tap on touch shows or hides the controls
                         .pointerInput(Unit) {
+                            // why: this block outlives compositions, so it reads playback from the engine rather than a captured value
+                            fun nowPlaying() = platform.engine.state.value.playing
                             detectTapGestures(
-                                onDoubleTap = { if (!touch) platform.windowMode.setFullscreen(!platform.windowMode.fullscreen.value) },
+                                onDoubleTap = { at ->
+                                    if (!touch) platform.windowMode.setFullscreen(!platform.windowMode.fullscreen.value)
+                                    else if (gestures.on(Gesture.DOUBLE_TAP_SEEK)) {
+                                        val forward = at.x > size.width / 2
+                                        val step = if (forward) SEEK_STEP_MS else -SEEK_STEP_MS
+                                        controller.seekBy(step)
+                                        // why: repeated double-taps on one side add up in the badge, as on YouTube
+                                        seekBadge = if (seekBadge?.let { it > 0 } == forward) seekBadge!! + step else step
+                                        seeks++
+                                    }
+                                },
                                 onTap = {
-                                    if (touch) { if (controlsVisible && playing) controlsVisible = false else poke() }
-                                    else { flash = !playing; flashes++; controller.togglePlay() }
+                                    if (touch) { if (controlsVisible && nowPlaying()) controlsVisible = false else poke() }
+                                    else { flash = !nowPlaying(); flashes++; controller.togglePlay() }
                                 },
                             )
                         },
@@ -327,6 +345,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         enter = EnterTransition.None,
                         exit = if (reduce) ExitTransition.None else fadeOut() + scaleOut(targetScale = 1.5f),
                     ) { PlayPauseBadge(flash ?: playing) }
+                    seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                     if (n != null && n.error == null && (n.loading || es.buffering)) LoadingIndicator(Modifier.align(Alignment.Center))
                     n?.error?.let { err ->
@@ -593,6 +612,22 @@ private fun Controls(
 private fun PlayPauseBadge(playing: Boolean) {
     Box(Modifier.size(64.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
         Icon(if (playing) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(40.dp), tint = Color.White)
+    }
+}
+
+private const val SEEK_STEP_MS = 10_000L
+
+@Composable
+private fun SeekBadge(deltaMs: Long, modifier: Modifier) {
+    val seconds = (kotlin.math.abs(deltaMs) / 1000).toInt()
+    Row(
+        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        if (deltaMs < 0) Icon(Icons.Default.FastRewind, null, tint = Color.White)
+        Text(stringResource(if (deltaMs < 0) Res.string.player_seek_back else Res.string.player_seek_forward, seconds), color = Color.White, style = MaterialTheme.typography.labelLarge)
+        if (deltaMs > 0) Icon(Icons.Default.FastForward, null, tint = Color.White)
     }
 }
 

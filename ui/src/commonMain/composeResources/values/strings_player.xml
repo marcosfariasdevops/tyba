@@ -54,4 +54,6 @@
     <string name="player_subtitles_translate">Auto-translate</string>
     <string name="player_subtitles_translated">%1$s (auto-translated)</string>
     <string name="player_audio_original">%1$s (original)</string>
+    <string name="player_seek_back">−%1$d s</string>
+    <string name="player_seek_forward">+%1$d s</string>
 </resources>

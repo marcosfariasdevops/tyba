@@ -29,4 +29,6 @@
     <string name="playback_audio_hint">Toca neste idioma quando o vídeo tiver, senão no original. Escolher uma faixa de áudio no player também muda esta opção.</string>
     <string name="playback_audio_auto">Automático (idioma do app, senão original)</string>
     <string name="playback_audio_original">Original</string>
+    <string name="gestures_double_tap">Toque duplo para pular</string>
+    <string name="gestures_double_tap_hint">Toque duas vezes na metade esquerda ou direita do vídeo para voltar ou avançar 10 s</string>
 </resources>

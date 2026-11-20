@@ -29,4 +29,6 @@
     <string name="playback_audio_hint">视频有此语言时使用该语言播放，否则播放原声。在播放器中选择音轨也会更改此项。</string>
     <string name="playback_audio_auto">自动（应用语言，否则原声）</string>
     <string name="playback_audio_original">原声</string>
+    <string name="gestures_double_tap">双击快进快退</string>
+    <string name="gestures_double_tap_hint">双击视频左半或右半部分后退或前进 10 秒</string>
 </resources>

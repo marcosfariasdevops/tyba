@@ -54,4 +54,6 @@
     <string name="player_subtitles_translate">自动翻译</string>
     <string name="player_subtitles_translated">%1$s（自动翻译）</string>
     <string name="player_audio_original">%1$s（原声）</string>
+    <string name="player_seek_back">−%1$d 秒</string>
+    <string name="player_seek_forward">+%1$d 秒</string>
 </resources>
