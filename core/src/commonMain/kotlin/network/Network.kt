@@ -48,7 +48,6 @@ public enum class DohProvider(public val url: String, internal val bootstrap: Li
     CLOUDFLARE("https://cloudflare-dns.com/dns-query", listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")),
     GOOGLE("https://dns.google/dns-query", listOf("8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844")),
     QUAD9("https://dns.quad9.net/dns-query", listOf("9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9")),
-    MULLVAD("https://dns.mullvad.net/dns-query", listOf("194.242.2.2", "2a07:e340::2")),
     CUSTOM("", emptyList()),
 }
 
