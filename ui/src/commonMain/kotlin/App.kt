@@ -315,10 +315,7 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
     val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
     Surface(Modifier.fillMaxSize()) {
         // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
-        Column {
-            if (titleBar && !fullscreen) WindowTitleBar()
-            Box(Modifier.weight(1f)) { PlayerScreen(player, onCollapse = { player.expanded = false }) }
-        }
+        PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen)
     }
 }
 
