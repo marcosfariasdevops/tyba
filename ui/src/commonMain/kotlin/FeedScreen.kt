@@ -59,9 +59,11 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.key
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
-import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
+import io.gitlab.marcosfariasdev.tyba.core.download.acceptArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedView
+import io.gitlab.marcosfariasdev.tyba.core.library.feedView
 import io.gitlab.marcosfariasdev.tyba.core.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.core.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.core.library.feedFilterOf
@@ -209,7 +211,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 }
             }
             if (!cardDone) ArchiveBanner(
-                onEnable = { scope.launch { library.setArchiveEnabled(true); library.setArchiveCardDone() } },
+                onEnable = { scope.launch { library.acceptArchiveOffer() } },
                 onLater = { scope.launch { library.setArchiveCardDone() } },
             )
             val pull = rememberPullToRefreshState()
@@ -219,18 +221,18 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
             ) {
                 val current = items
                 val layout = density?.let { GridLayout(it, width) }
-                when {
-                    current == null || layout == null || subs == null ->
+                when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed, hideWatched.value)) {
+                    FeedView.LOADING ->
                         (layout ?: GridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l) { loadingSkeletons(l) } }
-                    current.isEmpty() && subs.orEmpty().isEmpty() ->
+                    FeedView.NO_SUBSCRIPTIONS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-                    current.isEmpty() && filter.narrowed ->
+                    FeedView.FILTERED_EMPTY ->
                         EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
-                    current.isEmpty() && hideWatched.value ->
+                    FeedView.ALL_WATCHED ->
                         EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
-                    current.isEmpty() ->
+                    FeedView.NO_ITEMS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
-                    else -> {
+                    FeedView.ITEMS -> if (current != null && layout != null) {
                         val zone = remember { ZoneId.systemDefault() }
                         val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState) {

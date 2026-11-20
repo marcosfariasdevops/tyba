@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.sourceKey
+import io.gitlab.marcosfariasdev.tyba.core.library.BrowseView
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
@@ -67,6 +68,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.core.library.suggestionsSession
 import io.gitlab.marcosfariasdev.tyba.core.library.removeSearch
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.searching
+import io.gitlab.marcosfariasdev.tyba.core.library.view
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -177,7 +180,8 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val explore = rememberExplore(session.explore, session.exploreGrid, feedable, session.sources)
     val exploreHidden = session.explore.state.collectAsState().value?.hidden == true
     val exploreBar = explore?.takeIf { it.hasBar && searchable.isNotEmpty() }
-    val searching = st.results != null || st.loading || st.error != null
+    val view = st.view(exploreHidden)
+    val searching = view.searching
     var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -233,8 +237,8 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             LoadingBar(st.loading)
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results
-            if (all == null && !st.loading && st.error == null) {
-                if (exploreHidden) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
+            if (!searching) {
+                if (view == BrowseView.EXPLORE_HIDDEN) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
                 else ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
@@ -252,8 +256,9 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             val layout = density?.let { GridLayout(it, width) }
             when {
                 layout == null -> {}
-                list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
-                st.loaded == 0 && !st.loading && st.error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
+                view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }
+                view == BrowseView.NO_RESULTS -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
+                list == null -> {}
                 channelsOnly -> MediaGrid(layout) {
                     item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
                         Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
