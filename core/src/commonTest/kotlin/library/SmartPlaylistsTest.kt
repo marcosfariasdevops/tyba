@@ -1,0 +1,106 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class SmartPlaylistsTest {
+    private fun feed(id: String, title: String, creator: String = "a", duration: Long? = 600, published: Long = id.hashCode().toLong(), type: ContentType = ContentType.VIDEO) =
+        FeedItem("rss", id, creator, "C$creator", type, title, "http://$id", durationSeconds = duration, publishedAtMillis = published)
+
+    private suspend fun Library.subscribed(vararg creators: String) {
+        for (c in creators) db.subscriptions().upsert(Subscription("rss", c, "C$c"))
+    }
+
+    private suspend fun Library.titles(id: Long) = db.playlists().entries(id).map { it.title }
+
+    @Test fun titleConditionsAreCaseInsensitiveAndAllMustHold() {
+        val m = SmartRules(title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"), TitleCondition(TitleOp.CONTAINS, "short", negate = true))).matcher()
+        assertTrue(m.matches("rss", "a", ContentType.VIDEO, "Hardcore day 3", 10))
+        assertFalse(m.matches("rss", "a", ContentType.VIDEO, "Hardcore day 3 #Short", 10))
+        assertFalse(m.matches("rss", "a", ContentType.VIDEO, "Day 3 hardcore", 10))
+        val r = SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "ep\\.? ?\\d+$"), TitleCondition(TitleOp.ENDS_WITH, "5"))).matcher()
+        assertTrue(r.matches("rss", "a", ContentType.VIDEO, "Series EP 15", null))
+        assertFalse(r.matches("rss", "a", ContentType.VIDEO, "Series EP 14", null))
+    }
+
+    @Test fun channelsTypesAndDuration() {
+        val m = SmartRules(channels = setOf(SmartChannel("rss", "a")), types = setOf(ContentType.VIDEO), minDurationSeconds = 60, maxDurationSeconds = 600).matcher()
+        assertTrue(m.matches("rss", "a", ContentType.VIDEO, "t", 60))
+        assertFalse(m.matches("rss", "b", ContentType.VIDEO, "t", 60))
+        assertFalse(m.matches("yt", "a", ContentType.VIDEO, "t", 60))
+        assertFalse(m.matches("rss", "a", ContentType.LIVE, "t", 60))
+        assertFalse(m.matches("rss", "a", ContentType.VIDEO, "t", 601))
+        assertFalse(m.matches("rss", "a", ContentType.VIDEO, "t", null))
+        assertTrue(SmartRules().matcher().matches("rss", null, ContentType.PODCAST, "t", null))
+    }
+
+    @Test fun invalidRulesAreRefused() = runTest {
+        val lib = testLibrary()
+        assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))) }
+        assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, " ")))) }
+        assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(minDurationSeconds = 10, maxDurationSeconds = 5)) }
+    }
+
+    @Test fun createCollectsTheFeedOldestFirstAndRefreshesAddMore() = runTest {
+        val lib = testLibrary()
+        lib.subscribed("a", "b")
+        lib.db.feed().upsertAll(listOf(feed("2", "Hardcore 2", published = 2), feed("1", "Hardcore 1", published = 1), feed("x", "Vlog", published = 3), feed("b1", "Hardcore b", creator = "b", published = 4)))
+        val id = lib.createSmartPlaylist("HC", SmartRules(channels = setOf(SmartChannel("rss", "a")), title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"))))
+        assertEquals(listOf("Hardcore 1", "Hardcore 2"), lib.titles(id))
+        lib.writeFeed(listOf(feed("3", "Hardcore 3", published = 5), feed("2", "Hardcore 2", published = 2)))
+        assertEquals(listOf("Hardcore 1", "Hardcore 2", "Hardcore 3"), lib.titles(id))
+        assertEquals(listOf(0, 1, 2), lib.db.playlists().entries(id).map { it.position })
+    }
+
+    @Test fun anItemRemovedByHandIsNotCollectedAgain() = runTest {
+        val lib = testLibrary()
+        lib.subscribed("a")
+        lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1")))
+        val id = lib.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.removeFromPlaylist(id, "rss", "1")
+        lib.writeFeed(listOf(feed("1", "Hardcore 1")))
+        assertEquals(emptyList(), lib.titles(id))
+    }
+
+    @Test fun changedRulesFlagOldItemsUntilRemoved() = runTest {
+        val lib = testLibrary()
+        lib.subscribed("a")
+        lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Creative 1", published = 2)))
+        val id = lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        val rules = SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "creative")))
+        lib.setSmartRules(id, rules)
+        assertEquals(listOf("Hardcore 1", "Creative 1"), lib.titles(id))
+        val m = rules.matcher()
+        assertEquals(listOf(false, true), lib.db.playlists().entries(id).map(m::matches))
+        lib.removeUnmatched(id)
+        assertEquals(listOf("Creative 1"), lib.titles(id))
+    }
+
+    @Test fun smartPlaylistsTakeNoManualAdds() = runTest {
+        val lib = testLibrary()
+        val id = lib.createSmartPlaylist("S", SmartRules())
+        assertFailsWith<IllegalArgumentException> { lib.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u")) }
+    }
+
+    @Test fun foldersTagPlaylistsAndKeepThemOnDelete() = runTest {
+        val lib = testLibrary()
+        val p = lib.createPlaylist("Mix")
+        val f = lib.createFolder(" Music ")
+        val g = lib.createFolder("Fav")
+        lib.setInFolder(f, p, true)
+        lib.setInFolder(g, p, true)
+        assertEquals(listOf("Music" to setOf(p), "Fav" to setOf(p)), lib.playlistFolders().first().map { it.folder.name to it.playlistIds })
+        lib.deleteFolder(f)
+        assertEquals(listOf("Fav"), lib.playlistFolders().first().map { it.folder.name })
+        assertTrue(lib.db.playlists().get(p) != null)
+        lib.deletePlaylist(p)
+        assertEquals(emptySet(), lib.playlistFolders().first().single().playlistIds)
+        assertFailsWith<IllegalArgumentException> { lib.createFolder("  ") }
+    }
+}

@@ -105,7 +105,7 @@ public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
     val sub = db.subscriptions().get(source, creator.id)
         ?: Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = now).also { db.subscriptions().upsert(it) }
     val error = try {
-        callSource(source) { rt -> db.feed().upsertAll(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }) }
+        callSource(source) { rt -> writeFeed(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }) }
         null
     } catch (e: CancellationException) {
         throw e

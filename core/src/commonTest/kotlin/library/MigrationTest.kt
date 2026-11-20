@@ -142,4 +142,18 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v12To13KeepsPlaylistsAsPlainOnes() = runBlocking<Unit> {
+        val file = fileAt(12) {
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'Mix', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val p = db.playlists().list().single()
+        assertEquals(false, p.smart)
+        val folder = db.playlists().insertFolder(PlaylistFolder(name = "F"))
+        db.playlists().insertFolderMembers(listOf(PlaylistFolderMember(folder, p.id)))
+        assertEquals(1, db.playlists().listFolderMembers().size)
+        db.close()
+        file.delete()
+    }
 }

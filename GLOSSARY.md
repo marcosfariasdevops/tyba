@@ -39,3 +39,11 @@ _Avoid_: auto group, auto category group
 **User group**:
 A group the user made and edits; never filled by categorizing.
 _Avoid_: custom group, manual group
+
+**Playlist folder**:
+A tag over playlists; a playlist can be in several folders, and deleting a folder keeps its playlists.
+_Avoid_: playlist group, collection
+
+**Smart playlist**:
+A playlist whose rules collect matching items from the subscriptions' feed; collected items stay after the feed drops them.
+_Avoid_: auto playlist, generated playlist, filter

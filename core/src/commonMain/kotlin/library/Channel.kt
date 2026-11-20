@@ -90,7 +90,7 @@ public suspend fun Library.channelTab(source: String, creatorId: String, tab: Cr
 private suspend fun Library.countAsCheck(source: String, creatorId: String, items: List<Item>) {
     val sub = db.subscriptions().get(source, creatorId) ?: return
     val now = clock()
-    db.feed().upsertAll(items.map { it.toFeedItem(sub, now) })
+    writeFeed(items.map { it.toFeedItem(sub, now) })
     db.subscriptions().setRefreshed(source, creatorId, now, null)
 }
 

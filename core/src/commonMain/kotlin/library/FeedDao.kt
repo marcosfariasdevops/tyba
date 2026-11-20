@@ -63,4 +63,5 @@ public interface FeedDao {
     @Query("SELECT source, creatorId, publishedAtMillis FROM feed_items WHERE publishedAtMillis IS NOT NULL") public suspend fun publishedTimes(): List<PublishedAt>
     @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before") public suspend fun deleteFetchedBefore(before: Long)
     @Upsert public suspend fun upsertAll(items: List<FeedItem>)
+    @Query("SELECT * FROM feed_items") public suspend fun list(): List<FeedItem>
 }
