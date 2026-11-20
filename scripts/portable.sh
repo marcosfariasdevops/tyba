@@ -50,7 +50,7 @@ for t in $TARGETS; do
       7z e -y -bso0 -o"$stage/lib" "$CACHE/mpv-dev-win.7z" libmpv-2.dll
       # why: mpv-kmp looks for mpv-2.dll, libmpv.dll or mpv.dll, not shinchiro's libmpv-2.dll
       mv "$stage/lib/libmpv-2.dll" "$stage/lib/mpv-2.dll"
-      printf '@echo off\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" "-Xmx768m" "-XX:G1PeriodicGCInterval=60000" "-XX:MinHeapFreeRatio=10" "-XX:MaxHeapFreeRatio=30" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
+      printf '@echo off\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" "--enable-native-access=ALL-UNNAMED" "-Xmx768m" "-XX:G1PeriodicGCInterval=60000" "-XX:MinHeapFreeRatio=10" "-XX:MaxHeapFreeRatio=30" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
       (cd "$OUT" && rm -f "$name.zip" && zip -qr "$name.zip" "$name")
       echo "$OUT/$name.zip"
       sh scripts/msi.sh "$stage" "$OUT/$name.msi" ;;
@@ -79,7 +79,7 @@ EOF
 #!/bin/sh
 c="\$(cd "\$(dirname "\$0")/.." && pwd)"
 brew=\$( [ -d /opt/homebrew/lib ] && echo /opt/homebrew/lib || echo /usr/local/lib )
-exec "\$c/runtime/bin/java" -Dapple.awt.application.name=Tyba -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" -cp "\$c/app/*" $MAIN
+exec "\$c/runtime/bin/java" -Dapple.awt.application.name=Tyba --enable-native-access=ALL-UNNAMED -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" -cp "\$c/app/*" $MAIN
 EOF
       chmod +x "$app/MacOS/tyba"
       tar -czf "$OUT/$name.tar.gz" -C "$stage" Tyba.app
