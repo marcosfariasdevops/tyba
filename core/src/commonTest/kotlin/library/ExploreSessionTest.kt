@@ -21,11 +21,13 @@ private class ExploreFx(scope: TestScope) {
     val pages = mutableMapOf<Triple<String, String, String?>, Page<Item>>()
     val loads = mutableListOf<Triple<String, String, String?>>()
     val distractions = MutableStateFlow(Distractions())
+    var busy: Set<String> = emptySet()
     val session = ExploreSession(
         scope.backgroundScope,
         { k -> sections[k] ?: error("no sections for $k") },
         { k, s, c -> loads += Triple(k, s, c); pages.getValue(Triple(k, s, c)) },
         distractions,
+        sourceBusy = { it in busy },
     )
     val state get() = session.state.value!!
 }
@@ -33,6 +35,26 @@ private class ExploreFx(scope: TestScope) {
 private fun exploreSec(id: String) = FeedSection(id, id)
 
 class ExploreSessionTest {
+    @Test fun aSingleSourceIsBusyWhenItIsButAllNever() = runTest {
+        val f = ExploreFx(this)
+        f.busy = setOf("a", "b")
+        f.sections["a"] = listOf(exploreSec("s"))
+        f.sections["b"] = listOf(exploreSec("t"))
+        f.pages[Triple("a", "s", null)] = Page(listOf(exploreItem("1")), "p2")
+        f.pages[Triple("b", "t", null)] = Page(listOf(exploreItem("2")), "p2")
+        f.pages[Triple("a", "s", "p2")] = Page(listOf(exploreItem("3")), "p3")
+        f.pages[Triple("b", "t", "p2")] = Page(listOf(exploreItem("4")), "p3")
+        f.session.show(listOf("a", "b"), emptySet())
+        runCurrent()
+        f.session.nearEnd()
+        runCurrent()
+        assertEquals(2, f.loads.count { it.third == "p2" })
+        f.session.show(listOf("a", "b"), setOf("a"))
+        runCurrent()
+        f.session.nearEnd()
+        assertEquals(ListEnd.BUSY, f.session.end.value)
+    }
+
     @Test fun singleSourcePaging() = runTest {
         val f = ExploreFx(this)
         f.sections["a"] = listOf(exploreSec("s"))
