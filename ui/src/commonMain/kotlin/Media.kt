@@ -127,6 +127,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import androidx.compose.material.icons.filled.PlaylistRemove
 import io.gitlab.marcosfariasdev.tyba.core.library.itemActions
+import io.gitlab.marcosfariasdev.tyba.core.library.markWatched
+import io.gitlab.marcosfariasdev.tyba.core.library.markUnwatched
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import io.gitlab.marcosfariasdev.tyba.core.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
@@ -313,6 +317,12 @@ internal fun ItemMenu(
             if (later) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
         ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.WATCH_LATER, item) } }
         entry(stringResource(Res.string.playlists_save_to), Icons.Default.BookmarkAdd) { saving = true }
+        if (item.type != ContentType.LIVE) {
+            val watched = remember(player.library, item) { player.library.itemStatus(item.source, item.itemId) }.collectAsState(player.library.itemStatusNow(item.source, item.itemId)).value.watched
+            entry(stringResource(if (watched) Res.string.history_mark_unwatched else Res.string.history_mark_watched), if (watched) Icons.Default.VisibilityOff else Icons.Default.Visibility) {
+                scope.launch { if (watched) player.library.markUnwatched(item.source, item.itemId) else player.library.markWatched(item) }
+            }
+        }
         if (queueActions) {
             entry(stringResource(Res.string.feed_play_next), Icons.AutoMirrored.Filled.PlaylistPlay) {
                 scope.launch { player.library.playNextAndAnnounce(notices, queueFeedback, player.expanded, item) }

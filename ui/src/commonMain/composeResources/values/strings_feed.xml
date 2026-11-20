@@ -20,4 +20,7 @@
     <string name="feed_frequency_weekly">Weekly</string>
     <string name="feed_frequency_rarely">Rarely</string>
     <string name="subs_upload_gap">every ~%1$s</string>
+    <string name="feed_hide_watched">Hide watched</string>
+    <string name="feed_show_watched">Show watched</string>
+    <string name="feed_empty_all_watched">You've watched everything here</string>
 </resources>
