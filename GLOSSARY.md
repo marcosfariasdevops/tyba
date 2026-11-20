@@ -36,6 +36,10 @@ _Avoid_: adaptive refresh, lazy load
 A group the app makes from each channel's category on its source when categorizing By channel. It belongs to the app: the user can hide it, copy it into a user group or take channels out, but not rename, reorder or delete it.
 _Avoid_: auto group, auto category group
 
+**Library scope**:
+The group, categories, types, upload frequencies and sources picked to narrow the Feed or the Subscriptions list; a pick the app no longer offers drops out.
+_Avoid_: filter state, selection
+
 **User group**:
 A group the user made and edits; never filled by categorizing.
 _Avoid_: custom group, manual group
