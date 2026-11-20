@@ -1,0 +1,24 @@
+# 0024: One app network for the proxy and DNS-over-HTTPS
+
+Status: accepted, 2026-11-20.
+
+## Context
+Users want to route tyba through Tor, Orbot or a company proxy, and to keep their network's DNS from seeing which sites the app talks to. The app sends requests from several places: the Ktor clients in `:core` (feeds, RSS, repos, integrations, downloads, live chat), the extension runtime, Coil for images, Media3 on Android, and mpv, ffmpeg and ffprobe on the desktop. A setting that covers only some of them leaks the rest, which is worse than no setting, because the user believes they are covered.
+
+## Decision
+- **One OkHttp client, `AppNetwork.client`, under every request on the JVM side.** Its `ProxySelector` and `Dns` read the current settings at each new connection, so a change applies at once, without a restart; idle connections are dropped on a change. Ktor clients wrap it (`appHttpClient()`), Coil gets a Ktor fetcher on it, and Media3 uses `OkHttpDataSource` on it.
+- **Proxy: HTTP or SOCKS5, host and port.** Through SOCKS5 the target name goes to the proxy unresolved, so Tor resolves it. The proxy's own host is resolved by the system.
+- **DNS-over-HTTPS: Cloudflare, Google, Quad9, Mullvad, or a custom https URL**, with OkHttp's `okhttp-dnsoverhttps` (Apache-2.0, same version as OkHttp). The presets carry bootstrap addresses, so reaching the resolver needs no system lookup. Names without a dot and local suffixes (`.local`, `.lan`, `.internal`, `.home.arpa`, `.localhost`) still use the system resolver, because a public resolver cannot know them. While a proxy is on, it resolves names and DoH is not used.
+- **Fail closed.** A proxy that cannot be reached fails the request; there is no direct fallback. A custom resolver with no valid URL fails every lookup instead of asking the system.
+- **The desktop player and downloader go through a loopback bridge.** mpv and ffmpeg accept only an HTTP proxy and ask the system resolver, so while a proxy or DoH is on they get `http-proxy` (mpv) or `http_proxy`/`https_proxy` (ffmpeg, through the environment, keeping it out of the process list) pointing at a proxy on 127.0.0.1. It dials each `CONNECT` or plain request the way `AppNetwork` does. A random password per run keeps other local programs from borrowing it. Plain requests are sent one per connection, so a kept-alive connection cannot carry a request to another host.
+- **The proxy is device-only (`device.net.proxy`), the resolver choice is backed up (`net.doh`, `net.doh.url`).** A proxy address such as 127.0.0.1:9050 belongs to one device's setup.
+
+## Alternatives
+- **Rebuild the clients on a change, or apply on restart.** Rejected: several clients are created at start and held for the app's life; a restart-only setting is easy to forget and leaves the current session leaking.
+- **Pass the SOCKS proxy to mpv and ffmpeg directly.** Not possible: neither speaks SOCKS for http(s), and neither can use DoH.
+- **Proxy authentication.** Left out for now: SOCKS credentials in the JDK go through a process-wide `Authenticator`, and the password would sit in plain text in the database. Tor and Orbot need none.
+
+## Consequences
+- A connection already open (a video playing) keeps its route until the next load.
+- DoH lookups are not cached beyond OkHttp's connection reuse, so each new connection asks the resolver once.
+- With a proxy or DoH on, desktop playback adds one loopback hop and, per connection, one 407 round trip before the bridge's password is sent.

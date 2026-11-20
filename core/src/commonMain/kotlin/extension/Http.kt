@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -53,7 +54,7 @@ public class AllowlistedHttp(private val domains: List<String>, private val inne
 
 @OptIn(ExperimentalEncodingApi::class)
 public class KtorFetcher(
-    private val client: HttpClient = HttpClient {
+    private val client: HttpClient = appHttpClient {
         followRedirects = false
         expectSuccess = false
     },

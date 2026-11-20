@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
@@ -42,7 +43,7 @@ public class DownloadManager(
     private val library: Library,
     private val host: DownloadHost,
     /** No request timeout on purpose: downloads run for minutes. */
-    private val http: HttpClient = HttpClient(),
+    private val http: HttpClient = appHttpClient(),
     private val scope: CoroutineScope = library.scope,
     private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
     /** Detail + streams for an item; tests replace it. */
