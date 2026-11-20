@@ -1,0 +1,61 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class StartupTest {
+    private fun startupTest(block: suspend (CoroutineScope) -> Unit) = runBlocking {
+        val job = Job()
+        try { block(CoroutineScope(Dispatchers.Default + job)) } finally { job.cancel() }
+    }
+
+    private val noWrite: suspend (String, ByteArray) -> Unit = { _, _ -> }
+
+    @Test fun migrationRunsBeforeTheFirstRefreshAndItsNotices() = startupTest { scope ->
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore(listOf(
+            Subscription("youtube", "a", "A", category = "Gaming"),
+            Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
+        ))
+        val edited = l.db.groups().insert(Group(name = "Mine", position = 0, autoCategory = "Gaming"))
+        l.start(scope, writeBackup = noWrite)
+        val notices = withTimeout(10_000) { l.startupNotices.take(3).toList() }
+        assertEquals(listOf(StartupNotice.CategoriesSplit, StartupNotice.RefreshFailed(1), StartupNotice.NoExtension(1)), notices)
+        assertEquals(null, l.db.groups().get(edited)!!.autoCategory)
+    }
+
+    @Test fun startsOncePerLibrary() = startupTest { scope ->
+        val now = AtomicLong(0)
+        val l = testLibrary(clock = { now.addAndGet(AUTO_BACKUP_INTERVAL_MILLIS) })
+        l.set(AutoBackupFolderPref, "f")
+        val written = CopyOnWriteArrayList<String>()
+        val write: suspend (String, ByteArray) -> Unit = { n, _ -> written += n }
+        l.start(scope, writeBackup = write)
+        l.start(scope, writeBackup = write)
+        withTimeout(10_000) { while (written.isEmpty()) delay(10) }
+        delay(300)
+        assertEquals(1, written.size)
+    }
+
+    @Test fun autoBackupWaitsForAFolder() = startupTest { scope ->
+        val l = testLibrary()
+        val written = CopyOnWriteArrayList<String>()
+        l.start(scope, 20.milliseconds) { n, _ -> written += n }
+        delay(300)
+        assertTrue(written.isEmpty())
+        l.set(AutoBackupFolderPref, "f")
+        withTimeout(10_000) { while (written.isEmpty()) delay(10) }
+    }
+}

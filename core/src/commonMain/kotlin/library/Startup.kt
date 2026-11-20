@@ -1,0 +1,73 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.network.applyNetwork
+import io.gitlab.marcosfariasdev.tyba.core.network.watchNetwork
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+
+/** Something start-up wants the user told. */
+public sealed interface StartupNotice {
+    /** The one-time category split kept some edited groups as the user's. */
+    public data object CategoriesSplit : StartupNotice
+    /** The first refresh could not update [count] subscriptions. */
+    public data class RefreshFailed(val count: Int) : StartupNotice
+    /** [count] subscriptions have no installed extension. */
+    public data class NoExtension(val count: Int) : StartupNotice
+}
+
+/** What a refresh round wants the user told, in the order to tell it. */
+public fun RefreshResult.notices(): List<StartupNotice> = listOfNotNull(
+    StartupNotice.RefreshFailed(failed.size).takeIf { failed.isNotEmpty() },
+    StartupNotice.NoExtension(noExtension).takeIf { noExtension > 0 },
+)
+
+/**
+ * Runs the app's start-up once per library, whatever screen shows first: one-time migrations, the first refresh,
+ * the avatar prefetch, then the playlist sync and the auto-backup loops until [scope] ends.
+ * [writeBackup] is the platform's writer for a due auto-backup. Later calls start nothing.
+ * What the user should be told arrives on [startupNotices].
+ */
+public fun Library.start(
+    scope: CoroutineScope = this.scope,
+    backupEvery: Duration = 1.hours,
+    writeBackup: suspend (fileName: String, bytes: ByteArray) -> Unit,
+) {
+    if (!started.compareAndSet(false, true)) return
+    scope.launch {
+        if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        attempt { refresh() }?.notices()?.forEach { startupChannel.send(it) }
+        fetchMissingAvatarsLater()
+        launch { runPlaylistSync() }
+        launch {
+            while (true) {
+                attempt { autoBackupIfDue(writeBackup) }
+                delay(backupEvery)
+            }
+        }
+    }
+}
+
+/** The notices [start] reports; they wait in a buffer until collected, each reaching one collector. */
+public val Library.startupNotices: Flow<StartupNotice> get() = startupChannel.receiveAsFlow()
+
+// why: one failed step (offline, a broken extension, no backup folder) must not stop the steps after it
+private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
+
+// why: the stored proxy and resolver are read before anything can make a request, so the first one cannot go around them
+internal fun Library.withNetwork(): Library = apply {
+    runBlocking { applyNetwork() }
+    watchNetwork()
+}

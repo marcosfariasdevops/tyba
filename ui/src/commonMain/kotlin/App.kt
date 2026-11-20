@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import kotlinx.coroutines.delay
-import io.gitlab.marcosfariasdev.tyba.core.library.runPlaylistSync
+import io.gitlab.marcosfariasdev.tyba.core.library.start
+import io.gitlab.marcosfariasdev.tyba.core.library.startupNotices
 import io.gitlab.marcosfariasdev.tyba.core.library.Appearance
 import io.gitlab.marcosfariasdev.tyba.core.library.appearance
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -129,8 +131,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val notices = remember { Notices(SnackbarHostState(), scope) }
         val queueFeedback = remember { QueueFeedback() }
         val search = remember { BrowseSession(library, scope) }
-        // why: synced playlists follow their source while the app is open; syncDuePlaylists skips those synced in the last 6 hours
-        LaunchedEffect(library) { library.runPlaylistSync() }
+        LaunchedEffect(library) { library.start { name, bytes -> writeAutoBackup(library, name, bytes) } }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
@@ -150,7 +151,6 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
         val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
         val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
-        AutoBackupEffect(library)
         val current = nav.currentBackStackEntryAsState().value?.destination?.route
         val reselected = remember { MutableSharedFlow<String>(extraBufferCapacity = 1) }
         var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
@@ -197,6 +197,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     openPlaylist = { r -> player.expanded = false; nav.navigate(r) },
                 )
             }
+            val currentShell by rememberUpdatedState(shell)
+            LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, currentShell) } }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
                 if (d == Destination.Library) LibraryIcon(d.icon, activeDownloads, queueFeedback)

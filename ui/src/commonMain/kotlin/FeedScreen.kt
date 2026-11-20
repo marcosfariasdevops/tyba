@@ -83,21 +83,18 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.MoreVert
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
-import io.gitlab.marcosfariasdev.tyba.core.library.fetchMissingAvatarsLater
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
-import io.gitlab.marcosfariasdev.tyba.core.library.splitCategoriesOnce
+import io.gitlab.marcosfariasdev.tyba.core.library.notices
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneId
 
-private var refreshedOnStart = false
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
 
@@ -158,20 +155,10 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     fun refresh(mode: RefreshMode) {
         if (refreshing) return
         scope.launch {
-            val r = library.refresh(mode)
-            if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
-            if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
+            library.refresh(mode).notices().forEach { notices.show(it, shell) }
         }
     }
     fun refresh() = refresh(RefreshMode.SMART)
-    LaunchedEffect(Unit) {
-        if (!refreshedOnStart) {
-            refreshedOnStart = true
-            if (library.splitCategoriesOnce()) notices.show(getString(Res.string.groups_kept_notice))
-            refresh()
-            library.fetchMissingAvatarsLater()
-        }
-    }
 
     val sources = subs.orEmpty().map { it.source }.distinct()
 
