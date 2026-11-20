@@ -95,6 +95,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
 
 internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
     QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
+    COMMENTS(SettingsCategory.PLAYBACK, Res.string.player_comments_below),
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
     LINKS(SettingsCategory.PLAYBACK, Res.string.links_title),

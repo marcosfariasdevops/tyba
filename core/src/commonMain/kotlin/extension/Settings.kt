@@ -20,6 +20,9 @@ public fun extensionSettingPref(extensionId: String, key: String): Pref<String?>
 /** Whether the player shows [extensionId]'s comments below the video (on by default). */
 public fun commentsPref(extensionId: String): Pref<Boolean> = boolPref("ext.$extensionId.comments", true)
 
+/** Whether the player shows comments below the video for any source; off overrides every [commentsPref]. */
+public val CommentsBelowPref: Pref<Boolean> = boolPref("player.commentsBelow", true)
+
 public suspend fun Library.rateLimitOf(extensionId: String): RateLimit = prefValue(rateLimitPref(extensionId))
 
 public suspend fun Library.setRateLimit(extensionId: String, limit: RateLimit): Unit = set(rateLimitPref(extensionId), limit)

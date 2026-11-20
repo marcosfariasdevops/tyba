@@ -59,4 +59,5 @@
     <string name="extension_sources">来源：%1$s</string>
     <string name="ext_comments">视频下方的评论</string>
     <string name="ext_comments_hint">关闭后播放器不显示此来源的评论。</string>
+    <string name="ext_comments_all_off">已在“播放”中对所有来源关闭。</string>
 </resources>
