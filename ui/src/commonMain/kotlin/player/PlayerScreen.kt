@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -319,25 +320,31 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                sideBySide && !theater && panelOpen -> {
-                    val v = playerVideoSize(boxW - Sizes.sidePanel, boxH)
-                    // why: the video stops growing at 70% of the height; the side panel takes the width it leaves and the details keep the video's width
-                    val panelW = (boxW - v.width).coerceAtMost(Sizes.sidePanelMax)
-                    Row(Modifier.fillMaxSize(), Arrangement.Center) {
-                        Column(Modifier.width(v.width).verticalScroll(rememberScrollState())) {
-                            video(Modifier.size(v))
-                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                        }
-                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).fillMaxHeight(), panelThumbnail(panelW))
-                    }
-                }
                 else -> {
-                    val v = playerVideoSize(boxW, boxH)
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                        video(Modifier.size(v))
-                        Column(Modifier.width(v.width)) {
-                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                            if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(v.width))
+                    val page = rememberScrollState()
+                    // why: the video band spans the whole width, letterboxed in black, so no app-coloured strips sit beside the video
+                    Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
+                        video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, theater)))
+                        if (n != null) {
+                            val below = @Composable { m: Modifier ->
+                                Column(m) {
+                                    Details(n, es.positionMillis, controller::seekTo)
+                                    comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                                }
+                            }
+                            if (sideBySide && panelOpen) {
+                                val panelW = (boxW * 0.3f).coerceIn(Sizes.sidePanel, Sizes.sidePanelMax)
+                                // why: the panel's own lists scroll inside it, so it is one window tall beside the details and comments
+                                Row(Modifier.widthIn(max = Sizes.playerPageMax).fillMaxWidth()) {
+                                    below(Modifier.weight(1f))
+                                    SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).height(boxH), panelThumbnail(panelW))
+                                }
+                            } else Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
+                                Details(n, es.positionMillis, controller::seekTo)
+                                // why: comments can page forever, so a stacked panel sits above them where it stays reachable
+                                if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
+                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                            }
                         }
                     }
                 }

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,15 +64,14 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class PanelTab { CHAT, PARTS, CHAPTERS, COMMENTS, UP_NEXT, QUEUE }
+internal enum class PanelTab { CHAT, PARTS, CHAPTERS, UP_NEXT, QUEUE }
 
-/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT (chat or time-synced comments) is only listed when [chat], COMMENTS (below the video) when [comments]. */
-internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false, parts: Boolean = false, comments: Boolean = false): List<PanelTab> =
+/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT (chat or time-synced comments) is only listed when [chat]. */
+internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false, parts: Boolean = false): List<PanelTab> =
     listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
         PanelTab.PARTS.takeIf { parts },
         PanelTab.CHAPTERS.takeIf { chapters },
-        PanelTab.COMMENTS.takeIf { comments },
         PanelTab.UP_NEXT.takeIf { related },
         PanelTab.QUEUE.takeIf { queue },
     ).ifEmpty { listOf(PanelTab.QUEUE) }
@@ -100,13 +98,13 @@ internal fun SidePanel(
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.detail?.chapters.orEmpty()
     val related = n.detail?.related.orEmpty()
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, comments.below != null)
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) && (it != PanelTab.COMMENTS || comments.below != null) }
+            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) }
             row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
@@ -120,7 +118,6 @@ internal fun SidePanel(
                                     PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
                                     PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
                                     PanelTab.CHAPTERS -> Icons.AutoMirrored.Filled.List
-                                    PanelTab.COMMENTS -> Icons.Default.Forum
                                     PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
                                     PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
                                 },
@@ -139,7 +136,6 @@ internal fun SidePanel(
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)
             }
-            PanelTab.COMMENTS -> comments.below?.let { CommentsBelowList(it, n.item, onSeek, content) }
             PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
@@ -162,7 +158,6 @@ private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) 
     PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.player_episodes else Res.string.player_parts
     PanelTab.CHAT -> if (isLive(n)) Res.string.player_chat else Res.string.player_comments
     PanelTab.CHAPTERS -> Res.string.player_chapters
-    PanelTab.COMMENTS -> Res.string.player_comments_below
     PanelTab.UP_NEXT -> Res.string.queue_up_next
     PanelTab.QUEUE -> Res.string.queue_title
 }

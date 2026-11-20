@@ -193,8 +193,10 @@ internal object Sizes {
     val menuMax = 360.dp // a dropdown taller than this scrolls
     val twoPane = 1100.dp // from this content width a screen splits into two panes (Library Queue, group editor)
     val sidePanel = 360.dp // the expanded player's side panel on wide windows
-    val sidePanelMax = 640.dp // the side panel takes the width the video leaves, up to this
-    val playerSideWindow = 1200.dp // why: from this window width the expanded player puts its details/side panel beside the video
+    val sidePanelMax = 640.dp // the side panel takes 30% of the window's width, up to this
+    val playerSideWindow = 1200.dp // why: from this window width the expanded player puts its side panel beside the details and comments
+    val playerPageMax = 1600.dp // the details, comments and side panel under the expanded player's video
+    val playerColumnMax = 1000.dp // the stacked details, panel and comments under the video on a narrower window
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
     val settingsNav = 260.dp

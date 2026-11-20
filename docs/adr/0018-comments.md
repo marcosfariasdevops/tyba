@@ -1,6 +1,6 @@
 # 0018: Comments below the video through an optional comments call
 
-Status: accepted, 2026-11-19. Extends [0002](0002-extension-format.md); takes up what [0011](0011-timed-comments.md) left out of scope. Feature: #24.
+Status: accepted, 2026-11-19; where the comments show is superseded by [0020](0020-full-width-player-page.md). Extends [0002](0002-extension-format.md); takes up what [0011](0011-timed-comments.md) left out of scope. Feature: #24.
 
 ## Context
 YouTube (and most sources) have comments that are not tied to a moment of the video: a ranked thread list with replies, paged by an opaque token. ADR 0011 covers only time-synced comments.
