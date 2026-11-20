@@ -389,7 +389,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             video(Modifier.fillMaxWidth().height(playerVideoHeight(columnW, boxH)))
                             if (n != null) {
                                 Details(n, es.positionMillis, controller::seekTo)
-                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                             }
                         }
                         // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
@@ -407,7 +407,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             Details(n, es.positionMillis, controller::seekTo)
                             // why: comments can page forever, so a stacked panel sits above them where it stays reachable
                             if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
-                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                         }
                     }
                 }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,7 +49,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
+import io.gitlab.marcosfariasdev.tyba.core.player.commentSorts
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -64,6 +69,10 @@ internal class CommentsUi(
     val track: TimedCommentsTrack?,
     // why: comments below the video do not depend on [mode], which only picks how timed comments and chat are drawn
     val below: CommentThreads? = null,
+    /** The orders the source offers when it offers more than one, else empty; [sort] is the one in use. */
+    val sorts: List<CommentSort> = emptyList(),
+    val sort: CommentSort? = null,
+    val onSort: (CommentSort) -> Unit = {},
 ) {
     /** The control on the bar: only for items with chat or time-synced comments. */
     val available get() = chatOn || timedOn
@@ -83,14 +92,25 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val belowOn = surfaces.below.on
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    // why: each item's threads get their own scope, so their autoload collector stops when the item changes
-    val below = n?.item?.takeIf { belowOn }?.let { i ->
-        key(i.source, i.sourceId, i.itemId) {
+    val sorts by produceState<List<CommentSort>?>(null, library, source, sourceId, belowOn) {
+        value = if (source != null && belowOn) library.commentSorts(source, sourceId) else emptyList()
+    }
+    val pref = remember(source, sourceId) { commentSortPref(source.orEmpty(), sourceId) }
+    val picked by remember(library, pref) { library.pref(pref) }.collectAsState(null)
+    val offered = sorts.orEmpty()
+    val sort = offered.firstOrNull { it == picked } ?: offered.firstOrNull()
+    val setScope = rememberCoroutineScope()
+    // why: each item's threads get their own scope, so their autoload collector stops when the item changes; a new order starts a new list at the first page, and the list waits for the orders so it loads once
+    val below = n?.item?.takeIf { belowOn && sorts != null }?.let { i ->
+        key(i.source, i.sourceId, i.itemId, sort) {
             val scope = rememberCoroutineScope()
-            remember { library.commentThreads(scope, i.source, i.sourceId, i.itemId) }
+            remember { library.commentThreads(scope, i.source, i.sourceId, i.itemId, sort) }
         }
     }
-    return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below)
+    return CommentsUi(
+        chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below,
+        sorts = offered.takeIf { it.size > 1 }.orEmpty(), sort = sort, onSort = { s -> setScope.launch { library.set(pref, s) } },
+    )
 }
 
 /** The track for the playing part (or item), loaded as the position moves by 5 s or more or jumps; null when [enabled] is false. */
