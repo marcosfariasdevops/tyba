@@ -3,9 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -20,22 +22,41 @@ public data class SearchState(
     val loading: Boolean = false,
     /** Every source asked this round failed and nothing is left to show: their errors joined by "; ". */
     val error: String? = null,
+    /** Results fetched so far, before Distractions hide any; the Load more footer counts these. */
+    val loaded: Int = 0,
 )
 
-/** Browse's search. Outlives the Browse destination (App holds it). Not thread-safe: call from one dispatcher (the UI's). */
+/** Browse's search; [state] holds only the results Distractions leave visible. Outlives the Browse destination (App holds it). Not thread-safe: call from one dispatcher (the UI's). */
 public class SearchSession internal constructor(
     private val scope: CoroutineScope,
     private val cache: SearchCache,
     private val run: suspend (cache: SearchCache, query: String, sources: List<String>, more: Boolean) -> SearchPage,
+    distractions: Flow<Distractions> = flowOf(Distractions()),
 ) {
     private val flow = MutableStateFlow(SearchState())
+    private val visible = MutableStateFlow(SearchState())
+    private var hidden = Distractions()
+
+    init {
+        scope.launch { distractions.collect { hidden = it; publish() } }
+    }
+
+    private fun publish() {
+        val raw = flow.value
+        visible.value = raw.copy(results = raw.results?.filterNot { hidden.hides(it.item) }, loaded = raw.results?.size ?: 0)
+    }
+
+    private fun edit(transform: (SearchState) -> SearchState) {
+        flow.update(transform)
+        publish()
+    }
     private var sources: List<String> = emptyList()
     private var pending: String? = null
     /** The scope the shown results were fetched for. */
     private var ranScope: Set<String> = emptySet()
     private var generation = 0
 
-    public val state: StateFlow<SearchState> = flow.asStateFlow()
+    public val state: StateFlow<SearchState> = visible.asStateFlow()
 
     /** Source keys in scope, in order. Shrinking filters what is shown; growing fetches only added sources that are not fresh in the cache. A query submitted before the first non-empty scope runs when it arrives. */
     public fun setScope(sources: List<String>) {
@@ -49,11 +70,11 @@ public class SearchSession internal constructor(
         val had = if (st.results == null) emptySet() else ranScope
         ranScope = now
         // why: removing a source filters what is shown; adding one fetches only that source (the rest come from the cache)
-        if (had.any { it !in now }) flow.update { it.copy(results = it.results?.filter { i -> i.key in now }, cursors = it.cursors.filterKeys { k -> k in now }, failed = it.failed.filterKeys { k -> k in now }) }
+        if (had.any { it !in now }) edit { it.copy(results = it.results?.filter { i -> i.key in now }, cursors = it.cursors.filterKeys { k -> k in now }, failed = it.failed.filterKeys { k -> k in now }) }
         val added = now - had
         if (added.isEmpty()) return
         val stale = sources.count { it in added && !cache.isFresh(st.searched, it) }
-        flow.update { it.copy(loading = it.loading || stale > 0, error = null) }
+        edit { it.copy(loading = it.loading || stale > 0, error = null) }
         fetch(st.searched, sources, false, stale, ++generation)
     }
 
@@ -69,7 +90,7 @@ public class SearchSession internal constructor(
         val st = flow.value
         if (st.loading || st.cursors.isEmpty() || st.searched.isEmpty()) return
         // why: set before the next frame, so the skeletons show at once
-        flow.update { it.copy(loading = true, error = null) }
+        edit { it.copy(loading = true, error = null) }
         fetch(st.searched, sources, true, sources.count { it in st.cursors }, ++generation)
     }
 
@@ -78,6 +99,7 @@ public class SearchSession internal constructor(
         generation++
         pending = null
         flow.value = SearchState()
+        publish()
     }
 
     private fun start(query: String) {
@@ -85,6 +107,7 @@ public class SearchSession internal constructor(
         ranScope = sources.toSet()
         // why: set before the next frame, so the skeletons show at once and not "use the search field" first
         flow.value = SearchState(searched = query, loading = true)
+        publish()
         fetch(query, sources, false, asked, ++generation)
     }
 
@@ -93,7 +116,7 @@ public class SearchSession internal constructor(
         scope.launch {
             try {
                 val page = run(cache, query, sources, more)
-                if (gen == generation) flow.update {
+                if (gen == generation) edit {
                     if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
                         it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), failed = emptyMap())
                     } else it.copy(results = page.items, cursors = page.cursors, failed = page.failed)
@@ -101,13 +124,13 @@ public class SearchSession internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (gen == generation) flow.update { it.copy(error = e.errorText()) }
+                if (gen == generation) edit { it.copy(error = e.errorText()) }
             } finally {
-                if (gen == generation) flow.update { it.copy(loading = false) }
+                if (gen == generation) edit { it.copy(loading = false) }
             }
         }
     }
 }
 
 public fun Library.searchSession(scope: CoroutineScope): SearchSession =
-    SearchSession(scope, SearchCache(clock)) { c, q, s, m -> searchScoped(c, q, s, m) }
+    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions())
