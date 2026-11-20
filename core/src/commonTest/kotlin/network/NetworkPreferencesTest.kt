@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.network
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
@@ -55,5 +56,17 @@ class NetworkPreferencesTest {
         assertEquals(proxy, lib.prefValue(ProxyPref))
         lib.set(ProxyPref, null)
         assertEquals(null, lib.prefValue(ProxyPref))
+    }
+
+    @Test fun `the proxy login is stored with the proxy and dropped with it, and never backed up`() = runTest {
+        val lib = testLibrary()
+        lib.setProxy(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret"))
+        assertEquals("ana", lib.storedProxy()?.user)
+        assertEquals("s3cret", lib.storedProxy()?.password)
+        assertEquals(PrefScope.DEVICE, ProxyUserPref.scope)
+        assertEquals(PrefScope.DEVICE, ProxyPasswordPref.scope)
+        lib.setProxy(null)
+        assertEquals(null, lib.storedProxy())
+        assertEquals("", lib.prefValue(ProxyPasswordPref))
     }
 }

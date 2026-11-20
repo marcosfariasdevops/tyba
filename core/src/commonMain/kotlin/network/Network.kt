@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.stringPref
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -14,11 +15,14 @@ import io.ktor.client.engine.okhttp.OkHttpConfig
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import okhttp3.Credentials
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
 import java.io.IOException
+import java.net.Authenticator
+import java.net.PasswordAuthentication
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -29,8 +33,11 @@ import java.net.UnknownHostException
 
 public enum class ProxyType(public val scheme: String) { HTTP("http"), SOCKS("socks5") }
 
-/** A proxy every request goes through. */
-public data class ProxySetting(val type: ProxyType, val host: String, val port: Int) {
+/** A proxy every request goes through; [user] and [password] are stored apart from the address and only used for that proxy. */
+public data class ProxySetting(val type: ProxyType, val host: String, val port: Int, val user: String = "", val password: String = "") {
+    public val hasCredentials: Boolean get() = user.isNotEmpty()
+
+    /** The address only, never the credentials, so it is safe to log or show. */
     public fun encode(): String = "${type.scheme}://${if (':' in host) "[$host]" else host}:$port"
 }
 
@@ -85,8 +92,18 @@ public enum class DohProvider(public val service: DohService, public val variant
 
 // why: a proxy address belongs to this device's network (often 127.0.0.1), so backups skip it; the resolver choice travels
 public val ProxyPref: Pref<ProxySetting?> = Pref("device.net.proxy", PrefScope.DEVICE, null, { it?.encode().orEmpty() }, ::parseProxy)
+// why: credentials stay out of backups with the address; they sit in plain text in the device-only table, as there is no keystore shared by Android and the desktop
+public val ProxyUserPref: Pref<String> = stringPref("device.net.proxy.user", PrefScope.DEVICE)
+public val ProxyPasswordPref: Pref<String> = stringPref("device.net.proxy.password", PrefScope.DEVICE)
 public val DohPref: Pref<DohProvider> = enumPref("net.doh", PrefScope.SYNCED, DohProvider.OFF)
 public val DohUrlPref: Pref<String> = stringPref("net.doh.url", PrefScope.SYNCED)
+
+/** A request or tunnel the proxy refused for its credentials: a 407, or a SOCKS5 login it rejected. */
+public class ProxyAuthException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** True for what an HTTP or SOCKS5 proxy says when it does not accept the username and password. */
+public fun IOException.isProxyAuthFailure(): Boolean = this is ProxyAuthException ||
+    message?.let { (it.contains("SOCKS", true) && it.contains("authentication failed", true)) || it.contains("Failed to authenticate with proxy", true) || it.contains("No acceptable methods", true) } == true
 
 /** An https URL a custom resolver may use; null when it is not one. */
 public fun parseDohUrl(text: String): String? =
@@ -117,10 +134,50 @@ public object AppNetwork {
         override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
     }
 
+    // why: the JDK asks one process-wide Authenticator for a SOCKS5 login; it answers only for the configured proxy's port, and with nothing for any other asker
+    private val socksLogin = object : Authenticator() {
+        override fun getPasswordAuthentication(): PasswordAuthentication? {
+            val p = settings.proxy ?: return null
+            if (p.type != ProxyType.SOCKS || !requestingProtocol.equals("SOCKS5", true) || requestingPort != p.port) return null
+            return PasswordAuthentication(p.user, p.password.toCharArray())
+        }
+    }
+
+    init {
+        Authenticator.setDefault(socksLogin)
+    }
+
     public val client: OkHttpClient = OkHttpClient.Builder()
         .proxySelector(selector)
+        .proxyAuthenticator { _, response ->
+            val p = settings.proxy
+            // why: a second 407 means the credentials were wrong, so stop instead of looping
+            if (p == null || p.type != ProxyType.HTTP || !p.hasCredentials || response.request.header("Proxy-Authorization") != null) null
+            else response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(p.user, p.password, Charsets.UTF_8)).build()
+        }
+        .addInterceptor { chain ->
+            // why: fail closed with a clear error, not a 407 page or a bare socket message
+            val response = try {
+                chain.proceed(chain.request())
+            } catch (e: IOException) {
+                if (settings.proxy != null && e.isProxyAuthFailure()) throw ProxyAuthException(authMessage(), e)
+                throw e
+            }
+            if (response.code == 407 && settings.proxy?.type == ProxyType.HTTP) {
+                response.close()
+                throw ProxyAuthException(authMessage())
+            }
+            response
+        }
         .dns { host -> lookup(host) }
         .build()
+
+    /** The user-facing reason a proxy login failed, for the current proxy. */
+    public fun authMessage(): String {
+        val p = settings.proxy
+        val kind = if (p?.type == ProxyType.SOCKS) "SOCKS5" else "HTTP"
+        return if (p?.hasCredentials == true) "The $kind proxy rejected the username or password" else "The $kind proxy needs a username and password"
+    }
 
     /** The proxy as a [Proxy], its address resolved by the system; null for a direct connection. */
     public fun proxy(): Proxy? = settings.proxy?.let {
@@ -163,10 +220,24 @@ public fun appHttpClient(block: HttpClientConfig<OkHttpConfig>.() -> Unit = {}):
 
 /** Reads the stored settings into [AppNetwork] once; call before the first request. */
 public suspend fun Library.applyNetwork() {
-    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref), prefValue(DohPref), prefValue(DohUrlPref)))
+    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), prefValue(DohPref), prefValue(DohUrlPref)))
 }
+
+private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
+
+/** Stores [proxy] with its login, or clears all three for null; the login is dropped with the proxy so it cannot meet a later one. */
+public suspend fun Library.setProxy(proxy: ProxySetting?) {
+    set(ProxyPref, proxy)
+    set(ProxyUserPref, proxy?.user.orEmpty())
+    set(ProxyPasswordPref, proxy?.password.orEmpty())
+}
+
+/** The stored proxy with its login. */
+public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref))
 
 /** Keeps [AppNetwork] on the stored settings as they change. */
 public fun Library.watchNetwork(): Job = scope.launch {
-    combine(pref(ProxyPref), pref(DohPref), pref(DohUrlPref), ::NetworkSettings).collect(AppNetwork::apply)
+    combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
+        NetworkSettings(proxy?.withLogin(user, password), doh, url)
+    }.collect(AppNetwork::apply)
 }

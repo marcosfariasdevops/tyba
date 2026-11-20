@@ -6,6 +6,9 @@
     <string name="net_proxy_hint">Send every request through an HTTP or SOCKS5 proxy. For Tor or Orbot, use SOCKS5 with 127.0.0.1 and port 9050. Stays on this device: backups leave it out.</string>
     <string name="net_proxy_host">Host</string>
     <string name="net_proxy_port">Port</string>
+    <string name="net_proxy_user">Username (optional)</string>
+    <string name="net_proxy_password">Password</string>
+    <string name="net_proxy_login_hint">Only for a proxy that asks for a login. Stored on this device only and left out of backups.</string>
     <string name="net_doh">DNS-over-HTTPS</string>
     <string name="net_doh_hint">Look up site names over an encrypted connection to the resolver you pick, not through your network's DNS. Names on your local network still use the system resolver.</string>
     <string name="net_doh_off">Off (system resolver)</string>
