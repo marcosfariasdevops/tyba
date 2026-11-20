@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.produceState
+import io.gitlab.marcosfariasdev.tyba.core.player.hasComments
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics
@@ -80,11 +83,20 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         }
         SectionHeader(stringResource(Res.string.ext_settings_title))
         RateLimitRow(library, ext.id)
+        CommentsRow(library, ext.id)
         m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
     }
 }
 
 private val RATE_PRESETS = listOf(10, 30, 60, 120)
+
+@Composable
+private fun CommentsRow(library: Library, extensionId: String) {
+    val has by produceState(false, extensionId) { value = library.hasComments(extensionId, null) }
+    if (!has) return
+    val on = rememberPref(library, commentsPref(extensionId))
+    SwitchRow(stringResource(Res.string.ext_comments), stringResource(Res.string.ext_comments_hint), on.value) { on.set(it) }
+}
 
 @Composable
 private fun RateLimitRow(library: Library, extensionId: String) {

@@ -30,8 +30,8 @@ class UpdatesSettingsTest {
         setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, section, {}, null) } }
 
     @Test
-    fun categoryHoldsSmartUpdatesAndSources() =
-        assertEquals(listOf(SettingsSection.UPDATES_SMART, SettingsSection.UPDATES_SOURCES), SettingsCategory.UPDATES.sections)
+    fun categoryHoldsSmartUpdatesAutoloadAndSources() =
+        assertEquals(listOf(SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD, SettingsSection.UPDATES_SOURCES), SettingsCategory.UPDATES.sections)
 
     @Test
     fun toggleAndTierCadenceWriteTheSettings() = runComposeUiTest {
@@ -60,7 +60,7 @@ class UpdatesSettingsTest {
         waitUntil { onAllNodesWithTag("source-stats-yt").fetchSemanticsNodes().isNotEmpty() }
         onNode(hasAnyAncestor(hasTestTag("source-stats-yt")) and hasText("40 ", substring = true), useUnmergedTree = true).assertExists()
         onNodeWithText(str(Res.string.updates_rate_limit)).assertExists()
-        onNodeWithText(str(Res.string.updates_channels)).performClick()
+        onNodeWithText(str(Res.string.updates_channels)).performScrollTo().performClick()
         waitUntil { onAllNodesWithTag("channel-cadences").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("A").assertExists()
     }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -230,7 +231,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     }
                     sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
                     if (st.loading) moreSkeletons(layout)
-                    else if (st.cursors.isNotEmpty()) loadMore(autoSearch, list.size, session.search::loadMore)
+                    else if (st.cursors.isNotEmpty()) loadMore(autoSearch, list.size, session.search::loadMore, busy = { st.cursors.keys.all(library::sourceBusy) })
                 }
             }
         }

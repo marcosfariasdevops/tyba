@@ -567,13 +567,17 @@ internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(
  * The grid's last entry while more pages exist. With [auto] it asks for the next page once it comes into view, and again when
  * [loaded] changes while it stays in view (a short page). Without it, it is a button.
  */
-internal fun LazyGridScope.loadMore(auto: Boolean, loaded: Int, onMore: () -> Unit, label: StringResource = Res.string.browse_load_more) =
-    item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-        if (auto) {
-            LaunchedEffect(loaded) { onMore() }
-            Spacer(Modifier.fillMaxWidth().height(1.dp))
-        } else TextButton(onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(label)) }
-    }
+internal fun LazyGridScope.loadMore(
+    auto: Boolean, loaded: Int, onMore: () -> Unit,
+    label: StringResource = Res.string.browse_load_more, busy: () -> Boolean = { false },
+) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+    // why: a source under load would only refuse more calls, so autoload stops at a button until the next page arrives
+    var paused by remember(loaded) { mutableStateOf(false) }
+    if (auto && !paused) {
+        LaunchedEffect(loaded) { if (busy()) paused = true else onMore() }
+        Spacer(Modifier.fillMaxWidth().height(1.dp))
+    } else TextButton(onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(if (paused) Res.string.autoload_busy else label)) }
+}
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable

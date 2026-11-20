@@ -1,0 +1,35 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class AutoloadTest {
+    private fun run(auto: Boolean, busy: Boolean): Pair<Int, ComposeCheck> {
+        var calls = 0
+        lateinit var check: ComposeCheck
+        runComposeUiTest {
+            setContent { TestHost(testLibrary()) { LazyVerticalGrid(GridCells.Fixed(1)) { loadMore(auto, 0, { calls++ }, busy = { busy }) } } }
+            waitForIdle()
+            check = ComposeCheck(
+                button = runCatching { onNodeWithText("Load more").assertExists() }.isSuccess,
+                paused = runCatching { onNodeWithText("Paused while this source is busy. Load more").assertExists() }.isSuccess,
+            )
+            if (check.paused) { onNodeWithText("Paused while this source is busy. Load more").performClick(); waitForIdle() }
+        }
+        return calls to check
+    }
+
+    data class ComposeCheck(val button: Boolean, val paused: Boolean)
+
+    @Test fun onLoadsByItself() = assertEquals(1 to ComposeCheck(button = false, paused = false), run(auto = true, busy = false))
+    @Test fun offShowsTheButton() = assertEquals(0 to ComposeCheck(button = true, paused = false), run(auto = false, busy = false))
+    @Test fun aBusySourcePausesAtTheButton() = assertEquals(1 to ComposeCheck(button = false, paused = true), run(auto = true, busy = true))
+
+}

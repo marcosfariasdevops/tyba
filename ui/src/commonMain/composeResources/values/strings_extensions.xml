@@ -57,4 +57,6 @@
     <string name="ext_region_hint">Trending and charts for this country</string>
     <string name="ext_region_auto">Automatic (from your connection)</string>
     <string name="extension_sources">Sources: %1$s</string>
+    <string name="ext_comments">Comments below the video</string>
+    <string name="ext_comments_hint">Turn off to hide this source's comments in the player.</string>
 </resources>

@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.flowOf
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,7 +85,8 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val timedOn by produceState(false, source, sourceId, live) { value = !live && source != null && library.hasTimedComments(source, sourceId) }
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    val belowOn by produceState(false, source, sourceId, live) { value = !live && source != null && library.hasComments(source, sourceId) }
+    val shown by remember(source) { source?.let { library.pref(commentsPref(it)) } ?: flowOf(false) }.collectAsState(false)
+    val belowOn by produceState(false, source, sourceId, live, shown) { value = shown && !live && source != null && library.hasComments(source, sourceId) }
     val below = remember(source, sourceId, n?.item?.itemId, belowOn) { if (belowOn && n != null) library.commentThreads(n.item.source, n.item.sourceId, n.item.itemId) else null }
     return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below)
 }

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -81,7 +83,26 @@ private fun dateTime(millis: Long): String =
 @Composable
 internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(library) }
+    Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
     Section(SettingsSection.UPDATES_SOURCES, shown) { SourceRows(library) }
+}
+
+private val AutoloadList.title: StringResource
+    get() = when (this) {
+        AutoloadList.FEED -> Res.string.autoload_feed
+        AutoloadList.COMMENTS -> Res.string.autoload_comments
+        AutoloadList.SEARCH -> Res.string.autoload_search
+        AutoloadList.CHANNEL -> Res.string.autoload_channel
+        AutoloadList.EXPLORE -> Res.string.autoload_explore
+    }
+
+@Composable
+private fun AutoloadRows(library: Library) {
+    SettingNote(stringResource(Res.string.autoload_hint))
+    AutoloadList.entries.forEach { list ->
+        val on = rememberPref(library, autoloadPref(list))
+        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(stringResource(list.title), null, on.value) { on.set(it) } }
+    }
 }
 
 @Composable

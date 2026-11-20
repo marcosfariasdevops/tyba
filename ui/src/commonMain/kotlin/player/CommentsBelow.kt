@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
 import androidx.compose.runtime.rememberUpdatedState
 import io.gitlab.marcosfariasdev.tyba.ui.autoload
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
@@ -66,15 +67,22 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     val state by threads.state.collectAsState()
     val scope = rememberCoroutineScope()
     val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
-    val auto = autoload(AutoloadList.COMMENTS)
+    val library = LocalPlayerUi.current.library
+    // why: a source under load would only refuse more calls, so autoload stops at the button until a page arrives
+    var paused by remember(threads, state.threads.size) { mutableStateOf(false) }
+    val auto = autoload(AutoloadList.COMMENTS) && !paused
     val nearEnd by remember(page) { derivedStateOf { page.maxValue - page.value <= prefetch } }
     // why: with autoload off only the first page loads by itself; the next ones wait for the button
     val wanted by rememberUpdatedState(auto || state.threads.isEmpty())
     LaunchedEffect(threads) {
-        snapshotFlow { nearEnd && wanted }.distinctUntilChanged().filter { it }.collect { threads.more() }
+        snapshotFlow { nearEnd && wanted }.distinctUntilChanged().filter { it }.collect {
+            if (state.threads.isNotEmpty() && library.sourceBusy(item.source)) paused = true else threads.more()
+        }
     }
     // why: a page appended while the end stays in view must pull the next one too, or a short page stalls the list
-    LaunchedEffect(threads, state.threads.size) { if (auto && nearEnd && !state.failed) threads.more() }
+    LaunchedEffect(threads, state.threads.size) {
+        if (auto && nearEnd && !state.failed) { if (library.sourceBusy(item.source)) paused = true else threads.more() }
+    }
     val context = LinkContext(item.source, item.sourceId)
     Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Text(stringResource(Res.string.player_comments_below), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -88,13 +96,14 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
             failed = state.failed,
             empty = state.end && state.threads.isEmpty(),
             more = !auto && !state.end && state.threads.isNotEmpty(),
+            paused = paused,
             onRetry = { scope.launch { threads.more() } },
         )
     }
 }
 
 @Composable
-private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, more: Boolean, onRetry: () -> Unit) {
+private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, more: Boolean, paused: Boolean, onRetry: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
         when {
             loading -> CircularProgressIndicator(Modifier.size(24.dp))
@@ -103,7 +112,7 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, more: Bool
                 TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
             }
             empty -> Text(stringResource(Res.string.comments_below_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            more -> TextButton(onRetry) { Text(stringResource(Res.string.comments_load_more)) }
+            more -> TextButton(onRetry) { Text(stringResource(if (paused) Res.string.autoload_busy else Res.string.comments_load_more)) }
         }
     }
 }
