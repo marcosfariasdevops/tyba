@@ -81,7 +81,6 @@ private fun providerName(p: DohProvider) = when (p) {
     DohProvider.CLOUDFLARE -> "Cloudflare"
     DohProvider.GOOGLE -> "Google"
     DohProvider.QUAD9 -> "Quad9"
-    DohProvider.MULLVAD -> "Mullvad"
     else -> p.name
 }
 
