@@ -50,7 +50,6 @@ import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportResult
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.autoBackupIfDue
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryMode
@@ -68,14 +67,12 @@ import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoRestore
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.text.DateFormat
 import java.util.Date
 import kotlin.io.encoding.Base64
-import kotlin.time.Duration.Companion.hours
 
 private suspend fun folder(library: Library): PlatformFile? =
     library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
@@ -237,12 +234,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     }
 }
 
-@Composable
-fun AutoBackupEffect(library: Library) {
-    LaunchedEffect(Unit) {
-        while (true) {
-            runCatching { library.autoBackupIfDue { name, bytes -> folder(library)?.let { (it / name).write(bytes) } ?: error("no folder") } }
-            delay(1.hours)
-        }
-    }
+/** Writes a due auto-backup into the chosen folder; start-up runs it. */
+internal suspend fun writeAutoBackup(library: Library, name: String, bytes: ByteArray) {
+    folder(library)?.let { (it / name).write(bytes) } ?: error("no folder")
 }
