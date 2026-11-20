@@ -13,6 +13,7 @@
 - Live rewind on desktop (#25): the seek bar covers a live HLS playlist's whole window (YouTube: the last hour); a seek outside mpv's cache reopens the stream that many segments back (`live_start_index`), Go live reopens at the edge.
 - App lock (#17, ADR 0017): Settings › Privacy & security; locks at start and after a timeout away, playback and downloads go on. Android uses BiometricPrompt with the device credential and hides the app in Overview; the desktop uses a PBKDF2-hashed PIN or password with a rate limit, a one-time recovery code and Ctrl+L.
 - Playlist folders and smart playlists (ADR 0023): folders tag any playlist (a playlist can be in several) and show as chips above Library's playlists; a smart playlist collects every feed item from the chosen subscriptions that matches its type, title (contains, starts with, ends with, regex, each negatable) and duration rules, and keeps it; a rule change flags items that no longer match, with a Remove them action; an item removed by hand never returns. Backed up.
+- Proxy and DNS-over-HTTPS (ADR 0024): Settings › Privacy & security › Network. An HTTP or SOCKS5 proxy (device-only) and a DoH resolver (Cloudflare, Google, Quad9, Mullvad or a custom URL, backed up) apply to every request through one OkHttp client: Ktor, extensions, Coil, Media3. On the desktop, mpv and ffmpeg go through a loopback bridge with a password. Both fail closed and apply without a restart.
 
 ## Not yet
 
@@ -27,6 +28,7 @@
 - App lock: it hides the UI only, data on disk is not encrypted; Android's own Auto Backup (allowBackup defaults on) copies the database, lock settings included, to a new phone; the desktop has no OS prompt (Windows Hello, Touch ID) yet.
 - Upload frequency: the gap comes from the feed's last 90 days, so a channel that uploads every two months or less usually reads as Rarely with no gap shown; after the upgrade every channel reads as Rarely until the first refresh round ends.
 - Smart playlists: rules see only subscriptions' feed items, so items the feed never fetched (older uploads) are not collected; a refresh round appends in batch order, not strictly by publish date.
+- Proxy and DoH: no proxy authentication; a stream already playing keeps its route until the next load; DoH answers are not cached, so each new connection asks the resolver; the proxy's own host uses the system resolver; not checked on a device or with a real Tor yet.
 
 ## Modules
 
