@@ -59,6 +59,7 @@ internal fun DataSaverSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.METERED, shown) { MeteredRows(library) }
 }
 
+
 @Composable
 private fun ImageRows(library: Library) {
     val prefs by remember { library.imagePrefs() }.collectAsState(ImagePrefs())

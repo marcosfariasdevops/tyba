@@ -8,3 +8,4 @@ local.properties
 *.keystore
 *.jks
 ui/src/commonMain/composeResources/files/about/
+.claude/worktrees/

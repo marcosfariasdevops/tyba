@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.rememberUpNext
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -47,7 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.observePartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
-import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.ui.LocalQueueFeedback
+import io.gitlab.marcosfariasdev.tyba.ui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
@@ -93,15 +96,17 @@ internal fun SidePanel(
 ) {
     val entries by player.library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val queueFeedback = LocalQueueFeedback.current
     val chapters = n.detail?.chapters.orEmpty()
-    val related = n.detail?.related.orEmpty()
+    val upNext = rememberUpNext(n.detail)
+    val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) }
+            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) && (it != PanelTab.UP_NEXT || !upNext.hidden) }
             row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
@@ -122,7 +127,7 @@ internal fun SidePanel(
                             )
                         }
                     },
-                    label = { Text(stringResource(tabLabel(tab, n)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(tabLabel(tab, n)), Modifier.then(if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
         }
@@ -142,7 +147,8 @@ internal fun SidePanel(
             }
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
-                onPlay = { scope.launch { player.library.removeFromQueue(it.id); player.controller.open(it.toPlayItem()) } },
+                playing = n.item,
+                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let(player.controller::open) } },
                 modifier = content,
                 thumbnail = thumbnail,
             )

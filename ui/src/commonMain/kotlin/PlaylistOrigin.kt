@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,8 +75,9 @@ internal fun OriginChips(library: Library, origin: PlaylistOrigin) {
 
 // why: not a button, so there is no dead click target
 @Composable
-private fun StatusChip(fill: Color, border: BorderStroke?, icon: ImageVector?, extensionId: String?, extIcon: ByteArray?, extName: String, text: String) {
-    Surface(Modifier.height(32.dp), AssistChipDefaults.shape, fill, border = border) {
+private fun RowScope.StatusChip(fill: Color, border: BorderStroke?, icon: ImageVector?, extensionId: String?, extIcon: ByteArray?, extName: String, text: String) {
+    // why: the channel AssistChip reserves a 48dp touch target around its 32dp body; centring keeps both chips on one line
+    Surface(Modifier.align(Alignment.CenterVertically).height(32.dp), AssistChipDefaults.shape, fill, border = border) {
         Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, null, Modifier.size(18.dp))
             if (extensionId != null) ExtensionIcon(extName, extIcon, if (icon == null) 18.dp else 16.dp)

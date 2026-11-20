@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -25,15 +26,34 @@ private class SearchFx(val scope: TestScope) {
     val calls = mutableListOf<Pair<String, Targets>>()
     var answer: suspend (String, Targets) -> List<SourceResult> = { q, targets -> targets.map { okResult(it.first, "$q-${it.first}${it.second ?: ""}") } }
     private val lib = testLibrary()
-    val session = SearchSession(scope.backgroundScope, SearchCache({ t })) { c, q, s, m ->
+    val distractions = MutableStateFlow(Distractions())
+    var busy: Set<String> = emptySet()
+    val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m ->
         lib.searchScopedWith({ qq, targets -> calls += qq to targets; answer(qq, targets) }, c, q, s, m)
-    }
+    }, distractions, sourceBusy = { it in busy })
     /** The state once the running round is over (the fetch's cache work runs off the test dispatcher). */
     suspend fun idle(): SearchState { scope.runCurrent(); return session.state.first { !it.loading } }
     val state get() = session.state.value
 }
 
 class SearchSessionTest {
+    @Test fun searchIsBusyOnlyWhenEverySourceWithACursorIs() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets -> targets.map { okResult(it.first, "${it.first}1", cursor = "next") } }
+        f.session.setScope(listOf("x", "y"))
+        f.session.submit("q")
+        f.idle()
+        assertEquals(ListEnd.AUTO, f.session.end.value)
+        f.busy = setOf("x")
+        f.session.nearEnd()
+        f.idle()
+        assertEquals(2, f.calls.size)
+        f.busy = setOf("x", "y")
+        f.session.nearEnd()
+        assertEquals(ListEnd.BUSY, f.session.end.value)
+        assertEquals(2, f.calls.size)
+    }
+
     @Test fun staleGenerationDropped() = runTest {
         val f = SearchFx(this)
         val gate = CompletableDeferred<Unit>()
@@ -162,5 +182,33 @@ class SearchSessionTest {
         f.session.loadMore()
         runCurrent()
         assertEquals(2, f.calls.size)
+    }
+
+    @Test fun hiddenShortsAndLivesAreNotInTheResultsButStillCounted() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets ->
+            targets.map { SourceResult(it.first, it.first, null, listOf(Item("v", ContentType.VIDEO, "v", "u"), Item("s", ContentType.VIDEO, "s", "u", short = true), Item("l", ContentType.LIVE, "l", "u")), null, null) }
+        }
+        f.distractions.value = Distractions(hideShorts = true, hideLives = true)
+        f.session.setScope(listOf("x"))
+        f.session.submit("a")
+        f.idle()
+        assertEquals(listOf("v"), f.state.results!!.map { it.item.id })
+        assertEquals(3, f.state.loaded)
+    }
+
+    @Test fun togglingThePrefUpdatesTheShownResults() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets -> targets.map { SourceResult(it.first, it.first, null, listOf(Item("v", ContentType.VIDEO, "v", "u"), Item("s", ContentType.VIDEO, "s", "u", short = true)), null, null) } }
+        f.session.setScope(listOf("x"))
+        f.session.submit("a")
+        f.idle()
+        assertEquals(listOf("v", "s"), f.state.results!!.map { it.item.id })
+        f.distractions.value = Distractions(hideShorts = true)
+        runCurrent()
+        assertEquals(listOf("v"), f.state.results!!.map { it.item.id })
+        f.distractions.value = Distractions()
+        runCurrent()
+        assertEquals(listOf("v", "s"), f.state.results!!.map { it.item.id })
     }
 }

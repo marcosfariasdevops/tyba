@@ -12,6 +12,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -192,8 +193,9 @@ internal object Sizes {
     val menuMax = 360.dp // a dropdown taller than this scrolls
     val twoPane = 1100.dp // from this content width a screen splits into two panes (Library Queue, group editor)
     val sidePanel = 360.dp // the expanded player's side panel on wide windows
-    val sidePanelMax = 640.dp // the side panel takes the width the video leaves, up to this
-    val playerSideWindow = 1200.dp // why: from this window width the expanded player puts its details/side panel beside the video
+    val sidePanelMax = 640.dp // the side panel takes 30% of the window's width, up to this
+    val playerSideWindow = 1200.dp // why: from this window width the expanded player puts its side panel beside the video
+    val playerColumnMax = 1000.dp // the stacked details, panel and comments under the video on a narrower window
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
     val settingsNav = 260.dp
@@ -207,15 +209,15 @@ internal object Sizes {
     val header = 64.dp
     val headerSearch = 360.dp
     val floatingPlayer = 360.dp
+    val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes
 }
 
-/** Behind text and badges drawn over artwork. */
 internal val Scrim = Color(0xC7000000)
 internal val OnScrim = Color.White
 internal val LiveRed = Color(0xFFD7334A)
 
 // why: white on LiveRed is under 7:1
-internal val LiveBadge: Color @Composable get() = if (LocalAccessibility.current.highContrast) Color.Black else LiveRed
+internal val LiveBadge: Color @Composable get() = if (LocalAccessibility.current.highContrast) Color.Black else LiveRed.appCorrected
 
 /** WCAG 2 contrast ratio, lighter over darker. */
 internal fun contrastRatio(a: Color, b: Color): Double {
@@ -249,5 +251,8 @@ internal fun seedScheme(seed: Color, dark: Boolean): ColorScheme =
 @Composable
 internal fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalAccessibility provides accessibility) {
-        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else colors, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+        val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity) {
+            accessibility.matrix?.let(colors::corrected) ?: colors
+        }
+        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else corrected, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
     }

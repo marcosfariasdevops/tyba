@@ -1,5 +1,99 @@
 # Changelog
 
+## 0.6.0 - 2026-11-20
+
+### Added
+
+- ui: Upload frequency chips in the Feed and each channel's upload gap in Subscriptions
+- core: store each channel's upload gap and filter the feed by upload frequency
+- library: folder chips, smart playlist editor and unmatched flags in Library
+- library: playlist folders as tags and smart playlists that collect from the feed
+- settings: Distractions category hides comments, Shorts, lives, Up next and Explore feeds
+- api: Item.short (API 1.19.0) and Distractions prefs; the feed leaves out hidden Shorts and lives
+- settings: global comments-below switch under Playback
+- settings: autoload under Updates, pauses on busy sources; per-source comments toggle
+- player: title bar over the side panel, video to the window's top
+- settings: per-list autoload, with a Load more button when off
+- player: keep the side panel beside the video
+- player: full-width video above one page of details and comments
+- ui: mouse back and forward buttons navigate
+- harness: comments call; STATE for comments below the video
+- player: Comments tab with paged threads and replies
+- api: comments below the video, API 1.18.0
+- nav: Subscriptions becomes a sub-screen of Feed; three destinations
+- ui: OverflowChipRow for filter bars; form chip rows wrap
+- groups: Your groups and Categories sections; hide, copy, remove channels; Clear categories
+- library: categories apart from user groups; hide, copy, remove channel, clear, one-off split
+- ui: trusted link domains in Settings > Playback > Links
+- ui: links in player, music player, channel and post text
+- ui: tappable links and timestamps with chooser and external-link confirmation
+- lock: desktop lock on minimise or unfocus, Ctrl+L to lock now
+- lock: Android device credential through BiometricPrompt, hidden from Overview
+- lock: lock screen, Privacy & security settings and PIN setup with recovery code
+- core: resolve claimed links with a 3 s limit, idSpace tie-break and trusted domains
+- queue: snackbar, nav bounce and +1 badge when adding; Remove from queue in the item menu
+- queue: enqueue and playNext report what happened; ItemActions.queued
+- lock: app lock state machine, PBKDF2 secret, rate limit and recovery code
+- queue: keep played items in the queue behind a persisted pointer
+- player: movable floating mini player
+- api: optional resolveUrl and UrlTarget in extension API 1.17.0
+- ui: Settings > Updates, feed heavy-load strip and Refresh all
+- library: save-to-playlist picker as a card grid in a sheet or dialog
+- player: mini player anchors, snapping and the device-local anchor pref
+- core: update overview per source and per-channel cadence lines
+- core: heavy load per source and source limits
+- core: smart refresh round by watch tier and upload cadence
+- player: desktop picture-in-picture as an always-on-top corner window
+- player: picture-in-picture button and desktop overlay in the shared UI
+- apply the color filter to images and video in whole app scope
+- add color correction settings rows and plate dialog
+- add the color plate canvas and correction type labels
+- ui: apply whole-app correction at the window root
+- ui: window-root color filter for whole-app correction
+- ui: whole-app mode turns per-role color correction off
+- ui: apply color correction to theme, segment and live colors
+- ui: color correction matrices
+- read and open Windows and KDE color correction setting
+- read and open Android color correction setting
+- OS color correction state model and wholeAppOffered
+- core: color correction prefs
+
+### Changed
+
+- ui: render every paged list through one PagedList footer
+- core: sessions own their page puller
+- core: one page-pull policy behind a PagedList seam
+- library: inline the playlistItems combine
+- ui: render pages that Distractions already filtered
+- core: publish pages already filtered by Distractions
+- library: smart playlist entries carry their own unmatched flag from core
+- ui: App reads theme, accessibility and layout as one Appearance flow
+- core: playlist sync loop moves from App into Library.runPlaylistSync
+- player: decide the comment surfaces for an item in core
+- groups: drop a doc comment on a private composable; keep Group.autoCategory's doc
+- lock: why-comments in the lock screen
+- lock: why-comments instead of internal docs
+- correct theme roles in both scopes and filter only media in whole app
+- feed: page the feed grid, asking for the next page near the end
+- feed: filter and limit the feed in SQL, batch refresh and categorize writes
+- desktop: cap heap, Coil memory cache and mpv demuxer; real error text instead of null
+
+### Fixed
+
+- core: start session collectors after the page puller exists; scope comment threads per item
+- ui: build tab list from the channel tabs holder and start Distractions collectors last
+- library: draw the no-longer-matches badge above the dimmed item
+- library: centre the synced status chip beside the channel chip
+- player: name external subtitles by their language, not mpv's URL title
+- player: rewind desktop lives across the playlist window
+- lock: fragment 1.9.1, so registerForActivityResult works with biometric 1.1.0
+- lock: Immediately never relocks on coming back
+- hide whole-app scope until the OS color correction is read
+- player: strip chapter list lines from the shown description
+- ui: themed snackbars on both hosts, hide built-in playlists in save picker
+- ui: explicit layout mode wins over window size, center rail items
+- player: mpv buffered range from playhead plus cache, clamp seek bar label
+
 ## 0.5.0 - 2026-11-18
 
 ### Added

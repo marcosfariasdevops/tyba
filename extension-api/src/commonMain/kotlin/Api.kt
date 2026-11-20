@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.16.0"
+public const val API_VERSION: String = "1.19.0"
 
 @Serializable
 public enum class Capability {
@@ -134,6 +134,7 @@ public data class Item(
     val membersOnly: Boolean = false,
     /** Sizes of [thumbnail] (API 1.16.0). Empty: [thumbnail] is used. */
     val thumbnails: List<SizedImage> = emptyList(),
+    val short: Boolean = false,
 )
 
 @Serializable
@@ -300,6 +301,25 @@ public data class PlaylistRef(
     val thumbnails: List<String> = emptyList(),
 )
 
+/** What a URL names (API 1.17.0). */
+// why: a kind from a newer extension must not fail the call on an older host; OTHER is a claim the host cannot open, so it treats the link as unclaimed
+@Serializable(with = UrlKindSerializer::class)
+public enum class UrlKind { ITEM, CREATOR, PLAYLIST, OTHER }
+
+public object UrlKindSerializer : KSerializer<UrlKind> {
+    override val descriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: UrlKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): UrlKind =
+        decoder.decodeString().let { s -> UrlKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: UrlKind.OTHER }
+}
+
+/**
+ * The answer of `resolveUrl(url)` (API 1.17.0): the item, creator or playlist a link names.
+ * [id] is what `detail`/`streams`, `creator` or `playlist` take for that [kind]. [timeSeconds]: a start time the link carries (`t=`), items only.
+ */
+@Serializable
+public data class UrlTarget(val kind: UrlKind, val id: String, val timeSeconds: Double? = null)
+
 @Serializable
 public data class PollChoice(val text: String, val votePercent: Double? = null, val image: String? = null)
 
@@ -346,3 +366,22 @@ public data class TimedComment(
 /** What `timedComments(id, fromSeconds)` returns: comments with atSeconds in [fromSeconds, untilSeconds); [untilSeconds] null = to the end. */
 @Serializable
 public data class TimedComments(val comments: List<TimedComment> = emptyList(), val untilSeconds: Double? = null)
+
+/**
+ * A comment below the video (API 1.18.0), from the optional `comments(id, cursor)` call.
+ * [repliesCursor]: passed as `cursor` it returns this comment's replies; null when it has none.
+ * [byCreator]: written by the video's own channel. Counts are null when the source hides them.
+ */
+@Serializable
+public data class Comment(
+    val id: String,
+    val text: String,
+    val author: CreatorRef? = null,
+    val publishedAtMillis: Long? = null,
+    val likes: Long? = null,
+    val replies: Long? = null,
+    val repliesCursor: String? = null,
+    val pinned: Boolean = false,
+    val byCreator: Boolean = false,
+    val hearted: Boolean = false,
+)

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -65,6 +66,13 @@ class BackupMappingTest {
         src.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 51, remoteSource = "youtube", remoteId = "PL", syncedAtMillis = 52, remoteCreatorId = "uc", remoteCreatorName = "own", remoteCreatorAvatar = "http://av"))
         src.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61))
         src.ensureBuiltins()
+        val rules = SmartRules(setOf(SmartChannel("rss", "ca")), setOf(ContentType.VIDEO), listOf(TitleCondition(TitleOp.REGEX, "ep\\.? ?\\d+", negate = true)), 60, 3600)
+        val smart = src.db.playlists().insert(Playlist(name = "Smart", createdAtMillis = 53, rules = rules))
+        src.db.playlists().insertExclusions(listOf(SmartExclusion(smart, "rss", "gone")))
+        src.db.playlists().insertFolder(PlaylistFolder(name = "Empty", createdAtMillis = 70))
+        val folder = src.db.playlists().insertFolder(PlaylistFolder(name = "F", createdAtMillis = 71))
+        src.setInFolder(folder, smart, true)
+        src.setInFolder(folder, src.builtinPlaylist(BuiltinPlaylist.LIKED).id, true)
 
         val dst = testLibrary()
         val t0 = src.clock()
@@ -94,5 +102,10 @@ class BackupMappingTest {
     }.toSet()
         assertEquals(entries(src), entries(dst))
         assertTrue(entries(dst).isNotEmpty())
+        assertEquals(src.db.playlists().listFolders().map { it.copy(id = 0) }, dst.db.playlists().listFolders().map { it.copy(id = 0) })
+        suspend fun tagged(l: Library) = l.playlistFolders().first().flatMap { f -> f.playlistIds.map { f.folder.name to l.db.playlists().get(it)!!.name } }.toSet()
+        assertEquals(setOf("F" to "Liked", "F" to "Smart"), tagged(dst))
+        suspend fun excluded(l: Library) = l.db.playlists().listExclusions().map { l.db.playlists().get(it.playlistId)!!.name to it.itemId }
+        assertEquals(excluded(src), excluded(dst))
     }
 }

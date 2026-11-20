@@ -19,7 +19,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Android 8+ (API 26): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
 - Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it, drag the right half of the fullscreen video for volume.
 - Linux desktop: navigation rail plus a side panel, keyboard shortcuts.
-- Four destinations on every size (Feed, Subscriptions, Library, Browse), with Settings on the rail or behind a gear on phones. ([navigation](features/ui/navigation.md))
+- Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([navigation](features/ui/navigation.md))
 - Out of v1: Android TV, Windows, macOS, iOS.
 - UI language is English, with all strings in resources. Translations come later via Weblate.
 
@@ -32,7 +32,9 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
 - One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. No recommendation algorithm.
 - User-created groups: either all channels or a chosen channel list, optionally narrowed by type and source. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips. ([decisions](features/library/grill.md))
+- Auto categories (Settings > Data > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them. A one-off split kept every group the user had edited as their own group. ([#6](https://gitlab.com/marcosFariasDev/tyba/-/work_items/6))
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
+- Playlist folders as tags, and smart playlists that collect matching items from the subscriptions' feed by channel, type, title and duration ([ADR 0023](adr/0023-playlist-folders-and-smart-playlists.md)).
 - One subscription per platform. Merging a creator across platforms comes later.
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export.
 - Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks. Backups are the future sync path.
@@ -44,7 +46,7 @@ Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stac
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))
-- speed, resume position, queue; a side panel with Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs
+- speed, resume position, a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on wide windows
 - background audio, PiP (Android)
 - keyboard shortcuts, screenshot, theater/fullscreen, stats overlay
 
@@ -58,6 +60,9 @@ Casting comes later.
   - It saves an item after 30 s of watching, or every item from creators marked "always archive".
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.
   - Pinned items and manual downloads are never evicted.
+
+### Privacy
+- An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0017](adr/0017-app-lock-gates-ui.md))
 
 ### Updates
 - Desktop: Flathub, once public. Until then, a `.flatpak` bundle from releases.

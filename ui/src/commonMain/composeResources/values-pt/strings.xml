@@ -46,4 +46,6 @@
     <string name="nav_subscriptions">Inscrições</string>
     <string name="common_expanded">Expandido</string>
     <string name="common_collapsed">Recolhido</string>
+    <string name="chips_more_filter_one">Mais 1 filtro</string>
+    <string name="chips_more_filters">Mais %1$d filtros</string>
 </resources>

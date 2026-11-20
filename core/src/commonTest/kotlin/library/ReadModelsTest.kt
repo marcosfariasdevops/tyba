@@ -41,18 +41,18 @@ class ReadModelsTest {
         assertEquals(0, model(emptyList()).countOf(9))
     }
 
-    @Test fun agreesWithFilterFeed() {
+    @Test fun agreesWithTheFeed() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(subs)
+        lib.db.feed().upsertAll(subs.map { FeedItem(it.source, "i-" + it.creatorId, it.creatorId, it.name, ContentType.VIDEO, "t", "u") })
         val groups = listOf(
-            Group(1, "X", 0), Group(2, "Y", 1, allChannels = true), Group(3, "Z", 2, sources = setOf(RSS_SOURCE)),
-            Group(4, "W", 3, sources = setOf(RSS_SOURCE), allChannels = true),
-        )
-        val members = listOf(member(1, a), member(1, r), member(3, a), member(3, r2))
-        val m = model(groups, members)
-        val items = subs.map { FeedItem(it.source, "i-" + it.creatorId, it.creatorId, it.name, ContentType.VIDEO, "t", "u") }
+            Group(1, "X", 0) to listOf(a, r), Group(2, "Y", 1, allChannels = true) to emptyList(), Group(3, "Z", 2, sources = setOf(RSS_SOURCE)) to listOf(a, r2),
+            Group(4, "W", 3, sources = setOf(RSS_SOURCE), allChannels = true) to emptyList(),
+        ).map { (g, ms) -> g.copy(id = lib.createGroup(g.name, g.types, g.sources, g.allChannels, ms.map { it.key })) }
+        val m = lib.groupedSubscriptions().first()
         for (g in groups) {
-            val keys = members.filter { it.groupId == g.id }.map { SubKey(it.source, it.creatorId) }.toSet()
-            val kept = filterFeed(items, g, keys, FeedFilter()).map { SubKey(it.source, it.creatorId) }
-            assertEquals(kept, m.membersOf(g.id).map { it.key }, g.name)
+            val kept = lib.feed(FeedFilter(groupId = g.id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
+            assertEquals(kept, m.membersOf(g.id).map { it.key }.toSet(), g.name)
         }
     }
 

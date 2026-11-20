@@ -36,7 +36,8 @@ class InterfaceSettingsTest {
 
     @Test
     fun forcedLayoutsIgnoreTheWindow() {
-        assertEquals(NavLayout.RAIL, navLayout(UiLayout.DESKTOP, desktop = false, 800.dp, 1280.dp))
+        assertEquals(NavLayout.TOP, navLayout(UiLayout.DESKTOP, desktop = false, 800.dp, 1280.dp))
+        assertEquals(NavLayout.TOP, navLayout(UiLayout.DESKTOP, desktop = true, 700.dp, 900.dp))
         assertEquals(NavLayout.TOP, navLayout(UiLayout.DESKTOP, desktop = false, 1280.dp, 800.dp))
         assertEquals(NavLayout.BOTTOM, navLayout(UiLayout.PHONE, desktop = true, 1600.dp, 900.dp))
         assertEquals(NavLayout.RAIL, navLayout(UiLayout.TABLET, desktop = true, 1600.dp, 900.dp))

@@ -1,5 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.failed
+import io.gitlab.marcosfariasdev.tyba.core.library.fetchAvatarsOnScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.sourceLimitRetryAt
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -90,7 +100,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
+fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded by remember { library.subscriptions.all() }.collectAsState(null)
     val groups by remember { library.groups() }.collectAsState(null)
@@ -109,7 +119,6 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
     val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
     val gridState = rememberLazyGridState()
-    ScrollToTopOnReselect(Routes.SUBSCRIPTIONS, gridState)
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
@@ -120,18 +129,29 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
         subs.filter { it.key in shownKeys }
     }
     val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
+    // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
+    val latestShown by rememberUpdatedState(shown)
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
+            delay(300)
+            val onScreen = keys.toSet()
+            library.fetchAvatarsOnScreen(latestShown.filter { (it.source + "\u0000" + it.creatorId) in onScreen })
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val width = maxWidth
     Column(Modifier.fillMaxSize()) {
         AppBar(
             stringResource(Res.string.nav_subscriptions),
+            onBack,
             filters = {
-                if (!groups.isNullOrEmpty() || categories.isNotEmpty()) ChipRow {
-                    if (!groups.isNullOrEmpty()) GroupChips(groups.orEmpty(), groupId) { groupId = it }
-                    if (!groups.isNullOrEmpty() && categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-                    CategoryChips(categories, pickedCategories) { pickedCategories = pickedCategories.toggle(it) }
-                }
+                if (!groups.isNullOrEmpty() || categories.isNotEmpty()) OverflowChipRow(
+                    listOfNotNull(
+                        if (groups.isNullOrEmpty()) null else groupSegment(groups.orEmpty(), groupId, stringResource(Res.string.groups_title)) { groupId = it },
+                        categorySegment(categories, pickedCategories, stringResource(Res.string.groups_categories)) { pickedCategories = pickedCategories.toggle(it) },
+                    ),
+                )
             },
         ) {
             LayoutAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
@@ -149,7 +169,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
                 items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
-                    val label = sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
+                    val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                        ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
+                        sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
                     var menu by remember { mutableStateOf(false) }
                     val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
                     Box {
@@ -164,6 +186,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
     }
 
     if (categoryMode == CategoryMode.OFF && pickedCategories.isNotEmpty()) pickedCategories = emptySet()
+    if (categoryMode == CategoryMode.CHANNEL && !categories.containsAll(pickedCategories)) pickedCategories = pickedCategories intersect categories.toSet()
 
     groupsFor?.let { sub ->
         var selected by remember(sub) { mutableStateOf(memberships[sub.key].orEmpty().map { it.id }.toSet()) }
@@ -236,7 +259,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit) {
                                 library.addRssFeed(url.trim())
                                 adding = false
                             } catch (e: Exception) {
-                                error = e.message ?: e.toString()
+                                error = e.errorText()
                             } finally {
                                 busy = false
                             }
@@ -308,7 +331,7 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
         Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
         tint = MaterialTheme.colorScheme.onPrimary,
     )
-    if (sub.lastError != null) Icon(
+    if (sub.failed) Icon(
         Icons.Default.Warning,
         stringResource(Res.string.subs_failed_badge),
         Modifier.testTag("failed-badge").align(Alignment.TopEnd).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(2.dp).size(Spacing.lg),

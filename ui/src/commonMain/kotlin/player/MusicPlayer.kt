@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.rememberUpNext
+import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -84,7 +88,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
-import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.upNext
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
@@ -121,7 +126,7 @@ internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCol
 
 @Composable
 private fun BoxScope.Backdrop(n: NowPlaying) {
-    AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().blur(60.dp), contentScale = ContentScale.Crop)
+    AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.75f)))))
 }
 
@@ -143,7 +148,7 @@ private fun Cover(n: NowPlaying, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
     AsyncImage(
         rememberBranded(n.item).thumbnail, null,
-        modifier.aspectRatio(1f).shadow(20.dp, shape).clip(shape).background(ArtPlaceholder),
+        modifier.aspectRatio(1f).shadow(20.dp, shape).clip(shape).background(ArtPlaceholder).mediaCorrection(),
         contentScale = ContentScale.Crop,
     )
 }
@@ -233,14 +238,14 @@ private class Queued(val id: Long, val item: PlayItem)
 private fun rememberQueue(): List<Queued> {
     val library = LocalPlayerUi.current.library
     val entries by remember(library) { library.queue() }.collectAsState(emptyList())
-    return remember(entries) { entries.map { Queued(it.id, it.toPlayItem()) } }
+    return remember(entries) { entries.upNext().map { Queued(it.id, it.toPlayItem()) } }
 }
 
 @Composable
 private fun rememberPlayQueued(): (Queued) -> Unit {
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    return { q -> scope.launch { player.library.removeFromQueue(q.id); player.controller.open(q.item) } }
+    return { q -> scope.launch { player.library.playFromQueue(q.id)?.let(player.controller::open) } }
 }
 
 @Composable
@@ -248,7 +253,7 @@ private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
     val dim = LocalContentColor.current.copy(alpha = 0.65f)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.md, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Text("$number", Modifier.width(24.dp), style = MaterialTheme.typography.labelLarge, color = dim)
-        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.creatorName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -265,7 +270,9 @@ private fun QueueList(modifier: Modifier) {
     else LazyColumn(modifier) { itemsIndexed(queue, key = { _, q -> q.id }) { i, q -> TrackRow(q.item, i + 1) { play(q) } } }
 }
 
-private fun relatedOf(n: NowPlaying): List<PlayItem> = n.detail?.related.orEmpty().map { it.toPlayItem(n.item.source) }
+@Composable
+private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> =
+    rememberUpNext(n.detail).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } } to up.hidden }
 
 @Composable
 private fun About(n: NowPlaying) {
@@ -275,17 +282,22 @@ private fun About(n: NowPlaying) {
         n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
     ).joinToString(" · ")
     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f))
-    n.detail?.description?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium) }
+    val controller = LocalPlayerUi.current.controller
+    n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
+        LinkedText(it, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
+    }
 }
 
 @Composable
 private fun ColumnScope.QueueTabs(n: NowPlaying) {
     val controller = LocalPlayerUi.current.controller
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val related = remember(n.detail) { relatedOf(n) }
+    val (related, upNextHidden) = relatedOf(n)
     val labels = listOf(stringResource(Res.string.music_queue_count, rememberQueue().size), stringResource(Res.string.queue_up_next), stringResource(Res.string.music_about))
-    PrimaryTabRow(tab, containerColor = Color.Transparent, contentColor = LocalContentColor.current) {
-        labels.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
+    val shownTabs = listOfNotNull(0, 1.takeUnless { upNextHidden }, 2)
+    if (tab !in shownTabs) tab = 0
+    PrimaryTabRow(shownTabs.indexOf(tab), containerColor = Color.Transparent, contentColor = LocalContentColor.current) {
+        shownTabs.forEach { i -> Tab(tab == i, { tab = i }, text = { Text(labels[i], maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
     }
     val body = Modifier.weight(1f).fillMaxWidth()
     when (tab) {
@@ -350,7 +362,7 @@ private fun NextUpBar(onOpen: () -> Unit) {
         val next = queue.firstOrNull()?.item
         if (next == null) Text(stringResource(Res.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         else {
-            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(stringResource(Res.string.music_next).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(listOfNotNull(next.title, next.creatorName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -368,7 +380,7 @@ private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 
 @Composable
 private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c: ControlState, onCollapse: () -> Unit, roomy: Boolean) {
-    val related = remember(n.detail) { relatedOf(n) }
+    val (related) = relatedOf(n)
     Column(Modifier.fillMaxSize()) {
         TopBar(n, onCollapse)
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -391,7 +403,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                     LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         items(related, key = { it.itemId }) { r ->
                             Column(Modifier.width(112.dp).clickable { player.controller.open(r) }) {
-                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(RoundedCornerShape(10.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(RoundedCornerShape(10.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                                 Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -414,7 +426,7 @@ private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, roomy: Boolean
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(ArtPlaceholder), contentScale = ContentScale.Crop)
+                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                 Column(Modifier.padding(horizontal = Spacing.md)) { TrackTitle(n, large = false) }
             }
             Column(Modifier.weight(1.3f)) {

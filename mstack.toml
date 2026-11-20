@@ -1,0 +1,44 @@
+[project]
+default_branch = "master"
+integration_branch = "dev"
+forge = "gitlab"
+stale_after_days = 30
+
+[checks]
+jvm-check = "./gradlew {gradle:check}"
+
+[stages.alpha]
+checks = ["secrets"]
+process = { issue = "umbrella", pr = false }
+
+[stages.beta]
+checks = ["jvm-check", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
+coverage = 50.0
+process = { issue = "required", pr = true }
+
+[stages.stable]
+checks = ["jvm-check", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
+coverage = 85.0
+demote_hint = 0.4
+process = { issue = "required", pr = true, review = true }
+
+[entrypoints]
+paths = []
+
+[[module]]
+path = "**"
+stage = "alpha"
+since = "2026-11-19"
+
+[[module]]
+name = "extension-api"
+path = "extension-api/**"
+stage = "beta"
+since = "2026-11-19"
+
+[agent]
+marketplaces = { m-stack = "https://gitlab.com/project-mstack/m-stack.git", caveman = "JuliusBrussee/caveman", ponytail = "DietrichGebert/ponytail" }
+plugins = ["mstack@m-stack", "mattpocock-skills@claude-plugins-official", "caveman@caveman", "ponytail@ponytail"]
+
+[comments]
+marker = "why:"

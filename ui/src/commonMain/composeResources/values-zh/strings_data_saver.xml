@@ -11,4 +11,5 @@
     <string name="datasaver_images_off_hint">缩略图、频道图标和横幅留空。设备上已有的图片仍会显示。</string>
     <string name="playback_audio_quality">默认音频质量</string>
     <string name="playback_audio_quality_hint">在来源提供多种音质时使用。低：最高 64 kb/s。中：最高 128 kb/s。高：最佳。</string>
+    <string name="comments_load_more">加载更多评论</string>
 </resources>

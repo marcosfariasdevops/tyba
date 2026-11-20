@@ -14,6 +14,8 @@
     <string name="player_stats">Estatísticas</string>
     <string name="player_theater">Modo cinema</string>
     <string name="player_loop">Repetir</string>
+    <string name="player_pip">Picture-in-picture</string>
+    <string name="player_pip_exit">Voltar ao app</string>
     <string name="player_fullscreen">Tela cheia</string>
     <string name="player_exit_fullscreen">Sair da tela cheia</string>
     <string name="player_retry">Tentar de novo</string>
@@ -36,6 +38,10 @@
     <string name="queue_title">Fila</string>
     <string name="queue_now_playing">Reproduzindo agora</string>
     <string name="queue_clear">Limpar fila</string>
+    <string name="queue_clear_played">Limpar reproduzidos</string>
+    <string name="queue_already">Já está na fila</string>
+    <string name="queue_moved_next">Movido para reproduzir a seguir</string>
+    <string name="queue_already_next">Já será reproduzido a seguir</string>
     <string name="queue_clear_title">Limpar a fila?</string>
     <string name="player_volume">Volume</string>
     <string name="player_mute">Silenciar</string>

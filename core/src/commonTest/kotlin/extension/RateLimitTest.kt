@@ -79,4 +79,24 @@ class RateLimitTest {
         assertFailsWith<ExtensionRejected> { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
         assertEquals(listOf(0L), starts)
     }
+
+    @Test fun countsCallsAndRefusalsPerExtensionUntilDrained() = runTest {
+        val pacers = Pacers { currentTime }
+        val statuses = mutableListOf(429, 200, 503)
+        val h = RateLimitedHttp({ req -> HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, emptyMap(), "") }, "ext", RateLimit.Off, pacers)
+        repeat(4) { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
+        assertEquals(CallCount(4, 2), pacers.drain("ext"))
+        assertEquals(CallCount(), pacers.drain("ext"))
+        assertEquals(CallCount(), pacers.drain("other"))
+    }
+
+    @Test fun blockedForReportsALongServerWait() = runTest {
+        val pacers = Pacers { currentTime }
+        val h = RateLimitedHttp({ req -> HttpResponse(req.url, 429, mapOf("retry-after" to "120"), "") }, "ext", RateLimit.Auto, pacers)
+        assertEquals(0L, pacers.blockedFor("ext"))
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        assertEquals(120_000L, pacers.blockedFor("ext"))
+        assertEquals(0L, pacers.blockedFor("other"))
+        assertEquals(60_000L, pacers.autoGap("ext"))
+    }
 }

@@ -1,9 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.TopEdgeTitleBar
+import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
+import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.foundation.layout.size
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.ui.Scrim
+import io.gitlab.marcosfariasdev.tyba.ui.ThemedSnackbarHost
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -35,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -53,11 +60,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
@@ -147,7 +154,7 @@ import org.jetbrains.compose.resources.stringResource
 private enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments }
 
 @Composable
-fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
+fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
@@ -230,7 +237,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
         }
 
     if (inPip) {
-        platform.VideoSurface(Modifier.fillMaxSize())
+        platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
         return
     }
 
@@ -244,7 +251,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             val boxH = maxHeight
             val n = np
             if (n != null && !fullscreen && n.showsMusicPlayer) {
-                MusicPlayer(player, n, es, ::collapse)
+                Column(Modifier.fillMaxSize()) {
+                    if (titleBar) WindowTitleBar()
+                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, ::collapse) }
+                }
                 return@BoxWithConstraints
             }
             val drawVideo: @Composable (Modifier) -> Unit = { m ->
@@ -266,7 +276,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                 ) {
                     // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
                     if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
-                    else platform.VideoSurface(Modifier.fillMaxSize())
+                    else platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
                     if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
                         CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
                     }
@@ -283,6 +293,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                             n, es, comments, sideBySide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
                             onCollapse = ::collapse, onTheater = { theater = !theater },
                             onFullscreen = { platform.windowMode.setFullscreen(!fullscreen) },
+                            onPip = platform.windowMode::enterPictureInPicture,
                             onPanel = { panelOpen = !panelOpen },
                             onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, scope = scope,
                         )
@@ -315,30 +326,41 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
                 sideBySide && !theater && panelOpen -> {
-                    val v = playerVideoSize(boxW - Sizes.sidePanel, boxH)
-                    // why: the video stops growing at 70% of the height; the side panel takes the width it leaves and the details keep the video's width
-                    val panelW = (boxW - v.width).coerceAtMost(Sizes.sidePanelMax)
-                    Row(Modifier.fillMaxSize(), Arrangement.Center) {
-                        Column(Modifier.width(v.width).verticalScroll(rememberScrollState())) {
-                            video(Modifier.size(v))
-                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
+                    val panelW = (boxW * 0.3f).coerceIn(Sizes.sidePanel, Sizes.sidePanelMax)
+                    val columnW = boxW - panelW
+                    val page = rememberScrollState()
+                    Row(Modifier.fillMaxSize()) {
+                        // why: the video band spans the column, letterboxed in black, so no app-coloured strips sit beside the video
+                        Column(Modifier.width(columnW).verticalScroll(page)) {
+                            video(Modifier.fillMaxWidth().height(playerVideoHeight(columnW, boxH)))
+                            if (n != null) {
+                                Details(n, es.positionMillis, controller::seekTo)
+                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                            }
                         }
-                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).fillMaxHeight(), panelThumbnail(panelW))
+                        // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
+                        Column(Modifier.width(panelW).fillMaxHeight()) {
+                            if (titleBar) WindowTitleBar()
+                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW))
+                        }
                     }
                 }
                 else -> {
-                    val v = playerVideoSize(boxW, boxH)
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                        video(Modifier.size(v))
-                        Column(Modifier.width(v.width)) {
-                            if (n != null) Details(n, es.positionMillis, controller::seekTo)
-                            if (panelOpen && n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(v.width))
+                    val page = rememberScrollState()
+                    Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
+                        video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, theater)))
+                        if (n != null) Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
+                            Details(n, es.positionMillis, controller::seekTo)
+                            // why: comments can page forever, so a stacked panel sits above them where it stays reachable
+                            if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
+                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
                         }
                     }
                 }
             }
+            if (titleBar && !(sideBySide && !theater && panelOpen)) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     } }
 }
 
@@ -357,6 +379,7 @@ private fun Controls(
     onCollapse: () -> Unit,
     onTheater: () -> Unit,
     onFullscreen: () -> Unit,
+    onPip: () -> Unit,
     onPanel: () -> Unit,
     onShoot: () -> Unit,
     onStats: () -> Unit,
@@ -513,6 +536,7 @@ private fun Controls(
                             stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
                         )
                     }
+                    if (!n.audioOnly) IconButton(onPip) { Icon(Icons.Default.PictureInPictureAlt, stringResource(Res.string.player_pip)) }
                     IconButton(onFullscreen) {
                         if (fullscreen) Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
                         else Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))
@@ -587,9 +611,9 @@ private fun Details(
             n.detail?.category?.let { categoryLabelOrSourceName(it) },
         ).joinToString(" · ")
         if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        n.detail?.description?.takeIf { it.isNotBlank() }?.let {
+        n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.md).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md)) {
-                Text(it, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                LinkedText(it, LinkContext(n.item.source, n.item.sourceId), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, current = n.item, onSeek = onSeek)
                 TextButton({ expanded = !expanded }) {
                     Text(stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more))
                 }
@@ -603,7 +627,7 @@ private fun shortError(s: String) = s.lineSequence().first().trim().take(160)
 @Composable
 private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
     Box(modifier) {
-        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Fit, alpha = 0.6f)
+        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Fit, alpha = 0.6f)
         AudioOnlyBadge(Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
     }
 }

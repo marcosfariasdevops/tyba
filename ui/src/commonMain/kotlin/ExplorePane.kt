@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,7 +52,7 @@ internal const val ALL_SOURCES = EXPLORE_ALL
 /** [sections]: each feeding source's sections, in source order. [section] null: the All view, every source's first section newest first. */
 internal class ExploreView(
     val sources: List<BrowseSource>, val source: String, val sections: List<Pair<BrowseSource, List<FeedSection>>>?, val section: FeedSection?,
-    val sectionsError: String?, val state: FeedState?, val loadMore: (() -> Unit)?,
+    val sectionsError: String?, val state: FeedState?, val list: PagedList,
     val resetScope: () -> Unit, val pickSection: (String, String) -> Unit,
 )
 
@@ -60,11 +63,11 @@ internal fun rememberExplore(explore: ExploreSession, grid: LazyGridState, sourc
     val st by explore.state.collectAsState()
     LaunchedEffect(st?.source, st?.section?.id) { grid.scrollToItem(0) }
     val state = st
-    if (sources.isEmpty() || state == null) return null
+    if (sources.isEmpty() || state == null || state.hidden) return null
     val byId = sources.associateBy { it.key }
     return ExploreView(
         sources, state.source, state.sections?.map { (s, l) -> byId.getValue(s) to l }, state.section, state.sectionsError, state.feed,
-        loadMore = explore::loadMore,
+        list = explore,
         resetScope = { scope.picked = emptySet() },
         pickSection = { s, id -> explore.pickSection(s, id); if (ids.size > 1) scope.picked = setOf(s) },
     )
@@ -74,33 +77,40 @@ internal val ExploreView.hasBar get() = (source != ALL_SOURCES && sources.size >
 
 private val ExploreView.namedSections get() = sections.orEmpty().flatMap { it.second }.filter { it.title.isNotEmpty() }
 
-/** One source in scope: its "source x" chip and its sections inline. Two or more: one "Sections" chip with a popup grouped by source. */
+// why: one source in scope has room for its sections inline (the rest behind "+N"); two or more share one Sections chip with a popup grouped by source
 @Composable
 internal fun ExploreBar(
     view: ExploreView, icons: Map<String, ByteArray>, modifier: Modifier = Modifier, searching: Boolean = false, onLeaveSearch: () -> Unit = {},
-) = ChipRow(modifier) {
+) {
     val texts = LocalExtensionTexts.current
     if (view.source == ALL_SOURCES) {
-        SectionsPopupChip(view, icons, onLeaveSearch)
-        return@ChipRow
+        OverflowChipRow(listOf(ChipSegment(listOf(RowChip("sections", false, pinned = true) { SectionsPopupChip(view, icons, onLeaveSearch) }))), modifier)
+        return
     }
     val src = view.sources.first { it.key == view.source }
     val name = texts.of(src.extensionId, src.name)
-    if (view.sources.size > 1) {
-        val label = stringResource(Res.string.explore_show_all_sources)
+    val label = stringResource(Res.string.explore_show_all_sources)
+    val sourceChip = if (view.sources.size > 1) RowChip("source", true, pinned = true) {
         FilterChip(
             true, view.resetScope, { Text(name) }, Modifier.semantics { contentDescription = label },
             leadingIcon = { ExtensionIcon(name, icons[src.key], FilterChipDefaults.IconSize) },
             trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
-    }
-    view.sections.orEmpty().firstOrNull { it.first.key == src.key }?.second.orEmpty().filter { it.title.isNotEmpty() }.forEach { sec ->
+    } else null
+    val sections = view.sections.orEmpty().firstOrNull { it.first.key == src.key }?.second.orEmpty().filter { it.title.isNotEmpty() }.map { sec ->
         // why: while searching the feed is not what is on screen, so no section reads as picked
-        FilterChip(
-            !searching && view.section?.id == sec.id, { onLeaveSearch(); view.pickSection(src.key, sec.id) }, { Text(texts.of(src.extensionId, sec.title)) },
-            leadingIcon = { Icon(feedSectionIcon(sec.title), null, Modifier.size(FilterChipDefaults.IconSize)) },
-        )
+        val picked = !searching && view.section?.id == sec.id
+        RowChip("section/${sec.id}", picked) {
+            FilterChip(
+                picked, { onLeaveSearch(); view.pickSection(src.key, sec.id) }, { Text(texts.of(src.extensionId, sec.title)) },
+                leadingIcon = { Icon(feedSectionIcon(sec.title), null, Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+        }
     }
+    OverflowChipRow(
+        listOfNotNull(sourceChip?.let { ChipSegment(listOf(it)) }, ChipSegment(sections, collapseRank = 0, title = stringResource(Res.string.explore_sections))),
+        modifier,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -150,22 +160,19 @@ internal fun ExplorePane(
         return@Column
     }
     val state = view.state
+    val end by view.list.end.collectAsState()
     LoadingBar(view.sections == null || state?.loading == true)
     state?.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
     }
     when {
         layout == null -> {}
-        state == null || (state.loading && state.items.isEmpty()) -> MediaGrid(layout) { loadingSkeletons(layout) }
-        state.items.isEmpty() && state.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
+        state == null || (state.loading && state.loaded == 0) -> MediaGrid(layout) { loadingSkeletons(layout) }
+        state.loaded == 0 && state.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
         else -> MediaGrid(layout, grid) {
             sourcedItems(state.items, layout, subs, names, icons, onSubscribe)
             if (state.loading) moreSkeletons(layout)
-            else if (state.cursor != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                TextButton({ view.loadMore?.invoke() }, Modifier.fillMaxWidth().padding(Spacing.sm)) {
-                    Text(stringResource(Res.string.browse_load_more))
-                }
-            }
+            else if (end != ListEnd.NONE) pagedFooter(view.list)
         }
     }
 }

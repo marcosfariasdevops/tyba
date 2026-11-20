@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
@@ -9,14 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePartPosition
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePosition
-import io.gitlab.marcosfariasdev.tyba.core.library.takeNext
+import io.gitlab.marcosfariasdev.tyba.core.library.advanceQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.retreatQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.upNext
+import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -125,6 +128,7 @@ public class PlayerController(
     internal var actions: Map<SegmentCategory, SegmentAction> = emptyMap()
         private set
     private var queueHasNext = false
+    private var queueHasPrevious = false
     private var wasPlaying = false
     private var lastRecordMillis = 0L
     private var loadJob: Job? = null
@@ -142,7 +146,7 @@ public class PlayerController(
         scope.launch { engine.state.collect { onState(it) } }
         scope.launch { engine.events.collect { onEvent(it) } }
         scope.launch { library.segmentActions().collect { actions = it } }
-        scope.launch { library.queue().collect { queueHasNext = it.isNotEmpty(); updateNavigation() } }
+        scope.launch { library.queue().collect { queueHasNext = it.upNext().isNotEmpty(); queueHasPrevious = it.pointerIndex() > 0; updateNavigation() } }
     }
 
     private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> =
@@ -153,7 +157,7 @@ public class PlayerController(
     private fun updateNavigation() {
         val np = _nowPlaying.value
         engine.setQueueNavigation(
-            hasPrevious = played.isNotEmpty() || (np?.partIndex ?: 0) > 0,
+            hasPrevious = played.isNotEmpty() || queueHasPrevious || (np?.partIndex ?: 0) > 0,
             hasNext = queueHasNext || nextPart(np) != null,
         )
     }
@@ -224,7 +228,7 @@ public class PlayerController(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val msg = e.message ?: e.toString()
+            val msg = e.errorText()
             _nowPlaying.update { it?.copy(loading = false, error = msg) }
             _notices.emit(PlayerNotice.Failed(msg))
         }
@@ -241,7 +245,8 @@ public class PlayerController(
     public fun seekTo(ms: Long): Unit = engine.seekTo(ms.coerceAtLeast(0))
     public fun seekBy(deltaMs: Long): Unit = seekTo(engine.state.value.positionMillis + deltaMs)
     public fun seekToFraction(f: Float) {
-        engine.state.value.durationMillis?.let { seekTo((it * f.coerceIn(0f, 1f)).toLong()) }
+        val es = engine.state.value
+        es.durationMillis?.let { seekTo(es.seekableStartMillis + ((it - es.seekableStartMillis) * f.coerceIn(0f, 1f)).toLong()) }
     }
 
     /** Carries out [a] when it acts on playback and returns true; returns false for the window's and the view's own actions (fullscreen, theater, stats, screenshot). */
@@ -324,7 +329,7 @@ public class PlayerController(
                 engine.setSpeed(if (np.live) 1f else s.speed)
                 if (s.playing) engine.play() else engine.pause()
             }
-            .onFailure { scope.launch { _notices.emit(PlayerNotice.Failed(it.message ?: it.toString())) } }
+            .onFailure { scope.launch { _notices.emit(PlayerNotice.Failed(it.errorText())) } }
     }
 
     public fun setLoop(on: Boolean) { _loop.value = on }
@@ -375,15 +380,21 @@ public class PlayerController(
 
     public suspend fun next() {
         nextPart(_nowPlaying.value)?.let { return partJob(it).join() }
-        launchLoad { library.takeNext()?.let { start(it, push = true) } }.join()
+        launchLoad { library.advanceQueue()?.let { start(it, push = true) } }.join()
     }
 
     public suspend fun previous() {
         val np = _nowPlaying.value ?: return
         if (engine.state.value.positionMillis > RESTART_MILLIS) return seekTo(0)
         np.partIndex?.takeIf { it > 0 }?.let { return partJob(it - 1).join() }
-        if (played.isEmpty()) return seekTo(0)
-        launchLoad { library.playNext(np.item); start(played.removeLast(), push = false) }.join()
+        launchLoad {
+            val queued = library.retreatQueue(np.item)
+            when {
+                queued != null -> start(queued, push = false)
+                played.isEmpty() -> seekTo(0)
+                else -> start(played.removeLast(), push = false)
+            }
+        }.join()
     }
 
     public suspend fun close() {

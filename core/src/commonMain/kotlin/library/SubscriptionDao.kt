@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
 public interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE") public fun observe(): Flow<List<Subscription>>
     @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE") public suspend fun list(): List<Subscription>
-    @Query("SELECT * FROM subscriptions WHERE lastError IS NOT NULL ORDER BY name COLLATE NOCASE") public fun observeFailed(): Flow<List<Subscription>>
+    // why: keep 'source-limit@' in step with SOURCE_LIMIT_PREFIX in SmartUpdates.kt
+    @Query("SELECT * FROM subscriptions WHERE lastError IS NOT NULL AND lastError NOT LIKE 'source-limit@%' ORDER BY name COLLATE NOCASE") public fun observeFailed(): Flow<List<Subscription>>
     @Query("SELECT * FROM subscriptions WHERE source = :source AND creatorId = :creatorId") public suspend fun get(source: String, creatorId: String): Subscription?
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertIgnore(subs: List<Subscription>): List<Long>
     @Upsert public suspend fun upsert(sub: Subscription)
@@ -21,12 +22,16 @@ public interface SubscriptionDao {
     @Query("UPDATE subscriptions SET alwaysArchiveSinceMillis = :since WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setAlwaysArchive(source: String, creatorId: String, since: Long?)
     @Query("DELETE FROM subscriptions") public suspend fun deleteAll()
+    @Query("SELECT COUNT(*) FROM subscriptions WHERE source = :source") public suspend fun countOf(source: String): Int
     @Query("UPDATE subscriptions SET category = :category WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setCategory(source: String, creatorId: String, category: String)
+    @Query("UPDATE subscriptions SET category = NULL") public suspend fun clearCategories()
     // why: Room cannot reference RSS_SOURCE here; keep 'rss' in step with it.
     @Query("SELECT * FROM subscriptions WHERE avatar IS NULL AND source != 'rss' ORDER BY addedAtMillis DESC") public suspend fun missingAvatars(): List<Subscription>
     @Query("UPDATE subscriptions SET avatar = :avatar WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setAvatar(source: String, creatorId: String, avatar: String)
+    @Query("UPDATE subscriptions SET uploadGapMillis = :gap WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setUploadGap(source: String, creatorId: String, gap: Long?)
     @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setError(source: String, creatorId: String, error: String?)
 }

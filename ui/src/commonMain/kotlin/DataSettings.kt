@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
@@ -53,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.autoBackupIfDue
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryMode
+import io.gitlab.marcosfariasdev.tyba.core.library.clearCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
@@ -91,7 +93,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
     }
 
-    fun launchOp(errorKey: suspend (Throwable) -> String = { getString(Res.string.common_failed, it.message ?: it.toString()) }, block: suspend () -> String) {
+    fun launchOp(errorKey: suspend (Throwable) -> String = { getString(Res.string.common_failed, it.errorText()) }, block: suspend () -> String) {
         scope.launch {
             busy = true
             try { notices.show(try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { errorKey(e) }) } finally { busy = false }
@@ -124,7 +126,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
         if (file != null) scope.launch {
             try { pendingRestore = library.previewRestore(file.readBytes()) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
-                notices.show(getString(Res.string.common_failed, e.message ?: e.toString()))
+                notices.show(getString(Res.string.common_failed, e.errorText()))
             }
         }
     }
@@ -206,6 +208,16 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             ),
             mode,
         ) { scope.launch { library.setCategoryMode(it) } }
+        var confirmClear by remember { mutableStateOf(false) }
+        ActionRow(stringResource(Res.string.data_clear_categories), stringResource(Res.string.data_clear_categories_hint), stringResource(Res.string.data_clear_categories_action), !busy) { confirmClear = true }
+        if (confirmClear) ConfirmDialog(
+            title = stringResource(Res.string.data_clear_categories_title),
+            text = stringResource(Res.string.data_clear_categories_body),
+            confirmLabel = stringResource(Res.string.data_clear_categories_action),
+            destructive = true,
+            onConfirm = { launchOp { library.clearCategories(); getString(Res.string.data_categories_cleared) } },
+            onDismiss = { confirmClear = false },
+        )
         ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
         ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
     }

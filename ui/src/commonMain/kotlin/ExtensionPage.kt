@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.core.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.core.player.commentSurfaces
+import io.gitlab.marcosfariasdev.tyba.core.player.setSourceComments
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics
@@ -80,11 +84,21 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         }
         SectionHeader(stringResource(Res.string.ext_settings_title))
         RateLimitRow(library, ext.id)
+        CommentsRow(library, ext.id)
         m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
     }
 }
 
 private val RATE_PRESETS = listOf(10, 30, 60, 120)
+
+@Composable
+private fun CommentsRow(library: Library, extensionId: String) {
+    val s by remember(library, extensionId) { library.commentSurfaces(extensionId, null, false) }.collectAsState(CommentSurfaces())
+    if (s.below.off == SurfaceOff.UNSUPPORTED) return
+    val scope = rememberCoroutineScope()
+    val hint = if (s.belowSwitch) Res.string.ext_comments_hint else Res.string.ext_comments_all_off
+    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch) { scope.launch { library.setSourceComments(extensionId, it) } }
+}
 
 @Composable
 private fun RateLimitRow(library: Library, extensionId: String) {

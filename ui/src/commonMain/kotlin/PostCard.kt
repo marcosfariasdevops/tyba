@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.semantics.contentDescription
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -60,8 +61,8 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
             if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }
                 var overflow by remember(post.id) { mutableStateOf(false) }
-                Text(
-                    post.text, style = MaterialTheme.typography.bodyMedium,
+                LinkedText(
+                    post.text, LinkContext(source), style = MaterialTheme.typography.bodyMedium,
                     maxLines = if (expanded) Int.MAX_VALUE else 6, overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
                 )
@@ -70,9 +71,9 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
             val image = stringResource(Res.string.channel_post_image)
             when (post.images.size) {
                 0 -> {}
-                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Crop)
+                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection(), contentScale = ContentScale.Crop)
                 else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit) }
+                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection(), contentScale = ContentScale.Fit) }
                 }
             }
             post.video?.let { v ->

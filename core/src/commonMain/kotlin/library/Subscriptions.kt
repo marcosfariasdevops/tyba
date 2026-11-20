@@ -60,7 +60,8 @@ public class Subscriptions internal constructor(private val library: Library) {
         tx.immediateTransaction {
             val now = library.clock()
             val unique = subs.distinctBy { it.key }
-            val added = db.subscriptions().insertIgnore(unique.map { it.copy(addedAtMillis = now) }).count { it != -1L }
+            // why: one millisecond apart, so the refresh round (oldest added first among equals) follows the import file's order
+            val added = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) }).count { it != -1L }
             val subscribed = db.subscriptions().list().map { it.key }.toSet()
             var touched = 0
             for ((name, keys) in groups) {
@@ -72,5 +73,10 @@ public class Subscriptions internal constructor(private val library: Library) {
             }
             ImportResult(added, unique.size - added, touched, skipped)
         }
-    }.also { if (it.added > 0) library.fetchMissingAvatarsLater() }
+    }.also {
+        if (it.added > 0) {
+            library.refreshLater()
+            library.fetchMissingAvatarsLater()
+        }
+    }
 }

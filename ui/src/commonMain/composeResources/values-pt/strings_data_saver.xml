@@ -11,4 +11,5 @@
     <string name="datasaver_images_off_hint">Miniaturas, ícones e banners dos canais ficam em branco. Imagens já no aparelho continuam aparecendo.</string>
     <string name="playback_audio_quality">Qualidade de áudio padrão</string>
     <string name="playback_audio_quality_hint">Usada quando a fonte oferece mais de uma. Baixa: até 64 kb/s. Média: até 128 kb/s. Alta: a melhor.</string>
+    <string name="comments_load_more">Carregar mais comentários</string>
 </resources>

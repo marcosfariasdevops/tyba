@@ -128,4 +128,32 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v10To11KeepsQueueWithNoPointer() = runBlocking<Unit> {
+        val file = fileAt(10) {
+            execSQL("INSERT INTO queue (id, position, source, itemId, type, title, url) VALUES (1, 0, 'rss', 'a', 'VIDEO', 't', 'u')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val rows = db.queue().list()
+        assertEquals(listOf("a"), rows.map { it.itemId })
+        assertEquals(false, rows.single().current)
+        db.queue().setCurrent(1)
+        assertEquals(true, db.queue().list().single().current)
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v12To13KeepsPlaylistsAsPlainOnes() = runBlocking<Unit> {
+        val file = fileAt(12) {
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'Mix', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val p = db.playlists().list().single()
+        assertEquals(false, p.smart)
+        val folder = db.playlists().insertFolder(PlaylistFolder(name = "F"))
+        db.playlists().insertFolderMembers(listOf(PlaylistFolderMember(folder, p.id)))
+        assertEquals(1, db.playlists().listFolderMembers().size)
+        db.close()
+        file.delete()
+    }
 }

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,12 +34,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.core.player.hasTimedComments
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.core.player.commentSurfaces
+import io.gitlab.marcosfariasdev.tyba.core.player.commentThreads
 import io.gitlab.marcosfariasdev.tyba.core.player.timedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
@@ -57,6 +61,8 @@ internal class CommentsUi(
     val mode: CommentsMode,
     val chat: ChatState?,
     val track: TimedCommentsTrack?,
+    // why: comments below the video do not depend on [mode], which only picks how timed comments and chat are drawn
+    val below: CommentThreads? = null,
 ) {
     /** The control on the bar: only for items with chat or time-synced comments. */
     val available get() = chatOn || timedOn
@@ -72,11 +78,20 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val source = n?.item?.source
     val sourceId = n?.item?.sourceId
     val live = n != null && isLive(n)
-    val chatOn by produceState(false, source, sourceId, live) { value = live && source != null && library.hasChat(source, sourceId) }
-    val timedOn by produceState(false, source, sourceId, live) { value = !live && source != null && library.hasTimedComments(source, sourceId) }
+    val surfaces by remember(library, source, sourceId, live) { source?.let { library.commentSurfaces(it, sourceId, live) } ?: flowOf(CommentSurfaces()) }.collectAsState(CommentSurfaces())
+    val chatOn = surfaces.chat.on
+    val timedOn = surfaces.timed.on
+    val belowOn = surfaces.below.on
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track)
+    // why: each item's threads get their own scope, so their autoload collector stops when the item changes
+    val below = n?.item?.takeIf { belowOn }?.let { i ->
+        key(i.source, i.sourceId, i.itemId) {
+            val scope = rememberCoroutineScope()
+            remember { library.commentThreads(scope, i.source, i.sourceId, i.itemId) }
+        }
+    }
+    return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below)
 }
 
 /** The track for the playing part (or item), loaded as the position moves by 5 s or more or jumps; null when [enabled] is false. */

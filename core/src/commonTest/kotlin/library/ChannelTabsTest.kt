@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
@@ -23,10 +24,26 @@ private fun list(vararg ids: String, cursor: String? = null) = TabPage(items = i
 
 private class Fixture(scope: TestScope, val cache: Map<CreatorTab, TabPage> = emptyMap(), var fetcher: suspend (CreatorTab, String?) -> TabPage = { _, _ -> TabPage() }) {
     val calls = mutableListOf<Pair<CreatorTab, String?>>()
-    val tabs = ChannelTabs(scope.backgroundScope, { cache[it] }, { t, c -> calls += t to c; fetcher(t, c) })
+    val distractions = MutableStateFlow(Distractions())
+    var busy = false
+    val tabs = ChannelTabs(scope.backgroundScope, { cache[it] }, { t, c -> calls += t to c; fetcher(t, c) }, distractions, busy = { busy })
 }
 
 class ChannelTabsTest {
+    @Test fun aBusyChannelSourcePausesTheSelectedTab() = runTest {
+        val f = Fixture(this) { _, c -> if (c == null) list("a", cursor = "n") else list("b") }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        f.busy = true
+        f.tabs.nearEnd()
+        assertEquals(ListEnd.BUSY, f.tabs.end.value)
+        assertEquals(1, f.calls.size)
+        f.busy = false
+        f.tabs.loadMore()
+        runCurrent()
+        assertEquals(2, f.calls.size)
+    }
+
     @Test fun defaultTab() = runTest {
         fun pick(avail: List<CreatorTab>, pref: CreatorTab? = null) = Fixture(this).tabs.also { it.setTabs(avail, pref) }.selected.value
         assertEquals(VIDEOS, pick(listOf(SHORTS, VIDEOS)))
@@ -113,5 +130,34 @@ class ChannelTabsTest {
         runCurrent()
         assertEquals(VIDEOS, f.tabs.selected.value)
         assertEquals(1, f.calls.size)
+    }
+
+    @Test fun hiddenShortsAndLivesLeaveTheTabsAndTheItems() = runTest {
+        val page = TabPage(items = listOf(item("v"), Item("s", ContentType.VIDEO, "s", "u", short = true), Item("l", ContentType.LIVE, "l", "u")))
+        val f = Fixture(this, mapOf(VIDEOS to page), { _, _ -> page })
+        f.distractions.value = Distractions(hideShorts = true, hideLives = true)
+        runCurrent()
+        f.tabs.setTabs(listOf(VIDEOS, SHORTS, LIVE))
+        runCurrent()
+        assertEquals(listOf(VIDEOS), f.tabs.tabs.value)
+        assertEquals(listOf("v"), f.tabs.state(VIDEOS).value.page!!.items.map { it.id })
+        assertEquals(3, f.tabs.state(VIDEOS).value.loaded)
+    }
+
+    @Test fun togglingThePrefUpdatesLoadedTabsAndLeavesAHiddenSelection() = runTest {
+        val page = TabPage(items = listOf(Item("s", ContentType.VIDEO, "s", "u", short = true)))
+        val f = Fixture(this, mapOf(SHORTS to page), { _, _ -> page })
+        f.tabs.setTabs(listOf(VIDEOS, SHORTS), SHORTS)
+        runCurrent()
+        assertEquals(SHORTS, f.tabs.selected.value)
+        f.distractions.value = Distractions(hideShorts = true)
+        runCurrent()
+        assertEquals(listOf(VIDEOS), f.tabs.tabs.value)
+        assertEquals(VIDEOS, f.tabs.selected.value)
+        assertTrue(f.tabs.state(SHORTS).value.page!!.items.isEmpty())
+        f.distractions.value = Distractions()
+        runCurrent()
+        assertEquals(listOf(VIDEOS, SHORTS), f.tabs.tabs.value)
+        assertEquals(1, f.tabs.state(SHORTS).value.page!!.items.size)
     }
 }

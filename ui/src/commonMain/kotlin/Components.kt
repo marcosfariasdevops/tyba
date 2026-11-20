@@ -61,6 +61,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -113,9 +115,31 @@ internal class Notices(val host: SnackbarHostState, private val scope: Coroutine
     fun show(message: String, action: String? = null, onAction: () -> Unit = {}) {
         scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
     }
+
+    /** Like [show], for an action that suspends; the caller is not held while the snackbar is up. */
+    fun showSuspending(message: String, action: String, onAction: suspend () -> Unit) {
+        scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
+    }
 }
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
+
+/** A snackbar host drawn with the theme's shape and colour roles; the app's and the player's hosts both use it. */
+@Composable
+internal fun ThemedSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    SnackbarHost(state, modifier) { data ->
+        Snackbar(
+            data,
+            Modifier.padding(Spacing.md),
+            shape = MaterialTheme.shapes.medium,
+            containerColor = colors.inverseSurface,
+            contentColor = colors.inverseOnSurface,
+            actionColor = colors.inversePrimary,
+            dismissActionContentColor = colors.inverseOnSurface,
+        )
+    }
+}
 
 /** True when the app runs with a mouse and keyboard (the desktop build). */
 internal val LocalDesktop = staticCompositionLocalOf { false }
@@ -128,6 +152,7 @@ internal class Shell(
     val reselectedRoutes: SharedFlow<String>,
     val topNav: Boolean = false,
     val openFailedSubscriptions: () -> Unit = {},
+    val openPlaylist: (RemotePlaylistRoute) -> Unit = {},
 )
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
@@ -324,9 +349,11 @@ internal fun SkeletonCard(large: Boolean = false) {
     }
 }
 
-/** Measures like [FilterBar]'s [ChipRow]; keep in step when it changes. */
+/** Measures like [FilterBar]'s [OverflowChipRow]; keep in step when it changes. */
 @Composable
-internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = ChipRow(modifier) {
+internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically,
+) {
     // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
     repeat(4) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
 }
@@ -390,30 +417,11 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
             },
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
-        if (imageUrl != null) AsyncImage(imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (imageUrl != null) AsyncImage(imageUrl, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
     }
 }
 
-@Composable
-internal fun ChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val scroll = rememberScrollState()
-    Row(
-        modifier.fillMaxWidth().semantics { isTraversalGroup = true }.fadeScrolledEdges(scroll).horizontalScroll(scroll).padding(horizontal = Spacing.gutter),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-// why: a chip cut at the row's edge reads as a layout bug; a fade says the row scrolls
-private fun Modifier.fadeScrolledEdges(scroll: ScrollState) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    val fade = Spacing.xxl.toPx().coerceAtMost(size.width / 4)
-    if (scroll.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
-    if (scroll.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
-}
-
-/** A scrolling card under the chip it belongs to, for choices too many for a [ChipRow]; call it inside a Box with the chip. */
+/** A scrolling card under the chip it belongs to, for choices too many for one line; call it inside a Box with the chip. */
 @Composable
 internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val gap = with(LocalDensity.current) { Spacing.xs.roundToPx() }
@@ -431,11 +439,12 @@ internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.(
     }
 }
 
-@Composable
-internal fun GroupChips(groups: List<Group>, selected: Long?, onSelect: (Long?) -> Unit) {
-    FilterChip(selected == null, { onSelect(null) }, { Text(stringResource(Res.string.common_all)) })
-    groups.forEach { g -> FilterChip(selected == g.id, { onSelect(g.id) }, { Text(g.name) }) }
-}
+/** "All" (kept inline) then one chip per group, pick one; collapses after the categories. */
+internal fun groupSegment(groups: List<Group>, selected: Long?, title: String, onSelect: (Long?) -> Unit) = ChipSegment(
+    listOf(RowChip("all", selected == null, pinned = true) { FilterChip(selected == null, { onSelect(null) }, { Text(stringResource(Res.string.common_all)) }) }) +
+        groups.map { g -> RowChip("group/${g.id}", selected == g.id) { FilterChip(selected == g.id, { onSelect(g.id) }, { Text(g.name) }) } },
+    collapseRank = 1, title = title,
+)
 
 // why: stacked, so reordering costs a row one icon's width instead of two
 @Composable

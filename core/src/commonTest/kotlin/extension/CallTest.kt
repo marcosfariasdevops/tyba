@@ -70,6 +70,9 @@ class CallTest {
     @Test fun errorTextFallbacks() {
         assertEquals("x", IllegalStateException("x").errorText())
         assertEquals("IllegalStateException", IllegalStateException().errorText())
+        assertEquals("boom", RuntimeException(null, IllegalStateException("boom")).errorText())
+        assertEquals("IllegalStateException", IllegalStateException("null").errorText())
+        assertEquals("IllegalStateException", IllegalStateException("  ").errorText())
         assertEquals("error", object : Exception() {}.errorText())
     }
 }

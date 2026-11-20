@@ -5,6 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 public const val AUTO_CATEGORY_SETTING: String = "groups.autoCategory"
 public const val VIDEO_CATEGORY_SETTING: String = "feed.videoCategories"
@@ -62,7 +66,10 @@ public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, 
 public fun Library.filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
     when (mode) {
         CategoryMode.VIDEO -> feedCategories()
-        else -> subscriptionCategories(mode).map { byKey -> byKey.values.flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
+        CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), hiddenCategories()) { byKey, hidden ->
+            byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        }
+        CategoryMode.OFF -> flowOf(emptyList())
     }.map { mode to it }
 }
 
@@ -79,12 +86,46 @@ internal fun channelCategory(newestFirst: List<String>): String {
 }
 
 /** Feed categories with at least one item, most items first. */
-public fun Library.feedCategories(): Flow<List<String>> = db.itemCategories().observe().map { all ->
-    all.map { it.category }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+public fun Library.feedCategories(): Flow<List<String>> = db.itemCategories().observeMostUsed()
+
+// why: categories and filings wait here and land in one transaction per batch; [cached] covers the ones not written yet
+private class CategoryWrites(private val lib: Library) {
+    private val categories = LinkedHashMap<Pair<String, String>, ItemCategory>()
+    private val filings = ArrayList<Pair<Subscription, String>>()
+    private val rule = FlushRule()
+    var filed = 0
+        private set
+
+    fun cached(item: FeedItem): String? = categories[item.source to item.itemId]?.category
+
+    suspend fun put(entry: ItemCategory) {
+        categories[entry.source to entry.itemId] = entry
+        if (rule.due(categories.size + filings.size)) flush()
+    }
+
+    suspend fun file(sub: Subscription, category: String) {
+        filings += sub to category
+        if (rule.due(categories.size + filings.size)) flush()
+    }
+
+    suspend fun flush() {
+        if (categories.isEmpty() && filings.isEmpty()) return
+        lib.db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                lib.db.itemCategories().putAll(categories.values.toList())
+                for ((sub, category) in filings) if (lib.fileNow(sub, category)) filed++
+            }
+        }
+        categories.clear()
+        filings.clear()
+        rule.flushed()
+    }
 }
 
-private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem): String? {
+private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem, writes: CategoryWrites, pause: Long = 0): String? {
+    writes.cached(item)?.let { return it }
     db.itemCategories().get(item.source, item.itemId)?.let { return it }
+    if (pause > 0) delay(pause)
     val category = try {
         rt.detail(item.itemId).category?.trim().orEmpty()
     } catch (e: CancellationException) {
@@ -92,56 +133,65 @@ private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem): St
     } catch (e: Exception) {
         return null
     }
-    db.itemCategories().put(ItemCategory(item.source, item.itemId, category))
+    writes.put(ItemCategory(item.source, item.itemId, category))
     return category
 }
+
+/** Pause before each detail call to a source under heavy load. */
+public const val HEAVY_CATEGORY_PAUSE_MILLIS: Long = 1_000
 
 /**
  * Reads the source's category of items through their detail, cached per item, for whichever switch is on:
  * auto-grouping puts every subscription not looked at yet into the group for the most common category of its
  * [CHANNEL_SAMPLE] newest items (looked at once, so taking it out of the group sticks); video categories fills in
  * up to [VIDEO_BATCH] items per source from the last 30 days, newest first. A failed call is retried on the next run.
- * Returns how many subscriptions it filed into a group.
+ * A source under heavy load waits for the refresh round, takes only channels refreshed without error and pauses between calls.
+ * Results are written in batches. Returns how many subscriptions it filed into a group.
  */
 public suspend fun Library.categorizePending(): Int = categorizing.withLock {
     val channels = prefValue(AutoCategoryPref)
     val videos = prefValue(VideoCategoriesPref)
     if (!channels && !videos) return 0
-    var filed = 0
+    val writes = CategoryWrites(this)
     val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE }
-    for ((source, ofSource) in subs.groupBy { it.source }) {
-        val pending = if (channels) ofSource.filter { it.category == null } else emptyList()
-        val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
-        if (pending.isEmpty() && items.isEmpty()) continue
-        try { callSourceOrNull(source) { rt ->
-            var failures = 0
-            for (sub in pending) {
-                val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)
-                if (recent.isEmpty()) continue
-                val categories = recent.map { categoryOf(rt, it) }
-                if (null in categories) { if (++failures >= MAX_FAILURES_IN_A_ROW) break else continue }
+    try {
+        for ((source, ofSource) in subs.groupBy { it.source }) {
+            val heavy = isHeavyLoad(source)
+            if (heavy) updates.first { !it.running }
+            val pause = if (heavy) HEAVY_CATEGORY_PAUSE_MILLIS else 0
+            val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()
+            val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
+            if (pending.isEmpty() && items.isEmpty()) continue
+            try { callSourceOrNull(source) { rt ->
+                var failures = 0
+                for (sub in pending) {
+                    val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)
+                    if (recent.isEmpty()) continue
+                    val categories = recent.map { categoryOf(rt, it, writes, pause) }
+                    if (null in categories) { if (++failures >= MAX_FAILURES_IN_A_ROW) break else continue }
+                    failures = 0
+                    writes.file(sub, channelCategory(categories.filterNotNull()))
+                }
                 failures = 0
-                if (file(sub, channelCategory(categories.filterNotNull()))) filed++
-            }
-            failures = 0
-            for (item in items) {
-                if (categoryOf(rt, item) == null) { if (++failures >= MAX_FAILURES_IN_A_ROW) break } else failures = 0
-            }
-        } } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+                for (item in items) {
+                    if (categoryOf(rt, item, writes, pause) == null) { if (++failures >= MAX_FAILURES_IN_A_ROW) break } else failures = 0
+                }
+            } } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+        }
+    } finally {
+        withContext(NonCancellable) { writes.flush() }
     }
-    filed
+    writes.filed
 }
 
-// why: a group the user already named like the category (any case) is adopted rather than duplicated
-private suspend fun Library.file(sub: Subscription, category: String): Boolean = db.useWriterConnection { tx ->
-    tx.immediateTransaction {
-        db.subscriptions().setCategory(sub.source, sub.creatorId, category)
-        if (category.isEmpty()) return@immediateTransaction false
-        val group = db.groups().byAutoCategory(category)
-            ?: db.groups().nameTaken(category, 0)?.copy(autoCategory = category)?.also { db.groups().update(listOf(it)) }
-            ?: Group(name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }
-        if (group.allChannels) return@immediateTransaction false
-        db.groups().addMembers(listOf(GroupMember(group.id, sub.source, sub.creatorId)))
-        true
-    }
+// why: a user group named like the category stays the user's; the category is its own row beside it. Runs inside the caller's transaction
+private suspend fun Library.fileNow(sub: Subscription, category: String): Boolean {
+    db.subscriptions().setCategory(sub.source, sub.creatorId, category)
+    if (category.isEmpty()) return false
+    val group = db.groups().byAutoCategory(category) ?: newCategory(category)
+    db.groups().addMembers(listOf(GroupMember(group.id, sub.source, sub.creatorId)))
+    return true
 }
+
+internal suspend fun Library.newCategory(category: String): Group =
+    Group(name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }

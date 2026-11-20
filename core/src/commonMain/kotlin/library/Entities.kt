@@ -27,6 +27,8 @@ public data class Subscription(
     val alwaysArchiveSinceMillis: Long? = null,
     /** The channel's category (most common among its newest items), set once by auto-grouping (AutoCategory.kt); null = not looked at yet, "" = none. */
     val category: String? = null,
+    /** The median gap between the channel's known uploads ([uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
+    val uploadGapMillis: Long? = null,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)
@@ -42,6 +44,9 @@ public data class Group(
     /** The source category this group collects when auto-grouping is on; it survives a rename. */
     val autoCategory: String? = null,
 )
+
+/** A category belongs to the app: its members come from the source, and the user can only hide it, copy it or take channels out. */
+public val Group.isCategory: Boolean get() = autoCategory != null
 
 @Entity(
     tableName = "group_members",
@@ -73,6 +78,7 @@ public data class FeedItem(
     val publishedAtMillis: Long? = null,
     val fetchedAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") val membersOnly: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val short: Boolean = false,
 )
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
@@ -156,6 +162,8 @@ public data class QueueEntry(
     val creatorName: String? = null,
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
+    // why: the queue pointer is at most one row, so rows before it are played and rows after it are up next
+    @ColumnInfo(defaultValue = "0") val current: Boolean = false,
 )
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
@@ -174,9 +182,39 @@ public data class Playlist(
     val remoteCreatorId: String? = null,
     val remoteCreatorName: String? = null,
     val remoteCreatorAvatar: String? = null,
+    /** Non-null: a smart playlist that collects feed items matching these rules (ADR 0023). */
+    val rules: SmartRules? = null,
 ) {
     val synced: Boolean get() = remoteSource != null
+    val smart: Boolean get() = rules != null
 }
+
+/** A tag over playlists: a playlist can be in any number of folders (ADR 0023). */
+@Entity(tableName = "playlist_folders")
+public data class PlaylistFolder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAtMillis: Long = 0,
+)
+
+@Entity(
+    tableName = "playlist_folder_members",
+    primaryKeys = ["folderId", "playlistId"],
+    foreignKeys = [
+        ForeignKey(PlaylistFolder::class, ["id"], ["folderId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("playlistId")],
+)
+public data class PlaylistFolderMember(val folderId: Long, val playlistId: Long)
+
+/** An item the user removed from a smart playlist, so the rules never collect it again. */
+@Entity(
+    tableName = "smart_exclusions",
+    primaryKeys = ["playlistId", "source", "itemId"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)],
+)
+public data class SmartExclusion(val playlistId: Long, val source: String, val itemId: String)
 
 @Entity(
     tableName = "playlist_items",
@@ -243,4 +281,8 @@ public class Converters {
     @TypeConverter public fun toTypes(v: String): Set<ContentType> = v.split(',').filter { it.isNotEmpty() }.map { ContentType.valueOf(it) }.toSet()
     @TypeConverter public fun fromStrings(v: Set<String>): String = v.joinToString(",")
     @TypeConverter public fun toStrings(v: String): Set<String> = v.split(',').filter { it.isNotEmpty() }.toSet()
+    @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
+    @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }
+
+private val rulesJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

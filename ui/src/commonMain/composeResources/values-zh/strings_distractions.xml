@@ -1,0 +1,15 @@
+<resources>
+    <string name="distractions_title">干扰项</string>
+    <string name="settings_distractions_hint">隐藏评论、短视频、直播、接下来播放</string>
+    <string name="distractions_comments">视频下方的评论</string>
+    <string name="distractions_comments_hint">关闭后，所有来源都不在视频下方显示评论。也可以在“扩展”中的各来源页面单独关闭。</string>
+    <string name="distractions_shorts">隐藏短视频</string>
+    <string name="distractions_shorts_hint">在订阅动态、搜索、探索和频道页面中隐藏。需要来源标记其短视频。</string>
+    <string name="distractions_lives">隐藏直播</string>
+    <string name="distractions_lives_hint">直播和即将开始的直播、其聊天以及频道的“直播”标签。</string>
+    <string name="distractions_up_next">隐藏接下来播放</string>
+    <string name="distractions_up_next_hint">播放器中的相关视频。</string>
+    <string name="distractions_explore">隐藏探索动态</string>
+    <string name="distractions_explore_hint">“浏览”只显示搜索，不显示热门和排行。</string>
+    <string name="distractions_explore_hidden">探索动态已隐藏。搜索想看的内容。</string>
+</resources>

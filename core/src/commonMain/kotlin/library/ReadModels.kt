@@ -19,6 +19,12 @@ public data class GroupedSubscriptions(
         }
     }
 
+    /** The groups the user made, in their order. */
+    public val userGroups: List<Group> by lazy { groups.filter { !it.isCategory } }
+
+    /** The categories auto-grouping made, most members first. */
+    public val categories: List<Group> by lazy { groups.filter { it.isCategory }.sortedByDescending { countOf(it.id) } }
+
     /** Empty for an unknown id. */
     public fun membersOf(groupId: Long): List<Subscription> = membersByGroup[groupId].orEmpty()
     public fun countOf(groupId: Long): Int = membersOf(groupId).size
@@ -32,6 +38,7 @@ public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> =
     combine(db.groups().observe(), db.groups().observeMembers(), db.subscriptions().observe(), db.extensions().observeInstalled(), ::GroupedSubscriptions)
 
 public fun Library.installedExtensions(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
-public fun Library.groups(): Flow<List<Group>> = db.groups().observe()
+/** The user's groups, without the categories. */
+public fun Library.groups(): Flow<List<Group>> = db.groups().observeUserGroups()
 public fun Library.extensionRepos(): Flow<List<Repo>> = db.extensions().observeRepos()
 public fun Library.grants(): Flow<List<Grant>> = db.extensions().observeGrants()

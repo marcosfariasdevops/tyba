@@ -7,7 +7,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.ui.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -109,6 +112,7 @@ fun SeekBar(
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
     val buffered = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
     val played = MaterialTheme.colorScheme.primary
+    val accessibility = LocalAccessibility.current
     val desc = stringResource(Res.string.seekbar_description)
     val state = stringResource(Res.string.a11y_sr_seek_state, formatTime(positionMillis - seekableStartMillis), formatTime(range))
 
@@ -177,7 +181,7 @@ fun SeekBar(
                         bar(0f, shown, played)
                         // why: a segment that crosses a chapter boundary is drawn in each span it covers, so its colour, not a gap, marks it
                         if (durationMillis != null) segments.forEach {
-                            bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: segmentColor(it.category))
+                            bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: accessibility.correct(segmentColor(it.category)))
                         }
                     }
                 }
@@ -195,7 +199,16 @@ fun SeekBar(
             Text(
                 parts.joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.align(Alignment.TopStart).offset(x = with(androidx.compose.ui.platform.LocalDensity.current) { (d * widthPx).toDp() }, y = (-20).dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // why: centred on the pointer but kept inside the bar, so long chapter names and the last chapter never spill past the player
+                modifier = Modifier.align(Alignment.TopStart).layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widthPx))
+                    layout(widthPx, label.height) {
+                        val x = (d * widthPx - label.width / 2f).roundToInt().coerceIn(0, widthPx - label.width)
+                        label.place(x, (-20).dp.roundToPx())
+                    }
+                },
             )
         }
     }

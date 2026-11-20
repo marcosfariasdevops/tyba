@@ -7,14 +7,23 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 public const val EXPLORE_ALL: String = "*"
 
-public data class FeedState(val items: List<SourcedItem> = emptyList(), val cursor: String? = null, val loading: Boolean = true, val error: String? = null)
+public data class FeedState(
+    val items: List<SourcedItem> = emptyList(),
+    val cursor: String? = null,
+    val loading: Boolean = true,
+    val error: String? = null,
+    /** Items fetched so far, before Distractions hide any; the Load more footer counts these. */
+    val loaded: Int = items.size,
+)
 
 public data class ExploreState(
     /** A source key, or [EXPLORE_ALL]. */
@@ -25,14 +34,21 @@ public data class ExploreState(
     val section: FeedSection?,
     val sectionsError: String?,
     val feed: FeedState?,
+    /** Explore feeds are turned off in Settings → Distractions: nothing is loaded or listed. */
+    val hidden: Boolean = false,
 )
 
-/** Explore's feeds. Not thread-safe: call from one dispatcher (the UI's). */
+/** Explore's feeds, already filtered by Distractions. Not thread-safe: call from one dispatcher (the UI's). */
 public class ExploreSession internal constructor(
     private val scope: CoroutineScope,
     private val loadSections: suspend (sourceKey: String) -> List<FeedSection>,
     private val loadPage: suspend (sourceKey: String, sectionId: String, cursor: String?) -> Page<Item>,
-) {
+    distractions: Flow<Distractions> = flowOf(Distractions()),
+    autoload: Flow<Boolean> = flowOf(true),
+    sourceBusy: (String) -> Boolean = { false },
+) : PagedList {
+    private var hidden: Distractions? = null
+
     private val flow = MutableStateFlow<ExploreState?>(null)
     private var feedable: List<String> = emptyList()
     private var scopePicked: Set<String> = emptySet()
@@ -58,7 +74,21 @@ public class ExploreSession internal constructor(
         update()
     }
 
-    public fun loadMore() {
+    // why: Explore All spans many sources, so no single source's load stops it
+    private val puller = PagePuller(scope, autoload, { flow.value?.source.let { it != null && it != EXPLORE_ALL && sourceBusy(it) } }, pull = ::fetchMore)
+
+    init {
+        scope.launch { distractions.collect { hidden = it; update() } }
+    }
+
+    override val end: StateFlow<ListEnd> get() = puller.end
+    override val loaded: StateFlow<Int> get() = puller.loaded
+    override fun nearEnd(): Unit = puller.nearEnd()
+
+    /** The next page of every feed shown that has one, now even when paused. */
+    override fun loadMore(): Unit = puller.loadMore()
+
+    private fun fetchMore() {
         shownFeeding?.second.orEmpty().filter { feeds[it]?.cursor != null }.forEach { load(it, more = true) }
         update()
     }
@@ -101,7 +131,10 @@ public class ExploreSession internal constructor(
 
     private fun update() {
         val ids = feedable
-        if (ids.isEmpty()) { flow.value = null; return }
+        val d = hidden
+        // why: nothing is loaded before the first read of the switches, so hidden feeds never hit the network
+        if (ids.isEmpty() || d == null) { flow.value = null; puller.update(false, false, 0); return }
+        if (d.hideExploreFeeds) { flow.value = ExploreState(EXPLORE_ALL, null, null, null, null, hidden = true); puller.update(false, false, 0); return }
         // why: Explore follows the search scope; a scope of every feeding source (or none of them) is All
         val members = ids.filter { it in scopePicked }.takeIf { it.isNotEmpty() && it.size < ids.size } ?: ids
         val source = if (members.size == 1) members.first() else EXPLORE_ALL
@@ -121,12 +154,14 @@ public class ExploreSession internal constructor(
         }
         val states = feeding.mapNotNull { k -> feeds[k]?.let { k to it } }
         val feed = if (states.isEmpty()) null else FeedState(
-            items = if (all) newestFirst(states.map { it.second.items }) else states.single().second.items,
+            items = (if (all) newestFirst(states.map { it.second.items }) else states.single().second.items).filterNot { d.hides(it.item) },
+            loaded = states.sumOf { it.second.items.size },
             cursor = states.firstNotNullOfOrNull { it.second.cursor },
             loading = pending || states.size < feeding.size || states.any { it.second.loading },
             error = states.mapNotNull { it.second.error }.takeIf { it.isNotEmpty() }?.joinToString("; "),
         )
         flow.value = ExploreState(source, loaded.takeIf { it.isNotEmpty() }, section, sectionsError, feed)
+        puller.update(feed?.cursor != null, feed?.loading == true, feed?.loaded ?: 0)
     }
 }
 
@@ -134,4 +169,7 @@ public fun Library.exploreSession(scope: CoroutineScope): ExploreSession = Explo
     scope,
     { key -> parseSourceKey(key).let { (e, s) -> feeds(e, s) } },
     { key, section, cursor -> parseSourceKey(key).let { (e, s) -> feed(e, section, cursor, s) } },
+    distractions(),
+    autoload(AutoloadList.EXPLORE),
+    ::sourceBusy,
 )

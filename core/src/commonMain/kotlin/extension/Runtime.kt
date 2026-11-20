@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +120,11 @@ public class ExtensionRuntime private constructor(
     public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = call("playlist", JsonPrimitive(playlistId), cursor.js())
     // why: extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not "not mine"
     public suspend fun resolvePlaylist(url: String): PlaylistRef? = if (implements("resolvePlaylist")) call("resolvePlaylist", JsonPrimitive(url)) else null
+    // why: extensions before API 1.17.0 lack resolveUrl; they claim no link
+    public suspend fun resolveUrl(url: String): UrlTarget? = if (implements("resolveUrl")) call("resolveUrl", JsonPrimitive(url)) else null
+    // why: extensions before API 1.18.0 lack comments; their items have none
+    public suspend fun hasComments(): Boolean = implements("comments")
+    public suspend fun comments(id: String, cursor: String? = null): Page<Comment>? = if (implements("comments")) call("comments", JsonPrimitive(id), cursor.js()) else null
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

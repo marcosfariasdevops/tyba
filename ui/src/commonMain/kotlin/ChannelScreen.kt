@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
 import androidx.compose.ui.semantics.semantics
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
@@ -71,7 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.localChannelItems
+import io.gitlab.marcosfariasdev.tyba.core.library.visibleLocalChannelItems
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -149,16 +151,17 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var expanded by remember(route) { mutableStateOf(false) }
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
     val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
+    val tabsEnd by holder.end.collectAsState()
     val remote = info?.hasUploads == true
-    val tabs = info?.tabs.orEmpty()
+    val tabs by holder.tabs.collectAsState()
     LaunchedEffect(holder, info) {
-        if (info?.hasUploads == true) holder.setTabs(info?.tabs.orEmpty(), CreatorTab.entries.firstOrNull { it.name == savedTab })
+        info?.takeIf { it.hasUploads }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
     }
     val tab = if (!remote) null else holder.selected.collectAsState().value
     val state = tab?.let { holder.state(it).collectAsState().value }
     val local by remember(route, info) {
         if (info == null || remote) flowOf(null)
-        else library.localChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
+        else library.visibleLocalChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
     }.collectAsState(null)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -186,7 +189,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
                         c.banner?.let {
                             Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                                AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -202,7 +205,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                         if (compact) Box(Modifier.padding(top = Spacing.sm)) { subButton() }
                         c.description?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                            LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                             TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
                         }
                         c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
@@ -232,7 +235,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             }
                         }
                     }
-                    else -> sectionHeader("tab", layout) { tabs.first().label() }
+                    else -> tabs.firstOrNull()?.let { only -> sectionHeader("tab", layout) { only.label() } }
                 }
                 state?.error?.let { msg ->
                     item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
@@ -255,7 +258,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     val empty = page != null && when (tab) {
                         CreatorTab.PLAYLISTS -> page.playlists.isEmpty()
                         CreatorTab.COMMUNITY -> page.posts.isEmpty()
-                        else -> page.items.isEmpty()
+                        else -> state.loaded == 0
                     }
                     when {
                         page == null && tab == CreatorTab.COMMUNITY -> items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
@@ -291,9 +294,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                     }
                     if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
-                    else if (state.cursor != null && !state.loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ holder.loadMore() }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
-                    }
+                    else if (tabsEnd != ListEnd.NONE) pagedFooter(holder, Res.string.channel_load_more)
                 }
             }
         }
@@ -352,3 +353,4 @@ private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRe
         Text(ref.title, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
+

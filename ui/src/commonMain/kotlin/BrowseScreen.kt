@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,6 +125,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
     val query = session.query
     val st by session.search.state.collectAsState()
+    val searchEnd by session.search.end.collectAsState()
     var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
@@ -136,6 +138,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
 
     val explore = rememberExplore(session.explore, session.exploreGrid, feedable, session.sources)
+    val exploreHidden = session.explore.state.collectAsState().value?.hidden == true
     val exploreBar = explore?.takeIf { it.hasBar && searchable.isNotEmpty() }
     val searching = st.results != null || st.loading || st.error != null
     var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
@@ -194,7 +197,8 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results
             if (all == null && !st.loading && st.error == null) {
-                ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
+                if (exploreHidden) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
+                else ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
             st.failed.forEach { (s, msg) ->
@@ -212,7 +216,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             when {
                 layout == null -> {}
                 list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
-                list.isEmpty() && !st.loading && st.error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
+                st.loaded == 0 && !st.loading && st.error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
                 channelsOnly -> MediaGrid(layout) {
                     item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
                         Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -228,9 +232,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     }
                     sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
                     if (st.loading) moreSkeletons(layout)
-                    else if (st.cursors.isNotEmpty()) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ session.search.loadMore() }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.browse_load_more)) }
-                    }
+                    else if (searchEnd != ListEnd.NONE) pagedFooter(session.search)
                 }
             }
         }

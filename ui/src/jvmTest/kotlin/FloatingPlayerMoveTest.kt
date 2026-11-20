@@ -1,0 +1,39 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchor
+import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchorPref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class FloatingPlayerMoveTest {
+    @Test fun aScreenReaderActionMovesTheCardAndRemembersIt() = runComposeUiTest {
+        val library = testLibrary()
+        setContent {
+            TestHost(library) {
+                val player = LocalPlayerUi.current
+                LaunchedEffect(Unit) { player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                FloatingPlayer(player, Modifier)
+            }
+        }
+        waitForIdle()
+        val card = onNode(SemanticsMatcher("has move actions") { it.config.getOrNull(SemanticsActions.CustomActions)?.size == MiniPlayerAnchor.entries.size })
+        val actions = card.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        runOnUiThread { actions[0].action() }
+        // why: the pref is written off the UI thread, so it can land after the action returns
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(MiniPlayerAnchorPref) } == MiniPlayerAnchor.TOP_LEFT }
+        assertEquals(MiniPlayerAnchor.TOP_LEFT, runBlocking { library.prefValue(MiniPlayerAnchorPref) })
+    }
+}

@@ -112,7 +112,13 @@ public class BackupRejected(message: String) : Exception(message)
     val remoteCreatorId: String? = null,
     val remoteCreatorName: String? = null,
     val remoteCreatorAvatar: String? = null,
+    val rules: SmartRules? = null,
+    /** Indexes into [Backup.folders]. */
+    val folders: List<Int> = emptyList(),
+    val excluded: List<BItemKey> = emptyList(),
 )
+@Serializable internal data class BItemKey(val source: String, val itemId: String)
+@Serializable internal data class BFolder(val name: String, val createdAtMillis: Long = 0)
 @Serializable internal data class Backup(
     val version: Int,
     val createdAtMillis: Long,
@@ -126,6 +132,7 @@ public class BackupRejected(message: String) : Exception(message)
     /** Null in backups made before playlists existed. */
     val playlists: List<BPlaylist>? = null,
     val partProgress: List<BPartProgress> = emptyList(),
+    val folders: List<BFolder> = emptyList(),
 )
 
 /** One backed-up table: [mapped] columns travel; [excluded] maps every other column to why it does not. Together they are every column of [table]. */
@@ -133,7 +140,7 @@ internal class TableMapping(val table: String, val mapped: Set<String>, val excl
 
 internal val BACKED_UP: List<TableMapping> = listOf(
     TableMapping("subscriptions", setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category"),
-        mapOf("lastRefreshMillis" to "refresh state; the next refresh rebuilds it", "lastError" to "refresh state; the next refresh rebuilds it")),
+        mapOf("lastRefreshMillis" to "refresh state; the next refresh rebuilds it", "lastError" to "refresh state; the next refresh rebuilds it", "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it")),
     TableMapping("user_groups", setOf("name", "position", "types", "sources", "allChannels", "autoCategory"),
         mapOf("id" to "the restore inserts new ids")),
     TableMapping("group_members", setOf("source", "creatorId"),
@@ -151,8 +158,12 @@ internal val BACKED_UP: List<TableMapping> = listOf(
             "downloadedBytes" to "transfer progress", "totalBytes" to "transfer progress",
             "attempts" to "retry state of this device", "retryAtMillis" to "retry state of this device", "error" to "retry state of this device",
         )),
-    TableMapping("playlists", setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar"),
+    TableMapping("playlists", setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar", "rules"),
         mapOf("id" to "the restore inserts new ids")),
+    TableMapping("playlist_folders", setOf("name", "createdAtMillis"), mapOf("id" to "the restore inserts new ids")),
+    TableMapping("playlist_folder_members", emptySet(),
+        mapOf("folderId" to "travels as BPlaylist.folders, indexes into Backup.folders", "playlistId" to "travels inside BPlaylist")),
+    TableMapping("smart_exclusions", setOf("source", "itemId"), mapOf("playlistId" to "travels inside BPlaylist.excluded")),
     TableMapping("playlist_items", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis"),
         mapOf("playlistId" to "re-linked to the restored playlist")),
 )
@@ -204,14 +215,15 @@ internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis,
 )
 
-internal fun Playlist.toWire(entries: List<PlaylistEntry>) = BPlaylist(
+internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
     name = name, builtin = builtin, createdAtMillis = createdAtMillis, items = entries.map { it.toWire() },
     remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
     remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar,
+    rules = rules, folders = folders, excluded = excluded.map { BItemKey(it.source, it.itemId) },
 )
 internal fun BPlaylist.toEntity() = Playlist(
     name = name, builtin = builtin, createdAtMillis = createdAtMillis, remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
-    remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar,
+    remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar, rules = rules,
 )
 
 internal fun PlaylistEntry.toWire() = BPlaylistItem(
@@ -228,6 +240,10 @@ private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 public suspend fun Library.exportBackup(): ByteArray {
     val members = db.groups().listMembers().groupBy { it.groupId }
     val entries = db.playlists().listEntries().groupBy { it.playlistId }
+    val folders = db.playlists().listFolders()
+    val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
+    val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { folderIndex.getValue(it.folderId) })
+    val excluded = db.playlists().listExclusions().groupBy { it.playlistId }
     val backup = Backup(
         version = BACKUP_VERSION,
         createdAtMillis = clock(),
@@ -238,8 +254,9 @@ public suspend fun Library.exportBackup(): ByteArray {
         settings = db.settings().list().filter { !isDeviceKey(it.key) }.associate { it.key to it.value },
         history = db.history().list().map { it.toWire() },
         downloads = db.downloads().list().map { it.toWire() },
-        playlists = db.playlists().list().map { it.toWire(entries[it.id].orEmpty()) },
+        playlists = db.playlists().list().map { it.toWire(entries[it.id].orEmpty(), playlistFolders[it.id].orEmpty().sorted(), excluded[it.id].orEmpty()) },
         partProgress = db.partProgress().list().map { it.toWire() },
+        folders = folders.map { BFolder(it.name, it.createdAtMillis) },
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -282,7 +299,7 @@ public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = de
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
 
-/** Replaces subscriptions, groups, grants, watch history, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists (older) keeps the local ones. Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, grants, watch history, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists (older) keeps the local ones and their folders. Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
     val b = preview.backup
     var dropped = 0
@@ -309,9 +326,13 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             })
             if (b.playlists != null) {
                 db.playlists().deleteAll()
+                db.playlists().deleteAllFolders()
+                val folderIds = b.folders.map { db.playlists().insertFolder(PlaylistFolder(name = it.name, createdAtMillis = it.createdAtMillis)) }
                 for (p in b.playlists) {
                     val id = db.playlists().insert(p.toEntity())
                     db.playlists().insertEntries(p.items.map { it.toEntity(playlistId = id) })
+                    db.playlists().insertFolderMembers(p.folders.mapNotNull { folderIds.getOrNull(it) }.map { PlaylistFolderMember(it, id) })
+                    db.playlists().insertExclusions(p.excluded.map { SmartExclusion(id, it.source, it.itemId) })
                 }
             }
         }

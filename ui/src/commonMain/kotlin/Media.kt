@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import org.jetbrains.compose.resources.StringResource
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -80,6 +82,8 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,14 +124,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
+import androidx.compose.material.icons.filled.PlaylistRemove
 import io.gitlab.marcosfariasdev.tyba.core.library.itemActions
 import io.gitlab.marcosfariasdev.tyba.core.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -218,16 +222,16 @@ internal fun Thumbnail(
         val squareArt = type == ContentType.PODCAST || type == ContentType.MUSIC
         // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
         if (url != null && !failed && squareArt) AsyncImage(
-            url, null, Modifier.fillMaxSize().blur(Spacing.lg),
+            url, null, Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
             contentScale = ContentScale.Crop,
             alpha = if (watched) 0.15f else 0.35f,
         )
         if (url != null && !failed) when (type) {
             ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha) { failed = true }
             ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha) { failed = true }
-            else -> AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
+            else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
         }
-        if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.copy(alpha = 0.55f), Color.Transparent))))
+        if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (source != null) ExtensionIcon(source.name, source.icon, 20.dp, label = true)
             if (membersOnly) MembersOnlyBadge()
@@ -280,6 +284,7 @@ internal fun ItemMenu(
 ) {
     val player = LocalPlayerUi.current
     val notices = LocalNotices.current
+    val queueFeedback = LocalQueueFeedback.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val channel = if (creatorLink) creatorLink(item) else null
@@ -310,10 +315,12 @@ internal fun ItemMenu(
         entry(stringResource(Res.string.playlists_save_to), Icons.Default.BookmarkAdd) { saving = true }
         if (queueActions) {
             entry(stringResource(Res.string.feed_play_next), Icons.AutoMirrored.Filled.PlaylistPlay) {
-                scope.launch { player.library.playNext(item); notices.show(getString(Res.string.feed_playing_next)) }
+                scope.launch { player.library.playNextAndAnnounce(notices, queueFeedback, player.expanded, item) }
             }
-            entry(stringResource(Res.string.feed_add_to_queue), Icons.AutoMirrored.Filled.PlaylistAdd) {
-                scope.launch { player.library.enqueue(item); notices.show(getString(Res.string.feed_added_to_queue)) }
+            if (a.queued) entry(stringResource(Res.string.queue_remove), Icons.Default.PlaylistRemove) {
+                scope.launch { player.library.removeFromQueue(item) }
+            } else entry(stringResource(Res.string.feed_add_to_queue), Icons.AutoMirrored.Filled.PlaylistAdd) {
+                scope.launch { player.library.enqueueAndAnnounce(notices, queueFeedback, player.expanded, item) }
             }
         }
         if (a.download == DownloadOffer.AVAILABLE) {
@@ -557,6 +564,26 @@ internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12)
 
 /** Two rows of skeletons under a page that is loading more. */
 internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2)
+
+/**
+ * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
+ * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
+ */
+internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = Res.string.browse_load_more) =
+    item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+        val end by list.end.collectAsState()
+        val loaded by list.loaded.collectAsState()
+        when (end) {
+            ListEnd.AUTO -> {
+                LaunchedEffect(loaded) { list.nearEnd() }
+                Spacer(Modifier.fillMaxWidth().height(1.dp))
+            }
+            ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
+                Text(stringResource(if (end == ListEnd.BUSY) Res.string.autoload_busy else label))
+            }
+            ListEnd.NONE -> {}
+        }
+    }
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable

@@ -1,0 +1,40 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class SubscriptionsNavTest {
+    private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
+
+    private fun ComposeUiTest.openSubscriptions() {
+        onAllNodes(hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()).onFirst().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.subs_empty)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.onFeed() =
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun threeDestinationsAndSubscriptionsOpensFromTheFeedAndBackReturns() = runComposeUiTest {
+        val library = testLibrary()
+        setContent { App(library, testPlayerUi(library)) }
+        onFeed()
+        listOf(Res.string.nav_feed, Res.string.nav_library, Res.string.nav_browse).forEach { onAllNodesWithText(s(it)).onFirst().assertExists() }
+        onAllNodes(hasText(s(Res.string.nav_subscriptions)) and hasClickAction()).assertCountEquals(0)
+        openSubscriptions()
+        onNodeWithContentDescription(s(Res.string.nav_back)).performClick()
+        onFeed()
+    }
+
+    @Test fun reselectingFeedFromSubscriptionsReturnsToTheFeed() = runComposeUiTest {
+        val library = testLibrary()
+        setContent { App(library, testPlayerUi(library)) }
+        onFeed()
+        openSubscriptions()
+        onAllNodes(hasText(s(Res.string.nav_feed)) and hasClickAction()).onFirst().performClick()
+        onFeed()
+    }
+}

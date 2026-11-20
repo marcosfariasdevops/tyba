@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedPager
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.feedPager
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -45,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -55,18 +60,28 @@ import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.MoreVert
 import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.feed
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.fetchMissingAvatarsLater
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
+import io.gitlab.marcosfariasdev.tyba.core.library.splitCategoriesOnce
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -79,6 +94,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 private var refreshedOnStart = false
+// why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
+private const val LOAD_AHEAD = 40
 
 internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.VIDEO -> Res.string.type_video
@@ -98,9 +115,12 @@ internal fun duration(s: Long): String {
 
 @Suppress("UNCHECKED_CAST")
 private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
-    save = { listOf(it.groupId, it.types.map(ContentType::name), it.sources.toList(), it.categories.toList()) },
+    save = { listOf(it.groupId, it.types.map(ContentType::name), it.sources.toList(), it.categories.toList(), it.frequencies.map(UploadFrequency::name)) },
     restore = {
-        FeedFilter(it[0] as Long?, (it[1] as List<String>).map(ContentType::valueOf).toSet(), (it[2] as List<String>).toSet(), (it[3] as List<String>).toSet())
+        FeedFilter(
+            it[0] as Long?, (it[1] as List<String>).map(ContentType::valueOf).toSet(), (it[2] as List<String>).toSet(), (it[3] as List<String>).toSet(),
+            (it[4] as List<String>).map(UploadFrequency::valueOf).toSet(),
+        )
     },
 )
 
@@ -108,46 +128,56 @@ private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
 @Composable
 fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     var filter by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
-    // why: null until the first query answers, so the first frame is a skeleton and not "nothing here"
-    val items by remember(filter) { library.feed(filter) }.collectAsState(null)
+    val scope = rememberCoroutineScope()
+    // why: the limit survives recreation, so the scroll position does too
+    val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
+    remember(pager, filter) { pager.setFilter(filter) }
+    val items by pager.items.collectAsState()
+    val feedEnd by pager.end.collectAsState()
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val groups = grouped?.groups
+    val groups = grouped?.userGroups
     val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
     val player = LocalPlayerUi.current
     val cardDone by remember { library.archiveCardDone() }.collectAsState(true)
-    var refreshing by remember { mutableStateOf(false) }
+    val updates by library.updates.collectAsState()
+    val refreshing = updates.running
+    var feedMenu by remember { mutableStateOf(false) }
     var sourceSheet by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
-    val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
+        }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
+    }
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
     groups?.let { g -> if (filter.groupId != null && g.none { it.id == filter.groupId }) filter = filter.copy(groupId = null) }
     if (categoryMode == CategoryMode.OFF && filter.categories.isNotEmpty()) filter = filter.copy(categories = emptySet())
+    // why: a category hidden while picked would leave a filter with no chip to undo it
+    if (categoryMode == CategoryMode.CHANNEL && !categories.containsAll(filter.categories)) filter = filter.copy(categories = filter.categories intersect categories.toSet())
 
-    var progress by remember { mutableStateOf<RefreshProgress?>(null) }
+    val progress = updates.progress
     val shell = LocalShell.current
-    fun refresh() {
+    fun refresh(mode: RefreshMode) {
         if (refreshing) return
         scope.launch {
-            refreshing = true
-            try {
-                val r = library.refresh { progress = it }
-                if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
-                if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
-            } finally {
-                refreshing = false
-                progress = null
-            }
+            val r = library.refresh(mode)
+            if (r.failed.isNotEmpty()) notices.show(getString(Res.string.feed_failed, r.failed.size), getString(Res.string.feed_failed_show)) { shell.openFailedSubscriptions() }
+            if (r.noExtension > 0) notices.show(getString(Res.string.feed_no_extension, r.noExtension))
         }
     }
+    fun refresh() = refresh(RefreshMode.SMART)
     LaunchedEffect(Unit) {
         if (!refreshedOnStart) {
             refreshedOnStart = true
+            if (library.splitCategoriesOnce()) notices.show(getString(Res.string.groups_kept_notice))
             refresh()
             library.fetchMissingAvatarsLater()
         }
@@ -163,10 +193,24 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(groups.orEmpty(), categories, filter) { filter = it } },
             ) {
                 if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.sources.isNotEmpty())
+                BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+                Box {
+                    BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { feedMenu = true })
+                    DropdownMenu(feedMenu, { feedMenu = false }) {
+                        DropdownMenuItem(
+                            { Text(stringResource(Res.string.feed_refresh_all)) },
+                            { feedMenu = false; refresh(RefreshMode.ALL) },
+                            Modifier.testTag("feed-refresh-all"),
+                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                            enabled = !refreshing,
+                        )
+                    }
+                }
             }
+            HeavyLoadStrip(updates.heavy, installed) { shell.openSettings(SettingsCategory.UPDATES) }
             progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
                 Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
                     LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
@@ -212,6 +256,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                                     )
                                 }
                             }
+                            if (feedEnd != ListEnd.NONE) pagedFooter(pager)
                         }
                     }
                 }
@@ -232,24 +277,65 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     }
 }
 
-/** Group chips (pick one), a divider, type chips (pick any), then category chips (pick any, the long tail behind "More") in one scrolling row. */
+// why: on a narrow row, categories and frequencies go behind "+N" first, then groups, then types
 @Composable
 private fun FilterBar(groups: List<Group>, categories: List<String>, filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
-    ChipRow {
-        if (groups.isNotEmpty()) {
-            GroupChips(groups, filter.groupId) { onChange(filter.copy(groupId = it)) }
-            VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-        }
-        ContentType.entries.forEach { t ->
+    val types = ChipSegment(
+        ContentType.entries.map { t ->
             val on = t in filter.types
+            RowChip("type/$t", on) {
+                FilterChip(
+                    on, { onChange(filter.copy(types = filter.types.toggle(t))) }, { Text(stringResource(typeLabel(t))) },
+                    leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+                )
+            }
+        },
+        // why: types collapse only when nothing else is left to, so the "+N" chip stays on screen on the narrowest phone
+        collapseRank = 2, title = stringResource(Res.string.groups_content_types), divider = true,
+    )
+    OverflowChipRow(
+        listOfNotNull(
+            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title)) { onChange(filter.copy(groupId = it)) },
+            types,
+            frequencySegment(filter.frequencies) { f -> onChange(filter.copy(frequencies = filter.frequencies.toggle(f))) },
+            categorySegment(categories, filter.categories, stringResource(Res.string.groups_categories)) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) },
+        ),
+    )
+}
+
+private val UploadFrequency.label get() = when (this) {
+    UploadFrequency.DAILY -> Res.string.feed_frequency_daily
+    UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
+    UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
+    UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
+}
+
+@Composable
+private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
+    UploadFrequency.entries.map { f ->
+        val on = f in picked
+        RowChip("frequency/$f", on) {
             FilterChip(
-                on, { onChange(filter.copy(types = filter.types.toggle(t))) }, { Text(stringResource(typeLabel(t))) },
+                on, { onToggle(f) }, { Text(stringResource(f.label)) },
                 leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
             )
         }
-        if (categories.isNotEmpty()) VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
-        CategoryChips(categories, filter.categories) { c -> onChange(filter.copy(categories = filter.categories.toggle(c))) }
-    }
+    },
+    collapseRank = 0, title = stringResource(Res.string.feed_frequency), divider = true,
+)
+
+// why: a quiet line, not a banner: heavy load is the app pacing itself, nothing for the user to fix
+@Composable
+private fun HeavyLoadStrip(heavy: Map<String, RefreshProgress>, installed: List<InstalledExtension>, onOpen: () -> Unit) {
+    val (source, p) = heavy.entries.maxByOrNull { it.value.total }?.toPair() ?: return
+    Text(
+        stringResource(Res.string.feed_heavy_strip, sourceLabel(source, installed), count(p.done), count(p.total)),
+        Modifier.fillMaxWidth().testTag("feed-heavy-strip")
+            .clickable(onClickLabel = stringResource(Res.string.feed_heavy_strip_open), role = Role.Button, onClick = onOpen)
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** The one-time archive offer, as an inline banner that never stretches across a wide window. */

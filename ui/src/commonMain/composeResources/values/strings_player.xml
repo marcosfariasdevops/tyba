@@ -14,6 +14,8 @@
     <string name="player_stats">Stats</string>
     <string name="player_theater">Theater</string>
     <string name="player_loop">Loop</string>
+    <string name="player_pip">Picture-in-picture</string>
+    <string name="player_pip_exit">Back to the app</string>
     <string name="player_fullscreen">Fullscreen</string>
     <string name="player_exit_fullscreen">Exit fullscreen</string>
     <string name="player_retry">Retry</string>
@@ -36,6 +38,10 @@
     <string name="queue_title">Queue</string>
     <string name="queue_now_playing">Now playing</string>
     <string name="queue_clear">Clear queue</string>
+    <string name="queue_clear_played">Clear played</string>
+    <string name="queue_already">Already in queue</string>
+    <string name="queue_moved_next">Moved to play next</string>
+    <string name="queue_already_next">Already playing next</string>
     <string name="queue_clear_title">Clear the queue?</string>
     <string name="player_volume">Volume</string>
     <string name="player_mute">Mute</string>

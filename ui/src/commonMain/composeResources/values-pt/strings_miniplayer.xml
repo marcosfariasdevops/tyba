@@ -3,4 +3,10 @@
     <string name="miniplayer_pause">Pausar</string>
     <string name="miniplayer_next">Próximo</string>
     <string name="miniplayer_close">Fechar</string>
+    <string name="miniplayer_move_top_left">Mover o player para cima à esquerda</string>
+    <string name="miniplayer_move_top_right">Mover o player para cima à direita</string>
+    <string name="miniplayer_move_middle_left">Mover o player para o meio à esquerda</string>
+    <string name="miniplayer_move_middle_right">Mover o player para o meio à direita</string>
+    <string name="miniplayer_move_bottom_left">Mover o player para baixo à esquerda</string>
+    <string name="miniplayer_move_bottom_right">Mover o player para baixo à direita</string>
 </resources>

@@ -144,6 +144,10 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
             }
         }
 
+        override fun enterPictureInPicture() {
+            activity.get()?.enterPictureInPictureMode(pipParams(engine.state.value))
+        }
+
         override fun setFullscreen(on: Boolean) {
             _fullscreen.value = on
             val a = activity.get() ?: return

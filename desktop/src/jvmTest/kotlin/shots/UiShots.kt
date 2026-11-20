@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +27,10 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryHidden
 import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
 import androidx.compose.ui.test.performClick
@@ -61,12 +66,14 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
 import java.awt.GradientPaint
@@ -109,16 +116,17 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
     }
 
-    private class Env(val db: TybaDatabase, val library: Library, val ui: PlayerUi)
+    private class Env(val db: TybaDatabase, val library: Library, val ui: PlayerUi, val scope: Job)
 
     private fun env(seed: Boolean): Env {
         val builder = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path) else Room.inMemoryDatabaseBuilder<TybaDatabase>()
         val db = builder.setDriver(BundledSQLiteDriver()).build()
-        val library = Library(db, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), chatConnector = scriptedChat)
+        val libraryJob = SupervisorJob()
+        val library = Library(db, scope = CoroutineScope(libraryJob + Dispatchers.IO), chatConnector = scriptedChat)
         val platform = ShotsPlatform()
         val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // not started: queued downloads stay as seeded rows and nothing touches the network
-        return Env(db, library, PlayerUi(library, controller, platform, DownloadManager(library, ShotsHost)))
+        return Env(db, library, PlayerUi(library, controller, platform, DownloadManager(library, ShotsHost)), libraryJob)
     }
 
     // virtual time: transitions and menu animations finish without wall-clock sleeps
@@ -145,6 +153,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
 
     private fun ComposeUiTest.tap(matcher: androidx.compose.ui.test.SemanticsMatcher, unmerged: Boolean) {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().isNotEmpty() }
+        // why: a phone's settings list runs past the screen; a click outside it does nothing
+        runCatching { onAllNodes(matcher, useUnmergedTree = unmerged).onFirst().performScrollTo() }
         onAllNodes(matcher, useUnmergedTree = unmerged).onFirst().performClick()
         onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); exit() }
         settle()
@@ -152,6 +162,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
 
     private fun ComposeUiTest.click(text: String) = tap(hasText(text) and hasClickAction(), false)
     private fun ComposeUiTest.clickDesc(d: String) = tap(hasContentDescription(d), true)
+    // why: Subscriptions opens from the Feed's top bar (#9): an icon on a phone, a labelled button on wider layouts
+    private fun ComposeUiTest.openSubscriptions() = tap((hasText("Subscriptions") or hasContentDescription("Subscriptions")) and hasClickAction(), false)
 
     private val failures = mutableListOf<String>()
 
@@ -166,12 +178,14 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 }
                 setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = sizeName == "desktop") } }
                 settle()
-                steps(e)
+                fun capture(file: String) = ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$sizeName/$file.png").apply { parentFile.mkdirs() })
+                try { steps(e) } catch (t: Throwable) { runCatching { capture("FAILED-$name") }; throw t }
                 quiet()
-                val f = File(out, "$sizeName/$name.png").apply { parentFile.mkdirs() }
-                ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", f)
+                capture(name)
             } } catch (t: Throwable) { failures += "$sizeName/$name: ${t.message?.take(300)}" }
             e.ui.controller.let { runBlocking { it.close() } }
+            // why: closing the DB under a running library flow crashes SQLite natively (SIGSEGV) and fails later shots with "Connection pool is closed"
+            runBlocking { e.scope.cancelAndJoin() }
             e.db.close()
         }
     }
@@ -191,6 +205,17 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             if (onAllNodes(hasContentDescription("Settings"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Settings") else click("Settings")
             if (category != null) click(category)
         }
+        // why: a settings category is one scrolling page of sections, on every size
+        fun ComposeUiTest.scrollToText(t: String) {
+            val lists = onAllNodes(hasScrollAction())
+            val scrolled = lists.fetchSemanticsNodes().indices.reversed().any { runCatching { lists[it].performScrollToNode(hasText(t)) }.isSuccess }
+            check(scrolled) { "no scrollable holds \"$t\"" }
+        }
+        // why: a media card has no text node; its title sits in the merged content description
+        fun ComposeUiTest.expectCard(name: String) = waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription(name, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        fun ComposeUiTest.card(name: String) = tap(hasContentDescription(name, substring = true) and hasClickAction(), false)
+        // why: the scope picker is the avatar group in the search field, labelled only by its click label
+        fun ComposeUiTest.chooseSources() = tap(SemanticsMatcher("opens the source picker") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Choose sources" }, false)
         shot("feed-auto")
         shot("feed-1", steps = density(FeedDensity(columns = 1)))
         shot("feed-2", steps = density(FeedDensity(columns = 2)))
@@ -200,25 +225,30 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("Layout") }
         shot("feed-layout-menu") { clickDesc("Layout") }
         shot("feed-archive-card") { e -> runBlocking { e.db.settings().delete(ARCHIVE_CARD_SETTING) }; settle() }
-        shot("feed-type-filter") { click("Podcast") }
         shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
         shot("feed-list-item-menu") { e -> density(FeedDensity.LIST)(this, e); clickDesc("More") }
-        shot("feed-group") { click("Retro") }
-        shot("feed-category") { onAllNodes(hasText("Gaming") and hasClickAction()).onFirst().performScrollTo(); click("Gaming") }
-        shot("feed-category-more") { onAllNodes(hasText("More") and hasClickAction()).onFirst().performScrollTo().performClick() }
-        shot("subscriptions-category") { click("Subscriptions"); click("Gaming") }
-        shot("subscriptions-by-channel") { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; click("Subscriptions") }
+        fun ComposeUiTest.openMore() { onAllNodes(hasTestTag("chips-more")).onFirst().performClick(); settle() }
+        fun ComposeUiTest.pickChip(t: String) { if (onAllNodes(hasText(t) and hasClickAction()).fetchSemanticsNodes().isEmpty()) openMore(); click(t) }
+        shot("feed-type-filter") { pickChip("Podcast") }
+        shot("feed-group") { pickChip("Retro") }
+        shot("feed-category") { pickChip("Gaming") }
+        shot("feed-category-more") { openMore() }
+        shot("subscriptions-category") { openSubscriptions(); pickChip("Gaming") }
+        shot("subscriptions-by-channel") { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; openSubscriptions() }
         shot("settings-data-category-mode") { settings("Data & backup"); click("Categorize automatically") }
-        shot("subscriptions") { click("Subscriptions") }
-        shot("subscriptions-group") { click("Subscriptions"); click("Retro") }
-        shot("subscriptions-channel-menu") { click("Subscriptions"); click("Retro Bytes") }
-        shot("groups") { click("Subscriptions"); clickDesc("Manage groups") }
-        shot("groups-item-menu") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("More") }
-        shot("group-editor") { click("Subscriptions"); clickDesc("Manage groups"); click("Retro") }
-        shot("group-editor-new") { click("Subscriptions"); clickDesc("Manage groups"); clickDesc("New group") }
+        shot("subscriptions") { openSubscriptions() }
+        shot("subscriptions-group") { openSubscriptions(); click("Retro") }
+        shot("subscriptions-channel-menu") { openSubscriptions(); click("Retro Bytes") }
+        shot("groups") { openSubscriptions(); clickDesc("Manage groups") }
+        val byChannel: ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.db.settings().put(Setting(AUTO_CATEGORY_SETTING, "true")); e.db.settings().delete(VIDEO_CATEGORY_SETTING) }; settle() }
+        shot("groups-categories") { e -> byChannel(e); openSubscriptions(); clickDesc("Manage groups") }
+        shot("groups-category-channels") { e -> byChannel(e); openSubscriptions(); clickDesc("Manage groups"); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
+        shot("groups-item-menu") { openSubscriptions(); clickDesc("Manage groups"); clickDesc("More") }
+        shot("group-editor") { openSubscriptions(); clickDesc("Manage groups"); click("Retro") }
+        shot("group-editor-new") { openSubscriptions(); clickDesc("Manage groups"); clickDesc("New group") }
         shot("group-editor-discard") {
-            click("Subscriptions"); clickDesc("Manage groups"); click("Retro")
+            openSubscriptions(); clickDesc("Manage groups"); click("Retro")
             onAllNodes(hasSetTextAction()).onLast().performTextInput("New "); settle()
             clickDesc("Back")
         }
@@ -232,10 +262,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
         shot("browse") { click("Browse") }
-        shot("browse-explore-section-menu") { click("Browse"); clickDesc("Section") }
-        shot("browse-explore-recent") { click("Browse"); clickDesc("Section"); click("Recent") }
-        shot("browse-explore-source-menu") { click("Browse"); click("All") }
-        shot("browse-explore-one-source") { click("Browse"); click("All"); click("Fake Channel") }
+        // why: with every source in scope the ExploreBar is one "Sections" chip whose popup is grouped by source, so that popup is also the only source menu
+        shot("browse-explore-source-menu") { click("Browse"); chooseSources() }
+        shot("browse-explore-section-menu") { click("Browse"); click("Sections") }
+        shot("browse-explore-recent") { click("Browse"); click("Sections"); click("Recent") }
+        // why: picking a section narrows the scope to its source, which shows the source chip and the sections inline
+        shot("browse-explore-one-source") { click("Browse"); click("Sections"); click("Trending") }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
         if (sizeName == "desktop") shot("browse-header-search") {
             onAllNodes(hasSetTextAction()).onFirst().apply { performTextInput("rust compiler internals"); performImeAction() }
@@ -245,7 +277,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings") { settings() }
         shot("settings-playback") { settings("Playback") }
         shot("settings-playback-choice") { settings("Playback"); click("Default quality") }
-        if (sizeName == "phone") shot("settings-playback-captions") { settings("Playback"); click("Preferred language") }
+        if (sizeName == "phone") shot("settings-playback-captions") { settings("Language"); onAllNodes(hasText("Preferred language") and hasClickAction()).onLast().performClick(); settle() }
         shot("settings-integrations") { settings("Third-party integrations") }
         shot("settings-integrations-on") { e ->
             kotlinx.coroutines.runBlocking {
@@ -257,11 +289,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-integrations-colour") { settings("Third-party integrations"); clickDesc("Colour of Sponsor") }
         shot("settings-downloads") { settings("Downloads") }
         shot("settings-extensions") { settings("Extensions") }
-        // why: a section is its own page only beside the settings rail; on a phone it is a header, not a link
+        // why: wide-only so the three stay distinct from their category's shot; they scroll to the section that was a page of its own
         if (sizeName != "phone") {
-            shot("settings-integrations-dearrow") { settings("Third-party integrations"); click("DeArrow") }
-            shot("settings-downloads-location") { settings("Downloads"); click("Location") }
-            shot("settings-extensions-installed") { settings("Extensions"); click("Installed") }
+            shot("settings-integrations-dearrow") { settings("Third-party integrations"); scrollToText("DeArrow") }
+            shot("settings-downloads-location") { settings("Downloads"); scrollToText("Location") }
+            shot("settings-extensions-installed") { settings("Extensions"); scrollToText("Installed") }
         }
         shot("settings-data") { settings("Data & backup") }
         shot("settings-about") { settings("About") }
@@ -285,14 +317,14 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         // the queue panel is always part of the expanded player (below the video, or a side panel when wide)
         shot("player-queue") { e -> e.ui.open(item("rss", "p1")) }
         shot("empty-feed", seed = false)
-        shot("empty-subscriptions", seed = false) { click("Subscriptions") }
-        shot("empty-groups", seed = false) { click("Subscriptions"); clickDesc("Manage groups") }
+        shot("empty-subscriptions", seed = false) { openSubscriptions() }
+        shot("empty-groups", seed = false) { openSubscriptions(); clickDesc("Manage groups") }
         shot("empty-queue", seed = false) { library("Queue") }
         shot("empty-history", seed = false) { library("History") }
         shot("empty-downloads", seed = false) { library("Downloads") }
         shot("empty-browse", seed = false) { click("Browse") }
         shot("empty-settings-extensions", seed = false) { settings("Extensions") }
-        fun ComposeUiTest.channel(tab: String? = null) { click("Subscriptions"); click("Fake Channel"); if (tab != null) click(tab) }
+        fun ComposeUiTest.channel(tab: String? = null) { openSubscriptions(); click("Fake Channel"); if (tab != null) click(tab) }
         // why: the fixture's search results belong to the unsubscribed fc-shorts creator
         fun ComposeUiTest.search() { click("Browse"); onAllNodes(hasSetTextAction()).onLast().performTextInput("cats"); onAllNodes(hasSetTextAction()).onLast().performImeAction(); settle() }
         shot("channel") { channel() }
@@ -301,19 +333,18 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("channel-playlists") { channel("Playlists") }
         shot("channel-community") { channel("Community") }
         shot("channel-community-more") { channel("Community"); onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Load more")); click("Load more") }
-        shot("remote-playlist") { channel("Playlists"); click("Starters") }
+        shot("remote-playlist") { channel("Playlists"); card("Starters") }
         shot("channel-subscribe-dialog") { search(); clickDesc("More"); click("Subscribe to Shorts Only") }
         shot("channel-single-tab") { search(); click("Shorts Only") }
         fun ComposeUiTest.expectText(t: String) = waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty() }
-        shot("browse-sources") { click("Browse"); click("All"); expectText("Fake Videos"); expectText("Fake Live") }
-        shot("browse-sources-search") { search(); expectText("Fake Videos"); expectText("Fake Live") }
-        shot("browse-back-from-channel") { search(); click("Shorts Only"); clickDesc("Back"); expectText("cats 1") }
-        shot("browse-back-from-video") { e -> search(); click("cats 1"); e.ui.expanded = false; settle(); expectText("cats 1") }
+        shot("browse-sources") { click("Browse"); chooseSources(); expectText("Fake Videos"); expectText("Fake Live") }
+        shot("browse-sources-search") { search(); chooseSources(); expectText("Fake Videos"); expectText("Fake Live") }
+        shot("browse-back-from-channel") { search(); click("Shorts Only"); clickDesc("Back"); expectCard("cats 1") }
+        shot("browse-back-from-video") { e -> search(); card("cats 1"); e.ui.expanded = false; settle(); expectCard("cats 1") }
         shot("browse-back-from-playlist") {
             click("Browse"); onAllNodes(hasSetTextAction()).onLast().performTextInput("Fake"); onAllNodes(hasSetTextAction()).onLast().performImeAction(); settle()
-            // why: "Fake Channel" is also a source filter chip; the channel chip sits in the "Channels" row
-            tap(hasText("Fake Channel") and hasClickAction() and hasAnyAncestor(hasContentDescription("Channels")), false)
-            click("Playlists"); click("Starters"); clickDesc("Back"); clickDesc("Back"); expectText("Fake 1")
+            click("Fake Channel")
+            click("Playlists"); card("Starters"); clickDesc("Back"); clickDesc("Back"); expectCard("Fake 1")
         }
         fun ComposeUiTest.fcPlayer(e: Env) = e.ui.open(PlayItem("fake-channel", "up1", ContentType.VIDEO, "Upload 1", "https://fake-channel.example.com/watch/up1", "fc-full", "Fake Channel"))
         shot("player-tabs") { e -> fcPlayer(e); expectText("Queue"); expectText("Up next"); expectText("Chapters") }
@@ -335,11 +366,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-comments-overlay") { e -> fcOpen(e, "up1", CommentsMode.OVERLAY, 120_000); drift() }
         shot("player-chat-overlay") { e -> fcOpen(e, "lv0", CommentsMode.OVERLAY, type = ContentType.LIVE); drift() }
         shot("player-no-chat") { e -> fcPlayer(e); expectText("Up next"); check(onAllNodes(hasText("Chat")).fetchSemanticsNodes().isEmpty()) { "Chat tab on a VOD" } }
-        shot("player-tabs-up-next") { e -> fcPlayer(e); click("Up next"); expectText("Related video 1") }
+        shot("player-tabs-up-next") { e -> fcPlayer(e); click("Up next"); expectCard("Related video 1") }
         shot("player-tabs-chapters") { e -> fcPlayer(e); click("Chapters"); expectText("Main part") }
-        shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); expectText("Related video 1") }
+        shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayer(e); click("Up next"); expectCard("Related video 1") }
         shot("player-like-toggle") { e -> fcPlayer(e); click("Like"); expectText("Liked") }
         shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.ui.open(item("rss", "p1")); expectText("Disliked") }
+        shot("player-save-picker") { e -> fcPlayer(e); onAllNodes(hasText("Save to playlist…") and hasClickAction()).onFirst().performScrollTo().performClick(); expectText("New playlist") }
         // why: a playlist card's text is cleared for its merged description, so cards are found by description
         fun ComposeUiTest.playlist(name: String) {
             val card = hasContentDescription(name, substring = true) and hasClickAction()
@@ -354,20 +386,19 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-integrations-ryd") { e ->
             runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
             settings("Third-party integrations")
-            // why: beside the rail each section is its own page; on a phone they share one list
-            if (sizeName != "phone") click("Return YouTube Dislike") else onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Return YouTube Dislike"))
+            scrollToText("Return YouTube Dislike")
             expectText("Show dislike counts")
         }
-        shot("settings-extension-page") { settings("Extensions"); if (sizeName != "phone") click("Installed"); click("Fake Channel"); expectText("Can reach") }
-        shot("settings-extension-instances") { settings("Extensions"); if (sizeName != "phone") click("Installed"); click("Fake Live"); expectText("mirror-one.example.net") }
+        shot("settings-extension-page") { settings("Extensions"); click("Fake Channel"); expectText("Can reach") }
+        shot("settings-extension-instances") { settings("Extensions"); click("Fake Live"); expectText("mirror-one.example.net") }
         shot("settings-extensions-no-instances-section") { settings("Extensions"); check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" } }
         shot("settings-language") { settings("Language") }
-        if (sizeName != "phone") shot("settings-extensions-manual") { settings("Extensions"); click("Install manually") }
+        if (sizeName != "phone") shot("settings-extensions-manual") { settings("Extensions"); scrollToText("Install manually") }
         fun lang(tag: String): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.db.settings().put(io.gitlab.marcosfariasdev.tyba.core.library.Setting("device.language", tag)) }; settle() }
         shot("feed-pt-br", steps = lang("pt-BR"))
         shot("feed-zh", steps = lang("zh-CN"))
         shot("settings-extensions-pt-br") { e -> lang("pt-BR")(this, e); if (onAllNodes(hasContentDescription("Configurações"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc("Configurações") else click("Configurações"); click("Extensões"); expectText("Instalar manualmente") }
-        shot("settings-language-switch") { settings("Language"); click("Language of the app"); click("简体中文"); settle(); expectText("语言") }
+        shot("settings-language-switch") { settings("Language"); click("System default"); click("简体中文"); settle(); expectText("语言") }
         shot("feed-members-only", steps = density(FeedDensity(columns = 2)))
         shot("player-members-only") { e -> e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }
@@ -414,6 +445,11 @@ private suspend fun seed(db: TybaDatabase, thumbs: File) {
     val cats = listOf("Science & Technology", "Gaming", "Music", "Education", "Entertainment", "Science & Technology", "Travel & Events", "Howto & Style")
     items.forEachIndexed { i, f -> if (f.source != RSS_SOURCE) db.itemCategories().put(ItemCategory(f.source, f.itemId, cats[i % cats.size])) }
     subs.forEachIndexed { i, s -> if (s.source != RSS_SOURCE) db.subscriptions().setCategory(s.source, s.creatorId, cats[i % cats.size]) }
+    subs.filter { it.source != RSS_SOURCE }.groupBy { cats[subs.indexOf(it) % cats.size] }.entries.forEachIndexed { i, (c, ofCategory) ->
+        val id = db.groups().insert(Group(name = c, position = groups.size + i, autoCategory = c))
+        db.groups().addMembers(ofCategory.map { GroupMember(id, it.source, it.creatorId) })
+    }
+    lib.setCategoryHidden("Travel & Events", true)
     db.settings().put(Setting(VIDEO_CATEGORY_SETTING, "true"))
     // why: shots must not change with the host's accent or light/dark setting
     db.settings().put(Setting(THEME_PALETTE_SETTING, "TYBA"))

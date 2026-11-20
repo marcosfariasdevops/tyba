@@ -125,3 +125,26 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 // new: interface SizedImage { url: string; width?: number; height?: number }
 // Item gains: thumbnails?: SizedImage[]; CreatorRef gains: avatars?: SizedImage[]; Creator gains: avatars?: SizedImage[]; banners?: SizedImage[]
 ```
+
+## API 1.17.0 (additive)
+- Optional `resolveUrl(url)` -> `UrlTarget | null` (`{kind: item | creator | playlist, id, timeSeconds?}`): what a link names, or null when it is not this source's. Details, the tie-break and the host's timeout in [ADR 0016](0016-url-claiming.md). No capability and no `minApi` bump: the host checks that the function exists.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: type UrlKind = "item" | "creator" | "playlist"; interface UrlTarget { kind: UrlKind; id: string; timeSeconds?: number | null }
+// Extension gains: resolveUrl?(url: string, source?: string): Promise<UrlTarget | null>
+```
+
+## API 1.18.0 (additive)
+- Optional `comments(id, cursor)` -> `Page<Comment>`: the comments below the video, the source's default order; a `Comment.repliesCursor` passed as `cursor` pages that comment's replies. Details in [ADR 0018](0018-comments.md). No capability and no `minApi` bump: the host checks that the function exists.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: interface Comment { id: string; text: string; author?: CreatorRef | null; publishedAtMillis?: number | null; likes?: number | null; replies?: number | null; repliesCursor?: string | null; pinned?: boolean; byCreator?: boolean; hearted?: boolean }
+// Extension gains: comments?(id: string, cursor: string | null, source?: string): Promise<Page<Comment>>
+```
+
+## API 1.19.0 (additive)
+- `Item.short` (default false): a short-form vertical video, like a YouTube Short. The host hides these when the user turns on Hide Shorts ([ADR 0022](0022-distractions.md)). No capability and no `minApi` bump.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// Item gains: short?: boolean
+```

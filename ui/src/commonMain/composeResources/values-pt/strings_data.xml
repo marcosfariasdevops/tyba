@@ -47,4 +47,10 @@
     <string name="data_restore_repo_same">Mesma chave em que já se confia</string>
     <string name="data_restore_repo_changed">Chave diferente da que é confiável agora; marcar remove as extensões instaladas com a chave antiga</string>
     <string name="data_restored_dropped">Backup restaurado. %1$d permissões de domínio foram descartadas</string>
+    <string name="data_clear_categories">Limpar categorias</string>
+    <string name="data_clear_categories_hint">Exclui as categorias. Seus grupos ficam.</string>
+    <string name="data_clear_categories_action">Limpar</string>
+    <string name="data_clear_categories_title">Limpar categorias?</string>
+    <string name="data_clear_categories_body">Todas as categorias saem. Ligar as categorias de novo consulta cada canal outra vez.</string>
+    <string name="data_categories_cleared">Categorias limpas</string>
 </resources>

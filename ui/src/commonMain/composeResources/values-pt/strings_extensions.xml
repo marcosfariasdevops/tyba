@@ -57,4 +57,7 @@
     <string name="ext_region_hint">Em alta e paradas deste país</string>
     <string name="ext_region_auto">Automática (pela sua conexão)</string>
     <string name="extension_sources">Fontes: %1$s</string>
+    <string name="ext_comments">Comentários abaixo do vídeo</string>
+    <string name="ext_comments_hint">Desligue para esconder os comentários desta fonte no player.</string>
+    <string name="ext_comments_all_off">Desligado para todas as fontes em Distrações.</string>
 </resources>

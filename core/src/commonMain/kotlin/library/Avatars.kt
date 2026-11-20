@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.CancellationException
@@ -8,44 +9,63 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 public const val AVATAR_CONCURRENCY: Int = 2
+/** Pause between avatar calls to a source under heavy load. */
+public const val HEAVY_AVATAR_PAUSE_MILLIS: Long = 2_000
 
-/** Fetches creator() for every subscription without an avatar whose source supports it, at most [AVATAR_CONCURRENCY] at a time; saves each avatar as it arrives. A failing call sets that subscription's lastError. Returns how many avatars were saved. */
+/**
+ * Fetches creator() for every subscription without an avatar whose source supports it, at most [AVATAR_CONCURRENCY] at a time; saves each avatar as it arrives.
+ * A source under heavy load waits for the refresh round, takes only channels refreshed without error, one call at a time with a pause.
+ * A failing call sets that subscription's lastError. Returns how many avatars were saved.
+ */
 public suspend fun Library.fetchMissingAvatars(): Int = coroutineScope {
     val gate = Semaphore(AVATAR_CONCURRENCY)
-    val dao = db.subscriptions()
-    dao.missingAvatars().groupBy { it.source }.filterKeys { supportsCreator(it) }.map { (source, subs) ->
-        val queue = Channel<Subscription>(Channel.UNLIMITED).also { q -> subs.forEach { q.trySend(it) }; q.close() }
-        List(minOf(AVATAR_CONCURRENCY, subs.size)) {
-            async {
-                // runtimes are per worker: QuickJS is not shared between coroutines
-                try {
-                  callSourceOrNull(source) { rt ->
+    db.subscriptions().missingAvatars().groupBy { it.source }.filterKeys { supportsCreator(it) }
+        .map { (source, found) -> async { avatarsOf(source, found, gate) } }.awaitAll().sum()
+}
+
+private suspend fun Library.avatarsOf(source: String, found: List<Subscription>, gate: Semaphore): Int = coroutineScope {
+    val heavy = isHeavyLoad(source)
+    if (heavy) updates.first { !it.running }
+    val subs = if (heavy) db.subscriptions().missingAvatars().filter { it.source == source && it.lastRefreshMillis != null && !it.failed } else found
+    val queue = Channel<Subscription>(Channel.UNLIMITED).also { q -> subs.forEach { q.trySend(it) }; q.close() }
+    val workers = if (heavy) 1 else minOf(AVATAR_CONCURRENCY, subs.size)
+    List(workers) {
+        async {
+            // runtimes are per worker: QuickJS is not shared between coroutines
+            try {
+                callSourceOrNull(source) { rt ->
                     var saved = 0
                     for (sub in queue) {
-                        try {
-                            val avatar = gate.withPermit { rt.creator(sub.creatorId) }.avatar
-                            if (!avatar.isNullOrBlank()) { dao.setAvatar(source, sub.creatorId, avatar); saved++ }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            dao.setError(source, sub.creatorId, e.errorText())
-                        }
+                        if (gate.withPermit { fetchAvatar(rt, sub) }) saved++
+                        if (heavy) delay(HEAVY_AVATAR_PAUSE_MILLIS)
                     }
                     saved
-                  } ?: 0
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    0
-                }
+                } ?: 0
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                0
             }
         }
-    }.flatten().awaitAll().sum()
+    }.awaitAll().sum()
+}
+
+private suspend fun Library.fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = try {
+    val avatar = rt.creator(sub.creatorId).avatar
+    if (!avatar.isNullOrBlank()) { db.subscriptions().setAvatar(sub.source, sub.creatorId, avatar); true } else false
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    db.subscriptions().setError(sub.source, sub.creatorId, e.errorText())
+    false
 }
 
 /** Starts [fetchMissingAvatars] in [Library.scope] unless a run is already going; returns that run. */
@@ -59,4 +79,31 @@ public fun Library.fetchMissingAvatarsLater(): Job = synchronized(this) {
             // a failed sweep must not crash the scope; the next run retries
         }
     }.also { avatarJob = it }
+}
+
+/**
+ * Fetches the avatars of [onScreen] channels that have none and whose source is under heavy load (after an import the sweep
+ * leaves them for later), one call at a time, each channel asked at most once per app run.
+ */
+public fun Library.fetchAvatarsOnScreen(onScreen: List<Subscription>): Job? {
+    val wanted = onScreen.filter { it.avatar == null && it.source != RSS_SOURCE && avatarsAsked.add(it.key) }
+    if (wanted.isEmpty()) return null
+    return scope.launch {
+        onScreenAvatars.withLock {
+            for ((source, subs) in wanted.groupBy { it.source }) {
+                if (!isHeavyLoad(source) || !supportsCreator(source)) {
+                    subs.forEach { avatarsAsked.remove(it.key) }
+                    continue
+                }
+                try {
+                    callSourceOrNull(source) { rt -> for (sub in subs) fetchAvatar(rt, sub) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // why: a source that cannot open now is asked again when the channels come back on screen
+                    subs.forEach { avatarsAsked.remove(it.key) }
+                }
+            }
+        }
+    }
 }

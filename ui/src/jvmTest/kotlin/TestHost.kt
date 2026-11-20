@@ -46,7 +46,10 @@ internal class FakeWindowMode : WindowMode {
     private val _fullscreen = MutableStateFlow(false)
     override val fullscreen: StateFlow<Boolean> = _fullscreen
     override fun setFullscreen(on: Boolean) { _fullscreen.value = on }
-    override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
+    private val _pip = MutableStateFlow(false)
+    override val inPictureInPicture: StateFlow<Boolean> = _pip
+    override fun enterPictureInPicture() { _pip.value = true }
+    override fun exitPictureInPicture() { _pip.value = false }
 }
 
 internal fun testPlayerUi(library: Library): PlayerUi {

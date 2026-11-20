@@ -21,4 +21,18 @@
     <string name="groups_all_channels_hint">Every subscription that matches the types and sources above</string>
     <string name="groups_discard_title">Discard changes?</string>
     <string name="groups_discard_confirm">Discard</string>
+    <string name="groups_yours">Your groups</string>
+    <string name="groups_yours_none">No groups yet. Create one, or copy a category.</string>
+    <string name="groups_categories">Categories</string>
+    <string name="groups_categories_hint">Made from each channel's category on its source.</string>
+    <string name="groups_category_hidden">Hidden from the chips</string>
+    <string name="groups_category_hide">Hide</string>
+    <string name="groups_category_show">Show</string>
+    <string name="groups_category_copy">Copy to a new group</string>
+    <string name="groups_category_copied">Copied to \"%1$s\"</string>
+    <string name="groups_category_channels">Remove channels</string>
+    <string name="groups_category_channels_title">Channels in %1$s</string>
+    <string name="groups_category_remove">Remove %1$s from this category</string>
+    <string name="groups_category_remove_hint">A removed channel is not filed into this category again.</string>
+    <string name="groups_kept_notice">Groups you had edited were kept as your own groups</string>
 </resources>

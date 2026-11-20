@@ -13,12 +13,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionType
 import androidx.compose.ui.unit.dp
 
 /** What the UI adapts to; [reduceMotion] is already resolved against the system setting. */
 @Immutable
-internal data class Accessibility(val highContrast: Boolean = false, val reduceMotion: Boolean = false)
+internal data class Accessibility(
+    val highContrast: Boolean = false,
+    val reduceMotion: Boolean = false,
+    val correction: CorrectionType = CorrectionType.OFF,
+    val correctionIntensity: CorrectionIntensity = CorrectionIntensity.MEDIUM,
+    val wholeApp: Boolean = false,
+) {
+    /** The color-correction matrix in force, or null when correction is off or high contrast overrides it. */
+    val matrix: FloatArray? by lazy(LazyThreadSafetyMode.NONE) {
+        if (correction == CorrectionType.OFF || highContrast) null else correctionMatrix(correction, correctionIntensity)
+    }
+
+    // why: theme roles are corrected in both scopes (popups and dialogs render outside any root filter); only the whole-app scope also filters images and video
+    val mediaMatrix: FloatArray? get() = if (wholeApp) matrix else null
+
+    fun correct(c: Color): Color = matrix?.let(c::corrected) ?: c
+}
+
+@Composable
+internal fun Modifier.mediaCorrection(): Modifier = colorCorrection(LocalAccessibility.current.mediaMatrix)
+
+internal val Color.appCorrected: Color @Composable get() = LocalAccessibility.current.correct(this)
 
 internal val LocalAccessibility = staticCompositionLocalOf { Accessibility() }
 

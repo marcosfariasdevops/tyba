@@ -33,7 +33,7 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
     init {
         forceCNumericLocale()
         // why: the app draws its own controls; mpv's OSD otherwise paints its progress bar into the video on every seek
-        mpv = Mpv(MpvConfig(other = mapOf("osd-level" to "0", "osd-bar" to "no", "cache" to "yes", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES)))
+        mpv = Mpv(MpvConfig(other = mapOf("osd-level" to "0", "osd-bar" to "no", "cache" to "yes", "demuxer-max-bytes" to "$DEMUXER_BYTES", "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES)))
         local = LocalMpvPlayer(mpv, scope) {}
     }
 
@@ -54,3 +54,7 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
         local.close()
     }
 }
+
+// why: mpv's defaults (150 MiB ahead, 150 MiB back) per stream add up on a long session; these hold buffering steady for a remote stream (#8)
+private const val DEMUXER_BYTES = 64L * 1024 * 1024
+private const val DEMUXER_BACK_BYTES = 16L * 1024 * 1024
