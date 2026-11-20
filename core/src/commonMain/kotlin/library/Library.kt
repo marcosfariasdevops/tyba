@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
@@ -21,7 +22,7 @@ import kotlinx.coroutines.sync.Mutex
 
 public class Library(
     internal val db: TybaDatabase,
-    public val http: HttpClient = HttpClient {
+    public val http: HttpClient = appHttpClient {
         expectSuccess = true
         install(HttpTimeout) { requestTimeoutMillis = 30_000 }
     },
