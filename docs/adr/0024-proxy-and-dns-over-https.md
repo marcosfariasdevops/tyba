@@ -16,7 +16,7 @@ Users want to route tyba through Tor, Orbot or a company proxy, and to keep thei
 ## Alternatives
 - **Rebuild the clients on a change, or apply on restart.** Rejected: several clients are created at start and held for the app's life; a restart-only setting is easy to forget and leaves the current session leaking.
 - **Pass the SOCKS proxy to mpv and ffmpeg directly.** Not possible: neither speaks SOCKS for http(s), and neither can use DoH.
-- **Proxy authentication.** Left out for now: SOCKS credentials in the JDK go through a process-wide `Authenticator`, and the password would sit in plain text in the database. Tor and Orbot need none.
+- **Proxy authentication.** Left out at first (see the update below). Tor and Orbot need none.
 
 ## Consequences
 - A connection already open (a video playing) keeps its route until the next load.
@@ -32,3 +32,8 @@ Users want to route tyba through Tor, Orbot or a company proxy, and to keep thei
 - AdGuard (default: ads and trackers; family; unfiltered), CleanBrowsing (security, adult, family) and OpenDNS (standard: phishing; FamilyShield: phishing and adult) are presets too. Settings picks a service, then its filtering; picking a service takes its first entry.
 - Each bootstrap address was checked to answer DoH for its host. The plain-DNS addresses of AdGuard and OpenDNS do; CleanBrowsing's security and adult addresses mostly do not, so all three CleanBrowsing filters, which share `doh.cleanbrowsing.org` and differ by path, use the family filter's addresses (IPv4 only for security, whose path redirects over those IPv6 addresses).
 - DNS4EU and Control D stay reachable through a custom URL.
+
+## Update (2026-11-20): proxy authentication
+- A proxy may have a username and password (`device.net.proxy.user`, `device.net.proxy.password`). Like the address they are device-only, so never in a backup; they are plain text in the local table, as no keystore is shared by Android and the desktop. The password field is masked and the login is cleared with the proxy.
+- HTTP: OkHttp's `proxyAuthenticator` answers a 407 with Basic credentials, once. SOCKS5: the JDK asks one process-wide `Authenticator`, which `AppNetwork` installs and which answers only for SOCKS5 on the configured proxy's port. Both serve the shared client, so Media3 on Android is covered, and the desktop bridge's own upstream dial, so mpv and ffmpeg are too (the bridge sends `Proxy-Authorization` on its `CONNECT`).
+- Fail closed: a 407 that stays, or a SOCKS5 login the proxy rejects, fails the request with a `ProxyAuthException` ("The HTTP proxy rejected the username or password"); there is no retry without credentials and no direct fallback. The bridge answers its client `502 Proxy Authentication Failed`.

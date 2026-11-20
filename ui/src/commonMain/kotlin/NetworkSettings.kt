@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.network.DohPref
@@ -40,7 +40,10 @@ import io.gitlab.marcosfariasdev.tyba.core.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.core.network.DohService
 import io.gitlab.marcosfariasdev.tyba.core.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.core.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.core.network.setProxy
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.core.network.parseDohUrl
@@ -55,7 +58,10 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun NetworkRows(library: Library) {
     val scope = rememberCoroutineScope()
-    val proxy = rememberPref(library, ProxyPref).value
+    val proxyAddress = rememberPref(library, ProxyPref).value
+    val proxyUser = rememberPref(library, ProxyUserPref).value
+    val proxyPassword = rememberPref(library, ProxyPasswordPref).value
+    val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
     val doh = rememberPref(library, DohPref).value
     val dohUrl = rememberPref(library, DohUrlPref).value
     var editProxy by remember { mutableStateOf(false) }
@@ -79,7 +85,7 @@ internal fun NetworkRows(library: Library) {
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
     if (editProxy) ProxyDialog(proxy, { editProxy = false }) { next ->
         editProxy = false
-        scope.launch { library.set(ProxyPref, next) }
+        scope.launch { library.setProxy(next) }
     }
     if (editUrl) UrlDialog(dohUrl, { editUrl = false }) { url ->
         editUrl = false
@@ -111,7 +117,10 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
     var type by remember { mutableStateOf(current?.type) }
     var host by remember { mutableStateOf(current?.host.orEmpty()) }
     var port by remember { mutableStateOf(current?.port?.toString().orEmpty()) }
+    var user by remember { mutableStateOf(current?.user.orEmpty()) }
+    var password by remember { mutableStateOf(current?.password.orEmpty()) }
     val parsed = type?.let { t -> parseProxy(ProxySetting(t, host.trim(), port.trim().toIntOrNull() ?: 0).encode()) }
+        ?.copy(user = user.trim(), password = if (user.isBlank()) "" else password)
     val valid = type == null || parsed != null
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -136,6 +145,19 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
                         port, { v -> port = v.filter(Char::isDigit).take(5) }, Modifier.weight(1f).testTag("proxy-port"),
                         label = { Text(stringResource(Res.string.net_proxy_port)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+                if (type != null) {
+                    Text(stringResource(Res.string.net_proxy_login_hint), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        user, { user = it }, Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-user"),
+                        label = { Text(stringResource(Res.string.net_proxy_user)) }, singleLine = true,
+                    )
+                    OutlinedTextField(
+                        password, { password = it }, Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-password"),
+                        label = { Text(stringResource(Res.string.net_proxy_password)) }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
                 }
             }
