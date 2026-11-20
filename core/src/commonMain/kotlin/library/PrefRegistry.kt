@@ -23,7 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretPref
 import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.core.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.core.network.DohUrlPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
@@ -61,7 +63,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
-        ProxyPref, DohPref, DohUrlPref,
+        ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref,
         QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref,
     ) +
