@@ -104,6 +104,10 @@ public interface PlayerEngine {
     public fun setSpeed(speed: Float)
     public fun setVolume(volume: Float)
     public fun setMuted(muted: Boolean)
+    /** Skips quiet stretches; stays set across [load]. */
+    public fun setSkipSilence(enabled: Boolean)
+    /** Evens out loudness; stays set across [load]. */
+    public fun setNormalizeVolume(enabled: Boolean)
     /** Changes the adaptive cap without reloading; null = Auto. */
     public fun setMaxHeight(height: Int?)
     public fun selectAudio(trackId: String)

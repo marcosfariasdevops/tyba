@@ -56,4 +56,12 @@
     <string name="player_audio_original">%1$s（原声）</string>
     <string name="player_seek_back">−%1$d 秒</string>
     <string name="player_seek_forward">+%1$d 秒</string>
+    <string name="player_sleep_timer">睡眠定时</string>
+    <string name="player_sleep_off">关闭</string>
+    <string name="player_sleep_minutes">%1$d 分钟</string>
+    <string name="player_sleep_end_of_item">当前项目结束时</string>
+    <string name="player_sleep_extend">增加 %1$d 分钟</string>
+    <string name="player_sleep_end_label">项目结束</string>
+    <string name="player_skip_silence">跳过静音</string>
+    <string name="player_normalize_volume">音量标准化</string>
 </resources>

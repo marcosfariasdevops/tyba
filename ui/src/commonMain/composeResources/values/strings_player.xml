@@ -56,4 +56,12 @@
     <string name="player_audio_original">%1$s (original)</string>
     <string name="player_seek_back">−%1$d s</string>
     <string name="player_seek_forward">+%1$d s</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_off">Off</string>
+    <string name="player_sleep_minutes">%1$d min</string>
+    <string name="player_sleep_end_of_item">End of current item</string>
+    <string name="player_sleep_extend">Add %1$d min</string>
+    <string name="player_sleep_end_label">End of item</string>
+    <string name="player_skip_silence">Skip silence</string>
+    <string name="player_normalize_volume">Normalize volume</string>
 </resources>
