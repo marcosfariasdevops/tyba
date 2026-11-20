@@ -245,7 +245,8 @@ public class PlayerController(
     public fun seekTo(ms: Long): Unit = engine.seekTo(ms.coerceAtLeast(0))
     public fun seekBy(deltaMs: Long): Unit = seekTo(engine.state.value.positionMillis + deltaMs)
     public fun seekToFraction(f: Float) {
-        engine.state.value.durationMillis?.let { seekTo((it * f.coerceIn(0f, 1f)).toLong()) }
+        val es = engine.state.value
+        es.durationMillis?.let { seekTo(es.seekableStartMillis + ((it - es.seekableStartMillis) * f.coerceIn(0f, 1f)).toLong()) }
     }
 
     /** Carries out [a] when it acts on playback and returns true; returns false for the window's and the view's own actions (fullscreen, theater, stats, screenshot). */
