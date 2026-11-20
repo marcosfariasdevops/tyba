@@ -9,6 +9,7 @@
 - Smart updates (#20): refresh walks watch tiers (Frequent, Occasional, Rare from history), skips channels by tier cadence and upload cadence (2/3 of the median gap, never over 30 days unchecked); Refresh all, a channel page and a new subscription always refresh. Heavy load per source (300+ subscriptions, repeated refusals, 10%+ failures) defers avatars and categorizing and drops thumbnails one step; a source limit reads as a limit with its retry time. Settings > Updates has the toggle, tier cadences, per-source stats and per-channel cadence lines.
 - Color correction (#5, ADR 0014/0015): protan/deutan/tritan at three intensities over any theme, picked with color plates in Accessibility settings; App colors everywhere, Whole app (images and video too) on desktop where the OS has no readable correction; OS state read on Android, Windows and KDE.
 - Comments below the video (#24, ADR 0018): a Comments tab in the player's side panel for on-demand items whose extension implements `comments` (API 1.18.0); pages load as the list scrolls, replies expand per thread, pinned, creator and hearted marks, links and timestamps tappable. YouTube implements it (local and Piped).
+- Live rewind on desktop (#25): the seek bar covers a live HLS playlist's whole window (YouTube: the last hour); a seek outside mpv's cache reopens the stream that many segments back (`live_start_index`), Go live reopens at the edge.
 - App lock (#17, ADR 0017): Settings › Privacy & security; locks at start and after a timeout away, playback and downloads go on. Android uses BiometricPrompt with the device credential and hides the app in Overview; the desktop uses a PBKDF2-hashed PIN or password with a rate limit, a one-time recovery code and Ctrl+L.
 
 ## Not yet
@@ -20,6 +21,7 @@
 - Smart updates: stats count calls since the app started each round, by hour, on this device only; the feed strip shows only while a round runs; a source-limit retry is lost if the app closes before it.
 - Color correction: Windows registry values and KDE `kwinrc` keys are unverified on real systems; tritan correction brings some green/blue pairs closer; in Whole app an image inside a popup without `Modifier.mediaCorrection()` stays uncorrected.
 - Comments: read-only, the source's default order (no Top/Newest switch); hidden for live items and on sources without `comments` (only YouTube has it so far).
+- Live rewind: YouTube's HLS playlist holds one hour, so older parts of a longer live are out of reach for now (#25); desktop seeks land on a 5 s segment boundary and a seek outside the cache rebuffers; Android relies on Media3's own window (not checked on a device).
 - App lock: it hides the UI only, data on disk is not encrypted; Android's own Auto Backup (allowBackup defaults on) copies the database, lock settings included, to a new phone; the desktop has no OS prompt (Windows Hello, Touch ID) yet.
 
 ## Modules

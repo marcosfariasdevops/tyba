@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.Track
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -20,7 +22,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
-class MpvEngine internal constructor(private val scope: CoroutineScope, private val port: MpvPort, autoPoll: Boolean) : PlayerEngine {
+class MpvEngine internal constructor(
+    private val scope: CoroutineScope,
+    private val port: MpvPort,
+    autoPoll: Boolean,
+    private val fetch: (String, Map<String, String>) -> String? = ::fetchText,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val nanoTime: () -> Long = System::nanoTime,
+) : PlayerEngine {
     constructor(scope: CoroutineScope) : this(scope, LibMpvPort(scope), true)
 
     internal val renderer get() = (port as LibMpvPort).renderer
@@ -42,6 +51,16 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
     @Volatile private var loadedAtNanos = 0L
     // why: mpv handles loadfile on its own thread, so for a moment after load() it still reports the previous file
     @Volatile private var loadedPath: String? = null
+    // why: a reopen keeps the path, so the playlist entry id is what tells the new file from the old one
+    @Volatile private var staleEntry: String? = null
+    @Volatile private var pendingMillis = 0L
+
+    // why: FFmpeg refuses seeks in a live HLS playlist (#25), so a seek outside mpv's cache reopens the stream that many segments back from the edge.
+    // The timeline is anchored at load: 0 is the oldest segment then, and the window slides forward with the clock.
+    @Volatile private var window: HlsWindow? = null
+    @Volatile private var anchorNanos = 0L
+    @Volatile private var openBack = DEFAULT_LIVE_BACK
+    @Volatile private var openElapsedMillis = 0L
 
     init {
         if (autoPoll) scope.launch(Dispatchers.Default) {
@@ -62,6 +81,11 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
             started = false
             loadedAtNanos = System.nanoTime()
             loadedPath = null
+            pendingMillis = if (source.live) 0 else source.startMillis
+            window = null
+            anchorNanos = nanoTime()
+            openBack = DEFAULT_LIVE_BACK
+            openElapsedMillis = 0
             _state.value = EngineState(loaded = true, live = source.live, buffering = true, volume = volumeOf(), muted = prop("mute") == "yes")
         }
         trace("load start=${source.startMillis}ms live=${source.live} kind=${source.kind} separateAudio=${source.audioUrl != null}")
@@ -79,8 +103,40 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
         cmd("change-list sub-files clr \"\"")
         source.subtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "")
+        set("demuxer-lavf-o", "")
         val path = if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url
         loadedPath = path
+        staleEntry = prop("playlist/0/id")
+        port.load(path)
+        if (rewindable(source)) scope.launch(io) {
+            val w = runCatching { hlsWindowOf(source.url) { fetch(it, source.headers) } }.getOrNull()
+            trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
+            if (this@MpvEngine.source === source) window = w
+        }
+    }
+
+    private fun rewindable(src: MediaSource) = src.live && src.kind == StreamKind.HLS && src.audioUrl == null
+    private fun elapsedMillis() = (nanoTime() - anchorNanos) / 1_000_000
+    /** Timeline position of `time-pos` 0 in the current open. */
+    private fun openAt(): Long = window?.let { it.millis + openElapsedMillis - openBack * it.segmentMillis } ?: 0
+    private fun liveEdge(w: HlsWindow) = w.millis + elapsedMillis()
+    // why: two segments of margin, the oldest one may leave the playlist between a seek and the reopen
+    private fun liveStart(w: HlsWindow) = elapsedMillis() + 2 * w.segmentMillis
+
+    private fun reopen(back: Int, target: Long) {
+        val path = loadedPath ?: return
+        trace("live reopen $back segments back for ${target}ms")
+        synchronized(stateLock) {
+            loadGeneration++
+            started = false
+            loadedAtNanos = System.nanoTime()
+            pendingMillis = target
+            openBack = back
+            openElapsedMillis = elapsedMillis()
+            staleEntry = prop("playlist/0/id")
+            _state.value = _state.value.copy(started = false, buffering = true, positionMillis = target)
+        }
+        set("demuxer-lavf-o", "live_start_index=-$back")
         port.load(path)
     }
 
@@ -88,6 +144,7 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
         val generation = loadGeneration
         val src = source ?: return
         if (prop("path") != loadedPath) return
+        if (staleEntry != null && prop("playlist/0/id") == staleEntry) return
         val tracks = parseTracks(::prop)
         if (!capApplied && tracks.any { it.type == "video" || it.type == "audio" }) {
             capApplied = true
@@ -95,12 +152,18 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
             applyCap(tracks)
         }
         val rawPos = secs("time-pos")
-        val posMs = rawPos ?: 0L
+        val w = window.takeIf { src.live }
+        val openAt = if (src.live) openAt() else 0
+        val posMs = openAt + (rawPos ?: 0L)
         // why: mpv reports pause=no from the moment a file is asked to play; core-idle=no is when frames actually advance
         val running = rawPos != null && prop("core-idle") == "no" && prop("seeking") != "yes"
         val durMs = secs("duration")
         val eof = prop("eof-reached") == "yes"
-        val duration = if (src.live) maxOf(durMs ?: 0, posMs) else durMs
+        val duration = when {
+            w != null -> liveEdge(w)
+            src.live -> maxOf(openAt + (durMs ?: 0), posMs)
+            else -> durMs
+        }
         fun tracksOf(type: String) = tracks.filter { it.type == type }
         fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == t.externalFilename }
         fun label(t: MpvTrack) = t.title ?: sub(t)?.let { it.label ?: it.language }
@@ -126,10 +189,10 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
         _state.value = EngineState(
             loaded = true,
             started = started,
-            positionMillis = if (started) posMs else src.startMillis,
+            positionMillis = if (started) posMs else pendingMillis,
             durationMillis = duration,
             // why: demuxer-cache-duration is seconds cached ahead of the playhead, not an absolute position
-            bufferedMillis = (if (started) posMs else src.startMillis) + (cacheAhead ?: 0),
+            bufferedMillis = (if (started) posMs else pendingMillis) + (cacheAhead ?: 0),
             playing = prop("pause") == "no" && !eof,
             // why: paused-for-cache stays "no" while mpv opens the file and while it seeks, which is most of the wait on a remote stream
             buffering = prop("paused-for-cache") == "yes" || prop("seeking") == "yes" ||
@@ -139,7 +202,9 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
             volume = volumeOf(),
             muted = prop("mute") == "yes",
             live = src.live,
-            atLiveEdge = src.live && (duration ?: 0) - posMs < 10_000,
+            seekableStartMillis = w?.let { liveStart(it) } ?: 0,
+            // why: the default open already sits DEFAULT_LIVE_BACK segments behind the playlist's last one
+            atLiveEdge = src.live && (duration ?: 0) - posMs < LIVE_EDGE_MILLIS + (w?.let { DEFAULT_LIVE_BACK * it.segmentMillis } ?: 0),
             videoHeights = v.mapNotNull { it.height }.distinct().sortedDescending(),
             audioTracks = tracksOf("audio").map { Track(it.id, it.title, it.lang) },
             selectedAudio = prop("aid")?.takeIf { it != "no" },
@@ -177,10 +242,34 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
     }
     override fun seekTo(millis: Long) {
         trace("seek to ${millis}ms from ${_state.value.positionMillis}ms")
+        val src = source
+        val w = window
+        if (src != null && w != null && rewindable(src)) return seekLive(w, millis)
         cmd("seek ${millis / 1000.0} absolute")
         synchronized(stateLock) { _state.value = _state.value.copy(buffering = true, positionMillis = millis) }
     }
-    override fun seekToLiveEdge() = cmd("seek 100 absolute-percent")
+    private fun seekLive(w: HlsWindow, millis: Long) {
+        val edge = liveEdge(w)
+        val target = millis.coerceIn(liveStart(w), edge)
+        val openAt = openAt()
+        val cached = cachedRangeOf(prop("demuxer-cache-state"))
+        val inCache = cached != null && (target - openAt) / 1000.0 in cached
+        if (inCache) {
+            cmd("seek ${(target - openAt) / 1000.0} absolute")
+            synchronized(stateLock) { _state.value = _state.value.copy(buffering = true, positionMillis = target) }
+        } else {
+            val back = ((edge - target + w.segmentMillis - 1) / w.segmentMillis).toInt().coerceIn(DEFAULT_LIVE_BACK, w.segments - 1)
+            reopen(back, target)
+        }
+    }
+
+    override fun seekToLiveEdge() {
+        val src = source
+        val w = window
+        if (src == null || w == null || !rewindable(src)) return cmd("seek 100 absolute-percent")
+        if (_state.value.atLiveEdge) return
+        reopen(DEFAULT_LIVE_BACK, liveEdge(w) - DEFAULT_LIVE_BACK * w.segmentMillis)
+    }
     override fun setSpeed(speed: Float) = set("speed", speed.toString())
     // why: publish at once, the next poll may be 250 ms away and the UI reads the state right after the call
     override fun setVolume(volume: Float) {
@@ -209,5 +298,9 @@ class MpvEngine internal constructor(private val scope: CoroutineScope, private 
         file.exists()
     }
 }
+
+// why: FFmpeg's own default live_start_index
+private const val DEFAULT_LIVE_BACK = 3
+private const val LIVE_EDGE_MILLIS = 10_000L
 
 private fun trace(message: String) = System.err.println("(tyba.player) $message")
