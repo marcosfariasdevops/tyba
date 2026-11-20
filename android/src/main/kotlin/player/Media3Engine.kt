@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import android.content.ComponentName
 import android.content.Context
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -42,6 +43,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+private const val NORMALIZE_GAIN_MILLIBELS = 600
+
 @OptIn(UnstableApi::class)
 class Media3Engine(private val context: Context) : PlayerEngine {
     val exo: ExoPlayer = ExoPlayer.Builder(context)
@@ -66,6 +69,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var hasPrev = false
     private var hasNext = false
     private var released = false
+    private var normalize = false
+    private var enhancer: LoudnessEnhancer? = null
     private var controller: ListenableFuture<MediaController>? = null
     private val sessionListeners = mutableSetOf<Player.Listener>()
 
@@ -79,6 +84,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     init {
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = publish()
+            override fun onAudioSessionIdChanged(audioSessionId: Int) = applyNormalize()
         })
         main.post(ticker)
     }
@@ -215,6 +221,22 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         publish()
     }
 
+    override fun setSkipSilence(enabled: Boolean) { exo.skipSilenceEnabled = enabled }
+
+    override fun setNormalizeVolume(enabled: Boolean) {
+        normalize = enabled
+        applyNormalize()
+    }
+
+    // why: LoudnessEnhancer is bound to one audio session and Media3 hands out a new id on some reconfigurations
+    private fun applyNormalize() {
+        enhancer?.release()
+        enhancer = null
+        val id = exo.audioSessionId
+        if (!normalize || id == C.AUDIO_SESSION_ID_UNSET) return
+        enhancer = runCatching { LoudnessEnhancer(id).apply { setTargetGain(NORMALIZE_GAIN_MILLIBELS); enabled = true } }.getOrNull()
+    }
+
     override fun setMaxHeight(height: Int?) {
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .apply { if (height != null) setMaxVideoSize(Int.MAX_VALUE, height) else clearVideoSizeConstraints() }
@@ -256,6 +278,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     override fun release() {
         released = true
+        enhancer?.release()
         main.removeCallbacks(ticker)
         controller?.let { MediaController.releaseFuture(it) }
         exo.release()
