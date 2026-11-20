@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.runtime.rememberUpdatedState
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedPager
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.feedPager
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -41,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,7 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveEnabled
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.core.library.FEED_PAGE
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -75,7 +75,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.MoreVert
 import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.feed
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
@@ -125,9 +124,12 @@ private val FeedFilterSaver = listSaver<FeedFilter, Any?>(
 @Composable
 fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     var filter by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
-    var limit by rememberSaveable(filter) { mutableIntStateOf(FEED_PAGE) }
-    // why: null until the first query answers, so the first frame is a skeleton and not "nothing here"
-    val items by remember(filter, limit) { library.feed(filter, limit) }.collectAsState(null)
+    val scope = rememberCoroutineScope()
+    // why: the limit survives recreation, so the scroll position does too
+    val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
+    remember(pager, filter) { pager.setFilter(filter) }
+    val items by pager.items.collectAsState()
+    val feedEnd by pager.end.collectAsState()
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val groups = grouped?.userGroups
@@ -141,17 +143,14 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     var feedMenu by remember { mutableStateOf(false) }
     var sourceSheet by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
-    val scope = rememberCoroutineScope()
-    val auto = autoload(AutoloadList.FEED)
-    val autoNow by rememberUpdatedState(auto)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
     LaunchedEffect(gridState) {
         snapshotFlow {
             val info = gridState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            autoNow && info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD && (items?.size ?: 0) >= limit
-        }.collect { nearEnd -> if (nearEnd) limit += FEED_PAGE }
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
+        }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
     }
 
     // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
@@ -253,7 +252,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                                     )
                                 }
                             }
-                            if (!auto && (items?.size ?: 0) >= limit) loadMore(false, limit, { limit += FEED_PAGE })
+                            if (feedEnd != ListEnd.NONE) pagedFooter(pager)
                         }
                     }
                 }

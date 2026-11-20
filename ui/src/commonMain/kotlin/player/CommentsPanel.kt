@@ -83,7 +83,8 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val belowOn = surfaces.below.on
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    val below = remember(source, sourceId, n?.item?.itemId, belowOn) { if (belowOn && n != null) library.commentThreads(n.item.source, n.item.sourceId, n.item.itemId) else null }
+    val scope = rememberCoroutineScope()
+    val below = remember(source, sourceId, n?.item?.itemId, belowOn) { if (belowOn && n != null) library.commentThreads(scope, n.item.source, n.item.sourceId, n.item.itemId) else null }
     return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below)
 }
 

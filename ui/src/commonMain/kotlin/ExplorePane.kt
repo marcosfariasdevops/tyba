@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +52,7 @@ internal const val ALL_SOURCES = EXPLORE_ALL
 /** [sections]: each feeding source's sections, in source order. [section] null: the All view, every source's first section newest first. */
 internal class ExploreView(
     val sources: List<BrowseSource>, val source: String, val sections: List<Pair<BrowseSource, List<FeedSection>>>?, val section: FeedSection?,
-    val sectionsError: String?, val state: FeedState?, val loadMore: (() -> Unit)?,
+    val sectionsError: String?, val state: FeedState?, val list: PagedList,
     val resetScope: () -> Unit, val pickSection: (String, String) -> Unit,
 )
 
@@ -67,7 +67,7 @@ internal fun rememberExplore(explore: ExploreSession, grid: LazyGridState, sourc
     val byId = sources.associateBy { it.key }
     return ExploreView(
         sources, state.source, state.sections?.map { (s, l) -> byId.getValue(s) to l }, state.section, state.sectionsError, state.feed,
-        loadMore = explore::loadMore,
+        list = explore,
         resetScope = { scope.picked = emptySet() },
         pickSection = { s, id -> explore.pickSection(s, id); if (ids.size > 1) scope.picked = setOf(s) },
     )
@@ -160,8 +160,7 @@ internal fun ExplorePane(
         return@Column
     }
     val state = view.state
-    val auto = autoload(AutoloadList.EXPLORE)
-    val library = LocalPlayerUi.current.library
+    val end by view.list.end.collectAsState()
     LoadingBar(view.sections == null || state?.loading == true)
     state?.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
@@ -173,7 +172,7 @@ internal fun ExplorePane(
         else -> MediaGrid(layout, grid) {
             sourcedItems(state.items, layout, subs, names, icons, onSubscribe)
             if (state.loading) moreSkeletons(layout)
-            else if (state.cursor != null) loadMore(auto, state.loaded, { view.loadMore?.invoke() }, busy = { view.source != EXPLORE_ALL && library.sourceBusy(view.source) })
+            else if (end != ListEnd.NONE) pagedFooter(view.list)
         }
     }
 }

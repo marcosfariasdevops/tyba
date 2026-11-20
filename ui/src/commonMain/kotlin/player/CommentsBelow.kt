@@ -1,9 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
-import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
-import androidx.compose.runtime.rememberUpdatedState
-import io.gitlab.marcosfariasdev.tyba.ui.autoload
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +50,6 @@ import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.compactCount
 import io.gitlab.marcosfariasdev.tyba.ui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -67,21 +63,11 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     val state by threads.state.collectAsState()
     val scope = rememberCoroutineScope()
     val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
-    val library = LocalPlayerUi.current.library
-    // why: a source under load would only refuse more calls, so autoload stops at the button until a page arrives
-    var paused by remember(threads, state.threads.size) { mutableStateOf(false) }
-    val auto = autoload(AutoloadList.COMMENTS) && !paused
+    val end by threads.end.collectAsState()
     val nearEnd by remember(page) { derivedStateOf { page.maxValue - page.value <= prefetch } }
-    // why: with autoload off only the first page loads by itself; the next ones wait for the button
-    val wanted by rememberUpdatedState(auto || state.threads.isEmpty())
-    LaunchedEffect(threads) {
-        snapshotFlow { nearEnd && wanted }.distinctUntilChanged().filter { it }.collect {
-            if (state.threads.isNotEmpty() && library.sourceBusy(item.source)) paused = true else threads.more()
-        }
-    }
-    // why: a page appended while the end stays in view must pull the next one too, or a short page stalls the list
-    LaunchedEffect(threads, state.threads.size) {
-        if (auto && nearEnd && !state.failed) { if (library.sourceBusy(item.source)) paused = true else threads.more() }
+    // why: restarting on every page and every change of the end re-tells a list whose end stays in view, so a short page cannot stall it
+    LaunchedEffect(threads, state.threads.size, end) {
+        snapshotFlow { nearEnd }.filter { it }.collect { threads.nearEnd() }
     }
     val context = LinkContext(item.source, item.sourceId)
     Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -95,9 +81,9 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
             loading = state.loading,
             failed = state.failed,
             empty = state.end && state.threads.isEmpty(),
-            more = !auto && !state.end && state.threads.isNotEmpty(),
-            paused = paused,
-            onRetry = { scope.launch { threads.more() } },
+            more = end == ListEnd.BUTTON || end == ListEnd.BUSY,
+            paused = end == ListEnd.BUSY,
+            onRetry = threads::loadMore,
         )
     }
 }
