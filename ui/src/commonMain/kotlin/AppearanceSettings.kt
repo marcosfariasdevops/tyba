@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
@@ -66,6 +67,7 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.THEME, shown) { ThemeRows(library) }
     Section(SettingsSection.LAYOUT, shown) {
         InterfaceRow(library)
+        if (LocalDesktop.current) CloseRow(library)
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
     }
@@ -95,6 +97,13 @@ private fun ThemeRows(library: Library) {
             mode.value,
         ) { mode.set(it) }
     }
+}
+
+@Composable
+private fun CloseRow(library: Library) {
+    val minimizes = rememberPref(library, CloseMinimizesPref)
+    val hint = if (LocalTray.current) Res.string.close_minimizes_tray_hint else Res.string.close_minimizes_hint
+    Box(Modifier.testTag("close-minimizes")) { SwitchRow(stringResource(Res.string.close_minimizes), stringResource(hint), minimizes.value, onChange = minimizes::set) }
 }
 
 @Composable

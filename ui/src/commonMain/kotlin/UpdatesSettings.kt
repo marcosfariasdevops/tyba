@@ -30,7 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
-import io.gitlab.marcosfariasdev.tyba.core.library.CloseToTrayPref
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
@@ -89,13 +89,11 @@ private fun dateTime(millis: Long): String =
 private fun NotificationRows(library: Library) {
     val on = rememberPref(library, NewUploadsPref)
     val every = rememberPref(library, BackgroundCheckPref)
-    val tray = rememberPref(library, CloseToTrayPref)
+    val minimizes = rememberPref(library, CloseMinimizesPref)
     SwitchRow(stringResource(Res.string.notify_uploads), stringResource(Res.string.notify_uploads_hint), on.value, onChange = on::set)
     if (!on.value) return
     ChoiceRow(stringResource(Res.string.notify_every), null, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
-    if (!LocalDesktop.current) return
-    if (LocalTray.current) SwitchRow(stringResource(Res.string.notify_tray), stringResource(Res.string.notify_tray_hint), tray.value, onChange = tray::set)
-    else SettingNote(stringResource(Res.string.notify_no_tray))
+    if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
 }
 
 @Composable

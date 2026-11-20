@@ -33,10 +33,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.TrayState
-import io.gitlab.marcosfariasdev.tyba.core.library.CloseToTrayPref
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
@@ -72,7 +71,7 @@ fun main() {
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
-    // why: GNOME has no tray without an extension; there closing quits and notifications come only while the window is open
+    // why: GNOME has no tray without an extension; there "minimize when closed" minimizes the window instead
     val trayAvailable = runCatching { SystemTray.isSupported() }.getOrDefault(false)
     val tray = TrayState()
     var visible by mutableStateOf(true)
@@ -83,9 +82,8 @@ fun main() {
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
         val quit = { platform.engine.release(); exitApplication() }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
-        val notifying by remember { library.pref(NewUploadsPref) }.collectAsState(false)
-        val toTray by remember { library.pref(CloseToTrayPref) }.collectAsState(true)
-        val closeToTray = trayAvailable && notifying && toTray
+        val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
+        val closeToTray = trayAvailable && minimizes
         val texts = trayTexts()
         if (closeToTray || (trayAvailable && !visible)) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
             Item(texts.open) { visible = true }
@@ -94,7 +92,8 @@ fun main() {
             Item(texts.quit, onClick = quit)
         }
         val close: () -> Unit = {
-            if (!closeToTray) quit()
+            if (!minimizes) quit()
+            else if (!closeToTray) state.isMinimized = true
             else {
                 // why: the video surface goes with the hidden window, so playback stops rather than play unseen
                 platform.engine.pause()

@@ -38,4 +38,7 @@
     <string name="appearance_quality_original">Original</string>
     <string name="appearance_interface_tablet">Tablet</string>
     <string name="appearance_interface_phone">Phone</string>
+    <string name="close_minimizes">Minimize when closed</string>
+    <string name="close_minimizes_tray_hint">Closing the window leaves Tyba in the system tray instead of quitting. Quit from the tray icon.</string>
+    <string name="close_minimizes_hint">Closing the window minimizes Tyba instead of quitting. Your desktop has no system tray.</string>
 </resources>
