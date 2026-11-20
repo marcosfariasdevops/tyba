@@ -122,6 +122,7 @@ internal suspend fun Library.writeFeed(items: List<FeedItem>) {
         tx.immediateTransaction {
             db.feed().upsertAll(items)
             collectSmart(items)
+            storeUploadGaps(items.map { SubKey(it.source, it.creatorId) })
         }
     }
 }

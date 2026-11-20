@@ -169,7 +169,7 @@ private fun pace(o: SourceOverview): String = when (val l = o.limit) {
 }
 
 @Composable
-private fun span(millis: Long): String =
+internal fun span(millis: Long): String =
     if (millis >= DAY) stringResource(Res.string.updates_days, ((millis + DAY / 2) / DAY).toInt())
     else stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
 

@@ -39,6 +39,8 @@ public data class FeedFilter(
     val sources: Set<String> = emptySet(),
     /** Source categories (API 1.6.0) to keep, matched per item or per channel by the [CategoryMode]; an item whose category is not known yet is left out. */
     val categories: Set<String> = emptySet(),
+    /** Upload frequencies to keep, by the channel's stored gap ([uploadFrequency]). */
+    val frequencies: Set<UploadFrequency> = emptySet(),
 )
 
 public fun Group.includes(source: String, member: Boolean): Boolean =
@@ -66,16 +68,17 @@ private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryM
     val types = filter.types.map { it.name }
     val sources = filter.sources.toList()
     val categories = filter.categories.toList()
+    val frequencies = filter.frequencies.map { it.name }
     val noGroup = group == null
     val all = group?.allChannels ?: true
     val id = group?.id ?: 0
     return when {
         categories.isEmpty() ->
-            dao.observeFiltered(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, limit)
+            dao.observeFiltered(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, frequencies.isEmpty(), frequencies, limit)
         mode == CategoryMode.CHANNEL ->
-            dao.observeFilteredByChannelCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, categories, limit)
+            dao.observeFilteredByChannelCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, frequencies.isEmpty(), frequencies, categories, limit)
         else ->
-            dao.observeFilteredByItemCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, categories, limit)
+            dao.observeFilteredByItemCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, frequencies.isEmpty(), frequencies, categories, limit)
     }
 }
 
@@ -125,6 +128,7 @@ private class RefreshWrites(private val lib: Library) {
                 lib.db.feed().upsertAll(items)
                 lib.collectSmart(items)
                 for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
+                lib.storeUploadGaps(items.map { SubKey(it.source, it.creatorId) })
             }
         }
         items.clear()
@@ -301,6 +305,7 @@ private class Round(
             t?.retryAt?.let { lib.retryAt(source, it) }
         }
         lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
+        lib.storeAllUploadGaps()
         lib.categorizeLater()
         if (heavy.isNotEmpty()) lib.fetchMissingAvatarsLater()
     }
