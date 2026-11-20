@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -63,6 +64,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.exploreSession
 import io.gitlab.marcosfariasdev.tyba.core.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
+import io.gitlab.marcosfariasdev.tyba.core.library.suggestionsSession
+import io.gitlab.marcosfariasdev.tyba.core.library.removeSearch
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -74,13 +77,16 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** Browse's UI state, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
-internal class BrowseSession(library: Library, val scope: CoroutineScope) {
+internal class BrowseSession(private val library: Library, val scope: CoroutineScope) {
     var query by mutableStateOf("")
     val sources = SearchScope()
     val grid = LazyGridState()
     val exploreGrid = LazyGridState()
     val search = library.searchSession(scope)
     val explore = library.exploreSession(scope)
+    val suggestions = library.suggestionsSession(scope)
+    /** The suggestion row the arrow keys moved to (past searches, then the sources'); -1: none, Enter searches the typed text. */
+    var highlighted by mutableStateOf(-1)
 
     /** Typing in either field: a `<trigger><key> ` prefix scopes the search to that source and leaves the rest as text. */
     fun onType(text: String, trigger: String, keys: Map<String, String>, searchable: List<String>): String {
@@ -90,15 +96,29 @@ internal class BrowseSession(library: Library, val scope: CoroutineScope) {
             out = rest
         }
         query = out
-        sources.panelOpen = out.isNotEmpty()
+        offer(searchable)
         return out
     }
 
-    /** Back to Explore: an empty query shows the feeds, not stale results. The scope stays. */
-    fun clear() {
-        sources.panelOpen = false
+    /** The field gained focus or its text changed: offer past searches and the sources' suggestions for [query]. */
+    fun offer(searchable: List<String>) {
+        highlighted = -1
+        sources.panelOpen = true
+        suggestions.onQuery(query, sources.effective(searchable))
+    }
+
+    /** Back to Explore: an empty query shows the feeds, not stale results. The scope stays. [keepOpen]: the field still has focus, so past searches stay offered. */
+    fun clear(keepOpen: Boolean = false) {
+        sources.panelOpen = keepOpen
         query = ""
         search.clear()
+        if (!keepOpen) closeSuggestions()
+    }
+
+    fun closeSuggestions() {
+        sources.panelOpen = false
+        highlighted = -1
+        suggestions.clear()
     }
 
     /** A search for [q] from either field. */
@@ -106,7 +126,24 @@ internal class BrowseSession(library: Library, val scope: CoroutineScope) {
         query = q
         scope.launch { grid.scrollToItem(0) }
         search.submit(q)
-        sources.panelOpen = false
+        closeSuggestions()
+    }
+
+    fun forget(q: String) {
+        scope.launch { library.removeSearch(q) }
+    }
+
+    /** Up and Down move through the offered rows, Enter on one searches it with [pick]; true when the key was used. */
+    fun suggestionKey(e: KeyEvent, pick: (String) -> Unit): Boolean {
+        if (e.type != KeyEventType.KeyDown || !sources.panelOpen) return false
+        val rows = suggestions.state.value.let { it.history + it.sources }
+        if (rows.isEmpty()) return false
+        return when (e.key) {
+            Key.DirectionDown -> { highlighted = (highlighted + 1).coerceAtMost(rows.lastIndex); true }
+            Key.DirectionUp -> { highlighted = (highlighted - 1).coerceAtLeast(-1); true }
+            Key.Enter, Key.NumPadEnter -> rows.getOrNull(highlighted)?.let { pick(it); true } ?: false
+            else -> false
+        }
     }
 }
 
@@ -144,7 +181,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    DisposableEffect(Unit) { onDispose { session.sources.panelOpen = false } }
+    DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }
     // why: on a phone the bar sits under the search field; from rail width it shares the app bar's row
     val barInAppBar = shell.topNav || shell.rail
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -167,12 +204,12 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             // why: the same pill as the desktop header's search, so the field reads alike on every form factor
             if (!shell.topNav) TextField(
                 query,
-                { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear() },
+                { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOpen = true) },
                 Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.formMax).fillMaxWidth()
-                    .trackBounds { fieldBounds = it }.onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
+                    .trackBounds { fieldBounds = it }.onFocusChanged { if (it.isFocused && !focused) session.offer(keys); focused = it.isFocused }.onPreviewKeyEvent {
                         val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && focused
-                        if (escape) { session.sources.panelOpen = false; focusManager.clearFocus() }
-                        escape
+                        if (escape) { session.closeSuggestions(); focusManager.clearFocus() }
+                        escape || session.suggestionKey(it, session::submit)
                     },
                 placeholder = { Text(stringResource(Res.string.browse_hint_all)) },
                 leadingIcon = {
@@ -192,7 +229,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { session.submit(query) }),
             )
-            if (!shell.topNav) SearchScopePanel(session.sources, ss.sources, ss.icons, ss.names, fieldBounds, query, ss.trigger, ss.keys)
+            if (!shell.topNav) SearchScopePanel(session, ss, fieldBounds, session::submit)
             LoadingBar(st.loading)
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results

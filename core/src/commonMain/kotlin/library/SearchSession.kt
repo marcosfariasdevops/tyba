@@ -34,6 +34,7 @@ public class SearchSession internal constructor(
     distractions: Flow<Distractions> = flowOf(Distractions()),
     autoload: Flow<Boolean> = flowOf(true),
     sourceBusy: (String) -> Boolean = { false },
+    private val record: suspend (String) -> Unit = {},
 ) : PagedList {
     private val flow = MutableStateFlow(SearchState())
     private val visible = MutableStateFlow(SearchState())
@@ -92,6 +93,7 @@ public class SearchSession internal constructor(
     public fun submit(query: String) {
         val q = query.trim()
         if (q.isEmpty()) return
+        scope.launch { record(q) }
         if (sources.isEmpty()) pending = q else start(q)
     }
 
@@ -145,4 +147,4 @@ public class SearchSession internal constructor(
 }
 
 public fun Library.searchSession(scope: CoroutineScope): SearchSession =
-    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions(), autoload(AutoloadList.SEARCH), ::sourceBusy)
+    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions(), autoload(AutoloadList.SEARCH), ::sourceBusy, ::recordSearch)

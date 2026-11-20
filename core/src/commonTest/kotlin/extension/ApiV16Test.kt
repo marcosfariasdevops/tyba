@@ -16,7 +16,7 @@ class ApiV16Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.16.0"))
         requireLoadable(manifest(minApi = "1.15.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.20.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.21.0")) }
     }
 
     @Test fun pick() {

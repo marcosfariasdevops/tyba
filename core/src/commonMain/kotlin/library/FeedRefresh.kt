@@ -1,0 +1,263 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.CALL_TIMEOUT_MILLIS
+import io.gitlab.marcosfariasdev.tyba.core.extension.CallOutcome
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.forEachOfSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+
+/** [skipped]: subscriptions smart updates left for a later round. */
+public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0)
+
+// why: a refresh rewrites fetchedAtMillis of items still in a channel's upload list, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
+internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
+
+public data class RefreshProgress(val done: Int, val total: Int)
+
+/** The refresh as the whole app sees it: whether a round runs, how far it got and, per source under heavy load, its channels done of due. */
+public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
+
+private class RefreshWrites(private val lib: Library) {
+    private val lock = Mutex()
+    private val items = ArrayList<FeedItem>()
+    private val results = ArrayList<Triple<SubKey, Long, String?>>()
+    private val rule = FlushRule()
+
+    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = lock.withLock {
+        items += fetched
+        results += Triple(sub.key, lib.clock(), error)
+        if (rule.due(results.size)) write()
+    }
+
+    suspend fun flush() = lock.withLock { write() }
+
+    private suspend fun write() {
+        if (results.isEmpty()) return
+        lib.storeFeed(items) {
+            for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
+        }
+        items.clear()
+        results.clear()
+        rule.flushed()
+    }
+}
+
+/**
+ * One refresh round, one at a time: [RefreshMode.SMART] refreshes the subscriptions [planRound] finds due, most watched first;
+ * [RefreshMode.ALL] every one. Progress counts the due ones. Smart updates off: every subscription, as before.
+ * Per source the round decides heavy load and stores the source's stats; a source limit stops that source until its retry.
+ */
+public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult = refreshLock.withLock {
+    try {
+        updateState.value = UpdatesState(running = true)
+        val all = db.subscriptions().list()
+        val plan = planRound(all, channelSignals(), tierCadencesNow(), clock(), mode, prefValue(SmartUpdatesPref))
+        val heavy = plan.due.map { it.source }.distinct().filter { isHeavyLoad(it) }.toSet()
+        val round = Round(this, plan, all, heavy, onProgress)
+        round.run().also { round.finish() }
+    } finally {
+        updateState.value = UpdatesState()
+    }
+}
+
+/** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
+public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART): Job? {
+    if (refreshLock.isLocked) return null
+    return scope.launch {
+        try {
+            refresh(mode)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // why: a failed background round is dropped; the next round retries
+        }
+    }
+}
+
+// why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
+private class SourceLimited : Exception()
+
+private class SourceTally {
+    var total = 0
+    var attempted = 0
+    var failed = 0
+    var retryAt: Long? = null
+}
+
+private class Round(
+    private val lib: Library,
+    private val plan: RoundPlan,
+    private val all: List<Subscription>,
+    private val heavy: Set<String>,
+    private val onProgress: (RefreshProgress) -> Unit,
+) {
+    private val lock = Any()
+    private val failed = HashMap<SubKey, String>()
+    private var refreshed = 0
+    private var noExtension = 0
+    private var done = 0
+    private val writes = RefreshWrites(lib)
+    private val tallies = plan.due.groupBy { it.source }.mapValues { (_, subs) -> SourceTally().also { it.total = subs.size } }
+
+    // why: the callback runs outside the lock, with the counts captured inside it
+    private fun advance(sub: Subscription, n: Int, ok: Boolean?) {
+        val (d, state) = synchronized(lock) {
+            done += n
+            val t = tallies.getValue(sub.source)
+            if (ok != null) {
+                t.attempted += n
+                if (!ok) t.failed += n
+            }
+            done to heavyProgress()
+        }
+        val p = RefreshProgress(d, plan.due.size)
+        lib.updateState.value = UpdatesState(true, p, state)
+        onProgress(p)
+    }
+
+    private fun heavyProgress(): Map<String, RefreshProgress> =
+        heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
+
+    private suspend fun ok(sub: Subscription, items: List<FeedItem>) {
+        writes.add(sub, items, null)
+        synchronized(lock) { refreshed++ }
+        advance(sub, 1, true)
+    }
+
+    private suspend fun fail(sub: Subscription, error: String) {
+        writes.add(sub, emptyList(), error)
+        synchronized(lock) { failed[sub.key] = error }
+        advance(sub, 1, false)
+    }
+
+    suspend fun run(): RefreshResult {
+        onProgress(RefreshProgress(0, plan.due.size))
+        lib.updateState.value = UpdatesState(true, RefreshProgress(0, plan.due.size), heavyProgress())
+        val gate = Semaphore(4)
+        coroutineScope {
+            val (rss, ext) = plan.due.partition { it.source == RSS_SOURCE }
+            val jobs = rss.map { sub ->
+                async {
+                    gate.withPermit {
+                        try {
+                            ok(sub, lib.fetchFeed(sub.creatorId).items)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            fail(sub, e.errorText())
+                        }
+                    }
+                }
+            } + ext.groupBy { it.source }.map { (source, group) -> async { refreshSource(source, group) } }
+            try { jobs.awaitAll() } finally { withContext(NonCancellable) { writes.flush() } }
+        }
+        return RefreshResult(refreshed, failed, noExtension, plan.skipped)
+    }
+
+    private suspend fun refreshSource(source: String, group: List<Subscription>) {
+        var fetched = emptyList<FeedItem>()
+        var left = group.size
+        try {
+            lib.forEachOfSource(source, group, onOutcome = { sub, outcome ->
+                left--
+                when (outcome) {
+                    CallOutcome.Ok -> ok(sub, fetched)
+                    is CallOutcome.Failed -> {
+                        val wait = lib.pacers.blockedFor(source)
+                        if (wait > CALL_TIMEOUT_MILLIS) {
+                            val retryAt = lib.clock() + wait
+                            synchronized(lock) { tallies.getValue(source).retryAt = retryAt }
+                            writes.add(sub, emptyList(), sourceLimitError(retryAt))
+                            advance(sub, 1 + left, null)
+                            throw SourceLimited()
+                        }
+                        fail(sub, outcome.error)
+                    }
+                    CallOutcome.NotInstalled -> {
+                        synchronized(lock) { noExtension++ }
+                        advance(sub, 1, null)
+                    }
+                }
+                fetched = emptyList()
+            }) { rt, sub -> fetched = rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, lib.clock()) } }
+        } catch (e: SourceLimited) {
+            // why: the rest of the source keeps its state and is due again in the retry round
+        }
+    }
+
+    /** Stores each source's stats and heavy load, schedules source-limit retries, then starts the deferred work. */
+    suspend fun finish() {
+        val now = lib.clock()
+        val skippedByCadence = plan.skippedByCadence.groupingBy { it.source }.eachCount()
+        val subsOf = all.groupingBy { it.source }.eachCount()
+        for (source in all.map { it.source }.distinct()) {
+            val t = tallies[source]
+            val count = lib.pacers.drain(source)
+            val before = lib.prefValue(sourceStatsPref(source))
+            val checkedAll = t != null && t.retryAt == null && t.total == subsOf.getValue(source)
+            lib.set(
+                sourceStatsPref(source),
+                before.withCalls(count, now).copy(
+                    heavy = source != RSS_SOURCE && if (t == null) before.heavy || subsOf.getValue(source) > HEAVY_SUBSCRIPTIONS
+                        else heavyLoad(subsOf.getValue(source), count.refusals, t.attempted, t.failed),
+                    lastRoundMillis = if (t != null) now else before.lastRoundMillis,
+                    lastFullRefreshMillis = if (checkedAll) now else before.lastFullRefreshMillis,
+                    failures = t?.failed ?: before.failures,
+                    skippedByCadence = skippedByCadence[source] ?: 0,
+                    retryAtMillis = t?.retryAt,
+                ),
+            )
+            t?.retryAt?.let { lib.retryAt(source, it) }
+        }
+        lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
+        lib.storeAllUploadGaps()
+        lib.categorizeLater()
+        if (heavy.isNotEmpty()) lib.fetchMissingAvatarsLater()
+    }
+}
+
+// why: one retry per source: a later limit on the same source replaces the earlier one
+private fun Library.retryAt(source: String, at: Long) {
+    retries.put(source, scope.launch {
+        delay((at - clock()).coerceAtLeast(0))
+        try {
+            refresh(RefreshMode.SMART)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // why: a failed retry waits for the next round
+        }
+    })?.cancel()
+}
+
+/** Refreshes one subscription like [refresh] does; returns the error message or null on success (which clears lastError). */
+public suspend fun Library.refreshSubscription(source: String, creatorId: String): String? {
+    val sub = db.subscriptions().get(source, creatorId) ?: return "not subscribed"
+    val error = try {
+        val items = if (source == RSS_SOURCE) fetchFeed(creatorId).items else {
+            callSource(source) { rt -> rt.uploads(creatorId).items.map { it.toFeedItem(sub, clock()) } }
+        }
+        storeFeed(items)
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.errorText()
+    }
+    db.subscriptions().setRefreshed(source, creatorId, clock(), error)
+    if (error == null) categorizeLater()
+    return error
+}
