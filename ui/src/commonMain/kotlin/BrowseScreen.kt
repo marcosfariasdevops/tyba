@@ -138,8 +138,8 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 
     LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
 
-    val hidden = distractions()
-    val explore = rememberExplore(session.explore, session.exploreGrid, if (hidden.hideExploreFeeds) emptyList() else feedable, session.sources)
+    val explore = rememberExplore(session.explore, session.exploreGrid, feedable, session.sources)
+    val exploreHidden = session.explore.state.collectAsState().value?.hidden == true
     val exploreBar = explore?.takeIf { it.hasBar && searchable.isNotEmpty() }
     val searching = st.results != null || st.loading || st.error != null
     var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
@@ -198,7 +198,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results
             if (all == null && !st.loading && st.error == null) {
-                if (hidden.hideExploreFeeds && feedable.isNotEmpty()) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
+                if (exploreHidden) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
                 else ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
@@ -217,7 +217,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             when {
                 layout == null -> {}
                 list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
-                list.isEmpty() && !st.loading && st.error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
+                st.loaded == 0 && !st.loading && st.error == null -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
                 channelsOnly -> MediaGrid(layout) {
                     item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
                         Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -231,9 +231,9 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     if (channels.isNotEmpty()) item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
                         ChannelStrip(channels) { channelsOnly = true }
                     }
-                    sourcedItems(list.filterNot { hidden.hides(it.item) }, layout, subs, names, icons) { subscribeTo = it }
+                    sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
                     if (st.loading) moreSkeletons(layout)
-                    else if (st.cursors.isNotEmpty()) loadMore(autoSearch, list.size, session.search::loadMore, busy = { st.cursors.keys.all(library::sourceBusy) })
+                    else if (st.cursors.isNotEmpty()) loadMore(autoSearch, st.loaded, session.search::loadMore, busy = { st.cursors.keys.all(library::sourceBusy) })
                 }
             }
         }

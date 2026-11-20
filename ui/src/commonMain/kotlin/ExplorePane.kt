@@ -63,7 +63,7 @@ internal fun rememberExplore(explore: ExploreSession, grid: LazyGridState, sourc
     val st by explore.state.collectAsState()
     LaunchedEffect(st?.source, st?.section?.id) { grid.scrollToItem(0) }
     val state = st
-    if (sources.isEmpty() || state == null) return null
+    if (sources.isEmpty() || state == null || state.hidden) return null
     val byId = sources.associateBy { it.key }
     return ExploreView(
         sources, state.source, state.sections?.map { (s, l) -> byId.getValue(s) to l }, state.section, state.sectionsError, state.feed,
@@ -162,19 +162,18 @@ internal fun ExplorePane(
     val state = view.state
     val auto = autoload(AutoloadList.EXPLORE)
     val library = LocalPlayerUi.current.library
-    val hidden = distractions()
     LoadingBar(view.sections == null || state?.loading == true)
     state?.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
     }
     when {
         layout == null -> {}
-        state == null || (state.loading && state.items.isEmpty()) -> MediaGrid(layout) { loadingSkeletons(layout) }
-        state.items.isEmpty() && state.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
+        state == null || (state.loading && state.loaded == 0) -> MediaGrid(layout) { loadingSkeletons(layout) }
+        state.loaded == 0 && state.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
         else -> MediaGrid(layout, grid) {
-            sourcedItems(state.items.filterNot { hidden.hides(it.item) }, layout, subs, names, icons, onSubscribe)
+            sourcedItems(state.items, layout, subs, names, icons, onSubscribe)
             if (state.loading) moreSkeletons(layout)
-            else if (state.cursor != null) loadMore(auto, state.items.size, { view.loadMore?.invoke() }, busy = { view.source != EXPLORE_ALL && library.sourceBusy(view.source) })
+            else if (state.cursor != null) loadMore(auto, state.loaded, { view.loadMore?.invoke() }, busy = { view.source != EXPLORE_ALL && library.sourceBusy(view.source) })
         }
     }
 }

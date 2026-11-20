@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Distractions
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.localChannelItems
+import io.gitlab.marcosfariasdev.tyba.core.library.visibleLocalChannelItems
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -100,7 +99,7 @@ internal fun compactCount(n: Long): String {
     return if (tenths % 10 == 0L) "${tenths / 10}$unit" else "${tenths / 10}.${tenths % 10}$unit"
 }
 
-private class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?, val short: Boolean = false)
+private class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
 
 @Composable
 private fun CreatorTab.label() = stringResource(
@@ -155,16 +154,15 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val autoChannel = autoload(AutoloadList.CHANNEL)
     val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
     val remote = info?.hasUploads == true
-    val hidden = distractions()
-    val tabs = info?.tabs.orEmpty().filterNot { hidden.hidesTab(it) }
-    LaunchedEffect(holder, info, tabs) {
-        if (info?.hasUploads == true) holder.setTabs(tabs, CreatorTab.entries.firstOrNull { it.name == savedTab })
+    val tabs by holder.tabs.collectAsState()
+    LaunchedEffect(holder, info) {
+        if (info?.hasUploads == true) holder.setTabs(info.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab })
     }
     val tab = if (!remote) null else holder.selected.collectAsState().value
     val state = tab?.let { holder.state(it).collectAsState().value }
     val local by remember(route, info) {
         if (info == null || remote) flowOf(null)
-        else library.localChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis, it.short) } }
+        else library.visibleLocalChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
     }.collectAsState(null)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -238,7 +236,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             }
                         }
                     }
-                    else -> sectionHeader("tab", layout) { tabs.first().label() }
+                    else -> tabs.firstOrNull()?.let { only -> sectionHeader("tab", layout) { only.label() } }
                 }
                 state?.error?.let { msg ->
                     item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
@@ -246,7 +244,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     }
                 }
                 if (tab == null) {
-                    val list = local?.filterNot { hidden.hides(it.play.type, it.short) }
+                    val list = local
                     when {
                         list == null -> if (info != null) loadingSkeletons(layout)
                         list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -261,7 +259,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     val empty = page != null && when (tab) {
                         CreatorTab.PLAYLISTS -> page.playlists.isEmpty()
                         CreatorTab.COMMUNITY -> page.posts.isEmpty()
-                        else -> page.items.isEmpty()
+                        else -> state.loaded == 0
                     }
                     when {
                         page == null && tab == CreatorTab.COMMUNITY -> items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
@@ -291,13 +289,13 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                 PostCard(post, route.source, Modifier.widthIn(max = Sizes.listMax))
                             }
                         }
-                        else -> items(page.items.filterNot { hidden.hides(it) }, key = { "$tab/${it.id}" }, contentType = { "item" }) {
+                        else -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
                             val play = it.toPlayItem(route.source)
                             MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
                         }
                     }
                     if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
-                    else if (state.cursor != null && !state.loading) loadMore(autoChannel, (page?.items?.size ?: 0) + (page?.posts?.size ?: 0), holder::loadMore, Res.string.channel_load_more, busy = { library.sourceBusy(route.source) })
+                    else if (state.cursor != null && !state.loading) loadMore(autoChannel, state.loaded, holder::loadMore, Res.string.channel_load_more, busy = { library.sourceBusy(route.source) })
                 }
             }
         }
@@ -357,4 +355,3 @@ private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRe
     }
 }
 
-private fun Distractions.hidesTab(tab: CreatorTab) = (hideShorts && tab == CreatorTab.SHORTS) || (hideLives && tab == CreatorTab.LIVE)
