@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedPager
+import io.gitlab.marcosfariasdev.tyba.core.library.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.core.library.feedPager
 import androidx.compose.runtime.saveable.Saver
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -173,6 +175,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
 
     val sources = subs.orEmpty().map { it.source }.distinct()
 
+    val hideWatched = rememberPref(library, HideWatchedPref)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
@@ -185,6 +188,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
                 if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+                if (hideWatched.value) BarAction(Icons.Default.VisibilityOff, stringResource(Res.string.feed_show_watched), { hideWatched.set(false) }, active = true)
                 Box {
                     BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { feedMenu = true })
                     DropdownMenu(feedMenu, { feedMenu = false }) {
@@ -194,6 +198,13 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                             Modifier.testTag("feed-refresh-all"),
                             leadingIcon = { Icon(Icons.Default.Refresh, null) },
                             enabled = !refreshing,
+                        )
+                        DropdownMenuItem(
+                            { Text(stringResource(Res.string.feed_hide_watched)) },
+                            { feedMenu = false; hideWatched.set(!hideWatched.value) },
+                            Modifier.testTag("feed-hide-watched"),
+                            leadingIcon = { Icon(Icons.Default.VisibilityOff, null) },
+                            trailingIcon = if (hideWatched.value) ({ Icon(Icons.Default.Check, null) }) else null,
                         )
                     }
                 }
@@ -228,6 +239,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
                     current.isEmpty() && filter.narrowed ->
                         EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
+                    current.isEmpty() && hideWatched.value ->
+                        EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
                     current.isEmpty() ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
                     else -> {
