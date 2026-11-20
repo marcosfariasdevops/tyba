@@ -70,6 +70,13 @@ import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.core.player.SleepState
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
@@ -160,7 +167,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-private enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments }
+private enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments, Sleep }
 
 @Composable
 fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
@@ -389,7 +396,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             video(Modifier.fillMaxWidth().height(playerVideoHeight(columnW, boxH)))
                             if (n != null) {
                                 Details(n, es.positionMillis, controller::seekTo)
-                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                             }
                         }
                         // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
@@ -407,7 +414,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             Details(n, es.positionMillis, controller::seekTo)
                             // why: comments can page forever, so a stacked panel sits above them where it stays reachable
                             if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
-                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                         }
                     }
                 }
@@ -447,6 +454,16 @@ private fun Controls(
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val loop by controller.loop.collectAsState()
+    val sleep by controller.sleepTimer.state.collectAsState()
+    val skipSilence by remember(library) { library.pref(SkipSilencePref) }.collectAsState(false)
+    val normalize by remember(library) { library.pref(NormalizeVolumePref) }.collectAsState(false)
+    val sleepLabel = when (val st = sleep) {
+        SleepState.Off -> stringResource(Res.string.player_sleep_off)
+        is SleepState.Counting -> formatTime(st.remainingMillis)
+        SleepState.EndOfItem -> stringResource(Res.string.player_sleep_end_label)
+        SleepState.Fading -> formatTime(0)
+    }
+    val sleepDescription = stringResource(Res.string.player_sleep_timer)
     val audio = c.audio.map { ch ->
         AudioOption(ch.id, ch.label ?: if (ch.original) stringResource(Res.string.player_audio_original, languageLabel(ch.language)) else languageLabel(ch.language))
     }
@@ -519,6 +536,24 @@ private fun Controls(
                             leadingIcon = { Icon(Icons.Default.Headphones, null) },
                             trailingIcon = { Checkbox(n.audioOnly, null) },
                         )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_sleep_timer)) },
+                            onClick = { setMenu(Menu.Sleep) },
+                            leadingIcon = { Icon(Icons.Default.Bedtime, null) },
+                            trailingIcon = { Text(sleepLabel) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_skip_silence)) },
+                            onClick = { controller.setSkipSilence(!skipSilence) },
+                            leadingIcon = { Icon(Icons.Default.GraphicEq, null) },
+                            trailingIcon = { Checkbox(skipSilence, null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_normalize_volume)) },
+                            onClick = { controller.setNormalizeVolume(!normalize) },
+                            leadingIcon = { Icon(Icons.Default.Equalizer, null) },
+                            trailingIcon = { Checkbox(normalize, null) },
+                        )
                         if (c.loopMenu) DropdownMenuItem(
                             text = { Text(stringResource(Res.string.player_loop)) },
                             onClick = { controller.setLoop(!loop) },
@@ -542,6 +577,7 @@ private fun Controls(
                             leadingIcon = { Icon(Icons.Default.Info, null) },
                         )
                     }
+                    SleepMenu(menu == Menu.Sleep, { setMenu(null) }, sleep, controller.sleepTimer)
                     if (!roomy && c.speedMenu) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
                     if (!roomy) QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
                 }
@@ -593,6 +629,9 @@ private fun Controls(
                     } else {
                         Text(formatTime(es.positionMillis) + " / " + formatTime(es.durationMillis ?: 0), Modifier.padding(start = 8.dp), maxLines = 1)
                     }
+                    if (sleep != SleepState.Off) Text(
+                        sleepLabel, Modifier.padding(start = 8.dp).semantics { contentDescription = sleepDescription }, maxLines = 1,
+                    )
                     chapterAt(es.positionMillis, chapters)?.let {
                         Text(it.title, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } ?: Spacer(Modifier.weight(1f))

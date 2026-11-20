@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
@@ -35,6 +36,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchorPref
 import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.SpeedPref
+import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
 import io.gitlab.marcosfariasdev.tyba.core.player.SubtitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
@@ -61,10 +64,10 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         NewUploadsPref, BackgroundCheckPref, CloseMinimizesPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref,
-        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
+        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID), commentSortPref(SAMPLE_ID, null),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref,
         QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref,
     ) +
         Gesture.entries.map(::gesturePref) +

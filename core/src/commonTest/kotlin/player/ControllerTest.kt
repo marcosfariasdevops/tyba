@@ -110,6 +110,34 @@ class ControllerTest {
         assertEquals(false, c.nowPlaying.value!!.loading)
     }
 
+    @Test fun audioSwitchesReachTheEngineAndSurviveARestart() = runTest {
+        val (l, e, c) = setup()
+        until { !e.silenceSkipped }
+        c.setSkipSilence(true)
+        c.setNormalizeVolume(true)
+        until { e.silenceSkipped && e.volumeNormalized }
+        assertEquals("true", l.db.settings().get(SKIP_SILENCE_SETTING))
+        assertEquals("true", l.db.settings().get(NORMALIZE_VOLUME_SETTING))
+        val e2 = FakeEngine()
+        PlayerController(l, e2, backgroundScope)
+        until { e2.silenceSkipped && e2.volumeNormalized }
+        c.setSkipSilence(false)
+        until { !e.silenceSkipped }
+        assertNull(l.db.settings().get(SKIP_SILENCE_SETTING))
+    }
+
+    @Test fun endOfItemSleepPausesInsteadOfAdvancing() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("a"))
+        l.enqueue(rss("b"))
+        c.play(rss("a"))
+        c.sleepTimer.endOfItem()
+        c.onEvent(EngineEvent.Ended)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertFalse(e.state.value.playing)
+        assertEquals(SleepState.Off, c.sleepTimer.state.value)
+    }
+
     @Test fun musicStartsAudioOnlyWhenSet() = runTest {
         val (l, e, c) = setup()
         c.play(rss("m", ContentType.MUSIC))

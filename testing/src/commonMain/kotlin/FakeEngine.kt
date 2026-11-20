@@ -17,6 +17,8 @@ public class FakeEngine(
     public val seeks: MutableList<Long> = mutableListOf()
     public val frameSteps: MutableList<Boolean> = mutableListOf()
     public var cap: Int? = null
+    public var silenceSkipped: Boolean = false
+    public var volumeNormalized: Boolean = false
     public var navigation: Pair<Boolean, Boolean> = false to false
     private var endedSent = false
 
@@ -42,6 +44,8 @@ public class FakeEngine(
     override fun setSpeed(speed: Float) = state.update { it.copy(speed = speed) }
     override fun setVolume(volume: Float) = state.update { it.copy(volume = volume, muted = false) }
     override fun setMuted(muted: Boolean) = state.update { it.copy(muted = muted) }
+    override fun setSkipSilence(enabled: Boolean) { silenceSkipped = enabled }
+    override fun setNormalizeVolume(enabled: Boolean) { volumeNormalized = enabled }
     override fun setMaxHeight(height: Int?) { cap = height }
     override fun selectAudio(trackId: String) = state.update { it.copy(selectedAudio = trackId) }
     override fun selectSubtitle(trackId: String?) = state.update { it.copy(selectedSubtitle = trackId) }

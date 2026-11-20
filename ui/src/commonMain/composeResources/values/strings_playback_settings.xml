@@ -31,4 +31,8 @@
     <string name="playback_audio_original">Original</string>
     <string name="gestures_double_tap">Double-tap to skip</string>
     <string name="gestures_double_tap_hint">Double-tap the left or right half of the video to go back or forward 10 s</string>
+    <string name="playback_skip_silence">Skip silence</string>
+    <string name="playback_skip_silence_hint">Cuts quiet stretches. On desktop it applies to audio without video.</string>
+    <string name="playback_normalize_volume">Normalize volume</string>
+    <string name="playback_normalize_volume_hint">Evens out loudness between videos and within them. Also in the player menu.</string>
 </resources>

@@ -17,4 +17,10 @@ YouTube (and most sources) have comments that are not tied to a moment of the vi
 - **A separate `replies(id, cursor)` call.** Same power; one function with the cursor carrying the thread is smaller and is how sources page replies anyway.
 
 ## Out of scope
-Posting, liking, sorting (the source's default order is used) and translating comments.
+Posting, liking and translating comments. Sorting was out of scope at first and came with API 1.21.0 (amendment below).
+
+## Amendment 2026-11-20: comment sort orders (API 1.21.0, #42)
+- An extension advertises the orders its `comments` accepts in `Manifest.commentSorts` (per source: `SourceSpec.commentSorts`): `top` and `newest`, default first. It is static manifest data, so the host knows whether to show a switch before any call. Alternative rejected: a `commentSorts()` function, one more call per item for what never changes.
+- The host passes the order as a third argument of `comments`, before `source`, only when the manifest lists orders; older extensions keep `comments(id, cursor, source?)` and get no switch.
+- The Comments section shows a Top/Newest switch when a source lists more than one order. Changing it starts a new list at the first page (cursors belong to one order). The last pick is remembered per source as a device-only setting; no pick or one the source no longer lists uses the first listed order.
+- tyba-extensions implements it (#44); until then no source lists orders and nothing shows.

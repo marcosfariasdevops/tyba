@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
@@ -34,6 +35,7 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (Capability.SEGMENTS in m.capabilities && m.segmentSources.isEmpty()) throw ExtensionRejected("${m.id} lists no segmentSources")
     if (Capability.CHAT in m.capabilities && semver(m.minApi) < semver("1.9.0")) throw ExtensionRejected("${m.id} declares chat but targets API ${m.minApi}; chat needs 1.9.0")
     if (Capability.TIMED_COMMENTS in m.capabilities && semver(m.minApi) < semver("1.14.0")) throw ExtensionRejected("${m.id} declares timed-comments but targets API ${m.minApi}; timed-comments needs 1.14.0")
+    if ((m.commentSorts.isNotEmpty() || m.sources.any { !it.commentSorts.isNullOrEmpty() }) && semver(m.minApi) < semver("1.21.0")) throw ExtensionRejected("${m.id} lists commentSorts but targets API ${m.minApi}; commentSorts needs 1.21.0")
     m.sources.forEach { s ->
         if (!SOURCE_ID.matches(s.id)) throw ExtensionRejected("${m.id}: bad source id: ${s.id}")
         if (s.name.isBlank()) throw ExtensionRejected("${m.id}: source ${s.id} has no name")
@@ -55,6 +57,10 @@ private val SOURCE_ID = Regex("[a-z][a-z0-9-]{0,31}")
 /** The capabilities of source [sourceId]: its own set, or the manifest's when it has none, is unknown or [sourceId] is null. */
 public fun Manifest.capabilitiesOf(sourceId: String?): Set<Capability> =
     sources.firstOrNull { it.id == sourceId }?.capabilities?.takeIf { it.isNotEmpty() } ?: capabilities
+
+/** The comment orders of source [sourceId] (API 1.21.0): its own list, or the manifest's; the default first, unknown ids dropped. Empty: no switch. */
+public fun Manifest.commentSortsOf(sourceId: String?): List<CommentSort> =
+    (sources.firstOrNull { it.id == sourceId }?.commentSorts ?: commentSorts).mapNotNull(CommentSort::of).distinct()
 
 public fun Manifest.defaultSource(): String? = sources.firstOrNull()?.id
 

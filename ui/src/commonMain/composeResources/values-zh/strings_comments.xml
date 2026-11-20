@@ -16,4 +16,6 @@
     <string name="comments_hearted">创作者已点赞</string>
     <string name="comments_by_creator">创作者</string>
     <string name="comments_read_more">展开</string>
+    <string name="comments_sort_top">热门</string>
+    <string name="comments_sort_newest">最新</string>
 </resources>

@@ -52,3 +52,15 @@ internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPe
 
 /** mpv command-line quoting. */
 internal fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+/**
+ * The `af` value for the two audio switches; empty clears the chain.
+ * Silence is cut only without a picture: the cut audio keeps contiguous timestamps, so next to video it would drift out of sync.
+ */
+internal fun audioFilters(skipSilence: Boolean, normalize: Boolean, hasVideo: Boolean): String {
+    val chain = buildList {
+        if (skipSilence && !hasVideo) add("silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-45dB")
+        if (normalize) add("dynaudnorm=f=250:g=15")
+    }
+    return if (chain.isEmpty()) "" else "lavfi=[${chain.joinToString(",")}]"
+}

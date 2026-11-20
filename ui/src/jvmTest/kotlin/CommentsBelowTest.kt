@@ -28,6 +28,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 
 @OptIn(ExperimentalTestApi::class)
 class CommentsBelowTest {
@@ -84,5 +89,21 @@ class CommentsBelowTest {
         fail = false
         onNodeWithText("Retry").performClick()
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
+    }
+
+    @Test fun theSortSwitchShowsOnlyWithTwoOrdersAndReportsTheChoice() = runComposeUiTest {
+        val picked = mutableListOf<CommentSort>()
+        var sorts by mutableStateOf(listOf(CommentSort.TOP, CommentSort.NEWEST))
+        setContent {
+            TestHost(testLibrary()) {
+                Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, sorts = sorts, sort = CommentSort.TOP, onSort = { s -> picked += s }) }
+            }
+        }
+        onNodeWithText("Top").assertExists()
+        onNodeWithText("Newest").performClick()
+        assertEquals(listOf(CommentSort.NEWEST), picked)
+        sorts = emptyList()
+        waitForIdle()
+        onNodeWithText("Newest").assertDoesNotExist()
     }
 }

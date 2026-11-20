@@ -13,6 +13,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.player.SLEEP_MINUTES
+import io.gitlab.marcosfariasdev.tyba.core.player.SleepState
+import io.gitlab.marcosfariasdev.tyba.core.player.SleepTimer
 import io.gitlab.marcosfariasdev.tyba.core.player.Track
 import io.gitlab.marcosfariasdev.tyba.ui.ScrollMenu
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -95,5 +98,19 @@ fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, speeds: List<Float>, cur
     PickerMenu(
         expanded, onDismiss,
         speeds.map { s -> Triple(if (s == 1f) normal else "${s.toString().removeSuffix(".0")}×", s == current) { onPick(s) } },
+    )
+}
+
+@Composable
+fun SleepMenu(expanded: Boolean, onDismiss: () -> Unit, state: SleepState, timer: SleepTimer) {
+    val extend = 5
+    PickerMenu(
+        expanded, onDismiss,
+        buildList {
+            add(Triple(stringResource(Res.string.player_sleep_off), state == SleepState.Off) { timer.cancel() })
+            SLEEP_MINUTES.forEach { m -> add(Triple(stringResource(Res.string.player_sleep_minutes, m), false) { timer.start(m) }) }
+            add(Triple(stringResource(Res.string.player_sleep_end_of_item), state == SleepState.EndOfItem) { timer.endOfItem() })
+            if (state is SleepState.Counting) add(Triple(stringResource(Res.string.player_sleep_extend, extend), false) { timer.extend(extend) })
+        },
     )
 }

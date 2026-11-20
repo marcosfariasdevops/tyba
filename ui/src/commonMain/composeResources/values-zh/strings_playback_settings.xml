@@ -31,4 +31,8 @@
     <string name="playback_audio_original">原声</string>
     <string name="gestures_double_tap">双击快进快退</string>
     <string name="gestures_double_tap_hint">双击视频左半或右半部分后退或前进 10 秒</string>
+    <string name="playback_skip_silence">跳过静音</string>
+    <string name="playback_skip_silence_hint">裁掉安静的片段。桌面版仅对无视频的音频生效。</string>
+    <string name="playback_normalize_volume">音量标准化</string>
+    <string name="playback_normalize_volume_hint">平衡不同视频之间及视频内部的响度。播放器菜单中也可设置。</string>
 </resources>
