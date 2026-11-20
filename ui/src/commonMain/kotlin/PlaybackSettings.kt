@@ -21,6 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.gesturePref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -45,6 +47,10 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         }
         val music = rememberPref(library, MusicAudioOnlyPref)
         SwitchRow(stringResource(Res.string.playback_music_audio_only), stringResource(Res.string.playback_music_audio_only_hint), music.value) { music.set(it) }
+        val skipSilence = rememberPref(library, SkipSilencePref)
+        SwitchRow(stringResource(Res.string.playback_skip_silence), stringResource(Res.string.playback_skip_silence_hint), skipSilence.value) { skipSilence.set(it) }
+        val normalize = rememberPref(library, NormalizeVolumePref)
+        SwitchRow(stringResource(Res.string.playback_normalize_volume), stringResource(Res.string.playback_normalize_volume_hint), normalize.value) { normalize.set(it) }
     }
     Section(SettingsSection.HISTORY, shown) {
         val paused = rememberPref(library, HistoryPausedPref)
