@@ -59,7 +59,7 @@ public fun SourceStats.last24h(now: Long): CallCount =
 
 // why: stats describe this device's traffic, so they carry the device prefix and backups leave them out
 public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
-    "${DEVICE_PREFIX}updates.stats.$source", SourceStats(),
+    "${DEVICE_PREFIX}updates.stats.$source", PrefScope.DEVICE, SourceStats(),
     { lenientJson.encodeToString(SourceStats.serializer(), it) },
 ) { runCatching { lenientJson.decodeFromString(SourceStats.serializer(), it) }.getOrNull() }
 

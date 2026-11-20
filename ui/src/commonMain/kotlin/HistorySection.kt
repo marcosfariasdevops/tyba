@@ -46,7 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.history
-import io.gitlab.marcosfariasdev.tyba.core.library.historyPaused
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
@@ -74,7 +74,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing watched"
     val entries by remember(query) { library.history(query) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
-    val paused by remember { library.historyPaused() }.collectAsState(false)
+    val paused = rememberPref(library, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }

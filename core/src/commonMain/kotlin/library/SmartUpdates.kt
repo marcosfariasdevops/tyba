@@ -115,10 +115,10 @@ public fun planRound(
 }
 
 /** On by default; off = every subscription every refresh, paced by the Pacer. */
-public val SmartUpdatesPref: Pref<Boolean> = boolPref("updates.smart", true)
+public val SmartUpdatesPref: Pref<Boolean> = boolPref("updates.smart", PrefScope.SYNCED, true)
 
 private fun cadencePref(tier: WatchTier, default: Long): Pref<Long> =
-    Pref("updates.cadence.${tier.name.lowercase()}", default, Long::toString) { it.toLongOrNull()?.takeIf { v -> v >= 0 } }
+    Pref("updates.cadence.${tier.name.lowercase()}", PrefScope.SYNCED, default, Long::toString) { it.toLongOrNull()?.takeIf { v -> v >= 0 } }
 
 public fun tierCadencePref(tier: WatchTier): Pref<Long> = cadencePref(tier, TierCadences()[tier])
 

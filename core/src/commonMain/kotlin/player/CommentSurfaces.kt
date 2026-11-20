@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -74,6 +73,3 @@ public fun Library.commentSurfaces(source: String, sourceId: String?, live: Bool
         )
     })
 }
-
-/** Stores the source's own choice for comments below the video; the global switch still overrides it. */
-public suspend fun Library.setSourceComments(source: String, on: Boolean): Unit = set(commentsPref(source), on)
