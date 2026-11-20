@@ -1,8 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.minutes
-import io.gitlab.marcosfariasdev.tyba.core.library.syncDuePlaylists
+import io.gitlab.marcosfariasdev.tyba.core.library.runPlaylistSync
+import io.gitlab.marcosfariasdev.tyba.core.library.Appearance
+import io.gitlab.marcosfariasdev.tyba.core.library.appearance
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
@@ -62,21 +63,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.gitlab.marcosfariasdev.tyba.core.integrations.deArrowConfig
-import io.gitlab.marcosfariasdev.tyba.core.library.Animations
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionIntensityPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionScopePref
-import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
-import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.reduced
 import io.gitlab.marcosfariasdev.tyba.core.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.core.lock.LockState
@@ -127,17 +117,11 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null) = AppLanguage(library) {
     DataSaverImageLoader(library)
-    val highContrast = rememberPref(library, HighContrastPref).value
-    val animations = rememberPref(library, AnimationsPref).value
-    val correction = rememberPref(library, ColorCorrectionPref).value
-    val correctionIntensity = rememberPref(library, ColorCorrectionIntensityPref).value
-    val correctionScope = rememberPref(library, ColorCorrectionScopePref).value
-    val wholeApp = wholeAppActive(correctionScope, systemColorCorrection())
-    val palette = rememberPref(library, ThemePalettePref).value
-    val mode = rememberPref(library, ThemeModePref).value
-    val uiLayout = rememberPref(library, UiLayoutPref).value
-    val colors = themeColors(palette, mode, systemTheme())
-    TybaTheme(Accessibility(highContrast, animations.reduced(systemReducedMotion()), correction, correctionIntensity, wholeApp), colors) {
+    val look by remember(library) { library.appearance() }.collectAsState(Appearance())
+    val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())
+    val uiLayout = look.layout
+    val colors = themeColors(look.palette, look.mode, systemTheme())
+    TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion()), look.correction, look.correctionIntensity, wholeApp), colors) {
         SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
         val nav = rememberNavController()
         val reduce = reduceMotion()
@@ -146,12 +130,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val queueFeedback = remember { QueueFeedback() }
         val search = remember { BrowseSession(library, scope) }
         // why: synced playlists follow their source while the app is open; syncDuePlaylists skips those synced in the last 6 hours
-        LaunchedEffect(library) {
-            while (true) {
-                library.syncDuePlaylists()
-                delay(30.minutes)
-            }
-        }
+        LaunchedEffect(library) { library.runPlaylistSync() }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
