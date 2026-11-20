@@ -141,3 +141,10 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 // new: interface Comment { id: string; text: string; author?: CreatorRef | null; publishedAtMillis?: number | null; likes?: number | null; replies?: number | null; repliesCursor?: string | null; pinned?: boolean; byCreator?: boolean; hearted?: boolean }
 // Extension gains: comments?(id: string, cursor: string | null, source?: string): Promise<Page<Comment>>
 ```
+
+## API 1.19.0 (additive)
+- `Item.short` (default false): a short-form vertical video, like a YouTube Short. The host hides these when the user turns on Hide Shorts ([ADR 0022](0022-distractions.md)). No capability and no `minApi` bump.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// Item gains: short?: boolean
+```

@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.18.0"
+public const val API_VERSION: String = "1.19.0"
 
 @Serializable
 public enum class Capability {
@@ -134,6 +134,7 @@ public data class Item(
     val membersOnly: Boolean = false,
     /** Sizes of [thumbnail] (API 1.16.0). Empty: [thumbnail] is used. */
     val thumbnails: List<SizedImage> = emptyList(),
+    val short: Boolean = false,
 )
 
 @Serializable
