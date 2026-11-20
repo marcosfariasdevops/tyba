@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.shots
 
+import io.gitlab.marcosfariasdev.tyba.core.download.declineArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
@@ -54,7 +55,6 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.download.ARCHIVE_CARD_SETTING
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
@@ -460,7 +460,7 @@ private suspend fun seed(db: TybaDatabase, thumbs: File) {
     // why: shots must not change with the host's accent or light/dark setting
     db.settings().put(Setting(THEME_PALETTE_SETTING, "TYBA"))
     db.settings().put(Setting(THEME_MODE_SETTING, "DARK"))
-    lib.setArchiveCardDone()
+    lib.declineArchiveOffer()
     lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
     lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())

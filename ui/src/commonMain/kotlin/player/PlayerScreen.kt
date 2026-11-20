@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.ui.TopEdgeTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
@@ -118,7 +120,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.core.player.commentsMode
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.SpeakerNotesOff
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
@@ -186,7 +187,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val playing = es.playing
-    val commentsMode by remember(player.library) { player.library.commentsMode() }.collectAsState(CommentsMode.PANEL)
+    val commentsMode = rememberPref(player.library, CommentsModePref).value
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
 
     fun poke() { autoHide = autoHide.interact(now()) }

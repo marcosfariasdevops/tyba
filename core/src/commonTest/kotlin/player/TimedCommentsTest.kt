@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
@@ -94,8 +95,8 @@ class TimedCommentsTest {
 
     @Test fun commentsModeDefaultsToPanelAndRoundTrips() = runTest {
         val lib = testLibrary()
-        assertEquals(CommentsMode.PANEL, lib.commentsMode().first())
+        assertEquals(CommentsMode.PANEL, lib.pref(CommentsModePref).first())
         lib.set(CommentsModePref, CommentsMode.OVERLAY)
-        assertEquals(CommentsMode.OVERLAY, lib.commentsMode().first())
+        assertEquals(CommentsMode.OVERLAY, lib.pref(CommentsModePref).first())
     }
 }

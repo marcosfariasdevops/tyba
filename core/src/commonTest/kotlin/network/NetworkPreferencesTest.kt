@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.network
 
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -50,9 +51,9 @@ class NetworkPreferencesTest {
         assertFalse(NetworkSettings(doh = DohProvider.GOOGLE).proxyOverridesDoh)
         assertTrue(NetworkSettings(proxy, DohProvider.GOOGLE).proxyOverridesDoh)
         val lib = testLibrary()
-        lib.setProxy(proxy)
+        lib.set(ProxyPref, proxy)
         assertEquals(proxy, lib.prefValue(ProxyPref))
-        lib.setProxy(null)
+        lib.set(ProxyPref, null)
         assertEquals(null, lib.prefValue(ProxyPref))
     }
 }

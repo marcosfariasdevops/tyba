@@ -22,8 +22,6 @@ public const val COMMENTS_SETTING: String = "player.comments"
 public val CommentsModePref: Pref<CommentsMode> =
     Pref(COMMENTS_SETTING, PrefScope.SYNCED, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
 
-public fun Library.commentsMode(): Flow<CommentsMode> = pref(CommentsModePref)
-
 /** True when [source] is installed and [sourceId] (API 1.14.0) declares [Capability.TIMED_COMMENTS]. */
 public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean =
     db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true

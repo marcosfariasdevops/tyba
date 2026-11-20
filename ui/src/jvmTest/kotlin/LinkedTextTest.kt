@@ -9,7 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.core.library.setLinkDomainTrusted
-import io.gitlab.marcosfariasdev.tyba.core.library.trustedLinkDomains
+import io.gitlab.marcosfariasdev.tyba.core.library.TrustedLinkDomains
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -104,7 +105,7 @@ class LinkedTextTest {
         onNodeWithText(s(Res.string.link_dont_ask, "elsewhere.test")).performClick()
         onNodeWithText(s(Res.string.link_open)).performClick()
         assertEquals(listOf("https://www.elsewhere.test/page"), uris.opened)
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.trustedLinkDomains().first() } == setOf("elsewhere.test") }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.pref(TrustedLinkDomains).first() } == setOf("elsewhere.test") }
         onNodeWithText("https://www.elsewhere.test/page").performClick()
         waitUntil(timeoutMillis = 5_000) { uris.opened.size == 2 }
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
