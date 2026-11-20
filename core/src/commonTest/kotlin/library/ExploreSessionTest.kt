@@ -4,12 +4,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private fun exploreItem(id: String, at: Long? = null) = Item(id, ContentType.VIDEO, id, "https://e/$id", publishedAtMillis = at)
 
@@ -17,10 +20,12 @@ private class ExploreFx(scope: TestScope) {
     val sections = mutableMapOf<String, List<FeedSection>>()
     val pages = mutableMapOf<Triple<String, String, String?>, Page<Item>>()
     val loads = mutableListOf<Triple<String, String, String?>>()
+    val distractions = MutableStateFlow(Distractions())
     val session = ExploreSession(
         scope.backgroundScope,
         { k -> sections[k] ?: error("no sections for $k") },
         { k, s, c -> loads += Triple(k, s, c); pages.getValue(Triple(k, s, c)) },
+        distractions,
     )
     val state get() = session.state.value!!
 }
@@ -98,5 +103,45 @@ class ExploreSessionTest {
         g.session.show(listOf("a", "b"), emptySet())
         runCurrent()
         assertEquals("no sections for a", g.state.sectionsError)
+    }
+
+    @Test fun hiddenShortsAndLivesAreNotInTheFeedButStillCounted() = runTest {
+        val f = ExploreFx(this)
+        f.sections["a"] = listOf(exploreSec("s"))
+        f.pages[Triple("a", "s", null)] = Page(listOf(exploreItem("v"), Item("sh", ContentType.VIDEO, "sh", "u", short = true), Item("l", ContentType.LIVE, "l", "u")), "p2")
+        f.distractions.value = Distractions(hideShorts = true, hideLives = true)
+        f.session.show(listOf("a"), emptySet())
+        runCurrent()
+        assertEquals(listOf("v"), f.state.feed!!.items.map { it.item.id })
+        assertEquals(3, f.state.feed!!.loaded)
+        assertEquals("p2", f.state.feed!!.cursor)
+    }
+
+    @Test fun togglingThePrefUpdatesTheLoadedFeed() = runTest {
+        val f = ExploreFx(this)
+        f.sections["a"] = listOf(exploreSec("s"))
+        f.pages[Triple("a", "s", null)] = Page(listOf(exploreItem("v"), Item("sh", ContentType.VIDEO, "sh", "u", short = true)))
+        f.session.show(listOf("a"), emptySet())
+        runCurrent()
+        assertEquals(2, f.state.feed!!.items.size)
+        f.distractions.value = Distractions(hideShorts = true)
+        runCurrent()
+        assertEquals(listOf("v"), f.state.feed!!.items.map { it.item.id })
+    }
+
+    @Test fun hiddenExploreFeedsLoadNothingAndFlagTheState() = runTest {
+        val f = ExploreFx(this)
+        f.sections["a"] = listOf(exploreSec("s"))
+        f.pages[Triple("a", "s", null)] = Page(listOf(exploreItem("v")))
+        f.distractions.value = Distractions(hideExploreFeeds = true)
+        f.session.show(listOf("a"), emptySet())
+        runCurrent()
+        assertTrue(f.state.hidden)
+        assertNull(f.state.feed)
+        assertEquals(emptyList(), f.loads)
+        f.distractions.value = Distractions()
+        runCurrent()
+        assertFalse(f.state.hidden)
+        assertEquals(listOf("v"), f.state.feed!!.items.map { it.item.id })
     }
 }

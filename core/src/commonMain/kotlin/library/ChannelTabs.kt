@@ -4,9 +4,11 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -17,18 +19,34 @@ public data class TabState(
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
     val error: String? = null,
+    /** Items and posts fetched so far, before Distractions hide any; the Load more footer counts these. */
+    val loaded: Int = 0,
 )
 
-/** The tabs of one channel page. Not thread-safe: call from one dispatcher (the UI's). */
+/** The tabs of one channel page, already filtered by Distractions: hidden tabs are not listed and hidden items are not in a page. Not thread-safe: call from one dispatcher (the UI's). */
 public class ChannelTabs(
     private val scope: CoroutineScope,
     private val cached: suspend (CreatorTab) -> TabPage?,
     private val fetch: suspend (tab: CreatorTab, cursor: String?) -> TabPage,
+    distractions: Flow<Distractions> = flowOf(Distractions()),
 ) {
     private val tabsFlow = MutableStateFlow<List<CreatorTab>>(emptyList())
     private val selectedFlow = MutableStateFlow<CreatorTab?>(null)
+    private val loadedStates = CreatorTab.entries.associateWith { MutableStateFlow(TabState()) }
     private val states = CreatorTab.entries.associateWith { MutableStateFlow(TabState()) }
     private val started = mutableSetOf<CreatorTab>()
+    private var hidden = Distractions()
+    private var available: List<CreatorTab> = emptyList()
+
+    init {
+        scope.launch {
+            distractions.collect {
+                hidden = it
+                CreatorTab.entries.forEach(::publish)
+                showVisibleTabs(preferred = null, reselect = false)
+            }
+        }
+    }
 
     public val tabs: StateFlow<List<CreatorTab>> = tabsFlow.asStateFlow()
     public val selected: StateFlow<CreatorTab?> = selectedFlow.asStateFlow()
@@ -36,13 +54,31 @@ public class ChannelTabs(
     /** Hot per-tab state; the same flow for the same tab. */
     public fun state(tab: CreatorTab): StateFlow<TabState> = states.getValue(tab).asStateFlow()
 
-    /** The channel's tabs, once its info arrives. Selects [preferred] when listed, else VIDEOS, else the first; starts that tab. */
-    public fun setTabs(available: List<CreatorTab>, preferred: CreatorTab? = null) {
-        if (available == tabsFlow.value) return
-        tabsFlow.value = available
-        val tab = available.firstOrNull { it == preferred } ?: available.firstOrNull { it == CreatorTab.VIDEOS } ?: available.firstOrNull()
+    private fun publish(tab: CreatorTab) {
+        val raw = loadedStates.getValue(tab).value
+        val page = raw.page
+        states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.filterNot(hidden::hides)), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
+    }
+
+    private fun change(tab: CreatorTab, transform: (TabState) -> TabState) {
+        loadedStates.getValue(tab).update(transform)
+        publish(tab)
+    }
+
+    private fun showVisibleTabs(preferred: CreatorTab?, reselect: Boolean) {
+        val visible = available.filterNot(hidden::hidesTab)
+        tabsFlow.value = visible
+        if (!reselect && selectedFlow.value in visible) return
+        val tab = visible.firstOrNull { it == preferred } ?: visible.firstOrNull { it == CreatorTab.VIDEOS } ?: visible.firstOrNull()
         selectedFlow.value = tab
         tab?.let(::start)
+    }
+
+    /** The channel's tabs (hidden ones are dropped), once its info arrives. Selects [preferred] when listed, else VIDEOS, else the first; starts that tab. */
+    public fun setTabs(available: List<CreatorTab>, preferred: CreatorTab? = null) {
+        if (available == this.available) return
+        this.available = available
+        showVisibleTabs(preferred, reselect = true)
     }
 
     /** Ignored for a tab not in [tabs]. Starts the tab the first time. */
@@ -55,7 +91,7 @@ public class ChannelTabs(
     /** Next page of the selected tab, merged distinctBy id. */
     public fun loadMore() {
         val tab = selectedFlow.value ?: return
-        if (states.getValue(tab).value.cursor == null) return
+        if (loadedStates.getValue(tab).value.cursor == null) return
         load(tab, more = true)
     }
 
@@ -64,15 +100,15 @@ public class ChannelTabs(
         if (!started.add(tab)) return
         scope.launch {
             val page = cached(tab)
-            states.getValue(tab).update { it.copy(page = page) }
+            change(tab) { it.copy(page = page) }
             load(tab, more = false)
         }
     }
 
     private fun load(tab: CreatorTab, more: Boolean) {
-        val st = states.getValue(tab)
+        val st = loadedStates.getValue(tab)
         if (st.value.loading) return
-        st.update { it.copy(loading = true, loadingMore = more, error = null) }
+        change(tab) { it.copy(loading = true, loadingMore = more, error = null) }
         scope.launch {
             try {
                 val next = fetch(tab, if (more) st.value.cursor else null)
@@ -81,17 +117,17 @@ public class ChannelTabs(
                     (old.items + next.items).distinctBy { it.id }, (old.playlists + next.playlists).distinctBy { it.id },
                     (old.posts + next.posts).distinctBy { it.id }, next.nextCursor,
                 ) else next
-                st.update { it.copy(page = page, cursor = next.nextCursor) }
+                change(tab) { it.copy(page = page, cursor = next.nextCursor) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                st.update { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
+                change(tab) { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
             } finally {
-                st.update { it.copy(loading = false, loadingMore = false) }
+                change(tab) { it.copy(loading = false, loadingMore = false) }
             }
         }
     }
 }
 
 public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
-    ChannelTabs(scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) })
+    ChannelTabs(scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions())

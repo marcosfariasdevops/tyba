@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.core.library.distractions
+import io.gitlab.marcosfariasdev.tyba.core.library.UpNext
+import io.gitlab.marcosfariasdev.tyba.core.library.upNext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.core.library.autoload
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
@@ -38,7 +39,7 @@ internal fun autoload(list: AutoloadList): Boolean {
 }
 
 @Composable
-internal fun distractions(): Distractions {
+internal fun rememberUpNext(detail: Detail?): UpNext {
     val library = LocalPlayerUi.current.library
-    return remember(library) { library.distractions() }.collectAsState(Distractions()).value
+    return remember(library, detail) { library.upNext(detail) }.collectAsState(UpNext(detail?.related.orEmpty(), false)).value
 }
