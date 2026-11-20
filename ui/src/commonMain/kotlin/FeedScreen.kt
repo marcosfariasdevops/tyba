@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.download.declineArchiveOffer
+import io.gitlab.marcosfariasdev.tyba.core.download.archiveOfferShown
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedPager
 import io.gitlab.marcosfariasdev.tyba.core.library.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
@@ -56,9 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.download.archiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.key
-import io.gitlab.marcosfariasdev.tyba.core.download.setArchiveCardDone
 import io.gitlab.marcosfariasdev.tyba.core.download.acceptArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
@@ -136,7 +136,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
     val player = LocalPlayerUi.current
-    val cardDone by remember { library.archiveCardDone() }.collectAsState(true)
+    val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
     val updates by library.updates.collectAsState()
     val refreshing = updates.running
     var feedMenu by remember { mutableStateOf(false) }
@@ -210,9 +210,9 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                     )
                 }
             }
-            if (!cardDone) ArchiveBanner(
+            if (archiveOffer) ArchiveBanner(
                 onEnable = { scope.launch { library.acceptArchiveOffer() } },
-                onLater = { scope.launch { library.setArchiveCardDone() } },
+                onLater = { scope.launch { library.declineArchiveOffer() } },
             )
             val pull = rememberPullToRefreshState()
             PullToRefreshBox(

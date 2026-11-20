@@ -37,7 +37,7 @@ class DownloadSettingsTest {
     @Test fun archiveSettings() = runTest {
         val lib = testLibrary()
         assertFalse(lib.pref(ArchivePref).first())
-        lib.setArchiveEnabled(true)
+        lib.set(ArchivePref, true)
         assertTrue(lib.pref(ArchivePref).first())
         assertEquals(DEFAULT_ARCHIVE_CAP_BYTES, lib.pref(ArchiveCapPref).first())
         lib.set(ArchiveCapPref, 5_000_000_000)
@@ -45,16 +45,21 @@ class DownloadSettingsTest {
         assertTrue(lib.pref(ArchiveWifiOnlyPref).first())
         lib.set(ArchiveWifiOnlyPref, false)
         assertFalse(lib.pref(ArchiveWifiOnlyPref).first())
-        assertFalse(lib.archiveCardDone().first())
-        lib.setArchiveCardDone()
-        assertTrue(lib.archiveCardDone().first())
+        assertTrue(lib.archiveOfferShown().first())
     }
 
     @Test fun acceptingTheArchiveOfferTurnsArchivingOnAndRetiresIt() = runTest {
         val lib = testLibrary()
         lib.acceptArchiveOffer()
         assertTrue(lib.pref(ArchivePref).first())
-        assertTrue(lib.archiveCardDone().first())
+        assertFalse(lib.archiveOfferShown().first())
+    }
+
+    @Test fun decliningTheArchiveOfferRetiresItAndLeavesArchivingOff() = runTest {
+        val lib = testLibrary()
+        lib.declineArchiveOffer()
+        assertFalse(lib.archiveOfferShown().first())
+        assertFalse(lib.pref(ArchivePref).first())
     }
 
     @Test fun alwaysArchiveStoresClock() = runTest {

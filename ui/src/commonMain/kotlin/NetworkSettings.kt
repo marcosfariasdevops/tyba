@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +47,6 @@ import io.gitlab.marcosfariasdev.tyba.core.network.parseDohUrl
 import io.gitlab.marcosfariasdev.tyba.core.network.pickDohService
 import io.gitlab.marcosfariasdev.tyba.core.network.pickDohVariant
 import io.gitlab.marcosfariasdev.tyba.core.network.setCustomDohUrl
-import io.gitlab.marcosfariasdev.tyba.core.network.setProxy
 import io.gitlab.marcosfariasdev.tyba.core.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -79,7 +79,7 @@ internal fun NetworkRows(library: Library) {
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
     if (editProxy) ProxyDialog(proxy, { editProxy = false }) { next ->
         editProxy = false
-        scope.launch { library.setProxy(next) }
+        scope.launch { library.set(ProxyPref, next) }
     }
     if (editUrl) UrlDialog(dohUrl, { editUrl = false }) { url ->
         editUrl = false

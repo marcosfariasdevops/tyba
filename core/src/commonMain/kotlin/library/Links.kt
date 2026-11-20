@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -97,8 +96,6 @@ public fun linkDomain(url: String): String? {
 /** Domains whose links open without asking; synced and backed up. */
 public val TrustedLinkDomains: Pref<Set<String>> =
     Pref("links.trustedDomains", PrefScope.SYNCED, emptySet(), { it.sorted().joinToString("\n") }) { v -> v.split('\n').filter { it.isNotBlank() }.toSet() }
-
-public fun Library.trustedLinkDomains(): Flow<Set<String>> = pref(TrustedLinkDomains)
 
 public suspend fun Library.isTrustedLink(url: String): Boolean = linkDomain(url)?.let { it in prefValue(TrustedLinkDomains) } == true
 

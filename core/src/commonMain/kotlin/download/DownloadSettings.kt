@@ -42,17 +42,19 @@ public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefS
 
 public fun Library.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }
 public fun Library.downloadQualityFollowsPlayback(): Flow<Boolean> = pref(DownloadQualityPref).map { it == null }
-public suspend fun Library.setArchiveEnabled(on: Boolean): Unit = set(ArchivePref, on)
 
-public fun Library.archiveCardDone(): Flow<Boolean> = pref(ArchiveCardPref)
-public suspend fun Library.setArchiveCardDone(): Unit = set(ArchiveCardPref, true)
+/** True until the feed's one-time archive offer is accepted or declined. */
+public fun Library.archiveOfferShown(): Flow<Boolean> = pref(ArchiveCardPref).map { !it }
+
+/** Later on the feed's archive offer: retires it and leaves archiving off. */
+public suspend fun Library.declineArchiveOffer(): Unit = set(ArchiveCardPref, true)
 
 /** Yes to the feed's one-time archive offer: turns archiving on and retires the offer, together. */
 public suspend fun Library.acceptArchiveOffer() {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            setArchiveEnabled(true)
-            setArchiveCardDone()
+            set(ArchivePref, true)
+            declineArchiveOffer()
         }
     }
 }

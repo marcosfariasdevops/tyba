@@ -234,7 +234,7 @@ class ManagerTest {
         val t = Env()
         t.m.archiveWatched(item("1"), 480, true)
         assertNull(t.dao.get("ext", "1"))
-        t.lib.setArchiveEnabled(true)
+        t.lib.set(ArchivePref, true)
         t.m.archiveWatched(item("1"), 480, true)
         val r = t.row("1")
         assertEquals(DownloadKind.ARCHIVE, r.kind); assertEquals(480, r.height); assertTrue(r.audioOnly)
@@ -330,7 +330,7 @@ class ManagerTest {
 
     @Test fun watcher() = runTest {
         val t = Env()
-        t.lib.setArchiveEnabled(true)
+        t.lib.set(ArchivePref, true)
         val engine = FakeEngine()
         val c = PlayerController(t.lib, engine, backgroundScope)
         t.m.watchPlayback(c, backgroundScope) { t.now }

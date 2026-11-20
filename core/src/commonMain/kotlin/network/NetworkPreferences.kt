@@ -36,6 +36,3 @@ public suspend fun Library.setCustomDohUrl(text: String): Boolean {
     }
     return true
 }
-
-/** Sets the proxy; null for a direct connection. */
-public suspend fun Library.setProxy(proxy: ProxySetting?): Unit = set(ProxyPref, proxy)

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.HiddenCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.filled.Close
@@ -15,7 +16,6 @@ import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.copyCategoryToGroup
-import io.gitlab.marcosfariasdev.tyba.core.library.hiddenCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromCategory
 import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryHidden
@@ -113,7 +113,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val mode by remember { library.categoryMode() }.collectAsState(null)
-    val hidden by remember { library.hiddenCategories() }.collectAsState(emptySet())
+    val hidden = rememberPref(library, HiddenCategoriesPref).value
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current

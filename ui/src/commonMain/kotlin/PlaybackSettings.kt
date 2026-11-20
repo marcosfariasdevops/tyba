@@ -11,7 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.setLinkDomainTrusted
-import io.gitlab.marcosfariasdev.tyba.core.library.trustedLinkDomains
+import io.gitlab.marcosfariasdev.tyba.core.library.TrustedLinkDomains
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -69,7 +69,7 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         }
     }
     Section(SettingsSection.LINKS, shown) {
-        val trusted by remember { library.trustedLinkDomains() }.collectAsState(emptySet())
+        val trusted = rememberPref(library, TrustedLinkDomains).value
         if (trusted.isEmpty()) SettingNote(stringResource(Res.string.links_trusted_empty))
         else {
             SettingNote(stringResource(Res.string.links_trusted))

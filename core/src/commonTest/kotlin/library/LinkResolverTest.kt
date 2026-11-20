@@ -120,6 +120,6 @@ class LinkResolverTest {
         assertTrue(lib.isTrustedLink("https://www.example.com/x"))
         assertFalse(lib.isTrustedLink("https://docs.example.com/x"))
         lib.setLinkDomainTrusted("example.com", false)
-        assertEquals(setOf("b.test"), lib.trustedLinkDomains().first())
+        assertEquals(setOf("b.test"), lib.pref(TrustedLinkDomains).first())
     }
 }
