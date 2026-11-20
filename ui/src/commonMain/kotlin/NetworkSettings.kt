@@ -33,15 +33,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.network.DohPref
+import io.gitlab.marcosfariasdev.tyba.core.network.DohVariant
 import io.gitlab.marcosfariasdev.tyba.core.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.core.network.DohService
 import io.gitlab.marcosfariasdev.tyba.core.network.DohUrlPref
+import io.gitlab.marcosfariasdev.tyba.core.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.core.network.parseDohUrl
+import io.gitlab.marcosfariasdev.tyba.core.network.pickDohService
+import io.gitlab.marcosfariasdev.tyba.core.network.pickDohVariant
+import io.gitlab.marcosfariasdev.tyba.core.network.setCustomDohUrl
+import io.gitlab.marcosfariasdev.tyba.core.network.setProxy
 import io.gitlab.marcosfariasdev.tyba.core.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -60,51 +65,38 @@ internal fun NetworkRows(library: Library) {
         stringResource(Res.string.net_proxy), proxy?.let(::proxyLabel) ?: stringResource(Res.string.net_off),
         Modifier.testTag("proxy-row"), onClick = { editProxy = true },
     )
-    val off = stringResource(Res.string.net_doh_off)
-    val custom = stringResource(Res.string.net_doh_custom)
-    val services = DohService.entries.map { it to when (it) { DohService.OFF -> off; DohService.CUSTOM -> custom; else -> serviceName(it) } }
+    val services = DohService.entries.map { it to (it.brand ?: stringResource(if (it == DohService.OFF) Res.string.net_doh_off else Res.string.net_doh_custom)) }
     ChoiceRow(stringResource(Res.string.net_doh), stringResource(Res.string.net_doh_hint), services, doh.service) { pick ->
         if (pick == DohService.CUSTOM) editUrl = true
-        else scope.launch { library.set(DohPref, DohProvider.entries.first { it.service == pick }) }
+        else scope.launch { library.pickDohService(pick) }
     }
-    val variants = DohProvider.entries.filter { it.service == doh.service }
+    val variants = doh.service.variants
     if (variants.size > 1) {
-        val labels = variants.map { it to stringResource(filterName(it)) }
-        ChoiceRow(stringResource(Res.string.net_doh_filter), null, labels, doh) { pick -> scope.launch { library.set(DohPref, pick) } }
+        val labels = variants.map { it to stringResource(variantName(it.variant)) }
+        ChoiceRow(stringResource(Res.string.net_doh_filter), null, labels, doh) { pick -> scope.launch { library.pickDohVariant(pick) } }
     }
     if (doh == DohProvider.CUSTOM) SettingRow(stringResource(Res.string.net_doh_url), dohUrl, onClick = { editUrl = true })
-    if (proxy != null && doh != DohProvider.OFF) SettingNote(stringResource(Res.string.net_doh_with_proxy))
+    if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
     if (editProxy) ProxyDialog(proxy, { editProxy = false }) { next ->
         editProxy = false
-        scope.launch { library.set(ProxyPref, next) }
+        scope.launch { library.setProxy(next) }
     }
     if (editUrl) UrlDialog(dohUrl, { editUrl = false }) { url ->
         editUrl = false
-        scope.launch { library.set(DohUrlPref, url); library.set(DohPref, DohProvider.CUSTOM) }
+        scope.launch { library.setCustomDohUrl(url) }
     }
 }
 
-private fun serviceName(s: DohService) = when (s) {
-    DohService.CLOUDFLARE -> "Cloudflare"
-    DohService.GOOGLE -> "Google"
-    DohService.QUAD9 -> "Quad9"
-    DohService.ADGUARD -> "AdGuard"
-    DohService.CLEANBROWSING -> "CleanBrowsing"
-    DohService.OPENDNS -> "OpenDNS"
-    DohService.OFF, DohService.CUSTOM -> s.name
-}
-
-private fun filterName(p: DohProvider) = when (p) {
-    DohProvider.CLOUDFLARE, DohProvider.GOOGLE, DohProvider.QUAD9_UNFILTERED, DohProvider.ADGUARD_UNFILTERED,
-    DohProvider.OFF, DohProvider.CUSTOM -> Res.string.net_doh_unfiltered
-    DohProvider.CLOUDFLARE_MALWARE, DohProvider.QUAD9, DohProvider.CLEANBROWSING_SECURITY -> Res.string.net_doh_malware
-    DohProvider.CLOUDFLARE_FAMILY, DohProvider.CLEANBROWSING_ADULT -> Res.string.net_doh_family
-    DohProvider.QUAD9_ECS -> Res.string.net_doh_malware_ecs
-    DohProvider.ADGUARD -> Res.string.net_doh_ads
-    DohProvider.ADGUARD_FAMILY -> Res.string.net_doh_ads_adult
-    DohProvider.CLEANBROWSING_FAMILY -> Res.string.net_doh_strict
-    DohProvider.OPENDNS -> Res.string.net_doh_phishing
-    DohProvider.OPENDNS_FAMILY -> Res.string.net_doh_phishing_adult
+private fun variantName(v: DohVariant) = when (v) {
+    DohVariant.UNFILTERED -> Res.string.net_doh_unfiltered
+    DohVariant.MALWARE -> Res.string.net_doh_malware
+    DohVariant.MALWARE_ECS -> Res.string.net_doh_malware_ecs
+    DohVariant.FAMILY -> Res.string.net_doh_family
+    DohVariant.STRICT -> Res.string.net_doh_strict
+    DohVariant.ADS -> Res.string.net_doh_ads
+    DohVariant.ADS_ADULT -> Res.string.net_doh_ads_adult
+    DohVariant.PHISHING -> Res.string.net_doh_phishing
+    DohVariant.PHISHING_ADULT -> Res.string.net_doh_phishing_adult
 }
 
 private fun proxyLabel(p: ProxySetting) = "${typeName(p.type)} · ${if (':' in p.host) "[${p.host}]" else p.host}:${p.port}"
