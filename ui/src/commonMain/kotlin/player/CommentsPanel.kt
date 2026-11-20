@@ -2,10 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.flowOf
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
-import kotlinx.coroutines.flow.combine
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,15 +33,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.core.player.hasTimedComments
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.core.player.commentSurfaces
 import io.gitlab.marcosfariasdev.tyba.core.player.commentThreads
-import io.gitlab.marcosfariasdev.tyba.core.player.hasComments
 import io.gitlab.marcosfariasdev.tyba.core.player.timedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
@@ -83,12 +77,12 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val source = n?.item?.source
     val sourceId = n?.item?.sourceId
     val live = n != null && isLive(n)
-    val chatOn by produceState(false, source, sourceId, live) { value = live && source != null && library.hasChat(source, sourceId) }
-    val timedOn by produceState(false, source, sourceId, live) { value = !live && source != null && library.hasTimedComments(source, sourceId) }
+    val surfaces by remember(library, source, sourceId, live) { source?.let { library.commentSurfaces(it, sourceId, live) } ?: flowOf(CommentSurfaces()) }.collectAsState(CommentSurfaces())
+    val chatOn = surfaces.chat.on
+    val timedOn = surfaces.timed.on
+    val belowOn = surfaces.below.on
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    val shown by remember(source) { source?.let { library.pref(CommentsBelowPref).combine(library.pref(commentsPref(it))) { all, one -> all && one } } ?: flowOf(false) }.collectAsState(false)
-    val belowOn by produceState(false, source, sourceId, live, shown) { value = shown && !live && source != null && library.hasComments(source, sourceId) }
     val below = remember(source, sourceId, n?.item?.itemId, belowOn) { if (belowOn && n != null) library.commentThreads(n.item.source, n.item.sourceId, n.item.itemId) else null }
     return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below)
 }
