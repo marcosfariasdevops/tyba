@@ -3,6 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -90,12 +94,25 @@ public suspend fun Library.setSmartRules(id: Long, rules: SmartRules) {
     }
 }
 
+/** An entry with [unmatched] set when its smart playlist's rules no longer match it; always false for other playlists. */
+public data class PlaylistItem(val entry: PlaylistEntry, val unmatched: Boolean)
+
+internal fun flagUnmatched(rules: SmartRules?, entries: List<PlaylistEntry>): List<PlaylistItem> {
+    val m = rules?.matcher()
+    return entries.map { PlaylistItem(it, m != null && !m.matches(it)) }
+}
+
+/** Entries in playlist order, flagged against the playlist's current rules. */
+public fun Library.playlistItems(id: Long): Flow<List<PlaylistItem>> =
+    combine(db.playlists().observeEntries(id), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged(), ::flagUnmatchedArgs)
+
+private fun flagUnmatchedArgs(entries: List<PlaylistEntry>, rules: SmartRules?) = flagUnmatched(rules, entries)
+
 public suspend fun Library.removeUnmatched(id: Long) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val rules = db.playlists().get(id)?.rules ?: return@immediateTransaction
-            val m = rules.matcher()
-            for (e in db.playlists().entries(id)) if (!m.matches(e)) db.playlists().deleteEntry(id, e.source, e.itemId)
+            for (i in flagUnmatched(rules, db.playlists().entries(id))) if (i.unmatched) db.playlists().deleteEntry(id, i.entry.source, i.entry.itemId)
         }
     }
 }
