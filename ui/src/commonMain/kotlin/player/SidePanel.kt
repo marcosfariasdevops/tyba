@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.ui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.core.player.isLive
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
@@ -67,15 +68,30 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class PanelTab { CHAT, PARTS, CHAPTERS, UP_NEXT, QUEUE }
 
-/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT (chat or time-synced comments) is only listed when [chat]. */
-internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false, parts: Boolean = false): List<PanelTab> =
-    listOfNotNull(
+/** The panel's tab row: [row] is every tab drawn, in display order; [enabled] the ones with content, QUEUE alone when none has. */
+internal data class PanelTabs(val row: List<PanelTab>, val enabled: List<PanelTab>)
+
+/**
+ * The tabs for an item. CHAT (chat or time-synced comments) and PARTS are drawn only when they have content, UP_NEXT unless
+ * [upNextHidden]; the other drawn tabs show disabled when empty.
+ */
+internal fun panelTabs(
+    chapters: Boolean,
+    related: Boolean,
+    queue: Boolean,
+    chat: Boolean = false,
+    parts: Boolean = false,
+    upNextHidden: Boolean = false,
+): PanelTabs = PanelTabs(
+    row = PanelTab.entries.filter { (it != PanelTab.CHAT || chat) && (it != PanelTab.PARTS || parts) && (it != PanelTab.UP_NEXT || !upNextHidden) },
+    enabled = listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
         PanelTab.PARTS.takeIf { parts },
         PanelTab.CHAPTERS.takeIf { chapters },
         PanelTab.UP_NEXT.takeIf { related },
         PanelTab.QUEUE.takeIf { queue },
-    ).ifEmpty { listOf(PanelTab.QUEUE) }
+    ).ifEmpty { listOf(PanelTab.QUEUE) },
+)
 
 /** The tab to show: [picked] while visible, else CHAT if visible, else QUEUE, else UP_NEXT, else the first. */
 internal fun shownTab(tabs: List<PanelTab>, picked: PanelTab?): PanelTab =
@@ -100,18 +116,18 @@ internal fun SidePanel(
     val chapters = n.detail?.chapters.orEmpty()
     val upNext = rememberUpNext(n.detail)
     val related = upNext.items
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null)
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
-    val shown = shownTab(tabs, picked)
+    val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) && (it != PanelTab.UP_NEXT || !upNext.hidden) }
+            val row = tabs.row
             row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
                     onClick = { picked = tab },
-                    enabled = tab in tabs,
+                    enabled = tab in tabs.enabled,
                     shape = SegmentedButtonDefaults.itemShape(i, row.size),
                     icon = {
                         SegmentedButtonDefaults.Icon(shown == tab) {
