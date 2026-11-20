@@ -150,6 +150,8 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
+import kotlin.time.TimeSource
+import io.gitlab.marcosfariasdev.tyba.core.player.ControlsAutoHide
 import kotlin.math.roundToInt
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
@@ -174,10 +176,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     var theater by remember { mutableStateOf(false) }
     var panelOpen by rememberSaveable { mutableStateOf(true) }
     var showStats by remember { mutableStateOf(false) }
-    var controlsVisible by remember { mutableStateOf(true) }
+    val clock = remember { TimeSource.Monotonic.markNow() }
+    fun now() = clock.elapsedNow().inWholeMilliseconds
+    var autoHide by remember { mutableStateOf(ControlsAutoHide()) }
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
     var controlsFocused by remember { mutableStateOf(false) }
-    var interaction by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf<Menu?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -186,7 +189,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val commentsMode by remember(player.library) { player.library.commentsMode() }.collectAsState(CommentsMode.PANEL)
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
 
-    fun poke() { interaction++ }
+    fun poke() { autoHide = autoHide.interact(now()) }
     // why: the last pointer decides what a tap on the video means, so a touchscreen laptop or a phone with a mouse each get their own
     var touch by remember { mutableStateOf(false) }
     var flash by remember { mutableStateOf<Boolean?>(null) }
@@ -208,9 +211,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val translated = stringResource(Res.string.player_subtitles_translated, "%s")
     SideEffect { controller.translatedLabel = { translated.replace("%s", displayLanguage(it)) } }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(interaction, playing, menu, controlsFocused) {
-        controlsVisible = true
-        if (playing && menu == null && !controlsFocused) { delay(3000); controlsVisible = false }
+    LaunchedEffect(playing, menu, controlsFocused) { autoHide = autoHide.inputs(playing, menu != null, controlsFocused, now()) }
+    LaunchedEffect(autoHide.hideAt) {
+        val at = autoHide.hideAt ?: return@LaunchedEffect
+        delay(at - now())
+        autoHide = autoHide.tick(at)
     }
     LaunchedEffect(Unit) {
         controller.notices.collect { n ->
@@ -309,7 +314,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                                     }
                                 },
                                 onTap = {
-                                    if (touch) { if (controlsVisible && nowPlaying()) controlsVisible = false else poke() }
+                                    if (touch) autoHide = autoHide.tap(nowPlaying(), now())
                                     else { flash = !nowPlaying(); flashes++; controller.togglePlay() }
                                 },
                             )
@@ -326,7 +331,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
                     AnimatedVisibility(
-                        controlsVisible || !playing, Modifier.fillMaxSize(),
+                        autoHide.shown || !playing, Modifier.fillMaxSize(),
                         enter = if (reduce) EnterTransition.None else fadeIn() + expandIn(),
                         exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
                     ) {
