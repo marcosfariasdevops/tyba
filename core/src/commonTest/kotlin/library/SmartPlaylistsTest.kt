@@ -97,6 +97,36 @@ class SmartPlaylistsTest {
         assertEquals(listOf("3", "1"), lib.playlistItems(id).first().map { it.entry.itemId })
     }
 
+    @Test fun collectingSkipsPresentAndExcludedItemsPerPlaylistAndSource() = runTest {
+        val lib = testLibrary()
+        lib.subscribed("a")
+        lib.db.subscriptions().upsert(Subscription("yt", "a", "Ca"))
+        lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Hardcore 2", published = 2)))
+        val a = lib.createSmartPlaylist("A", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.removeFromPlaylist(a, "rss", "2")
+        val b = lib.createSmartPlaylist("B", SmartRules(title = listOf(TitleCondition(TitleOp.ENDS_WITH, "2"))))
+        lib.storeFeed(listOf(
+            feed("4", "Hardcore 4", published = 4), feed("2", "Hardcore 2", published = 2), feed("1", "Hardcore 1", published = 1),
+            feed("3", "Vlog 2", published = 3), feed("4", "Hardcore 4", published = 4),
+            feed("1", "Hardcore 1", published = 0).copy(source = "yt"),
+        ))
+        assertEquals(listOf("rss" to "1", "yt" to "1", "rss" to "4"), lib.db.playlists().entries(a).map { it.source to it.itemId })
+        assertEquals(listOf(0, 1, 2), lib.db.playlists().entries(a).map { it.position })
+        assertEquals(listOf("2", "3"), lib.db.playlists().entries(b).map { it.itemId })
+    }
+
+    @Test fun collectingAWholeLargeFeedKeepsEveryItemOnce() = runTest {
+        val lib = testLibrary()
+        lib.subscribed("a")
+        val n = 2_500
+        lib.db.feed().upsertAll((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) })
+        val id = lib.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.removeFromPlaylist(id, "rss", "7")
+        lib.storeFeed((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) } + feed("new", "Hardcore new", published = n.toLong()))
+        val ids = lib.db.playlists().entries(id).map { it.itemId }
+        assertEquals((0 until n).map { "$it" }.filter { it != "7" } + "new", ids)
+    }
+
     @Test fun plainPlaylistsNeverFlagEntries() = runTest {
         val lib = testLibrary()
         val id = lib.createPlaylist("Mix")
