@@ -10,7 +10,7 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local
 TARGETS="${*:-windows-x64 macos-arm64 macos-x64}"
 VERSION=$(sed -n 's/^version=//p' gradle.properties)
 MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
-JRE=21.0.13+9
+JRE=25.0.5.1+2
 # why: shinchiro's build is the usual libmpv for Windows; pinned by hash so a re-tagged release cannot slip in
 MPV_WIN=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z
 MPV_WIN_SHA=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452

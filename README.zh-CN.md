@@ -12,7 +12,7 @@
 
 ## 构建
 
-前置条件：JDK 21、Android SDK（`local.properties` 中设置 `sdk.dir`，平台 37，build-tools 36）；构建 Flatpak 还需要 `org.flatpak.Builder` 以及 `org.freedesktop.Platform//26.08` 和 `Sdk//26.08` 运行时。
+前置条件：JDK 25、Android SDK（`local.properties` 中设置 `sdk.dir`，平台 37，build-tools 36）；构建 Flatpak 还需要 `org.flatpak.Builder` 以及 `org.freedesktop.Platform//26.08` 和 `Sdk//26.08` 运行时。
 
 ```sh
 ./gradlew :android:assembleDebug   # APK 位于 android/build/outputs/apk/debug

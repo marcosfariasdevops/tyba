@@ -5,7 +5,7 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
     jvm()
     android {
         namespace = "io.gitlab.marcosfariasdev.tyba.extensionapi"
