@@ -73,7 +73,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val PICKER_SEARCH_AFTER = 12
 
-internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> = all.filter { !it.playlist.synced && it.playlist.builtin == null }
+internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> = all.filter { !it.playlist.synced && !it.playlist.smart && it.playlist.builtin == null }
 
 internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> =
     if (query.isBlank()) all else all.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }

@@ -11,6 +11,7 @@
 - Comments below the video (#24, ADR 0018): a Comments tab in the player's side panel for on-demand items whose extension implements `comments` (API 1.18.0); pages load as the list scrolls, replies expand per thread, pinned, creator and hearted marks, links and timestamps tappable. YouTube implements it (local and Piped).
 - Live rewind on desktop (#25): the seek bar covers a live HLS playlist's whole window (YouTube: the last hour); a seek outside mpv's cache reopens the stream that many segments back (`live_start_index`), Go live reopens at the edge.
 - App lock (#17, ADR 0017): Settings › Privacy & security; locks at start and after a timeout away, playback and downloads go on. Android uses BiometricPrompt with the device credential and hides the app in Overview; the desktop uses a PBKDF2-hashed PIN or password with a rate limit, a one-time recovery code and Ctrl+L.
+- Playlist folders and smart playlists (ADR 0023): folders tag any playlist (a playlist can be in several) and show as chips above Library's playlists; a smart playlist collects every feed item from the chosen subscriptions that matches its type, title (contains, starts with, ends with, regex, each negatable) and duration rules, and keeps it; a rule change flags items that no longer match, with a Remove them action; an item removed by hand never returns. Backed up.
 
 ## Not yet
 
@@ -23,6 +24,7 @@
 - Comments: read-only, the source's default order (no Top/Newest switch); hidden for live items and on sources without `comments` (only YouTube has it so far).
 - Live rewind: YouTube's HLS playlist holds one hour, so older parts of a longer live are out of reach for now (#25); desktop seeks land on a 5 s segment boundary and a seek outside the cache rebuffers; Android relies on Media3's own window (not checked on a device).
 - App lock: it hides the UI only, data on disk is not encrypted; Android's own Auto Backup (allowBackup defaults on) copies the database, lock settings included, to a new phone; the desktop has no OS prompt (Windows Hello, Touch ID) yet.
+- Smart playlists: rules see only subscriptions' feed items, so items the feed never fetched (older uploads) are not collected; a refresh round appends in batch order, not strictly by publish date.
 
 ## Modules
 
