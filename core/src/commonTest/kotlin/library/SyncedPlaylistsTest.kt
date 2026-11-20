@@ -17,6 +17,14 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -116,6 +124,32 @@ class SyncedPlaylistsTest {
         val saved = lib.addSyncedPlaylist("p.ext", ref.copy(creator = chan))
         lib.syncPlaylist(saved)
         assertEquals("UC1", lib.db.playlists().get(saved)!!.remoteCreatorId)
+    }
+
+    // why: the sync hops to database threads, so virtual time can't wait for it; poll in real time
+    private suspend fun Library.awaitTitles(id: Long, expected: List<String>) = withContext(Dispatchers.Default) {
+        withTimeout(10.seconds) { while (titles(id) != expected) delay(10) }
+    }
+
+    @Test fun syncJobChecksOnItsCadenceAndOnlyTouchesDuePlaylists() = runTest {
+        val lib = library()
+        val id = lib.addSyncedPlaylist("p.ext", lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+        lib.setRemote("d")
+        val job = launch { lib.runPlaylistSync(30.minutes) }
+        runCurrent()
+        assertEquals(listOf("A", "B", "C"), lib.titles(id))
+        now += SYNC_EVERY_MILLIS
+        advanceTimeBy(29.minutes)
+        assertEquals(listOf("A", "B", "C"), lib.titles(id))
+        advanceTimeBy(2.minutes)
+        lib.awaitTitles(id, listOf("D"))
+        lib.setRemote("e")
+        advanceTimeBy(30.minutes)
+        assertEquals(listOf("D"), lib.titles(id))
+        job.cancel()
+        now += SYNC_EVERY_MILLIS
+        advanceTimeBy(60.minutes)
+        assertEquals(listOf("D"), lib.titles(id))
     }
 
     @Test fun dueSyncFollowsTheSourceAndKeepsAddedTimes() = runTest {
