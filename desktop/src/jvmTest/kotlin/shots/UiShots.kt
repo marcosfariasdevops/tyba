@@ -260,6 +260,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-history-search") { library("History"); clickDesc("Search history"); onAllNodes(hasSetTextAction()).onLast().performTextInput("build"); settle() }
         shot("library-history-item-menu") { library("History"); clickDesc("More") }
         shot("library-history-stats") { library("History"); click("Stats") }
+        shot("library-history-stats-month") { library("History"); click("Stats"); click("30 days") }
+        shot("library-history-stats-year") { library("History"); click("Stats"); click("1 year") }
         shot("library-downloads") { library("Downloads") }
         shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
