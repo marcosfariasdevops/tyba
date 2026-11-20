@@ -39,7 +39,7 @@ public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE): Flow<List<F
 }
 
 /** Feed › Hide watched: leaves out items whose history says finished. */
-public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", false)
+public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
 
 private data class FeedInputs(val group: Group?, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean)
 

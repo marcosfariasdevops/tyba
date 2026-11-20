@@ -96,7 +96,7 @@ public fun linkDomain(url: String): String? {
 
 /** Domains whose links open without asking; synced and backed up. */
 public val TrustedLinkDomains: Pref<Set<String>> =
-    Pref("links.trustedDomains", emptySet(), { it.sorted().joinToString("\n") }) { v -> v.split('\n').filter { it.isNotBlank() }.toSet() }
+    Pref("links.trustedDomains", PrefScope.SYNCED, emptySet(), { it.sorted().joinToString("\n") }) { v -> v.split('\n').filter { it.isNotBlank() }.toSet() }
 
 public fun Library.trustedLinkDomains(): Flow<Set<String>> = pref(TrustedLinkDomains)
 

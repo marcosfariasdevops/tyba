@@ -22,15 +22,15 @@ public data class GestureSettings(val enabled: Boolean = true, val off: Set<Gest
     public fun on(g: Gesture): Boolean = enabled && g !in off
 }
 
-public val UiLayoutPref: Pref<UiLayout> = Pref(UI_LAYOUT_SETTING, UiLayout.AUTO, { it.name }) { v ->
+public val UiLayoutPref: Pref<UiLayout> = Pref(UI_LAYOUT_SETTING, PrefScope.DEVICE, UiLayout.AUTO, { it.name }) { v ->
     // why: PHONE was stored as MOBILE before TABLET existed
     if (v == "MOBILE") UiLayout.PHONE else UiLayout.entries.firstOrNull { it.name == v }
 }
 
 // why: the default (on) stores nothing, like the theme settings
-public val GesturesPref: Pref<Boolean> = boolPref(GESTURES_SETTING, true)
+public val GesturesPref: Pref<Boolean> = boolPref(GESTURES_SETTING, PrefScope.DEVICE, true)
 
-public fun gesturePref(g: Gesture): Pref<Boolean> = boolPref(GESTURE_SETTING_PREFIX + g.name, true)
+public fun gesturePref(g: Gesture): Pref<Boolean> = boolPref(GESTURE_SETTING_PREFIX + g.name, PrefScope.DEVICE, true)
 
 public fun Library.gestures(): Flow<GestureSettings> =
     combine(listOf(pref(GesturesPref)) + Gesture.entries.map { pref(gesturePref(it)) }) { v ->

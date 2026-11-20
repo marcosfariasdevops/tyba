@@ -73,7 +73,7 @@ private fun LockRows(library: Library) {
     val os = ui?.osAuth
     val scope = rememberCoroutineScope()
     val enabled = rememberPref(library, AppLockPref).value
-    val timeout = rememberPref(library, LockTimeoutPref).value
+    val timeout = rememberPref(library, LockTimeoutPref)
     var setup by remember { mutableStateOf<SetupFor?>(null) }
     val available = ui != null && (os?.available() ?: true)
     val reason = stringResource(Res.string.lock_reason)
@@ -93,9 +93,7 @@ private fun LockRows(library: Library) {
         }
     }
     if (enabled) {
-        ChoiceRow(stringResource(Res.string.lock_timeout), stringResource(Res.string.lock_timeout_hint), timeoutOptions(), timeout) {
-            scope.launch { library.set(LockTimeoutPref, it) }
-        }
+        ChoiceRow(stringResource(Res.string.lock_timeout), stringResource(Res.string.lock_timeout_hint), timeoutOptions(), timeout.value) { timeout.set(it) }
         if (os == null && ui != null) {
             SettingRow(stringResource(Res.string.lock_change), onClick = { setup = SetupFor.CHANGE })
             SettingRow(stringResource(Res.string.lock_now), stringResource(Res.string.lock_now_hint), onClick = ui.lock::lockNow)

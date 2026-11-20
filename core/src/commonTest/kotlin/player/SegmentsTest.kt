@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
@@ -36,7 +37,7 @@ class SegmentsTest {
     @Test fun actionsDefaultAndRoundTrip() = runBlocking<Unit> {
         val l = testLibrary()
         assertEquals(all, l.segmentActions().first())
-        l.setSegmentAction(SegmentCategory.INTRO, SegmentAction.ASK)
+        l.set(segmentActionPref(SegmentCategory.INTRO), SegmentAction.ASK)
         assertEquals(SegmentAction.ASK, l.segmentActions().first().getValue(SegmentCategory.INTRO))
         assertEquals(SegmentAction.SKIP, l.segmentActions().first().getValue(SegmentCategory.SPONSOR))
     }

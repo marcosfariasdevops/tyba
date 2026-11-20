@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -145,10 +147,10 @@ class SelectionTest {
 
     @Test fun qualitySetting() = runTest {
         val lib = testLibrary()
-        assertEquals(DEFAULT_QUALITY, lib.defaultQuality().first())
+        assertEquals(DEFAULT_QUALITY, lib.pref(QualityPref).first())
         for (q in listOf(Quality.Auto, Quality.Max(480))) {
-            lib.setDefaultQuality(q)
-            assertEquals(q, lib.defaultQuality().first())
+            lib.set(QualityPref, q)
+            assertEquals(q, lib.pref(QualityPref).first())
         }
         assertEquals(DEFAULT_QUALITY, decodeQuality("junk"))
         assertEquals(DEFAULT_QUALITY, decodeQuality(null))

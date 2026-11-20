@@ -1,0 +1,75 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCardPref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationServer
+import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.core.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockFailuresPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockRecoveryPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockRetryAtPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretKindPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.core.network.DohPref
+import io.gitlab.marcosfariasdev.tyba.core.network.DohUrlPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchorPref
+import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.SpeedPref
+import io.gitlab.marcosfariasdev.tyba.core.player.SubtitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentActionPref
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+
+/** The id standing in for an extension or source in [AllPrefs], for prefs whose key holds one. */
+internal const val SAMPLE_ID: String = "sample.ext"
+
+/**
+ * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
+ * an extension or source id appear once, with [SAMPLE_ID]. PrefTest checks this list against the sources.
+ */
+internal val AllPrefs: List<Pref<*>> by lazy {
+    listOf(
+        ThemePalettePref, ThemeModePref,
+        HighContrastPref, AnimationsPref, ColorCorrectionPref, ColorCorrectionIntensityPref, ColorCorrectionScopePref,
+        UiLayoutPref, GesturesPref,
+        MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
+        SearchTriggerPref, searchKeyPref(SAMPLE_ID),
+        AutoBackupFolderPref, AutoBackupLastPref,
+        HistoryPausedPref, AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
+        TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID),
+        HideWatchedPref, SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
+        CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref,
+        DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref,
+        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
+        AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
+        ProxyPref, DohPref, DohUrlPref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref,
+        QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref,
+    ) +
+        Gesture.entries.map(::gesturePref) +
+        ImageKind.entries.flatMap { listOf(imageQualityPref(it), meteredImagePref(it)) } +
+        LayoutScreen.entries.map { it.pref } +
+        AutoloadList.entries.map(::autoloadPref) +
+        WatchTier.entries.map(::tierCadencePref) +
+        IntegrationSwitch.entries.map { it.pref } +
+        IntegrationServer.entries.map { it.pref } +
+        SegmentCategory.entries.flatMap { listOf(segmentActionPref(it), segmentColorPref(it)) }
+}

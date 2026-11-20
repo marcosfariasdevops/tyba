@@ -23,16 +23,16 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** Settings › Privacy & security: whether submitted searches are kept on the device and offered again. */
-public val SearchHistoryPref: Pref<Boolean> = boolPref("privacy.searchHistory", true)
+public val SearchHistoryPref: Pref<Boolean> = boolPref("privacy.searchHistory", PrefScope.SYNCED, true)
 
 /** Settings › Privacy & security: whether the text typed in the search field is sent to the sources for suggestions. */
-public val SourceSuggestionsPref: Pref<Boolean> = boolPref("privacy.searchSuggestions", true)
+public val SourceSuggestionsPref: Pref<Boolean> = boolPref("privacy.searchSuggestions", PrefScope.SYNCED, true)
 
 private val listCodec = ListSerializer(String.serializer())
 
 // why: device-only, so a backup never carries what the user searched for
 internal val SearchHistoryListPref: Pref<List<String>> = Pref(
-    "${DEVICE_PREFIX}search.history", emptyList(), { Json.encodeToString(listCodec, it) },
+    "${DEVICE_PREFIX}search.history", PrefScope.DEVICE, emptyList(), { Json.encodeToString(listCodec, it) },
 ) { runCatching { Json.decodeFromString(listCodec, it) }.getOrNull() }
 
 public const val SEARCH_HISTORY_MAX: Int = 50

@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.shots
 
+import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.core.integrations.setIntegrationSwitch
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.performMouseInput
@@ -285,8 +287,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-integrations") { settings("Third-party integrations") }
         shot("settings-integrations-on") { e ->
             kotlinx.coroutines.runBlocking {
-                e.ui.library.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, true)
-                e.ui.library.setIntegrationSwitch(IntegrationSwitch.DEARROW, true)
+                e.ui.library.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
+                e.ui.library.set(IntegrationSwitch.DEARROW.pref, true)
             }
             settings("Third-party integrations")
         }
@@ -358,7 +360,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectText("Chat")
         }
         fun ComposeUiTest.fcOpen(e: Env, id: String, mode: CommentsMode? = null, positionMillis: Long? = null, type: ContentType = ContentType.VIDEO) {
-            mode?.let { runBlocking { e.library.setCommentsMode(it) } }
+            mode?.let { runBlocking { e.library.set(CommentsModePref, it) } }
             positionMillis?.let { shotPosition = it }
             e.ui.open(PlayItem("fake-channel", id, type, "Item $id", "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel"))
         }
@@ -388,7 +390,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-playlist-synced") { library("Playlists"); playlist("Synced starters"); expectText("Sync now") }
         shot("library-playlist-import") { library("Playlists"); clickDesc("Add from link"); expectText("Add a playlist from a link") }
         shot("settings-integrations-ryd") { e ->
-            runBlocking { e.ui.library.setIntegrationSwitch(IntegrationSwitch.RYD, true) }
+            runBlocking { e.ui.library.set(IntegrationSwitch.RYD.pref, true) }
             settings("Third-party integrations")
             scrollToText("Return YouTube Dislike")
             expectText("Show dislike counts")

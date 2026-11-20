@@ -13,7 +13,7 @@ class MarkWatchedTest {
 
     @Test fun markingWatchedFinishesTheItemEvenWithHistoryPaused() = runBlocking {
         val l = testLibrary()
-        l.setHistoryPaused(true)
+        l.set(HistoryPausedPref, true)
         l.markWatched(video)
         val row = l.db.history().get("a", "v1")!!
         assertTrue(row.finished)
