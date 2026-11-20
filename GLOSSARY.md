@@ -20,6 +20,10 @@ _Avoid_: Ishihara plate, test card
 How much the user watches a subscription's channel: Frequent, Occasional or Rare. It sets refresh order and cadence.
 _Avoid_: priority, channel rank
 
+**Stats report**:
+The ready-to-draw result of a Watch stats period: bar buckets (days or months), the average, the top-5-plus-Other breakdown and percentages that sum to 100.
+_Avoid_: stats model
+
 **Upload cadence**:
 A channel's typical gap between uploads, used to skip refreshing it until a new upload is likely.
 _Avoid_: posting frequency, schedule
