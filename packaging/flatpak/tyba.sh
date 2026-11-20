@@ -1,0 +1,30 @@
+#!/bin/sh
+# why: the JDK 25 AOT cache halves the time to the first window (ADR 0024). jpackage strips bin/java, which the one-step
+# -XX:AOTCacheOutput needs, so the first session records, this launcher then assembles the cache with the app launcher
+# itself (same classpath), and later sessions use it. The key changes with every build, so an update trains a new cache.
+set -u
+app=/app/tyba/bin/tyba
+dir="${XDG_CACHE_HOME:-$HOME/.cache}/aot"
+key=$(cat /app/tyba/lib/app/tyba.cfg /app/tyba/lib/runtime/release | sha256sum | cut -c1-16)
+cache="$dir/$key.aot"
+user_opts="${JAVA_TOOL_OPTIONS:-}"
+
+if [ -f "$cache" ]; then
+  JAVA_TOOL_OPTIONS="-XX:AOTCache=$cache $user_opts" exec "$app" "$@"
+fi
+
+mkdir -p "$dir"
+find "$dir" -mindepth 1 -maxdepth 1 ! -name "$key.*" -exec rm -rf {} +
+# why: in the sandbox every launcher is pid 2, so $$ cannot keep two first sessions apart
+work=$(mktemp -d "$dir/$key.XXXXXX")
+conf="$work/conf"
+start=$(date +%s)
+JAVA_TOOL_OPTIONS="-XX:AOTMode=record -XX:AOTConfiguration=$conf -Xlog:aot=error $user_opts" "$app" "$@"
+status=$?
+# why: a short run (a launch that only hands a URL to the open window) would train a cache that misses the UI
+if [ -s "$conf" ] && [ $(( $(date +%s) - start )) -ge 20 ] && [ ! -f "$cache" ]; then
+  JAVA_TOOL_OPTIONS="-XX:AOTMode=create -XX:AOTConfiguration=$conf -XX:AOTCache=$work/aot -Xlog:aot=error" "$app" >/dev/null 2>&1 \
+    && mv "$work/aot" "$cache"
+fi
+rm -rf "$work"
+exit "$status"
