@@ -4,7 +4,7 @@ plugins {
     application
 }
 
-kotlin { jvmToolchain(21) }
+kotlin { jvmToolchain(25) }
 
 dependencies {
     implementation(project(":core"))

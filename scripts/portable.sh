@@ -10,7 +10,7 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local
 TARGETS="${*:-windows-x64 macos-arm64 macos-x64}"
 VERSION=$(sed -n 's/^version=//p' gradle.properties)
 MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
-JRE=21.0.13+9
+JRE=25.0.5.1+2
 # why: shinchiro's build is the usual libmpv for Windows; pinned by hash so a re-tagged release cannot slip in
 MPV_WIN=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z
 MPV_WIN_SHA=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
@@ -50,7 +50,7 @@ for t in $TARGETS; do
       7z e -y -bso0 -o"$stage/lib" "$CACHE/mpv-dev-win.7z" libmpv-2.dll
       # why: mpv-kmp looks for mpv-2.dll, libmpv.dll or mpv.dll, not shinchiro's libmpv-2.dll
       mv "$stage/lib/libmpv-2.dll" "$stage/lib/mpv-2.dll"
-      printf '@echo off\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" "-Xmx768m" "-XX:G1PeriodicGCInterval=60000" "-XX:MinHeapFreeRatio=10" "-XX:MaxHeapFreeRatio=30" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
+      printf '@echo off\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" "--enable-native-access=ALL-UNNAMED" "-Xmx768m" "-XX:G1PeriodicGCInterval=60000" "-XX:MinHeapFreeRatio=10" "-XX:MaxHeapFreeRatio=30" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
       (cd "$OUT" && rm -f "$name.zip" && zip -qr "$name.zip" "$name")
       echo "$OUT/$name.zip"
       sh scripts/msi.sh "$stage" "$OUT/$name.msi" ;;
@@ -79,7 +79,7 @@ EOF
 #!/bin/sh
 c="\$(cd "\$(dirname "\$0")/.." && pwd)"
 brew=\$( [ -d /opt/homebrew/lib ] && echo /opt/homebrew/lib || echo /usr/local/lib )
-exec "\$c/runtime/bin/java" -Dapple.awt.application.name=Tyba -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" -cp "\$c/app/*" $MAIN
+exec "\$c/runtime/bin/java" -Dapple.awt.application.name=Tyba --enable-native-access=ALL-UNNAMED -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" -cp "\$c/app/*" $MAIN
 EOF
       chmod +x "$app/MacOS/tyba"
       tar -czf "$OUT/$name.tar.gz" -C "$stage" Tyba.app

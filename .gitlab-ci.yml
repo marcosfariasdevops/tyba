@@ -13,7 +13,7 @@ variables:
   CMDLINE_TOOLS: commandlinetools-linux-15859902_latest.zip
 
 .android:
-  image: eclipse-temurin:21-jdk
+  image: eclipse-temurin:25-jdk
   cache:
     key: gradle-$CI_COMMIT_REF_SLUG
     fallback_keys: [gradle-$CI_DEFAULT_BRANCH]
@@ -59,7 +59,7 @@ flatpak:
   # build takes ~10 min cold. Optional until it has been run once; scripts/flatpak.sh locally stays the source of truth.
   allow_failure: true
   before_script:
-    - dnf install -y -q java-21-openjdk-devel flatpak flatpak-builder elfutils git
+    - dnf install -y -q java-25-openjdk-devel flatpak flatpak-builder elfutils git
     - flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
     - flatpak install -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.freedesktop.Platform.codecs-extra//26.08 || true
   script:

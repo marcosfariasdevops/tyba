@@ -1,7 +1,7 @@
 plugins { alias(libs.plugins.kotlin.multiplatform) }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
     jvm()
     sourceSets {
         commonMain.dependencies {
