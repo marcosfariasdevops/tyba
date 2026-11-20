@@ -73,6 +73,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.density
+import io.gitlab.marcosfariasdev.tyba.core.library.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.core.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.core.library.TabView
+import io.gitlab.marcosfariasdev.tyba.core.library.uploads
+import io.gitlab.marcosfariasdev.tyba.core.library.view
 import io.gitlab.marcosfariasdev.tyba.core.library.visibleLocalChannelItems
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -152,15 +157,16 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
     val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
     val tabsEnd by holder.end.collectAsState()
-    val remote = info?.hasUploads == true
+    val uploads = info.uploads
+    val remote = uploads == ChannelUploads.REMOTE
     val tabs by holder.tabs.collectAsState()
     LaunchedEffect(holder, info) {
-        info?.takeIf { it.hasUploads }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
+        info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
     }
     val tab = if (!remote) null else holder.selected.collectAsState().value
     val state = tab?.let { holder.state(it).collectAsState().value }
     val local by remember(route, info) {
-        if (info == null || remote) flowOf(null)
+        if (uploads != ChannelUploads.LOCAL) flowOf(null)
         else library.visibleLocalChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
     }.collectAsState(null)
 
@@ -216,12 +222,12 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     }
                 }
                 when {
-                    info == null -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
+                    uploads == ChannelUploads.UNKNOWN -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
                         Row(Modifier.height(48.dp).padding(horizontal = layout.inset), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                             repeat(3) { SkeletonBox(Modifier.size(width = 72.dp, height = 24.dp).clip(CircleShape)) }
                         }
                     }
-                    !remote -> sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
+                    uploads == ChannelUploads.LOCAL -> sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
                     tabs.size > 1 -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
                         PrimaryScrollableTabRow(
                             tabs.indexOf(tab).coerceAtLeast(0), minTabWidth = 0.dp,
@@ -254,41 +260,34 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                     }
                 } else if (state != null) {
-                    val page = state.page
-                    val empty = page != null && when (tab) {
-                        CreatorTab.PLAYLISTS -> page.playlists.isEmpty()
-                        CreatorTab.COMMUNITY -> page.posts.isEmpty()
-                        else -> state.loaded == 0
-                    }
-                    when {
-                        page == null && tab == CreatorTab.COMMUNITY -> items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
+                    val page = state.page ?: TabPage()
+                    when (state.view(tab)) {
+                        TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                                 repeat(postColumns) { SkeletonBox(Modifier.weight(1f).height(160.dp)) }
                             }
-                        }
-                        page == null -> loadingSkeletons(layout)
-                        empty -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                        } else loadingSkeletons(layout)
+                        TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                             EmptyState(
                                 Icons.Outlined.VideoLibrary,
                                 stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else Res.string.channel_tab_empty),
                                 Modifier.heightIn(max = 320.dp),
                             )
                         }
-                        tab == CreatorTab.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
+                        TabView.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
                             RemotePlaylistCard(library, route.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: route.creatorId, creatorName = ref.creator?.name ?: info?.name ?: route.name, creatorAvatar = ref.creator?.avatar ?: info?.avatar ?: route.avatar)) }
                         }
-                        tab == CreatorTab.COMMUNITY && postColumns > 1 -> items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
+                        TabView.POSTS -> if (postColumns > 1) items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
                                 row.forEach { PostCard(it, route.source, Modifier.weight(1f)) }
                                 repeat(postColumns - row.size) { Spacer(Modifier.weight(1f)) }
                             }
-                        }
-                        tab == CreatorTab.COMMUNITY -> items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
+                        } else items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
                             Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
                                 PostCard(post, route.source, Modifier.widthIn(max = Sizes.listMax))
                             }
                         }
-                        else -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
+                        TabView.ITEMS -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
                             val play = it.toPlayItem(route.source)
                             MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
                         }
