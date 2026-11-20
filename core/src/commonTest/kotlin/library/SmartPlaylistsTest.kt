@@ -76,10 +76,32 @@ class SmartPlaylistsTest {
         val rules = SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "creative")))
         lib.setSmartRules(id, rules)
         assertEquals(listOf("Hardcore 1", "Creative 1"), lib.titles(id))
-        val m = rules.matcher()
-        assertEquals(listOf(false, true), lib.db.playlists().entries(id).map(m::matches))
+        assertEquals(listOf("Hardcore 1" to true, "Creative 1" to false), lib.playlistItems(id).first().map { it.entry.title to it.unmatched })
         lib.removeUnmatched(id)
         assertEquals(listOf("Creative 1"), lib.titles(id))
+        assertEquals(listOf(false), lib.playlistItems(id).first().map { it.unmatched })
+    }
+
+    @Test fun removeUnmatchedRemovesExactlyTheFlaggedAndRemembersManualRemovals() = runTest {
+        val lib = testLibrary()
+        lib.subscribed("a")
+        lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Hardcore 2", published = 2), feed("3", "Creative 1", published = 3)))
+        val id = lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.removeFromPlaylist(id, "rss", "2")
+        lib.setSmartRules(id, SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "creative"))))
+        val flagged = lib.playlistItems(id).first().filter { it.unmatched }.map { it.entry.itemId }
+        assertEquals(listOf("1"), flagged)
+        lib.removeUnmatched(id)
+        assertEquals(listOf("3"), lib.playlistItems(id).first().map { it.entry.itemId })
+        lib.setSmartRules(id, SmartRules())
+        assertEquals(listOf("3", "1"), lib.playlistItems(id).first().map { it.entry.itemId })
+    }
+
+    @Test fun plainPlaylistsNeverFlagEntries() = runTest {
+        val lib = testLibrary()
+        val id = lib.createPlaylist("Mix")
+        lib.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u"))
+        assertEquals(listOf(false), lib.playlistItems(id).first().map { it.unmatched })
     }
 
     @Test fun smartPlaylistsTakeNoManualAdds() = runTest {

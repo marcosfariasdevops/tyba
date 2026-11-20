@@ -81,7 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.core.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
-import io.gitlab.marcosfariasdev.tyba.core.library.playlistEntries
+import io.gitlab.marcosfariasdev.tyba.core.library.playlistItems
 import io.gitlab.marcosfariasdev.tyba.core.library.playlists
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.renamePlaylist
@@ -212,7 +212,8 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         val playlist = summary?.playlist
         LaunchedEffect(summaries, id) { if (summaries != null && playlist == null) open = null }
         BackHandler { open = null }
-        val entries by remember(id) { library.playlistEntries(id) }.collectAsState(null)
+        val items by remember(id) { library.playlistItems(id) }.collectAsState(null)
+        val entries = remember(items) { items?.map { it.entry } }
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         var syncing by remember(id) { mutableStateOf(false) }
@@ -233,8 +234,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             }
         }
         val synced = playlist?.synced == true
-        val matcher = remember(playlist?.rules) { playlist?.rules?.matcher() }
-        val unmatched = remember(entries, matcher) { matcher?.let { m -> entries.orEmpty().filterNot(m::matches).map { "${it.source}/${it.itemId}" }.toSet() }.orEmpty() }
+        val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }
         LaunchedEffect(id, synced) {
             val at = playlist?.syncedAtMillis
             if (synced && (at == null || System.currentTimeMillis() - at >= SYNC_ON_OPEN_MILLIS)) sync()
@@ -248,7 +248,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 LayoutAction(library, LayoutScreen.PLAYLIST, contentsDensity, width)
             }
             if (syncing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            val current = entries
+            val current = items
             MediaGrid(layout, gridState) {
                 if (summary != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                     val p = summary.playlist
@@ -271,8 +271,8 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                         }
                     }
                 }
-                if (unmatched.isNotEmpty()) item(key = "unmatched", span = { GridItemSpan(maxLineSpan) }) {
-                    UnmatchedBanner(unmatched.size, Modifier.padding(layout.inset)) { scope.launch { library.removeUnmatched(id) } }
+                if (unmatchedCount > 0) item(key = "unmatched", span = { GridItemSpan(maxLineSpan) }) {
+                    UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { scope.launch { library.removeUnmatched(id) } }
                 }
                 syncError?.let { msg ->
                     item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
@@ -284,9 +284,10 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                     current.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                         EmptyState(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(Res.string.playlists_empty), Modifier.heightIn(max = 320.dp))
                     }
-                    else -> items(current, key = { "${it.source}/${it.itemId}" }) { e ->
+                    else -> items(current, key = { "${it.entry.source}/${it.entry.itemId}" }) { row ->
+                        val e = row.entry
                         val item = remember(e) { e.toPlayItem() }
-                        val stale = "${e.source}/${e.itemId}" in unmatched
+                        val stale = row.unmatched
                         val staleLabel = stringResource(Res.string.smart_unmatched_badge)
                         Box(itemMotion().then(if (stale) Modifier.semantics { stateDescription = staleLabel } else Modifier)) {
                             Box(if (stale) Modifier.alpha(0.45f) else Modifier) { MediaEntry(
