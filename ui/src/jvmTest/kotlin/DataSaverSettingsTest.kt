@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class DataSaverSettingsTest {
     @Test
-    fun categoryHoldsImagesAndMetered() = assertEquals(listOf(SettingsSection.IMAGES, SettingsSection.METERED), SettingsCategory.DATA_SAVER.sections)
+    fun categoryHoldsImagesMeteredAndAutoload() = assertEquals(listOf(SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.AUTOLOAD), SettingsCategory.DATA_SAVER.sections)
 
     private fun str(r: StringResource) = runBlocking { getString(r) }
 

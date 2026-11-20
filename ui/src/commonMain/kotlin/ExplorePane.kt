@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -157,6 +158,7 @@ internal fun ExplorePane(
         return@Column
     }
     val state = view.state
+    val auto = autoload(AutoloadList.EXPLORE)
     LoadingBar(view.sections == null || state?.loading == true)
     state?.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
@@ -168,11 +170,7 @@ internal fun ExplorePane(
         else -> MediaGrid(layout, grid) {
             sourcedItems(state.items, layout, subs, names, icons, onSubscribe)
             if (state.loading) moreSkeletons(layout)
-            else if (state.cursor != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                TextButton({ view.loadMore?.invoke() }, Modifier.fillMaxWidth().padding(Spacing.sm)) {
-                    Text(stringResource(Res.string.browse_load_more))
-                }
-            }
+            else if (state.cursor != null) loadMore(auto, state.items.size, { view.loadMore?.invoke() })
         }
     }
 }

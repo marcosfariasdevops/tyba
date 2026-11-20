@@ -1,6 +1,6 @@
 <resources>
     <string name="datasaver_title">Data saver</string>
-    <string name="settings_datasaver_hint">Image sizes, quality on mobile data</string>
+    <string name="settings_datasaver_hint">Image sizes, quality on mobile data, loading as you scroll</string>
     <string name="datasaver_metered">On mobile data</string>
     <string name="datasaver_metered_hint">Used on mobile data and other metered connections, like a hotspot. Same as Wi-Fi keeps your usual choice.</string>
     <string name="datasaver_metered_now">You are on a metered connection now, so these choices apply. Same as Wi-Fi keeps your usual choice.</string>
@@ -11,4 +11,12 @@
     <string name="datasaver_images_off_hint">Thumbnails, channel icons and banners stay blank. Images already on the device still show.</string>
     <string name="playback_audio_quality">Default audio quality</string>
     <string name="playback_audio_quality_hint">Used when the source offers more than one. Low: up to 64 kb/s. Medium: up to 128 kb/s. High: the best.</string>
+    <string name="autoload_title">Load more as you scroll</string>
+    <string name="autoload_feed">Feed</string>
+    <string name="autoload_comments">Comments below the video</string>
+    <string name="autoload_search">Search results</string>
+    <string name="autoload_channel">Channel pages</string>
+    <string name="autoload_explore">Explore</string>
+    <string name="autoload_hint">On: the next page loads as you near the end of the list. Off: a Load more button asks for it.</string>
+    <string name="comments_load_more">Load more comments</string>
 </resources>

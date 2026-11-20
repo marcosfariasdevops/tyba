@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.ui.semantics.heading
@@ -149,6 +150,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var subscribing by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
+    val autoChannel = autoload(AutoloadList.CHANNEL)
     val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
     val remote = info?.hasUploads == true
     val tabs = info?.tabs.orEmpty()
@@ -292,9 +294,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                     }
                     if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
-                    else if (state.cursor != null && !state.loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ holder.loadMore() }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
-                    }
+                    else if (state.cursor != null && !state.loading) loadMore(autoChannel, (page?.items?.size ?: 0) + (page?.posts?.size ?: 0), holder::loadMore, Res.string.channel_load_more)
                 }
             }
         }

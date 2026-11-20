@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import androidx.compose.runtime.rememberUpdatedState
+import io.gitlab.marcosfariasdev.tyba.ui.autoload
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,12 +66,15 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     val state by threads.state.collectAsState()
     val scope = rememberCoroutineScope()
     val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
+    val auto = autoload(AutoloadList.COMMENTS)
     val nearEnd by remember(page) { derivedStateOf { page.maxValue - page.value <= prefetch } }
+    // why: with autoload off only the first page loads by itself; the next ones wait for the button
+    val wanted by rememberUpdatedState(auto || state.threads.isEmpty())
     LaunchedEffect(threads) {
-        snapshotFlow { nearEnd }.distinctUntilChanged().filter { it }.collect { threads.more() }
+        snapshotFlow { nearEnd && wanted }.distinctUntilChanged().filter { it }.collect { threads.more() }
     }
     // why: a page appended while the end stays in view must pull the next one too, or a short page stalls the list
-    LaunchedEffect(threads, state.threads.size) { if (nearEnd && !state.failed) threads.more() }
+    LaunchedEffect(threads, state.threads.size) { if (auto && nearEnd && !state.failed) threads.more() }
     val context = LinkContext(item.source, item.sourceId)
     Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Text(stringResource(Res.string.player_comments_below), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -81,13 +87,14 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
             loading = state.loading,
             failed = state.failed,
             empty = state.end && state.threads.isEmpty(),
+            more = !auto && !state.end && state.threads.isNotEmpty(),
             onRetry = { scope.launch { threads.more() } },
         )
     }
 }
 
 @Composable
-private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, onRetry: () -> Unit) {
+private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, more: Boolean, onRetry: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
         when {
             loading -> CircularProgressIndicator(Modifier.size(24.dp))
@@ -96,6 +103,7 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, onRetry: (
                 TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
             }
             empty -> Text(stringResource(Res.string.comments_below_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            more -> TextButton(onRetry) { Text(stringResource(Res.string.comments_load_more)) }
         }
     }
 }
