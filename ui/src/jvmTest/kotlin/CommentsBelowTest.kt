@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.autoload
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
@@ -35,6 +39,12 @@ class CommentsBelowTest {
         Column(Modifier.height(600.dp).verticalScroll(page)) { content(page) }
     }
 
+    @Composable
+    private fun threads(library: Library, fetch: suspend (String?) -> Page<Comment>): CommentThreads {
+        val scope = rememberCoroutineScope()
+        return remember { CommentThreads(scope, library.autoload(AutoloadList.COMMENTS), fetch = fetch) }
+    }
+
     private val pages = mapOf<String?, Page<Comment>>(
         null to Page(listOf(Comment("a", "first comment", CreatorRef("UC1", "@alice"), likes = 1200, replies = 2, repliesCursor = "ra", pinned = true)), "p2"),
         "p2" to Page(listOf(Comment("b", "second page comment", CreatorRef("UC2", "@owner"), byCreator = true))),
@@ -42,8 +52,7 @@ class CommentsBelowTest {
     )
 
     @Test fun pagesInAndExpandsReplies() = runComposeUiTest {
-        val threads = CommentThreads { pages.getValue(it) }
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads, item, {}, it) } } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
         waitUntil { runCatching { onNodeWithText("second page comment").assertExists() }.isSuccess }
         onNodeWithText("@alice").assertExists()
         onNodeWithText("Pinned").assertExists()
@@ -59,8 +68,7 @@ class CommentsBelowTest {
     @Test fun withAutoloadOffTheNextPageWaitsForTheButton() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
-        val threads = CommentThreads { pages.getValue(it) }
-        setContent { TestHost(library) { Page { CommentsBelow(threads, item, {}, it) } } }
+        setContent { TestHost(library) { Page { CommentsBelow(threads(library) { pages.getValue(it) }, item, {}, it) } } }
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
         waitForIdle()
         onNodeWithText("second page comment").assertDoesNotExist()
@@ -71,8 +79,7 @@ class CommentsBelowTest {
 
     @Test fun aFailedPageOffersRetry() = runComposeUiTest {
         var fail = true
-        val threads = CommentThreads { if (fail) error("offline") else pages.getValue(it) }
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads, item, {}, it) } } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { if (fail) error("offline") else pages.getValue(it) }, item, {}, it) } } }
         waitUntil { runCatching { onNodeWithText("Comments could not be loaded").assertExists() }.isSuccess }
         fail = false
         onNodeWithText("Retry").performClick()

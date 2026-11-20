@@ -82,6 +82,8 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -564,20 +566,24 @@ internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12)
 internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2)
 
 /**
- * The grid's last entry while more pages exist. With [auto] it asks for the next page once it comes into view, and again when
- * [loaded] changes while it stays in view (a short page). Without it, it is a button.
+ * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
+ * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
  */
-internal fun LazyGridScope.loadMore(
-    auto: Boolean, loaded: Int, onMore: () -> Unit,
-    label: StringResource = Res.string.browse_load_more, busy: () -> Boolean = { false },
-) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-    // why: a source under load would only refuse more calls, so autoload stops at a button until the next page arrives
-    var paused by remember(loaded) { mutableStateOf(false) }
-    if (auto && !paused) {
-        LaunchedEffect(loaded) { if (busy()) paused = true else onMore() }
-        Spacer(Modifier.fillMaxWidth().height(1.dp))
-    } else TextButton(onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(if (paused) Res.string.autoload_busy else label)) }
-}
+internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = Res.string.browse_load_more) =
+    item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+        val end by list.end.collectAsState()
+        val loaded by list.loaded.collectAsState()
+        when (end) {
+            ListEnd.AUTO -> {
+                LaunchedEffect(loaded) { list.nearEnd() }
+                Spacer(Modifier.fillMaxWidth().height(1.dp))
+            }
+            ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
+                Text(stringResource(if (end == ListEnd.BUSY) Res.string.autoload_busy else label))
+            }
+            ListEnd.NONE -> {}
+        }
+    }
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable

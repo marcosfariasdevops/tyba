@@ -27,15 +27,33 @@ private class SearchFx(val scope: TestScope) {
     var answer: suspend (String, Targets) -> List<SourceResult> = { q, targets -> targets.map { okResult(it.first, "$q-${it.first}${it.second ?: ""}") } }
     private val lib = testLibrary()
     val distractions = MutableStateFlow(Distractions())
+    var busy: Set<String> = emptySet()
     val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m ->
         lib.searchScopedWith({ qq, targets -> calls += qq to targets; answer(qq, targets) }, c, q, s, m)
-    }, distractions)
+    }, distractions, sourceBusy = { it in busy })
     /** The state once the running round is over (the fetch's cache work runs off the test dispatcher). */
     suspend fun idle(): SearchState { scope.runCurrent(); return session.state.first { !it.loading } }
     val state get() = session.state.value
 }
 
 class SearchSessionTest {
+    @Test fun searchIsBusyOnlyWhenEverySourceWithACursorIs() = runTest {
+        val f = SearchFx(this)
+        f.answer = { _, targets -> targets.map { okResult(it.first, "${it.first}1", cursor = "next") } }
+        f.session.setScope(listOf("x", "y"))
+        f.session.submit("q")
+        f.idle()
+        assertEquals(ListEnd.AUTO, f.session.end.value)
+        f.busy = setOf("x")
+        f.session.nearEnd()
+        f.idle()
+        assertEquals(2, f.calls.size)
+        f.busy = setOf("x", "y")
+        f.session.nearEnd()
+        assertEquals(ListEnd.BUSY, f.session.end.value)
+        assertEquals(2, f.calls.size)
+    }
+
     @Test fun staleGenerationDropped() = runTest {
         val f = SearchFx(this)
         val gate = CompletableDeferred<Unit>()

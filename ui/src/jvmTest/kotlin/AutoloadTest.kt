@@ -1,6 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import io.gitlab.marcosfariasdev.tyba.core.library.PagePuller
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
@@ -15,7 +19,13 @@ class AutoloadTest {
         var calls = 0
         lateinit var check: ComposeCheck
         runComposeUiTest {
-            setContent { TestHost(testLibrary()) { LazyVerticalGrid(GridCells.Fixed(1)) { loadMore(auto, 0, { calls++ }, busy = { busy }) } } }
+            setContent {
+                TestHost(testLibrary()) {
+                    val scope = rememberCoroutineScope()
+                    val list = remember { PagePuller(scope, flowOf(auto), { busy }) { calls++ }.also { it.update(hasMore = true, loading = false, loaded = 0) } }
+                    LazyVerticalGrid(GridCells.Fixed(1)) { pagedFooter(list) }
+                }
+            }
             waitForIdle()
             check = ComposeCheck(
                 button = runCatching { onNodeWithText("Load more").assertExists() }.isSuccess,

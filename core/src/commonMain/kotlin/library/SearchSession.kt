@@ -32,14 +32,24 @@ public class SearchSession internal constructor(
     private val cache: SearchCache,
     private val run: suspend (cache: SearchCache, query: String, sources: List<String>, more: Boolean) -> SearchPage,
     distractions: Flow<Distractions> = flowOf(Distractions()),
-) {
+    autoload: Flow<Boolean> = flowOf(true),
+    sourceBusy: (String) -> Boolean = { false },
+) : PagedList {
     private val flow = MutableStateFlow(SearchState())
     private val visible = MutableStateFlow(SearchState())
     private var hidden = Distractions()
 
+    // why: search counts as busy only when every source it would ask next is
+    private val puller = PagePuller(scope, autoload, { flow.value.cursors.keys.all(sourceBusy) }, pull = ::fetchMore)
+
+    override val end: StateFlow<ListEnd> get() = puller.end
+    override val loaded: StateFlow<Int> get() = puller.loaded
+    override fun nearEnd(): Unit = puller.nearEnd()
+
     private fun publish() {
         val raw = flow.value
         visible.value = raw.copy(results = raw.results?.filterNot { hidden.hides(it.item) }, loaded = raw.results?.size ?: 0)
+        puller.update(raw.cursors.isNotEmpty() && raw.searched.isNotEmpty(), raw.loading, raw.results?.size ?: 0)
     }
 
     private fun edit(transform: (SearchState) -> SearchState) {
@@ -85,8 +95,10 @@ public class SearchSession internal constructor(
         if (sources.isEmpty()) pending = q else start(q)
     }
 
-    /** Next page of every source in scope with a cursor; ignored while loading or without cursors. */
-    public fun loadMore() {
+    /** Next page of every source in scope with a cursor, now even when paused; ignored while loading or without cursors. */
+    override fun loadMore(): Unit = puller.loadMore()
+
+    private fun fetchMore() {
         val st = flow.value
         if (st.loading || st.cursors.isEmpty() || st.searched.isEmpty()) return
         // why: set before the next frame, so the skeletons show at once
@@ -133,4 +145,4 @@ public class SearchSession internal constructor(
 }
 
 public fun Library.searchSession(scope: CoroutineScope): SearchSession =
-    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions())
+    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions(), autoload(AutoloadList.SEARCH), ::sourceBusy)

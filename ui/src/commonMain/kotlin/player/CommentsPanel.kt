@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -83,7 +84,13 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val belowOn = surfaces.below.on
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    val below = remember(source, sourceId, n?.item?.itemId, belowOn) { if (belowOn && n != null) library.commentThreads(n.item.source, n.item.sourceId, n.item.itemId) else null }
+    // why: each item's threads get their own scope, so their autoload collector stops when the item changes
+    val below = n?.item?.takeIf { belowOn }?.let { i ->
+        key(i.source, i.sourceId, i.itemId) {
+            val scope = rememberCoroutineScope()
+            remember { library.commentThreads(scope, i.source, i.sourceId, i.itemId) }
+        }
+    }
     return CommentsUi(chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below)
 }
 

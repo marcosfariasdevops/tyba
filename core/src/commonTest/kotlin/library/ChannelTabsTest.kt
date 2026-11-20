@@ -25,10 +25,25 @@ private fun list(vararg ids: String, cursor: String? = null) = TabPage(items = i
 private class Fixture(scope: TestScope, val cache: Map<CreatorTab, TabPage> = emptyMap(), var fetcher: suspend (CreatorTab, String?) -> TabPage = { _, _ -> TabPage() }) {
     val calls = mutableListOf<Pair<CreatorTab, String?>>()
     val distractions = MutableStateFlow(Distractions())
-    val tabs = ChannelTabs(scope.backgroundScope, { cache[it] }, { t, c -> calls += t to c; fetcher(t, c) }, distractions)
+    var busy = false
+    val tabs = ChannelTabs(scope.backgroundScope, { cache[it] }, { t, c -> calls += t to c; fetcher(t, c) }, distractions, busy = { busy })
 }
 
 class ChannelTabsTest {
+    @Test fun aBusyChannelSourcePausesTheSelectedTab() = runTest {
+        val f = Fixture(this) { _, c -> if (c == null) list("a", cursor = "n") else list("b") }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        f.busy = true
+        f.tabs.nearEnd()
+        assertEquals(ListEnd.BUSY, f.tabs.end.value)
+        assertEquals(1, f.calls.size)
+        f.busy = false
+        f.tabs.loadMore()
+        runCurrent()
+        assertEquals(2, f.calls.size)
+    }
+
     @Test fun defaultTab() = runTest {
         fun pick(avail: List<CreatorTab>, pref: CreatorTab? = null) = Fixture(this).tabs.also { it.setTabs(avail, pref) }.selected.value
         assertEquals(VIDEOS, pick(listOf(SHORTS, VIDEOS)))

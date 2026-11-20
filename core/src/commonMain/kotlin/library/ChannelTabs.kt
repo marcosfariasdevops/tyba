@@ -29,7 +29,9 @@ public class ChannelTabs(
     private val cached: suspend (CreatorTab) -> TabPage?,
     private val fetch: suspend (tab: CreatorTab, cursor: String?) -> TabPage,
     distractions: Flow<Distractions> = flowOf(Distractions()),
-) {
+    autoload: Flow<Boolean> = flowOf(true),
+    busy: () -> Boolean = { false },
+) : PagedList {
     private val tabsFlow = MutableStateFlow<List<CreatorTab>>(emptyList())
     private val selectedFlow = MutableStateFlow<CreatorTab?>(null)
     private val loadedStates = CreatorTab.entries.associateWith { MutableStateFlow(TabState()) }
@@ -37,6 +39,8 @@ public class ChannelTabs(
     private val started = mutableSetOf<CreatorTab>()
     private var hidden = Distractions()
     private var available: List<CreatorTab> = emptyList()
+
+    private val puller = PagePuller(scope, autoload, busy, pull = ::fetchMore)
 
     init {
         scope.launch {
@@ -46,6 +50,16 @@ public class ChannelTabs(
                 showVisibleTabs(preferred = null, reselect = false)
             }
         }
+    }
+
+    /** The selected tab's foot; follows the selection. */
+    override val end: StateFlow<ListEnd> get() = puller.end
+    override val loaded: StateFlow<Int> get() = puller.loaded
+    override fun nearEnd(): Unit = puller.nearEnd()
+
+    private fun syncPuller() {
+        val st = selectedFlow.value?.let { states.getValue(it).value }
+        puller.update(st?.cursor != null, st?.loading == true, st?.loaded ?: 0)
     }
 
     public val tabs: StateFlow<List<CreatorTab>> = tabsFlow.asStateFlow()
@@ -58,6 +72,7 @@ public class ChannelTabs(
         val raw = loadedStates.getValue(tab).value
         val page = raw.page
         states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.filterNot(hidden::hides)), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
+        syncPuller()
     }
 
     private fun change(tab: CreatorTab, transform: (TabState) -> TabState) {
@@ -71,6 +86,7 @@ public class ChannelTabs(
         if (!reselect && selectedFlow.value in visible) return
         val tab = visible.firstOrNull { it == preferred } ?: visible.firstOrNull { it == CreatorTab.VIDEOS } ?: visible.firstOrNull()
         selectedFlow.value = tab
+        syncPuller()
         tab?.let(::start)
     }
 
@@ -85,11 +101,14 @@ public class ChannelTabs(
     public fun select(tab: CreatorTab) {
         if (tab !in tabsFlow.value) return
         selectedFlow.value = tab
+        syncPuller()
         start(tab)
     }
 
-    /** Next page of the selected tab, merged distinctBy id. */
-    public fun loadMore() {
+    /** Next page of the selected tab, merged distinctBy id, now even when paused. */
+    override fun loadMore(): Unit = puller.loadMore()
+
+    private fun fetchMore() {
         val tab = selectedFlow.value ?: return
         if (loadedStates.getValue(tab).value.cursor == null) return
         load(tab, more = true)
@@ -130,4 +149,4 @@ public class ChannelTabs(
 }
 
 public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
-    ChannelTabs(scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions())
+    ChannelTabs(scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) })

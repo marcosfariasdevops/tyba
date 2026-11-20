@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import androidx.compose.ui.semantics.heading
@@ -151,8 +150,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var subscribing by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
-    val autoChannel = autoload(AutoloadList.CHANNEL)
     val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
+    val tabsEnd by holder.end.collectAsState()
     val remote = info?.hasUploads == true
     val tabs by holder.tabs.collectAsState()
     LaunchedEffect(holder, info) {
@@ -295,7 +294,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                     }
                     if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
-                    else if (state.cursor != null && !state.loading) loadMore(autoChannel, state.loaded, holder::loadMore, Res.string.channel_load_more, busy = { library.sourceBusy(route.source) })
+                    else if (tabsEnd != ListEnd.NONE) pagedFooter(holder, Res.string.channel_load_more)
                 }
             }
         }

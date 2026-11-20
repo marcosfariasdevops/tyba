@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +15,13 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+private object NoPages : PagedList {
+    override val end = MutableStateFlow(ListEnd.NONE)
+    override val loaded = MutableStateFlow(0)
+    override fun nearEnd() {}
+    override fun loadMore() {}
+}
+
 @OptIn(ExperimentalTestApi::class)
 class ExploreMenuTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
@@ -20,7 +30,7 @@ class ExploreMenuTest {
     private val secs = listOf(a to listOf(FeedSection("a1", "Gaming")), b to listOf(FeedSection("b1", "News"), FeedSection("b2", "Sports")))
 
     private fun view(source: String, section: FeedSection? = null, reset: () -> Unit = {}, pick: (String, String) -> Unit = { _, _ -> }) =
-        ExploreView(listOf(a, b), source, secs, section, null, null, null, reset, pick)
+        ExploreView(listOf(a, b), source, secs, section, null, null, NoPages, reset, pick)
 
     @Test
     fun oneSourceShowsChipAndInlineSections() = runComposeUiTest {
