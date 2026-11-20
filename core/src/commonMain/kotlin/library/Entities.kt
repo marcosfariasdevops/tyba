@@ -29,6 +29,8 @@ public data class Subscription(
     val category: String? = null,
     /** The median gap between the channel's known uploads ([uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
     val uploadGapMillis: Long? = null,
+    /** Whether a new upload from this channel notifies, while new-upload notifications are on. */
+    @ColumnInfo(defaultValue = "1") val notify: Boolean = true,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)

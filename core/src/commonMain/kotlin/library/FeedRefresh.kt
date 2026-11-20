@@ -35,6 +35,7 @@ private class RefreshWrites(private val lib: Library) {
     private val items = ArrayList<FeedItem>()
     private val results = ArrayList<Triple<SubKey, Long, String?>>()
     private val rule = FlushRule()
+    private var notifying: Set<SubKey>? = null
 
     suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = lock.withLock {
         items += fetched
@@ -46,9 +47,12 @@ private class RefreshWrites(private val lib: Library) {
 
     private suspend fun write() {
         if (results.isEmpty()) return
+        val channels = notifying ?: lib.notifyingChannels(lib.db.subscriptions().list()).also { notifying = it }
+        val news = if (channels.isEmpty()) emptyList() else lib.newUploadsAmong(items, channels)
         lib.storeFeed(items) {
             for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
         }
+        lib.announce(news)
         items.clear()
         results.clear()
         rule.flushed()

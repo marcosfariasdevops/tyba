@@ -1,0 +1,77 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.runBlocking
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+private const val NOW = 1_800_000_000_000L
+private const val HOUR = 3_600_000L
+private const val FEED = "https://h/feed"
+
+private class UploadsFx {
+    val entries = mutableListOf<Pair<String, Long>>()
+    val announced = mutableListOf<List<String>>()
+    val lib = testLibrary(HttpClient(MockEngine { respond(rss()) }) { expectSuccess = true }, clock = { NOW })
+
+    private fun rss(): String = "<rss><channel><title>T</title>" + entries.joinToString("") { (id, at) ->
+        val date = DateTimeFormatter.RFC_1123_DATE_TIME.format(Instant.ofEpochMilli(at).atOffset(ZoneOffset.UTC))
+        "<item><title>$id</title><link>https://x/$id</link><guid>$id</guid><pubDate>$date</pubDate></item>"
+    } + "</channel></rss>"
+
+    suspend fun setUp(refreshedBefore: Boolean = true, on: Boolean = true) {
+        lib.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, FEED, "T", lastRefreshMillis = if (refreshedBefore) NOW - HOUR else null)))
+        lib.set(NewUploadsPref, on)
+        lib.onNewUploads = { items -> announced += items.map { it.itemId.substringAfter('#') } }
+    }
+
+    suspend fun round(): List<List<String>> { announced.clear(); lib.refresh(RefreshMode.ALL); return announced.toList() }
+}
+
+class NewUploadsTest {
+    @Test fun onlyUnseenRecentUploadsAreAnnouncedOnce() = runBlocking {
+        val f = UploadsFx()
+        f.setUp()
+        f.entries += "new" to NOW - HOUR
+        f.entries += "old" to NOW - 10 * 24 * HOUR
+        assertEquals(listOf(listOf("new")), f.round())
+        assertEquals(emptyList(), f.round())
+        f.entries += "newer" to NOW - 60_000
+        assertEquals(listOf(listOf("newer")), f.round())
+    }
+
+    @Test fun aChannelsFirstRefreshStaysQuiet() = runBlocking {
+        val f = UploadsFx()
+        f.setUp(refreshedBefore = false)
+        f.entries += "new" to NOW - HOUR
+        assertEquals(emptyList(), f.round())
+    }
+
+    @Test fun offOrMutedAnnouncesNothing() = runBlocking {
+        val f = UploadsFx()
+        f.setUp(on = false)
+        f.entries += "a" to NOW - HOUR
+        assertEquals(emptyList(), f.round())
+        f.lib.set(NewUploadsPref, true)
+        f.lib.setNotify(f.lib.db.subscriptions().list().single(), false)
+        f.entries += "b" to NOW - HOUR
+        assertEquals(emptyList(), f.round())
+        f.lib.setNotify(f.lib.db.subscriptions().list().single(), true)
+        f.entries += "c" to NOW - HOUR
+        assertEquals(listOf(listOf("c")), f.round())
+    }
+
+    @Test fun aFailingPosterDoesNotFailTheRound() = runBlocking {
+        val f = UploadsFx()
+        f.setUp()
+        f.lib.onNewUploads = { error("no notification service") }
+        f.entries += "new" to NOW - HOUR
+        f.lib.refresh(RefreshMode.ALL)
+        assertEquals(1, f.lib.db.feed().list().size)
+    }
+}
