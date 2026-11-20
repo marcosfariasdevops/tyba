@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.download.encodeDetail
 import io.gitlab.marcosfariasdev.tyba.core.download.encodeSubtitles
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
@@ -23,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.partProgress
-import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
@@ -113,7 +114,7 @@ class ControllerTest {
         val (l, e, c) = setup()
         c.play(rss("m", ContentType.MUSIC))
         assertEquals(false, e.loaded.last().audioOnly)
-        l.setMusicAudioOnly(true)
+        l.set(MusicAudioOnlyPref, true)
         c.play(rss("m", ContentType.MUSIC))
         assertEquals(true, e.loaded.last().audioOnly)
         assertEquals(true, c.nowPlaying.value!!.audioOnly)
@@ -128,7 +129,7 @@ class ControllerTest {
         c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
         assertEquals(31_000, l.row("a")!!.positionMillis)
         l.db.history().deleteAll()
-        l.setHistoryPaused(true)
+        l.set(HistoryPausedPref, true)
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
         c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
         assertNull(l.row("a"))
@@ -352,7 +353,7 @@ class ControllerTest {
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
-        l.setSegmentAction(sponsor, SegmentAction.ASK)
+        l.set(segmentActionPref(sponsor), SegmentAction.ASK)
         until { c.actions[sponsor] == SegmentAction.ASK }
         withContext(Dispatchers.Default) { c.play(item) }
         advanceUntilIdle()

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.lock
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
@@ -43,11 +44,11 @@ private const val MAX_WAIT_MILLIS = 3_600_000L
 // why: no 0/O, 1/I/L or U, so a code copied by hand reads back the same
 private const val RECOVERY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-internal val LockSecretPref: Pref<String?> = optionalStringPref("device.lock.secret")
-internal val LockSecretKindPref: Pref<SecretKind> = enumPref("device.lock.kind", SecretKind.PIN)
-internal val LockRecoveryPref: Pref<String?> = optionalStringPref("device.lock.recovery")
-internal val LockFailuresPref: Pref<Int> = Pref("device.lock.failures", 0, Int::toString) { v -> v.toIntOrNull()?.takeIf { it >= 0 } }
-internal val LockRetryAtPref: Pref<Long> = Pref("device.lock.retryAt", 0L, Long::toString) { v -> v.toLongOrNull()?.takeIf { it >= 0 } }
+internal val LockSecretPref: Pref<String?> = optionalStringPref("device.lock.secret", PrefScope.DEVICE)
+internal val LockSecretKindPref: Pref<SecretKind> = enumPref("device.lock.kind", PrefScope.DEVICE, SecretKind.PIN)
+internal val LockRecoveryPref: Pref<String?> = optionalStringPref("device.lock.recovery", PrefScope.DEVICE)
+internal val LockFailuresPref: Pref<Int> = Pref("device.lock.failures", PrefScope.DEVICE, 0, Int::toString) { v -> v.toIntOrNull()?.takeIf { it >= 0 } }
+internal val LockRetryAtPref: Pref<Long> = Pref("device.lock.retryAt", PrefScope.DEVICE, 0L, Long::toString) { v -> v.toLongOrNull()?.takeIf { it >= 0 } }
 
 private val random = SecureRandom()
 

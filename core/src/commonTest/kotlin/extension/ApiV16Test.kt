@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.coroutines.flow.first
@@ -62,9 +63,9 @@ class ApiV16Test {
     @Test fun prefsRoundTrip() = runTest {
         val lib = testLibrary()
         assertEquals(ImageQuality.MEDIUM, lib.imagePrefs().first()[ImageKind.THUMBNAIL])
-        lib.setImageQuality(ImageKind.THUMBNAIL, ImageQuality.ORIGINAL)
+        lib.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.ORIGINAL)
         assertEquals(ImageQuality.ORIGINAL, lib.imagePrefs().first()[ImageKind.THUMBNAIL])
-        lib.setImageQuality(ImageKind.THUMBNAIL, ImageQuality.MEDIUM)
+        lib.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
         assertEquals(ImageQuality.MEDIUM, lib.imagePrefs().first()[ImageKind.THUMBNAIL])
     }
 }

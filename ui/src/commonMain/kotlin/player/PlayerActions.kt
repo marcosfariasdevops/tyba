@@ -52,7 +52,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.compactCount
 import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.core.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.core.integrations.dislikeVotes
-import io.gitlab.marcosfariasdev.tyba.core.integrations.integrationSwitch
+import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
@@ -93,7 +94,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             if (library.toggleBuiltin(b, n.item)) host.snackbar.showSnackbar(getString(Res.string.playlists_saved, getString(label)))
         }
     }
-    val ryd by remember(library) { library.integrationSwitch(IntegrationSwitch.RYD) }.collectAsState(false)
+    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref).value
     val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.dislikeVotes(n.item) else null }
     val likes = n.detail?.likes ?: votes?.likes
     val likeCount = likes?.let(::compactCount)

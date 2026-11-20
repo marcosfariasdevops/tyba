@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.network
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
@@ -83,9 +84,9 @@ public enum class DohProvider(public val service: DohService, public val variant
 }
 
 // why: a proxy address belongs to this device's network (often 127.0.0.1), so backups skip it; the resolver choice travels
-public val ProxyPref: Pref<ProxySetting?> = Pref("device.net.proxy", null, { it?.encode().orEmpty() }, ::parseProxy)
-public val DohPref: Pref<DohProvider> = enumPref("net.doh", DohProvider.OFF)
-public val DohUrlPref: Pref<String> = stringPref("net.doh.url")
+public val ProxyPref: Pref<ProxySetting?> = Pref("device.net.proxy", PrefScope.DEVICE, null, { it?.encode().orEmpty() }, ::parseProxy)
+public val DohPref: Pref<DohProvider> = enumPref("net.doh", PrefScope.SYNCED, DohProvider.OFF)
+public val DohUrlPref: Pref<String> = stringPref("net.doh.url", PrefScope.SYNCED)
 
 /** An https URL a custom resolver may use; null when it is not one. */
 public fun parseDohUrl(text: String): String? =

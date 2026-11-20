@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
@@ -47,7 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
 import java.awt.SystemTray
 
-private val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", false)
+private val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
 
 /** The first close to the tray says the app is still running, so it does not look like it quit. */
 private suspend fun announceTrayOnce(library: Library, tray: TrayState) {

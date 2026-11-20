@@ -1,10 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.core.integrations
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.core.player.fetchSegments
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
-import io.gitlab.marcosfariasdev.tyba.core.player.setSegmentColor
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
@@ -63,7 +64,7 @@ class IntegrationsTest {
         }))
         assertEquals(emptyList(), lib.fetchSegments(item))
         assertEquals(0, calls)
-        lib.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, true)
+        lib.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
         assertEquals(listOf(Segment(5.0, 9.0, SegmentCategory.FILLER)), lib.fetchSegments(item))
         assertEquals(emptyList(), lib.fetchSegments(item.copy(url = "https://peertube.test/w/abc")))
         assertEquals(1, calls)
@@ -71,7 +72,7 @@ class IntegrationsTest {
 
     @Test fun sponsorBlockNotFoundIsEmpty() = runBlocking {
         val lib = testLibrary(HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) }) { expectSuccess = true })
-        lib.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, true)
+        lib.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
         assertEquals(emptyList(), lib.fetchSegments(item))
     }
 
@@ -104,15 +105,15 @@ class IntegrationsTest {
     @Test fun deArrowConfigOffByDefault() = runBlocking {
         val lib = testLibrary()
         assertNull(lib.deArrowConfig().first())
-        lib.setIntegrationSwitch(IntegrationSwitch.DEARROW, true)
+        lib.set(IntegrationSwitch.DEARROW.pref, true)
         assertEquals(DeArrowConfig("https://sponsor.ajay.app", "https://dearrow-thumb.ajay.app", true, true), lib.deArrowConfig().first())
     }
 
     @Test fun segmentColorRoundTrip() = runBlocking {
         val lib = testLibrary()
-        lib.setSegmentColor(SegmentCategory.SPONSOR, 0xFFFF0000)
+        lib.set(segmentColorPref(SegmentCategory.SPONSOR), 0xFFFF0000)
         assertEquals(mapOf(SegmentCategory.SPONSOR to 0xFFFF0000), lib.segmentColors().first())
-        lib.setSegmentColor(SegmentCategory.SPONSOR, null)
+        lib.set(segmentColorPref(SegmentCategory.SPONSOR), null)
         assertEquals(emptyMap(), lib.segmentColors().first())
     }
 
@@ -133,7 +134,7 @@ class IntegrationsTest {
         }))
         assertNull(lib.dislikeVotes(item))
         assertEquals(0, calls)
-        lib.setIntegrationSwitch(IntegrationSwitch.RYD, true)
+        lib.set(IntegrationSwitch.RYD.pref, true)
         assertEquals(Votes(18000000, 500000), lib.dislikeVotes(item))
         assertNull(lib.dislikeVotes(item.copy(url = "https://peertube.test/w/abc")))
         assertEquals(1, calls)
@@ -143,7 +144,7 @@ class IntegrationsTest {
         var host = ""
         val lib = testLibrary(HttpClient(MockEngine { req -> host = req.url.host; respond(rydBody) }))
         assertEquals("https://returnyoutubedislikeapi.com", lib.integrationServer(IntegrationServer.RYD).first())
-        lib.setIntegrationSwitch(IntegrationSwitch.RYD, true)
+        lib.set(IntegrationSwitch.RYD.pref, true)
         assertTrue(lib.setIntegrationServer(IntegrationServer.RYD, "https://ryd.test/"))
         lib.dislikeVotes(item)
         assertEquals("ryd.test", host)
@@ -151,7 +152,7 @@ class IntegrationsTest {
 
     @Test fun votesNotFoundIsNull() = runBlocking {
         val lib = testLibrary(HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) }) { expectSuccess = true })
-        lib.setIntegrationSwitch(IntegrationSwitch.RYD, true)
+        lib.set(IntegrationSwitch.RYD.pref, true)
         assertNull(lib.dislikeVotes(item))
     }
 }

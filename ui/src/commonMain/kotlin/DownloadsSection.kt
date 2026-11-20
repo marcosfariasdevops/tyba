@@ -23,9 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.core.download.DEFAULT_ARCHIVE_CAP_BYTES
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.core.download.UNAVAILABLE_ERROR
-import io.gitlab.marcosfariasdev.tyba.core.download.archiveCapBytes
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadAction
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveUsedBytes
 import io.gitlab.marcosfariasdev.tyba.core.download.keptBytes
@@ -51,7 +50,7 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing downloaded"
     val loaded by remember { downloads.downloads() }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.DOWNLOADS) }.collectAsState(null)
-    val cap by remember { library.archiveCapBytes() }.collectAsState(DEFAULT_ARCHIVE_CAP_BYTES)
+    val cap = rememberPref(library, ArchiveCapPref).value
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 

@@ -9,9 +9,9 @@ public val SEARCH_TRIGGERS: List<String> = listOf("!", ":", "%")
 public const val DEFAULT_SEARCH_TRIGGER: String = "!"
 
 public val SearchTriggerPref: Pref<String> =
-    Pref(SEARCH_TRIGGER_SETTING, DEFAULT_SEARCH_TRIGGER, { it }) { it.takeIf { v -> v in SEARCH_TRIGGERS } }
+    Pref(SEARCH_TRIGGER_SETTING, PrefScope.SYNCED, DEFAULT_SEARCH_TRIGGER, { it }) { it.takeIf { v -> v in SEARCH_TRIGGERS } }
 
-public fun searchKeyPref(source: String): Pref<String> = stringPref(SEARCH_KEY_PREFIX + source)
+public fun searchKeyPref(source: String): Pref<String> = stringPref(SEARCH_KEY_PREFIX + source, PrefScope.SYNCED)
 
 public fun Library.searchKeyOverrides(): Flow<Map<String, String>> =
     db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
