@@ -60,25 +60,37 @@ public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE): Flow<List<F
     return combine(group, mode, distractions()) { g, m, d -> Triple(g, m, d) }.distinctUntilChanged().flatMapLatest { (g, m, d) -> feedQuery(filter, g, m, d, limit) }
 }
 
-// why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
-private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryMode, d: Distractions, limit: Int): Flow<List<FeedItem>> {
-    val dao = db.feed()
-    val gSources = group?.sources.orEmpty().toList()
-    val gTypes = group?.types.orEmpty().map { it.name }
+// why: the DAO takes a flag per set, because an empty set means "any" and not "none"; this maps the filter to them once
+private class FeedArgs(filter: FeedFilter, group: Group?, d: Distractions) {
+    val noGroup = group == null
+    val allChannels = group?.allChannels ?: true
+    val groupId = group?.id ?: 0
+    val groupSources = group?.sources.orEmpty().toList()
+    val groupTypes = group?.types.orEmpty().map { it.name }
     val types = filter.types.map { it.name }
     val sources = filter.sources.toList()
-    val categories = filter.categories.toList()
+    val showShorts = !d.hideShorts
+    val showLives = !d.hideLives
     val frequencies = filter.frequencies.map { it.name }
-    val noGroup = group == null
-    val all = group?.allChannels ?: true
-    val id = group?.id ?: 0
-    return when {
-        categories.isEmpty() ->
-            dao.observeFiltered(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, frequencies.isEmpty(), frequencies, limit)
-        mode == CategoryMode.CHANNEL ->
-            dao.observeFilteredByChannelCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, frequencies.isEmpty(), frequencies, categories, limit)
-        else ->
-            dao.observeFilteredByItemCategory(noGroup, all, id, gSources.isEmpty(), gSources, gTypes.isEmpty(), gTypes, types.isEmpty(), types, sources.isEmpty(), sources, !d.hideShorts, !d.hideLives, frequencies.isEmpty(), frequencies, categories, limit)
+    val categories = filter.categories.toList()
+}
+
+// why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
+private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryMode, d: Distractions, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, group, d)) {
+    val dao = db.feed()
+    when {
+        categories.isEmpty() -> dao.observeFiltered(
+            noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, frequencies.isEmpty(), frequencies, limit,
+        )
+        mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
+            noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, frequencies.isEmpty(), frequencies, categories, limit,
+        )
+        else -> dao.observeFilteredByItemCategory(
+            noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, frequencies.isEmpty(), frequencies, categories, limit,
+        )
     }
 }
 

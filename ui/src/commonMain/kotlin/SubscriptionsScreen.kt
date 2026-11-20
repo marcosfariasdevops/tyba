@@ -82,11 +82,12 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.groups
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.scopeChoices
+import io.gitlab.marcosfariasdev.tyba.core.library.within
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.core.library.filterCategoriesMostUsedFirst
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -103,16 +104,18 @@ import org.jetbrains.compose.resources.stringResource
 fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded by remember { library.subscriptions.all() }.collectAsState(null)
-    val groups by remember { library.groups() }.collectAsState(null)
+    var selection by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
+    val choices by remember { library.scopeChoices() }.collectAsState(null)
+    val filter = selection.within(choices)
+    if (filter.selection != selection) selection = filter.selection
+    val groups = filter.groups
+    val categoryMode = choices?.categoryMode ?: CategoryMode.OFF
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val (categoryMode, categories) = remember { library.filterCategoriesMostUsedFirst() }.collectAsState(CategoryMode.OFF to emptyList()).value
     val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
-    var pickedCategories by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
-    var groupId by rememberSaveable { mutableStateOf<Long?>(null) }
     var groupsFor by remember { mutableStateOf<Subscription?>(null) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -120,15 +123,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
     val gridState = rememberLazyGridState()
 
-    // why: only once the groups are loaded, or a restored selection would be dropped on the first frame
-    groups?.let { g -> if (groupId != null && g.none { it.id == groupId }) groupId = null }
-    val group = groups.orEmpty().firstOrNull { it.id == groupId }
     val subs = loaded.orEmpty()
-    val inGroup = if (group == null) subs else {
-        val shownKeys = grouped?.membersOf(group.id).orEmpty().map { it.key }.toSet()
-        subs.filter { it.key in shownKeys }
-    }
-    val shown = if (pickedCategories.isEmpty()) inGroup else inGroup.filter { s -> categoriesOf[s.key].orEmpty().any { it in pickedCategories } }
+    val shown = filter.shown(subs, grouped, categoriesOf)
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
     val latestShown by rememberUpdatedState(shown)
     LaunchedEffect(gridState) {
@@ -146,10 +142,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             stringResource(Res.string.nav_subscriptions),
             onBack,
             filters = {
-                if (!groups.isNullOrEmpty() || categories.isNotEmpty()) OverflowChipRow(
+                if (!groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
                     listOfNotNull(
-                        if (groups.isNullOrEmpty()) null else groupSegment(groups.orEmpty(), groupId, stringResource(Res.string.groups_title)) { groupId = it },
-                        categorySegment(categories, pickedCategories, stringResource(Res.string.groups_categories)) { pickedCategories = pickedCategories.toggle(it) },
+                        if (groups.isNullOrEmpty()) null else groupSegment(groups, selection.groupId, stringResource(Res.string.groups_title)) { selection = filter.selectGroup(it) },
+                        categorySegment(filter.categories, selection.categories, stringResource(Res.string.groups_categories)) { selection = filter.toggleCategory(it) },
                     ),
                 )
             },
@@ -184,9 +180,6 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         }
     }
     }
-
-    if (categoryMode == CategoryMode.OFF && pickedCategories.isNotEmpty()) pickedCategories = emptySet()
-    if (categoryMode == CategoryMode.CHANNEL && !categories.containsAll(pickedCategories)) pickedCategories = pickedCategories intersect categories.toSet()
 
     groupsFor?.let { sub ->
         var selected by remember(sub) { mutableStateOf(memberships[sub.key].orEmpty().map { it.id }.toSet()) }
