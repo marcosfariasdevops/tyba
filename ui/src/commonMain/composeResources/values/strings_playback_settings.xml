@@ -29,4 +29,6 @@
     <string name="playback_audio_hint">Plays in this language when the video has it, else in the original. Picking an audio track in the player changes it too.</string>
     <string name="playback_audio_auto">Automatic (app language, else original)</string>
     <string name="playback_audio_original">Original</string>
+    <string name="playback_comments_below">Comments below the video</string>
+    <string name="playback_comments_below_hint">Off hides comments under the video for every source. Each source can also be turned off on its page under Extensions.</string>
 </resources>
