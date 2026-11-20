@@ -3,4 +3,6 @@
     <string name="search_scope_pick">Escolher fontes</string>
     <string name="search_scope_key_chip">%1$s · %2$s</string>
     <string name="search_clear">Limpar busca</string>
+    <string name="search_suggestion_search">Pesquisar</string>
+    <string name="search_history_remove">Remover %1$s do histórico de busca</string>
 </resources>

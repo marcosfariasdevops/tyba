@@ -5,6 +5,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchSuggestions
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -98,13 +111,22 @@ private fun AvatarStack(items: List<Pair<String, ByteArray?>>, size: Dp) {
     }
 }
 
+/** The popup under a search field: past searches and the sources' suggestions, then the source chips. */
+@Composable
+internal fun SearchScopePanel(browse: BrowseSession, ss: SearchSources, field: IntRect?, onPick: (String) -> Unit) {
+    val offered by browse.suggestions.state.collectAsState()
+    SearchScopePanel(browse.sources, ss.sources, ss.icons, ss.names, field, browse.query, ss.trigger, ss.keys, offered, browse.highlighted, onPick, browse::forget)
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchScopePanel(
     scope: SearchScope, sources: List<BrowseSource>, icons: Map<String, ByteArray>, names: Map<String, String>,
     field: IntRect?, query: String, trigger: String, keys: Map<String, String>,
+    offered: SearchSuggestions = SearchSuggestions(), highlighted: Int = -1, onPick: (String) -> Unit = {}, onForget: (String) -> Unit = {},
 ) {
-    if (!scope.panelOpen || field == null || sources.size < 2) return
+    val chips = sources.size >= 2
+    if (!scope.panelOpen || field == null || (!chips && offered.isEmpty)) return
     val focus = LocalFocusManager.current
     val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
     val provider = remember(field, gap) {
@@ -118,15 +140,35 @@ internal fun SearchScopePanel(
     Popup(provider, onDismissRequest = { scope.panelOpen = false; focus.clearFocus() }, properties = PopupProperties(focusable = false, dismissOnClickOutside = true)) {
         val shape = MaterialTheme.shapes.large
         Surface(Modifier.width(with(LocalDensity.current) { field.width.toDp() }).shadow(8.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            FlowRow(Modifier.padding(Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FilterChip(scope.picked.isEmpty(), { scope.picked = emptySet() }, { Text(stringResource(Res.string.search_scope_all)) })
-                sources.forEach { s ->
-                    val name = names[s.key].orEmpty()
-                    val label = if (hints) stringResource(Res.string.search_scope_key_chip, name, trigger + keys[s.key].orEmpty()) else name
-                    FilterChip(s.key in scope.picked, { scope.toggle(s.key, all) }, { Text(label) }, leadingIcon = { ExtensionIcon(name, icons[s.key], FilterChipDefaults.IconSize) })
+            Column(Modifier.padding(vertical = Spacing.sm)) {
+                offered.history.forEachIndexed { i, q -> SuggestionRow(q, past = true, highlighted == i, onPick, onForget) }
+                offered.sources.forEachIndexed { i, q -> SuggestionRow(q, past = false, highlighted == offered.history.size + i, onPick, onForget) }
+                if (chips) FlowRow(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    FilterChip(scope.picked.isEmpty(), { scope.picked = emptySet() }, { Text(stringResource(Res.string.search_scope_all)) })
+                    sources.forEach { s ->
+                        val name = names[s.key].orEmpty()
+                        val label = if (hints) stringResource(Res.string.search_scope_key_chip, name, trigger + keys[s.key].orEmpty()) else name
+                        FilterChip(s.key in scope.picked, { scope.toggle(s.key, all) }, { Text(label) }, leadingIcon = { ExtensionIcon(name, icons[s.key], FilterChipDefaults.IconSize) })
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SuggestionRow(text: String, past: Boolean, highlighted: Boolean, onPick: (String) -> Unit, onForget: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().background(if (highlighted) c.secondaryContainer else Color.Transparent)
+            .clickable(onClickLabel = stringResource(Res.string.search_suggestion_search)) { onPick(text) }
+            .padding(start = Spacing.lg, end = Spacing.sm).heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (past) Icons.Default.History else Icons.Default.Search, null, Modifier.size(20.dp), tint = c.onSurfaceVariant)
+        Spacer(Modifier.width(Spacing.md))
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (past) IconAction(Icons.Default.Close, stringResource(Res.string.search_history_remove, text), { onForget(text) }, tint = c.onSurfaceVariant)
     }
 }
 

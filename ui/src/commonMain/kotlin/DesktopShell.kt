@@ -240,7 +240,7 @@ internal fun TopNavShell(
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     // why: the header outlives every screen, so changing tab drops the field's focus and with it the scope panel
-    LaunchedEffect(entries.indexOfFirst { it.selected }) { search.sources.panelOpen = false; focusManager.clearFocus() }
+    LaunchedEffect(entries.indexOfFirst { it.selected }) { search.closeSuggestions(); focusManager.clearFocus() }
     val ctrlKFocusesSearch = Modifier.onPreviewKeyEvent {
         val shortcut = it.type == KeyEventType.KeyDown && it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed)
         if (shortcut) focus.requestFocus()
@@ -307,18 +307,20 @@ private fun SearchField(library: Library, search: BrowseSession, onSearch: (Stri
     var bounds by remember { mutableStateOf<IntRect?>(null) }
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    fun pick(q: String) {
+        search.closeSuggestions()
+        onSearch(q)
+    }
     fun submit() {
-        if (query.isBlank()) return
-        search.sources.panelOpen = false
-        onSearch(query.trim())
+        if (query.isNotBlank()) pick(query.trim())
     }
     val hint = stringResource(Res.string.shell_search_hint)
     BasicTextField(
         query, { search.onType(it, ss.trigger, ss.keys, keys) },
-        modifier.height(48.dp).trackBounds { bounds = it }.semantics { contentDescription = hint }.focusRequester(focus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
+        modifier.height(48.dp).trackBounds { bounds = it }.semantics { contentDescription = hint }.focusRequester(focus).onFocusChanged { if (it.isFocused && !focused) search.offer(keys); focused = it.isFocused }.onPreviewKeyEvent {
             val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && focused
-            if (escape) { search.sources.panelOpen = false; focusManager.clearFocus() }
-            escape
+            if (escape) { search.closeSuggestions(); focusManager.clearFocus() }
+            escape || search.suggestionKey(it, ::pick)
         },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
@@ -336,13 +338,13 @@ private fun SearchField(library: Library, search: BrowseSession, onSearch: (Stri
                     if (query.isEmpty()) Text(stringResource(Res.string.shell_search_hint), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                     field()
                 }
-                if (query.isNotEmpty()) IconAction(Icons.Default.Delete, stringResource(Res.string.search_clear), { search.clear() }, tint = c.onSurfaceVariant)
+                if (query.isNotEmpty()) IconAction(Icons.Default.Delete, stringResource(Res.string.search_clear), { search.clear(keepOpen = focused) }, tint = c.onSurfaceVariant)
                 else Text(
                     stringResource(Res.string.shell_search_shortcut),
                     Modifier.border(1.dp, c.outlineVariant, MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
                     color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
                 )
-                SearchScopePanel(search.sources, ss.sources, ss.icons, ss.names, bounds, query, ss.trigger, ss.keys)
+                SearchScopePanel(search, ss, bounds, ::pick)
             }
         },
     )

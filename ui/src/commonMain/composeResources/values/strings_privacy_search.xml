@@ -1,0 +1,11 @@
+<resources>
+    <string name="privacy_search_section">Search</string>
+    <string name="privacy_search_history">Save search history</string>
+    <string name="privacy_search_history_hint">Keep what you search for on this device and offer it again under the search field. Backups leave it out.</string>
+    <string name="privacy_search_suggestions">Suggestions from sources</string>
+    <string name="privacy_search_suggestions_hint">Send what you type in the search field to the sources being searched, so they can suggest searches. Off: only your own history is offered.</string>
+    <string name="privacy_search_clear">Clear search history</string>
+    <string name="privacy_search_clear_confirm">Clear search history?</string>
+    <string name="privacy_search_clear_action">Clear</string>
+    <string name="privacy_search_cleared">Search history cleared</string>
+</resources>
