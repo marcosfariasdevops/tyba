@@ -289,7 +289,6 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                         val stale = "${e.source}/${e.itemId}" in unmatched
                         val staleLabel = stringResource(Res.string.smart_unmatched_badge)
                         Box(itemMotion().then(if (stale) Modifier.semantics { stateDescription = staleLabel } else Modifier)) {
-                            if (stale) UnmatchedBadge(Modifier.align(Alignment.TopStart).padding(Spacing.sm))
                             Box(if (stale) Modifier.alpha(0.45f) else Modifier) { MediaEntry(
                                 item, { onPlay(item) }, layout,
                                 // why: a built-in playlist's own toggle in the item menu removes the item
@@ -297,6 +296,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                                     scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
                                 }),
                             ) }
+                            if (stale) UnmatchedBadge(Modifier.align(Alignment.TopStart).padding(Spacing.sm))
                         }
                     }
                 }
