@@ -200,7 +200,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         }
 
         // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().mouseNavigation(nav, player)) {
             val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
             val topNav = layout == NavLayout.TOP
             val rail = layout == NavLayout.RAIL
