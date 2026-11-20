@@ -46,9 +46,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.BucketLabel
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelStats
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.core.library.StatsReport
+import io.gitlab.marcosfariasdev.tyba.core.library.statsReport
 import io.gitlab.marcosfariasdev.tyba.core.library.WatchStats
 import io.gitlab.marcosfariasdev.tyba.core.library.watchStats
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -56,12 +59,10 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 internal val StatsPeriod.label: StringResource
@@ -79,10 +80,6 @@ internal fun watchTime(millis: Long): String {
     else stringResource(Res.string.stats_hm, (minutes / 60).toInt(), (minutes % 60).toInt())
 }
 
-/** Channels drawn in their own colour; the rest share one "Other" slice. */
-private const val NAMED_CHANNELS = 5
-private const val MAX_MONTHS = 24
-
 // why: fixed hues, not theme roles, so five channels stay apart; the light set is darker to keep contrast on a light surface
 private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Color(0xFF7FD1AE), Color(0xFFF2B872), Color(0xFF8CC8F0))
 private val lightChannelColors = listOf(Color(0xFF5847C2), Color(0xFFB0396B), Color(0xFF1F8A63), Color(0xFFA8620E), Color(0xFF2F6FA3))
@@ -94,11 +91,9 @@ private fun channelColors(): List<Color> =
 @Composable
 private fun channelColor(index: Int): Color = channelColors().getOrElse(index) { MaterialTheme.colorScheme.outlineVariant }
 
-private data class Slice(val name: String?, val millis: Long, val color: Color)
+private data class Slice(val name: String?, val millis: Long, val percent: Int, val color: Color, val other: Boolean)
 
 private data class Bar(val label: String, val description: String, val millis: Long)
-
-private fun share(part: Long, whole: Long): String = "${if (whole == 0L) 0 else part * 100 / whole}%"
 
 @Composable
 internal fun WatchStatsView(library: Library, period: StatsPeriod) {
@@ -110,23 +105,20 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod) {
         EmptyState(Icons.Default.QueryStats, stringResource(Res.string.stats_empty))
         return
     }
-    val today = remember(current) { LocalDate.now(zone) }
-    // why: "All time" spans from the first watched day, so its average is not diluted by days before any history
-    val spanDays = period.days ?: current.days.firstOrNull()?.first?.let { ChronoUnit.DAYS.between(it, today) + 1 } ?: 1
-    val average = current.watchedMillis / spanDays
+    val report = remember(current) { statsReport(current, period, LocalDate.now(zone)) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         val top = current.channels.first().watchedMillis
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (wide) Spacing.xl else Spacing.gutter, vertical = Spacing.sm)) {
-            item("tiles") { Tiles(current, period, average, spanDays, wide) }
+            item("tiles") { Tiles(current, period, report, wide) }
             if (wide) item("overview") {
                 Row(Modifier.padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
-                    Box(Modifier.weight(1f)) { Breakdown(current, period, wide = true) }
-                    Column(Modifier.weight(1.5f)) { Timeline(current, period, average, today, wide = true) }
+                    Box(Modifier.weight(1f)) { Breakdown(current, period, report, wide = true) }
+                    Column(Modifier.weight(1.5f)) { Timeline(report, wide = true) }
                 }
             } else {
-                item("breakdown") { Box(Modifier.padding(top = Spacing.lg)) { Breakdown(current, period, wide = false) } }
-                item("timeline") { Timeline(current, period, average, today, wide = false) }
+                item("breakdown") { Box(Modifier.padding(top = Spacing.lg)) { Breakdown(current, period, report, wide = false) } }
+                item("timeline") { Timeline(report, wide = false) }
             }
             item("channels") { Heading(stringResource(Res.string.stats_channels)) }
             if (wide) {
@@ -134,12 +126,12 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod) {
                 val rows = current.channels.withIndex().chunked(2)
                 items(rows, key = { r -> r.first().value.let { "${it.source}/${it.creatorId}" } }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
-                        row.forEach { (i, c) -> Box(Modifier.weight(1f)) { ChannelRow(c, channelColor(i), current.watchedMillis, top) } }
+                        row.forEach { (i, c) -> Box(Modifier.weight(1f)) { ChannelRow(c, channelColor(i), report.channelPercents[i], top) } }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             } else items(current.channels.withIndex().toList(), key = { (_, c) -> "${c.source}/${c.creatorId}" }) { (i, c) ->
-                ChannelRow(c, channelColor(i), current.watchedMillis, top)
+                ChannelRow(c, channelColor(i), report.channelPercents[i], top)
             }
             item("note") {
                 Text(
@@ -162,7 +154,9 @@ private fun Muted(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Tiles(s: WatchStats, period: StatsPeriod, average: Long, spanDays: Long, wide: Boolean) {
+private fun Tiles(s: WatchStats, period: StatsPeriod, report: StatsReport, wide: Boolean) {
+    val average = report.averageMillis
+    val spanDays = report.spanDays
     val busiest = s.days.maxByOrNull { it.second }
     val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val tiles: List<@Composable (Modifier) -> Unit> = listOf(
@@ -192,17 +186,15 @@ private fun Tile(label: String, value: String, sub: String, modifier: Modifier) 
 
 /** The donut of channel shares with the total in its hole, and its key. */
 @Composable
-private fun Breakdown(s: WatchStats, period: StatsPeriod, wide: Boolean) {
+private fun Breakdown(s: WatchStats, period: StatsPeriod, report: StatsReport, wide: Boolean) {
     val colors = channelColors()
     val other = MaterialTheme.colorScheme.outlineVariant
-    val slices = remember(s, colors) {
-        val named = s.channels.take(NAMED_CHANNELS).mapIndexed { i, c -> Slice(c.name, c.watchedMillis, colors[i]) }
-        val rest = s.channels.drop(NAMED_CHANNELS).sumOf { it.watchedMillis }
-        if (rest > 0) named + Slice(null, rest, other) else named
+    val slices = remember(report, colors) {
+        report.slices.mapIndexed { i, x -> Slice(x.channel?.name, x.watchedMillis, x.percent, if (x.isOther) other else colors[i], x.isOther) }
     }
     val otherLabel = stringResource(Res.string.stats_other)
     val noChannel = stringResource(Res.string.stats_no_channel)
-    fun Slice.label() = if (color == other) otherLabel else name ?: noChannel
+    fun Slice.label() = if (this.other) otherLabel else name ?: noChannel
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val total = watchTime(s.watchedMillis)
         Donut(slices, if (wide) 260.dp else 220.dp, if (wide) 26.dp else 22.dp, Modifier.clearAndSetSemantics { contentDescription = total }) {
@@ -216,7 +208,7 @@ private fun Breakdown(s: WatchStats, period: StatsPeriod, wide: Boolean) {
                 Row(Modifier.padding(vertical = 3.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).background(x.color, CircleShape))
                     Text(x.label(), Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Muted(share(x.millis, s.watchedMillis))
+                    Muted("${x.percent}%")
                 }
             }
         }
@@ -247,27 +239,23 @@ private fun Donut(slices: List<Slice>, size: Dp, stroke: Dp, modifier: Modifier,
 
 /** Bars per day up to a month, per month beyond; the dashed line is the daily average where bars are days. */
 @Composable
-private fun Timeline(s: WatchStats, period: StatsPeriod, average: Long, today: LocalDate, wide: Boolean) {
-    val count = period.days
-    val daily = count != null && count <= 31
+private fun Timeline(report: StatsReport, wide: Boolean) {
+    val daily = report.daily
+    val average = report.averageMillis
     val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val monthFormat = remember { DateTimeFormatter.ofPattern("LLLL yyyy") }
     val todayLabel = stringResource(Res.string.history_today)
-    val bars = remember(s, period, today) {
-        val byDay = s.days.toMap()
+    val bars = remember(report) {
         val locale = Locale.getDefault()
-        if (daily) (count - 1 downTo 0).map { today.minusDays(it) }.mapIndexed { i, d ->
-            val label = when {
-                count <= 7 -> d.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
-                d == today || (count - 1 - i) % 5 == 0L -> d.dayOfMonth.toString()
-                else -> ""
+        report.buckets.map { b ->
+            val label = when (b.label) {
+                BucketLabel.WEEKDAY -> b.start.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+                BucketLabel.DAY_OF_MONTH -> b.start.dayOfMonth.toString()
+                BucketLabel.MONTH -> b.start.month.getDisplayName(TextStyle.SHORT, locale)
+                BucketLabel.TODAY -> todayLabel
+                BucketLabel.NONE -> ""
             }
-            Bar(label, d.format(dayFormat), byDay[d] ?: 0)
-        } else {
-            val first = YearMonth.from(if (count != null) today.minusDays(count - 1) else s.days.firstOrNull()?.first ?: today)
-            val byMonth = s.days.groupBy { YearMonth.from(it.first) }.mapValues { (_, v) -> v.sumOf { it.second } }
-            generateSequence(first) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(today) }.toList().takeLast(MAX_MONTHS)
-                .map { m -> Bar(m.month.getDisplayName(TextStyle.SHORT, locale), m.format(monthFormat), byMonth[m] ?: 0) }
+            Bar(label, b.start.format(if (daily) dayFormat else monthFormat), b.watchedMillis)
         }
     }
     Heading(stringResource(if (daily) Res.string.stats_per_day else Res.string.stats_per_month))
@@ -297,8 +285,8 @@ private fun Timeline(s: WatchStats, period: StatsPeriod, average: Long, today: L
         bars.forEachIndexed { i, b ->
             val last = i == bars.lastIndex
             Text(
-                if (last && daily && count > 7) todayLabel else b.label, Modifier.weight(if (last && daily && count > 7) 3f else 1f),
-                textAlign = if (last && daily && count > 7) TextAlign.End else TextAlign.Center, maxLines = 1, softWrap = false,
+                b.label, Modifier.weight(if (report.buckets[i].label == BucketLabel.TODAY) 3f else 1f),
+                textAlign = if (report.buckets[i].label == BucketLabel.TODAY) TextAlign.End else TextAlign.Center, maxLines = 1, softWrap = false,
                 style = MaterialTheme.typography.labelSmall, fontWeight = if (last) FontWeight.Bold else null,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -308,7 +296,7 @@ private fun Timeline(s: WatchStats, period: StatsPeriod, average: Long, today: L
 }
 
 @Composable
-private fun ChannelRow(c: ChannelStats, color: Color, total: Long, top: Long) {
+private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long) {
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).background(color, CircleShape))
         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
@@ -321,7 +309,7 @@ private fun ChannelRow(c: ChannelStats, color: Color, total: Long, top: Long) {
                     Box(Modifier.fillMaxWidth(c.watchedMillis.toFloat() / top).fillMaxHeight().background(color, RoundedCornerShape(2.dp)))
                 }
                 Muted(
-                    pluralStringResource(Res.plurals.stats_channel_line, c.items, share(c.watchedMillis, total), c.items),
+                    pluralStringResource(Res.plurals.stats_channel_line, c.items, "$percent%", c.items),
                     Modifier.padding(start = Spacing.md),
                 )
             }
