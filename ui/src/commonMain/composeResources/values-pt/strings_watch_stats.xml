@@ -6,7 +6,6 @@
     <string name="stats_period_year">1 ano</string>
     <string name="stats_period_all">Tudo</string>
     <string name="stats_watched">Tempo assistido</string>
-    <string name="stats_items">Itens</string>
     <string name="stats_channels">Canais</string>
     <string name="stats_per_day">Por dia</string>
     <string name="stats_hm">%1$d h %2$d min</string>
@@ -17,5 +16,15 @@
     <plurals name="stats_channel_line">
         <item quantity="one">%1$s · %2$d item</item>
         <item quantity="other">%1$s · %2$d itens</item>
+    </plurals>
+    <string name="stats_daily_average">Média diária</string>
+    <string name="stats_busiest_day">Dia com mais</string>
+    <string name="stats_items_channels">Itens · Canais</string>
+    <string name="stats_other">Outros</string>
+    <string name="stats_per_month">Por mês</string>
+    <string name="stats_average_line">Linha tracejada: média diária</string>
+    <plurals name="stats_over_days">
+        <item quantity="one">em %1$d dia</item>
+        <item quantity="other">em %1$d dias</item>
     </plurals>
 </resources>

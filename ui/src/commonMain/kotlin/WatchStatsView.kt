@@ -1,21 +1,29 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,9 +32,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelStats
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -38,9 +56,13 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 internal val StatsPeriod.label: StringResource
     get() = when (this) {
@@ -57,6 +79,27 @@ internal fun watchTime(millis: Long): String {
     else stringResource(Res.string.stats_hm, (minutes / 60).toInt(), (minutes % 60).toInt())
 }
 
+/** Channels drawn in their own colour; the rest share one "Other" slice. */
+private const val NAMED_CHANNELS = 5
+private const val MAX_MONTHS = 24
+
+// why: fixed hues, not theme roles, so five channels stay apart; the light set is darker to keep contrast on a light surface
+private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Color(0xFF7FD1AE), Color(0xFFF2B872), Color(0xFF8CC8F0))
+private val lightChannelColors = listOf(Color(0xFF5847C2), Color(0xFFB0396B), Color(0xFF1F8A63), Color(0xFFA8620E), Color(0xFF2F6FA3))
+
+@Composable
+private fun channelColors(): List<Color> =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) darkChannelColors else lightChannelColors
+
+@Composable
+private fun channelColor(index: Int): Color = channelColors().getOrElse(index) { MaterialTheme.colorScheme.outlineVariant }
+
+private data class Slice(val name: String?, val millis: Long, val color: Color)
+
+private data class Bar(val label: String, val description: String, val millis: Long)
+
+private fun share(part: Long, whole: Long): String = "${if (whole == 0L) 0 else part * 100 / whole}%"
+
 @Composable
 internal fun WatchStatsView(library: Library, period: StatsPeriod) {
     val zone = remember { ZoneId.systemDefault() }
@@ -67,89 +110,221 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod) {
         EmptyState(Icons.Default.QueryStats, stringResource(Res.string.stats_empty))
         return
     }
-    val top = current.channels.first().watchedMillis
-    LazyColumn(Modifier.fillMaxSize()) {
-        item("summary") { Summary(current) }
-        period.days?.let { days ->
-            item("days") { DailyBars(current, days.toInt(), LocalDate.now(zone)) }
-        }
-        item("channels") { Heading(stringResource(Res.string.stats_channels)) }
-        items(current.channels, key = { "${it.source}/${it.creatorId}" }) { ChannelRow(it, top) }
-        item("note") {
-            Text(
-                stringResource(Res.string.stats_note), Modifier.padding(Spacing.gutter).widthIn(max = Sizes.textMax),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val today = remember(current) { LocalDate.now(zone) }
+    // why: "All time" spans from the first watched day, so its average is not diluted by days before any history
+    val spanDays = period.days ?: current.days.firstOrNull()?.first?.let { ChronoUnit.DAYS.between(it, today) + 1 } ?: 1
+    val average = current.watchedMillis / spanDays
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 840.dp
+        val top = current.channels.first().watchedMillis
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (wide) Spacing.xl else Spacing.gutter, vertical = Spacing.sm)) {
+            item("tiles") { Tiles(current, period, average, spanDays, wide) }
+            if (wide) item("overview") {
+                Row(Modifier.padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
+                    Box(Modifier.weight(1f)) { Breakdown(current, period, wide = true) }
+                    Column(Modifier.weight(1.5f)) { Timeline(current, period, average, today, wide = true) }
+                }
+            } else {
+                item("breakdown") { Box(Modifier.padding(top = Spacing.lg)) { Breakdown(current, period, wide = false) } }
+                item("timeline") { Timeline(current, period, average, today, wide = false) }
+            }
+            item("channels") { Heading(stringResource(Res.string.stats_channels)) }
+            if (wide) {
+                // why: two channels per row so the list uses the width without stretching each bar across the whole window
+                val rows = current.channels.withIndex().chunked(2)
+                items(rows, key = { r -> r.first().value.let { "${it.source}/${it.creatorId}" } }) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
+                        row.forEach { (i, c) -> Box(Modifier.weight(1f)) { ChannelRow(c, channelColor(i), current.watchedMillis, top) } }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else items(current.channels.withIndex().toList(), key = { (_, c) -> "${c.source}/${c.creatorId}" }) { (i, c) ->
+                ChannelRow(c, channelColor(i), current.watchedMillis, top)
+            }
+            item("note") {
+                Text(
+                    stringResource(Res.string.stats_note), Modifier.padding(vertical = Spacing.lg).widthIn(max = Sizes.textMax),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun Heading(text: String) {
-    Text(text, Modifier.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.titleSmall)
+    Text(text, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), style = MaterialTheme.typography.titleSmall)
 }
 
 @Composable
-private fun Summary(s: WatchStats) {
-    Row(
-        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-    ) {
-        Figure(stringResource(Res.string.stats_watched), watchTime(s.watchedMillis), Modifier.weight(1.4f))
-        Figure(stringResource(Res.string.stats_items), s.items.toString(), Modifier.weight(1f))
-        Figure(stringResource(Res.string.stats_channels), s.channels.size.toString(), Modifier.weight(1f))
+private fun Muted(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun Tiles(s: WatchStats, period: StatsPeriod, average: Long, spanDays: Long, wide: Boolean) {
+    val busiest = s.days.maxByOrNull { it.second }
+    val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val tiles: List<@Composable (Modifier) -> Unit> = listOf(
+        { m -> Tile(stringResource(Res.string.stats_watched), watchTime(s.watchedMillis), stringResource(period.label), m) },
+        { m -> Tile(stringResource(Res.string.stats_daily_average), watchTime(average), pluralStringResource(Res.plurals.stats_over_days, spanDays.toInt(), spanDays.toInt()), m) },
+        { m -> Tile(stringResource(Res.string.stats_busiest_day), busiest?.let { watchTime(it.second) } ?: "–", busiest?.first?.format(dayFormat) ?: "", m) },
+        { m -> Tile(stringResource(Res.string.stats_items_channels), "${s.items} · ${s.channels.size}", "", m) },
+    )
+    val gap = Arrangement.spacedBy(Spacing.md)
+    if (wide) Row(horizontalArrangement = gap) { tiles.forEach { it(Modifier.weight(1f)) } }
+    else Column(verticalArrangement = gap) {
+        tiles.chunked(2).forEach { pair -> Row(horizontalArrangement = gap) { pair.forEach { it(Modifier.weight(1f)) } } }
     }
 }
 
 @Composable
-private fun Figure(label: String, value: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Tile(label: String, value: String, sub: String, modifier: Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(Spacing.lg).semantics(mergeDescendants = true) {}) {
+            Muted(label)
+            Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // why: an empty line keeps every tile the same height
+            Muted(sub.ifEmpty { " " })
+        }
     }
 }
 
+/** The donut of channel shares with the total in its hole, and its key. */
 @Composable
-private fun DailyBars(s: WatchStats, count: Int, today: LocalDate) {
-    val byDay = remember(s) { s.days.toMap() }
-    val days = (count - 1 downTo 0).map { today.minusDays(it.toLong()) }
-    val max = days.maxOf { byDay[it] ?: 0 }.coerceAtLeast(1)
-    val format = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-    Heading(stringResource(Res.string.stats_per_day))
-    Row(
-        Modifier.padding(horizontal = Spacing.gutter).widthIn(max = Sizes.textMax).fillMaxWidth().height(96.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (count > 7) 2.dp else Spacing.sm),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        days.forEach { day ->
-            val millis = byDay[day] ?: 0
-            val text = "${day.format(format)}: ${watchTime(millis)}"
-            Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }, contentAlignment = Alignment.BottomCenter) {
-                val color = if (millis > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
-                Box(
-                    Modifier.fillMaxWidth().fillMaxHeight((millis.toFloat() / max).coerceAtLeast(0.03f))
-                        .background(color, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
-                )
+private fun Breakdown(s: WatchStats, period: StatsPeriod, wide: Boolean) {
+    val colors = channelColors()
+    val other = MaterialTheme.colorScheme.outlineVariant
+    val slices = remember(s, colors) {
+        val named = s.channels.take(NAMED_CHANNELS).mapIndexed { i, c -> Slice(c.name, c.watchedMillis, colors[i]) }
+        val rest = s.channels.drop(NAMED_CHANNELS).sumOf { it.watchedMillis }
+        if (rest > 0) named + Slice(null, rest, other) else named
+    }
+    val otherLabel = stringResource(Res.string.stats_other)
+    val noChannel = stringResource(Res.string.stats_no_channel)
+    fun Slice.label() = if (color == other) otherLabel else name ?: noChannel
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val total = watchTime(s.watchedMillis)
+        Donut(slices, if (wide) 260.dp else 220.dp, if (wide) 26.dp else 22.dp, Modifier.clearAndSetSemantics { contentDescription = total }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(total, style = MaterialTheme.typography.headlineMedium)
+                Muted(stringResource(period.label))
+            }
+        }
+        Column(Modifier.padding(top = Spacing.lg).widthIn(max = 360.dp)) {
+            slices.forEach { x ->
+                Row(Modifier.padding(vertical = 3.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).background(x.color, CircleShape))
+                    Text(x.label(), Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Muted(share(x.millis, s.watchedMillis))
+                }
             }
         }
     }
-    Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs).widthIn(max = Sizes.textMax).fillMaxWidth()) {
-        val style = MaterialTheme.typography.labelSmall
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(days.first().format(format), Modifier.weight(1f), style = style, color = color)
-        Text(stringResource(Res.string.history_today), style = style, color = color)
-    }
 }
 
 @Composable
-private fun ChannelRow(c: ChannelStats, top: Long) {
-    Column(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.name ?: stringResource(Res.string.stats_no_channel), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(pluralStringResource(Res.plurals.stats_channel_line, c.items, watchTime(c.watchedMillis), c.items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Donut(slices: List<Slice>, size: Dp, stroke: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = stroke.toPx()
+            val topLeft = Offset(w / 2, w / 2)
+            val arc = Size(this.size.width - w, this.size.height - w)
+            drawArc(track, 0f, 360f, false, topLeft, arc, style = Stroke(w))
+            val total = slices.sumOf { it.millis }.toFloat().coerceAtLeast(1f)
+            val gap = if (slices.size > 1) 2f else 0f
+            var start = -90f
+            slices.forEach { sl ->
+                val sweep = sl.millis / total * 360f
+                drawArc(sl.color, start + gap / 2, (sweep - gap).coerceAtLeast(0.5f), false, topLeft, arc, style = Stroke(w))
+                start += sweep
+            }
         }
-        Box(Modifier.padding(top = Spacing.xs).fillMaxWidth().height(4.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(2.dp))) {
-            Box(Modifier.fillMaxWidth(c.watchedMillis.toFloat() / top).fillMaxHeight().background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+        content()
+    }
+}
+
+/** Bars per day up to a month, per month beyond; the dashed line is the daily average where bars are days. */
+@Composable
+private fun Timeline(s: WatchStats, period: StatsPeriod, average: Long, today: LocalDate, wide: Boolean) {
+    val count = period.days
+    val daily = count != null && count <= 31
+    val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val monthFormat = remember { DateTimeFormatter.ofPattern("LLLL yyyy") }
+    val todayLabel = stringResource(Res.string.history_today)
+    val bars = remember(s, period, today) {
+        val byDay = s.days.toMap()
+        val locale = Locale.getDefault()
+        if (daily) (count - 1 downTo 0).map { today.minusDays(it) }.mapIndexed { i, d ->
+            val label = when {
+                count <= 7 -> d.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+                d == today || (count - 1 - i) % 5 == 0L -> d.dayOfMonth.toString()
+                else -> ""
+            }
+            Bar(label, d.format(dayFormat), byDay[d] ?: 0)
+        } else {
+            val first = YearMonth.from(if (count != null) today.minusDays(count - 1) else s.days.firstOrNull()?.first ?: today)
+            val byMonth = s.days.groupBy { YearMonth.from(it.first) }.mapValues { (_, v) -> v.sumOf { it.second } }
+            generateSequence(first) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(today) }.toList().takeLast(MAX_MONTHS)
+                .map { m -> Bar(m.month.getDisplayName(TextStyle.SHORT, locale), m.format(monthFormat), byMonth[m] ?: 0) }
+        }
+    }
+    Heading(stringResource(if (daily) Res.string.stats_per_day else Res.string.stats_per_month))
+    val max = (bars.maxOf { it.millis }.coerceAtLeast(if (daily) average else 0)).coerceAtLeast(1)
+    val spacing = Arrangement.spacedBy(if (bars.size > 12) 3.dp else Spacing.sm)
+    val empty = MaterialTheme.colorScheme.surfaceContainerHighest
+    val filled = MaterialTheme.colorScheme.primary
+    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(Modifier.fillMaxWidth().height(if (wide) 200.dp else 140.dp)) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = spacing, verticalAlignment = Alignment.Bottom) {
+            bars.forEach { b ->
+                val text = "${b.description}: ${watchTime(b.millis)}"
+                Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }, contentAlignment = Alignment.BottomCenter) {
+                    Box(
+                        Modifier.fillMaxWidth().fillMaxHeight((b.millis.toFloat() / max).coerceAtLeast(0.02f))
+                            .background(if (b.millis > 0) filled else empty, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
+                    )
+                }
+            }
+        }
+        if (daily && average > 0) Canvas(Modifier.fillMaxSize()) {
+            val y = size.height * (1 - average.toFloat() / max)
+            drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = spacing) {
+        bars.forEachIndexed { i, b ->
+            val last = i == bars.lastIndex
+            Text(
+                if (last && daily && count > 7) todayLabel else b.label, Modifier.weight(if (last && daily && count > 7) 3f else 1f),
+                textAlign = if (last && daily && count > 7) TextAlign.End else TextAlign.Center, maxLines = 1, softWrap = false,
+                style = MaterialTheme.typography.labelSmall, fontWeight = if (last) FontWeight.Bold else null,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (daily) Muted(stringResource(Res.string.stats_average_line), Modifier.padding(top = Spacing.xs))
+}
+
+@Composable
+private fun ChannelRow(c: ChannelStats, color: Color, total: Long, top: Long) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).background(color, CircleShape))
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.name ?: stringResource(Res.string.stats_no_channel), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(watchTime(c.watchedMillis), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            }
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(4.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(2.dp))) {
+                    Box(Modifier.fillMaxWidth(c.watchedMillis.toFloat() / top).fillMaxHeight().background(color, RoundedCornerShape(2.dp)))
+                }
+                Muted(
+                    pluralStringResource(Res.plurals.stats_channel_line, c.items, share(c.watchedMillis, total), c.items),
+                    Modifier.padding(start = Spacing.md),
+                )
+            }
         }
     }
 }
