@@ -3,4 +3,6 @@
     <string name="download_channel">Downloads</string>
     <string name="download_notification_title">Downloading %1$d item(s)</string>
     <string name="download_notification_one">Downloading %1$s</string>
+    <string name="uploads_channel">New uploads</string>
+    <string name="uploads_summary">%1$d new uploads</string>
 </resources>

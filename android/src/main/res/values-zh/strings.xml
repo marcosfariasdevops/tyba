@@ -1,0 +1,7 @@
+<resources>
+    <string name="download_channel">下载</string>
+    <string name="download_notification_title">正在下载 %1$d 项</string>
+    <string name="download_notification_one">正在下载 %1$s</string>
+    <string name="uploads_channel">新上传</string>
+    <string name="uploads_summary">%1$d 个新上传</string>
+</resources>
