@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.core.library.distractions
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.core.library.autoload
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
@@ -29,9 +31,14 @@ internal fun <T> rememberPref(library: Library, pref: Pref<T>): PrefState<T> {
     return remember(state, scope, pref.key) { PrefState(state) { v -> scope.launch { library.set(pref, v) } } }
 }
 
-/** Whether [list] loads its next page by itself near its end (the Autoload settings). */
 @Composable
 internal fun autoload(list: AutoloadList): Boolean {
     val library = LocalPlayerUi.current.library
     return remember(library, list) { library.autoload(list) }.collectAsState(true).value
+}
+
+@Composable
+internal fun distractions(): Distractions {
+    val library = LocalPlayerUi.current.library
+    return remember(library) { library.distractions() }.collectAsState(Distractions()).value
 }

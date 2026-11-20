@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.runtime.produceState
 import io.gitlab.marcosfariasdev.tyba.core.player.hasComments
 import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics

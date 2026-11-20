@@ -138,7 +138,8 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 
     LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
 
-    val explore = rememberExplore(session.explore, session.exploreGrid, feedable, session.sources)
+    val hidden = distractions()
+    val explore = rememberExplore(session.explore, session.exploreGrid, if (hidden.hideExploreFeeds) emptyList() else feedable, session.sources)
     val exploreBar = explore?.takeIf { it.hasBar && searchable.isNotEmpty() }
     val searching = st.results != null || st.loading || st.error != null
     var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
@@ -197,7 +198,8 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results
             if (all == null && !st.loading && st.error == null) {
-                ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
+                if (hidden.hideExploreFeeds && feedable.isNotEmpty()) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
+                else ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
             st.failed.forEach { (s, msg) ->
@@ -229,7 +231,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     if (channels.isNotEmpty()) item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
                         ChannelStrip(channels) { channelsOnly = true }
                     }
-                    sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
+                    sourcedItems(list.filterNot { hidden.hides(it.item) }, layout, subs, names, icons) { subscribeTo = it }
                     if (st.loading) moreSkeletons(layout)
                     else if (st.cursors.isNotEmpty()) loadMore(autoSearch, list.size, session.search::loadMore, busy = { st.cursors.keys.all(library::sourceBusy) })
                 }

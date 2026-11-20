@@ -77,7 +77,7 @@ internal val ExploreView.hasBar get() = (source != ALL_SOURCES && sources.size >
 
 private val ExploreView.namedSections get() = sections.orEmpty().flatMap { it.second }.filter { it.title.isNotEmpty() }
 
-/** One source in scope: its "source x" chip and its sections inline, the sections that do not fit behind "+N". Two or more: one "Sections" chip with a popup grouped by source. */
+// why: one source in scope has room for its sections inline (the rest behind "+N"); two or more share one Sections chip with a popup grouped by source
 @Composable
 internal fun ExploreBar(
     view: ExploreView, icons: Map<String, ByteArray>, modifier: Modifier = Modifier, searching: Boolean = false, onLeaveSearch: () -> Unit = {},
@@ -162,6 +162,7 @@ internal fun ExplorePane(
     val state = view.state
     val auto = autoload(AutoloadList.EXPLORE)
     val library = LocalPlayerUi.current.library
+    val hidden = distractions()
     LoadingBar(view.sections == null || state?.loading == true)
     state?.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
@@ -171,7 +172,7 @@ internal fun ExplorePane(
         state == null || (state.loading && state.items.isEmpty()) -> MediaGrid(layout) { loadingSkeletons(layout) }
         state.items.isEmpty() && state.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
         else -> MediaGrid(layout, grid) {
-            sourcedItems(state.items, layout, subs, names, icons, onSubscribe)
+            sourcedItems(state.items.filterNot { hidden.hides(it.item) }, layout, subs, names, icons, onSubscribe)
             if (state.loading) moreSkeletons(layout)
             else if (state.cursor != null) loadMore(auto, state.items.size, { view.loadMore?.invoke() }, busy = { view.source != EXPLORE_ALL && library.sourceBusy(view.source) })
         }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.distractions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -97,14 +98,15 @@ internal fun SidePanel(
     val scope = rememberCoroutineScope()
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.detail?.chapters.orEmpty()
-    val related = n.detail?.related.orEmpty()
+    val hidden = distractions()
+    val related = if (hidden.hideUpNext) emptyList() else n.detail?.related.orEmpty().filterNot { hidden.hides(it) }
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null)
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) }
+            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) && (it != PanelTab.UP_NEXT || !hidden.hideUpNext) }
             row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
