@@ -47,7 +47,6 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** Swipe a row either way to remove it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {

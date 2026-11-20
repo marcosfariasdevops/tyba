@@ -73,7 +73,6 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val PICKER_SEARCH_AFTER = 12
 
-/** Built-ins have their own controls next to Save, and synced playlists are read-only. */
 internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> = all.filter { !it.playlist.synced && it.playlist.builtin == null }
 
 internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> =
@@ -85,7 +84,6 @@ private fun rememberWide(): Boolean {
     return with(LocalDensity.current) { width.toDp() } >= Sizes.railWindow
 }
 
-/** A bottom sheet under 600dp, a dialog from there; [wide] is only set by tests. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = rememberWide(), onDismiss: () -> Unit) {

@@ -4,10 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 
 private val timestamp = Regex("""(?<!\d)(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?!\d)""")
 
-/**
- * [description] without the lines that list [chapters]: a line goes when one of its timestamps is a chapter's start.
- * A short heading ending in ":" right above them goes too; unrelated timestamps stay, and blank runs left behind collapse to one.
- */
+// why: a chapter list in the description duplicates the chapter UI; the heading right above it goes too, unrelated timestamps stay
 internal fun withoutChapterLines(description: String, chapters: List<Chapter>): String {
     if (chapters.isEmpty()) return description
     val starts = chapters.map { it.startSeconds.toLong() }.toSet()
