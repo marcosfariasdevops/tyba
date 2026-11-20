@@ -36,6 +36,7 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.compose.ui.backhandler)
+            implementation(libs.navigationevent.compose)
             implementation(libs.aboutlibraries.compose.m3)
         }
         jvmTest.dependencies {

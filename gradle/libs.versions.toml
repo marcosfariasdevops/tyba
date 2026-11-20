@@ -35,6 +35,7 @@ material3 = { module = "org.jetbrains.compose.material3:material3", version.ref 
 materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
+navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version = "1.1.0" }
 material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "icons" }
 material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "icons" }
 quickjs = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }

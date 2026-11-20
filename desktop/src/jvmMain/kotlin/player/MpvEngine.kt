@@ -166,7 +166,8 @@ class MpvEngine internal constructor(
         }
         fun tracksOf(type: String) = tracks.filter { it.type == type }
         fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == t.externalFilename }
-        fun label(t: MpvTrack) = t.title ?: sub(t)?.let { it.label ?: it.language }
+        // why: mpv titles an external subtitle after its URL's file name ("timedtext?v=…"), so only the source's label counts
+        fun label(t: MpvTrack) = if (t.externalFilename == null) t.title else sub(t)?.label
         val v = tracksOf("video")
         val cacheAhead = secs("demuxer-cache-duration")
         val stats = PlaybackStats(
