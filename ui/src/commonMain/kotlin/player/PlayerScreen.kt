@@ -107,6 +107,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.scaleOut
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -181,6 +184,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
 
     fun poke() { interaction++ }
+    // why: the last pointer decides what a tap on the video means, so a touchscreen laptop or a phone with a mouse each get their own
+    var touch by remember { mutableStateOf(false) }
+    var flash by remember { mutableStateOf<Boolean?>(null) }
+    var flashes by remember { mutableIntStateOf(0) }
+    LaunchedEffect(flashes) { delay(500); flash = null }
     fun collapse() { if (fullscreen) platform.windowMode.setFullscreen(false) else onCollapse() }
     fun shoot() {
         scope.launch {
@@ -261,7 +269,13 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                 Box(
                     m.background(Color.Black)
                         .pointerInput(Unit) {
-                            awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); poke() } }
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                    e.changes.firstOrNull()?.let { touch = it.type == PointerType.Touch }
+                                    poke()
+                                }
+                            }
                         }
                         .playerGestures(
                             gestures, fullscreen, platform.windowMode::setFullscreen,
@@ -272,7 +286,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             },
                             onVolumeEnd = { dragVolume = null },
                         )
-                        .pointerInput(Unit) { detectTapGestures { if (controlsVisible && playing) controlsVisible = false else poke() } },
+                        // why: the convention of YouTube and most web players: a click plays or pauses and a double-click toggles fullscreen; a tap on touch shows or hides the controls
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onDoubleTap = { if (!touch) platform.windowMode.setFullscreen(!platform.windowMode.fullscreen.value) },
+                                onTap = {
+                                    if (touch) { if (controlsVisible && playing) controlsVisible = false else poke() }
+                                    else { flash = !playing; flashes++; controller.togglePlay() }
+                                },
+                            )
+                        },
                 ) {
                     // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
                     if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
@@ -296,8 +319,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             onPip = platform.windowMode::enterPictureInPicture,
                             onPanel = { panelOpen = !panelOpen },
                             onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, scope = scope,
+                            centerPlay = touch,
                         )
                     }
+                    AnimatedVisibility(
+                        flash != null, Modifier.align(Alignment.Center),
+                        enter = EnterTransition.None,
+                        exit = if (reduce) ExitTransition.None else fadeOut() + scaleOut(targetScale = 1.5f),
+                    ) { PlayPauseBadge(flash ?: playing) }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                     if (n != null && n.error == null && (n.loading || es.buffering)) LoadingIndicator(Modifier.align(Alignment.Center))
                     n?.error?.let { err ->
@@ -386,6 +415,7 @@ private fun Controls(
     onFocusWithin: (Boolean) -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
     scope: kotlinx.coroutines.CoroutineScope,
+    centerPlay: Boolean,
 ) {
     val chapters = n.detail?.chapters.orEmpty()
     val library = LocalPlayerUi.current.library
@@ -496,7 +526,8 @@ private fun Controls(
             }
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))),
+                    .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
+                    .pointerInput(Unit) { detectTapGestures {} },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
@@ -504,9 +535,20 @@ private fun Controls(
                 if (fullscreen) PlayerActions(n, compact = true)
                 if (narrow && !failed) pickers()
             }
+            // why: on touch the bar's buttons are small targets, so play and pause also sit in the middle, where the thumb taps; the spinner takes that spot while loading
+            if (centerPlay && !failed && !n.loading && !es.buffering) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ scope.launch { controller.previous() } }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(36.dp)) }
+                IconButton({ controller.togglePlay() }, Modifier.padding(horizontal = 24.dp).size(72.dp).background(Color(0x66000000), CircleShape)) {
+                    if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), Modifier.size(48.dp))
+                    else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), Modifier.size(48.dp))
+                }
+                IconButton({ scope.launch { controller.next() } }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(36.dp)) }
+            }
             if (!failed) Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+                    // why: a click between the bar's buttons is aimed at the bar, so it neither pauses nor hides the controls
+                    .pointerInput(Unit) { detectTapGestures {} }
                     .padding(start = 8.dp, end = 8.dp, top = 32.dp),
             ) {
                 SeekBar(
@@ -544,6 +586,13 @@ private fun Controls(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlayPauseBadge(playing: Boolean) {
+    Box(Modifier.size(64.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(if (playing) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(40.dp), tint = Color.White)
     }
 }
 
