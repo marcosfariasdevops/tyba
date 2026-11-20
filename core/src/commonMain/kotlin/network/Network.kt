@@ -42,12 +42,19 @@ public fun parseProxy(text: String): ProxySetting? {
     return ProxySetting(type, host, uri.port)
 }
 
-/** A DNS-over-HTTPS resolver. The bootstrap addresses reach it without asking the system resolver first. */
+/**
+ * A DNS-over-HTTPS resolver. The bootstrap addresses reach it without asking the system resolver first.
+ * Entries are stored by name, so a name keeps its meaning: QUAD9 is Quad9's malware-blocking service.
+ */
 public enum class DohProvider(public val url: String, internal val bootstrap: List<String>) {
     OFF("", emptyList()),
     CLOUDFLARE("https://cloudflare-dns.com/dns-query", listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")),
+    CLOUDFLARE_MALWARE("https://security.cloudflare-dns.com/dns-query", listOf("1.1.1.2", "1.0.0.2", "2606:4700:4700::1112", "2606:4700:4700::1002")),
+    CLOUDFLARE_FAMILY("https://family.cloudflare-dns.com/dns-query", listOf("1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003")),
     GOOGLE("https://dns.google/dns-query", listOf("8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844")),
     QUAD9("https://dns.quad9.net/dns-query", listOf("9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9")),
+    QUAD9_ECS("https://dns11.quad9.net/dns-query", listOf("9.9.9.11", "149.112.112.11", "2620:fe::11", "2620:fe::fe:11")),
+    QUAD9_UNFILTERED("https://dns10.quad9.net/dns-query", listOf("9.9.9.10", "149.112.112.10", "2620:fe::10", "2620:fe::fe:10")),
     CUSTOM("", emptyList()),
 }
 
