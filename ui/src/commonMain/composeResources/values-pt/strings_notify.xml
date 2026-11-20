@@ -15,4 +15,13 @@
     <string name="notify_tray_hint">Fechar a janela deixa o Tyba na bandeja do sistema, onde ele continua verificando novos envios. Para sair, use o ícone da bandeja.</string>
     <string name="notify_no_tray">Seu desktop não tem bandeja do sistema, então os novos envios só avisam com a janela aberta.</string>
     <string name="notify_channel">Avisar sobre envios</string>
+    <string name="tray_open">Abrir o Tyba</string>
+    <string name="tray_refresh">Verificar envios agora</string>
+    <string name="tray_quit">Sair</string>
+    <string name="tray_still_running">O Tyba continua aberto</string>
+    <string name="tray_still_running_hint">Ele continua verificando novos envios. Abra ou saia pelo ícone da bandeja.</string>
+    <plurals name="notify_summary">
+        <item quantity="one">%1$d novo envio</item>
+        <item quantity="other">%1$d novos envios</item>
+    </plurals>
 </resources>
