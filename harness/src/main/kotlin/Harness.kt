@@ -71,6 +71,7 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "playlists" -> json.encodeToJsonElement(playlists(arg(0), args.getOrNull(1)))
         "playlist" -> json.encodeToJsonElement(playlist(arg(0), args.getOrNull(1)))
         "resolvePlaylist" -> json.encodeToJsonElement(resolvePlaylist(arg(0)))
+        "suggestions" -> json.encodeToJsonElement(suggestions(arg(0)))
         "posts" -> json.encodeToJsonElement(posts(arg(0), args.getOrNull(1)))
         "comments" -> json.encodeToJsonElement(comments(arg(0), args.getOrNull(1)))
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
