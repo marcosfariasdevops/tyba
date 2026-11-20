@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.extension.setImageQuality
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -39,7 +39,7 @@ class HeavyLoadTest {
     @Test fun dataSaverStaysTheCeiling() = runBlocking<Unit> {
         val l = testLibrary()
         l.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
-        l.setImageQuality(ImageKind.THUMBNAIL, ImageQuality.HIGH)
+        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
         l.metered.value = true
         assertEquals(ImageQuality.LOW, l.currentImagePrefs().underHeavyLoad()[ImageKind.THUMBNAIL])
         l.metered.value = false

@@ -19,10 +19,6 @@ public fun resumePositionOf(entry: HistoryEntry?): Long =
 
 public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
 
-public fun Library.historyPaused(): Flow<Boolean> = pref(HistoryPausedPref)
-
-public suspend fun Library.setHistoryPaused(paused: Boolean): Unit = set(HistoryPausedPref, paused)
-
 /** Upserts the row for [item]; no-op while history is paused. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
     if (prefValue(HistoryPausedPref)) return

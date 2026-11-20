@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
@@ -10,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.defaultAudioQuality
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -60,6 +60,6 @@ class DataSaverSettingsTest {
         val library = testLibrary()
         show(library, SettingsSection.QUALITY)
         pick("audio-quality", str(Res.string.playback_audio_quality), str(Res.string.appearance_quality_low))
-        waitUntil { runBlocking { library.defaultAudioQuality().first() } == AudioQuality.LOW }
+        waitUntil { runBlocking { library.pref(AudioQualityPref).first() } == AudioQuality.LOW }
     }
 }

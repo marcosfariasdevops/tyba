@@ -8,8 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.decodeAudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.decodeQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.defaultAudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.defaultQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.encode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -37,10 +37,10 @@ public fun Library.meteredImageQuality(): Flow<Map<ImageKind, ImageQuality>> =
 public fun Library.networkImagesBlocked(): Flow<Boolean> = combine(metered, pref(MeteredImagesOffPref)) { m, off -> m && off }
 
 public suspend fun Library.playbackQuality(): Quality =
-    (if (metered.value) prefValue(MeteredQualityPref) else null) ?: defaultQuality().first()
+    (if (metered.value) prefValue(MeteredQualityPref) else null) ?: prefValue(QualityPref)
 
 public suspend fun Library.playbackAudioQuality(): AudioQuality =
-    (if (metered.value) prefValue(MeteredAudioQualityPref) else null) ?: defaultAudioQuality().first()
+    (if (metered.value) prefValue(MeteredAudioQualityPref) else null) ?: prefValue(AudioQualityPref)
 
 public suspend fun Library.currentImagePrefs(): ImagePrefs {
     val base = imagePrefs().first()

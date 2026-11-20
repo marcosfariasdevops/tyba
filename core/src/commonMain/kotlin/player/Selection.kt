@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -11,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 public sealed interface Quality {
@@ -36,10 +33,6 @@ public fun decodeQuality(v: String?): Quality = when {
 
 public val QualityPref: Pref<Quality> = Pref(QUALITY_SETTING, PrefScope.SYNCED, DEFAULT_QUALITY, Quality::encode) { decodeQuality(it) }
 
-public fun Library.defaultQuality(): Flow<Quality> = pref(QualityPref)
-
-public suspend fun Library.setDefaultQuality(q: Quality): Unit = set(QualityPref, q)
-
 public enum class AudioQuality(public val maxBitrate: Long?) { LOW(64_000), MEDIUM(128_000), HIGH(null) }
 
 public const val AUDIO_QUALITY_SETTING: String = "player.audio_quality"
@@ -47,10 +40,6 @@ public const val AUDIO_QUALITY_SETTING: String = "player.audio_quality"
 public fun decodeAudioQuality(v: String?): AudioQuality? = AudioQuality.entries.firstOrNull { it.name == v }
 
 public val AudioQualityPref: Pref<AudioQuality> = Pref(AUDIO_QUALITY_SETTING, PrefScope.SYNCED, AudioQuality.HIGH, { it.name }) { decodeAudioQuality(it) }
-
-public fun Library.defaultAudioQuality(): Flow<AudioQuality> = pref(AudioQualityPref)
-
-public suspend fun Library.setDefaultAudioQuality(q: AudioQuality): Unit = set(AudioQualityPref, q)
 
 private val VIDEO = setOf(StreamKind.PROGRESSIVE, StreamKind.VIDEO_ONLY)
 

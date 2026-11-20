@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
@@ -24,8 +23,6 @@ public val CommentsModePref: Pref<CommentsMode> =
     Pref(COMMENTS_SETTING, PrefScope.SYNCED, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
 
 public fun Library.commentsMode(): Flow<CommentsMode> = pref(CommentsModePref)
-
-public suspend fun Library.setCommentsMode(mode: CommentsMode): Unit = set(CommentsModePref, mode)
 
 /** True when [source] is installed and [sourceId] (API 1.14.0) declares [Capability.TIMED_COMMENTS]. */
 public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean =

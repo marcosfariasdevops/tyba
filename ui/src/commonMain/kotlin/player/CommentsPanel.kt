@@ -47,7 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import io.gitlab.marcosfariasdev.tyba.core.player.setCommentsMode
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -169,7 +170,7 @@ private fun CommentRow(c: TimedComment, surface: Color, seekLabel: String, onSee
 
 /** Remembers the mode on this device (applies to chat and time-synced comments). */
 internal fun saveCommentsMode(scope: CoroutineScope, library: Library, mode: CommentsMode) {
-    scope.launch { library.setCommentsMode(mode) }
+    scope.launch { library.set(CommentsModePref, mode) }
 }
 
 @Composable

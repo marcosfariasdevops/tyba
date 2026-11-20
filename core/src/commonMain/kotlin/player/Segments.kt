@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
@@ -32,10 +31,9 @@ public fun Library.segmentActions(): Flow<Map<SegmentCategory, SegmentAction>> {
     return combine(cats.map { pref(segmentActionPref(it)) }) { values -> cats.zip(values).toMap() }
 }
 
-public suspend fun Library.setSegmentAction(c: SegmentCategory, a: SegmentAction): Unit = set(segmentActionPref(c), a)
-
 public fun segmentColorKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}.color"
 
+/** null: the category keeps its default colour. */
 public fun segmentColorPref(c: SegmentCategory): Pref<Long?> =
     Pref(segmentColorKey(c), PrefScope.SYNCED, null, { it!!.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
 
@@ -44,9 +42,6 @@ public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
     val cats = SegmentCategory.entries
     return combine(cats.map { pref(segmentColorPref(it)) }) { values -> cats.zip(values).mapNotNull { (c, v) -> v?.let { c to it } }.toMap() }
 }
-
-/** [argb] null resets the category to its default colour. */
-public suspend fun Library.setSegmentColor(c: SegmentCategory, argb: Long?): Unit = set(segmentColorPref(c), argb)
 
 /** Segments for [item] from SponsorBlock (when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
  *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */

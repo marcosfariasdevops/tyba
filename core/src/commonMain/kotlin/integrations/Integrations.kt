@@ -50,10 +50,6 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
 public val IntegrationSwitch.pref: Pref<Boolean> get() = boolPref(key, PrefScope.SYNCED, default)
 public val IntegrationServer.pref: Pref<String> get() = stringPref(key, PrefScope.SYNCED, default)
 
-public fun Library.integrationSwitch(s: IntegrationSwitch): Flow<Boolean> = pref(s.pref)
-
-public suspend fun Library.setIntegrationSwitch(s: IntegrationSwitch, on: Boolean): Unit = set(s.pref, on)
-
 public fun Library.integrationServer(s: IntegrationServer): Flow<String> = pref(s.pref)
 
 /** An http(s) URL without its trailing slash, or null when [raw] is not one. */
@@ -109,7 +105,7 @@ internal fun parseSponsorBlock(body: String, videoId: String): List<Segment> {
 
 /** SponsorBlock segments for [item] when the integration is on and the item is a YouTube video; empty on any failure. */
 public suspend fun Library.sponsorBlockSegments(item: PlayItem): List<Segment> {
-    if (!integrationSwitch(IntegrationSwitch.SPONSORBLOCK).first()) return emptyList()
+    if (!pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
     val id = youtubeVideoId(item.url) ?: return emptyList()
     val server = integrationServer(IntegrationServer.SPONSORBLOCK).first()
     return try {
@@ -134,9 +130,9 @@ public data class Branding(val title: String?, val thumbnail: String?)
 public data class DeArrowConfig(val server: String, val thumbnailServer: String, val titles: Boolean, val thumbnails: Boolean)
 
 public fun Library.deArrowConfig(): Flow<DeArrowConfig?> = combine(
-    integrationSwitch(IntegrationSwitch.DEARROW),
-    integrationSwitch(IntegrationSwitch.DEARROW_TITLES),
-    integrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS),
+    pref(IntegrationSwitch.DEARROW.pref),
+    pref(IntegrationSwitch.DEARROW_TITLES.pref),
+    pref(IntegrationSwitch.DEARROW_THUMBNAILS.pref),
     integrationServer(IntegrationServer.DEARROW),
     integrationServer(IntegrationServer.DEARROW_THUMBNAILS),
 ) { on, titles, thumbs, server, thumbServer ->
@@ -206,7 +202,7 @@ internal fun parseVotes(body: String): Votes? =
 
 /** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0008). */
 public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
-    if (!integrationSwitch(IntegrationSwitch.RYD).first()) return null
+    if (!pref(IntegrationSwitch.RYD.pref).first()) return null
     val id = youtubeVideoId(item.url) ?: return null
     val server = integrationServer(IntegrationServer.RYD).first()
     return try {

@@ -45,15 +45,12 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.core.integrations.integrationServer
-import io.gitlab.marcosfariasdev.tyba.core.integrations.integrationSwitch
+import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.core.integrations.setIntegrationServer
-import io.gitlab.marcosfariasdev.tyba.core.integrations.setIntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.player.SegmentAction
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentActions
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
-import io.gitlab.marcosfariasdev.tyba.core.player.setSegmentAction
-import io.gitlab.marcosfariasdev.tyba.core.player.setSegmentColor
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentActionPref
+import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.ui.player.segmentColor
 import io.gitlab.marcosfariasdev.tyba.ui.player.segmentLabel
@@ -75,21 +72,17 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 
 @Composable
 internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
-    val scope = rememberCoroutineScope()
-    @Composable fun switch(s: IntegrationSwitch) = remember(s) { library.integrationSwitch(s) }.collectAsState(s.default).value
     @Composable fun server(s: IntegrationServer) = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
-    val sponsorBlock = switch(IntegrationSwitch.SPONSORBLOCK)
-    val deArrow = switch(IntegrationSwitch.DEARROW)
-    val ryd = switch(IntegrationSwitch.RYD)
+    val sponsorBlock = rememberPref(library, IntegrationSwitch.SPONSORBLOCK.pref)
+    val deArrow = rememberPref(library, IntegrationSwitch.DEARROW.pref)
+    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref)
 
     // why: the note applies to both services, so it heads whichever page shows them
     SettingNote(stringResource(Res.string.integrations_privacy))
 
     Section(SettingsSection.SPONSORBLOCK, shown) {
-        SwitchRow(stringResource(Res.string.sponsorblock_enable), stringResource(Res.string.sponsorblock_enable_hint), sponsorBlock) {
-            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.SPONSORBLOCK, it) }
-        }
-        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock) {
+        SwitchRow(stringResource(Res.string.sponsorblock_enable), stringResource(Res.string.sponsorblock_enable_hint), sponsorBlock.value) { sponsorBlock.set(it) }
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
             library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
         SettingNote(stringResource(Res.string.segments_categories_hint))
@@ -97,29 +90,23 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     }
 
     Section(SettingsSection.DEARROW, shown) {
-        SwitchRow(stringResource(Res.string.dearrow_enable), stringResource(Res.string.dearrow_enable_hint), deArrow) {
-            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW, it) }
-        }
-        SwitchRow(stringResource(Res.string.dearrow_titles), checked = switch(IntegrationSwitch.DEARROW_TITLES), enabled = deArrow) {
-            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_TITLES, it) }
-        }
-        SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = switch(IntegrationSwitch.DEARROW_THUMBNAILS), enabled = deArrow) {
-            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.DEARROW_THUMBNAILS, it) }
-        }
-        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow) {
+        SwitchRow(stringResource(Res.string.dearrow_enable), stringResource(Res.string.dearrow_enable_hint), deArrow.value) { deArrow.set(it) }
+        val titles = rememberPref(library, IntegrationSwitch.DEARROW_TITLES.pref)
+        SwitchRow(stringResource(Res.string.dearrow_titles), checked = titles.value, enabled = deArrow.value) { titles.set(it) }
+        val thumbnails = rememberPref(library, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
+        SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = thumbnails.value, enabled = deArrow.value) { thumbnails.set(it) }
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
             library.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
-        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow) {
+        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
             library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
 
     Section(SettingsSection.RYD, shown) {
-        SwitchRow(stringResource(Res.string.ryd_enable), stringResource(Res.string.ryd_enable_hint), ryd) {
-            scope.launch { library.setIntegrationSwitch(IntegrationSwitch.RYD, it) }
-        }
+        SwitchRow(stringResource(Res.string.ryd_enable), stringResource(Res.string.ryd_enable_hint), ryd.value) { ryd.set(it) }
         SettingNote(stringResource(Res.string.ryd_privacy))
-        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default, ryd) {
+        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
             library.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
@@ -127,16 +114,15 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
 
 @Composable
 private fun SegmentRows(library: Library) {
-    val scope = rememberCoroutineScope()
-    val actions by remember { library.segmentActions() }.collectAsState(emptyMap())
-    val colors by remember { library.segmentColors() }.collectAsState(emptyMap())
     SegmentCategory.entries.forEach { c ->
         val label = stringResource(segmentLabel(c))
+        val action = rememberPref(library, segmentActionPref(c))
+        val color = rememberPref(library, segmentColorPref(c))
         SettingRow(label) {
-            ColorButton(label, colors[c]?.let { Color(it) } ?: segmentColor(c)) { picked ->
-                scope.launch { library.setSegmentColor(c, picked?.toArgb()?.toLong()?.and(0xFFFFFFFFL)) }
+            ColorButton(label, color.value?.let { Color(it) } ?: segmentColor(c)) { picked ->
+                color.set(picked?.toArgb()?.toLong()?.and(0xFFFFFFFFL))
             }
-            ActionPicker(actions[c] ?: SegmentAction.SKIP) { scope.launch { library.setSegmentAction(c, it) } }
+            ActionPicker(action.value) { action.set(it) }
         }
     }
 }
