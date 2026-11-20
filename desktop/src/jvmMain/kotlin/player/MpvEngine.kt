@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
+import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
@@ -29,6 +30,7 @@ class MpvEngine internal constructor(
     private val fetch: (String, Map<String, String>) -> String? = ::fetchText,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val nanoTime: () -> Long = System::nanoTime,
+    private val proxy: () -> String? = { ProxyBridge.shared.url() },
 ) : PlayerEngine {
     constructor(scope: CoroutineScope) : this(scope, LibMpvPort(scope), true)
 
@@ -94,6 +96,7 @@ class MpvEngine internal constructor(
         endedEmitted = false
         capApplied = false
         val (ua, others) = headerArgs(source.headers)
+        set("http-proxy", proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }

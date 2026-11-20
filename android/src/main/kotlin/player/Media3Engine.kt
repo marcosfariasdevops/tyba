@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
+import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
@@ -17,7 +19,6 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -127,7 +128,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         merged = source.audioUrl != null
         endedSent = false
         started = false
-        val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(source.headers)
+        val http = OkHttpDataSource.Factory(AppNetwork.client).setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val factory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
         val item = MediaItem.Builder()

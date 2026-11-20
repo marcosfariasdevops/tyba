@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import coil3.ImageLoader
@@ -25,7 +27,10 @@ private class CacheOnlyWhileBlocked(private val blocked: StateFlow<Boolean>) : I
 internal fun DataSaverImageLoader(library: Library) {
     val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
     setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context)
-            .components { add(CacheOnlyWhileBlocked(blocked)) }
+            .components {
+                add(CacheOnlyWhileBlocked(blocked))
+                add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
+            }
             // why: the default sizes the cache from available memory, and full-size decodes filled the desktop heap (#8)
             .memoryCache { MemoryCache.Builder().maxSizeBytes(IMAGE_MEMORY_BYTES).build() }
             .build() }

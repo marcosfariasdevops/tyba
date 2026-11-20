@@ -1,9 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
+import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
+import okhttp3.Request
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Duration
 
 /** How far back a live HLS playlist reaches: [segments] of [segmentMillis] each. */
@@ -39,12 +38,10 @@ internal fun cachedRangeOf(cacheState: String?): ClosedFloatingPointRange<Double
     return start.toDouble()..end.toDouble()
 }
 
-private val http by lazy { HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build() }
+private val http by lazy { AppNetwork.client.newBuilder().callTimeout(Duration.ofSeconds(10)).build() }
 
 internal fun fetchText(url: String, headers: Map<String, String>): String? {
-    val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(10))
-    // why: HttpClient refuses restricted headers (Host, Connection, ...); the rest still identify the client
+    val request = Request.Builder().url(url)
     headers.forEach { (k, v) -> runCatching { request.header(k, v) } }
-    val response = http.send(request.build(), HttpResponse.BodyHandlers.ofString())
-    return response.body().takeIf { response.statusCode() == 200 }
+    return http.newCall(request.build()).execute().use { r -> r.body.string().takeIf { r.code == 200 } }
 }
