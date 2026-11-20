@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.17.0"
+public const val API_VERSION: String = "1.18.0"
 
 @Serializable
 public enum class Capability {
@@ -365,3 +365,22 @@ public data class TimedComment(
 /** What `timedComments(id, fromSeconds)` returns: comments with atSeconds in [fromSeconds, untilSeconds); [untilSeconds] null = to the end. */
 @Serializable
 public data class TimedComments(val comments: List<TimedComment> = emptyList(), val untilSeconds: Double? = null)
+
+/**
+ * A comment below the video (API 1.18.0), from the optional `comments(id, cursor)` call.
+ * [repliesCursor]: passed as `cursor` it returns this comment's replies; null when it has none.
+ * [byCreator]: written by the video's own channel. Counts are null when the source hides them.
+ */
+@Serializable
+public data class Comment(
+    val id: String,
+    val text: String,
+    val author: CreatorRef? = null,
+    val publishedAtMillis: Long? = null,
+    val likes: Long? = null,
+    val replies: Long? = null,
+    val repliesCursor: String? = null,
+    val pinned: Boolean = false,
+    val byCreator: Boolean = false,
+    val hearted: Boolean = false,
+)
