@@ -6,4 +6,14 @@
     <string name="comments_none">No comments yet</string>
     <string name="comments_failed">Comments could not be loaded</string>
     <string name="comments_seek">Jump to this moment</string>
+    <string name="player_comments_below">Comments</string>
+    <string name="comments_below_none">No comments</string>
+    <string name="comments_below_failed">Comments could not be loaded</string>
+    <string name="comments_replies">%1$s replies</string>
+    <string name="comments_hide_replies">Hide replies</string>
+    <string name="comments_more_replies">More replies</string>
+    <string name="comments_pinned">Pinned</string>
+    <string name="comments_hearted">Loved by the creator</string>
+    <string name="comments_by_creator">Creator</string>
+    <string name="comments_read_more">Read more</string>
 </resources>

@@ -133,3 +133,11 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 // new: type UrlKind = "item" | "creator" | "playlist"; interface UrlTarget { kind: UrlKind; id: string; timeSeconds?: number | null }
 // Extension gains: resolveUrl?(url: string, source?: string): Promise<UrlTarget | null>
 ```
+
+## API 1.18.0 (additive)
+- Optional `comments(id, cursor)` -> `Page<Comment>`: the comments below the video, the source's default order; a `Comment.repliesCursor` passed as `cursor` pages that comment's replies. Details in [ADR 0018](0018-comments.md). No capability and no `minApi` bump: the host checks that the function exists.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: interface Comment { id: string; text: string; author?: CreatorRef | null; publishedAtMillis?: number | null; likes?: number | null; replies?: number | null; repliesCursor?: string | null; pinned?: boolean; byCreator?: boolean; hearted?: boolean }
+// Extension gains: comments?(id: string, cursor: string | null, source?: string): Promise<Page<Comment>>
+```
