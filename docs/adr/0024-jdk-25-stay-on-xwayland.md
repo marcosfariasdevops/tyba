@@ -24,3 +24,10 @@ What the state of Wayland was on 2026-11-20:
 - Building needs JDK 25.
 - Startup and memory can be tuned with the AOT cache and compact object headers in a later change.
 - Revisit native Wayland when Skiko supports WLToolkit on the JVM (Skiko issue SKIKO-28, pull request #1224).
+
+## Addendum 2026-11-20: AOT cache in the Flatpak
+- The Flatpak launcher (`packaging/flatpak/tyba.sh`) trains a JDK 25 AOT cache in the first session of at least 20 s. When that session ends, the launcher builds the cache, and later sessions use it. The cache lives in `~/.var/app/io.gitlab.marcosfariasdev.tyba/cache/aot` (about 97 MB). Its name is a hash of the classpath and the runtime, so each update trains a new one and the old one is deleted.
+- The one-step `-XX:AOTCacheOutput` does not work here: it builds the cache with `bin/java`, which jpackage strips from the runtime. The launcher records, then runs `-XX:AOTMode=create` through the app launcher itself, so the classpath matches.
+- Measured on a VM: about 940 → 460 ms from launch to the window, and about 37% less CPU in the first 6 s. Under heavy host load the gap was still about 2×.
+- The jlink runtime has no default CDS archive, so without the AOT cache even JDK classes are loaded from scratch.
+- The portable Windows and macOS packages do not train a cache yet.
