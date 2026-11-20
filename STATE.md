@@ -17,7 +17,7 @@
 
 ## Known limits
 
-- Description links: no shipped extension implements `resolveUrl` yet, so every link takes the "open in browser?" path until tyba-extensions adds it; a `t=` on a link to another video is ignored (it plays from the start or its resume point).
+- Description links: every tyba-extensions extension implements `resolveUrl` (#23), but b23.tv short links, Bilibili favlists and PeerTube accounts and playlists stay unclaimed and take the "open in browser?" path; a `t=` on a link to another video is ignored (it plays from the start or its resume point).
 - Smart updates: stats count calls since the app started each round, by hour, on this device only; the feed strip shows only while a round runs; a source-limit retry is lost if the app closes before it.
 - Color correction: Windows registry values and KDE `kwinrc` keys are unverified on real systems; tritan correction brings some green/blue pairs closer; in Whole app an image inside a popup without `Modifier.mediaCorrection()` stays uncorrected.
 - Comments: read-only, the source's default order (no Top/Newest switch); hidden for live items and on sources without `comments` (only YouTube has it so far).
