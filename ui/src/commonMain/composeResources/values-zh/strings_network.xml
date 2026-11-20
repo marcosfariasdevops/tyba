@@ -10,10 +10,16 @@
     <string name="net_doh_hint">通过与所选解析器的加密连接查询网站名称，而不是使用网络的 DNS。本地网络中的名称仍使用系统解析器。</string>
     <string name="net_doh_off">关闭（系统解析器）</string>
     <string name="net_doh_custom">自定义…</string>
+    <string name="net_doh_filter">过滤</string>
     <string name="net_doh_malware">拦截恶意软件</string>
     <string name="net_doh_family">拦截恶意软件和成人网站</string>
     <string name="net_doh_malware_ecs">拦截恶意软件，发送你的子网以选择更近的服务器</string>
     <string name="net_doh_unfiltered">不拦截</string>
+    <string name="net_doh_ads">拦截广告和跟踪器</string>
+    <string name="net_doh_ads_adult">拦截广告、跟踪器和成人网站</string>
+    <string name="net_doh_strict">拦截恶意软件、成人网站、代理和 VPN</string>
+    <string name="net_doh_phishing">拦截网络钓鱼</string>
+    <string name="net_doh_phishing_adult">拦截网络钓鱼和成人网站</string>
     <string name="net_doh_url">解析器 URL</string>
     <string name="net_doh_url_hint">一个响应 DNS-over-HTTPS 查询的 https 地址。</string>
     <string name="net_doh_with_proxy">开启代理时，由代理自行查询网站名称，因此不会使用上面的解析器。</string>

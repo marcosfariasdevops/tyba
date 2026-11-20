@@ -45,4 +45,17 @@ class NetworkSettingsTest {
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.CUSTOM }
         assertEquals("https://dns.example/dns-query", runBlocking { library.prefValue(DohUrlPref) })
     }
+
+    @Test
+    fun pickingAServiceSelectsItsFirstFilterAndTheFilterRowNarrowsIt() = runComposeUiTest {
+        val library = testLibrary()
+        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        onNodeWithText(str(Res.string.net_doh_filter)).assertDoesNotExist()
+        onNodeWithText(str(Res.string.net_doh)).performClick()
+        onNodeWithText("AdGuard").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD }
+        onNodeWithText(str(Res.string.net_doh_filter)).performClick()
+        onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD_FAMILY }
+    }
 }

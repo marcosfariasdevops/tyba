@@ -42,20 +42,32 @@ public fun parseProxy(text: String): ProxySetting? {
     return ProxySetting(type, host, uri.port)
 }
 
+/** Who runs a resolver; most run several, which differ in what they block. */
+public enum class DohService { OFF, CLOUDFLARE, GOOGLE, QUAD9, ADGUARD, CLEANBROWSING, OPENDNS, CUSTOM }
+
 /**
  * A DNS-over-HTTPS resolver. The bootstrap addresses reach it without asking the system resolver first.
- * Entries are stored by name, so a name keeps its meaning: QUAD9 is Quad9's malware-blocking service.
+ * Entries are stored by name, so a name keeps its meaning; a service's first entry is the one picking the service selects.
  */
-public enum class DohProvider(public val url: String, internal val bootstrap: List<String>) {
-    OFF("", emptyList()),
-    CLOUDFLARE("https://cloudflare-dns.com/dns-query", listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")),
-    CLOUDFLARE_MALWARE("https://security.cloudflare-dns.com/dns-query", listOf("1.1.1.2", "1.0.0.2", "2606:4700:4700::1112", "2606:4700:4700::1002")),
-    CLOUDFLARE_FAMILY("https://family.cloudflare-dns.com/dns-query", listOf("1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003")),
-    GOOGLE("https://dns.google/dns-query", listOf("8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844")),
-    QUAD9("https://dns.quad9.net/dns-query", listOf("9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9")),
-    QUAD9_ECS("https://dns11.quad9.net/dns-query", listOf("9.9.9.11", "149.112.112.11", "2620:fe::11", "2620:fe::fe:11")),
-    QUAD9_UNFILTERED("https://dns10.quad9.net/dns-query", listOf("9.9.9.10", "149.112.112.10", "2620:fe::10", "2620:fe::fe:10")),
-    CUSTOM("", emptyList()),
+public enum class DohProvider(public val service: DohService, public val url: String, internal val bootstrap: List<String>) {
+    OFF(DohService.OFF, "", emptyList()),
+    CLOUDFLARE(DohService.CLOUDFLARE, "https://cloudflare-dns.com/dns-query", listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")),
+    CLOUDFLARE_MALWARE(DohService.CLOUDFLARE, "https://security.cloudflare-dns.com/dns-query", listOf("1.1.1.2", "1.0.0.2", "2606:4700:4700::1112", "2606:4700:4700::1002")),
+    CLOUDFLARE_FAMILY(DohService.CLOUDFLARE, "https://family.cloudflare-dns.com/dns-query", listOf("1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003")),
+    GOOGLE(DohService.GOOGLE, "https://dns.google/dns-query", listOf("8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844")),
+    QUAD9(DohService.QUAD9, "https://dns.quad9.net/dns-query", listOf("9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9")),
+    QUAD9_ECS(DohService.QUAD9, "https://dns11.quad9.net/dns-query", listOf("9.9.9.11", "149.112.112.11", "2620:fe::11", "2620:fe::fe:11")),
+    QUAD9_UNFILTERED(DohService.QUAD9, "https://dns10.quad9.net/dns-query", listOf("9.9.9.10", "149.112.112.10", "2620:fe::10", "2620:fe::fe:10")),
+    ADGUARD(DohService.ADGUARD, "https://dns.adguard-dns.com/dns-query", listOf("94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff")),
+    ADGUARD_FAMILY(DohService.ADGUARD, "https://family.adguard-dns.com/dns-query", listOf("94.140.14.15", "94.140.15.16", "2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff")),
+    ADGUARD_UNFILTERED(DohService.ADGUARD, "https://unfiltered.adguard-dns.com/dns-query", listOf("94.140.14.140", "94.140.14.141", "2a10:50c0::1:ff", "2a10:50c0::2:ff")),
+    // why: all three filters share one host, chosen by the path; only these addresses answer DoH on every path (checked 2026-11-20)
+    CLEANBROWSING_SECURITY(DohService.CLEANBROWSING, "https://doh.cleanbrowsing.org/doh/security-filter/", listOf("185.228.168.168", "185.228.169.168")),
+    CLEANBROWSING_ADULT(DohService.CLEANBROWSING, "https://doh.cleanbrowsing.org/doh/adult-filter/", listOf("185.228.168.168", "185.228.169.168", "2a0d:2a00:1::", "2a0d:2a00:2::")),
+    CLEANBROWSING_FAMILY(DohService.CLEANBROWSING, "https://doh.cleanbrowsing.org/doh/family-filter/", listOf("185.228.168.168", "185.228.169.168", "2a0d:2a00:1::", "2a0d:2a00:2::")),
+    OPENDNS(DohService.OPENDNS, "https://doh.opendns.com/dns-query", listOf("208.67.222.222", "208.67.220.220", "2620:119:35::35", "2620:119:53::53")),
+    OPENDNS_FAMILY(DohService.OPENDNS, "https://doh.familyshield.opendns.com/dns-query", listOf("208.67.222.123", "208.67.220.123", "2620:119:35::123", "2620:119:53::123")),
+    CUSTOM(DohService.CUSTOM, "", emptyList()),
 }
 
 // why: a proxy address belongs to this device's network (often 127.0.0.1), so backups skip it; the resolver choice travels
