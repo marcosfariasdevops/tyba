@@ -24,8 +24,9 @@ class CommentsTest {
         assertTrue(ui(false, true, CommentsMode.PANEL).tab)
         assertFalse(ui(false, true, CommentsMode.OVERLAY).tab)
         assertFalse(ui(true, false, CommentsMode.OFF).tab)
-        assertEquals(listOf(PanelTab.CHAT, PanelTab.QUEUE), panelTabs(false, false, true, chat = ui(true, false, CommentsMode.PANEL).tab))
-        assertEquals(listOf(PanelTab.QUEUE), panelTabs(false, false, true, chat = ui(true, false, CommentsMode.OVERLAY).tab))
+        assertEquals(listOf(PanelTab.CHAT, PanelTab.QUEUE), panelTabs(false, false, true, chat = ui(true, false, CommentsMode.PANEL).tab).enabled)
+        assertEquals(listOf(PanelTab.QUEUE), panelTabs(false, false, true, chat = ui(true, false, CommentsMode.OVERLAY).tab).enabled)
+        assertFalse(PanelTab.CHAT in panelTabs(false, false, true, chat = ui(true, false, CommentsMode.OVERLAY).tab).row)
     }
 
     @Test fun controlHiddenWithoutComments() {
