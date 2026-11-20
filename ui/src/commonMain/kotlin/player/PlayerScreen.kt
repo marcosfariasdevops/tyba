@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.TopEdgeTitleBar
+import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
@@ -152,7 +154,7 @@ import org.jetbrains.compose.resources.stringResource
 private enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments }
 
 @Composable
-fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
+fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
@@ -249,7 +251,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             val boxH = maxHeight
             val n = np
             if (n != null && !fullscreen && n.showsMusicPlayer) {
-                MusicPlayer(player, n, es, ::collapse)
+                Column(Modifier.fillMaxSize()) {
+                    if (titleBar) WindowTitleBar()
+                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, ::collapse) }
+                }
                 return@BoxWithConstraints
             }
             val drawVideo: @Composable (Modifier) -> Unit = { m ->
@@ -333,7 +338,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                                 comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
                             }
                         }
-                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).fillMaxHeight(), panelThumbnail(panelW))
+                        // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
+                        Column(Modifier.width(panelW).fillMaxHeight()) {
+                            if (titleBar) WindowTitleBar()
+                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW))
+                        }
                     }
                 }
                 else -> {
@@ -349,6 +358,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
                     }
                 }
             }
+            if (titleBar && !(sideBySide && !theater && panelOpen)) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
         }
         ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     } }

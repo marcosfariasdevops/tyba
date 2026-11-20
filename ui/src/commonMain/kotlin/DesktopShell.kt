@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedVisibility
 import io.gitlab.marcosfariasdev.tyba.ui.player.AudioOnlyBadge
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.offset
@@ -149,7 +154,7 @@ private fun WindowButtons(controls: WindowControls) {
     IconAction(Icons.Default.Close, stringResource(Res.string.shell_close), controls::close, tint = tint)
 }
 
-/** The title bar where there is no header: the rail and bottom-bar layouts, and over the expanded player. */
+/** The title bar where there is no header: the rail and bottom-bar layouts, and over the expanded player's side panel. */
 @Composable
 internal fun WindowTitleBar(modifier: Modifier = Modifier, onHome: (() -> Unit)? = null) {
     val controls = LocalWindowControls.current ?: return
@@ -162,6 +167,35 @@ internal fun WindowTitleBar(modifier: Modifier = Modifier, onHome: (() -> Unit)?
             Wordmark(MaterialTheme.typography.titleMedium, onHome)
             Spacer(Modifier.weight(1f))
             WindowButtons(controls)
+        }
+    }
+}
+
+private val TOP_EDGE = 6.dp
+private val TOP_BAR_LINGER = 700.milliseconds
+
+/** Over a video that reaches the window's top: the title bar slides down while the pointer is at the top edge or on the bar. */
+@Composable
+internal fun TopEdgeTitleBar(modifier: Modifier = Modifier) {
+    LocalWindowControls.current ?: return
+    var hot by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(hot) { if (hot) shown = true else { delay(TOP_BAR_LINGER); shown = false } }
+    Box(
+        modifier.fillMaxWidth().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    when (awaitPointerEvent().type) {
+                        PointerEventType.Enter, PointerEventType.Move -> hot = true
+                        PointerEventType.Exit -> hot = false
+                    }
+                }
+            }
+        },
+    ) {
+        Spacer(Modifier.fillMaxWidth().height(TOP_EDGE))
+        AnimatedVisibility(shown, enter = slideInVertically { -it }, exit = slideOutVertically { -it }) {
+            Surface(shadowElevation = 6.dp) { WindowTitleBar() }
         }
     }
 }
