@@ -85,7 +85,7 @@ internal enum class LibrarySection(val label: StringResource, val icon: ImageVec
 // why: `device.` keeps it out of backups, like the layout choices
 private const val SECTION_SETTING = "device.library.section"
 
-private val SectionPref = enumPref(SECTION_SETTING, PrefScope.DEVICE, LibrarySection.QUEUE)
+internal val SectionPref = enumPref(SECTION_SETTING, PrefScope.DEVICE, LibrarySection.QUEUE)
 
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {

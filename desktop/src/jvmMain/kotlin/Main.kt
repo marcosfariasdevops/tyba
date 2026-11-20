@@ -48,7 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
 import java.awt.SystemTray
 
-private val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
+internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
 
 /** The first close to the tray says the app is still running, so it does not look like it quit. */
 private suspend fun announceTrayOnce(library: Library, tray: TrayState) {
