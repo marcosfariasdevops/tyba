@@ -32,6 +32,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun PrivacySettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.APP_LOCK, shown) { LockRows(library) }
+    Section(SettingsSection.NETWORK, shown) { NetworkRows(library) }
 }
 
 @Composable
