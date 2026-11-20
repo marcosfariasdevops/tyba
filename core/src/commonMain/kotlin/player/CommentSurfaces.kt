@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -40,6 +41,9 @@ public data class CommentSurfaces(
     val belowSwitch: Boolean = true,
     val sourceSwitch: Boolean = true,
 )
+
+/** Whether [n] is live: the engine said so, or the source typed the item LIVE. Live items get chat; on-demand ones get comments. */
+public fun isLive(n: NowPlaying): Boolean = n.live || n.item.type == ContentType.LIVE
 
 /** The surfaces of an item of [source] (under [sourceId]); [live] items get chat, on-demand ones the rest. Re-emits when a switch flips. */
 public fun Library.commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flow {

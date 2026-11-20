@@ -5,11 +5,13 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -17,6 +19,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CommentSurfacesTest {
@@ -101,5 +104,12 @@ class CommentSurfacesTest {
         val l = library()
         l.set(CommentsBelowPref, false)
         assertEquals(SurfaceOff.LIVE, l.surfaces(live = true).below.off)
+    }
+
+    @Test fun liveIsTheEnginesFlagOrTheItemsType() {
+        fun np(type: ContentType, live: Boolean = false) = NowPlaying(PlayItem("s", "i", type, "t", "u"), live = live)
+        assertTrue(isLive(np(ContentType.LIVE)))
+        assertTrue(isLive(np(ContentType.VIDEO, live = true)))
+        assertFalse(isLive(np(ContentType.VIDEO)))
     }
 }

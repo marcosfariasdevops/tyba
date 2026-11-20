@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.ui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.core.player.isLive
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind

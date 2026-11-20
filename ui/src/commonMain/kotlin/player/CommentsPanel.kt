@@ -37,13 +37,13 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.core.player.isLive
 import io.gitlab.marcosfariasdev.tyba.core.player.TimedCommentsTrack
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.core.player.commentSurfaces
 import io.gitlab.marcosfariasdev.tyba.core.player.commentThreads
 import io.gitlab.marcosfariasdev.tyba.core.player.timedComments
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -69,8 +69,6 @@ internal class CommentsUi(
     /** The side panel's comments tab. */
     val tab get() = available && mode == CommentsMode.PANEL
 }
-
-internal fun isLive(n: NowPlaying) = n.live || n.item.type == ContentType.LIVE
 
 /** Computed once per item in the player; chat and the track collect only while the mode is not Off. */
 @Composable
