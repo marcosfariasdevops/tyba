@@ -115,6 +115,9 @@ public suspend fun Library.removeUnmatched(id: Long) {
     }
 }
 
+// why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
+private const val KNOWN_CHUNK: Int = 400
+
 /** Call inside a transaction. Appends [items] that match, oldest first, skipping ones already in or removed by hand. */
 internal suspend fun Library.collectSmart(items: List<FeedItem>, only: Playlist? = null) {
     if (items.isEmpty()) return
@@ -124,9 +127,12 @@ internal suspend fun Library.collectSmart(items: List<FeedItem>, only: Playlist?
     val now = clock()
     for (p in smart) {
         val m = checkNotNull(p.rules).matcher()
-        val skip = (db.playlists().entries(p.id).map { it.source to it.itemId } + db.playlists().exclusions(p.id).map { it.source to it.itemId }).toHashSet()
+        val matching = oldestFirst.filter(m::matches)
+        if (matching.isEmpty()) continue
+        val skip = HashSet<Pair<String, String>>()
+        for (ids in matching.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) db.playlists().knownAmong(p.id, ids).mapTo(skip) { it.source to it.itemId }
         var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
-        val add = oldestFirst.filter { m.matches(it) && skip.add(it.source to it.itemId) }
+        val add = matching.filter { skip.add(it.source to it.itemId) }
             .map { PlaylistEntry(p.id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, position++, now) }
         db.playlists().insertEntries(add)
     }
