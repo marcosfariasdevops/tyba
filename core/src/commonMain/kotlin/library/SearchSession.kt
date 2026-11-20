@@ -37,10 +37,6 @@ public class SearchSession internal constructor(
     private val visible = MutableStateFlow(SearchState())
     private var hidden = Distractions()
 
-    init {
-        scope.launch { distractions.collect { hidden = it; publish() } }
-    }
-
     private fun publish() {
         val raw = flow.value
         visible.value = raw.copy(results = raw.results?.filterNot { hidden.hides(it.item) }, loaded = raw.results?.size ?: 0)
@@ -55,6 +51,10 @@ public class SearchSession internal constructor(
     /** The scope the shown results were fetched for. */
     private var ranScope: Set<String> = emptySet()
     private var generation = 0
+
+    init {
+        scope.launch { distractions.collect { hidden = it; publish() } }
+    }
 
     public val state: StateFlow<SearchState> = visible.asStateFlow()
 

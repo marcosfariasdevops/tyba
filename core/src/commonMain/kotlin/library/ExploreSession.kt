@@ -47,10 +47,6 @@ public class ExploreSession internal constructor(
 ) {
     private var hidden: Distractions? = null
 
-    init {
-        scope.launch { distractions.collect { hidden = it; update() } }
-    }
-
     private val flow = MutableStateFlow<ExploreState?>(null)
     private var feedable: List<String> = emptyList()
     private var scopePicked: Set<String> = emptySet()
@@ -60,6 +56,10 @@ public class ExploreSession internal constructor(
     private val picked = HashMap<String, String>()
     private val feeds = HashMap<Pair<String, String>, FeedState>()
     private var shownFeeding: Pair<String, List<Pair<String, String>>>? = null
+
+    init {
+        scope.launch { distractions.collect { hidden = it; update() } }
+    }
 
     /** Null until [show] gets a non-empty [feedable]. */
     public val state: StateFlow<ExploreState?> = flow.asStateFlow()

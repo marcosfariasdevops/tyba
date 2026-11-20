@@ -156,7 +156,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val remote = info?.hasUploads == true
     val tabs by holder.tabs.collectAsState()
     LaunchedEffect(holder, info) {
-        if (info?.hasUploads == true) holder.setTabs(info.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab })
+        info?.takeIf { it.hasUploads }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
     }
     val tab = if (!remote) null else holder.selected.collectAsState().value
     val state = tab?.let { holder.state(it).collectAsState().value }
