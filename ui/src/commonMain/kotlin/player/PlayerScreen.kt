@@ -320,31 +320,31 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit) {
             val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                else -> {
+                sideBySide && !theater && panelOpen -> {
+                    val panelW = (boxW * 0.3f).coerceIn(Sizes.sidePanel, Sizes.sidePanelMax)
+                    val columnW = boxW - panelW
                     val page = rememberScrollState()
-                    // why: the video band spans the whole width, letterboxed in black, so no app-coloured strips sit beside the video
-                    Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
-                        video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, theater)))
-                        if (n != null) {
-                            val below = @Composable { m: Modifier ->
-                                Column(m) {
-                                    Details(n, es.positionMillis, controller::seekTo)
-                                    comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
-                                }
-                            }
-                            if (sideBySide && panelOpen) {
-                                val panelW = (boxW * 0.3f).coerceIn(Sizes.sidePanel, Sizes.sidePanelMax)
-                                // why: the panel's own lists scroll inside it, so it is one window tall beside the details and comments
-                                Row(Modifier.widthIn(max = Sizes.playerPageMax).fillMaxWidth()) {
-                                    below(Modifier.weight(1f))
-                                    SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).height(boxH), panelThumbnail(panelW))
-                                }
-                            } else Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
+                    Row(Modifier.fillMaxSize()) {
+                        // why: the video band spans the column, letterboxed in black, so no app-coloured strips sit beside the video
+                        Column(Modifier.width(columnW).verticalScroll(page)) {
+                            video(Modifier.fillMaxWidth().height(playerVideoHeight(columnW, boxH)))
+                            if (n != null) {
                                 Details(n, es.positionMillis, controller::seekTo)
-                                // why: comments can page forever, so a stacked panel sits above them where it stays reachable
-                                if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
                                 comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
                             }
+                        }
+                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.width(panelW).fillMaxHeight(), panelThumbnail(panelW))
+                    }
+                }
+                else -> {
+                    val page = rememberScrollState()
+                    Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
+                        video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, theater)))
+                        if (n != null) Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
+                            Details(n, es.positionMillis, controller::seekTo)
+                            // why: comments can page forever, so a stacked panel sits above them where it stays reachable
+                            if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
+                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
                         }
                     }
                 }
