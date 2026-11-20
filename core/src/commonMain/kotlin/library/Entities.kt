@@ -81,6 +81,10 @@ public data class FeedItem(
     val fetchedAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") val membersOnly: Boolean = false,
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
+    /** Podcasting 2.0 `podcast:chapters` URL (ADR 0025); RSS items only. */
+    val chaptersUrl: String? = null,
+    /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
+    val transcripts: String? = null,
 )
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */

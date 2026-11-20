@@ -1,0 +1,58 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+private const val FEED = """<?xml version="1.0"?>
+<rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>Pod</title>
+<item><title>One</title><guid>g1</guid><enclosure url="https://p/1.mp3" type="audio/mpeg"/>
+<podcast:chapters url="https://p/1.chapters.json" type="application/json+chapters"/>
+<podcast:transcript url="https://p/1.html" type="text/html"/>
+<podcast:transcript url="https://p/1.vtt" type="text/vtt"/>
+<podcast:transcript url="https://p/1.json" type="application/json"/>
+<podcast:transcript url="https://p/1.srt" type="application/x-subrip"/></item>
+<item><title>Two</title><guid>g2</guid><enclosure url="https://p/2.mp3" type="audio/mpeg"/></item></channel></rss>"""
+
+class PodcastTest {
+    @Test fun feedKeepsChaptersAndTranscripts() {
+        val (a, b) = parseFeed("https://p/feed", FEED, 1).items
+        assertEquals("https://p/1.chapters.json", a.chaptersUrl)
+        assertEquals(4, decodeTranscripts(a.transcripts).size)
+        assertNull(b.chaptersUrl)
+        assertNull(b.transcripts)
+    }
+
+    @Test fun transcriptPreference() {
+        val refs = decodeTranscripts(parseFeed("https://p/feed", FEED, 1).items.first().transcripts)
+        assertEquals(listOf("text/vtt", "application/x-subrip", "application/json", "text/html"), rankTranscripts(refs).map { it.type })
+    }
+
+    @Test fun chaptersMapAndSkipHidden() {
+        val json = """{"version":"1.2.0","chapters":[
+            {"startTime":60.5,"title":"Second","img":"https://p/i.jpg"},
+            {"startTime":0,"title":"Intro"},
+            {"startTime":30,"title":"Ad","toc":false},
+            {"startTime":-1,"title":"bad"},{"title":"no start"}]}"""
+        val c = parseChaptersJson(json)
+        assertEquals(listOf("Intro", "Second"), c.map { it.title })
+        assertEquals(60.5, c[1].startSeconds)
+        assertEquals("https://p/i.jpg", c[1].thumbnail)
+        assertNull(c[0].thumbnail)
+        assertEquals(emptyList(), parseChaptersJson("not json"))
+    }
+
+    @Test fun vttCues() {
+        val cues = parseVttCues("WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\n<v Ann>Hello &amp; hi\nthere\n\n01:00.000 --> 01:02.000\nLater\n")
+        assertEquals(listOf(TranscriptCue(1000, 2500, "Hello & hi there"), TranscriptCue(60_000, 62_000, "Later")), cues)
+    }
+
+    @Test fun transcriptConversions() {
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\nHi\n"
+        assertEquals(listOf(TranscriptCue(1000, 2000, "Hi")), parseVttCues(assertNotNull(transcriptToVtt(srt, "application/x-subrip"))))
+        val json = """{"version":"1.0.0","segments":[{"speaker":"Ann","startTime":1,"endTime":2,"body":"Hi"},{"startTime":3,"body":"Bye"}]}"""
+        assertEquals(listOf(TranscriptCue(1000, 2000, "Ann: Hi"), TranscriptCue(3000, 8000, "Bye")), parseVttCues(assertNotNull(transcriptToVtt(json, "application/json"))))
+        assertNull(transcriptToVtt("<html>words</html>", "text/html"))
+    }
+}
