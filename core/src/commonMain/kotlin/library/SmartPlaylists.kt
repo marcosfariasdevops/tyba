@@ -115,18 +115,6 @@ public suspend fun Library.removeUnmatched(id: Long) {
     }
 }
 
-/** Upserts feed items and lets every smart playlist collect them. */
-internal suspend fun Library.writeFeed(items: List<FeedItem>) {
-    if (items.isEmpty()) return
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            db.feed().upsertAll(items)
-            collectSmart(items)
-            storeUploadGaps(items.map { SubKey(it.source, it.creatorId) })
-        }
-    }
-}
-
 /** Call inside a transaction. Appends [items] that match, oldest first, skipping ones already in or removed by hand. */
 internal suspend fun Library.collectSmart(items: List<FeedItem>, only: Playlist? = null) {
     if (items.isEmpty()) return

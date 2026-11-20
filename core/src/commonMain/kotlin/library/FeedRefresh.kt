@@ -5,9 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -21,13 +18,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
-
-internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short,
-)
 
 /** [skipped]: subscriptions smart updates left for a later round. */
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0)
@@ -39,16 +29,6 @@ public data class RefreshProgress(val done: Int, val total: Int)
 
 /** The refresh as the whole app sees it: whether a round runs, how far it got and, per source under heavy load, its channels done of due. */
 public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
-
-// why: a buffer of writes is due after [size] entries or [every] since the last flush, so a slow source still shows its results
-internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds) {
-    private var last = TimeSource.Monotonic.markNow()
-    fun due(pending: Int): Boolean = pending >= size || (pending > 0 && last.elapsedNow() >= every)
-    fun flushed() { last = TimeSource.Monotonic.markNow() }
-}
-
-// why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
-internal const val WRITE_BATCH: Int = 50
 
 private class RefreshWrites(private val lib: Library) {
     private val lock = Mutex()
@@ -66,13 +46,8 @@ private class RefreshWrites(private val lib: Library) {
 
     private suspend fun write() {
         if (results.isEmpty()) return
-        lib.db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                lib.db.feed().upsertAll(items)
-                lib.collectSmart(items)
-                for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
-                lib.storeUploadGaps(items.map { SubKey(it.source, it.creatorId) })
-            }
+        lib.storeFeed(items) {
+            for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
         }
         items.clear()
         results.clear()
@@ -275,7 +250,7 @@ public suspend fun Library.refreshSubscription(source: String, creatorId: String
         val items = if (source == RSS_SOURCE) fetchFeed(creatorId).items else {
             callSource(source) { rt -> rt.uploads(creatorId).items.map { it.toFeedItem(sub, clock()) } }
         }
-        writeFeed(items)
+        storeFeed(items)
         null
     } catch (e: CancellationException) {
         throw e

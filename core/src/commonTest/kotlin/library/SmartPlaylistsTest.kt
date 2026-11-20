@@ -53,7 +53,7 @@ class SmartPlaylistsTest {
         lib.db.feed().upsertAll(listOf(feed("2", "Hardcore 2", published = 2), feed("1", "Hardcore 1", published = 1), feed("x", "Vlog", published = 3), feed("b1", "Hardcore b", creator = "b", published = 4)))
         val id = lib.createSmartPlaylist("HC", SmartRules(channels = setOf(SmartChannel("rss", "a")), title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"))))
         assertEquals(listOf("Hardcore 1", "Hardcore 2"), lib.titles(id))
-        lib.writeFeed(listOf(feed("3", "Hardcore 3", published = 5), feed("2", "Hardcore 2", published = 2)))
+        lib.storeFeed(listOf(feed("3", "Hardcore 3", published = 5), feed("2", "Hardcore 2", published = 2)))
         assertEquals(listOf("Hardcore 1", "Hardcore 2", "Hardcore 3"), lib.titles(id))
         assertEquals(listOf(0, 1, 2), lib.db.playlists().entries(id).map { it.position })
     }
@@ -64,7 +64,7 @@ class SmartPlaylistsTest {
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1")))
         val id = lib.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
         lib.removeFromPlaylist(id, "rss", "1")
-        lib.writeFeed(listOf(feed("1", "Hardcore 1")))
+        lib.storeFeed(listOf(feed("1", "Hardcore 1")))
         assertEquals(emptyList(), lib.titles(id))
     }
 
