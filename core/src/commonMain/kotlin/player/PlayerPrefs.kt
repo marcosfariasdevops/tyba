@@ -16,6 +16,10 @@ public val SpeedPref: Pref<Float> = Pref(SPEED_SETTING, PrefScope.SYNCED, 1f, { 
 public val AudioOnlyPref: Pref<Boolean> = boolPref(AUDIO_ONLY_SETTING, PrefScope.SYNCED, false)
 public val MusicAudioOnlyPref: Pref<Boolean> = boolPref(MUSIC_AUDIO_ONLY_SETTING, PrefScope.SYNCED, false)
 public val SubtitlesLanguagePref: Pref<String> = stringPref(SUBTITLES_SETTING, PrefScope.SYNCED)
+/** Skips quiet stretches while playing; off by default. */
+public val SkipSilencePref: Pref<Boolean> = boolPref(SKIP_SILENCE_SETTING, PrefScope.SYNCED, false)
+/** Evens out loudness between videos; off by default. */
+public val NormalizeVolumePref: Pref<Boolean> = boolPref(NORMALIZE_VOLUME_SETTING, PrefScope.SYNCED, false)
 
 /** Everything the player reads from settings, read once per load. */
 public data class PlaybackPrefs(

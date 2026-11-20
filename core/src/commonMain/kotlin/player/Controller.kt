@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
@@ -50,6 +51,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 public const val SPEED_SETTING: String = "player.speed"
+public const val SKIP_SILENCE_SETTING: String = "player.skipSilence"
+public const val NORMALIZE_VOLUME_SETTING: String = "player.normalizeVolume"
 public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 /** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
 public const val MUSIC_AUDIO_ONLY_SETTING: String = "player.musicAudioOnly"
@@ -141,7 +144,12 @@ public class PlayerController(
     /** Names the machine-translated track by its language tag; the UI sets it to a localised label. */
     public var translatedLabel: (String) -> String = { it }
 
+    /** Pauses after a while or at the end of the item; the player's menu drives it. */
+    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, library.clock)
+
     init {
+        scope.launch { library.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
+        scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
         scope.launch { engine.state.collect { onState(it) } }
         scope.launch { engine.events.collect { onEvent(it) } }
         scope.launch { library.segmentActions().collect { actions = it } }
@@ -282,6 +290,9 @@ public class PlayerController(
     /** One frame forward or back; ignored while playing. */
     public fun frameStep(forward: Boolean) { if (!engine.state.value.playing) engine.frameStep(forward) }
 
+    public fun setSkipSilence(on: Boolean) { scope.launch { library.set(SkipSilencePref, on) } }
+    public fun setNormalizeVolume(on: Boolean) { scope.launch { library.set(NormalizeVolumePref, on) } }
+
     public fun goLive(): Unit = engine.seekToLiveEdge()
 
     public fun setSpeed(speed: Float) {
@@ -406,6 +417,7 @@ public class PlayerController(
 
     public suspend fun close() {
         loadJob?.cancel()
+        sleepTimer.cancel()
         saveProgress()
         saveSession()
         meter.reset()
@@ -450,6 +462,7 @@ public class PlayerController(
         when (e) {
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
+                if (sleepTimer.itemEnded()) { saveSession(); return }
                 if (_loop.value && !np.live) { engine.seekTo(0); engine.play(); return }
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
