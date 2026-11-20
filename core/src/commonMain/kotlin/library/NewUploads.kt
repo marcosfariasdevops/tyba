@@ -8,6 +8,9 @@ public val NewUploadsPref: Pref<Boolean> = boolPref("notify.newUploads", false)
 /** How often the app checks in the background while [NewUploadsPref] is on. */
 public enum class BackgroundCheck(public val minutes: Long) { MIN_30(30), HOUR_1(60), HOURS_3(180), HOURS_6(360), HOURS_12(720) }
 
+/** Desktop: closing the window while [NewUploadsPref] is on leaves the app in the system tray. Device-only: another computer may have no tray. */
+public val CloseToTrayPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}desktop.closeToTray", true)
+
 public val BackgroundCheckPref: Pref<BackgroundCheck> = enumPref("notify.every", BackgroundCheck.HOUR_1)
 
 // why: a channel can list an old video again (made public, re-sorted); only recent ones are news

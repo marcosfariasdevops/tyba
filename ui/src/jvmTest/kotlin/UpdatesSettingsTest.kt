@@ -30,8 +30,8 @@ class UpdatesSettingsTest {
         setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, section, {}, null) } }
 
     @Test
-    fun categoryHoldsSmartUpdatesAutoloadAndSources() =
-        assertEquals(listOf(SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD, SettingsSection.UPDATES_SOURCES), SettingsCategory.UPDATES.sections)
+    fun categoryHoldsNotificationsSmartUpdatesAutoloadAndSources() =
+        assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD, SettingsSection.UPDATES_SOURCES), SettingsCategory.UPDATES.sections)
 
     @Test
     fun toggleAndTierCadenceWriteTheSettings() = runComposeUiTest {
