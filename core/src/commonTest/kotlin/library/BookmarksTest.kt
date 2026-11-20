@@ -1,0 +1,59 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class BookmarksTest {
+    private fun item(id: String) = PlayItem("rss", id, ContentType.VIDEO, "T$id", "http://$id", "c", "Chan", "http://t/$id", 90)
+
+    @Test fun addEditDeleteKeepItemMetadata() = runTest {
+        var now = 100L
+        val lib = testLibrary(clock = { now })
+        val id = lib.addBookmark(item("a"), 30_000, "  intro  ")
+        val b = lib.db.bookmarks().list().single()
+        assertEquals("intro", b.note)
+        assertEquals("Ta", b.title)
+        assertEquals("Chan", b.creatorName)
+        assertEquals("http://t/a", b.thumbnail)
+        assertEquals(90L, b.durationSeconds)
+        assertEquals(100L, b.createdAtMillis)
+        assertEquals(item("a"), b.toPlayItem())
+        lib.setBookmarkNote(id, "   ")
+        assertNull(lib.db.bookmarks().list().single().note)
+        lib.setBookmarkNote(id, "x".repeat(500))
+        assertEquals(BOOKMARK_NOTE_MAX, lib.db.bookmarks().list().single().note!!.length)
+        lib.deleteBookmark(id)
+        assertEquals(emptyList(), lib.db.bookmarks().list())
+    }
+
+    @Test fun blankNoteAndNegativePositionAreNormalized() = runTest {
+        val lib = testLibrary()
+        lib.addBookmark(item("a"), -5, "")
+        val b = lib.db.bookmarks().list().single()
+        assertNull(b.note)
+        assertEquals(0L, b.positionMillis)
+    }
+
+    @Test fun itemBookmarksComeByPositionAndOnlyForThatItem() = runTest {
+        val lib = testLibrary()
+        lib.addBookmark(item("a"), 50_000)
+        lib.addBookmark(item("a"), 10_000)
+        lib.addBookmark(item("b"), 20_000)
+        assertEquals(listOf(10_000L, 50_000L), lib.bookmarksOf(item("a")).first().map { it.positionMillis })
+    }
+
+    @Test fun groupsByItemNewestFirst() = runTest {
+        var now = 0L
+        val lib = testLibrary(clock = { now })
+        now = 1; lib.addBookmark(item("a"), 50_000)
+        now = 2; lib.addBookmark(item("b"), 5_000)
+        now = 3; lib.addBookmark(item("a"), 10_000)
+        val groups = groupBookmarks(lib.bookmarks().first())
+        assertEquals(listOf("a", "b"), groups.map { it.item.itemId })
+        assertEquals(listOf(10_000L, 50_000L), groups[0].bookmarks.map { it.positionMillis })
+    }
+}

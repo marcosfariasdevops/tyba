@@ -15,6 +15,7 @@ public sealed interface PlayerAction {
     public data object Previous : PlayerAction
     public data object Screenshot : PlayerAction
     public data object ToggleStats : PlayerAction
+    public data object AddBookmark : PlayerAction
 }
 
 /** [key] is a single printed character ("k", ",", "<", "5") or one of "Space", "Left", "Right", "Up", "Down". */
@@ -40,6 +41,7 @@ public fun shortcutFor(key: String, shift: Boolean, ctrl: Boolean, alt: Boolean 
         "n" -> if (shift) PlayerAction.Next else null
         "p" -> if (shift) PlayerAction.Previous else null
         "i" -> PlayerAction.ToggleStats
+        "b" -> PlayerAction.AddBookmark
         else -> k.singleOrNull()?.takeIf { it in '0'..'9' }?.let { PlayerAction.SeekToFraction((it - '0') / 10f) }
     }
 }

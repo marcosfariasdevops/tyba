@@ -67,6 +67,20 @@ public class BackupRejected(message: String) : Exception(message)
     val finished: Boolean = false,
     val updatedAtMillis: Long,
 )
+@Serializable internal data class BBookmark(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val positionMillis: Long,
+    val note: String? = null,
+    val createdAtMillis: Long,
+)
 @Serializable internal data class BWatchSession(
     val source: String,
     val itemId: String,
@@ -146,6 +160,8 @@ public class BackupRejected(message: String) : Exception(message)
     val folders: List<BFolder> = emptyList(),
     /** Null in backups made before watch sessions existed. */
     val watchSessions: List<BWatchSession>? = null,
+    /** Null in backups made before bookmarks existed. */
+    val bookmarks: List<BBookmark>? = null,
 )
 
 /** One backed-up table: [mapped] columns travel; [excluded] maps every other column to why it does not. Together they are every column of [table]. */
@@ -165,6 +181,8 @@ internal val BACKED_UP: List<TableMapping> = listOf(
     TableMapping("history", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind"), emptyMap()),
     TableMapping("part_progress", setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis"), emptyMap()),
     TableMapping("watch_sessions", setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis"), emptyMap()),
+    TableMapping("bookmarks", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "positionMillis", "note", "createdAtMillis"),
+        mapOf("id" to "the restore inserts new ids")),
     TableMapping("downloads",
         setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis"),
         mapOf(
@@ -203,6 +221,15 @@ internal fun BRepo.toEntity(addedAtMillis: Long) = Repo(url = url, publicKey = p
 
 internal fun Grant.toWire() = BGrant(extensionId = extensionId, domain = domain)
 internal fun BGrant.toEntity() = Grant(extensionId = extensionId, domain = domain)
+
+internal fun Bookmark.toWire() = BBookmark(
+    source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis,
+)
+internal fun BBookmark.toEntity() = Bookmark(
+    source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis,
+)
 
 internal fun WatchSession.toWire() = BWatchSession(
     source = source, itemId = itemId, type = type, title = title, creatorId = creatorId, creatorName = creatorName,
@@ -281,6 +308,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         partProgress = db.partProgress().list().map { it.toWire() },
         folders = folders.map { BFolder(it.name, it.createdAtMillis) },
         watchSessions = db.watchSessions().list().map { it.toWire() },
+        bookmarks = db.bookmarks().list().map { it.toWire() },
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -323,7 +351,7 @@ public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = de
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
 
-/** Replaces subscriptions, groups, grants, watch history, watch sessions, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists or watch sessions (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
     val b = preview.backup
     var dropped = 0
@@ -347,6 +375,10 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             if (b.watchSessions != null) {
                 db.watchSessions().deleteAll()
                 db.watchSessions().insertAll(b.watchSessions.map { it.toEntity() })
+            }
+            if (b.bookmarks != null) {
+                db.bookmarks().deleteAll()
+                db.bookmarks().insertAll(b.bookmarks.map { it.toEntity() })
             }
             val local = db.downloads().list().map { it.source to it.itemId }.toSet()
             db.downloads().insertAll(b.downloads.filter { (it.source to it.itemId) !in local }.map {

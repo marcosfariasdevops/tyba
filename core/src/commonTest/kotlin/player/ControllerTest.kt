@@ -110,6 +110,13 @@ class ControllerTest {
         assertEquals(false, c.nowPlaying.value!!.loading)
     }
 
+    @Test fun bookmarkStartOverridesResumePoint() = runTest {
+        val (l, e, c) = setup()
+        l.db.history().upsert(HistoryEntry(RSS_SOURCE, "a", ContentType.PODCAST, "t", "u", null, null, null, 60_000, 600_000, 1, false))
+        c.play(rss("a"), startMillis = 123_000)
+        assertEquals(123_000, e.loaded.last().startMillis)
+    }
+
     @Test fun audioSwitchesReachTheEngineAndSurviveARestart() = runTest {
         val (l, e, c) = setup()
         until { !e.silenceSkipped }
