@@ -40,6 +40,8 @@ public class ChannelTabs(
     private var hidden = Distractions()
     private var available: List<CreatorTab> = emptyList()
 
+    private val puller = PagePuller(scope, autoload, busy, pull = ::fetchMore)
+
     init {
         scope.launch {
             distractions.collect {
@@ -49,8 +51,6 @@ public class ChannelTabs(
             }
         }
     }
-
-    private val puller = PagePuller(scope, autoload, busy, pull = ::fetchMore)
 
     /** The selected tab's foot; follows the selection. */
     override val end: StateFlow<ListEnd> get() = puller.end

@@ -59,10 +59,6 @@ public class ExploreSession internal constructor(
     private val feeds = HashMap<Pair<String, String>, FeedState>()
     private var shownFeeding: Pair<String, List<Pair<String, String>>>? = null
 
-    init {
-        scope.launch { distractions.collect { hidden = it; update() } }
-    }
-
     /** Null until [show] gets a non-empty [feedable]. */
     public val state: StateFlow<ExploreState?> = flow.asStateFlow()
 
@@ -80,6 +76,10 @@ public class ExploreSession internal constructor(
 
     // why: Explore All spans many sources, so no single source's load stops it
     private val puller = PagePuller(scope, autoload, { flow.value?.source.let { it != null && it != EXPLORE_ALL && sourceBusy(it) } }, pull = ::fetchMore)
+
+    init {
+        scope.launch { distractions.collect { hidden = it; update() } }
+    }
 
     override val end: StateFlow<ListEnd> get() = puller.end
     override val loaded: StateFlow<Int> get() = puller.loaded
