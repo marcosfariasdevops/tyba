@@ -30,8 +30,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.ConnectException
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLServerSocket
@@ -137,6 +141,10 @@ public class SyncService(
 
     public val found: StateFlow<List<Found>> get() = discovery.found
 
+    private val _discovering = MutableStateFlow(false)
+    /** Whether mDNS started; false while sync is off or when it failed to start. */
+    public val discovering: StateFlow<Boolean> = _discovering.asStateFlow()
+
     public suspend fun identity(): DeviceIdentity = identity ?: lifecycle.withLock { identity ?: loadIdentity().also { identity = it } }
 
     private suspend fun loadIdentity(): DeviceIdentity =
@@ -159,7 +167,7 @@ public class SyncService(
             s.needClientAuth = true
             server = s
             _port.value = s.localPort
-            runCatching { discovery.start(me.id, name(), s.localPort) }
+            _discovering.value = runCatching { discovery.start(me.id, name(), s.localPort) }.isSuccess
             running = scope.launch {
                 launch { acceptLoop(s) }
                 launch { dialLoop() }
@@ -178,6 +186,7 @@ public class SyncService(
             sessions.values.forEach { it.close() }
             job.cancelAndJoin()
             runCatching { discovery.stop() }
+            _discovering.value = false
             _status.update { m -> m.mapValues { it.value.copy(connected = false) } }
         }
     }
@@ -202,8 +211,24 @@ public class SyncService(
         _pairing.value = null
     }
 
-/** Dials [addresses] in turn, until one answers, to pair; the outcome arrives in [pairing]. */
-    public suspend fun pair(vararg addresses: String) {
+    /** Pairs with what the user typed or scanned: a [PairLink] or one address. */
+    public suspend fun pairTo(text: String) {
+        val link = PairLink.parse(text)
+        if (link != null) pair(*link.addresses.toTypedArray(), expect = link.deviceId) else pair(text)
+    }
+
+    /** What this device's pairing QR code carries; null while sync is off. */
+    public suspend fun pairLink(): PairLink? {
+        val p = _port.value ?: return null
+        val addresses = localNetwork().map { a -> if (':' in a.address) "[${a.address}]:$p" else "${a.address}:$p" }
+        return PairLink(identity().id, name(), addresses).takeIf { addresses.isNotEmpty() }
+    }
+
+    /**
+     * Dials [addresses] in turn, until one answers, to pair; the outcome arrives in [pairing].
+     * With [expect], an address that leads to another device is skipped (a scanned [PairLink]).
+     */
+    public suspend fun pair(vararg addresses: String, expect: String? = null) {
         start()
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }
         if (targets.isEmpty()) return run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
@@ -211,7 +236,8 @@ public class SyncService(
         scope.launch {
             for ((address, target) in targets) {
                 val c = connect(target) ?: continue
-                handle(c, pairing = true, expect = null, address = address)
+                if (expect != null && deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != expect) { c.close(); continue }
+                handle(c, pairing = true, expect = expect, address = address)
                 return@launch
             }
             _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE)
@@ -268,10 +294,50 @@ public class SyncService(
         }
     }
 
+    /** The addresses this device dials [deviceId] at, in that order. */
+    public suspend fun knownAddresses(deviceId: String): List<KnownAddress> {
+        val p = dao.peer(deviceId)
+        val mdns = discovery.found.value.firstOrNull { it.deviceId == deviceId }?.addresses.orEmpty()
+        return (listOfNotNull(p?.address?.let { KnownAddress(it, AddressSource.MANUAL) }) +
+            mdns.map { KnownAddress(it, AddressSource.FOUND) } +
+            listOfNotNull(p?.lastAddress?.let { KnownAddress(it, AddressSource.LAST) })).distinctBy { it.address }
+    }
+
+    /** A test connection to [address] (a TLS handshake, no data): says whether a tyba device answers there, and which. */
+    public suspend fun probe(address: String): Probe = withContext(Dispatchers.IO) {
+        val target = parseAddress(address) ?: return@withContext Probe(address, Reach.INVALID)
+        val resolved = InetSocketAddress(target.hostString, target.port)
+        if (resolved.isUnresolved) return@withContext Probe(address, Reach.UNKNOWN_HOST)
+        val socket = syncTls(identity()).socketFactory.createSocket() as SSLSocket
+        try {
+            val started = System.nanoTime()
+            try {
+                socket.connect(resolved, CONNECT_TIMEOUT_MILLIS)
+            } catch (e: NoRouteToHostException) {
+                return@withContext Probe(address, Reach.NO_ROUTE)
+            } catch (e: ConnectException) {
+                return@withContext Probe(address, if ("unreachable" in e.message.orEmpty().lowercase()) Reach.NO_ROUTE else Reach.REFUSED)
+            } catch (e: SocketTimeoutException) {
+                return@withContext Probe(address, Reach.TIMED_OUT)
+            } catch (e: UnknownHostException) {
+                return@withContext Probe(address, Reach.UNKNOWN_HOST)
+            } catch (e: SocketException) {
+                return@withContext Probe(address, Reach.NO_ROUTE)
+            }
+            val millis = (System.nanoTime() - started) / 1_000_000
+            val id = runCatching {
+                socket.soTimeout = CONNECT_TIMEOUT_MILLIS
+                socket.startHandshake()
+                deviceIdOf(socket.session.peerCertificates.single() as X509Certificate)
+            }.getOrNull() ?: return@withContext Probe(address, Reach.NOT_TYBA, millis)
+            Probe(address, if (id == identity().id) Reach.THIS_DEVICE else Reach.REACHABLE, millis, id)
+        } finally {
+            runCatching { socket.close() }
+        }
+    }
+
     private suspend fun dialPeer(id: String) {
-        val p = dao.peer(id)
-        val mdns = discovery.found.value.firstOrNull { it.deviceId == id }?.addresses.orEmpty()
-        for (a in (listOfNotNull(p?.address) + mdns + listOfNotNull(p?.lastAddress)).distinct()) {
+        for (a in knownAddresses(id).map { it.address }) {
             if (sessions.containsKey(id)) return
             val target = parseAddress(a) ?: continue
             val c = connect(target) ?: continue
