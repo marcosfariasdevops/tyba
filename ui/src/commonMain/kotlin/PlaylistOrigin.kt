@@ -57,7 +57,7 @@ internal fun OriginChips(library: Library, origin: PlaylistOrigin) {
             val name = c.name ?: c.creatorId
             val open = stringResource(Res.string.origin_open_channel, name)
             AssistChip(
-                { shell.openChannel(c) }, { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                { shell.nav.openChannel(c) }, { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 Modifier.semantics { contentDescription = open },
                 leadingIcon = { Avatar(name, c.avatar, 20.dp) },
             )

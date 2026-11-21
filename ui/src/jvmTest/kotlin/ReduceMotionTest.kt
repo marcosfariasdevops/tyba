@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -26,10 +25,10 @@ class ReduceMotionTest {
     private fun firstIndexAfterReselect(reduce: Boolean): Int {
         var index = -1
         runComposeUiTest {
-            val flow = MutableSharedFlow<String>(extraBufferCapacity = 1)
+            val shell = testShell(stack = ListStack(Routes.LIBRARY))
             lateinit var state: androidx.compose.foundation.lazy.grid.LazyGridState
             setContent {
-                TestHost(testLibrary(), Accessibility(reduceMotion = reduce), testShell(reselected = flow)) {
+                TestHost(testLibrary(), Accessibility(reduceMotion = reduce), shell) {
                     state = rememberLazyGridState(initialFirstVisibleItemIndex = 150)
                     ScrollToTopOnReselect(Routes.LIBRARY, state)
                     LazyVerticalGrid(GridCells.Fixed(2), state = state) { items((0 until 200).toList()) { Text("item $it") } }
@@ -37,7 +36,7 @@ class ReduceMotionTest {
             }
             waitForIdle()
             mainClock.autoAdvance = false
-            flow.tryEmit(Routes.LIBRARY)
+            shell.nav.select(Destination.Library)
             mainClock.advanceTimeByFrame()
             mainClock.advanceTimeByFrame()
             index = state.firstVisibleItemIndex

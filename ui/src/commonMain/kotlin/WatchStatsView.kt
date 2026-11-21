@@ -115,8 +115,8 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod) {
         val linked = c.linkedCreatorId
         val channel = c.creatorId
         return when {
-            linked != null -> { { shell.openCreator(CreatorRoute(linked, c.name)) } }
-            channel != null -> { { shell.openChannel(ChannelRoute(c.source, channel, c.name)) } }
+            linked != null -> { { shell.nav.openCreator(CreatorRoute(linked, c.name)) } }
+            channel != null -> { { shell.nav.openChannel(ChannelRoute(c.source, channel, c.name)) } }
             else -> null
         }
     }

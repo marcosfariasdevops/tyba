@@ -40,7 +40,7 @@ public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE): Flow<List<F
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
     return combine(group, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
-        .flatMapLatest { (g, m, d, w) -> if (d.hasWords) withoutHiddenWords(d, limit) { n -> feedQuery(filter, g, m, d, w, n) } else feedQuery(filter, g, m, d, w, limit) }
+        .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, g, m, d, w, n) } else feedQuery(filter, g, m, d, w, limit) }
 }
 
 /** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (ADR 0026). */
@@ -55,7 +55,7 @@ private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow
     val fetch = MutableStateFlow(limit)
     emitAll(fetch.flatMapLatest { n ->
         query(n).transform { rows ->
-            val kept = rows.filterNot { d.hidesWords(it.title, it.creatorName) }
+            val kept = rows.filterNot { d.hides(Surface.FEED, it.candidate()) }
             if (kept.size >= limit || rows.size < n || n >= limit * OVERFETCH_MAX) emit(kept.take(limit)) else fetch.value = n * 2
         }
     })

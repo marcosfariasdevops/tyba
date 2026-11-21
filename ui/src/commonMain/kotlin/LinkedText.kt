@@ -166,10 +166,10 @@ internal fun LinkedText(
                 menuAt = tap
                 menuOpen = true
             }
-            UrlKind.CREATOR -> shell.openChannel(ChannelRoute(claim.source, t.id))
+            UrlKind.CREATOR -> shell.nav.openChannel(ChannelRoute(claim.source, t.id))
             UrlKind.PLAYLIST -> {
                 val ref = runCatching { library.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == t.id }
-                shell.openPlaylist(
+                shell.nav.openPlaylist(
                     RemotePlaylistRoute(
                         claim.source, t.id, ref?.title?.ifBlank { null } ?: playlistFallback, ref?.thumbnail, ref?.itemCount ?: -1L,
                         ref?.creator?.id, ref?.creator?.name, ref?.creator?.avatar,

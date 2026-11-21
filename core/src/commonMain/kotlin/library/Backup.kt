@@ -169,59 +169,6 @@ public class BackupRejected(message: String) : Exception(message)
     val creators: List<BCreator> = emptyList(),
 )
 
-/** One backed-up table: [mapped] columns travel; [excluded] maps every other column to why it does not. Together they are every column of [table]. */
-internal class TableMapping(val table: String, val mapped: Set<String>, val excluded: Map<String, String>)
-
-internal val BACKED_UP: List<TableMapping> = listOf(
-    TableMapping("subscriptions", setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify"),
-        mapOf("lastRefreshMillis" to "refresh state; the next refresh rebuilds it", "lastError" to "refresh state; the next refresh rebuilds it", "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it")),
-    TableMapping("user_groups", setOf("name", "position", "types", "sources", "allChannels", "autoCategory"),
-        mapOf("id" to "the restore inserts new ids")),
-    TableMapping("group_members", setOf("source", "creatorId"),
-        mapOf("groupId" to "travels inside BGroup.members; re-linked to the restored group's id, members without a backed-up subscription are dropped")),
-    TableMapping("repos", setOf("url", "publicKey"),
-        mapOf("addedAtMillis" to "set to the backup's createdAtMillis on restore; local repos are not exported")),
-    TableMapping("grants", setOf("extensionId", "domain"), emptyMap()),
-    TableMapping("settings", setOf("key", "value"), emptyMap()), // rows: device-only keys stay on the device, both directions
-    TableMapping("history", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind"), emptyMap()),
-    TableMapping("part_progress", setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis"), emptyMap()),
-    TableMapping("watch_sessions", setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis"), emptyMap()),
-    TableMapping("bookmarks", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "positionMillis", "note", "createdAtMillis"),
-        mapOf("id" to "the restore inserts new ids")),
-    TableMapping("downloads",
-        setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis"),
-        mapOf(
-            "status" to "derived on restore: DONE when the file exists, else MISSING",
-            "downloadedBytes" to "transfer progress", "totalBytes" to "transfer progress",
-            "attempts" to "retry state of this device", "retryAtMillis" to "retry state of this device", "error" to "retry state of this device",
-        )),
-    TableMapping("playlists", setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar", "rules"),
-        mapOf("id" to "the restore inserts new ids")),
-    TableMapping("linked_creators", setOf("name", "avatarSource", "avatarCreatorId", "createdAtMillis"), mapOf("id" to "the restore inserts new ids")),
-    TableMapping("linked_members", setOf("source", "creatorId"),
-        mapOf("linkId" to "travels inside BCreator.members; re-linked to the restored creator", "position" to "the order of BCreator.members")),
-    TableMapping("playlist_folders", setOf("name", "createdAtMillis"), mapOf("id" to "the restore inserts new ids")),
-    TableMapping("playlist_folder_members", emptySet(),
-        mapOf("folderId" to "travels as BPlaylist.folders, indexes into Backup.folders", "playlistId" to "travels inside BPlaylist")),
-    TableMapping("smart_exclusions", setOf("source", "itemId"), mapOf("playlistId" to "travels inside BPlaylist.excluded")),
-    TableMapping("playlist_items", setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis"),
-        mapOf("playlistId" to "re-linked to the restored playlist")),
-)
-
-/** Tables a backup leaves out entirely, with why. */
-internal val NOT_BACKED_UP: Map<String, String> = mapOf(
-    "feed_items" to "cache; the next refresh refetches",
-    "channel_cache" to "cache",
-    "item_categories" to "cache; refetched by categorizing",
-    "extensions" to "code is reinstalled from the trusted repos",
-    "extension_store" to "an extension's private state on this device",
-    "queue" to "the play queue belongs to this device's session",
-    "sync_log" to "device sync's change log; a restore is logged as new changes",
-    "sync_state" to "this device's sync identity and clock",
-    "sync_devices" to "the sync group; pairing rebuilds it",
-    "sync_peers" to "how this device reaches the others",
-)
-
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 
@@ -284,7 +231,7 @@ internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = 
     rules = rules, folders = folders, excluded = excluded.map { BItemKey(it.source, it.itemId) },
 )
 internal fun BPlaylist.toEntity() = Playlist(
-    id = builtin?.let(::builtinPlaylistId) ?: remoteSource?.let { s -> remoteId?.let { remotePlaylistId(s, it) } } ?: newRowId(),
+    id = derivedPlaylistId(builtin, remoteSource, remoteId) ?: newRowId(),
     name = name, builtin = builtin, createdAtMillis = createdAtMillis, remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
     remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar, rules = rules,
 )
