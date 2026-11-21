@@ -77,6 +77,7 @@ private class FeedArgs(filter: FeedFilter, group: Group?, d: Distractions, hideW
     val sources = filter.sources.toList()
     val showShorts = !d.hideShorts
     val showLives = !d.hideLives
+    val showMembersOnly = !d.hideMembersOnly
     val showWatched = !hideWatched
     val frequencies = filter.frequencies.map { it.name }
     val categories = filter.categories.toList()
@@ -88,15 +89,15 @@ private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryM
     when {
         categories.isEmpty() -> dao.observeFiltered(
             noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showWatched, frequencies.isEmpty(), frequencies, limit,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, limit,
         )
         mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
             noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
         )
         else -> dao.observeFilteredByItemCategory(
             noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
         )
     }
 }
