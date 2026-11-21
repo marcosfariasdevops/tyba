@@ -243,7 +243,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card (the top bar draws its own); an explicit mode picks it regardless of width
             val floatingPlayer = if (uiLayout == UiLayout.AUTO) !topNav && maxWidth >= Sizes.railWindow else rail
             navigator.layout = layout
-            val wide = maxWidth >= Sizes.wideWindow
+            val wide = maxWidth >= Sizes.settingsTwoPane
             val shell = remember(navigator, layout, wide) { Shell(navigator, layout, wide) }
             LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, navigator) } }
             LaunchedEffect(player) {
