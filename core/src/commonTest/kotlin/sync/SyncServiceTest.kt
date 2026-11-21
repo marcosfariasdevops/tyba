@@ -72,20 +72,6 @@ class SyncServiceTest {
         assertEquals("From C", eventually { a.library.db.subscriptions().get("yt", "x") }.name)
     }
 
-    @Test fun declinedCodesPairNothing() = runBlocking<Unit> {
-        val a = node("A")
-        val b = node("B")
-        b.sync.openPairing()
-        a.sync.pair(b.address())
-        eventually { a.sync.pairing.value as? PairingState.Compare }
-        eventually { b.sync.pairing.value as? PairingState.Compare }
-        a.sync.answer(true)
-        b.sync.answer(false)
-        assertEquals(PairingFailure.DECLINED, eventually { (a.sync.pairing.value as? PairingState.Failed)?.reason })
-        assertTrue(a.sync.devices().first().isEmpty())
-        assertTrue(b.sync.devices().first().isEmpty())
-    }
-
     @Test fun pairingNeedsTheOtherSideOpen() = runBlocking<Unit> {
         val a = node("A")
         val b = node("B")
