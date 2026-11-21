@@ -1,0 +1,34 @@
+<resources>
+    <string name="shortcuts_title">Keyboard shortcuts</string>
+    <string name="shortcuts_close">Close</string>
+    <string name="shortcuts_group_app">App</string>
+    <string name="shortcuts_group_player">Player</string>
+    <string name="shortcuts_quit">Quit</string>
+    <string name="shortcuts_close_window">Close window</string>
+    <string name="shortcuts_settings">Open Settings</string>
+    <string name="shortcuts_feed">Go to Feed</string>
+    <string name="shortcuts_library">Go to Library</string>
+    <string name="shortcuts_browse">Go to Browse</string>
+    <string name="shortcuts_search">Search</string>
+    <string name="shortcuts_lock">Lock now</string>
+    <string name="shortcuts_refresh">Refresh the feed</string>
+    <string name="shortcuts_pip">Toggle picture-in-picture</string>
+    <string name="shortcuts_miniplayer">Toggle the mini-player</string>
+    <string name="shortcuts_help">Show this list</string>
+    <string name="shortcuts_play">Play or pause</string>
+    <string name="shortcuts_seek10">Back or forward 10 seconds</string>
+    <string name="shortcuts_seek5">Back or forward 5 seconds</string>
+    <string name="shortcuts_volume">Volume up or down</string>
+    <string name="shortcuts_fullscreen">Fullscreen</string>
+    <string name="shortcuts_theater">Theater mode</string>
+    <string name="shortcuts_mute">Mute</string>
+    <string name="shortcuts_subtitles">Subtitles on or off</string>
+    <string name="shortcuts_frame">Previous or next frame (paused)</string>
+    <string name="shortcuts_speed">Slower or faster</string>
+    <string name="shortcuts_skip">Previous or next item</string>
+    <string name="shortcuts_stats">Stats overlay</string>
+    <string name="shortcuts_bookmark">Add a bookmark</string>
+    <string name="shortcuts_fraction">Jump to 0% to 90%</string>
+    <string name="shortcuts_screenshot">Save a screenshot</string>
+    <string name="shortcuts_leave">Leave the player</string>
+</resources>
