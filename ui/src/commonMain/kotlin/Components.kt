@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.Constraints
@@ -380,6 +383,24 @@ internal fun LoadingBar(visible: Boolean) = Box(
     },
 ) { if (visible) LinearWavyProgressIndicator(Modifier.fillMaxWidth()) }
 
+/** Dialog confirm action: a [TextButton] with a leading [icon] before the [label]. */
+@Composable
+internal fun ConfirmButton(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    color: Color = Color.Unspecified,
+) {
+    TextButton(onClick, modifier, enabled, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+        // why: an Unspecified tint draws the vector black instead of in the button colour
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize), tint = color.takeOrElse { LocalContentColor.current })
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(label, color = color)
+    }
+}
+
 @Composable
 internal fun ConfirmDialog(
     title: String,
@@ -388,15 +409,14 @@ internal fun ConfirmDialog(
     onDismiss: () -> Unit,
     text: String? = null,
     destructive: Boolean = false,
+    icon: ImageVector = if (destructive) Icons.Default.Delete else Icons.Default.Check,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = text?.let { { Text(it) } },
         confirmButton = {
-            TextButton({ onDismiss(); onConfirm() }) {
-                Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
-            }
+            ConfirmButton(confirmLabel, icon, { onDismiss(); onConfirm() }, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )

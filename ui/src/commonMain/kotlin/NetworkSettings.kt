@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -162,7 +164,7 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
                 }
             }
         },
-        confirmButton = { TextButton({ onSave(parsed) }, enabled = valid) { Text(stringResource(Res.string.common_save)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { onSave(parsed) }, enabled = valid) },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
@@ -183,7 +185,7 @@ private fun UrlDialog(current: String, onDismiss: () -> Unit, onSave: (String) -
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
         },
-        confirmButton = { TextButton({ url?.let(onSave) }, enabled = url != null) { Text(stringResource(Res.string.common_save)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { url?.let(onSave) }, enabled = url != null) },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }

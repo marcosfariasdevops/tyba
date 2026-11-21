@@ -9,7 +9,8 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 
-public const val SYNC_PROTOCOL: Int = 1
+/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). */
+public const val SYNC_PROTOCOL: Int = 2
 private const val MAX_FRAME_BYTES = 32 * 1024 * 1024
 
 /** One frame of the sync protocol: a 4-byte length, then this as JSON. */
@@ -19,13 +20,16 @@ public sealed interface Message {
     @Serializable @SerialName("hello")
     public data class Hello(val name: String, val dbVersion: Int, val protocol: Int = SYNC_PROTOCOL, val pairing: Boolean = false) : Message
 
-    /** Send me your changes after [after]. */
+    /** Send me your changes of [tables] after [after], and those of [full] from the start. */
     @Serializable @SerialName("pull")
-    public data class Pull(val after: Long) : Message
+    public data class Pull(val after: Long, val tables: List<String>, val full: List<String> = emptyList()) : Message
 
-    /** A page of changes; [more]: further pages follow right away, so the receiver applies them together. */
+    /**
+     * A page of changes; [more]: further pages follow right away, so the receiver applies them together.
+     * [remaining]: how many changes the pages still to come of this batch carry, for a progress bar.
+     */
     @Serializable @SerialName("changes")
-    public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long) : Message
+    public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long, val remaining: Long = 0) : Message
 
     @Serializable @SerialName("now")
     public data class Now(val state: RemotePlayback?) : Message

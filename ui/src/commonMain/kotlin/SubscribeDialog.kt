@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -94,9 +96,9 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
             }
         },
         confirmButton = {
-            TextButton({
+            ConfirmButton(stringResource(Res.string.subscribe_confirm), Icons.Default.Check, {
                 scope.launch { library.subscriptions.subscribe(source, creator, ticked, pending.toList()); onSubscribed(); onDismiss() }
-            }) { Text(stringResource(Res.string.subscribe_confirm)) }
+            })
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.subscribe_cancel)) } },
     )

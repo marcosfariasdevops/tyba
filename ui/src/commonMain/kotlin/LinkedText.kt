@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -276,7 +277,7 @@ private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trus
                 }
             }
         },
-        confirmButton = { TextButton({ onOpen(trust) }) { Text(stringResource(Res.string.link_open)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.link_open), Icons.AutoMirrored.Filled.OpenInNew, { onOpen(trust) }) },
         dismissButton = {
             Row {
                 TextButton({

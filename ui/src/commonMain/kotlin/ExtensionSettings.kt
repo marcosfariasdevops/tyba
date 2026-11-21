@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.Check
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
@@ -223,7 +224,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
                     domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
                 }
             },
-            confirmButton = { TextButton({ approval = null; doInstall(url, entry, true) }) { Text(stringResource(Res.string.ext_approve)) } },
+            confirmButton = { ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, { approval = null; doInstall(url, entry, true) }) },
             dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
@@ -239,7 +240,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
                     Text(stringResource(Res.string.ext_trust_warning))
                 }
             },
-            confirmButton = { TextButton({ firstUse = null; input = ""; r.run { library.trustRepo(p) } }) { Text(stringResource(Res.string.ext_trust)) } },
+            confirmButton = { ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, { firstUse = null; input = ""; r.run { library.trustRepo(p) } }) },
             dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }

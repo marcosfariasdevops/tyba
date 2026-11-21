@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -63,8 +64,8 @@ public class Handoff(private val library: Library, private val controller: Playe
         }
         launch {
             // why: a stored playback was read on another clock and may be hours old, so it never counts as still playing
-            combine(sync.remote, library.pref(HandoffPref), library.pref(SyncOnPref)) { live, stored, on ->
-                if (on) live.values + listOfNotNull(stored?.copy(playing = false)) else emptyList()
+            combine(sync.remote, library.pref(HandoffPref), library.pref(SyncOnPref), handoffOn()) { live, stored, on, handoff ->
+                if (on && handoff) live.values + listOfNotNull(stored?.copy(playing = false)) else emptyList()
             }.collect { candidates ->
                 takeUp(candidates)?.let { onEvent(HandoffEvent.Prepared(it)) }
             }
@@ -89,11 +90,14 @@ public class Handoff(private val library: Library, private val controller: Playe
         val now = library.clock()
         val next = RemotePlayback(sync.identity().id, sync.name(), item, position, playing, now)
         publish(next)
-        if (library.prefValue(SyncOnPref) && (last?.playing != playing || now - storedAt >= STORE_EVERY_MILLIS)) {
+        if (library.prefValue(SyncOnPref) && handoffOn().first() && (last?.playing != playing || now - storedAt >= STORE_EVERY_MILLIS)) {
             storedAt = now
             library.set(HandoffPref, next)
         }
     }
+
+    // why: ADR 0031, handoff off (or sync paused) neither takes up a peer's playback nor stores this one's for the others
+    private fun handoffOn() = combine(library.pref(SyncType.HANDOFF.onPref), library.pref(SyncPausedPref)) { on, paused -> on && !paused }
 
     private fun publish(p: RemotePlayback?) {
         published = p

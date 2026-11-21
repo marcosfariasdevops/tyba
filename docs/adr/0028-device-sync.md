@@ -1,6 +1,6 @@
 # 0028: Device sync is peer to peer, row by row, with no server
 
-Status: accepted, 2026-11-20. Amends [0003](0003-extension-trust.md) and [0013](0013-restore-repo-trust.md). Issue #46.
+Status: accepted, 2026-11-20. Amends [0003](0003-extension-trust.md) and [0013](0013-restore-repo-trust.md). Issue #46. Amended by [0031](0031-selective-sync.md): each device picks the data types it syncs and can pause.
 
 ## Context
 The PRD has no server and no accounts, and named backups as "the future sync path". Users run tyba on several devices in any mix: two desktops, two phones, a tablet and a computer. Moving from one to another should feel seamless: the item and the queue the desktop was playing wait on the phone, settings match, and a feed the desktop refreshed shows on the phone without fetching it again. A backup file replaces data instead of merging it, and nobody wants to carry one around.
@@ -14,7 +14,7 @@ The PRD has no server and no accounts, and named backups as "the future sync pat
 
 ### Trust
 - **Identity.** Each device makes an EC P-256 key pair and a self-signed certificate on first use; its id is the SHA-256 fingerprint of the public key.
-- **Pairing** is done once. One device picks the other from the discovered list, or types its address. Both connect over TLS without trusting the other yet, run a commit-then-reveal exchange of nonces bound to both certificates, and show the same 6-digit code. The user confirms on both that the codes match. A man in the middle cannot pick a key that matches a code it learns only after committing. QR codes need a camera library and wait.
+- **Pairing** is done once. One device picks the other from the discovered list, or types its address. Both connect over TLS without trusting the other yet, run a commit-then-reveal exchange of nonces bound to both certificates, and show the same 6-digit code. The user confirms on both that the codes match. A man in the middle cannot pick a key that matches a code it learns only after committing. QR codes need a camera library and wait (since [0030](0030-pairing-qr-and-network-check.md): a QR code of a link the system camera opens).
 - **One sync group.** Pairing with any member joins the whole group: the member list (`sync_devices`) is itself synced, so the other members learn the new device. Removing a device deletes it for every member. Every connection after pairing is mutual TLS 1.3 that accepts only certificates in the list.
 - **Extensions follow the group (amends 0003 and 0013).** A paired device is a device the user already trusts, so repos (with their pinned key), installed extensions and grants sync without the restore dialog. An extension row is applied only if its signature verifies against the pinned key of its repo. A repo whose key differs from the one pinned here is not applied. Manual installs (ADR 0009) stay on their device.
 

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -131,7 +132,7 @@ internal fun playlistLabel(p: Playlist): String = when (p.builtin) {
 }
 
 @Composable
-internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: String, icon: ImageVector, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -139,7 +140,7 @@ internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: St
         text = {
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.playlists_name)) }, singleLine = true)
         },
-        confirmButton = { TextButton({ onDismiss(); onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(confirmLabel) } },
+        confirmButton = { ConfirmButton(confirmLabel, icon, { onDismiss(); onConfirm(name.trim()) }, enabled = name.isNotBlank()) },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
@@ -307,29 +308,29 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
 
     cloning?.let { p ->
         PlaylistNameDialog(
-            stringResource(Res.string.playlists_clone), stringResource(Res.string.playlists_clone_name, playlistLabel(p)), stringResource(Res.string.playlists_create),
+            stringResource(Res.string.playlists_clone), stringResource(Res.string.playlists_clone_name, playlistLabel(p)), stringResource(Res.string.playlists_create), Icons.Default.Add,
             { name -> scope.launch { open = library.clonePlaylist(p.id, name) } }, { cloning = null },
         )
     }
     if (importing) ImportPlaylistDialog(library, onAdded = { open = it }, onDismiss = { importing = false })
     if (creating) PlaylistNameDialog(
-        stringResource(Res.string.playlists_new), "", stringResource(Res.string.playlists_create),
+        stringResource(Res.string.playlists_new), "", stringResource(Res.string.playlists_create), Icons.Default.Add,
         { name -> scope.launch { library.createPlaylist(name) } }, { creating = false },
     )
     renaming?.let { p ->
         PlaylistNameDialog(
-            stringResource(Res.string.playlists_rename), p.name, stringResource(Res.string.playlists_save),
+            stringResource(Res.string.playlists_rename), p.name, stringResource(Res.string.playlists_save), Icons.Default.Check,
             { name -> scope.launch { library.renamePlaylist(p.id, name) } }, { renaming = null },
         )
     }
     foldersFor?.let { p -> FoldersDialog(p, folders, { f, on -> scope.launch { library.setInFolder(f, p.id, on) } }, { name -> scope.launch { library.setInFolder(library.createFolder(name), p.id, true) } }, { foldersFor = null }) }
     if (creatingFolder) PlaylistNameDialog(
-        stringResource(Res.string.folders_new), "", stringResource(Res.string.playlists_create),
+        stringResource(Res.string.folders_new), "", stringResource(Res.string.playlists_create), Icons.Default.Add,
         { name -> scope.launch { folder = library.createFolder(name) } }, { creatingFolder = false },
     )
     renamingFolder?.let { f ->
         PlaylistNameDialog(
-            stringResource(Res.string.folders_rename), f.name, stringResource(Res.string.playlists_save),
+            stringResource(Res.string.folders_rename), f.name, stringResource(Res.string.playlists_save), Icons.Default.Check,
             { name -> scope.launch { library.renameFolder(f.id, name) } }, { renamingFolder = null },
         )
     }
@@ -481,7 +482,7 @@ private fun FoldersDialog(p: Playlist, folders: List<FolderSummary>, onToggle: (
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.playlists_done)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.playlists_done), Icons.Default.Check, onDismiss) },
     )
 }
 

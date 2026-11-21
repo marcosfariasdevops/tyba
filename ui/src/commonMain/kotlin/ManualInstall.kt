@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FileDownload
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -82,7 +85,7 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
                 }
             },
             confirmButton = {
-                TextButton({ pending = pending.drop(1); r.run { library.installUnsigned(ext, approved = true); done = done + m.name } }) { Text(stringResource(Res.string.ext_install)) }
+                ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, { pending = pending.drop(1); r.run { library.installUnsigned(ext, approved = true); done = done + m.name } })
             },
             dismissButton = { TextButton({ pending = pending.drop(1) }) { Text(stringResource(Res.string.common_cancel)) } },
         )
@@ -103,7 +106,7 @@ private fun PasteDialog(onDismiss: () -> Unit, onSubmit: (manifest: String, code
                 OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 220.dp), label = { Text(stringResource(Res.string.ext_manual_code)) }, textStyle = mono)
             }
         },
-        confirmButton = { TextButton({ onSubmit(manifest, code) }, enabled = manifest.isNotBlank() && code.isNotBlank()) { Text(stringResource(Res.string.ext_manual_review)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.ext_manual_review), Icons.Default.Check, { onSubmit(manifest, code) }, enabled = manifest.isNotBlank() && code.isNotBlank()) },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }

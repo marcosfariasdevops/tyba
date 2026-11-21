@@ -137,7 +137,7 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
         }
     }
     if (naming) {
-        PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), onConfirm = { name ->
+        PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), Icons.Default.Add, onConfirm = { name ->
             scope.launch { val id = library.createPlaylist(name); library.addToPlaylist(id, item) }
             query = ""
         }, onDismiss = { naming = false })
