@@ -9,21 +9,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/** The order of the feed queries (FeedDao's NEWEST_FIRST): newest first, undated last, ties by source and id. */
+internal val newestFirst: Comparator<FeedItem> = compareBy<FeedItem> { it.publishedAtMillis == null }
+    .thenByDescending { it.publishedAtMillis }.thenByDescending { it.fetchedAtMillis }.thenBy { it.source }.thenBy { it.itemId }
+
 /**
- * The Feed's list: [items] is the newest [limit] items of the current filter, and the limit grows by [FEED_PAGE] as the end is reached.
+ * The Feed's list: [items] is the newest [limit] items of the current filter and text, and the limit grows by [FEED_PAGE] as the end is reached.
+ * Newer items written above never push shown ones out: the limit grows by as many first.
  * The feed is local, so it is never busy. Not thread-safe: call from one dispatcher (the UI's).
  */
 public class FeedPager(
     scope: CoroutineScope,
-    private val feed: (FeedFilter, Int) -> Flow<List<FeedItem>>,
+    private val feed: (FeedFilter, String, Int) -> Flow<List<FeedItem>>,
     autoload: Flow<Boolean> = flowOf(true),
     limit: Int = FEED_PAGE,
 ) : PagedList {
-    private val query = MutableStateFlow<Pair<FeedFilter, Int>?>(null)
+    private data class Query(val filter: FeedFilter, val text: String, val limit: Int)
+
+    private val query = MutableStateFlow<Query?>(null)
     private val itemsFlow = MutableStateFlow<List<FeedItem>?>(null)
     private var filter: FeedFilter? = null
+    private var text = ""
+    private var shownFor: Pair<FeedFilter, String>? = null
     private val puller = PagePuller(scope, autoload, pull = ::grow)
 
     /** How many items the list asks for now. */
@@ -36,7 +46,7 @@ public class FeedPager(
     init {
         scope.launch {
             @OptIn(ExperimentalCoroutinesApi::class)
-            query.filterNotNull().flatMapLatest { (f, l) -> feed(f, l) }.collect { itemsFlow.value = it; sync() }
+            query.filterNotNull().flatMapLatest { q -> feed(q.filter, q.text, q.limit).map { q to it } }.collect { (q, rows) -> show(q, rows) }
         }
     }
 
@@ -45,25 +55,43 @@ public class FeedPager(
     override fun nearEnd(): Unit = puller.nearEnd()
     override fun loadMore(): Unit = puller.loadMore()
 
-    /** A different filter starts over at one page; the first call keeps a restored [limit]. */
-    public fun setFilter(filter: FeedFilter) {
-        if (filter == this.filter) return
+    /** A different filter or [text] (matched in titles and channel names) starts over at one page; the first call keeps a restored [limit]. */
+    public fun setFilter(filter: FeedFilter, text: String = "") {
+        if (filter == this.filter && text == this.text) return
         if (this.filter != null) limit = FEED_PAGE
         this.filter = filter
-        query.value = filter to limit
+        this.text = text
+        query.value = Query(filter, text, limit)
         sync()
     }
 
     private fun grow() {
         val f = filter ?: return
         limit += FEED_PAGE
-        query.value = f to limit
+        query.value = Query(f, text, limit)
         sync()
     }
+
+    private fun show(q: Query, rows: List<FeedItem>) {
+        val shown = itemsFlow.value
+        // why: the list would jump under the reader if the oldest shown items fell past the limit, so the bigger read replaces this one
+        if (shown != null && shownFor == (q.filter to q.text) && pushesOut(shown, rows, q.limit)) {
+            val known = shown.mapTo(HashSet()) { it.source to it.itemId }
+            limit = q.limit + rows.count { (it.source to it.itemId) !in known }.coerceAtLeast(1)
+            query.value = q.copy(limit = limit)
+            return
+        }
+        shownFor = q.filter to q.text
+        itemsFlow.value = rows
+        sync()
+    }
+
+    private fun pushesOut(shown: List<FeedItem>, rows: List<FeedItem>, limit: Int) =
+        shown.isNotEmpty() && rows.size >= limit && newestFirst.compare(rows.last(), shown.last()) < 0
 
     // why: a full page means more may exist; the next one is asked for only once this one has arrived
     private fun sync() = puller.update(itemsFlow.value.let { it != null && it.size >= limit }, false, itemsFlow.value?.size ?: 0)
 }
 
 public fun Library.feedPager(scope: CoroutineScope, limit: Int = FEED_PAGE): FeedPager =
-    FeedPager(scope, ::feed, autoload(AutoloadList.FEED), limit)
+    FeedPager(scope, { f, t, n -> feed(f, n, t) }, autoload(AutoloadList.FEED), limit)

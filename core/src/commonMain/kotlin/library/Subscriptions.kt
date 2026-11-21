@@ -4,14 +4,22 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 public data class ImportResult(val added: Int, val existing: Int, val groups: Int, val skipped: Int = 0)
 
 /** Subscription reads and writes; the one place the UI goes through for them. */
 public class Subscriptions internal constructor(private val library: Library) {
     private val db get() = library.db
+    private val importsFlow = MutableStateFlow(0)
+
+    /** How many imports added subscriptions since start, so the Feed can go to the newest items after one. */
+    public val imports: StateFlow<Int> = importsFlow.asStateFlow()
 
     public fun all(): Flow<List<Subscription>> = db.subscriptions().observe()
 
@@ -80,6 +88,7 @@ public class Subscriptions internal constructor(private val library: Library) {
         }
     }.also {
         if (it.added > 0) {
+            importsFlow.update { n -> n + 1 }
             library.refreshLater()
             library.fetchMissingAvatarsLater()
         }

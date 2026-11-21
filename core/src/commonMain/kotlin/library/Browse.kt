@@ -73,10 +73,17 @@ internal suspend fun Library.fetchSearch(query: String, targets: List<Pair<Strin
     }.awaitAll()
 }
 
-/** Interleaves the lists (source key to items) in the given order and de-duplicates by (id space, id). */
-internal suspend fun Library.mergeSearch(lists: List<Pair<String, List<SourcedItem>>>): List<SourcedItem> {
+/**
+ * Interleaves the lists (source key to items) in the given order and de-duplicates by (id space, id).
+ * With [shown], the merge only adds to it: [shown] keeps its order and the items it lacks follow.
+ */
+internal suspend fun Library.mergeSearch(lists: List<Pair<String, List<SourcedItem>>>, shown: List<SourcedItem> = emptyList()): List<SourcedItem> {
     val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.parsedManifest()?.idSpace ?: it }
-    return dedupe(interleave(lists.map { it.second })) { spaces.getValue(it.source) to it.item.id }
+    val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
+    val merged = dedupe(interleave(lists.map { it.second }), id)
+    if (shown.isEmpty()) return merged
+    val known = shown.mapTo(HashSet(), id)
+    return shown + merged.filter { id(it) !in known }
 }
 
 /**
