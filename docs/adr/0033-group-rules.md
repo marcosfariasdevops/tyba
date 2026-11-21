@@ -1,4 +1,4 @@
-# 0030: A group is a rule, channels added by hand and channels banned
+# 0033: A group is a rule, channels added by hand and channels banned
 
 Status: accepted, 2026-11-21. Supersedes [ADR 0029](0029-smart-groups.md).
 
