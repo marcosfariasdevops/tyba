@@ -153,6 +153,8 @@ public class SyncService(
 ) {
     public val store: SyncStore = SyncStore(library.db, library.clock)
     private val dao get() = library.db.sync()
+    /** This device's switches: what it syncs, and what it pulls again in full. */
+    public val selection: SyncSelection = SyncSelection(library, store) { val me = identity().id; dao.devices().map { it.id }.filter { it != me } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycle = Mutex()
     private var running: Job? = null
@@ -218,7 +220,7 @@ public class SyncService(
                 launch { acceptLoop(s) }
                 launch { dialLoop() }
                 launch { while (isActive) { store.prune(); delay(PRUNE_EVERY_MILLIS) } }
-                launch { switches().distinctUntilChanged().drop(1).collect { syncNow() } }
+                launch { selection.switches.distinctUntilChanged().drop(1).collect { syncNow() } }
             }
         }
     }
@@ -308,10 +310,8 @@ public class SyncService(
         dao.deleteDevice(deviceId)
         dao.deletePeer(deviceId)
         sessions.remove(deviceId)?.close()
-        seenLock.withLock {
-            library.set(LastSeenPref, library.prefValue(LastSeenPref) - deviceId)
-            library.set(RefetchPref, library.prefValue(RefetchPref) - deviceId)
-        }
+        seenLock.withLock { library.set(LastSeenPref, library.prefValue(LastSeenPref) - deviceId) }
+        selection.forget(deviceId)
         _status.update { it - deviceId }
         _remote.update { it - deviceId }
     }
@@ -334,26 +334,6 @@ public class SyncService(
         kick.trySend(Unit)
     }
 
-    /**
-     * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection
-     * and gives this device's log entries of them new numbers, so what changed here while it was off goes out too (ADR 0031).
-     */
-    public suspend fun setSyncs(type: SyncType, on: Boolean) {
-        if (on && !library.prefValue(type.onPref)) {
-            val me = identity().id
-            val members = dao.devices().map { it.id }.filter { it != me }
-            seenLock.withLock {
-                val m = library.prefValue(RefetchPref)
-                library.set(RefetchPref, m + members.associateWith { m[it].orEmpty() + type })
-            }
-            if (store.enabled()) store.renumber(type.tables.toSet())
-        }
-        library.set(type.onPref, on)
-    }
-
-    private fun switches(): Flow<List<Boolean>> =
-        combine(listOf(library.pref(SyncPausedPref)) + SyncType.entries.map { library.pref(it.onPref) }) { it.toList() }
-
     /** The status view's state, kept current. */
     public fun overview(): Flow<SyncOverview> = flow {
         val me = identity().id
@@ -365,7 +345,7 @@ public class SyncService(
                 PeerOverview(d, status[d.id] ?: PeerStatus(false), seen[d.id], peers.firstOrNull { it.deviceId == d.id }?.lastSeenAtMillis, pending[d.id])
             }
         }
-        emitAll(combine(peers, switches(), rows, store.observeSize()) { p, sw, r, size ->
+        emitAll(combine(peers, selection.switches, rows, store.observeSize()) { p, sw, r, size ->
             SyncOverview(sw[0], p, SyncType.entries.mapIndexed { i, t -> TypeOverview(t, sw[i + 1], r[t] ?: 0) }, size)
         })
     }
@@ -503,19 +483,12 @@ public class SyncService(
             if (!register(c, me.id)) return
             try {
                 connected(c, address)
-                val selection = library.selection(c.peerId)
-                var refetched = selection.refetchTypes.isEmpty()
+                val exchange = selection.exchange(c.peerId)
                 val bye = session.run(
-                    c.channel, c.peerId, selection,
+                    c.channel, c.peerId, exchange.selection,
                     onCaughtUp = {
                         _status.update { s -> s[c.peerId]?.let { s + (c.peerId to it.copy(caughtUp = true, received = 0, toReceive = 0)) } ?: s }
-                        if (!refetched) {
-                            refetched = true
-                            seenLock.withLock {
-                                val left = library.prefValue(RefetchPref).let { m -> m + (c.peerId to (m[c.peerId].orEmpty() - selection.refetchTypes)) }
-                                library.set(RefetchPref, left.filterValues { it.isNotEmpty() })
-                            }
-                        }
+                        exchange.caughtUp()
                     },
                     onRemote = { onRemote(c.peerId, it) },
                     onIncoming = { received, remaining ->
