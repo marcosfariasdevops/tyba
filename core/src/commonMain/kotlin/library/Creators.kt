@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** One creator over subscriptions on different sources, linked by hand (ADR 0025). [avatarSource]/[avatarCreatorId] name the member whose avatar it shows; null = the first member's. */
+/** One creator over subscriptions on different sources, linked by hand (ADR 0026). [avatarSource]/[avatarCreatorId] name the member whose avatar it shows; null = the first member's. */
 @Entity(tableName = "linked_creators")
 public data class LinkedCreator(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

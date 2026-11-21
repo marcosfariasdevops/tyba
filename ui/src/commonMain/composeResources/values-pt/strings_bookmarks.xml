@@ -1,0 +1,14 @@
+<resources>
+    <string name="bookmarks_title">Marcadores</string>
+    <string name="bookmarks_add">Adicionar marcador</string>
+    <string name="bookmarks_add_at">Marcador em %1$s</string>
+    <string name="bookmarks_add_here">Marcar %1$s</string>
+    <string name="bookmarks_note">Nota (opcional)</string>
+    <string name="bookmarks_edit">Editar nota</string>
+    <string name="bookmarks_delete">Excluir marcador</string>
+    <string name="bookmarks_empty">Nenhum marcador ainda. Pressione B ou o botão de bandeira durante a reprodução para marcar um ponto.</string>
+    <string name="bookmarks_item_empty">Nenhum marcador neste item ainda.</string>
+    <string name="bookmarks_saved">Marcador salvo em %1$s</string>
+    <string name="bookmarks_go">Ir para o marcador</string>
+    <string name="bookmarks_no_note">Sem nota</string>
+</resources>

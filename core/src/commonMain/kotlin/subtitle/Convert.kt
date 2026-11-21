@@ -182,3 +182,24 @@ private fun bcc(t: String): List<Cue> {
         Cue((s * 1000).roundToLong(), (e * 1000).roundToLong(), esc(txt))
     }
 }
+
+/** WebVTT for a Podcasting 2.0 JSON transcript (`segments` of startTime, endTime, body, speaker); a missing endTime runs to the next start. Throws SubtitleConversionFailed when nothing parses. */
+public fun transcriptJsonToWebVtt(text: String): String {
+    val segments = ((runCatching { Json.parseToJsonElement(text.removePrefix("﻿")) }.getOrNull() as? JsonObject)?.get("segments") as? JsonArray).orEmpty()
+    val raw = segments.mapNotNull { c ->
+        val o = c as? JsonObject ?: return@mapNotNull null
+        val s = (o["startTime"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+        val body = (o["body"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val speaker = (o["speaker"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        Triple((s * 1000).roundToLong(), (o["endTime"] as? JsonPrimitive)?.doubleOrNull?.let { (it * 1000).roundToLong() }, (speaker?.let { "$it: " }.orEmpty()) + body)
+    }.sortedBy { it.first }
+    val cues = raw.mapIndexed { i, (s, e, t) -> Cue(s, e ?: raw.getOrNull(i + 1)?.first ?: (s + 5000), esc(t)) }
+    if (cues.isEmpty()) throw SubtitleConversionFailed("no cues in JSON transcript")
+    return buildString {
+        append("WEBVTT\n\n")
+        for (c in cues) {
+            val end = if (c.end > c.start) c.end else c.start + 1
+            append(stamp(c.start)).append(" --> ").append(stamp(end)).append('\n').append(c.text.trim()).append("\n\n")
+        }
+    }
+}

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 17,
-    "identityHash": "aea7261e364761664f1a7b260facdc81",
+    "identityHash": "533529b311e5686c03fe02f68279344c",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -208,7 +208,7 @@
       },
       {
         "tableName": "feed_items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `creatorName` TEXT NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `url` TEXT NOT NULL, `thumbnail` TEXT, `durationSeconds` INTEGER, `publishedAtMillis` INTEGER, `fetchedAtMillis` INTEGER NOT NULL, `membersOnly` INTEGER NOT NULL DEFAULT 0, `short` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`source`, `itemId`), FOREIGN KEY(`source`, `creatorId`) REFERENCES `subscriptions`(`source`, `creatorId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `creatorName` TEXT NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `url` TEXT NOT NULL, `thumbnail` TEXT, `durationSeconds` INTEGER, `publishedAtMillis` INTEGER, `fetchedAtMillis` INTEGER NOT NULL, `membersOnly` INTEGER NOT NULL DEFAULT 0, `short` INTEGER NOT NULL DEFAULT 0, `chaptersUrl` TEXT, `transcripts` TEXT, PRIMARY KEY(`source`, `itemId`), FOREIGN KEY(`source`, `creatorId`) REFERENCES `subscriptions`(`source`, `creatorId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "source",
@@ -286,6 +286,16 @@
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
+          },
+          {
+            "fieldPath": "chaptersUrl",
+            "columnName": "chaptersUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "transcripts",
+            "columnName": "transcripts",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1444,125 +1454,11 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_watch_sessions_startedAtMillis` ON `${TABLE_NAME}` (`startedAtMillis`)"
           }
         ]
-      },
-      {
-        "tableName": "linked_creators",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `avatarSource` TEXT, `avatarCreatorId` TEXT, `createdAtMillis` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "avatarSource",
-            "columnName": "avatarSource",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "avatarCreatorId",
-            "columnName": "avatarCreatorId",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "createdAtMillis",
-            "columnName": "createdAtMillis",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        }
-      },
-      {
-        "tableName": "linked_members",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`linkId` INTEGER NOT NULL, `source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`source`, `creatorId`), FOREIGN KEY(`linkId`) REFERENCES `linked_creators`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`source`, `creatorId`) REFERENCES `subscriptions`(`source`, `creatorId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
-          {
-            "fieldPath": "linkId",
-            "columnName": "linkId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "source",
-            "columnName": "source",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "creatorId",
-            "columnName": "creatorId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "position",
-            "columnName": "position",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "source",
-            "creatorId"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_linked_members_linkId",
-            "unique": false,
-            "columnNames": [
-              "linkId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_linked_members_linkId` ON `${TABLE_NAME}` (`linkId`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "linked_creators",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "linkId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
-            "table": "subscriptions",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "source",
-              "creatorId"
-            ],
-            "referencedColumns": [
-              "source",
-              "creatorId"
-            ]
-          }
-        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'aea7261e364761664f1a7b260facdc81')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '533529b311e5686c03fe02f68279344c')"
     ]
   }
 }

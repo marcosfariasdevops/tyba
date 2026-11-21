@@ -29,6 +29,7 @@ class ShortcutsTest {
         assertEquals(Previous, k("P", shift = true))
         assertEquals(Screenshot, k("s", ctrl = true))
         assertEquals(ToggleStats, k("i"))
+        assertEquals(AddBookmark, k("b"))
         for (n in 0..9) assertEquals(SeekToFraction(n / 10f), k("$n"))
     }
 

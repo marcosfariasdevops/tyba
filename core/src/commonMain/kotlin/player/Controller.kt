@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.advanceQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.retreatQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.upNext
 import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -89,6 +90,8 @@ public data class NowPlaying(
     /** 0-based index into [parts] while a parts/episodes item plays; null otherwise. */
     val partIndex: Int? = null,
     val audioQuality: AudioQuality = AudioQuality.HIGH,
+    /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
+    val transcript: List<TranscriptCue> = emptyList(),
 ) {
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
@@ -191,11 +194,12 @@ public class PlayerController(
         return scope.launch { block() }.also { loadJob = it }
     }
 
-    public fun open(item: PlayItem) { launchLoad { start(item, push = true) } }
+    /** Starts [item]; [startMillis] overrides the resume point (a bookmark). */
+    public fun open(item: PlayItem, startMillis: Long? = null) { launchLoad { start(item, push = true, startMillis = startMillis) } }
 
-    public suspend fun play(item: PlayItem): Unit = launchLoad { start(item, push = true) }.join()
+    public suspend fun play(item: PlayItem, startMillis: Long? = null): Unit = launchLoad { start(item, push = true, startMillis = startMillis) }.join()
 
-    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null) {
+    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null) {
         val current = _nowPlaying.value
         saveProgress()
         saveSession()
@@ -223,7 +227,7 @@ public class PlayerController(
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
             val prefs = library.playbackPrefs()
             val part = r.detail?.parts?.getOrNull(index ?: -1)
-            val start = if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
+            val start = startMillis ?: if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
             subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
@@ -232,7 +236,7 @@ public class PlayerController(
             engine.load(source)
             engine.setSpeed(p.speed)
             engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality)
+            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality, r.transcript)
             updateNavigation()
             if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
@@ -264,7 +268,7 @@ public class PlayerController(
         es.durationMillis?.let { seekTo(es.seekableStartMillis + ((it - es.seekableStartMillis) * f.coerceIn(0f, 1f)).toLong()) }
     }
 
-    /** Carries out [a] when it acts on playback and returns true; returns false for the window's and the view's own actions (fullscreen, theater, stats, screenshot). */
+    /** Carries out [a] when it acts on playback and returns true; returns false for the window's and the view's own actions (fullscreen, theater, stats, screenshot, bookmark). */
     public fun perform(a: PlayerAction): Boolean {
         when (a) {
             PlayerAction.TogglePlay -> togglePlay()
@@ -277,7 +281,7 @@ public class PlayerController(
             PlayerAction.ToggleSubtitles -> toggleSubtitles()
             PlayerAction.Next -> scope.launch { next() }
             PlayerAction.Previous -> scope.launch { previous() }
-            PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot -> return false
+            PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot, PlayerAction.AddBookmark -> return false
         }
         return true
     }

@@ -15,11 +15,11 @@ import kotlinx.coroutines.Dispatchers
         Repo::class, InstalledExtension::class, Grant::class, StoredValue::class, Setting::class,
         HistoryEntry::class, QueueEntry::class, DownloadEntry::class, Playlist::class, PlaylistEntry::class,
         ChannelCacheEntry::class, ItemCategory::class, PartProgress::class,
-        PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class,
+        PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class,
         LinkedCreator::class, LinkedMember::class,
     ],
-    version = 17,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17)],
+    version = 19,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -38,6 +38,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun partProgress(): PartProgressDao
     public abstract fun watchSessions(): WatchSessionDao
     public abstract fun creators(): CreatorDao
+    public abstract fun bookmarks(): BookmarkDao
 }
 
 // why: Room's KSP processor generates the actual for each target

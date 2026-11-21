@@ -71,6 +71,10 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
             durationSeconds = parseDuration(e.txt("itunes:duration")),
             publishedAtMillis = parseDate(if (atom) e.txt("published") ?: e.txt("updated") else e.txt("pubDate")),
             fetchedAtMillis = now,
+            chaptersUrl = e.kid("podcast:chapters")?.takeIf { it.at("type").let { t -> t == null || t.contains("json", true) } }?.at("url"),
+            transcripts = encodeTranscripts(e.kids("podcast:transcript").mapNotNull { t ->
+                t.at("url")?.let { TranscriptRef(it, t.at("type")) }
+            }),
         )
     }
     return ParsedFeed(title, link, image, items)

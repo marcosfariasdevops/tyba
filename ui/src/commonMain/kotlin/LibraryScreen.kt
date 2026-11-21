@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationDrawerItem
@@ -78,6 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
     QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
     HISTORY(Res.string.history_title, Icons.Default.History),
+    BOOKMARKS(Res.string.bookmarks_title, Icons.Default.Flag),
     PLAYLISTS(Res.string.playlists_title, Icons.AutoMirrored.Filled.PlaylistPlay),
     DOWNLOADS(Res.string.downloads_title, Icons.Default.Download),
 }
@@ -113,6 +115,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
                 when (section) {
                     LibrarySection.QUEUE -> QueueSection(library, width, tabs)
                     LibrarySection.HISTORY -> HistorySection(library, onPlay, width, tabs)
+                    LibrarySection.BOOKMARKS -> BookmarksSection(library, width, tabs)
                     LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, tabs)
                     LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, tabs)
                 }
@@ -151,7 +154,7 @@ private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> 
                     last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                // why: four segments at 360dp leave no room for the default 16dp side padding around "Downloads"
+                // why: five segments at 360dp leave no room for the default 16dp side padding around "Downloads"
                 contentPadding = PaddingValues(horizontal = Spacing.xs),
             ) { Text(stringResource(s.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
