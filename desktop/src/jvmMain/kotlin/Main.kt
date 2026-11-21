@@ -95,7 +95,6 @@ fun main() {
         markAnnounced = { library.set(TrayAnnouncedPref, true) },
         notice = { inTrayNotice() },
     )
-    val trayAvailable = visibility.state.value.trayAvailable
     val trayIcon by lazy { trayPixmaps(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")).use { it.readBytes() }) }
     val tray = TrayState()
     val feedRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -166,7 +165,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable, openFeed = feedRequests)
+                App(library, player, desktop = true, window = controls, lock = lock, tray = shown.trayAvailable, openFeed = feedRequests)
                 if (controls != null) ResizeEdges(state)
             }
         }

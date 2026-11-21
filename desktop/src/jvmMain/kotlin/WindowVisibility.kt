@@ -27,9 +27,7 @@ class WindowVisibility(
     private val markAnnounced: suspend () -> Unit,
     private val notice: suspend () -> Pair<String, String>,
 ) {
-    // why: GNOME has no tray without an extension; there "minimize when closed" minimizes the window instead
-    private val trayAvailable = nativeTray || awtTray
-    private val shown = MutableStateFlow(WindowShown(visible = true, raise = 0, native = nativeTray, trayAvailable = trayAvailable))
+    private val shown = MutableStateFlow(WindowShown(visible = true, raise = 0, native = nativeTray, trayAvailable = nativeTray || awtTray))
 
     val state: StateFlow<WindowShown> = shown.asStateFlow()
 
@@ -41,7 +39,8 @@ class WindowVisibility(
     /** A close request (button or shortcut); [CloseAction.Hide] has already hidden the window. */
     fun requestClose(): CloseAction {
         if (!closeMinimizes.value) return CloseAction.Quit
-        if (!trayAvailable) return CloseAction.Minimize
+        // why: GNOME has no tray without an extension; there "minimize when closed" minimizes the window instead
+        if (!shown.value.trayAvailable) return CloseAction.Minimize
         shown.update { it.copy(visible = false) }
         return CloseAction.Hide
     }
@@ -52,8 +51,8 @@ class WindowVisibility(
     /** A notification or feed-open request: the window shows and comes to the front even when already visible. */
     fun raise() = shown.update { it.copy(visible = true, raise = it.raise + 1) }
 
-    /** The StatusNotifierWatcher went away since start: the AWT tray takes over, or with none the window comes back rather than vanish. */
-    fun nativeTrayLost() = shown.update { it.copy(native = false, visible = it.visible || !awtTray) }
+    /** The StatusNotifierWatcher went away since start: the AWT tray takes over, or with none the window comes back and a later close minimizes rather than vanish. */
+    fun nativeTrayLost() = shown.update { it.copy(native = false, trayAvailable = awtTray, visible = it.visible || !awtTray) }
 
     /** Runs [send] with the notice the first time only, across launches. */
     suspend fun announceOnce(send: (String, String) -> Unit) {

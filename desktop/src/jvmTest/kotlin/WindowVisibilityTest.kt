@@ -70,6 +70,17 @@ class WindowVisibilityTest {
         window.nativeTrayLost()
         assertTrue(window.state.value.visible)
         assertFalse(window.state.value.trayShown)
+        assertFalse(window.state.value.trayAvailable)
+        assertEquals(CloseAction.Minimize, window.requestClose())
+        assertTrue(window.state.value.visible)
+    }
+
+    @Test fun aLaterCloseStillHidesWhenAwtTookOver() {
+        minimizes.value = true
+        val window = visibility(native = true, awt = true)
+        window.nativeTrayLost()
+        assertTrue(window.state.value.trayAvailable)
+        assertEquals(CloseAction.Hide, window.requestClose())
     }
 
     @Test fun aTrayClickShowsAndANotificationAlsoRaises() {
