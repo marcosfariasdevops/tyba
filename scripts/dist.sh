@@ -10,7 +10,7 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local
 [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
 SDK=$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null || true); SDK=${SDK:-$ANDROID_HOME}
 
-VERSION=$(sed -n 's/^version=//p' gradle.properties)
+VERSION=$(sh scripts/version.sh)
 DOWNLOADS=$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")
 OUT=${1:-$DOWNLOADS/tyba-$VERSION}
 EXT_SRC=${TYBA_EXT_SRC:-../tyba-extensions}

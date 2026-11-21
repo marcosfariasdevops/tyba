@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 STAGE=$1 OUT=$2
 command -v wixl >/dev/null || { echo "msi.sh: wixl not found; install msitools (sudo dnf install msitools)" >&2; exit 1; }
 
-VERSION=$(sed -n 's/^version=//p' gradle.properties)
+VERSION=$(sh scripts/version.sh)
 MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
 WORK=build/msi
 rm -rf "$WORK" && mkdir -p "$WORK"
@@ -16,6 +16,6 @@ magick -background none packaging/flatpak/io.gitlab.marcosfariasdev.tyba.svg -de
 find "$STAGE" -type f ! -name tyba.bat | sort \
   | wixl-heat --win64 -p "$STAGE/" --var var.SourceDir --directory-ref INSTALLDIR --component-group AppFiles > "$WORK/files.wxs"
 wixl -a x64 -o "$OUT" \
-  -D SourceDir="$STAGE" -D Win64=yes -D Version="$VERSION" -D MainClass="$MAIN" -D Icon="$WORK/tyba.ico" \
+  -D SourceDir="$STAGE" -D Win64=yes -D Version="${VERSION%%-*}" -D MainClass="$MAIN" -D Icon="$WORK/tyba.ico" \
   packaging/windows/tyba.wxs "$WORK/files.wxs"
 echo "$OUT"

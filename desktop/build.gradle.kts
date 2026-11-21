@@ -72,9 +72,11 @@ compose.desktop {
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         nativeDistributions {
             packageName = "tyba"
-            packageVersion = project.version.toString()
+            // why: installers take only digits, so a pre-release like 0.10.0-alpha.1 packages as 0.10.0
+            val numericVersion = project.version.toString().substringBefore('-')
+            packageVersion = numericVersion
             // why: a macOS package refuses a 0.x version, so the DMG/PKG lifts the major to 1
-            macOS { packageVersion = project.version.toString().replace(Regex("^0\\."), "1.") }
+            macOS { packageVersion = numericVersion.replace(Regex("^0\\."), "1.") }
             // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
             // the rest is what :desktop:suggestRuntimeModules lists
             modules("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.security.auth", "jdk.unsupported")

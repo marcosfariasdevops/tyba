@@ -10,3 +10,7 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.aboutlibraries) apply false
 }
+
+// why: the one app version (Settings > About, Android versionName, desktop packages) is the release tag `mstack release` makes
+val appVersion = providers.exec { commandLine("sh", file("scripts/version.sh").path) }.standardOutput.asText.get().trim()
+allprojects { version = appVersion }
