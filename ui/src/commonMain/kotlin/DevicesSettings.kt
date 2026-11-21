@@ -44,11 +44,10 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.core.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import java.net.Inet4Address
-import java.net.NetworkInterface
 
 @Composable
 internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
@@ -86,12 +85,6 @@ private fun ThisDeviceRows(library: Library) {
     )
     if (pairing) PairDialog(library) { pairing = false }
 }
-
-/** Every IPv4 address of an interface that is up, loopback left out: the LAN and VPN ones a user can type elsewhere. */
-private fun localAddresses(): List<String> = runCatching {
-    NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
-        .flatMap { i -> i.inetAddresses.toList().filterIsInstance<Inet4Address>().map { it.hostAddress } }
-}.getOrDefault(emptyList())
 
 @Composable
 private fun PairedDeviceRows(library: Library) {
@@ -177,7 +170,7 @@ private fun PairDialog(library: Library, onDismiss: () -> Unit) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                         others.forEach { f ->
-                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair("${hostPart(f.host)}:${f.port}") } })
+                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(*f.addresses.toTypedArray()) } })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address)) }, singleLine = true)
@@ -221,8 +214,6 @@ private fun PairDialog(library: Library, onDismiss: () -> Unit) {
         },
     )
 }
-
-private fun hostPart(host: String) = if (':' in host) "[$host]" else host
 
 private val PairingFailure.text
     get() = when (this) {
