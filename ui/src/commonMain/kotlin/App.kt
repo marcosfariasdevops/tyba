@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import org.jetbrains.compose.resources.getString
+import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffEvent
+import io.gitlab.marcosfariasdev.tyba.core.sync.Handoff
 import kotlinx.coroutines.delay
 import io.gitlab.marcosfariasdev.tyba.core.library.start
 import io.gitlab.marcosfariasdev.tyba.core.library.startupNotices
@@ -203,6 +206,16 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
             val currentShell by rememberUpdatedState(shell)
             LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, currentShell) } }
+            LaunchedEffect(player) {
+                Handoff(library, player.controller).run { e ->
+                    notices.show(
+                        when (e) {
+                            is HandoffEvent.Prepared -> getString(Res.string.handoff_from, e.deviceName)
+                            is HandoffEvent.PlayingElsewhere -> getString(Res.string.handoff_playing_on, e.deviceName)
+                        },
+                    )
+                }
+            }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; shell.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
                 if (d == Destination.Library) LibraryIcon(d.icon, activeDownloads, queueFeedback)

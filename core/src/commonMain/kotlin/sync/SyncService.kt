@@ -339,6 +339,7 @@ public class SyncService(
                 runSync(c)
             } finally {
                 sessions.remove(c.peerId, c)
+                _remote.update { m -> m[c.peerId]?.let { m + (c.peerId to it.copy(playing = false)) } ?: m }
                 _status.update { it + (c.peerId to (it[c.peerId] ?: PeerStatus(false)).copy(connected = false)) }
             }
         } catch (e: CancellationException) {
@@ -423,7 +424,9 @@ public class SyncService(
         }
     }
 
-    private fun onRemote(peer: String, state: RemotePlayback?) {
+    // why: [RemotePlayback.atMillis] is read on the sender's clock; on arrival it becomes this device's, so a position can be carried forward here
+    private fun onRemote(peer: String, received: RemotePlayback?) {
+        val state = received?.copy(atMillis = library.clock())
         val before = _remote.value[peer]
         _remote.update { if (state == null) it - peer else it + (peer to state) }
         val mine = local.value
