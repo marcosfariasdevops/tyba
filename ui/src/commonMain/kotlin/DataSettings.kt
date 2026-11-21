@@ -204,6 +204,11 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             modifier = Modifier.testTag("failed-entry"),
             onClick = LocalShell.current.nav::openFailedSubscriptions,
         ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
+        var adding by remember { mutableStateOf(false) }
+        ActionRow(stringResource(Res.string.data_add_feed), stringResource(Res.string.data_add_feed_hint), stringResource(Res.string.data_add_feed_action), !busy) { adding = true }
+        if (adding) AddFeedDialog(library) { adding = false }
+        ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
+        ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
         ChoiceRow(
             stringResource(Res.string.data_category_mode), stringResource(modeHint),
             listOf(
@@ -223,11 +228,6 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             onConfirm = { launchOp { library.clearCategories(); getString(Res.string.data_categories_cleared) } },
             onDismiss = { confirmClear = false },
         )
-        var adding by remember { mutableStateOf(false) }
-        ActionRow(stringResource(Res.string.data_add_feed), stringResource(Res.string.data_add_feed_hint), stringResource(Res.string.data_add_feed_action), !busy) { adding = true }
-        if (adding) AddFeedDialog(library) { adding = false }
-        ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
-        ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
     }
 
     Section(SettingsSection.BACKUP, shown) {

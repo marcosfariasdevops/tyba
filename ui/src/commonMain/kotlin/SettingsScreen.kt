@@ -52,6 +52,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -77,22 +78,30 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+/** The named heading a run of categories sits under, on the phone overview and in the wide side list; [ABOUT] has none, its category says it. */
+internal enum class CategoryGroup(val title: StringResource?) {
+    WATCHING(Res.string.settings_group_watching),
+    LIBRARY(Res.string.settings_group_library),
+    APP(Res.string.settings_group_app),
+    ABOUT(null),
+}
+
 // why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
-internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val overviewGroup: Int) {
-    PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, 0),
-    DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, 0),
-    APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, 0),
-    DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, 0),
-    UPDATES(Icons.Default.Update, Res.string.updates_title, Res.string.settings_updates_hint, 0),
-    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, 0),
-    ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, 0),
-    INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, 1),
-    EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, 1),
-    DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint, 1),
-    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint, 1),
-    DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, 1),
-    PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, 1),
-    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, 2);
+internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup) {
+    PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, CategoryGroup.WATCHING),
+    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.WATCHING),
+    DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, CategoryGroup.WATCHING),
+    INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, CategoryGroup.WATCHING),
+    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint, CategoryGroup.LIBRARY),
+    DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint, CategoryGroup.LIBRARY),
+    UPDATES(Icons.Default.Update, Res.string.updates_title, Res.string.settings_updates_hint, CategoryGroup.LIBRARY),
+    EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, CategoryGroup.LIBRARY),
+    APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, CategoryGroup.APP),
+    ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, CategoryGroup.APP),
+    DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, CategoryGroup.APP),
+    PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, CategoryGroup.APP),
+    DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.APP),
+    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT);
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
 }
@@ -198,11 +207,21 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                         Modifier.width(Sizes.settingsNav).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.md),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
-                        SettingsCategory.entries.forEach { c ->
-                            NavigationDrawerItem(
-                                label = { Text(stringResource(c.title)) }, selected = c == category,
-                                onClick = { if (c != category) onSection(c.sections.first()) }, icon = { Icon(c.icon, null) },
-                            )
+                        CategoryGroup.entries.forEachIndexed { i, group ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+                            // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
+                            group.title?.let {
+                                Text(
+                                    stringResource(it), Modifier.padding(start = Spacing.lg, top = Spacing.xs, bottom = Spacing.xs),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            SettingsCategory.entries.filter { it.group == group }.forEach { c ->
+                                NavigationDrawerItem(
+                                    label = { Text(stringResource(c.title)) }, selected = c == category,
+                                    onClick = { if (c != category) onSection(c.sections.first()) }, icon = { Icon(c.icon, null) },
+                                )
+                            }
                         }
                     }
                     VerticalDivider()
@@ -212,9 +231,10 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
             section == null -> {
                 AppBar(title, onBack)
                 SettingsPage {
-                    SettingsCategory.entries.groupBy { it.overviewGroup }.values.forEach { group ->
+                    CategoryGroup.entries.forEach { group ->
+                        group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
                         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                            group.forEach { c ->
+                            SettingsCategory.entries.filter { it.group == group }.forEach { c ->
                                 SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
                             }
                         }
