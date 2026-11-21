@@ -17,15 +17,13 @@ import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagePref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val ImageKind.title: StringResource
-    get() = when (this) {
-        ImageKind.THUMBNAIL -> Res.string.appearance_images_thumbnails
-        ImageKind.AVATAR -> Res.string.appearance_images_avatars
-        ImageKind.BANNER -> Res.string.appearance_images_banners
-    }
+private fun ImageKind.setting(metered: Boolean): Setting = when (this) {
+    ImageKind.THUMBNAIL -> if (metered) Setting.appearanceImagesThumbnailsMetered else Setting.appearanceImagesThumbnails
+    ImageKind.AVATAR -> if (metered) Setting.appearanceImagesAvatarsMetered else Setting.appearanceImagesAvatars
+    ImageKind.BANNER -> if (metered) Setting.appearanceImagesBannersMetered else Setting.appearanceImagesBanners
+}
 
 @Composable
 private fun imageQualityOptions(): List<Pair<ImageQuality, String>> = listOf(
@@ -59,7 +57,7 @@ private fun ImageRows(library: Library) {
     ImageKind.entries.forEach { kind ->
         val quality = rememberPref(library, imageQualityPref(kind))
         Box(Modifier.testTag("image-quality-${kind.name}")) {
-            ChoiceRow(stringResource(kind.title), null, imageQualityOptions(), quality.value) { quality.set(it) }
+            ChoiceRow(kind.setting(metered = false), imageQualityOptions(), quality.value) { quality.set(it) }
         }
     }
 }
@@ -72,33 +70,20 @@ private fun MeteredRows(library: Library) {
     val imagesOff = rememberPref(library, MeteredImagesOffPref)
     SettingNote(stringResource(if (metered) Res.string.datasaver_metered_now else Res.string.datasaver_metered_hint))
     Box(Modifier.testTag("metered-video")) {
-        ChoiceRow(stringResource(Res.string.datasaver_video), stringResource(Res.string.playback_quality_hint), withSame(qualityOptions()), video.value) { video.set(it) }
+        ChoiceRow(Setting.datasaverVideo, withSame(qualityOptions()), video.value) { video.set(it) }
     }
     Box(Modifier.testTag("metered-audio")) {
-        ChoiceRow(stringResource(Res.string.datasaver_audio), stringResource(Res.string.playback_audio_quality_hint), withSame(audioQualityOptions()), audio.value) { audio.set(it) }
+        ChoiceRow(Setting.datasaverAudio, withSame(audioQualityOptions()), audio.value) { audio.set(it) }
     }
     Box(Modifier.testTag("metered-images-off")) {
-        SwitchRow(stringResource(Res.string.datasaver_images_off), stringResource(Res.string.datasaver_images_off_hint), imagesOff.value) { imagesOff.set(it) }
+        SwitchRow(Setting.datasaverImagesOff, imagesOff.value) { imagesOff.set(it) }
     }
     ImageKind.entries.forEach { kind ->
         val image = rememberPref(library, meteredImagePref(kind))
         Box(Modifier.testTag("metered-image-${kind.name}")) {
-            ChoiceRow(stringResource(kind.title), stringResource(Res.string.appearance_images_hint), withSame(imageQualityOptions()), image.value, enabled = !imagesOff.value) {
+            ChoiceRow(kind.setting(metered = true), withSame(imageQualityOptions()), image.value, enabled = !imagesOff.value) {
                 image.set(it)
             }
         }
     }
 }
-
-/** Data saver settings, searched from Settings. */
-internal val DataSaverSearch = listOf(
-    SettingEntry(SettingsSection.IMAGES, Res.string.appearance_images_thumbnails, Res.string.appearance_images_hint),
-    SettingEntry(SettingsSection.IMAGES, Res.string.appearance_images_avatars, Res.string.appearance_images_hint),
-    SettingEntry(SettingsSection.IMAGES, Res.string.appearance_images_banners, Res.string.appearance_images_hint),
-    SettingEntry(SettingsSection.METERED, Res.string.datasaver_video, Res.string.playback_quality_hint),
-    SettingEntry(SettingsSection.METERED, Res.string.datasaver_audio, Res.string.playback_audio_quality_hint),
-    SettingEntry(SettingsSection.METERED, Res.string.datasaver_images_off, Res.string.datasaver_images_off_hint),
-    SettingEntry(SettingsSection.METERED, Res.string.appearance_images_thumbnails, Res.string.appearance_images_hint),
-    SettingEntry(SettingsSection.METERED, Res.string.appearance_images_avatars, Res.string.appearance_images_hint),
-    SettingEntry(SettingsSection.METERED, Res.string.appearance_images_banners, Res.string.appearance_images_hint),
-)

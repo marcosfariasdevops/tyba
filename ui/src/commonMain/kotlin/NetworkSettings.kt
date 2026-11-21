@@ -70,20 +70,20 @@ internal fun NetworkRows(library: Library) {
     var editUrl by remember { mutableStateOf(false) }
     SettingNote(stringResource(Res.string.net_hint))
     SettingRow(
-        stringResource(Res.string.net_proxy), proxy?.let(::proxyLabel) ?: stringResource(Res.string.net_off),
+        Setting.netProxy, proxy?.let(::proxyLabel) ?: stringResource(Res.string.net_off),
         Modifier.testTag("proxy-row"), onClick = { editProxy = true },
     )
     val services = DohService.entries.map { it to (it.brand ?: stringResource(if (it == DohService.OFF) Res.string.net_doh_off else Res.string.net_doh_custom)) }
-    ChoiceRow(stringResource(Res.string.net_doh), stringResource(Res.string.net_doh_hint), services, doh.service) { pick ->
+    ChoiceRow(Setting.netDoh, services, doh.service) { pick ->
         if (pick == DohService.CUSTOM) editUrl = true
         else scope.launch { library.pickDohService(pick) }
     }
     val variants = doh.service.variants
     if (variants.size > 1) {
         val labels = variants.map { it to stringResource(variantName(it.variant)) }
-        ChoiceRow(stringResource(Res.string.net_doh_filter), null, labels, doh) { pick -> scope.launch { library.pickDohVariant(pick) } }
+        ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { library.pickDohVariant(pick) } }
     }
-    if (doh == DohProvider.CUSTOM) SettingRow(stringResource(Res.string.net_doh_url), dohUrl, onClick = { editUrl = true })
+    if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
     if (editProxy) ProxyDialog(proxy, { editProxy = false }) { next ->
         editProxy = false
@@ -189,11 +189,3 @@ private fun UrlDialog(current: String, onDismiss: () -> Unit, onSave: (String) -
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
-
-/** Network settings (proxy, DNS-over-HTTPS), searched from Settings. */
-internal val NetworkSearch = listOf(
-    SettingEntry(SettingsSection.NETWORK, Res.string.net_proxy, Res.string.net_proxy_hint),
-    SettingEntry(SettingsSection.NETWORK, Res.string.net_doh, Res.string.net_doh_hint),
-    SettingEntry(SettingsSection.NETWORK, Res.string.net_doh_filter),
-    SettingEntry(SettingsSection.NETWORK, Res.string.net_doh_url, Res.string.net_doh_url_hint),
-)

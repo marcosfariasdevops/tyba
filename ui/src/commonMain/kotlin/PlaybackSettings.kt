@@ -40,37 +40,37 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     Section(SettingsSection.QUALITY, shown) {
         val quality = rememberPref(library, QualityPref)
-        ChoiceRow(stringResource(Res.string.playback_quality), stringResource(Res.string.playback_quality_hint), qualityOptions(), quality.value) { quality.set(it) }
+        ChoiceRow(Setting.playbackQuality, qualityOptions(), quality.value) { quality.set(it) }
         val audioQuality = rememberPref(library, AudioQualityPref)
         Box(Modifier.testTag("audio-quality")) {
-            ChoiceRow(stringResource(Res.string.playback_audio_quality), stringResource(Res.string.playback_audio_quality_hint), audioQualityOptions(), audioQuality.value) { audioQuality.set(it) }
+            ChoiceRow(Setting.playbackAudioQuality, audioQualityOptions(), audioQuality.value) { audioQuality.set(it) }
         }
         val music = rememberPref(library, MusicAudioOnlyPref)
-        SwitchRow(stringResource(Res.string.playback_music_audio_only), stringResource(Res.string.playback_music_audio_only_hint), music.value) { music.set(it) }
+        SwitchRow(Setting.playbackMusicAudioOnly, music.value) { music.set(it) }
         val skipSilence = rememberPref(library, SkipSilencePref)
-        SwitchRow(stringResource(Res.string.playback_skip_silence), stringResource(Res.string.playback_skip_silence_hint), skipSilence.value) { skipSilence.set(it) }
+        SwitchRow(Setting.playbackSkipSilence, skipSilence.value) { skipSilence.set(it) }
         val normalize = rememberPref(library, NormalizeVolumePref)
-        SwitchRow(stringResource(Res.string.playback_normalize_volume), stringResource(Res.string.playback_normalize_volume_hint), normalize.value) { normalize.set(it) }
+        SwitchRow(Setting.playbackNormalizeVolume, normalize.value) { normalize.set(it) }
     }
     Section(SettingsSection.HISTORY, shown) {
         val paused = rememberPref(library, HistoryPausedPref)
-        SwitchRow(stringResource(Res.string.playback_pause_history), stringResource(Res.string.playback_pause_history_hint), paused.value) { paused.set(it) }
+        SwitchRow(Setting.playbackPauseHistory, paused.value) { paused.set(it) }
     }
     Section(SettingsSection.GESTURES, shown) {
         val all = rememberPref(library, GesturesPref)
         Box(Modifier.testTag("gestures-all")) {
-            SwitchRow(stringResource(Res.string.gestures_enabled), stringResource(Res.string.gestures_enabled_hint), all.value) { all.set(it) }
+            SwitchRow(Setting.gesturesEnabled, all.value) { all.set(it) }
         }
         Gesture.entries.forEach { gesture ->
-            val (title, hint) = when (gesture) {
-                Gesture.SWIPE_UP_FULLSCREEN -> Res.string.gestures_swipe_up to null
-                Gesture.SWIPE_DOWN_EXIT_FULLSCREEN -> Res.string.gestures_swipe_down to null
-                Gesture.DRAG_VOLUME -> Res.string.gestures_volume to Res.string.gestures_volume_hint
-                Gesture.DOUBLE_TAP_SEEK -> Res.string.gestures_double_tap to Res.string.gestures_double_tap_hint
+            val setting = when (gesture) {
+                Gesture.SWIPE_UP_FULLSCREEN -> Setting.gesturesSwipeUp
+                Gesture.SWIPE_DOWN_EXIT_FULLSCREEN -> Setting.gesturesSwipeDown
+                Gesture.DRAG_VOLUME -> Setting.gesturesVolume
+                Gesture.DOUBLE_TAP_SEEK -> Setting.gesturesDoubleTap
             }
             val on = rememberPref(library, gesturePref(gesture))
             Box(Modifier.testTag("gesture-${gesture.name}")) {
-                SwitchRow(stringResource(title), hint?.let { stringResource(it) }, on.value, enabled = all.value) { on.set(it) }
+                SwitchRow(setting, on.value, enabled = all.value) { on.set(it) }
             }
         }
     }
@@ -89,19 +89,3 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         }
     }
 }
-
-/** Playback settings, searched from Settings. */
-internal val PlaybackSearch = listOf(
-    SettingEntry(SettingsSection.QUALITY, Res.string.playback_quality, Res.string.playback_quality_hint),
-    SettingEntry(SettingsSection.QUALITY, Res.string.playback_audio_quality, Res.string.playback_audio_quality_hint),
-    SettingEntry(SettingsSection.QUALITY, Res.string.playback_music_audio_only, Res.string.playback_music_audio_only_hint),
-    SettingEntry(SettingsSection.QUALITY, Res.string.playback_skip_silence, Res.string.playback_skip_silence_hint),
-    SettingEntry(SettingsSection.QUALITY, Res.string.playback_normalize_volume, Res.string.playback_normalize_volume_hint),
-    SettingEntry(SettingsSection.HISTORY, Res.string.playback_pause_history, Res.string.playback_pause_history_hint),
-    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint),
-    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_swipe_up),
-    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_swipe_down),
-    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_volume, Res.string.gestures_volume_hint),
-    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint),
-    SettingEntry(SettingsSection.LINKS, Res.string.links_title, Res.string.links_trusted),
-)

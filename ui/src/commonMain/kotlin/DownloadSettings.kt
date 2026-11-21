@@ -44,17 +44,17 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
     Section(SettingsSection.ARCHIVE, shown) {
-        SwitchRow(stringResource(Res.string.dlset_archive), stringResource(Res.string.dlset_archive_hint), archive.value) { archive.set(it) }
+        SwitchRow(Setting.dlsetArchive, archive.value) { archive.set(it) }
         ChoiceRow(
-            stringResource(Res.string.dlset_cap), stringResource(Res.string.dlset_cap_hint),
+            Setting.dlsetCap,
             CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap.value, enabled = archive.value,
         ) { cap.set(it) }
-        SwitchRow(stringResource(Res.string.dlset_wifi), checked = wifi.value, enabled = archive.value) { wifi.set(it) }
+        SwitchRow(Setting.dlsetWifi, checked = wifi.value, enabled = archive.value) { wifi.set(it) }
     }
 
     Section(SettingsSection.MANUAL, shown) {
         ChoiceRow(
-            stringResource(Res.string.dlset_quality), stringResource(Res.string.dlset_quality_hint),
+            Setting.dlsetQuality,
             listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(), quality.value,
         ) { quality.set(it) }
     }
@@ -89,12 +89,3 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         )
     }
 }
-
-/** Downloads settings, searched from Settings. */
-internal val DownloadsSearch = listOf(
-    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_archive, Res.string.dlset_archive_hint),
-    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_cap, Res.string.dlset_cap_hint),
-    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_wifi),
-    SettingEntry(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint),
-    SettingEntry(SettingsSection.LOCATION, Res.string.dlset_location),
-)

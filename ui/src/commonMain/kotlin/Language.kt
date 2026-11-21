@@ -74,7 +74,7 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
     val tag = language.value
     Section(SettingsSection.LANGUAGE, shown) {
         ChoiceRow(
-            stringResource(Res.string.lang_title), stringResource(Res.string.lang_hint),
+            Setting.langTitle,
             listOf<Pair<String?, String>>(null to stringResource(Res.string.lang_system)) + Languages, tag,
         ) { picked ->
             reopenLanguageSettings = picked != tag
@@ -88,20 +88,13 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
         val languages = (CAPTION_LANGUAGES + listOfNotNull(current.takeIf { it.isNotEmpty() && it != ORIGINAL_AUDIO })).distinct()
         val options = listOf("" to stringResource(Res.string.playback_audio_auto), ORIGINAL_AUDIO to stringResource(Res.string.playback_audio_original)) +
             languages.map { it to displayLanguage(it) }.sortedBy { it.second }
-        ChoiceRow(stringResource(Res.string.playback_audio), stringResource(Res.string.playback_audio_hint), options, current) { audio.set(it) }
+        ChoiceRow(Setting.playbackAudio, options, current) { audio.set(it) }
     }
     Section(SettingsSection.CAPTIONS, shown) {
         val captions = rememberPref(library, CaptionsLanguagePref)
         val app = java.util.Locale.getDefault().language
         val options = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app))) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
-        ChoiceRow(stringResource(Res.string.playback_captions), stringResource(Res.string.playback_captions_hint), options, captions.value) { captions.set(it) }
+        ChoiceRow(Setting.playbackCaptions, options, captions.value) { captions.set(it) }
     }
 }
-
-/** Language settings, searched from Settings. */
-internal val LanguageSearch = listOf(
-    SettingEntry(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint),
-    SettingEntry(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint),
-    SettingEntry(SettingsSection.CAPTIONS, Res.string.playback_captions, Res.string.playback_captions_hint),
-)

@@ -13,33 +13,8 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.text.Normalizer
 
-/**
- * A searchable setting: the section it lives in and the string resources of its row's title and hint.
- * why: each settings file lists its own entries beside its rows, so a new row is added to the index where it is written; SettingsSearchTest fails on a row that is missing.
- */
-internal class SettingEntry(val section: SettingsSection, val title: StringResource, val hint: StringResource? = null)
-
-/** Every settings file's entries, in the order of the categories. */
-internal val SettingsIndex: List<SettingEntry> = listOf(
-    PlaybackSearch,
-    LanguageSearch,
-    DistractionsSearch,
-    IntegrationsSearch,
-    DataSearch,
-    DownloadsSearch,
-    UpdatesSearch,
-    ExtensionsSearch,
-    AppearanceSearch,
-    AccessibilitySearch,
-    DataSaverSearch,
-    PrivacySearch,
-    NetworkSearch,
-    DevicesSearch,
-    AboutSearch,
-).flatten()
-
-/** An [entry] with its strings in the current language, and the names of the category and section it sits under. */
-internal class SettingText(val entry: SettingEntry, val title: String, val hint: String?, val category: String, val section: String?) {
+/** A [setting] with its strings in the current language, and the names of the category and section it sits under. */
+internal class SettingText(val setting: Setting, val title: String, val hint: String?, val category: String, val section: String?) {
     /** "Title — Category › Section"; a category with one section has no section to name. */
     val label: String get() = "$title — $category" + (section?.let { " › $it" } ?: "")
 }
@@ -50,7 +25,7 @@ internal fun searchKey(text: String): String =
 
 private val MARKS = Regex("\\p{M}+")
 
-/** The entries whose title and hint hold every word of [query]; those with the words in the title come first. */
+/** The settings whose title and hint hold every word of [query]; those with the words in the title come first. */
 internal fun searchSettings(query: String, texts: List<SettingText>): List<SettingText> {
     val words = searchKey(query).split(' ', '\t').filter { it.isNotEmpty() }
     if (words.isEmpty()) return emptyList()
@@ -65,24 +40,22 @@ internal fun searchSettings(query: String, texts: List<SettingText>): List<Setti
 internal fun rememberSettingTexts(): List<SettingText> {
     val language = stringResource(Res.string.nav_settings)
     return produceState(emptyList(), language) {
-        value = SettingsIndex.map { e ->
+        value = Setting.all.map { e ->
             SettingText(
-                e, getString(e.title), e.hint?.let { getString(it) }, getString(e.section.category.title),
+                e, getString(e.title), e.searchHint?.let { getString(it) }, getString(e.section.category.title),
                 if (e.section.category.sections.size > 1) getString(e.section.title) else null,
             )
         }
     }.value
 }
 
-/** The row a picked search result brings into view and flashes: the row in [section] titled [title]. */
+/** The row a picked search result brings into view and flashes: the one written from [setting]. */
 @Stable
 internal class SettingFocus {
-    class Target(val section: SettingsSection, val title: String)
-    var target by mutableStateOf<Target?>(null)
+    var target by mutableStateOf<Setting?>(null)
 }
 
 internal val LocalSettingFocus = staticCompositionLocalOf { SettingFocus() }
-internal val LocalSettingSection = staticCompositionLocalOf<SettingsSection?> { null }
 
 /** The results of [query] as rows; [onPick] gets the one tapped. */
 @Composable

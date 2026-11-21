@@ -71,11 +71,11 @@ internal fun AboutSettings(shown: SettingsSection?) {
             Text("tyba", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(Res.string.about_version, version), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        SettingRow(stringResource(Res.string.about_changelog), stringResource(Res.string.about_changelog_hint), onClick = { page = AboutPage.CHANGELOG }) { chevron() }
-        SettingRow(stringResource(Res.string.about_license), stringResource(Res.string.about_license_hint), onClick = { page = AboutPage.LICENSE }) { chevron() }
-        SettingRow(stringResource(Res.string.about_libraries), stringResource(Res.string.about_libraries_hint), onClick = { page = AboutPage.LIBRARIES }) { chevron() }
-        SettingRow(stringResource(Res.string.crash_reports), stringResource(Res.string.crash_reports_hint), onClick = { page = AboutPage.CRASHES }) { chevron() }
-        SettingRow(stringResource(Res.string.about_source), SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
+        SettingRow(Setting.aboutChangelog, onClick = { page = AboutPage.CHANGELOG }) { chevron() }
+        SettingRow(Setting.aboutLicense, onClick = { page = AboutPage.LICENSE }) { chevron() }
+        SettingRow(Setting.aboutLibraries, onClick = { page = AboutPage.LIBRARIES }) { chevron() }
+        SettingRow(Setting.crashReports, onClick = { page = AboutPage.CRASHES }) { chevron() }
+        SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -162,12 +162,3 @@ private fun ColumnScope.ChangelogEntries(text: String) {
         }
     }
 }
-
-/** About settings, searched from Settings. */
-internal val AboutSearch = listOf(
-    SettingEntry(SettingsSection.ABOUT, Res.string.about_changelog, Res.string.about_changelog_hint),
-    SettingEntry(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint),
-    SettingEntry(SettingsSection.ABOUT, Res.string.about_libraries, Res.string.about_libraries_hint),
-    SettingEntry(SettingsSection.ABOUT, Res.string.about_source),
-    SettingEntry(SettingsSection.ABOUT, Res.string.crash_reports, Res.string.crash_reports_hint),
-)
