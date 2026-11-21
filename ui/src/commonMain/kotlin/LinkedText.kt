@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -225,7 +226,7 @@ internal fun LinkedText(
         })
     }
     Box {
-        Text(
+        SelectionContainer { Text(
             annotated,
             modifier.pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -234,7 +235,7 @@ internal fun LinkedText(
                 }
             },
             color = color, style = style, maxLines = maxLines, overflow = overflow, inlineContent = spinner, onTextLayout = onTextLayout,
-        )
+        ) }
         menuItem?.let { item ->
             Box(Modifier.offset { IntOffset(menuAt.x.toInt(), menuAt.y.toInt()) }) {
                 ItemMenu(
