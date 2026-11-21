@@ -25,4 +25,9 @@
     <string name="feed_empty_all_watched">You've watched everything here</string>
     <string name="feed_search">Search the feed</string>
     <string name="feed_search_empty">Nothing in the feed matches “%1$s”.</string>
+    <string name="item_menu_play_next">Play next</string>
+    <string name="item_menu_queue">Queue</string>
+    <string name="item_menu_queued">Queued</string>
+    <string name="item_menu_later">Later</string>
+    <string name="item_menu_save">Save</string>
 </resources>

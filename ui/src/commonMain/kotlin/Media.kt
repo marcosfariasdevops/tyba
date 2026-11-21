@@ -73,6 +73,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.core.library.QueueChange
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -375,7 +379,11 @@ internal fun rememberItemPerform(actions: ItemActions, item: PlayItem, choosePla
 /** The channel's picture on a card: [url] when the source gave one, else the name's initial. */
 internal class CreatorAvatar(val url: String?)
 
-/** The one item menu: [extra], channel, then the actions core [ItemActions] offers in a list. */
+/**
+ * The one item menu: a bottom sheet on touch layouts and a 360dp card at the pointer otherwise. A header with the thumbnail, title and channel, a row of quick actions,
+ * then [extra] and the rest of what core [ItemActions] offers as rows.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ItemMenu(
     expanded: Boolean,
@@ -389,21 +397,100 @@ internal fun ItemMenu(
     val channel = if (creatorLink) creatorLink(item) else null
     var saving by remember { mutableStateOf(false) }
     val perform = rememberItemPerform(actions, item) { saving = true }
-    DropdownMenu(expanded, onDismiss) {
-        @Composable
-        fun entry(label: String, icon: ImageVector, enabled: Boolean = true, run: () -> Unit) =
-            DropdownMenuItem({ Text(label) }, { onDismiss(); run() }, leadingIcon = { Icon(icon, null) }, enabled = enabled)
-        extra.forEach { entry(it.label, it.icon, it.enabled, it.onClick) }
-        if (extra.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-        if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
-        val context = ItemContext.Menu(queueActions, creatorLink)
-        val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
-        offered.forEach { a ->
-            val (label, icon) = offerLook(a)
-            entry(stringResource(label), icon, enabled = a !is ItemOffer.Download || a.enabled) { perform(a) }
-        }
+    val context = ItemContext.Menu(queueActions, creatorLink)
+    val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
+    val touch = LocalShell.current.layout == NavLayout.BOTTOM || !LocalDesktop.current
+    val run: (ItemOffer) -> Unit = { onDismiss(); perform(it) }
+    if (expanded) {
+        if (touch) ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl)) }
+        else DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp)) }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
+}
+
+private fun ItemOffer.isQuick() = this is ItemOffer.PlayNext || this is ItemOffer.Queue || this is ItemOffer.SaveToPlaylist ||
+    (this is ItemOffer.Builtin && playlist == BuiltinPlaylist.WATCH_LATER)
+
+@Composable
+private fun ItemMenuBody(
+    item: PlayItem,
+    extra: List<ItemAction>,
+    channel: (() -> Unit)?,
+    offered: List<ItemOffer>,
+    onDismiss: () -> Unit,
+    run: (ItemOffer) -> Unit,
+    modifier: Modifier,
+) {
+    val shown = rememberBranded(item)
+    val quick = listOfNotNull(
+        offered.firstOrNull { it is ItemOffer.PlayNext },
+        offered.firstOrNull { it is ItemOffer.Queue },
+        offered.firstOrNull { it is ItemOffer.Builtin && it.playlist == BuiltinPlaylist.WATCH_LATER },
+        offered.firstOrNull { it is ItemOffer.SaveToPlaylist },
+    )
+    Column(modifier) {
+        Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Box(Modifier.size(96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                shown.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(shown.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                item.creatorName?.let { name ->
+                    val open = channel
+                    Text(
+                        name,
+                        if (open != null) Modifier.clickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button) { onDismiss(); open() } else Modifier,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                        color = if (open != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (quick.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceEvenly) {
+            quick.forEach { QuickAction(it, run) }
+        }
+        HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        extra.forEach { x -> MenuRow(x.label, x.icon, x.enabled) { onDismiss(); x.onClick() } }
+        if (channel != null && item.creatorName == null) MenuRow(stringResource(Res.string.channel_open), Icons.Default.AccountCircle) { onDismiss(); channel() }
+        offered.filterNot { it.isQuick() }.forEach { a ->
+            val (label, icon) = offerLook(a)
+            MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
+    DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+
+/** A big round tonal button with a short label; it is one click target named by the action's full label, and lit when the action is on. */
+@Composable
+private fun QuickAction(a: ItemOffer, run: (ItemOffer) -> Unit) {
+    val (label, icon) = offerLook(a)
+    val on = (a is ItemOffer.Queue && a.on) || (a is ItemOffer.Builtin && a.on)
+    val short = stringResource(
+        when (a) {
+            is ItemOffer.PlayNext -> Res.string.item_menu_play_next
+            is ItemOffer.Queue -> if (a.on) Res.string.item_menu_queued else Res.string.item_menu_queue
+            is ItemOffer.Builtin -> Res.string.item_menu_later
+            else -> Res.string.item_menu_save
+        },
+    )
+    val full = stringResource(label)
+    Column(
+        Modifier.width(72.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { run(a) }.padding(vertical = Spacing.xs)
+            .semantics(mergeDescendants = true) { contentDescription = full; selected = on },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Text(short, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Where an item's menu is open: under the overflow button, or at the pointer after a right-click or long-press. */
