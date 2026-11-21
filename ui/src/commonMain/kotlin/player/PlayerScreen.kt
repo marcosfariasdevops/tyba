@@ -164,6 +164,12 @@ import kotlin.math.roundToInt
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
+import androidx.compose.material.icons.filled.Flag
+import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.core.library.addBookmark
+import io.gitlab.marcosfariasdev.tyba.core.library.bookmarksOf
+import io.gitlab.marcosfariasdev.tyba.ui.BookmarkNoteDialog
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -196,6 +202,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val playing = es.playing
     val commentsMode = rememberPref(player.library, CommentsModePref).value
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
+    val bookmarkItem = np?.item
+    val bookmarks by remember(player.library, bookmarkItem) { bookmarkItem?.let { player.library.bookmarksOf(it) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    var bookmarkAt by remember { mutableStateOf<Long?>(null) }
+    // why: the spot is the position when the button or key is pressed, not when the dialog is confirmed
+    fun addBookmark() { if (np?.let { !it.live && !it.loading && it.error == null } == true) bookmarkAt = es.positionMillis }
 
     fun poke() { autoHide = autoHide.interact(now()) }
     // why: the last pointer decides what a tap on the video means, so a touchscreen laptop or a phone with a mouse each get their own
@@ -259,6 +270,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                 PlayerAction.ToggleTheater -> theater = !theater
                 PlayerAction.Screenshot -> shoot()
                 PlayerAction.ToggleStats -> showStats = !showStats
+                PlayerAction.AddBookmark -> addBookmark()
                 else -> {}
             }
         }
@@ -349,6 +361,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             onFullscreen = { platform.windowMode.setFullscreen(!fullscreen) },
                             onPip = platform.windowMode::enterPictureInPicture,
                             onPanel = { panelOpen = !panelOpen },
+                            bookmarks = bookmarks, onBookmark = ::addBookmark,
                             onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, scope = scope,
                             centerPlay = touch,
                         )
@@ -402,7 +415,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
                         Column(Modifier.width(panelW).fillMaxHeight()) {
                             if (titleBar) WindowTitleBar()
-                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW))
+                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, ::addBookmark, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW))
                         }
                     }
                 }
@@ -413,7 +426,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         if (n != null) Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
                             Details(n, es.positionMillis, controller::seekTo)
                             // why: comments can page forever, so a stacked panel sits above them where it stays reachable
-                            if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
+                            if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, ::addBookmark, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
                             comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                         }
                     }
@@ -422,6 +435,18 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             if (titleBar && !(sideBySide && !theater && panelOpen)) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
         }
         ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        val at = bookmarkAt
+        val current = np?.item
+        if (at != null && current != null) BookmarkNoteDialog(
+            stringResource(Res.string.bookmarks_add_at, formatTime(at)), "",
+            onSave = { note ->
+                scope.launch {
+                    player.library.addBookmark(current, at, note)
+                    snackbar.showSnackbar(getString(Res.string.bookmarks_saved, formatTime(at)))
+                }
+            },
+            onDismiss = { bookmarkAt = null },
+        )
     } }
 }
 
@@ -442,6 +467,8 @@ private fun Controls(
     onFullscreen: () -> Unit,
     onPip: () -> Unit,
     onPanel: () -> Unit,
+    bookmarks: List<Bookmark>,
+    onBookmark: () -> Unit,
     onShoot: () -> Unit,
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
@@ -615,6 +642,7 @@ private fun Controls(
                 SeekBar(
                     es.positionMillis, es.durationMillis, es.bufferedMillis, chapters, n.segments,
                     onSeek = controller::seekTo, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
+                    marks = bookmarks.map { it.positionMillis },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
@@ -636,6 +664,7 @@ private fun Controls(
                         Text(it.title, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } ?: Spacer(Modifier.weight(1f))
                     if (!narrow) pickers()
+                    if (!c.live) IconButton(onBookmark) { Icon(Icons.Default.Flag, stringResource(Res.string.bookmarks_add)) }
                     IconButton(onPanel) {
                         Icon(
                             Icons.AutoMirrored.Filled.QueueMusic,

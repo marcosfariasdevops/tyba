@@ -23,6 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Flag
+import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +68,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class PanelTab { CHAT, PARTS, CHAPTERS, UP_NEXT, QUEUE }
+internal enum class PanelTab { CHAT, PARTS, CHAPTERS, BOOKMARKS, UP_NEXT, QUEUE }
 
 /** The panel's tab row: [row] is every tab drawn, in display order; [enabled] the ones with content, QUEUE alone when none has. */
 internal data class PanelTabs(val row: List<PanelTab>, val enabled: List<PanelTab>)
@@ -82,12 +84,14 @@ internal fun panelTabs(
     chat: Boolean = false,
     parts: Boolean = false,
     upNextHidden: Boolean = false,
+    bookmarks: Boolean = false,
 ): PanelTabs = PanelTabs(
     row = PanelTab.entries.filter { (it != PanelTab.CHAT || chat) && (it != PanelTab.PARTS || parts) && (it != PanelTab.UP_NEXT || !upNextHidden) },
     enabled = listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
         PanelTab.PARTS.takeIf { parts },
         PanelTab.CHAPTERS.takeIf { chapters },
+        PanelTab.BOOKMARKS.takeIf { bookmarks },
         PanelTab.UP_NEXT.takeIf { related },
         PanelTab.QUEUE.takeIf { queue },
     ).ifEmpty { listOf(PanelTab.QUEUE) },
@@ -107,6 +111,8 @@ internal fun SidePanel(
     positionMillis: Long,
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
+    bookmarks: List<Bookmark>,
+    onAddBookmark: () -> Unit,
     modifier: Modifier = Modifier,
     thumbnail: Dp = Sizes.rowThumbnail,
 ) {
@@ -116,7 +122,7 @@ internal fun SidePanel(
     val chapters = n.detail?.chapters.orEmpty()
     val upNext = rememberUpNext(n.detail)
     val related = upNext.items
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden)
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden, !isLive(n))
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
@@ -136,6 +142,7 @@ internal fun SidePanel(
                                     PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
                                     PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
                                     PanelTab.CHAPTERS -> Icons.AutoMirrored.Filled.List
+                                    PanelTab.BOOKMARKS -> Icons.Default.Flag
                                     PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
                                     PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
                                 },
@@ -155,6 +162,7 @@ internal fun SidePanel(
                 PartsList(n, progress, player.controller::playPart, content)
             }
             PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
+            PanelTab.BOOKMARKS -> BookmarksPanel(player.library, bookmarks, positionMillis, !isLive(n), onAddBookmark, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
@@ -176,6 +184,7 @@ private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) 
     PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.player_episodes else Res.string.player_parts
     PanelTab.CHAT -> if (isLive(n)) Res.string.player_chat else Res.string.player_comments
     PanelTab.CHAPTERS -> Res.string.player_chapters
+    PanelTab.BOOKMARKS -> Res.string.bookmarks_title
     PanelTab.UP_NEXT -> Res.string.queue_up_next
     PanelTab.QUEUE -> Res.string.queue_title
 }
