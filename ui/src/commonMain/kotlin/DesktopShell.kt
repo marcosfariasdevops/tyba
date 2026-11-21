@@ -219,7 +219,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     })
     if (meaning) AlertDialog(
         onDismissRequest = { meaning = false },
-        confirmButton = { TextButton({ meaning = false }) { Text(stringResource(Res.string.shell_name_close)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.shell_name_close), Icons.Default.Close, { meaning = false }) },
         title = { Text(stringResource(Res.string.shell_name_title)) },
         text = { Text(stringResource(Res.string.shell_name_meaning)) },
     )

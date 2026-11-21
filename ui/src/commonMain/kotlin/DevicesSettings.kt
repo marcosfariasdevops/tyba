@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,7 +83,7 @@ private fun ThisDeviceRows(library: Library) {
     ) {}
     if (addresses.isNotEmpty()) SelectionContainer { SettingNote(addresses.joinToString("\n")) }
     if (renaming) PlaylistNameDialog(
-        stringResource(Res.string.devices_name), shownName, stringResource(Res.string.devices_save),
+        stringResource(Res.string.devices_name), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
         onConfirm = { n -> scope.launch { sync.rename(n) }; renaming = false }, onDismiss = { renaming = false },
     )
     if (pairing) PairDialog(library) { pairing = false }
@@ -133,7 +136,7 @@ private fun DeviceDialog(library: Library, device: SyncDevice, peer: SyncPeer?, 
                 Text(stringResource(Res.string.devices_vpn_address_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton({ scope.launch { library.deviceSync.setAddress(device.id, address) }; onDismiss() }) { Text(stringResource(Res.string.devices_save)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.devices_save), Icons.Default.Check, { scope.launch { library.deviceSync.setAddress(device.id, address) }; onDismiss() }) },
         dismissButton = {
             TextButton({ confirmRemove = true }) { Text(stringResource(Res.string.devices_remove), color = MaterialTheme.colorScheme.error) }
         },
@@ -200,9 +203,9 @@ private fun PairDialog(library: Library, onDismiss: () -> Unit) {
         },
         confirmButton = {
             when (state) {
-                is PairingState.Compare -> TextButton({ sync.answer(true) }, Modifier.testTag("pair-match")) { Text(stringResource(Res.string.pair_match)) }
-                is PairingState.Failed -> TextButton({ scope.launch { sync.openPairing() } }) { Text(stringResource(Res.string.pair_again)) }
-                else -> TextButton(onDismiss) { Text(stringResource(Res.string.pair_close)) }
+                is PairingState.Compare -> ConfirmButton(stringResource(Res.string.pair_match), Icons.Default.Check, { sync.answer(true) }, Modifier.testTag("pair-match"))
+                is PairingState.Failed -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { scope.launch { sync.openPairing() } })
+                else -> ConfirmButton(stringResource(Res.string.pair_close), Icons.Default.Close, onDismiss)
             }
         },
         dismissButton = {

@@ -352,7 +352,7 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
     )
 }
 
@@ -410,7 +410,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         AppBar(title, leave) {
-            TextButton({
+            ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
                 if (mode == ChannelPickMode.NAME && terms.isEmpty()) termsMissing = true
                 else scope.launch {
                     try {
@@ -423,7 +423,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                         error = e.errorText()
                     }
                 }
-            }) { Text(stringResource(Res.string.common_save)) }
+            })
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= Sizes.twoPane
