@@ -126,6 +126,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         val db = builder.setDriver(BundledSQLiteDriver()).build()
         val libraryJob = SupervisorJob()
         val library = Library(db, scope = CoroutineScope(libraryJob + Dispatchers.IO), chatConnector = scriptedChat)
+        // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
+        library.start(CoroutineScope(Job().apply { cancel() })) { _, _ -> }
         val platform = ShotsPlatform()
         val controller = PlayerController(library, platform.engine, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // not started: queued downloads stay as seeded rows and nothing touches the network
@@ -199,8 +201,6 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     fun all() {
         // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
         Dispatchers.setMain(Dispatchers.Unconfined)
-        // why: FeedScreen refreshes once per process on start; with no network that would pop a "feeds failed" snackbar into every shot
-        Class.forName("io.gitlab.marcosfariasdev.tyba.ui.FeedScreenKt").getDeclaredField("refreshedOnStart").apply { isAccessible = true }.setBoolean(null, true)
         fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): ComposeUiTest.(Env) -> Unit = { e -> runBlocking { e.library.setDensity(screen, d) }; settle() }
         fun ComposeUiTest.library(section: String) { click("Library"); click(section) }
         // why: Settings is a gear in a phone's top bar and a pinned rail item elsewhere
