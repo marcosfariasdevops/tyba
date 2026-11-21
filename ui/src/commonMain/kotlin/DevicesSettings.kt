@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -37,8 +39,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
+import io.gitlab.marcosfariasdev.tyba.core.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingFailure
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
@@ -66,6 +70,7 @@ private fun ThisDeviceRows(library: Library) {
     val port by sync.boundPort.collectAsState()
     var renaming by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.testTag("sync-on")) {
         SwitchRow(stringResource(Res.string.devices_sync), stringResource(Res.string.devices_sync_hint), on.value) { on.set(it) }
@@ -82,11 +87,16 @@ private fun ThisDeviceRows(library: Library) {
         if (addresses.isEmpty()) stringResource(Res.string.devices_addresses_off) else stringResource(Res.string.devices_addresses_hint),
     ) {}
     if (addresses.isNotEmpty()) SelectionContainer { SettingNote(addresses.joinToString("\n")) }
+    SettingRow(
+        stringResource(Res.string.devices_check), stringResource(Res.string.devices_check_hint), Modifier.testTag("check-connection"),
+        onClick = { checking = true }, leading = { Icon(Icons.Default.NetworkCheck, null) },
+    )
     if (renaming) PlaylistNameDialog(
         stringResource(Res.string.devices_name), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
         onConfirm = { n -> scope.launch { sync.rename(n) }; renaming = false }, onDismiss = { renaming = false },
     )
     if (pairing) PairDialog(library) { pairing = false }
+    if (checking) NetworkCheckDialog(library) { checking = false }
 }
 
 @Composable
@@ -148,8 +158,9 @@ private fun DeviceDialog(library: Library, device: SyncDevice, peer: SyncPeer?, 
     )
 }
 
+/** [link]: a scanned [PairLink] to pair with at once (Android opens tyba with it, ADR 0030). */
 @Composable
-private fun PairDialog(library: Library, onDismiss: () -> Unit) {
+internal fun PairDialog(library: Library, link: String? = null, onDismiss: () -> Unit) {
     val sync = library.deviceSync
     val scope = rememberCoroutineScope()
     val state by sync.pairing.collectAsState()
@@ -157,7 +168,13 @@ private fun PairDialog(library: Library, onDismiss: () -> Unit) {
     val members by remember(sync) { sync.devices() }.collectAsState(emptyList())
     var address by remember { mutableStateOf("") }
     val me by produceState<String?>(null) { value = sync.identity().id }
-    LaunchedEffect(Unit) { sync.openPairing() }
+    val port by sync.boundPort.collectAsState()
+    val qr by produceState<PairLink?>(null, port) { value = sync.pairLink() }
+    var checking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        sync.openPairing()
+        if (link != null) sync.pairTo(link)
+    }
     DisposableEffect(Unit) { onDispose { sync.closePairing() } }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -167,6 +184,12 @@ private fun PairDialog(library: Library, onDismiss: () -> Unit) {
                 when (val s = state) {
                     null, PairingState.Open -> {
                         Text(stringResource(Res.string.pair_open))
+                        qr?.let { l ->
+                            val text = l.encode()
+                            Text(stringResource(Res.string.pair_qr), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            QrCode(text, stringResource(Res.string.pair_qr_description), Modifier.widthIn(max = 240.dp).fillMaxWidth().align(Alignment.CenterHorizontally).testTag("pair-qr"))
+                            SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
                         val others = found.filter { f -> f.deviceId != me && members.none { it.id == f.deviceId } }
                         if (others.isEmpty()) {
                             Text(stringResource(Res.string.pair_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -176,8 +199,8 @@ private fun PairDialog(library: Library, onDismiss: () -> Unit) {
                             SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(*f.addresses.toTypedArray()) } })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address)) }, singleLine = true)
-                            FilledTonalButton({ scope.launch { sync.pair(address) } }, enabled = address.isNotBlank()) { Text(stringResource(Res.string.pair_action)) }
+                            OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address_or_link)) }, singleLine = true)
+                            FilledTonalButton({ scope.launch { sync.pairTo(address) } }, enabled = address.isNotBlank()) { Text(stringResource(Res.string.pair_action)) }
                         }
                     }
                     is PairingState.Connecting -> {
@@ -211,11 +234,13 @@ private fun PairDialog(library: Library, onDismiss: () -> Unit) {
         dismissButton = {
             when (state) {
                 is PairingState.Compare -> TextButton({ sync.answer(false) }) { Text(stringResource(Res.string.pair_no_match)) }
-                is PairingState.Failed, is PairingState.Paired, null, PairingState.Open -> {}
+                is PairingState.Failed -> TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
+                is PairingState.Paired, null, PairingState.Open -> {}
                 else -> TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
             }
         },
     )
+    if (checking) NetworkCheckDialog(library) { checking = false }
 }
 
 private val PairingFailure.text

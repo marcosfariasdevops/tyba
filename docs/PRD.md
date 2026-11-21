@@ -40,9 +40,10 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks.
 
 ### Device sync
-[ADR 0028](adr/0028-device-sync.md).
+[ADR 0028](adr/0028-device-sync.md), [ADR 0030](adr/0030-pairing-qr-and-network-check.md).
 - The user's devices, in any mix, keep one library with no server: settings, subscriptions, groups, playlists, bookmarks, history, watch stats, the queue, repos and extensions, and the feed cache, so a refresh on one device shows on the others. Downloads, device settings and search history stay on each device.
-- Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
+- Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. A device can also be paired by scanning its QR code with the phone camera. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
+- A connection check shows what works: listening, LAN and VPN addresses, discovery, and a test connection to each address of each device.
 - Handoff: a device with nothing playing takes up what another played in the last 6 hours, paused at its position; playing it there pauses the other device.
 
 ### Player

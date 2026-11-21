@@ -27,10 +27,14 @@ import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.App
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private var player: PlayerUi? = null
+
+// why: per process, so a pairing link opened before the Activity is recreated is still shown
+private val pairLink = MutableStateFlow<String?>(null)
 
 // why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0017)
 private var lock: AppLock? = null
@@ -66,7 +70,7 @@ class MainActivity : FragmentActivity() {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         openFrom(intent)
-        setContent { App(lib, p, lock = l, osAuth = auth) }
+        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -74,8 +78,13 @@ class MainActivity : FragmentActivity() {
         openFrom(intent)
     }
 
-    /** A new-upload notification was tapped: open that item in the player. */
+    /** A scanned pairing link: pair with that device. A new-upload notification was tapped: open that item in the player. */
     private fun openFrom(intent: Intent?) {
+        intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->
+            pairLink.value = uri.toString()
+            intent.data = null
+            return
+        }
         val source = intent?.getStringExtra(AndroidUploads.EXTRA_SOURCE) ?: return
         val itemId = intent.getStringExtra(AndroidUploads.EXTRA_ITEM) ?: return
         intent.removeExtra(AndroidUploads.EXTRA_SOURCE)

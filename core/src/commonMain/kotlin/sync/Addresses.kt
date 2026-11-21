@@ -5,7 +5,7 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 
 /** One address of this device's interfaces with its prefix length; [vpn] when the interface is a tunnel. */
-internal data class LocalNet(val address: InetAddress, val prefix: Int, val vpn: Boolean)
+internal data class LocalNet(val address: InetAddress, val prefix: Int, val vpn: Boolean, val interfaceName: String = "")
 
 private val TUNNEL_NAMES = listOf("tun", "tap", "wg", "ppp", "utun", "ipsec", "tailscale", "zt", "nordlynx", "proton", "mullvad")
 
@@ -14,7 +14,7 @@ private fun NetworkInterface.isTunnel(): Boolean = isPointToPoint || TUNNEL_NAME
 internal fun localNets(): List<LocalNet> = runCatching {
     NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { i ->
         val vpn = i.isTunnel()
-        i.interfaceAddresses.mapNotNull { a -> a.address?.let { LocalNet(it, a.networkPrefixLength.toInt(), vpn) } }
+        i.interfaceAddresses.mapNotNull { a -> a.address?.let { LocalNet(it, a.networkPrefixLength.toInt(), vpn, i.displayName ?: i.name) } }
     }
 }.getOrDefault(emptyList())
 
@@ -48,3 +48,13 @@ internal fun rankHosts(hosts: List<InetAddress>, locals: List<LocalNet>): List<I
 /** This device's IPv4 addresses a user can type on another device, LAN ones first. */
 public fun localAddresses(): List<String> =
     localNets().filter { it.address is Inet4Address }.sortedBy { it.vpn }.map { it.address.hostAddress }.distinct()
+
+/** An address of this device, for the network check: [lan] when it is on a private network another device can share. */
+public data class LocalAddress(val address: String, val interfaceName: String, val vpn: Boolean, val lan: Boolean)
+
+/** This device's IPv4 and global IPv6 addresses, LAN ones first. */
+public fun localNetwork(): List<LocalAddress> =
+    localNets().filter { it.address is Inet4Address || !(it.address.isLinkLocalAddress) }
+        .map { LocalAddress(it.address.hostAddress.substringBefore('%'), it.interfaceName, it.vpn, !it.vpn && it.address.isSiteLocalAddress) }
+        .distinctBy { it.address }
+        .sortedWith(compareBy({ !it.lan }, { it.vpn }, { ':' in it.address }))

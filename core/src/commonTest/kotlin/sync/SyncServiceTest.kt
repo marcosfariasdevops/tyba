@@ -119,6 +119,63 @@ class SyncServiceTest {
         assertNotNull(a.sync.remote.value[b.id()])
     }
 
+    @Test fun probeTellsWhatAnswersAtAnAddress() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        a.sync.start()
+        b.sync.start()
+        val dead = java.net.ServerSocket(0).use { it.localPort }
+        val reached = a.sync.probe(b.address())
+        assertEquals(Reach.REACHABLE, reached.reach)
+        assertEquals(b.id(), reached.deviceId)
+        assertEquals(Reach.THIS_DEVICE, a.sync.probe(a.address()).reach)
+        assertEquals(Reach.REFUSED, a.sync.probe("127.0.0.1:$dead").reach)
+        assertEquals(Reach.INVALID, a.sync.probe("not an address").reach)
+        java.net.ServerSocket(0).use { plain ->
+            kotlin.concurrent.thread { runCatching { plain.accept().use { it.getOutputStream().write("HTTP/1.1 400\r\n\r\n".toByteArray()) } } }
+            assertEquals(Reach.NOT_TYBA, a.sync.probe("127.0.0.1:${plain.localPort}").reach)
+        }
+    }
+
+    @Test fun aScannedLinkPairsOnlyWithItsDevice() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        val c = node("Other")
+        c.sync.openPairing()
+        b.sync.openPairing()
+        val link = PairLink(b.id(), "Desktop", listOf(c.address(), b.address()))
+        assertEquals(link, PairLink.parse(link.encode()))
+        a.sync.pairTo(link.encode())
+        assertEquals(b.id(), eventually { a.sync.pairing.value as? PairingState.Compare }.peerId)
+        assertNull(c.sync.pairing.value as? PairingState.Compare)
+    }
+
+    @Test fun pairLinkCarriesThisDevice() = runBlocking<Unit> {
+        val a = node("Desktop")
+        assertNull(a.sync.pairLink())
+        a.sync.start()
+        a.address()
+        val link = a.sync.pairLink()
+        if (link != null) {
+            assertEquals(a.id(), link.deviceId)
+            assertEquals("Desktop", link.name)
+            assertTrue(link.addresses.all { it.endsWith(":${a.sync.boundPort.value}") })
+        }
+        assertNull(PairLink.parse("192.168.1.2"))
+        assertNull(PairLink.parse("tyba://pair?id=x"))
+    }
+
+    @Test fun knownAddressesKeepTheDialOrder() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        pair(a, b)
+        a.sync.setAddress(b.id(), "100.64.0.2")
+        val known = a.sync.knownAddresses(b.id())
+        assertEquals(AddressSource.MANUAL, known.first().source)
+        assertEquals("100.64.0.2", known.first().address)
+        assertEquals(b.address(), known.last { it.source == AddressSource.LAST }.address)
+    }
+
     @Test fun addressesParse() {
         assertEquals(47110, parseAddress("desktop.tail1234.ts.net")?.port)
         assertEquals(9000, parseAddress("100.64.0.2:9000")?.port)
