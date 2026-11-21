@@ -64,4 +64,7 @@
     <string name="player_sleep_end_label">项目结束</string>
     <string name="player_skip_silence">跳过静音</string>
     <string name="player_normalize_volume">音量标准化</string>
+    <string name="player_transcript">文字记录</string>
+    <string name="player_transcript_search">搜索文字记录</string>
+    <string name="player_transcript_empty">没有匹配项</string>
 </resources>
