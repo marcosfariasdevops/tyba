@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.9.0 - 2026-11-21
+
+### Added
+
+- ui: nav icons fill up with a pop when picked
+- sync: every refresh first catches up from the other devices
+- ui: hover preview grows from the card with Watch later, Save and Queue buttons
+- ui: stats row under the player title
+- ui: show comment votes as tonal pills and pluralise reply counts
+- player: bounce the logo after 3 s of loading
+- ui: group rule editor, matched/added ticks and banned channels
+- desktop: show the native tray item when a StatusNotifierWatcher runs
+- desktop: native StatusNotifierItem tray over D-Bus
+- core: groups as an optional rule plus added and banned channels
+- ui: sync switches and status in Settings > Devices
+- sync: connection check and pairing QR code
+- sync: per-device type switches, pause and full re-pull
+- sync: address probe, known addresses and pairing links
+- search: loc key filters the Feed from the main search bar
+- api: optional tags on a channel's Creator (API 1.22.0)
+- ui: leading icon on every dialog confirm button
+
+### Changed
+
+- desktop: drop the tray bitmap painter and time the first-close notice by a delay
+
+### Fixed
+
+- ui: stats cells share the width, likes match the actions bar
+- ui: keep the hover card buttons in one row with short labels
+- ui: tint confirm button icons with the button colour
+- desktop: send the first-close notice once the tray is composed
+- ui: load the channel avatar on the player page
+- desktop: show tray icon only while hidden, render it as straight ARGB
+
 ## 0.8.0 - 2026-11-21
 
 ### Added
