@@ -14,7 +14,7 @@ Selecting the destination that is already showing scrolls its list to the top; f
 
 ## Settings
 
-Not a destination: a gear in the top bar of the three top-level screens on a phone, the last item of the rail elsewhere, centred vertically with the destinations as one group. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. From 840dp of window width it is two-pane (categories left, content right); below that it drills down. Content is capped at 720dp.
+Not a destination: a gear in the top bar of the three top-level screens on a phone, the last item of the rail elsewhere, centred vertically with the destinations as one group. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. From 600dp of window width (a big phone unfolded or held sideways) it is two-pane: the categories on the left, each with its icon and a hint of what it holds (one line, two from 840dp, where the list widens), and the picked category's page on the right in a rounded pane ([#67](https://gitlab.com/marcosFariasDev/tyba/-/work_items/67)). Below 600dp it drills down. Content is capped at 720dp.
 
 ## Lists
 
