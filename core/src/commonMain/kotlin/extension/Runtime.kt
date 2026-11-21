@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.QuickJsException
 import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
@@ -64,7 +65,7 @@ private val PRELUDE = """
     async fetch(url, opts = {}) {
       const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
       if (opts.binary === true) req.binary = true;
-      return JSON.parse(await h.fetch(JSON.stringify(req)));
+      return JSON.parse(h.takeResponse(await h.fetch(JSON.stringify(req))));
     },
     get(url, opts = {}) { return http.fetch(url, { ...opts, method: "GET" }); },
   });
@@ -82,12 +83,27 @@ private val PRELUDE = """
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
     if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
-    return JSON.stringify(await ext[fn](...args));
+    // why: QuickJS rejects an async call that ran out of memory with null, which would reach Kotlin with no message
+    try { return JSON.stringify(await ext[fn](...args)); } catch (e) { throw e === null ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
   };
 })();
 """
 
 private const val MEMORY_LIMIT = 64L * 1024 * 1024
+
+private const val QUICKJS_OUT_OF_MEMORY = "out of memory"
+
+// why: quickjs-kt 1.0.18 never frees the value an asyncFunction resolves with, so a runtime that fetched 1 MB pages ran out of its
+// MEMORY_LIMIT after ~50 calls (a refresh reuses one runtime per source, #50). The async call resolves with a short key and the
+// body crosses through a plain function, whose result is freed.
+private class PendingResponses {
+    private val bodies = HashMap<String, String>()
+    private var next = 0L
+
+    fun put(body: String): String = synchronized(bodies) { (next++).toString().also { bodies[it] = body } }
+
+    fun take(key: String): String = synchronized(bodies) { checkNotNull(bodies.remove(key)) { "no response $key" } }
+}
 
 public const val CALL_TIMEOUT_MILLIS: Long = 30_000
 
@@ -161,7 +177,14 @@ public class ExtensionRuntime private constructor(
         val argv = lenientJson.encodeToString(args.toList() + listOfNotNull(sourceId?.let(::JsonPrimitive)))
         // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
         val out = withContext(dispatcher) {
-            withTimeoutOrNull(callTimeoutMillis) { js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js") }
+            withTimeoutOrNull(callTimeoutMillis) {
+                try {
+                    js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+                } catch (e: QuickJsException) {
+                    if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
+                    throw e
+                }
+            }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
         return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images)) }
             .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
@@ -195,12 +218,14 @@ public class ExtensionRuntime private constructor(
             val defaults = ext.manifest.settings.mapNotNull { s -> s.default?.let { s.key to it } }.toMap()
             val picked = defaults + settings.filterKeys { it in declared }
             val js = QuickJs.create(dispatcher)
+            val responses = PendingResponses()
             try {
                 js.memoryLimit = MEMORY_LIMIT
                 js.define("__host") {
                     asyncFunction("fetch") { args ->
-                        lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String)))
+                        responses.put(lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))))
                     }
+                    function("takeResponse") { args -> responses.take(args[0] as String) }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }

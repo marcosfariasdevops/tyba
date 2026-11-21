@@ -22,4 +22,5 @@
         <item quantity="one">%1$d new upload</item>
         <item quantity="other">%1$d new uploads</item>
     </plurals>
+    <string name="out_of_memory_notice">Tyba ran out of memory and may stop working properly. Please restart it. Details are in %1$s</string>
 </resources>

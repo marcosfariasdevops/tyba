@@ -19,4 +19,5 @@
     <plurals name="notify_summary">
         <item quantity="other">%1$d 个新上传</item>
     </plurals>
+    <string name="out_of_memory_notice">Tyba 内存不足，可能无法正常工作。请重新启动。详情见 %1$s</string>
 </resources>

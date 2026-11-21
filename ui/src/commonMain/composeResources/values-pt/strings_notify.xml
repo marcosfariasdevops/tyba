@@ -22,4 +22,5 @@
         <item quantity="one">%1$d novo envio</item>
         <item quantity="other">%1$d novos envios</item>
     </plurals>
+    <string name="out_of_memory_notice">O Tyba ficou sem memória e pode parar de funcionar direito. Reinicie o app. Os detalhes estão em %1$s</string>
 </resources>
