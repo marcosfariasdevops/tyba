@@ -5,3 +5,4 @@
 - Pick libraries on their own merits. Don't import other apps' setups or code (FreeTube, Materialious, Grayjay and Mihon are GPL, AGPL or non-commercial).
 - Read and write settings with `pref`, `set` or `rememberPref` on the `Pref`. Do not add a function that only forwards to a public `Pref`; `PrefTest.noFunctionOnlyForwardsToAPublicPref` fails the gate on one.
 - Git: `mst start <type>/<slug>`, commit per step, `mst finish <branch>`.
+- Release (only when asked): after `mst promote`, on `master` run `mstack release --dry-run`, then `mstack release` and `git push origin <tag>`; the tag pipeline builds the APK. The version and notes come from the commits; nothing in the tree is bumped.
