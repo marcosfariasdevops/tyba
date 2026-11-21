@@ -11,15 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.QueueOutcome
-import io.gitlab.marcosfariasdev.tyba.core.library.QueueResult
-import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.core.library.playNext
-import io.gitlab.marcosfariasdev.tyba.core.library.undoQueue
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import org.jetbrains.compose.resources.getString
 
 /** Pulses the places the queue lives: the Library nav item, or the Queue tab inside the expanded player. */
 internal class QueueFeedback {
@@ -50,32 +41,3 @@ internal fun Modifier.queueBounce(pulse: Int): Modifier {
     }
     return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
-
-internal suspend fun announceQueue(
-    library: Library, notices: Notices, feedback: QueueFeedback, inPlayer: Boolean,
-    item: PlayItem, result: QueueResult, wasPlayNext: Boolean,
-) {
-    val undo = getString(Res.string.player_undo)
-    val undoAction = { suspend { library.undoQueue(item, result) } }
-    when (result.outcome) {
-        QueueOutcome.Added -> {
-            val text = if (wasPlayNext && !result.upNextWasEmpty) Res.string.feed_playing_next else Res.string.feed_added_to_queue
-            notices.showSuspending(getString(text), undo, undoAction())
-            feedback.pulse(inPlayer, plusOne = true)
-        }
-        QueueOutcome.MovedNext -> {
-            notices.showSuspending(getString(Res.string.queue_moved_next), undo, undoAction())
-            feedback.pulse(inPlayer, plusOne = false)
-        }
-        QueueOutcome.AlreadyQueued -> notices.showSuspending(getString(Res.string.queue_already), getString(Res.string.feed_play_next)) {
-            announceQueue(library, notices, feedback, inPlayer, item, library.playNext(item), wasPlayNext = true)
-        }
-        QueueOutcome.AlreadyNext -> notices.show(getString(Res.string.queue_already_next))
-    }
-}
-
-internal suspend fun Library.enqueueAndAnnounce(notices: Notices, feedback: QueueFeedback, inPlayer: Boolean, item: PlayItem) =
-    announceQueue(this, notices, feedback, inPlayer, item, enqueue(item), wasPlayNext = false)
-
-internal suspend fun Library.playNextAndAnnounce(notices: Notices, feedback: QueueFeedback, inPlayer: Boolean, item: PlayItem) =
-    announceQueue(this, notices, feedback, inPlayer, item, playNext(item), wasPlayNext = true)
