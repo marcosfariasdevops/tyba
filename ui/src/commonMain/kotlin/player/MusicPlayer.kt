@@ -276,7 +276,7 @@ private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> =
 @Composable
 private fun About(n: NowPlaying) {
     rememberBranded(n.item).creatorName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f)) }
-    PlayerStats(n.detail, Modifier.padding(top = Spacing.sm))
+    PlayerStats(n, Modifier.padding(top = Spacing.sm))
     val controller = LocalPlayerUi.current.controller
     n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
         LinkedText(it, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
