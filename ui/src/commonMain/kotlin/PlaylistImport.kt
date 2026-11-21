@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -72,7 +74,7 @@ internal fun ImportPlaylistDialog(library: Library, onAdded: (Long) -> Unit, onD
                 if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.sm))
             }
         },
-        confirmButton = { TextButton(add, enabled = !busy && link.isNotBlank()) { Text(stringResource(Res.string.playlists_import_add)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.playlists_import_add), Icons.Default.FileDownload, add, enabled = !busy && link.isNotBlank()) },
         dismissButton = { TextButton(onDismiss, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
