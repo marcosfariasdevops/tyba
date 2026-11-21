@@ -165,6 +165,7 @@ internal class Shell(
     val topNav: Boolean = false,
     val openFailedSubscriptions: () -> Unit = {},
     val openPlaylist: (RemotePlaylistRoute) -> Unit = {},
+    val openCreator: (CreatorRoute) -> Unit = {},
 )
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }

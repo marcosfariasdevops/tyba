@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -106,6 +109,17 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod) {
         return
     }
     val report = remember(current) { statsReport(current, period, LocalDate.now(zone)) }
+    val shell = LocalShell.current
+    // why: a linked creator's row opens the creator's page, any other the channel's; items without a channel have nowhere to go
+    fun open(c: ChannelStats): (() -> Unit)? {
+        val linked = c.linkedCreatorId
+        val channel = c.creatorId
+        return when {
+            linked != null -> { { shell.openCreator(CreatorRoute(linked, c.name)) } }
+            channel != null -> { { shell.openChannel(ChannelRoute(c.source, channel, c.name)) } }
+            else -> null
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         val top = current.channels.first().watchedMillis
@@ -124,14 +138,14 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod) {
             if (wide) {
                 // why: two channels per row so the list uses the width without stretching each bar across the whole window
                 val rows = current.channels.withIndex().chunked(2)
-                items(rows, key = { r -> r.first().value.let { "${it.source}/${it.creatorId}" } }) { row ->
+                items(rows, key = { r -> r.first().value.key }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
-                        row.forEach { (i, c) -> Box(Modifier.weight(1f)) { ChannelRow(c, channelColor(i), report.channelPercents[i], top) } }
+                        row.forEach { (i, c) -> Box(Modifier.weight(1f)) { ChannelRow(c, channelColor(i), report.channelPercents[i], top, open(c)) } }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-            } else items(current.channels.withIndex().toList(), key = { (_, c) -> "${c.source}/${c.creatorId}" }) { (i, c) ->
-                ChannelRow(c, channelColor(i), report.channelPercents[i], top)
+            } else items(current.channels.withIndex().toList(), key = { (_, c) -> c.key }) { (i, c) ->
+                ChannelRow(c, channelColor(i), report.channelPercents[i], top, open(c))
             }
             item("note") {
                 Text(
@@ -296,8 +310,11 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
 }
 
 @Composable
-private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long) {
-    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long, onClick: (() -> Unit)?) {
+    val click = if (onClick == null) Modifier else Modifier.clip(MaterialTheme.shapes.small).clickable(
+        onClickLabel = stringResource(if (c.linkedCreatorId != null) Res.string.creator_open else Res.string.channel_open), role = Role.Button, onClick = onClick,
+    )
+    Row(Modifier.fillMaxWidth().then(click).padding(vertical = Spacing.sm).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).background(color, CircleShape))
         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

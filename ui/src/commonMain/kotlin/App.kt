@@ -168,7 +168,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         }
         fun select(d: Destination) {
             // why: otherwise restoreState would bring a channel page back when switching destinations
-            while (nav.currentBackStackEntry?.destination?.let { it.hasRoute<ChannelRoute>() || it.hasRoute<RemotePlaylistRoute>() } == true) nav.popBackStack()
+            while (nav.currentBackStackEntry?.destination?.let { it.hasRoute<ChannelRoute>() || it.hasRoute<CreatorRoute>() || it.hasRoute<RemotePlaylistRoute>() } == true) nav.popBackStack()
             // why: leaving Settings through the nav drops it from the stack, or it would be saved and restored as part of the destination under it
             if (inSettings) nav.popBackStack()
             val at = nav.currentBackStackEntry?.destination?.route
@@ -196,6 +196,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         if (rail) switchTo(Routes.SETTINGS) else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
                     },
                     openChannel = { r -> player.expanded = false; nav.navigate(r) },
+                    openCreator = { r -> player.expanded = false; nav.navigate(r) },
                     openFailedSubscriptions = { player.expanded = false; nav.navigate(Routes.FAILED_SUBSCRIPTIONS) { launchSingleTop = true } },
                     openPlaylist = { r -> player.expanded = false; nav.navigate(r) },
                 )
@@ -224,6 +225,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
                                 composable(Routes.BROWSE) { BrowseScreen(library, search) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = { nav.navigate(it) }) }
+                                composable<CreatorRoute> { entry -> CreatorScreen(library, entry.toRoute(), onBack = back) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
                                 composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, settingsSection, { settingsSection = it }, onBack = if (rail) null else back) }

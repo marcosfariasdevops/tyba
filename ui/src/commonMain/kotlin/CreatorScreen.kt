@@ -1,0 +1,272 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.core.library.CreatorView
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.creator
+import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.creatorUploads
+import io.gitlab.marcosfariasdev.tyba.core.library.density
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.core.library.key
+import io.gitlab.marcosfariasdev.tyba.core.library.linkCandidates
+import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.renameCreator
+import io.gitlab.marcosfariasdev.tyba.core.library.setCreatorAvatar
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.unlinkCreator
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
+
+/** A linked creator's page (ADR 0026). */
+@Serializable
+internal data class CreatorRoute(val id: Long, val name: String? = null)
+
+/** The members' source icons side by side, each labelled with its source's name. */
+@Composable
+internal fun SourceIcons(library: Library, sources: List<String>, size: Dp = 16.dp) {
+    val icons = rememberExtensionIcons(library)
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        sources.distinct().forEach { s -> ExtensionIcon(sourceLabel(s, extensions), icons[s], size, label = true) }
+    }
+}
+
+/** Picks a subscription on another source to link [sub] with. */
+@Composable
+internal fun LinkCreatorDialog(library: Library, sub: Subscription, onDismiss: () -> Unit) {
+    val subs by remember { library.subscriptions.all() }.collectAsState(null)
+    val links by remember { library.creatorLinks() }.collectAsState(null)
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    val all = subs
+    val l = links
+    val candidates = if (all == null || l == null) null else linkCandidates(sub.key, all, l)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.creator_link_title, sub.name), Modifier.semantics { heading() }) },
+        text = {
+            Column {
+                Text(stringResource(Res.string.creator_link_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error?.let { Text(stringResource(Res.string.creator_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                when {
+                    candidates == null -> {}
+                    candidates.isEmpty() -> Text(stringResource(Res.string.creator_link_none), Modifier.padding(top = Spacing.md))
+                    else -> LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 360.dp)) {
+                        items(candidates, key = { it.source + "\u0000" + it.creatorId }) { c ->
+                            val partOf = l?.of(c.key)
+                            Row(
+                                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) {
+                                    scope.launch {
+                                        try {
+                                            library.linkCreators(sub.key, c.key)
+                                            onDismiss()
+                                        } catch (e: IllegalArgumentException) {
+                                            error = e.errorText()
+                                        }
+                                    }
+                                }.padding(vertical = Spacing.sm, horizontal = Spacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar) }
+                                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                                    Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val line = sourceLabel(c.source, extensions) + partOf?.let { " · " + stringResource(Res.string.creator_part_of, it.name) }.orEmpty()
+                                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> Unit) {
+    val loaded by remember(route.id) { library.creator(route.id) }.collectAsState(Unit)
+    val creator = loaded as? CreatorView
+    val uploads by remember(route.id) { library.creatorUploads(route.id) }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val player = LocalPlayerUi.current
+    val shell = LocalShell.current
+    val scope = rememberCoroutineScope()
+    var picked by rememberSaveable(route.id) { mutableStateOf(listOf<String>()) }
+    var renaming by remember { mutableStateOf(false) }
+    var unlinkFor by remember { mutableStateOf<Subscription?>(null) }
+    val title = creator?.name ?: route.name.orEmpty()
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        Column(Modifier.fillMaxSize()) {
+            AppBar(title, onBack = onBack) {
+                if (creator != null) BarAction(Icons.Default.Edit, stringResource(Res.string.creator_rename), { renaming = true })
+                LayoutAction(library, LayoutScreen.CHANNEL, density, width)
+            }
+            if (loaded == null) {
+                EmptyState(Icons.Default.LinkOff, stringResource(Res.string.creator_gone))
+                return@Column
+            }
+            val c = creator ?: return@Column
+            val layout = density?.let { GridLayout(it, width) } ?: return@Column
+            val sources = c.sources
+            val shown = uploads?.let { list -> if (picked.isEmpty()) list else list.filter { it.source in picked } }
+            MediaGrid(layout) {
+                item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
+                            Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                                Text(c.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                    SourceIcons(library, sources)
+                                    Text(stringResource(Res.string.creator_sources, sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        SectionHeader(stringResource(Res.string.creator_channels), inset = 0.dp)
+                        c.members.forEach { m ->
+                            MemberRow(library, m, sourceLabel(m.source, extensions), m.key == c.avatarMember,
+                                onOpen = { shell.openChannel(ChannelRoute(m.source, m.creatorId, m.name, m.avatar)) },
+                                onAvatar = { scope.launch { library.setCreatorAvatar(c.id, m.key) } },
+                                onUnlink = { unlinkFor = m },
+                            )
+                        }
+                        SectionHeader(stringResource(Res.string.creator_all_uploads), inset = 0.dp)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            sources.forEach { s ->
+                                val label = sourceLabel(s, extensions)
+                                FilterChip(s in picked, { picked = if (s in picked) picked - s else picked + s }, { Text(label) })
+                            }
+                        }
+                    }
+                }
+                val list = shown
+                when {
+                    list == null -> loadingSkeletons(layout)
+                    list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.creator_empty), Modifier.heightIn(max = 320.dp))
+                    }
+                    else -> items(list, key = { it.source + "\u0000" + it.itemId }, contentType = { "item" }) { item ->
+                        val play = item.toPlayItem()
+                        val meta = listOfNotNull(sourceLabel(item.source, extensions), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
+                        MediaEntry(play, { player.open(play) }, layout, meta = meta, creatorLink = false)
+                    }
+                }
+            }
+        }
+    }
+
+    val c = creator
+    if (renaming && c != null) {
+        var name by remember { mutableStateOf(c.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = false },
+            title = { Text(stringResource(Res.string.creator_rename)) },
+            text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.creator_name)) }, singleLine = true) },
+            confirmButton = {
+                TextButton({ scope.launch { library.renameCreator(c.id, name) }; renaming = false }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.common_save)) }
+            },
+            dismissButton = { TextButton({ renaming = false }) { Text(stringResource(Res.string.common_cancel)) } },
+        )
+    }
+    unlinkFor?.let { m ->
+        ConfirmDialog(
+            title = stringResource(Res.string.creator_unlink_title, m.name),
+            text = stringResource(Res.string.creator_unlink_body),
+            confirmLabel = stringResource(Res.string.creator_unlink),
+            onConfirm = { scope.launch { library.unlinkCreator(m.key) } },
+            onDismiss = { unlinkFor = null },
+        )
+    }
+    // why: unlinking down to one subscription removes the creator, so the page has nothing left to show
+    LaunchedEffect(loaded) { if (loaded == null) onBack() }
+}
+
+@Composable
+private fun MemberRow(library: Library, m: Subscription, source: String, isAvatar: Boolean, onOpen: () -> Unit, onAvatar: () -> Unit, onUnlink: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.creator_open_channel), role = Role.Button, onClick = onOpen)
+            .padding(vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) }
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                SourceIcons(library, listOf(m.source), 14.dp)
+                Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Box {
+            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true })
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(stringResource(Res.string.creator_open_channel)) }, { menu = false; onOpen() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
+                if (!isAvatar && m.avatar != null) DropdownMenuItem({ Text(stringResource(Res.string.creator_use_avatar)) }, { menu = false; onAvatar() }, leadingIcon = { Icon(Icons.Default.AccountCircle, null) })
+                DropdownMenuItem({ Text(stringResource(Res.string.creator_unlink)) }, { menu = false; onUnlink() }, leadingIcon = { Icon(Icons.Default.LinkOff, null) })
+            }
+        }
+    }
+}
