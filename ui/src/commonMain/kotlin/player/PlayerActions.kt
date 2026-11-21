@@ -79,6 +79,18 @@ private class Action(
     val onClick: () -> Unit,
 )
 
+/** The Return YouTube Dislike counts for [n], or null while loading or when the integration is off. */
+@Composable
+internal fun rememberVotes(n: NowPlaying): Votes? {
+    val library = LocalPlayerActions.current.player.library
+    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref).value
+    val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.dislikeVotes(n.item) else null }
+    return votes
+}
+
+/** The like count the actions bar and the stats row both show: the source's own, else the RYD one. */
+internal fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes ?: votes?.likes
+
 @Composable
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
     val host = LocalPlayerActions.current
@@ -90,9 +102,8 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     var saving by remember { mutableStateOf(false) }
     val notices = remember(host) { Notices(host.snackbar, host.scope) }
     val perform = rememberPerform(itemActions, n.item, notices, host.scope, { saving = true })
-    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref).value
-    val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.dislikeVotes(n.item) else null }
-    val likes = n.detail?.likes ?: votes?.likes
+    val votes = rememberVotes(n)
+    val likes = playerLikes(n, votes)
     val likeCount = likes?.let(::compactCount)
     val likeLabel = likes?.let { stringResource(Res.string.player_likes, compactCount(it)) }
     val dislikes = votes?.dislikes

@@ -65,4 +65,8 @@
     <string name="player_transcript">Transcript</string>
     <string name="player_transcript_search">Search the transcript</string>
     <string name="player_transcript_empty">No matches</string>
+    <string name="player_stat_category">Category</string>
+    <string name="player_stat_views">Views</string>
+    <string name="player_stat_likes">Likes</string>
+    <string name="player_stat_published">Published</string>
 </resources>

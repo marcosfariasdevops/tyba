@@ -65,4 +65,8 @@
     <string name="player_transcript">文字记录</string>
     <string name="player_transcript_search">搜索文字记录</string>
     <string name="player_transcript_empty">没有匹配项</string>
+    <string name="player_stat_category">类别</string>
+    <string name="player_stat_views">观看</string>
+    <string name="player_stat_likes">点赞</string>
+    <string name="player_stat_published">发布时间</string>
 </resources>

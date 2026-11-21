@@ -65,4 +65,8 @@
     <string name="player_transcript">Transcrição</string>
     <string name="player_transcript_search">Buscar na transcrição</string>
     <string name="player_transcript_empty">Nenhum resultado</string>
+    <string name="player_stat_category">Categoria</string>
+    <string name="player_stat_views">Visualizações</string>
+    <string name="player_stat_likes">Curtidas</string>
+    <string name="player_stat_published">Publicado</string>
 </resources>
