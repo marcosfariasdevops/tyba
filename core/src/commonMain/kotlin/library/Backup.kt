@@ -216,13 +216,17 @@ internal val NOT_BACKED_UP: Map<String, String> = mapOf(
     "extensions" to "code is reinstalled from the trusted repos",
     "extension_store" to "an extension's private state on this device",
     "queue" to "the play queue belongs to this device's session",
+    "sync_log" to "device sync's change log; a restore is logged as new changes",
+    "sync_state" to "this device's sync identity and clock",
+    "sync_devices" to "the sync group; pairing rebuilds it",
+    "sync_peers" to "how this device reaches the others",
 )
 
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 
 internal fun Group.toWire(members: List<GroupMember>) = BGroup(name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) }, autoCategory = autoCategory)
-internal fun BGroup.toEntity() = Group(name = name, position = position, types = types, sources = sources, allChannels = allChannels, autoCategory = autoCategory)
+internal fun BGroup.toEntity() = Group(id = autoCategory?.let(::categoryGroupId) ?: newRowId(), name = name, position = position, types = types, sources = sources, allChannels = allChannels, autoCategory = autoCategory)
 
 internal fun Repo.toWire() = BRepo(url = url, publicKey = publicKey)
 internal fun BRepo.toEntity(addedAtMillis: Long) = Repo(url = url, publicKey = publicKey, addedAtMillis = addedAtMillis)
@@ -280,6 +284,7 @@ internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = 
     rules = rules, folders = folders, excluded = excluded.map { BItemKey(it.source, it.itemId) },
 )
 internal fun BPlaylist.toEntity() = Playlist(
+    id = builtin?.let(::builtinPlaylistId) ?: remoteSource?.let { s -> remoteId?.let { remotePlaylistId(s, it) } } ?: newRowId(),
     name = name, builtin = builtin, createdAtMillis = createdAtMillis, remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
     remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar, rules = rules,
 )

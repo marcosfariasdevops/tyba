@@ -37,7 +37,7 @@ public val Subscription.key: SubKey get() = SubKey(source, creatorId)
 
 @Entity(tableName = "user_groups")
 public data class Group(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val name: String,
     val position: Int,
     val types: Set<ContentType> = emptySet(),
@@ -177,7 +177,7 @@ public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 /** [builtin] null = a user playlist; built-ins are created on first read and cannot be renamed or deleted. */
 @Entity(tableName = "playlists", indices = [Index("builtin", unique = true), Index("remoteSource", "remoteId", unique = true)])
 public data class Playlist(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val name: String,
     val builtin: BuiltinPlaylist? = null,
     val createdAtMillis: Long = 0,
@@ -198,7 +198,7 @@ public data class Playlist(
 /** A tag over playlists: a playlist can be in any number of folders (ADR 0023). */
 @Entity(tableName = "playlist_folders")
 public data class PlaylistFolder(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val name: String,
     val createdAtMillis: Long = 0,
 )

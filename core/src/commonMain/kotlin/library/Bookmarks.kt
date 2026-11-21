@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 /** A saved spot inside an item. The item's display fields travel with it, so the Library lists it without the feed. */
 @Entity(tableName = "bookmarks", indices = [Index("source", "itemId", "positionMillis"), Index("createdAtMillis")])
 public data class Bookmark(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val source: String,
     val itemId: String,
     val type: ContentType,
