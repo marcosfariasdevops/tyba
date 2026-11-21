@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.HiddenCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.Visibility
@@ -80,6 +81,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -407,6 +409,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     var added by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startAdded) }
     var banned by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startBanned) }
     var filter by remember { mutableStateOf<ChannelFilter?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
     var showBanned by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -439,6 +442,8 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
         ChannelFilter.ADDED -> members.filter { it.key in addedAll }
     }
     val bannedSubs = allSubs.filter { it.key in bannedAll }
+    // why: sorting 1000+ channels on every keystroke elsewhere in the form would stutter; only these inputs change the list
+    val rows = remember(shown, members, query) { val picked = members.mapTo(HashSet()) { it.key }; pickerRows(shown, { it in picked }, query) }
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
     Column(Modifier.fillMaxSize()) {
@@ -498,16 +503,30 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
             val channelItems: LazyListScope.() -> Unit = {
                 if (!all) {
                     item {
-                        SectionHeader(stringResource(Res.string.groups_channels))
+                        Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { SectionHeader(stringResource(Res.string.groups_channels)) }
+                            Text(
+                                stringResource(Res.string.groups_selected_count, members.size), Modifier.testTag("selected-count"),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedTextField(
+                            query, { query = it }, Modifier.testTag("channel-search").fillMaxWidth().padding(horizontal = Spacing.gutter),
+                            placeholder = { Text(stringResource(Res.string.groups_channel_search)) },
+                            leadingIcon = { Icon(Icons.Default.Search, null) },
+                            trailingIcon = if (query.isEmpty()) null else { { IconButton({ query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } } },
+                            singleLine = true,
+                        )
                         FormChips {
                             ChannelFilter.entries.forEach { f ->
                                 FilterChip(filter == f, { filter = if (filter == f) null else f }, { Text(stringResource(f.label)) }, leadingIcon = { Icon(f.icon, null, Modifier.size(18.dp)) })
                             }
                         }
                     }
-                    items(shown, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                    if (rows.isEmpty()) item { Hint(stringResource(Res.string.groups_channels_none)) }
+                    items(rows, key = { "${it.source}/${it.creatorId}" }) { sub ->
                         val key = sub.key
-                        ChannelRow(sub, isMember(key), key in matched && isMember(key), key in addedAll && isMember(key), model.alsoIn(key, groupId)) { toggle(key) }
+                        ChannelRow(sub, sourceLabel(sub.source, installed), isMember(key), key in matched && isMember(key), key in addedAll && isMember(key), model.alsoIn(key, groupId)) { toggle(key) }
                     }
                     if (bannedSubs.isNotEmpty()) {
                         item {
@@ -629,22 +648,23 @@ private fun RuleSection(
 
 /** A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (ADR 0033). */
 @Composable
-private fun ChannelRow(sub: Subscription, checked: Boolean, matched: Boolean, added: Boolean, also: List<String>, onToggle: () -> Unit) {
+private fun ChannelRow(sub: Subscription, sourceName: String, checked: Boolean, matched: Boolean, added: Boolean, also: List<String>, onToggle: () -> Unit) {
     Row(
         Modifier.testTag("channel-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() }
-            .padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
+            .padding(end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked, null)
-        Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
+        Box(Modifier.padding(start = Spacing.gutter).clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
             Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (also.isNotEmpty()) Text(
                 stringResource(Res.string.groups_also_in, also.joinToString()),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         ReasonIcons(matched, added)
+        Checkbox(checked, null)
     }
 }
 
