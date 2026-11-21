@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 - 2026-11-20
+
+### Fixed
+
+- android: release APK builds again, dropping the duplicate BouncyCastle META-INF/LICENSE.md
+
 ## 0.7.0 - 2026-11-20
 
 ### Added
