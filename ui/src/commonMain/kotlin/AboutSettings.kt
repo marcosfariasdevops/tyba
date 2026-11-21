@@ -169,4 +169,5 @@ internal val AboutSearch = listOf(
     SettingEntry(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint),
     SettingEntry(SettingsSection.ABOUT, Res.string.about_libraries, Res.string.about_libraries_hint),
     SettingEntry(SettingsSection.ABOUT, Res.string.about_source),
+    SettingEntry(SettingsSection.ABOUT, Res.string.crash_reports, Res.string.crash_reports_hint),
 )
