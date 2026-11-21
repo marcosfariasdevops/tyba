@@ -1,5 +1,90 @@
 # Changelog
 
+## 0.7.0 - 2026-11-20
+
+### Added
+
+- sync: Settings › Devices and handoff
+- sync: run device sync in both apps
+- sync: device identity, pairing by code, TLS sessions and mDNS
+- sync: change log, row-level merge and ids unique across devices
+- ui: creator rows, creator page, link dialog, clickable stats rows
+- ui: hidden words and hidden channels in Settings, item menu and channel page; ADR 0026
+- core: hide by keyword and channel (feed, search, Explore, Up next, smart playlists, notifications)
+- core: link subscriptions across sources into one creator
+- ui: bookmarks in the player, seek bar and Library (#39)
+- ui: Transcript tab in the player side panel, ADR 0025 and STATE
+- core: read podcast chapters and transcripts from RSS and fetch them when an item plays
+- core: bookmarks table, store, backup and start-from-position (#39)
+- ui: proxy username and password in Network settings; ADR 0024 update
+- ui: sleep timer and audio switches in the player menu and Settings > Playback (#37)
+- ui: Top/Newest switch above the comments, remembered per source
+- api: comment sort orders advertised in the manifest (API 1.21.0)
+- core: proxy login for HTTP and SOCKS5, device-only, fail closed
+- player: skip silence and volume normalization in the Media3 and mpv engines (#37)
+- player: sleep timer, skip-silence and volume-normalization prefs in core (#37)
+- desktop: clicking a new-upload notification opens the item
+- desktop: Minimize when closed setting, independent of notifications
+- harness: record and replay the suggestions call (API 1.20.0)
+- desktop: system tray, close to tray, background checks and freedesktop notifications for new uploads
+- android: periodic background refresh and new-upload notifications that open the item
+- settings: Updates › Notifications (new uploads, check interval, close to tray) and a per-channel notify toggle
+- core: detect new uploads in refresh rounds for notifications; per-channel notify flag (db 16)
+- ui: Mark as watched in the item menu and Hide watched in the feed
+- history: mark watched or unwatched by hand; Hide watched leaves finished items out of the feed
+- search: past searches and source suggestions under the search field; Privacy › Search switches
+- api: search suggestions from sources (API 1.20.0) and a device-only search history
+- AdGuard, CleanBrowsing and OpenDNS DoH presets, picked by service then filtering
+- ui: Stats tab as a full-width dashboard with summary tiles, channel donut, per-day or per-month bars
+- DNS-over-HTTPS presets for Cloudflare and Quad9 filtering variants
+- ui: Proxy and DNS-over-HTTPS rows under Settings > Privacy & security
+- images, Android playback and the desktop player and downloads use the app network
+- core: one app network with a proxy and DNS-over-HTTPS for every Ktor client
+- ui: Stats tab in History with watch time, items, channels, per-day bars and channel ranking
+- core: record watch sessions of real playback time and summarize them per channel and day
+- player: Double-tap the left or right half of the video on touch to skip 10 s
+- player: Click the video to play or pause, double-click for fullscreen, and a center play button on touch
+
+### Changed
+
+- player: PlayerScreenState holds the expanded player's view state and rules (#48)
+- testing: one app fixture with named scenarios for the shots and the ui tests (#48)
+- ui: item menu and player actions render core ItemActions (#48)
+- ui: navigation policy moves out of App into a plain Navigator (#48)
+- sync: session protocol over a message channel (#48)
+- core: ItemActions lists, performs and reports an item's actions (#48)
+- core: one table registry for backup, sync and renumbering (#48)
+- visibility: one Surface-based rule module for ADR 0026 (#48)
+- flatpak: train and use a JDK 25 AOT cache to halve time to the first window
+- archive offer as shown/accept/decline; drop functions that only forward to a public Pref
+- ui: Feed, Channel and Browse render the core view state
+- core: Feed, channel tab and Browse view states, one-step archive offer accept
+- ui: language, lock timeout and search trigger rows use rememberPref
+- settings rows use rememberPref; drop wrappers that only forward to a Pref
+- ui: launch start-up once from App and drop the Feed screen's start-up refresh
+- core: collect into a smart playlist by reading only the matching items' entries
+- core: app start-up as one Library.start module with startup notices
+- core: storeFeed as the one feed write path with its three effects named
+- core: every Pref declares its scope; one registry lists them all
+- core: move the refresh round out of Feed.kt into FeedRefresh.kt
+- ui: Feed and Subscriptions render LibraryScope and send toggles
+- core: LibraryScope owns the Feed and Subscriptions filter selection
+- player: controls auto-hide as a tested state machine in core
+- core: isLive moves next to CommentSurfaces
+- ui: side panel tab row and enabled tabs come from one panelTabs rule
+- core: decide Watch stats buckets, average and breakdown in a StatsReport
+- core: network preferences own the DoH catalogue, picks and atomic custom URL
+
+### Fixed
+
+- shots: mark the library started instead of a Feed field that is gone (#48)
+- core: migration 20 renumbers only the tables of database 20 (#48)
+- visibility: smart playlist collection keeps ignoring the Shorts and lives switches (#48)
+- sync: take up a peer's playback only while sync is on; Devices shots
+- sync: dial a device added mid-round at once; register sync prefs
+- android: app_name is not translatable, so lint accepts the new pt and zh strings
+- drop the Mullvad DNS-over-HTTPS preset, Mullvad is sunsetting it
+
 ## 0.6.0 - 2026-11-20
 
 ### Added
