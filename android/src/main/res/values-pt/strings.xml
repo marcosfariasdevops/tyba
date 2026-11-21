@@ -4,4 +4,6 @@
     <string name="download_notification_one">Baixando %1$s</string>
     <string name="uploads_channel">Novos envios</string>
     <string name="uploads_summary">%1$d novos envios</string>
+    <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>
+    <string name="scan_permission_denied">A permissão da câmera é necessária para escanear um QR code</string>
 </resources>

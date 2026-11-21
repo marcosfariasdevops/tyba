@@ -6,14 +6,17 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
@@ -245,6 +248,7 @@ private fun DeviceDialog(library: Library, device: SyncDevice, peer: SyncPeer?, 
 @Composable
 internal fun PairDialog(library: Library, link: String? = null, onDismiss: () -> Unit) {
     val sync = library.deviceSync
+    val scanner = LocalQrScanner.current
     val scope = rememberCoroutineScope()
     val state by sync.pairing.collectAsState()
     val found by sync.found.collectAsState()
@@ -284,6 +288,14 @@ internal fun PairDialog(library: Library, link: String? = null, onDismiss: () ->
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address_or_link)) }, singleLine = true)
                             FilledTonalButton({ scope.launch { sync.pairTo(address) } }, enabled = address.isNotBlank()) { Text(stringResource(Res.string.pair_action)) }
+                        }
+                        // why: ADR 0034, the scan result reopens this dialog through App's pairLink flow, so this one closes first
+                        scanner?.let { s ->
+                            TextButton({ s.scan(); onDismiss() }, Modifier.testTag("pair-scan")) {
+                                Icon(Icons.Default.QrCodeScanner, null)
+                                Spacer(Modifier.width(Spacing.sm))
+                                Text(stringResource(Res.string.pair_scan))
+                            }
                         }
                     }
                     is PairingState.Connecting -> {

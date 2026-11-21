@@ -96,6 +96,7 @@
     <string name="pair_qr">Scan this with the other device's camera, or paste the link below into its address field.</string>
     <string name="pair_qr_description">Pairing QR code for this device</string>
     <string name="pair_address_or_link">Or its address or pairing link</string>
+    <string name="pair_scan">Scan a QR code</string>
     <string name="pair_check">Check the connection</string>
     <string name="check_title">Connection check</string>
     <string name="check_ok">Works</string>

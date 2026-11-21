@@ -96,6 +96,7 @@
     <string name="pair_qr">用另一台设备的相机扫描，或将下方链接粘贴到它的地址栏。</string>
     <string name="pair_qr_description">本设备的配对二维码</string>
     <string name="pair_address_or_link">或输入其地址或配对链接</string>
+    <string name="pair_scan">扫描二维码</string>
     <string name="pair_check">检查连接</string>
     <string name="check_title">连接检查</string>
     <string name="check_ok">正常</string>
