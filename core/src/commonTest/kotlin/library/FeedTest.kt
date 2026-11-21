@@ -106,8 +106,8 @@ class FeedTest {
 
     @Test fun nameMatchGroupFollowsSubscriptionNames() = runBlocking<Unit> {
         val l = filtered()
-        val id = l.createGroup("C1", nameTerms = setOf("C1"))
-        val narrowed = l.createGroup("C1 on b", sources = setOf("b"), nameTerms = setOf("c1"))
+        val id = l.createGroup("C1", rule = GroupRule(setOf(RuleField.NAME), "C1"))
+        val narrowed = l.createGroup("C1 on b", sources = setOf("b"), rule = GroupRule(setOf(RuleField.NAME), "c1"))
         suspend fun ids(g: Long) = l.feed(none.copy(groupId = g)).first().map { it.itemId }.sorted()
         assertEquals(listOf("1", "4"), ids(id))
         assertEquals(listOf("4"), ids(narrowed))

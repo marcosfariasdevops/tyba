@@ -41,7 +41,7 @@ class ReadModelsTest {
         val m2 = Subscription(RSS_SOURCE, "m2", "MÚSICA pod")
         val n = Subscription(YOUTUBE_SOURCE, "n", "News")
         val model = GroupedSubscriptions(
-            listOf(Group(1, "M", 0, nameTerms = setOf("música")), Group(2, "Y", 1, sources = setOf(YOUTUBE_SOURCE), nameTerms = setOf("música", "zzz"))),
+            listOf(Group(1, "M", 0, ruleFields = setOf(RuleField.NAME), ruleText = "música"), Group(2, "Y", 1, sources = setOf(YOUTUBE_SOURCE), ruleFields = setOf(RuleField.NAME), ruleText = "música, zzz")),
             emptyList(), listOf(m1, m2, n), emptyList(),
         )
         assertEquals(listOf(m1, m2), model.membersOf(1))
@@ -61,7 +61,7 @@ class ReadModelsTest {
             listOf(LinkedMember(1, m.source, m.creatorId, 0), LinkedMember(1, p.source, p.creatorId, 1), LinkedMember(2, q.source, q.creatorId, 0), LinkedMember(2, s.source, s.creatorId, 1)),
             listOf(m, p, q, s),
         )
-        val model = GroupedSubscriptions(listOf(Group(1, "L", 0, nameTerms = setOf("lofi"))), emptyList(), listOf(m, p, q, s), emptyList(), links)
+        val model = GroupedSubscriptions(listOf(Group(1, "L", 0, ruleFields = setOf(RuleField.NAME), ruleText = "lofi")), emptyList(), listOf(m, p, q, s), emptyList(), links)
         assertEquals(listOf(m, p, q, s), model.membersOf(1))
     }
 

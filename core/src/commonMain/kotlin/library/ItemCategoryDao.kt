@@ -19,6 +19,11 @@ public interface ItemCategoryDao {
             "JOIN item_categories c ON c.source = f.source AND c.itemId = f.itemId WHERE c.category != ''",
     )
     public fun observeByCreator(): Flow<List<CreatorCategory>>
+    @Query(
+        "SELECT DISTINCT f.source, f.creatorId, c.category FROM feed_items f " +
+            "JOIN item_categories c ON c.source = f.source AND c.itemId = f.itemId WHERE c.category != ''",
+    )
+    public suspend fun listByCreator(): List<CreatorCategory>
 }
 
 public data class CreatorCategory(val source: String, val creatorId: String, val category: String)

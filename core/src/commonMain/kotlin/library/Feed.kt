@@ -39,7 +39,7 @@ public const val FEED_PAGE: Int = 200
 public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>> {
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
     val scope = group.distinctUntilChanged().flatMapLatest { g ->
-        if (g?.matchesByName == true) groupedSubscriptions().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
+        if (g != null && !g.allChannels) groupedSubscriptions().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
         else flowOf(GroupScope(g, emptyList()))
     }
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
@@ -47,8 +47,8 @@ public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String
         .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) }
 }
 
-/** The selected group and, for a name-match group, the [feedKey]s of the subscriptions it takes. */
-private data class GroupScope(val group: Group?, val matched: List<String>)
+/** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (ADR 0033). */
+private data class GroupScope(val group: Group?, val members: List<String>)
 
 /** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (ADR 0026). */
 private const val OVERFETCH_MAX: Int = 32
@@ -78,8 +78,7 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
     private val group = scope.group
     val noGroup = group == null
     val allChannels = group?.allChannels ?: true
-    val matched = scope.matched
-    val groupId = group?.id ?: 0
+    val members = scope.members
     val groupSources = group?.sources.orEmpty().toList()
     val groupTypes = group?.types.orEmpty().map { it.name }
     val types = filter.types.map { it.name }
@@ -99,15 +98,15 @@ private fun Library.feedQuery(filter: FeedFilter, text: String, scope: GroupScop
     val dao = db.feed()
     when {
         categories.isEmpty() -> dao.observeFiltered(
-            noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, limit,
         )
         mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
-            noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
         )
         else -> dao.observeFilteredByItemCategory(
-            noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
         )
     }

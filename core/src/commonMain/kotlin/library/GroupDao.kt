@@ -32,4 +32,10 @@ public interface GroupDao {
     @Query("DELETE FROM user_groups WHERE autoCategory IS NOT NULL") public suspend fun deleteCategories()
     @Query("SELECT * FROM user_groups WHERE autoCategory = :category LIMIT 1") public suspend fun byAutoCategory(category: String): Group?
     @Query("SELECT * FROM group_members WHERE groupId = :groupId") public suspend fun membersOf(groupId: Long): List<GroupMember>
+    @Query("SELECT * FROM group_bans") public fun observeBans(): Flow<List<GroupBan>>
+    @Query("SELECT * FROM group_bans") public suspend fun listBans(): List<GroupBan>
+    @Query("SELECT * FROM group_bans WHERE groupId = :groupId") public suspend fun bansOf(groupId: Long): List<GroupBan>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun addBans(bans: List<GroupBan>)
+    @Query("DELETE FROM group_bans WHERE groupId = :groupId") public suspend fun clearBans(groupId: Long)
+    @Query("DELETE FROM group_bans WHERE groupId = :groupId AND source = :source AND creatorId = :creatorId") public suspend fun removeBan(groupId: Long, source: String, creatorId: String)
 }
