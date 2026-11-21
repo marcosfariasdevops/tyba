@@ -31,7 +31,8 @@ private class Player(name: String, val scope: CoroutineScope) {
     suspend fun address() = "127.0.0.1:${library.deviceSync.boundPort.first { it != null }}"
 }
 
-private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
+// why: pairing and the first connect run real TLS on loopback; a full parallel test run on a loaded machine took over 10 s
+private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(30_000) {
     while (true) { block()?.let { return@withTimeout it }; delay(50) }
     @Suppress("UNREACHABLE_CODE") error("unreachable")
 }
