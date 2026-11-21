@@ -23,4 +23,8 @@
     <string name="feed_hide_watched">隐藏已看</string>
     <string name="feed_show_watched">显示已看</string>
     <string name="feed_empty_all_watched">这里的内容你都看过了</string>
+    <string name="feed_search">搜索动态</string>
+    <string name="feed_search_hint">搜索标题和频道</string>
+    <string name="feed_search_close">关闭搜索</string>
+    <string name="feed_search_empty">动态中没有与“%1$s”匹配的内容。</string>
 </resources>
