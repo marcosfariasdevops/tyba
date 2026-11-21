@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.CircleShape
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThread
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
@@ -56,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val COLLAPSED_LINES = 6
@@ -133,7 +137,8 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
             TextButton(onToggle, Modifier.padding(start = Spacing.xl)) {
                 Text(
                     if (t.expanded) stringResource(Res.string.comments_hide_replies)
-                    else stringResource(Res.string.comments_replies, count?.let(::compactCount) ?: "…"),
+                    else if (count == null) stringResource(Res.string.comments_more_replies)
+                    else pluralStringResource(Res.plurals.comments_replies, count.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), compactCount(count)),
                 )
             }
         }
@@ -180,16 +185,26 @@ private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek
                 onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
             )
             if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(Res.string.comments_read_more)) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Row(Modifier.padding(top = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 c.likes?.let { likes ->
                     val label = stringResource(Res.string.channel_post_likes, compactCount(likes))
-                    Row(Modifier.clearAndSetSemantics { contentDescription = label }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Icon(Icons.Outlined.ThumbUp, null, Modifier.size(14.dp), tint = muted)
-                        Text(compactCount(likes), style = MaterialTheme.typography.labelSmall, color = muted)
+                    VotePill(Modifier.clearAndSetSemantics { contentDescription = label }) {
+                        Icon(Icons.Default.ThumbUp, null, Modifier.size(14.dp))
+                        Text(compactCount(likes), style = MaterialTheme.typography.labelMedium)
                     }
+                    // why: sources give no dislike count and the app has no login, so this pill only completes the pair and is hidden from accessibility
+                    VotePill(Modifier.clearAndSetSemantics {}) { Icon(Icons.Default.ThumbDown, null, Modifier.size(14.dp)) }
                 }
                 if (c.hearted) Icon(Icons.Default.Favorite, stringResource(Res.string.comments_hearted), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
             }
         }
+    }
+}
+
+/** A filled tonal pill for a comment's votes; not clickable, since votes are display only. */
+@Composable
+private fun VotePill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
     }
 }

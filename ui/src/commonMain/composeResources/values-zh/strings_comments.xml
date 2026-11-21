@@ -9,7 +9,9 @@
     <string name="player_comments_below">评论</string>
     <string name="comments_below_none">暂无评论</string>
     <string name="comments_below_failed">评论加载失败</string>
-    <string name="comments_replies">%1$s 条回复</string>
+    <plurals name="comments_replies">
+        <item quantity="other">%1$s 条回复</item>
+    </plurals>
     <string name="comments_hide_replies">收起回复</string>
     <string name="comments_more_replies">更多回复</string>
     <string name="comments_pinned">置顶</string>

@@ -283,7 +283,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     ) { PlayPauseBadge(s.flash ?: playing) }
                     s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
-                    if (n != null && n.error == null && (n.loading || es.buffering)) LoadingIndicator(Modifier.align(Alignment.Center))
+                    if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
                     n?.error?.let { err ->
                         Column(
                             Modifier.align(Alignment.Center).widthIn(max = 480.dp)
