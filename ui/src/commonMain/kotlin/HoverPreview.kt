@@ -6,8 +6,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -98,6 +99,12 @@ internal class OnCard : PopupPositionProvider {
     }
 }
 
+private fun shortLabel(a: ItemOffer): StringResource = when (a) {
+    is ItemOffer.Queue -> Res.string.queue_title
+    ItemOffer.SaveToPlaylist -> Res.string.playlists_save
+    else -> Res.string.playlists_watch_later
+}
+
 /** The quick actions of the grown card, in the order they are drawn: Watch later, Save to playlist, Queue. */
 internal fun quickActions(offers: List<ItemOffer>): List<ItemOffer> =
     listOfNotNull(
@@ -110,7 +117,6 @@ internal fun quickActions(offers: List<ItemOffer>): List<ItemOffer> =
  * Desktop only: once the pointer rests on the card ([cardHover]) the card grows about 1.3x from its centre, over its neighbours, with quick actions under the title; it closes when the pointer is off both.
  * Call it inside the card's box, which is what the popup is placed against.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HoverPreview(
     item: PlayItem,
@@ -161,12 +167,14 @@ internal fun HoverPreview(
                     if (avatar != null && item.creatorName != null) Avatar(item.creatorName!!, avatar.url, 24.dp)
                     if (meta != null) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                FlowRow(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     offers.forEach { a ->
                         val (label, icon) = offerLook(a)
-                        FilledTonalButton({ dwell.dismiss(); open = false; perform(a) }, Modifier, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                            Icon(icon, null, Modifier.size(18.dp))
-                            Text(stringResource(label), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val full = stringResource(label)
+                        // why: the short label keeps three buttons in one row at the narrowest grown card; the full action name stays as the accessible name
+                        FilledTonalButton({ dwell.dismiss(); open = false; perform(a) }, Modifier.weight(1f).semantics { contentDescription = full }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Icon(icon, null, Modifier.size(16.dp))
+                            Text(stringResource(shortLabel(a)), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
