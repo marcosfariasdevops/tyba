@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultQuality
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -21,31 +23,43 @@ import kotlin.test.assertTrue
 class DownloadSettingsTest {
     @Test fun qualityFollowsPlaybackUntilSet() = runTest {
         val lib = testLibrary()
-        lib.setDefaultQuality(Quality.Max(720))
+        lib.set(QualityPref, Quality.Max(720))
         assertEquals(Quality.Max(720), lib.downloadQuality().first())
         assertTrue(lib.downloadQualityFollowsPlayback().first())
-        lib.setDownloadQuality(Quality.Auto)
+        lib.set(DownloadQualityPref, Quality.Auto)
         assertEquals(Quality.Auto, lib.downloadQuality().first())
         assertFalse(lib.downloadQualityFollowsPlayback().first())
-        lib.setDownloadQuality(null)
+        lib.set(DownloadQualityPref, null)
         assertEquals(Quality.Max(720), lib.downloadQuality().first())
         assertTrue(lib.downloadQualityFollowsPlayback().first())
     }
 
     @Test fun archiveSettings() = runTest {
         val lib = testLibrary()
-        assertFalse(lib.archiveEnabled().first())
-        lib.setArchiveEnabled(true)
-        assertTrue(lib.archiveEnabled().first())
-        assertEquals(DEFAULT_ARCHIVE_CAP_BYTES, lib.archiveCapBytes().first())
-        lib.setArchiveCapBytes(5_000_000_000)
-        assertEquals(5_000_000_000, lib.archiveCapBytes().first())
-        assertTrue(lib.archiveWifiOnly().first())
-        lib.setArchiveWifiOnly(false)
-        assertFalse(lib.archiveWifiOnly().first())
-        assertFalse(lib.archiveCardDone().first())
-        lib.setArchiveCardDone()
-        assertTrue(lib.archiveCardDone().first())
+        assertFalse(lib.pref(ArchivePref).first())
+        lib.set(ArchivePref, true)
+        assertTrue(lib.pref(ArchivePref).first())
+        assertEquals(DEFAULT_ARCHIVE_CAP_BYTES, lib.pref(ArchiveCapPref).first())
+        lib.set(ArchiveCapPref, 5_000_000_000)
+        assertEquals(5_000_000_000, lib.pref(ArchiveCapPref).first())
+        assertTrue(lib.pref(ArchiveWifiOnlyPref).first())
+        lib.set(ArchiveWifiOnlyPref, false)
+        assertFalse(lib.pref(ArchiveWifiOnlyPref).first())
+        assertTrue(lib.archiveOfferShown().first())
+    }
+
+    @Test fun acceptingTheArchiveOfferTurnsArchivingOnAndRetiresIt() = runTest {
+        val lib = testLibrary()
+        lib.acceptArchiveOffer()
+        assertTrue(lib.pref(ArchivePref).first())
+        assertFalse(lib.archiveOfferShown().first())
+    }
+
+    @Test fun decliningTheArchiveOfferRetiresItAndLeavesArchivingOff() = runTest {
+        val lib = testLibrary()
+        lib.declineArchiveOffer()
+        assertFalse(lib.archiveOfferShown().first())
+        assertFalse(lib.pref(ArchivePref).first())
     }
 
     @Test fun alwaysArchiveStoresClock() = runTest {

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 
 public class Library(
     internal val db: TybaDatabase,
-    public val http: HttpClient = HttpClient {
+    public val http: HttpClient = appHttpClient {
         expectSuccess = true
         install(HttpTimeout) { requestTimeoutMillis = 30_000 }
     },
@@ -53,4 +55,17 @@ public class Library(
     public val pacers: Pacers = Pacers()
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    /** The platform posts these; set once at start. See [NewUploadsPref]. */
+    @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
+    /** How this platform finds other devices and what they call this one; set before [deviceSync] is first used. */
+    @Volatile public var syncDiscovery: io.gitlab.marcosfariasdev.tyba.core.sync.Discovery = io.gitlab.marcosfariasdev.tyba.core.sync.NoDiscovery
+    @Volatile public var platformDeviceName: String = "tyba"
+    /** Device sync (ADR 0028). */
+    public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
+        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName)
+    }
+    // why: Android turns this off a while after the app leaves the screen, since Doze would cut the connections anyway
+    public val deviceSyncAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
+    internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
+    internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
 }

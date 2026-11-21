@@ -97,6 +97,7 @@ fun SeekBar(
     seekableStartMillis: Long = 0,
     compact: Boolean = false,
     segmentColors: Map<SegmentCategory, Long> = emptyMap(),
+    marks: List<Long> = emptyList(),
 ) {
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
@@ -112,6 +113,7 @@ fun SeekBar(
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
     val buffered = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
     val played = MaterialTheme.colorScheme.primary
+    val markColor = MaterialTheme.colorScheme.tertiary
     val accessibility = LocalAccessibility.current
     val desc = stringResource(Res.string.seekbar_description)
     val state = stringResource(Res.string.a11y_sr_seek_state, formatTime(positionMillis - seekableStartMillis), formatTime(range))
@@ -185,6 +187,11 @@ fun SeekBar(
                         }
                     }
                 }
+            }
+            // why: a bookmark is a thin tick taller than the track, so it reads on any chapter span and under the played colour
+            if (enabled && !compact) marks.forEach {
+                val x = frac(it) * w
+                drawRoundRect(markColor, Offset(x - 1.5.dp.toPx(), size.height / 2 - 7.dp.toPx()), Size(3.dp.toPx(), 14.dp.toPx()), CornerRadius(1.5.dp.toPx()))
             }
             if (enabled && !compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
         }

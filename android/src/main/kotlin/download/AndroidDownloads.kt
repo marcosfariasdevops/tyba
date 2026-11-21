@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -18,7 +19,10 @@ object AndroidDownloads {
     private var library: Library? = null
     private var manager: DownloadManager? = null
 
-    @Synchronized fun library(context: Context): Library = library ?: openLibrary(context.applicationContext).also { library = it }
+    @Synchronized fun library(context: Context): Library = library ?: openLibrary(context.applicationContext).also {
+        library = it
+        AndroidUploads.attach(context, it)
+    }
 
     @Synchronized fun get(context: Context): DownloadManager = manager ?: DownloadManager(library(context), AndroidDownloadHost(context.applicationContext)).also {
         manager = it

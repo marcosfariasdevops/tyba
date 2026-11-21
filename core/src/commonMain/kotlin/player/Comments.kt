@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
 import io.gitlab.marcosfariasdev.tyba.core.library.autoload
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,9 +25,13 @@ import kotlinx.coroutines.flow.update
 public suspend fun Library.hasComments(source: String, sourceId: String?): Boolean =
     runCatching { callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
 
-/** The comments of [itemId] below the video, paged by the source; replies load per thread. */
-public fun Library.commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String): CommentThreads =
-    CommentThreads(scope, autoload(AutoloadList.COMMENTS), { sourceBusy(source) }) { cursor -> callSource(source, sourceId) { it.comments(itemId, cursor) } ?: Page(emptyList()) }
+/** The orders [source] offers for comments (API 1.21.0), the default first; empty when it offers none or is not installed. */
+public suspend fun Library.commentSorts(source: String, sourceId: String?): List<CommentSort> =
+    runCatching { callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
+
+/** The comments of [itemId] below the video in order [sort] (null: the source's default), paged by the source; replies load per thread. */
+public fun Library.commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort? = null): CommentThreads =
+    CommentThreads(scope, autoload(AutoloadList.COMMENTS), { sourceBusy(source) }) { cursor -> callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
 
 public data class CommentThread(
     val comment: Comment,

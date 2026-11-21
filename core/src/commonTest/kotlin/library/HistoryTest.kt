@@ -43,14 +43,14 @@ class HistoryTest {
     @Test fun pausedRecordsNothing() = runTest {
         val lib = testLibrary()
         lib.recordProgress(item(), 50_000, 100_000, live = false)
-        lib.setHistoryPaused(true)
-        assertTrue(lib.historyPaused().first())
+        lib.set(HistoryPausedPref, true)
+        assertTrue(lib.pref(HistoryPausedPref).first())
         lib.recordProgress(item(), 70_000, 100_000, live = false)
         lib.recordProgress(item("b"), 70_000, 100_000, live = false)
         assertEquals(50_000, lib.db.history().get("rss", "a")!!.positionMillis)
         assertEquals(1, lib.db.history().list().size)
-        lib.setHistoryPaused(false)
-        assertFalse(lib.historyPaused().first())
+        lib.set(HistoryPausedPref, false)
+        assertFalse(lib.pref(HistoryPausedPref).first())
     }
 
     @Test fun liveKeepsNoPosition() = runTest {
@@ -123,7 +123,7 @@ class HistoryTest {
 
     @Test fun pausedPartRecordsNothing() = runTest {
         val lib = testLibrary()
-        lib.setHistoryPaused(true)
+        lib.set(HistoryPausedPref, true)
         lib.recordPartProgress(item(), PartRef("p1", 1, 3, "parts"), 50_000, 100_000)
         assertTrue(lib.db.history().list().isEmpty())
         assertTrue(lib.db.partProgress().list().isEmpty())

@@ -104,10 +104,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
+import io.gitlab.marcosfariasdev.tyba.core.library.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** The app's one snackbar: [show] returns at once and outlives the screen that called it. */
@@ -120,6 +121,13 @@ internal class Notices(val host: SnackbarHostState, private val scope: Coroutine
     fun showSuspending(message: String, action: String, onAction: suspend () -> Unit) {
         scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
     }
+}
+
+/** Shows what start-up or a refresh round wants the user told; a refresh failure offers to show the failed subscriptions. */
+internal suspend fun Notices.show(notice: StartupNotice, nav: Navigator) = when (notice) {
+    StartupNotice.CategoriesSplit -> show(getString(Res.string.groups_kept_notice))
+    is StartupNotice.RefreshFailed -> show(getString(Res.string.feed_failed, notice.count), getString(Res.string.feed_failed_show)) { nav.openFailedSubscriptions() }
+    is StartupNotice.NoExtension -> show(getString(Res.string.feed_no_extension, notice.count))
 }
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
@@ -144,22 +152,20 @@ internal fun ThemedSnackbarHost(state: SnackbarHostState, modifier: Modifier = M
 /** True when the app runs with a mouse and keyboard (the desktop build). */
 internal val LocalDesktop = staticCompositionLocalOf { false }
 
-internal class Shell(
-    val rail: Boolean,
-    val wide: Boolean,
-    val openSettings: (SettingsCategory?) -> Unit,
-    val openChannel: (ChannelRoute) -> Unit,
-    val reselectedRoutes: SharedFlow<String>,
-    val topNav: Boolean = false,
-    val openFailedSubscriptions: () -> Unit = {},
-    val openPlaylist: (RemotePlaylistRoute) -> Unit = {},
-)
+/** The desktop has a system tray the app can stay in. */
+internal val LocalTray = staticCompositionLocalOf { false }
+
+/** What screens get from the app's frame: the [nav]igator and how the frame is laid out. */
+internal class Shell(val nav: Navigator, val layout: NavLayout, val wide: Boolean) {
+    val rail: Boolean get() = layout == NavLayout.RAIL
+    val topNav: Boolean get() = layout == NavLayout.TOP
+}
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
-    val reselected = LocalShell.current.reselectedRoutes
+    val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
     LaunchedEffect(reselected, state, reduce) {
         reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
@@ -210,7 +216,7 @@ internal fun AppBar(
                 Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically, actions)
             }
             // why: a top-level screen on a phone has no rail to hold Settings
-            if (onBack == null && !shell.rail) IconAction(Icons.Default.Settings, stringResource(Res.string.nav_settings), { shell.openSettings(null) })
+            if (onBack == null && !shell.rail) IconAction(Icons.Default.Settings, stringResource(Res.string.nav_settings), { shell.nav.openSettings() })
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
     )

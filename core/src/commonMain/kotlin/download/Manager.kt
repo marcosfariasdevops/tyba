@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
@@ -42,7 +44,7 @@ public class DownloadManager(
     private val library: Library,
     private val host: DownloadHost,
     /** No request timeout on purpose: downloads run for minutes. */
-    private val http: HttpClient = HttpClient(),
+    private val http: HttpClient = appHttpClient(),
     private val scope: CoroutineScope = library.scope,
     private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
     /** Detail + streams for an item; tests replace it. */
@@ -91,7 +93,7 @@ public class DownloadManager(
 
     /** The 30 s rule: archive() only when "Archive as you go" is on (grill §4). */
     public suspend fun archiveWatched(item: PlayItem, height: Int?, audioOnly: Boolean) {
-        if (library.archiveEnabled().first()) archive(item, height, audioOnly)
+        if (library.pref(ArchivePref).first()) archive(item, height, audioOnly)
     }
 
     public suspend fun pause(source: String, itemId: String) {
@@ -176,7 +178,7 @@ public class DownloadManager(
     /** Marks the oldest runnable row RUNNING and registers it, or null. [limit]: free slots required (null for inline runs). */
     private suspend fun claim(limit: Int?): DownloadEntry? = lock.withLock {
         if (limit != null && running.size >= limit) return null
-        val wifiOnly = library.archiveWifiOnly().first()
+        val wifiOnly = library.pref(ArchiveWifiOnlyPref).first()
         val now = library.clock()
         val e = dao.list().firstOrNull {
             it.status == DownloadStatus.QUEUED && it.retryAtMillis <= now && it.key !in running &&
@@ -198,7 +200,7 @@ public class DownloadManager(
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
         val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
-        evictionPlan(dao.list(), watched, library.archiveCapBytes().first()).filter { it.key != skip }.forEach { delete(it.source, it.itemId) }
+        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first()).filter { it.key != skip }.forEach { delete(it.source, it.itemId) }
     }
 
     private suspend fun process(e: DownloadEntry) {

@@ -16,7 +16,7 @@ private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlayli
 
 /** Idempotent: the unique index on builtin makes a second insert a no-op. */
 internal suspend fun Library.ensureBuiltins() {
-    db.playlists().insertIgnore(BuiltinPlaylist.entries.map { Playlist(name = builtinNames.getValue(it), builtin = it, createdAtMillis = clock()) })
+    db.playlists().insertIgnore(BuiltinPlaylist.entries.map { Playlist(id = builtinPlaylistId(it), name = builtinNames.getValue(it), builtin = it, createdAtMillis = clock()) })
 }
 
 /** Built-ins first (LIKED, DISLIKED, WATCH_LATER), then user playlists oldest first. */

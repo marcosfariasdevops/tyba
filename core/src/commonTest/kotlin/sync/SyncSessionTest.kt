@@ -1,0 +1,196 @@
+package io.gitlab.marcosfariasdev.tyba.core.sync
+
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SMALL_PAGE = 3
+
+private class Side(val id: String, val peer: String) {
+    val library: Library = testLibrary()
+    val store = SyncStore(library.db)
+    val playback = MutableStateFlow<RemotePlayback?>(null)
+    val caughtUp = Channel<Unit>(Channel.UNLIMITED)
+    val remote = Channel<RemotePlayback?>(Channel.UNLIMITED)
+
+    fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
+        while (caughtUp.tryReceive().isSuccess) continue
+        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE)
+            .run(channel, peer, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) })
+    }
+
+    suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
+    suspend fun cursor() = library.db.sync().peer(peer)!!.cursor
+    suspend fun subscriptions() = library.db.subscriptions().list().map { it.creatorId }.sorted()
+    suspend fun add(vararg ids: String) = ids.forEach { library.db.subscriptions().upsert(Subscription("yt", it, it)) }
+}
+
+private suspend fun pair(): Pair<Side, Side> {
+    val a = Side("a", peer = "b")
+    val b = Side("b", peer = "a")
+    for (s in listOf(a, b)) {
+        s.store.start(s.id)
+        s.library.db.sync().putPeer(SyncPeer(s.peer))
+    }
+    return a to b
+}
+
+private fun CoroutineScope.connect(a: Side, b: Side, pipe: Pipe = Pipe()): Pair<Deferred<String?>, Deferred<String?>> =
+    with(a) { run(pipe.a) } to with(b) { run(pipe.b) }
+
+private fun List<Message>.pages() = filterIsInstance<Message.Changes>()
+
+private fun ids(n: Int) = Array(n) { "s$it" }
+
+class SyncSessionTest {
+    @Test fun aBatchTravelsInPagesAndAppliesOnceTheLastArrives() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add(*ids(8))
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+
+        val pages = pipe.fromA.pages()
+        assertTrue(pages.size >= 3)
+        assertTrue(pages.dropLast(1).all { it.more && it.changes.size == SMALL_PAGE })
+        assertTrue(!pages.last().more)
+        assertEquals(a.store.after(0, "b", limit = 1_000).size, pages.sumOf { it.changes.size })
+        assertEquals(ids(8).sorted(), b.subscriptions())
+        assertEquals(a.store.lastSeq(), b.cursor())
+        pipe.cut()
+    }
+
+    @Test fun aPeerWithNothingNewStillSaysCaughtUp() = runBlocking<Unit> {
+        val (a, b) = pair()
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertEquals(listOf(Message.Changes(emptyList(), more = false, upTo = b.cursor())), again.fromA.pages())
+        again.cut()
+    }
+
+    @Test fun aRestartResumesFromTheStoredCursor() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add("old1", "old2")
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        first.cut()
+        val cursor = b.cursor()
+        assertEquals(a.store.lastSeq(), cursor)
+
+        a.add("new")
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(listOf(Message.Pull(cursor)), again.fromB.filterIsInstance<Message.Pull>())
+        val sent = again.fromA.pages().flatMap { it.changes }
+        assertEquals(listOf("""["yt","new"]"""), sent.filter { it.table == "subscriptions" }.map { it.pk })
+        assertTrue(sent.all { it.seq > cursor })
+        assertEquals(listOf("new", "old1", "old2"), b.subscriptions())
+        again.cut()
+    }
+
+    @Test fun aCutMidBatchAppliesNothingAndTheNextConnectionSendsItAllOnce() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add(*ids(8))
+        val cutting = Pipe()
+        var pages = 0
+        cutting.relayFromA = { m -> if (m is Message.Changes && ++pages == 2) { cutting.cut(); emptyList() } else listOf(m) }
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(emptyList<String>(), b.subscriptions())
+        assertEquals(0, b.cursor())
+
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(ids(8).sorted(), b.subscriptions())
+        assertEquals(a.store.lastSeq(), b.cursor())
+        val sent = again.fromA.pages().flatMap { it.changes }
+        assertEquals(sent.size, sent.map { it.table to it.pk }.distinct().size)
+        again.cut()
+    }
+
+    @Test fun aDuplicatedPageChangesNothing() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add(*ids(8))
+        b.add("mine")
+        val pipe = Pipe()
+        pipe.relayFromA = { m -> if (m is Message.Changes) listOf(m, m) else listOf(m) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        assertEquals((ids(8) + "mine").sorted(), b.subscriptions())
+        assertEquals(a.store.after(0, "b", limit = 1_000).last().seq, b.cursor())
+        pipe.cut()
+    }
+
+    @Test fun changesAndPlaybackKeepFlowWhileConnected() = runBlocking<Unit> {
+        val (a, b) = pair()
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+
+        a.add("live")
+        withTimeout(5_000) { while ("live" !in b.subscriptions()) b.caughtUp.receive() }
+        val playing = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = true, atMillis = 1)
+        a.playback.value = playing
+        assertEquals(playing, withTimeout(5_000) { var r = b.remote.receive(); while (r == null) r = b.remote.receive(); r })
+        pipe.cut()
+    }
+
+    @Test fun aByeEndsTheSessionWithItsReason() = runBlocking<Unit> {
+        val (a, _) = pair()
+        a.add("kept here")
+        val pipe = Pipe()
+        val end = with(a) { run(pipe.a) }
+        pipe.b.send(Message.Bye(BYE_NOT_PAIRED))
+        assertEquals(BYE_NOT_PAIRED, withTimeout(5_000) { end.await() })
+        pipe.cut()
+    }
+
+    @Test fun matchingHellosAreReady() = runBlocking<Unit> {
+        val pipe = Pipe()
+        val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20)) }
+        assertIs<Greeting.Ready>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
+        assertEquals("A", other.await()!!.hello.name)
+    }
+
+    @Test fun anotherDatabaseVersionSaysWhichDeviceToUpdate() = runBlocking<Unit> {
+        val pipe = Pipe()
+        val older = async { greet(pipe.b, Message.Hello("Old", dbVersion = 19)) }
+        val newer = greet(pipe.a, Message.Hello("New", dbVersion = 20))
+        assertEquals(PeerProblem.UPDATE_PEER, assertIs<Greeting.Mismatch>(newer).problem)
+        assertEquals(PeerProblem.UPDATE_THIS, assertIs<Greeting.Mismatch>(older.await()).problem)
+        assertEquals(Message.Bye(BYE_VERSION), pipe.fromA.last())
+        assertEquals(Message.Bye(BYE_VERSION), pipe.fromB.last())
+    }
+
+    @Test fun anotherProtocolIsAMismatchToo() = runBlocking<Unit> {
+        val pipe = Pipe()
+        val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20, protocol = SYNC_PROTOCOL + 1)) }
+        assertIs<Greeting.Mismatch>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
+        assertIs<Greeting.Mismatch>(other.await())
+    }
+}

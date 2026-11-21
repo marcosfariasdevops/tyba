@@ -20,4 +20,7 @@
     <string name="feed_frequency_weekly">每周</string>
     <string name="feed_frequency_rarely">很少</string>
     <string name="subs_upload_gap">约每 %1$s</string>
+    <string name="feed_hide_watched">隐藏已看</string>
+    <string name="feed_show_watched">显示已看</string>
+    <string name="feed_empty_all_watched">这里的内容你都看过了</string>
 </resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="bookmarks_title">Bookmarks</string>
+    <string name="bookmarks_add">Add bookmark</string>
+    <string name="bookmarks_add_at">Bookmark at %1$s</string>
+    <string name="bookmarks_add_here">Bookmark at %1$s</string>
+    <string name="bookmarks_note">Note (optional)</string>
+    <string name="bookmarks_edit">Edit note</string>
+    <string name="bookmarks_delete">Delete bookmark</string>
+    <string name="bookmarks_empty">No bookmarks yet. Press B or the flag button while playing to mark a spot.</string>
+    <string name="bookmarks_item_empty">No bookmarks in this item yet.</string>
+    <string name="bookmarks_saved">Bookmark saved at %1$s</string>
+    <string name="bookmarks_go">Go to bookmark</string>
+    <string name="bookmarks_no_note">No note</string>
+</resources>

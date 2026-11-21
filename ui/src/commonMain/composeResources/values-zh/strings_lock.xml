@@ -1,6 +1,6 @@
 <resources>
     <string name="privacy_title">隐私与安全</string>
-    <string name="settings_privacy_hint">应用锁</string>
+    <string name="settings_privacy_hint">应用锁、搜索历史、代理、DNS-over-HTTPS</string>
     <string name="lock_section">应用锁</string>
     <string name="lock_switch">锁定应用</string>
     <string name="lock_hint">在解锁前隐藏应用。它不会加密此设备上的数据。锁定时播放和下载会继续。</string>

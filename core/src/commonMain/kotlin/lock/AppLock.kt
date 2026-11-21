@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.lock
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
@@ -15,8 +16,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 // why: ADR 0017, the lock belongs to this device, and backups skip device.* keys
-public val AppLockPref: Pref<Boolean> = boolPref("device.lock.enabled", false)
-public val LockTimeoutPref: Pref<LockTimeout> = enumPref("device.lock.timeout", LockTimeout.ONE_MINUTE)
+public val AppLockPref: Pref<Boolean> = boolPref("device.lock.enabled", PrefScope.DEVICE, false)
+public val LockTimeoutPref: Pref<LockTimeout> = enumPref("device.lock.timeout", PrefScope.DEVICE, LockTimeout.ONE_MINUTE)
 
 /** How long the app may be away before it locks. */
 public enum class LockTimeout(public val millis: Long) {

@@ -29,13 +29,15 @@ public data class Subscription(
     val category: String? = null,
     /** The median gap between the channel's known uploads ([uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
     val uploadGapMillis: Long? = null,
+    /** Whether a new upload from this channel notifies, while new-upload notifications are on. */
+    @ColumnInfo(defaultValue = "1") val notify: Boolean = true,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)
 
 @Entity(tableName = "user_groups")
 public data class Group(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val name: String,
     val position: Int,
     val types: Set<ContentType> = emptySet(),
@@ -79,6 +81,10 @@ public data class FeedItem(
     val fetchedAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") val membersOnly: Boolean = false,
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
+    /** Podcasting 2.0 `podcast:chapters` URL (ADR 0026); RSS items only. */
+    val chaptersUrl: String? = null,
+    /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
+    val transcripts: String? = null,
 )
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
@@ -171,7 +177,7 @@ public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 /** [builtin] null = a user playlist; built-ins are created on first read and cannot be renamed or deleted. */
 @Entity(tableName = "playlists", indices = [Index("builtin", unique = true), Index("remoteSource", "remoteId", unique = true)])
 public data class Playlist(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val name: String,
     val builtin: BuiltinPlaylist? = null,
     val createdAtMillis: Long = 0,
@@ -192,7 +198,7 @@ public data class Playlist(
 /** A tag over playlists: a playlist can be in any number of folders (ADR 0023). */
 @Entity(tableName = "playlist_folders")
 public data class PlaylistFolder(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val name: String,
     val createdAtMillis: Long = 0,
 )
@@ -207,6 +213,9 @@ public data class PlaylistFolder(
     indices = [Index("playlistId")],
 )
 public data class PlaylistFolderMember(val folderId: Long, val playlistId: Long)
+
+/** An item by its source and the source's id. */
+public data class ItemKey(val source: String, val itemId: String)
 
 /** An item the user removed from a smart playlist, so the rules never collect it again. */
 @Entity(

@@ -3,48 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
 class BackupMappingTest {
-    /** table -> columns of the newest Room schema; the jvm test task runs in core/. */
-    private fun schema(): Map<String, Set<String>> {
-        val dir = File("schemas/io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase")
-        if (!dir.isDirectory) fail("schema folder not found at ${dir.absolutePath} (working directory ${System.getProperty("user.dir")}, expected core/)")
-        val newest = dir.listFiles()!!.maxBy { it.nameWithoutExtension.toInt() }
-        val entities = Json.parseToJsonElement(newest.readText()).jsonObject["database"]!!.jsonObject["entities"]!!.jsonArray
-        return entities.associate { e ->
-            val o = e.jsonObject
-            o["tableName"]!!.jsonPrimitive.content to o["fields"]!!.jsonArray.map { it.jsonObject["columnName"]!!.jsonPrimitive.content }.toSet()
-        }
-    }
-
-    @Test fun everyColumnIsMappedOrExcluded() {
-        val tables = schema()
-        val backed = BACKED_UP.associateBy { it.table }
-        for (t in tables.keys) {
-            val n = (if (t in backed) 1 else 0) + (if (t in NOT_BACKED_UP) 1 else 0)
-            assertEquals(1, n, "table $t must be in exactly one of BACKED_UP / NOT_BACKED_UP")
-        }
-        for (t in backed.keys + NOT_BACKED_UP.keys) assertTrue(t in tables, "table $t is listed in Backup.kt but not in the schema")
-        for ((t, m) in backed) {
-            val cols = tables.getValue(t)
-            for (c in m.mapped intersect m.excluded.keys) fail("$t.$c is both mapped and excluded")
-            for (c in cols - m.mapped - m.excluded.keys) fail("$t.$c is neither mapped nor excluded")
-            for (c in m.mapped + m.excluded.keys - cols) fail("$t.$c is listed in Backup.kt but not in the schema")
-        }
-    }
-
     @Test fun roundTripEveryColumn() = runTest {
         val src = testLibrary()
         val file = File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }
@@ -53,6 +20,8 @@ class BackupMappingTest {
         src.db.subscriptions().insertIgnore(listOf(a, b))
         val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac"))
         src.db.groups().addMembers(listOf(GroupMember(g, a.source, a.creatorId), GroupMember(g, b.source, b.creatorId)))
+        val linked = src.db.creators().insert(LinkedCreator(name = "AB", avatarSource = b.source, avatarCreatorId = b.creatorId, createdAtMillis = 14))
+        src.db.creators().putMembers(listOf(LinkedMember(linked, b.source, b.creatorId, 0), LinkedMember(linked, a.source, a.creatorId, 1)))
         src.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY, addedAtMillis = 77)))
         src.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         src.db.settings().put(Setting("theme", "dark"))
@@ -87,6 +56,8 @@ class BackupMappingTest {
     }
         assertEquals(members(src), members(dst))
         assertEquals(setOf(Triple("G", "rss", "ca"), Triple("G", "youtube", "cb")), members(dst))
+        assertEquals(src.db.creators().list().map { it.copy(id = 0) }, dst.db.creators().list().map { it.copy(id = 0) })
+        assertEquals(src.db.creators().listMembers().map { it.copy(linkId = 0) }, dst.db.creators().listMembers().map { it.copy(linkId = 0) })
         assertEquals(src.db.extensions().listRepos().map { it.copy(addedAtMillis = t0) }, dst.db.extensions().listRepos().map { it.copy(addedAtMillis = t0) })
         assertEquals(t0, dst.db.extensions().listRepos().single { it.url == "http://repo" }.addedAtMillis)
         assertEquals(src.db.extensions().listGrants(), dst.db.extensions().listGrants())

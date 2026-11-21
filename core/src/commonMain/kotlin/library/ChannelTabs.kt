@@ -23,6 +23,29 @@ public data class TabState(
     val loaded: Int = 0,
 )
 
+/** What a channel tab shows: skeletons until a page arrives, an empty state, or its playlists, posts or items. */
+public enum class TabView { LOADING, EMPTY, PLAYLISTS, POSTS, ITEMS }
+
+/** Which [TabView] [tab] shows; Playlists and Community list their own kind, every other tab counts items and posts fetched. */
+public fun TabState.view(tab: CreatorTab): TabView {
+    val page = page ?: return TabView.LOADING
+    return when (tab) {
+        CreatorTab.PLAYLISTS -> if (page.playlists.isEmpty()) TabView.EMPTY else TabView.PLAYLISTS
+        CreatorTab.COMMUNITY -> if (page.posts.isEmpty()) TabView.EMPTY else TabView.POSTS
+        else -> if (loaded == 0) TabView.EMPTY else TabView.ITEMS
+    }
+}
+
+/** Where a channel page's uploads come from: unknown until its info arrives, the stored feed, or the source's tabs. */
+public enum class ChannelUploads { UNKNOWN, LOCAL, REMOTE }
+
+/** A source that lists the channel's uploads gives tabs; otherwise the page shows what the feed stored. */
+public val ChannelInfo?.uploads: ChannelUploads get() = when {
+    this == null -> ChannelUploads.UNKNOWN
+    hasUploads -> ChannelUploads.REMOTE
+    else -> ChannelUploads.LOCAL
+}
+
 /** The tabs of one channel page, already filtered by Distractions: hidden tabs are not listed and hidden items are not in a page. Not thread-safe: call from one dispatcher (the UI's). */
 public class ChannelTabs(
     private val scope: CoroutineScope,
@@ -71,7 +94,7 @@ public class ChannelTabs(
     private fun publish(tab: CreatorTab) {
         val raw = loadedStates.getValue(tab).value
         val page = raw.page
-        states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.filterNot(hidden::hides)), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
+        states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.filterNot { hidden.hides(Surface.CHANNEL_PAGE, it.candidate("")) }), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
         syncPuller()
     }
 

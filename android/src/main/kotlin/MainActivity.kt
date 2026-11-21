@@ -1,7 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.feedItem
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +36,8 @@ private var player: PlayerUi? = null
 private var lock: AppLock? = null
 
 // why: BiometricPrompt needs a FragmentActivity
+private const val SYNC_GRACE_MILLIS = 60_000L
+
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -50,18 +60,47 @@ class MainActivity : FragmentActivity() {
         val l = lock ?: lib.appLock(MainScope(), needsSecret = false).also { lock = it }
         val auth = AndroidOsAuth(this)
         lifecycleScope.launch { l.enabled.collect(::hideFromRecents) }
+        // why: Android 13+ shows new-upload notifications only with the permission, asked when the user turns them on
+        lifecycleScope.launch {
+            lib.pref(NewUploadsPref).first { it }
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        openFrom(intent)
         setContent { App(lib, p, lock = l, osAuth = auth) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    /** A new-upload notification was tapped: open that item in the player. */
+    private fun openFrom(intent: Intent?) {
+        val source = intent?.getStringExtra(AndroidUploads.EXTRA_SOURCE) ?: return
+        val itemId = intent.getStringExtra(AndroidUploads.EXTRA_ITEM) ?: return
+        intent.removeExtra(AndroidUploads.EXTRA_SOURCE)
+        val lib = AndroidDownloads.library(applicationContext)
+        lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
     }
 
     override fun onStart() {
         super.onStart()
+        AndroidUploads.inForeground = true
         lock?.back()
+        syncOff?.cancel()
+        AndroidDownloads.library(applicationContext).deviceSyncAllowed.value = true
     }
 
     override fun onStop() {
         super.onStop()
+        AndroidUploads.inForeground = false
         lock?.away()
+        val lib = AndroidDownloads.library(applicationContext)
+        // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
+        syncOff = MainScope().launch { delay(SYNC_GRACE_MILLIS); lib.deviceSyncAllowed.value = false }
     }
+
+    private var syncOff: Job? = null
 
     // why: API 33+ can skip only the Overview snapshot; below, FLAG_SECURE is the one way, and it also blocks screenshots of the app
     private fun hideFromRecents(hide: Boolean) {

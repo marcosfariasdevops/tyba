@@ -148,3 +148,20 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 ```ts
 // Item gains: short?: boolean
 ```
+
+## API 1.20.0 (additive)
+- Optional `suggestions(query)` -> `string[]`: what the source would complete the typed text to, best first. The host asks only while Settings › Privacy & security › Search suggestions from sources is on, after a short pause in typing and for at least two characters, waits at most 3 s, and shows at most 8 across sources; a failure shows nothing. No capability and no `minApi` bump: the host checks that the function exists.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// Extension gains: suggestions?(query: string, source?: string): Promise<string[]>
+```
+
+## API 1.21.0 (additive)
+- `Manifest.commentSorts` (and `SourceSpec.commentSorts`, which overrides it for that source): the orders the extension's `comments` accepts, as `"top"` and `"newest"`, the default first. Empty or absent: the source's own order only, and the host shows no switch. A manifest that lists orders needs `minApi` 1.21.0; ids the host does not know are ignored.
+- `comments(id, cursor, sort, source?)`: when the manifest lists orders the host passes the chosen one as the third argument (null for the default), before `source`; an extension that lists none still gets `comments(id, cursor, source?)` unchanged. A cursor belongs to the order it came from: changing the order starts again at the first page. Details in [ADR 0018](0018-comments.md).
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: type CommentSort = "top" | "newest"
+// Manifest gains: commentSorts?: CommentSort[]; SourceSpec gains: commentSorts?: CommentSort[]
+// Extension.comments becomes: comments?(id: string, cursor: string | null, sort?: CommentSort | null, source?: string): Promise<Page<Comment>>  // sort is passed only when the manifest lists commentSorts
+```

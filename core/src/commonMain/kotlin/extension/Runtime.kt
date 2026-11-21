@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
@@ -124,7 +125,15 @@ public class ExtensionRuntime private constructor(
     public suspend fun resolveUrl(url: String): UrlTarget? = if (implements("resolveUrl")) call("resolveUrl", JsonPrimitive(url)) else null
     // why: extensions before API 1.18.0 lack comments; their items have none
     public suspend fun hasComments(): Boolean = implements("comments")
-    public suspend fun comments(id: String, cursor: String? = null): Page<Comment>? = if (implements("comments")) call("comments", JsonPrimitive(id), cursor.js()) else null
+    /** The orders this source's `comments` takes (API 1.21.0); empty for an older extension, which has the one order. */
+    public fun commentSorts(): List<CommentSort> = manifest.commentSortsOf(sourceId)
+    // why: the sort is passed only when the manifest lists orders, so an older `comments(id, cursor, source)` still finds the source in third place
+    public suspend fun comments(id: String, cursor: String? = null, sort: CommentSort? = null): Page<Comment>? =
+        if (!implements("comments")) null
+        else if (commentSorts().isEmpty()) call("comments", JsonPrimitive(id), cursor.js())
+        else call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
+    // why: extensions before API 1.20.0 lack suggestions; they offer none
+    public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

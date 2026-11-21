@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.HiddenCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.filled.Close
@@ -15,7 +16,6 @@ import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.copyCategoryToGroup
-import io.gitlab.marcosfariasdev.tyba.core.library.hiddenCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromCategory
 import io.gitlab.marcosfariasdev.tyba.core.library.setCategoryHidden
@@ -113,7 +113,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val mode by remember { library.categoryMode() }.collectAsState(null)
-    val hidden by remember { library.hiddenCategories() }.collectAsState(emptySet())
+    val hidden = rememberPref(library, HiddenCategoriesPref).value
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
@@ -384,6 +384,13 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     var confirmDiscard by remember { mutableStateOf(false) }
     val dirty = name != start.name || types != start.types || sources != start.sources || all != start.allChannels || picked != startKeys
     val leave = { if (dirty) confirmDiscard = true else onBack() }
+    val links = grouped?.links
+    // why: a group holds a creator when it holds any of its subscriptions (ADR 0027), so its subscriptions tick and untick together
+    fun isPicked(key: SubKey) = links?.siblings(key).orEmpty().ifEmpty { setOf(key) }.any { it in picked }
+    fun togglePick(key: SubKey) {
+        val all = links?.siblings(key) ?: setOf(key)
+        picked = if (isPicked(key)) picked - all else picked + key
+    }
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
     Column(Modifier.fillMaxSize()) {
@@ -446,12 +453,12 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
             if (!all) items(allSubs, key = { "${it.source}/${it.creatorId}" }) { sub ->
                 val key = SubKey(sub.source, sub.creatorId)
                 val also = alsoIn(key, groupId, allGroups, allMembers)
-                val toggle = { picked = if (key in picked) picked - key else picked + key }
+                val toggle = { togglePick(key) }
                 Row(
-                    Modifier.fillMaxWidth().toggleable(key in picked, role = Role.Checkbox) { toggle() }.padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
+                    Modifier.fillMaxWidth().toggleable(isPicked(key), role = Role.Checkbox) { toggle() }.padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(key in picked, null)
+                    Checkbox(isPicked(key), null)
                     Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
                     Column(Modifier.padding(start = Spacing.md)) {
                         Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -475,7 +482,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                     ) {
                         gridItems(allSubs, key = { "${it.source}/${it.creatorId}" }) { sub ->
                             val key = SubKey(sub.source, sub.creatorId)
-                            ChannelPick(sub, key in picked, alsoIn(key, groupId, allGroups, allMembers)) { picked = if (key in picked) picked - key else picked + key }
+                            ChannelPick(sub, isPicked(key), alsoIn(key, groupId, allGroups, allMembers)) { togglePick(key) }
                         }
                     }
                 }

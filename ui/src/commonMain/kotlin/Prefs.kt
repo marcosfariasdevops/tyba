@@ -39,7 +39,7 @@ internal fun autoload(list: AutoloadList): Boolean {
 }
 
 @Composable
-internal fun rememberUpNext(detail: Detail?): UpNext {
+internal fun rememberUpNext(detail: Detail?, source: String): UpNext {
     val library = LocalPlayerUi.current.library
-    return remember(library, detail) { library.upNext(detail) }.collectAsState(UpNext(detail?.related.orEmpty(), false)).value
+    return remember(library, detail, source) { library.upNext(detail, source) }.collectAsState(UpNext(detail?.related.orEmpty(), false)).value
 }

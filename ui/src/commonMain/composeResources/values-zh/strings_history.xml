@@ -11,4 +11,6 @@
     <string name="history_remove">从历史记录中移除</string>
     <string name="history_empty">还没有观看记录。</string>
     <string name="history_no_matches">没有匹配项。</string>
+    <string name="history_mark_watched">标记为已看</string>
+    <string name="history_mark_unwatched">标记为未看</string>
 </resources>

@@ -1,0 +1,101 @@
+package io.gitlab.marcosfariasdev.tyba.desktop
+
+import androidx.compose.ui.window.Notification
+import androidx.compose.ui.window.TrayState
+import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.NEW_UPLOADS_SHOWN
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
+import io.gitlab.marcosfariasdev.tyba.ui.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.ui.openActionLabel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+/** While new-upload notifications are on, a refresh round every [BackgroundCheckPref], open window or not; [quiet] says the user is looking at the app. */
+fun watchUploads(library: Library, scope: CoroutineScope, tray: TrayState, quiet: () -> Boolean, open: (List<FeedItem>) -> Unit) {
+    val targets = NotificationTargets(open)
+    library.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets) }
+    scope.launch {
+        combine(library.pref(NewUploadsPref), library.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
+            while (on) {
+                delay(TimeUnit.MINUTES.toMillis(every.minutes))
+                library.refreshLater()
+            }
+        }
+    }
+}
+
+private suspend fun notify(items: List<FeedItem>, tray: TrayState, targets: NotificationTargets) {
+    val (title, body) = if (items.size == 1) items[0].creatorName to items[0].title
+    else newUploadsSummary(items.size) to items.take(NEW_UPLOADS_SHOWN).joinToString("\n") { "${it.creatorName}: ${it.title}" }
+    val label = openActionLabel()
+    val id = withContext(Dispatchers.IO) { targets.listen(); freedesktopNotify(title, body, label) }
+    if (id == null) tray.sendNotification(Notification(title, body)) else targets.remember(id, items)
+}
+
+/** What each posted notification opens when its default or Open action is invoked; the listener is one `gdbus monitor` for the app's life. */
+internal class NotificationTargets(private val open: (List<FeedItem>) -> Unit) {
+    private val posted = ConcurrentHashMap<Long, List<FeedItem>>()
+    @Volatile private var monitor: Process? = null
+
+    fun remember(id: Long, items: List<FeedItem>) {
+        if (posted.size >= MAX_REMEMBERED) posted.keys.minOrNull()?.let(posted::remove)
+        posted[id] = items
+    }
+
+    @Synchronized fun listen() {
+        if (monitor?.isAlive == true) return
+        monitor = try {
+            ProcessBuilder("gdbus", "monitor", "--session", "--dest", "org.freedesktop.Notifications").redirectErrorStream(true).start().also { p ->
+                Thread({ p.inputStream.bufferedReader().forEachLine(::onLine) }, "notification-actions").apply { isDaemon = true }.start()
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    internal fun onLine(line: String) {
+        val (id, action) = parseNotificationSignal(line) ?: return
+        if (action == null) posted.remove(id)
+        else posted.remove(id)?.let(open)
+    }
+}
+
+private const val MAX_REMEMBERED = 20
+
+private val ACTION_INVOKED = Regex("""\.ActionInvoked \(uint32 (\d+), '(?:default|open)'\)""")
+private val CLOSED = Regex("""\.NotificationClosed \(uint32 (\d+), uint32 \d+\)""")
+
+/** The id of a notification whose default or Open action fired (with the action), or that closed (with null), from a `gdbus monitor` line; null for anything else. */
+internal fun parseNotificationSignal(line: String): Pair<Long, String?>? {
+    ACTION_INVOKED.find(line)?.let { return it.groupValues[1].toLong() to "open" }
+    return CLOSED.find(line)?.let { it.groupValues[1].toLong() to null }
+}
+
+// why: AWT's tray balloons do not reach the Linux notification daemon; gdbus comes with the runtime (like the settings portal), so no DBus library
+private fun freedesktopNotify(title: String, body: String, openLabel: String): Long? = try {
+    val p = ProcessBuilder(
+        "gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications",
+        "--method", "org.freedesktop.Notifications.Notify", gvariant("Tyba"), "0", gvariant("io.gitlab.marcosfariasdev.tyba"),
+        gvariant(title), gvariant(body), "@as ['default', ${gvariant(openLabel)}, 'open', ${gvariant(openLabel)}]", "@a{sv} {}",
+        // why: typed, because gdbus reads a bare -1 as an option
+        "int32 -1",
+    ).redirectErrorStream(true).start()
+    val out = p.inputStream.bufferedReader().readText()
+    if (p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0) Regex("""uint32 (\d+)""").find(out)?.groupValues?.get(1)?.toLong() else null
+} catch (e: Exception) {
+    null
+}
+
+/** [s] as a GVariant text string, so gdbus never reads a title like "[Live] x" as an array. */
+internal fun gvariant(s: String): String = "'" + s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"

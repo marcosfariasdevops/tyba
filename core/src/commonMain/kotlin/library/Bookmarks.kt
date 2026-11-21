@@ -1,0 +1,80 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.Flow
+
+/** A saved spot inside an item. The item's display fields travel with it, so the Library lists it without the feed. */
+@Entity(tableName = "bookmarks", indices = [Index("source", "itemId", "positionMillis"), Index("createdAtMillis")])
+public data class Bookmark(
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val positionMillis: Long,
+    val note: String? = null,
+    val createdAtMillis: Long,
+)
+
+@Dao
+public interface BookmarkDao {
+    @Insert public suspend fun insert(row: Bookmark): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<Bookmark>)
+    @Query("UPDATE bookmarks SET note = :note WHERE id = :id") public suspend fun setNote(id: Long, note: String?)
+    @Query("DELETE FROM bookmarks WHERE id = :id") public suspend fun delete(id: Long)
+    @Query("DELETE FROM bookmarks") public suspend fun deleteAll()
+    @Query("SELECT * FROM bookmarks") public suspend fun list(): List<Bookmark>
+    @Query("SELECT * FROM bookmarks WHERE source = :source AND itemId = :itemId ORDER BY positionMillis, id")
+    public fun observeFor(source: String, itemId: String): Flow<List<Bookmark>>
+    @Query("SELECT * FROM bookmarks ORDER BY createdAtMillis DESC, id DESC") public fun observeAll(): Flow<List<Bookmark>>
+}
+
+/** Longest note kept; a longer one is cut. */
+public const val BOOKMARK_NOTE_MAX: Int = 200
+
+internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOTE_MAX)?.takeIf { it.isNotEmpty() }
+
+/** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. */
+public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long =
+    db.bookmarks().insert(
+        Bookmark(
+            source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
+            creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
+            positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
+        ),
+    )
+
+public suspend fun Library.setBookmarkNote(id: Long, note: String?): Unit = db.bookmarks().setNote(id, cleanNote(note))
+
+public suspend fun Library.deleteBookmark(id: Long): Unit = db.bookmarks().delete(id)
+
+/** The bookmarks of one item by position. */
+public fun Library.bookmarksOf(item: PlayItem): Flow<List<Bookmark>> = db.bookmarks().observeFor(item.source, item.itemId)
+
+/** Every bookmark, newest first. */
+public fun Library.bookmarks(): Flow<List<Bookmark>> = db.bookmarks().observeAll()
+
+/** The bookmarks of one item; [bookmarks] holds at least one, by position. */
+public data class BookmarkGroup(val item: PlayItem, val bookmarks: List<Bookmark>)
+
+/** Groups [all] by item: the item with the newest bookmark first, each item's bookmarks by position. The item shown is the one of its newest bookmark. */
+public fun groupBookmarks(all: List<Bookmark>): List<BookmarkGroup> =
+    all.groupBy { it.source to it.itemId }.values
+        .map { rows -> rows.sortedWith(compareByDescending<Bookmark> { it.createdAtMillis }.thenByDescending { it.id }) }
+        .sortedWith(compareByDescending<List<Bookmark>> { it.first().createdAtMillis }.thenByDescending { it.first().id })
+        .map { rows -> BookmarkGroup(rows.first().toPlayItem(), rows.sortedWith(compareBy<Bookmark> { it.positionMillis }.thenBy { it.id })) }
+
+public fun Bookmark.toPlayItem(): PlayItem =
+    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)

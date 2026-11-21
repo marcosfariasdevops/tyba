@@ -16,6 +16,9 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThread
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.ui.Avatar
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
@@ -59,7 +63,12 @@ private val PREFETCH_DISTANCE = 600.dp
 
 /** The comments under the video's description, in the page's own scroll ([page]): pages load as the page nears its end, replies when a thread is expanded. */
 @Composable
-internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Long) -> Unit, page: ScrollState, modifier: Modifier = Modifier) {
+internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Long) -> Unit, page: ScrollState,
+    modifier: Modifier = Modifier,
+    sorts: List<CommentSort> = emptyList(),
+    sort: CommentSort? = null,
+    onSort: (CommentSort) -> Unit = {},
+) {
     val state by threads.state.collectAsState()
     val scope = rememberCoroutineScope()
     val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
@@ -72,6 +81,13 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     val context = LinkContext(item.source, item.sourceId)
     Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Text(stringResource(Res.string.player_comments_below), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        if (sorts.size > 1) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                sorts.forEachIndexed { i, s ->
+                    SegmentedButton(s == sort, { onSort(s) }, SegmentedButtonDefaults.itemShape(i, sorts.size)) { Text(stringResource(sortName(s))) }
+                }
+            }
+        }
         state.threads.forEach { t ->
             key(t.comment.id) {
                 ThreadView(t, context, item, onSeek, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
@@ -86,6 +102,11 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
             onRetry = threads::loadMore,
         )
     }
+}
+
+private fun sortName(s: CommentSort) = when (s) {
+    CommentSort.TOP -> Res.string.comments_sort_top
+    CommentSort.NEWEST -> Res.string.comments_sort_newest
 }
 
 @Composable

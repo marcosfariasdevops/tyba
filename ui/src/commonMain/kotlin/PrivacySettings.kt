@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.clearSearchHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeout
@@ -27,11 +30,31 @@ import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.core.lock.disableLock
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun PrivacySettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.APP_LOCK, shown) { LockRows(library) }
+    Section(SettingsSection.SEARCH_PRIVACY, shown) { SearchPrivacyRows(library) }
+    Section(SettingsSection.NETWORK, shown) { NetworkRows(library) }
+}
+
+@Composable
+private fun SearchPrivacyRows(library: Library) {
+    val history = rememberPref(library, SearchHistoryPref)
+    val suggestions = rememberPref(library, SourceSuggestionsPref)
+    val notices = LocalNotices.current
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    SwitchRow(stringResource(Res.string.privacy_search_history), stringResource(Res.string.privacy_search_history_hint), history.value, onChange = history::set)
+    SwitchRow(stringResource(Res.string.privacy_search_suggestions), stringResource(Res.string.privacy_search_suggestions_hint), suggestions.value, onChange = suggestions::set)
+    SettingRow(stringResource(Res.string.privacy_search_clear), onClick = { confirm = true })
+    if (confirm) ConfirmDialog(
+        stringResource(Res.string.privacy_search_clear_confirm), stringResource(Res.string.privacy_search_clear_action),
+        onConfirm = { scope.launch { library.clearSearchHistory(); notices.show(getString(Res.string.privacy_search_cleared)) } },
+        onDismiss = { confirm = false }, destructive = true,
+    )
 }
 
 @Composable
@@ -50,7 +73,7 @@ private fun LockRows(library: Library) {
     val os = ui?.osAuth
     val scope = rememberCoroutineScope()
     val enabled = rememberPref(library, AppLockPref).value
-    val timeout = rememberPref(library, LockTimeoutPref).value
+    val timeout = rememberPref(library, LockTimeoutPref)
     var setup by remember { mutableStateOf<SetupFor?>(null) }
     val available = ui != null && (os?.available() ?: true)
     val reason = stringResource(Res.string.lock_reason)
@@ -70,9 +93,7 @@ private fun LockRows(library: Library) {
         }
     }
     if (enabled) {
-        ChoiceRow(stringResource(Res.string.lock_timeout), stringResource(Res.string.lock_timeout_hint), timeoutOptions(), timeout) {
-            scope.launch { library.set(LockTimeoutPref, it) }
-        }
+        ChoiceRow(stringResource(Res.string.lock_timeout), stringResource(Res.string.lock_timeout_hint), timeoutOptions(), timeout.value) { timeout.set(it) }
         if (os == null && ui != null) {
             SettingRow(stringResource(Res.string.lock_change), onClick = { setup = SetupFor.CHANGE })
             SettingRow(stringResource(Res.string.lock_now), stringResource(Res.string.lock_now_hint), onClick = ui.lock::lockNow)

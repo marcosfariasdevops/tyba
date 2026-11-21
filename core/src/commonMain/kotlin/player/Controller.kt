@@ -1,18 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.recordWatch
+import io.gitlab.marcosfariasdev.tyba.core.library.WatchMeter
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePartPosition
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePosition
@@ -20,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.advanceQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.retreatQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.upNext
 import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -50,12 +52,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 public const val SPEED_SETTING: String = "player.speed"
+public const val SKIP_SILENCE_SETTING: String = "player.skipSilence"
+public const val NORMALIZE_VOLUME_SETTING: String = "player.normalizeVolume"
 public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 /** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
 public const val MUSIC_AUDIO_ONLY_SETTING: String = "player.musicAudioOnly"
-
-public fun Library.musicAudioOnly(): Flow<Boolean> = pref(MusicAudioOnlyPref)
-public suspend fun Library.setMusicAudioOnly(on: Boolean): Unit = set(MusicAudioOnlyPref, on)
 
 internal fun isMusic(item: PlayItem, detail: Detail?): Boolean =
     item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
@@ -89,6 +90,8 @@ public data class NowPlaying(
     /** 0-based index into [parts] while a parts/episodes item plays; null otherwise. */
     val partIndex: Int? = null,
     val audioQuality: AudioQuality = AudioQuality.HIGH,
+    /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
+    val transcript: List<TranscriptCue> = emptyList(),
 ) {
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
@@ -131,6 +134,8 @@ public class PlayerController(
     private var queueHasPrevious = false
     private var wasPlaying = false
     private var lastRecordMillis = 0L
+    private val meter = WatchMeter()
+    private var sessionStartMillis = 0L
     private var loadJob: Job? = null
     private val _loop = MutableStateFlow(false)
     /** Replay the current item when it ends instead of moving on in the queue. */
@@ -142,7 +147,12 @@ public class PlayerController(
     /** Names the machine-translated track by its language tag; the UI sets it to a localised label. */
     public var translatedLabel: (String) -> String = { it }
 
+    /** Pauses after a while or at the end of the item; the player's menu drives it. */
+    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, library.clock)
+
     init {
+        scope.launch { library.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
+        scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
         scope.launch { engine.state.collect { onState(it) } }
         scope.launch { engine.events.collect { onEvent(it) } }
         scope.launch { library.segmentActions().collect { actions = it } }
@@ -184,13 +194,20 @@ public class PlayerController(
         return scope.launch { block() }.also { loadJob = it }
     }
 
-    public fun open(item: PlayItem) { launchLoad { start(item, push = true) } }
+    /** Starts [item]; [startMillis] overrides the resume point (a bookmark). */
+    public fun open(item: PlayItem, startMillis: Long? = null) { launchLoad { start(item, push = true, startMillis = startMillis) } }
 
-    public suspend fun play(item: PlayItem): Unit = launchLoad { start(item, push = true) }.join()
+    public suspend fun play(item: PlayItem, startMillis: Long? = null): Unit = launchLoad { start(item, push = true, startMillis = startMillis) }.join()
 
-    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null) {
+    /** Loads [item] paused at [startMillis] (or its resume point), ready to play: what another device played (handoff, ADR 0028). */
+    public fun prepare(item: PlayItem, startMillis: Long? = null) { launchLoad { start(item, push = true, startMillis = startMillis, autoplay = false) } }
+
+    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null, autoplay: Boolean = true) {
         val current = _nowPlaying.value
         saveProgress()
+        saveSession()
+        meter.reset()
+        sessionStartMillis = library.clock()
         if (push && current != null) {
             played.addLast(current.item)
             if (played.size > PLAYED_CAP) played.removeFirst()
@@ -213,7 +230,7 @@ public class PlayerController(
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
             val prefs = library.playbackPrefs()
             val part = r.detail?.parts?.getOrNull(index ?: -1)
-            val start = if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
+            val start = startMillis ?: if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
             subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
@@ -221,8 +238,8 @@ public class PlayerController(
             val source = if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation)
             engine.load(source)
             engine.setSpeed(p.speed)
-            engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality)
+            if (autoplay) engine.play() else engine.pause()
+            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality, r.transcript)
             updateNavigation()
             if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
@@ -232,6 +249,11 @@ public class PlayerController(
             _nowPlaying.update { it?.copy(loading = false, error = msg) }
             _notices.emit(PlayerNotice.Failed(msg))
         }
+    }
+
+    private suspend fun saveSession() {
+        val np = _nowPlaying.value ?: return
+        library.recordWatch(np.item, sessionStartMillis, meter.watchedMillis)
     }
 
     private suspend fun saveProgress() {
@@ -249,7 +271,7 @@ public class PlayerController(
         es.durationMillis?.let { seekTo(es.seekableStartMillis + ((it - es.seekableStartMillis) * f.coerceIn(0f, 1f)).toLong()) }
     }
 
-    /** Carries out [a] when it acts on playback and returns true; returns false for the window's and the view's own actions (fullscreen, theater, stats, screenshot). */
+    /** Carries out [a] when it acts on playback and returns true; returns false for the window's and the view's own actions (fullscreen, theater, stats, screenshot, bookmark). */
     public fun perform(a: PlayerAction): Boolean {
         when (a) {
             PlayerAction.TogglePlay -> togglePlay()
@@ -262,7 +284,7 @@ public class PlayerController(
             PlayerAction.ToggleSubtitles -> toggleSubtitles()
             PlayerAction.Next -> scope.launch { next() }
             PlayerAction.Previous -> scope.launch { previous() }
-            PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot -> return false
+            PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot, PlayerAction.AddBookmark -> return false
         }
         return true
     }
@@ -274,6 +296,9 @@ public class PlayerController(
     public fun toggleMute(): Unit = engine.setMuted(!engine.state.value.muted)
     /** One frame forward or back; ignored while playing. */
     public fun frameStep(forward: Boolean) { if (!engine.state.value.playing) engine.frameStep(forward) }
+
+    public fun setSkipSilence(on: Boolean) { scope.launch { library.set(SkipSilencePref, on) } }
+    public fun setNormalizeVolume(on: Boolean) { scope.launch { library.set(NormalizeVolumePref, on) } }
 
     public fun goLive(): Unit = engine.seekToLiveEdge()
 
@@ -399,7 +424,10 @@ public class PlayerController(
 
     public suspend fun close() {
         loadJob?.cancel()
+        sleepTimer.cancel()
         saveProgress()
+        saveSession()
+        meter.reset()
         engine.stop()
         _nowPlaying.value = null
         wasPlaying = false
@@ -412,14 +440,17 @@ public class PlayerController(
             subtitleApplied = true
             subtitleTrack(s)?.let { engine.selectSubtitle(it.id) }
         }
-        if (np.live || !s.started) return
+        if (!s.started) return
         val now = library.clock()
+        meter.tick(now, s.playing && !s.buffering)
         val paused = wasPlaying && !s.playing
         wasPlaying = s.playing
         if (paused || (s.playing && now - lastRecordMillis >= RECORD_EVERY_MILLIS)) {
             lastRecordMillis = now
-            record(np, s.positionMillis, s.durationMillis)
+            if (!np.live) record(np, s.positionMillis, s.durationMillis)
+            saveSession()
         }
+        if (np.live) return
         // why: while a seek settles the engine still reports the position before it, so a skip there lands at the wrong time
         if (!s.playing || s.buffering) return
         when (val d = decideSkip(s.positionMillis, np.segments, actions, handled)) {
@@ -438,10 +469,12 @@ public class PlayerController(
         when (e) {
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
+                if (sleepTimer.itemEnded()) { saveSession(); return }
                 if (_loop.value && !np.live) { engine.seekTo(0); engine.play(); return }
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
                 record(np, d, d)
+                saveSession()
                 next()
             }
             EngineEvent.NextRequested -> next()

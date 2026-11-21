@@ -9,7 +9,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ## Principles
 
 - **No built-in sources.** The app has no scraping code and no default repo. Users add extension repos. ([ADR 0002](adr/0002-extension-format.md), [0003](adr/0003-extension-trust.md))
-- **No server.** All data stays on the device: no accounts, no telemetry. Crashes are written to a local log the user can export.
+- **No server.** All data stays on the user's devices: no accounts, no telemetry. Device sync goes straight between them ([ADR 0028](adr/0028-device-sync.md)). Crashes are written to a local log the user can export.
 - **Own design.** FreeTube, Materialious, Grayjay and Mihon are studied for UX and architecture. Their code is never copied.
 - **License.** App GPL-3.0, extension API and SDK Apache-2.0.
 
@@ -17,7 +17,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 
 ### Platforms
 - Android 8+ (API 26): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
-- Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it, drag the right half of the fullscreen video for volume.
+- Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it, drag the right half of the fullscreen video for volume, double-tap the left or right half to go back or forward 10 s.
 - Linux desktop: navigation rail plus a side panel, keyboard shortcuts.
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([navigation](features/ui/navigation.md))
 - Out of v1: Android TV, Windows, macOS, iOS.
@@ -35,9 +35,15 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Auto categories (Settings > Data > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them. A one-off split kept every group the user had edited as their own group. ([#6](https://gitlab.com/marcosFariasDev/tyba/-/work_items/6))
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
 - Playlist folders as tags, and smart playlists that collect matching items from the subscriptions' feed by channel, type, title and duration ([ADR 0023](adr/0023-playlist-folders-and-smart-playlists.md)).
-- One subscription per platform. Merging a creator across platforms comes later.
+- One subscription per platform; the user can link subscriptions on different platforms into one creator, shown as one row with a page of their merged uploads, one channel in watch stats, and kept together in groups. Linking is manual, never guessed ([ADR 0027](adr/0027-linked-creators.md)).
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export.
-- Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks. Backups are the future sync path.
+- Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks.
+
+### Device sync
+[ADR 0028](adr/0028-device-sync.md).
+- The user's devices, in any mix, keep one library with no server: settings, subscriptions, groups, playlists, bookmarks, history, watch stats, the queue, repos and extensions, and the feed cache, so a refresh on one device shows on the others. Downloads, device settings and search history stay on each device.
+- Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
+- Handoff: a device with nothing playing takes up what another played in the last 6 hours, paused at its position; playing it there pauses the other device.
 
 ### Player
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
@@ -63,11 +69,13 @@ Casting comes later.
 
 ### Privacy
 - An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0017](adr/0017-app-lock-gates-ui.md))
+- A proxy (HTTP or SOCKS5) and DNS-over-HTTPS (Cloudflare, Google, Quad9 or a custom URL) cover every request: feeds, extensions, images, playback and downloads. Both fail closed, and they apply without a restart. ([ADR 0024](adr/0024-proxy-and-dns-over-https.md))
 
 ### Updates
 - Desktop: Flathub, once public. Until then, a `.flatpak` bundle from releases.
 - Android: an in-app check of GitLab releases. F-Droid later.
 - Extensions: a daily index check.
+- New uploads (off by default): a background check of the subscriptions every 30 min to 12 h notifies about new items, per channel muteable. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
 
 ## Testing
 - Unit tests in `:core`: feed merge, archive eviction, imports, manifest and signature checks.

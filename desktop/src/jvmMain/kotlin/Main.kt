@@ -25,6 +25,40 @@ import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.App
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.window.Notification
+import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.TrayState
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import kotlinx.coroutines.flow.MutableSharedFlow
+import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
+import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
+import java.awt.SystemTray
+
+internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
+
+/** The first close to the tray says the app is still running, so it does not look like it quit. */
+private suspend fun announceTrayOnce(library: Library, tray: TrayState) {
+    if (library.prefValue(TrayAnnouncedPref)) return
+    library.set(TrayAnnouncedPref, true)
+    val (title, body) = inTrayNotice()
+    tray.sendNotification(Notification(title, body))
+}
 
 fun main() {
     val library = openLibrary(desktopDataDir())
@@ -40,18 +74,54 @@ fun main() {
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
+    // why: GNOME has no tray without an extension; there "minimize when closed" minimizes the window instead
+    val trayAvailable = runCatching { SystemTray.isSupported() }.getOrDefault(false)
+    val tray = TrayState()
+    var visible by mutableStateOf(true)
+    var focused = true
+    var raise by mutableIntStateOf(0)
+    val feedRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    // why: a click on a notification brings the window up from the tray or behind others, then opens the item, or the Feed for a summary
+    watchUploads(library, scope, tray, { visible && focused }) { items ->
+        scope.launch {
+            visible = true
+            raise++
+            if (items.size == 1) player.open(items[0].toPlayItem()) else feedRequests.tryEmit(Unit)
+        }
+    }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
         val quit = { platform.engine.release(); exitApplication() }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
+        val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
+        val closeToTray = trayAvailable && minimizes
+        val texts = trayTexts()
+        if (closeToTray || (trayAvailable && !visible)) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
+            Item(texts.open) { visible = true }
+            Item(texts.refresh) { library.refreshLater(RefreshMode.ALL) }
+            Separator()
+            Item(texts.quit, onClick = quit)
+        }
+        val close: () -> Unit = {
+            if (!minimizes) quit()
+            else if (!closeToTray) state.isMinimized = true
+            else {
+                // why: the video surface goes with the hidden window, so playback stops rather than play unseen
+                platform.engine.pause()
+                visible = false
+                scope.launch { announceTrayOnce(library, tray) }
+            }
+        }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = quit, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) }) {
+            focused = LocalWindowInfo.current.isWindowFocused
+            LaunchedEffect(visible, raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
-            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, quit, platform.windowMode) }
+            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = true, window = controls, lock = lock)
+                App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable, openFeed = feedRequests)
                 if (controls != null) ResizeEdges(state)
             }
         }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
@@ -9,12 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.stringPref
 
 /** The empty string is unset: how the player stores "Auto". */
-public val AudioLanguagePref: Pref<String> = stringPref(AUDIO_SETTING)
-public val CaptionsLanguagePref: Pref<String> = stringPref(CAPTIONS_SETTING)
-public val SpeedPref: Pref<Float> = Pref(SPEED_SETTING, 1f, { it.toString() }) { it.toFloatOrNull()?.coerceIn(SPEEDS.first(), SPEEDS.last()) }
-public val AudioOnlyPref: Pref<Boolean> = boolPref(AUDIO_ONLY_SETTING, false)
-public val MusicAudioOnlyPref: Pref<Boolean> = boolPref(MUSIC_AUDIO_ONLY_SETTING, false)
-public val SubtitlesLanguagePref: Pref<String> = stringPref(SUBTITLES_SETTING)
+public val AudioLanguagePref: Pref<String> = stringPref(AUDIO_SETTING, PrefScope.SYNCED)
+public val CaptionsLanguagePref: Pref<String> = stringPref(CAPTIONS_SETTING, PrefScope.SYNCED)
+public val SpeedPref: Pref<Float> = Pref(SPEED_SETTING, PrefScope.SYNCED, 1f, { it.toString() }) { it.toFloatOrNull()?.coerceIn(SPEEDS.first(), SPEEDS.last()) }
+public val AudioOnlyPref: Pref<Boolean> = boolPref(AUDIO_ONLY_SETTING, PrefScope.SYNCED, false)
+public val MusicAudioOnlyPref: Pref<Boolean> = boolPref(MUSIC_AUDIO_ONLY_SETTING, PrefScope.SYNCED, false)
+public val SubtitlesLanguagePref: Pref<String> = stringPref(SUBTITLES_SETTING, PrefScope.SYNCED)
+/** Skips quiet stretches while playing; off by default. */
+public val SkipSilencePref: Pref<Boolean> = boolPref(SKIP_SILENCE_SETTING, PrefScope.SYNCED, false)
+/** Evens out loudness between videos; off by default. */
+public val NormalizeVolumePref: Pref<Boolean> = boolPref(NORMALIZE_VOLUME_SETTING, PrefScope.SYNCED, false)
 
 /** Everything the player reads from settings, read once per load. */
 public data class PlaybackPrefs(

@@ -5,33 +5,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
-import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.setLinkDomainTrusted
-import io.gitlab.marcosfariasdev.tyba.core.library.trustedLinkDomains
+import io.gitlab.marcosfariasdev.tyba.core.library.TrustedLinkDomains
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import io.gitlab.marcosfariasdev.tyba.core.library.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.gesturePref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.historyPaused
-import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
-import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.DEFAULT_QUALITY
-import io.gitlab.marcosfariasdev.tyba.core.player.defaultAudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultAudioQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.defaultQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.musicAudioOnly
-import io.gitlab.marcosfariasdev.tyba.core.player.setMusicAudioOnly
-import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -45,51 +38,44 @@ internal fun qualityOptions(): List<Pair<Quality, String>> =
 @Composable
 internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
-    val quality by remember { library.defaultQuality() }.collectAsState(DEFAULT_QUALITY)
-    val paused by remember { library.historyPaused() }.collectAsState(false)
-
     Section(SettingsSection.QUALITY, shown) {
-        ChoiceRow(stringResource(Res.string.playback_quality), stringResource(Res.string.playback_quality_hint), qualityOptions(), quality) {
-            scope.launch { library.setDefaultQuality(it) }
-        }
-        val audioQuality by remember { library.defaultAudioQuality() }.collectAsState(AudioQuality.HIGH)
+        val quality = rememberPref(library, QualityPref)
+        ChoiceRow(stringResource(Res.string.playback_quality), stringResource(Res.string.playback_quality_hint), qualityOptions(), quality.value) { quality.set(it) }
+        val audioQuality = rememberPref(library, AudioQualityPref)
         Box(Modifier.testTag("audio-quality")) {
-            ChoiceRow(stringResource(Res.string.playback_audio_quality), stringResource(Res.string.playback_audio_quality_hint), audioQualityOptions(), audioQuality) {
-                scope.launch { library.setDefaultAudioQuality(it) }
-            }
+            ChoiceRow(stringResource(Res.string.playback_audio_quality), stringResource(Res.string.playback_audio_quality_hint), audioQualityOptions(), audioQuality.value) { audioQuality.set(it) }
         }
-        val music by remember { library.musicAudioOnly() }.collectAsState(false)
-        SwitchRow(stringResource(Res.string.playback_music_audio_only), stringResource(Res.string.playback_music_audio_only_hint), music) {
-            scope.launch { library.setMusicAudioOnly(it) }
-        }
+        val music = rememberPref(library, MusicAudioOnlyPref)
+        SwitchRow(stringResource(Res.string.playback_music_audio_only), stringResource(Res.string.playback_music_audio_only_hint), music.value) { music.set(it) }
+        val skipSilence = rememberPref(library, SkipSilencePref)
+        SwitchRow(stringResource(Res.string.playback_skip_silence), stringResource(Res.string.playback_skip_silence_hint), skipSilence.value) { skipSilence.set(it) }
+        val normalize = rememberPref(library, NormalizeVolumePref)
+        SwitchRow(stringResource(Res.string.playback_normalize_volume), stringResource(Res.string.playback_normalize_volume_hint), normalize.value) { normalize.set(it) }
     }
     Section(SettingsSection.HISTORY, shown) {
-        SwitchRow(stringResource(Res.string.playback_pause_history), stringResource(Res.string.playback_pause_history_hint), paused) {
-            scope.launch { library.setHistoryPaused(it) }
-        }
+        val paused = rememberPref(library, HistoryPausedPref)
+        SwitchRow(stringResource(Res.string.playback_pause_history), stringResource(Res.string.playback_pause_history_hint), paused.value) { paused.set(it) }
     }
     Section(SettingsSection.GESTURES, shown) {
-        val g by remember { library.gestures() }.collectAsState(GestureSettings())
+        val all = rememberPref(library, GesturesPref)
         Box(Modifier.testTag("gestures-all")) {
-            SwitchRow(stringResource(Res.string.gestures_enabled), stringResource(Res.string.gestures_enabled_hint), g.enabled) {
-                scope.launch { library.set(GesturesPref, it) }
-            }
+            SwitchRow(stringResource(Res.string.gestures_enabled), stringResource(Res.string.gestures_enabled_hint), all.value) { all.set(it) }
         }
         Gesture.entries.forEach { gesture ->
             val (title, hint) = when (gesture) {
                 Gesture.SWIPE_UP_FULLSCREEN -> Res.string.gestures_swipe_up to null
                 Gesture.SWIPE_DOWN_EXIT_FULLSCREEN -> Res.string.gestures_swipe_down to null
                 Gesture.DRAG_VOLUME -> Res.string.gestures_volume to Res.string.gestures_volume_hint
+                Gesture.DOUBLE_TAP_SEEK -> Res.string.gestures_double_tap to Res.string.gestures_double_tap_hint
             }
+            val on = rememberPref(library, gesturePref(gesture))
             Box(Modifier.testTag("gesture-${gesture.name}")) {
-                SwitchRow(stringResource(title), hint?.let { stringResource(it) }, gesture !in g.off, enabled = g.enabled) {
-                    scope.launch { library.set(gesturePref(gesture), it) }
-                }
+                SwitchRow(stringResource(title), hint?.let { stringResource(it) }, on.value, enabled = all.value) { on.set(it) }
             }
         }
     }
     Section(SettingsSection.LINKS, shown) {
-        val trusted by remember { library.trustedLinkDomains() }.collectAsState(emptySet())
+        val trusted = rememberPref(library, TrustedLinkDomains).value
         if (trusted.isEmpty()) SettingNote(stringResource(Res.string.links_trusted_empty))
         else {
             SettingNote(stringResource(Res.string.links_trusted))

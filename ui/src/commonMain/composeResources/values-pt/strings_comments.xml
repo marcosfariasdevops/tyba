@@ -16,4 +16,6 @@
     <string name="comments_hearted">Curtido pelo criador</string>
     <string name="comments_by_creator">Criador</string>
     <string name="comments_read_more">Ler mais</string>
+    <string name="comments_sort_top">Principais</string>
+    <string name="comments_sort_newest">Mais recentes</string>
 </resources>

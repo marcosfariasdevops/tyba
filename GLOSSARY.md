@@ -20,6 +20,14 @@ _Avoid_: Ishihara plate, test card
 How much the user watches a subscription's channel: Frequent, Occasional or Rare. It sets refresh order and cadence.
 _Avoid_: priority, channel rank
 
+**Stats report**:
+The ready-to-draw result of a Watch stats period: bar buckets (days or months), the average, the top-5-plus-Other breakdown and percentages that sum to 100.
+_Avoid_: stats model
+
+**Linked creator**:
+One person or channel followed on several sources: two or more subscriptions the user linked by hand, shown as one row and one page. Each member stays a subscription.
+_Avoid_: merged subscription, channel group
+
 **Upload cadence**:
 A channel's typical gap between uploads, used to skip refreshing it until a new upload is likely.
 _Avoid_: posting frequency, schedule
@@ -36,6 +44,10 @@ _Avoid_: adaptive refresh, lazy load
 A group the app makes from each channel's category on its source when categorizing By channel. It belongs to the app: the user can hide it, copy it into a user group or take channels out, but not rename, reorder or delete it.
 _Avoid_: auto group, auto category group
 
+**Library scope**:
+The group, categories, types, upload frequencies and sources picked to narrow the Feed or the Subscriptions list; a pick the app no longer offers drops out.
+_Avoid_: filter state, selection
+
 **User group**:
 A group the user made and edits; never filled by categorizing.
 _Avoid_: custom group, manual group
@@ -47,3 +59,15 @@ _Avoid_: playlist group, collection
 **Smart playlist**:
 A playlist whose rules collect matching items from the subscriptions' feed; collected items stay after the feed drops them.
 _Avoid_: auto playlist, generated playlist, filter
+
+**Device sync**:
+Keeping the user's own devices in step over the local network or a VPN, with no server: each device holds all the data and exchanges changed rows with the others.
+_Avoid_: cloud sync, account sync; "synced" alone, which already means a synced playlist or a setting that travels in backups
+
+**Sync group**:
+The devices the user paired. Pairing a device with any member adds it to all of them.
+_Avoid_: cluster, mesh, account
+
+**Handoff**:
+Picking up on one device what another was playing: the same item and queue, paused at the same position.
+_Avoid_: cast, remote play

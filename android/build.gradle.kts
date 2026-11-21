@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-kotlin { jvmToolchain(21) }
+kotlin { jvmToolchain(25) }
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
@@ -31,8 +31,11 @@ dependencies {
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
+    implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.muxer)
     implementation(libs.work.runtime)
     implementation(libs.biometric)
     implementation(libs.fragment)
+    // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
+    runtimeOnly(libs.slf4j.nop)
 }

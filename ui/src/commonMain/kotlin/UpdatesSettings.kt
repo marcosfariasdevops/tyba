@@ -28,6 +28,10 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheck
+import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceOverview
@@ -38,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.tierCadencePref
 import io.gitlab.marcosfariasdev.tyba.core.library.updateOverview
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.text.NumberFormat
 import java.time.Instant
@@ -81,7 +86,24 @@ private fun dateTime(millis: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
 @Composable
+private fun NotificationRows(library: Library) {
+    val on = rememberPref(library, NewUploadsPref)
+    val every = rememberPref(library, BackgroundCheckPref)
+    val minimizes = rememberPref(library, CloseMinimizesPref)
+    SwitchRow(stringResource(Res.string.notify_uploads), stringResource(Res.string.notify_uploads_hint), on.value, onChange = on::set)
+    if (!on.value) return
+    ChoiceRow(stringResource(Res.string.notify_every), null, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
+    if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
+}
+
+@Composable
+private fun checkLabel(c: BackgroundCheck): String =
+    if (c.minutes < 60) pluralStringResource(Res.plurals.notify_every_minutes, c.minutes.toInt(), c.minutes.toInt())
+    else pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
+
+@Composable
 internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
+    Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(library) }
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(library) }
     Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
     Section(SettingsSection.UPDATES_SOURCES, shown) { SourceRows(library) }
@@ -155,7 +177,7 @@ private fun SourceCard(library: Library, o: SourceOverview, name: String) {
     SettingRow(stringResource(Res.string.updates_channels), stringResource(Res.string.updates_channels_hint), onClick = { channels = true })
     if (o.source != RSS_SOURCE) SettingRow(
         stringResource(Res.string.updates_rate_limit), stringResource(Res.string.updates_rate_limit_hint),
-        onClick = { requestedExtensionPage.value = o.source; shell.openSettings(SettingsCategory.EXTENSIONS) },
+        onClick = { requestedExtensionPage.value = o.source; shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
     ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
     if (channels) ChannelsDialog(library, o.source, name) { channels = false }
 }

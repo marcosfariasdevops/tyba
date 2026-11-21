@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
@@ -120,11 +121,12 @@ class MigrationTest {
             execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'yt', 'v', 'VIDEO', 't', 'u', 0, 3)")
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
-        val p = db.playlists().get(1)!!
+        // why: database 20 moves ids (ADR 0028); a synced playlist's id comes from its source and remote id
+        val p = db.playlists().get(remotePlaylistId("yt", "PL1"))!!
         assertEquals(listOf(null, null, null), listOf(p.remoteCreatorId, p.remoteCreatorName, p.remoteCreatorAvatar))
-        assertEquals(1, db.playlists().entries(1).size)
-        db.playlists().setRemoteCreator(1, "UC1", "Chan", "https://a")
-        assertEquals("https://a", db.playlists().get(1)!!.remoteCreatorAvatar)
+        assertEquals(1, db.playlists().entries(p.id).size)
+        db.playlists().setRemoteCreator(p.id, "UC1", "Chan", "https://a")
+        assertEquals("https://a", db.playlists().get(p.id)!!.remoteCreatorAvatar)
         db.close()
         file.delete()
     }
@@ -137,7 +139,7 @@ class MigrationTest {
         val rows = db.queue().list()
         assertEquals(listOf("a"), rows.map { it.itemId })
         assertEquals(false, rows.single().current)
-        db.queue().setCurrent(1)
+        db.queue().setCurrent(rows.single().id)
         assertEquals(true, db.queue().list().single().current)
         db.close()
         file.delete()
@@ -153,6 +155,33 @@ class MigrationTest {
         val folder = db.playlists().insertFolder(PlaylistFolder(name = "F"))
         db.playlists().insertFolderMembers(listOf(PlaylistFolderMember(folder, p.id)))
         assertEquals(1, db.playlists().listFolderMembers().size)
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v19To20GivesIdsUniqueAcrossDevices() = runBlocking<Unit> {
+        val file = fileAt(19) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c', 'C', 1)")
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'Mix', 1)")
+            execSQL("INSERT INTO playlists (id, name, builtin, createdAtMillis) VALUES (2, 'Watch later', 'WATCH_LATER', 1)")
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis, remoteSource, remoteId) VALUES (3, 'Remote', 1, 'yt', 'PL1')")
+            execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'yt', 'v', 'VIDEO', 't', 'u', 0, 1)")
+            execSQL("INSERT INTO playlist_folders (id, name, createdAtMillis) VALUES (1, 'F', 1)")
+            execSQL("INSERT INTO playlist_folder_members (folderId, playlistId) VALUES (1, 1)")
+            execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, autoCategory) VALUES (1, 'Music', 0, '', '', 0, 'Music')")
+            execSQL("INSERT INTO group_members (groupId, source, creatorId) VALUES (1, 'yt', 'c')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val byName = db.playlists().list().associateBy { it.name }
+        assertEquals(builtinPlaylistId(BuiltinPlaylist.WATCH_LATER), byName.getValue("Watch later").id)
+        assertEquals(remotePlaylistId("yt", "PL1"), byName.getValue("Remote").id)
+        val mix = byName.getValue("Mix").id
+        assertTrue(mix >= 1L shl 32)
+        assertEquals(listOf("v"), db.playlists().entries(mix).map { it.itemId })
+        assertEquals(listOf(mix), db.playlists().listFolderMembers().map { it.playlistId })
+        val group = db.groups().list().single()
+        assertEquals(categoryGroupId("Music"), group.id)
+        assertEquals(1, db.groups().membersOf(group.id).size)
         db.close()
         file.delete()
     }

@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.extension.setImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultAudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.setDefaultQuality
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -17,8 +17,8 @@ import kotlin.test.assertTrue
 class DataSaverTest {
     @Test fun unsetFollowsWifiChoices() = runTest {
         val lib = testLibrary()
-        lib.setDefaultQuality(Quality.Max(720))
-        lib.setDefaultAudioQuality(AudioQuality.MEDIUM)
+        lib.set(QualityPref, Quality.Max(720))
+        lib.set(AudioQualityPref, AudioQuality.MEDIUM)
         lib.metered.value = true
         assertEquals(Quality.Max(720), lib.playbackQuality())
         assertEquals(AudioQuality.MEDIUM, lib.playbackAudioQuality())
@@ -27,7 +27,7 @@ class DataSaverTest {
 
     @Test fun meteredOverridesApplyOnlyWhenMetered() = runTest {
         val lib = testLibrary()
-        lib.setImageQuality(ImageKind.BANNER, ImageQuality.ORIGINAL)
+        lib.set(imageQualityPref(ImageKind.BANNER), ImageQuality.ORIGINAL)
         lib.set(MeteredQualityPref, Quality.Max(360))
         lib.set(MeteredAudioQualityPref, AudioQuality.LOW)
         lib.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)

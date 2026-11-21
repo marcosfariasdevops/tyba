@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.download.encodeDetail
 import io.gitlab.marcosfariasdev.tyba.core.download.encodeSubtitles
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
@@ -23,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.partProgress
-import io.gitlab.marcosfariasdev.tyba.core.library.setHistoryPaused
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
@@ -109,11 +110,46 @@ class ControllerTest {
         assertEquals(false, c.nowPlaying.value!!.loading)
     }
 
+    @Test fun bookmarkStartOverridesResumePoint() = runTest {
+        val (l, e, c) = setup()
+        l.db.history().upsert(HistoryEntry(RSS_SOURCE, "a", ContentType.PODCAST, "t", "u", null, null, null, 60_000, 600_000, 1, false))
+        c.play(rss("a"), startMillis = 123_000)
+        assertEquals(123_000, e.loaded.last().startMillis)
+    }
+
+    @Test fun audioSwitchesReachTheEngineAndSurviveARestart() = runTest {
+        val (l, e, c) = setup()
+        until { !e.silenceSkipped }
+        c.setSkipSilence(true)
+        c.setNormalizeVolume(true)
+        until { e.silenceSkipped && e.volumeNormalized }
+        assertEquals("true", l.db.settings().get(SKIP_SILENCE_SETTING))
+        assertEquals("true", l.db.settings().get(NORMALIZE_VOLUME_SETTING))
+        val e2 = FakeEngine()
+        PlayerController(l, e2, backgroundScope)
+        until { e2.silenceSkipped && e2.volumeNormalized }
+        c.setSkipSilence(false)
+        until { !e.silenceSkipped }
+        assertNull(l.db.settings().get(SKIP_SILENCE_SETTING))
+    }
+
+    @Test fun endOfItemSleepPausesInsteadOfAdvancing() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("a"))
+        l.enqueue(rss("b"))
+        c.play(rss("a"))
+        c.sleepTimer.endOfItem()
+        c.onEvent(EngineEvent.Ended)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertFalse(e.state.value.playing)
+        assertEquals(SleepState.Off, c.sleepTimer.state.value)
+    }
+
     @Test fun musicStartsAudioOnlyWhenSet() = runTest {
         val (l, e, c) = setup()
         c.play(rss("m", ContentType.MUSIC))
         assertEquals(false, e.loaded.last().audioOnly)
-        l.setMusicAudioOnly(true)
+        l.set(MusicAudioOnlyPref, true)
         c.play(rss("m", ContentType.MUSIC))
         assertEquals(true, e.loaded.last().audioOnly)
         assertEquals(true, c.nowPlaying.value!!.audioOnly)
@@ -128,10 +164,26 @@ class ControllerTest {
         c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
         assertEquals(31_000, l.row("a")!!.positionMillis)
         l.db.history().deleteAll()
-        l.setHistoryPaused(true)
+        l.set(HistoryPausedPref, true)
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
         c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
         assertNull(l.row("a"))
+    }
+
+    @Test fun watchSessionCountsPlayingTimeOnly() = runTest {
+        var now = 1_000_000L
+        val l = testLibrary(clock = { now })
+        val e = FakeEngine()
+        val c = PlayerController(l, e, backgroundScope)
+        c.play(rss("a"))
+        fun state(playing: Boolean, buffering: Boolean = false) = EngineState(loaded = true, started = true, playing = playing, buffering = buffering, positionMillis = 1_000, durationMillis = 600_000)
+        for (i in 0..12) { c.onState(state(true)); now += 1_000 }
+        c.onState(state(true, buffering = true)); now += 30_000
+        c.onState(state(false)); now += 60_000
+        c.play(rss("b"))
+        val rows = l.db.watchSessions().list()
+        assertEquals(listOf("a"), rows.map { it.itemId })
+        assertEquals(13_000, rows.single().watchedMillis)
     }
 
     @Test fun endedAdvancesQueueAndPreviousGoesBack() = runTest {
@@ -336,7 +388,7 @@ class ControllerTest {
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
-        l.setSegmentAction(sponsor, SegmentAction.ASK)
+        l.set(segmentActionPref(sponsor), SegmentAction.ASK)
         until { c.actions[sponsor] == SegmentAction.ASK }
         withContext(Dispatchers.Default) { c.play(item) }
         advanceUntilIdle()

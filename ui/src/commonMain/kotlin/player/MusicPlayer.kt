@@ -272,7 +272,7 @@ private fun QueueList(modifier: Modifier) {
 
 @Composable
 private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> =
-    rememberUpNext(n.detail).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } } to up.hidden }
+    rememberUpNext(n.detail, n.item.source).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } } to up.hidden }
 
 @Composable
 private fun About(n: NowPlaying) {

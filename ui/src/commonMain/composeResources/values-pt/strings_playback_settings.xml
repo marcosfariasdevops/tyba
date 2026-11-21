@@ -29,4 +29,10 @@
     <string name="playback_audio_hint">Toca neste idioma quando o vídeo tiver, senão no original. Escolher uma faixa de áudio no player também muda esta opção.</string>
     <string name="playback_audio_auto">Automático (idioma do app, senão original)</string>
     <string name="playback_audio_original">Original</string>
+    <string name="gestures_double_tap">Toque duplo para pular</string>
+    <string name="gestures_double_tap_hint">Toque duas vezes na metade esquerda ou direita do vídeo para voltar ou avançar 10 s</string>
+    <string name="playback_skip_silence">Pular silêncio</string>
+    <string name="playback_skip_silence_hint">Corta trechos silenciosos. No desktop vale só para áudio sem vídeo.</string>
+    <string name="playback_normalize_volume">Normalizar volume</string>
+    <string name="playback_normalize_volume_hint">Equilibra o volume entre vídeos e dentro deles. Também no menu do player.</string>
 </resources>

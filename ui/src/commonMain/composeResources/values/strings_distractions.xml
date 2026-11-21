@@ -12,4 +12,19 @@
     <string name="distractions_explore">Hide Explore feeds</string>
     <string name="distractions_explore_hint">Browse opens on search only, without trending or charts.</string>
     <string name="distractions_explore_hidden">Explore feeds are hidden. Search to find something to watch.</string>
+    <string name="hidden_words_title">Hidden words</string>
+    <string name="hidden_words_hint">Items whose title has one of these words disappear from the feed, search, Explore, Up next, smart playlists and notifications. A channel page you open still shows everything.</string>
+    <string name="hidden_words_field">Word, phrase or regex</string>
+    <string name="hidden_words_regex">Regex</string>
+    <string name="hidden_words_channel">Also match the channel name</string>
+    <string name="hidden_words_add">Add</string>
+    <string name="hidden_words_remove">Remove</string>
+    <string name="hidden_words_invalid">Not a valid regex</string>
+    <string name="hidden_words_kind_regex">Regex</string>
+    <string name="hidden_words_kind_channel">title and channel</string>
+    <string name="hidden_channels_title">Hidden channels</string>
+    <string name="hidden_channels_hint">Hidden from search, Explore and Up next. Subscribing to a channel shows it again.</string>
+    <string name="hidden_channels_unhide">Show again</string>
+    <string name="hidden_channels_hide">Hide this channel</string>
+    <string name="hidden_channels_hidden_notice">%1$s is hidden. Undo it in Settings, Distractions.</string>
 </resources>

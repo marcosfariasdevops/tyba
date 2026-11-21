@@ -30,11 +30,9 @@
     <string name="queue_up_next">接下来播放</string>
     <string name="queue_empty">队列为空。可对任意内容使用“添加到队列”。</string>
     <string name="queue_remove">从队列中移除</string>
-    <string name="player_download">下载</string>
     <string name="player_downloading">下载中</string>
     <string name="player_downloaded">已下载</string>
     <string name="player_download_unavailable">无法下载</string>
-    <string name="player_download_added">已添加到下载</string>
     <string name="queue_title">队列</string>
     <string name="queue_now_playing">正在播放</string>
     <string name="queue_clear">清空队列</string>
@@ -54,4 +52,17 @@
     <string name="player_subtitles_translate">自动翻译</string>
     <string name="player_subtitles_translated">%1$s（自动翻译）</string>
     <string name="player_audio_original">%1$s（原声）</string>
+    <string name="player_seek_back">−%1$d 秒</string>
+    <string name="player_seek_forward">+%1$d 秒</string>
+    <string name="player_sleep_timer">睡眠定时</string>
+    <string name="player_sleep_off">关闭</string>
+    <string name="player_sleep_minutes">%1$d 分钟</string>
+    <string name="player_sleep_end_of_item">当前项目结束时</string>
+    <string name="player_sleep_extend">增加 %1$d 分钟</string>
+    <string name="player_sleep_end_label">项目结束</string>
+    <string name="player_skip_silence">跳过静音</string>
+    <string name="player_normalize_volume">音量标准化</string>
+    <string name="player_transcript">文字记录</string>
+    <string name="player_transcript_search">搜索文字记录</string>
+    <string name="player_transcript_empty">没有匹配项</string>
 </resources>

@@ -22,10 +22,25 @@ class PartsTest {
     )
 
     @Test fun tabs() {
-        assertEquals(listOf(PanelTab.CHAT, PanelTab.PARTS, PanelTab.QUEUE), panelTabs(false, false, true, chat = true, parts = true))
-        assertEquals(listOf(PanelTab.QUEUE), panelTabs(false, false, false))
+        assertEquals(listOf(PanelTab.CHAT, PanelTab.PARTS, PanelTab.QUEUE), panelTabs(false, false, true, chat = true, parts = true).enabled)
+        assertEquals(listOf(PanelTab.QUEUE), panelTabs(false, false, false).enabled)
         assertEquals(PanelTab.PARTS, shownTab(listOf(PanelTab.PARTS, PanelTab.QUEUE), null))
         assertEquals(PanelTab.QUEUE, shownTab(listOf(PanelTab.PARTS, PanelTab.QUEUE), PanelTab.QUEUE))
+    }
+
+    @Test fun tabRow() {
+        val all = PanelTab.entries
+        assertEquals(all, panelTabs(true, true, true, chat = true, parts = true, transcript = true, bookmarks = true).row)
+        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false).row)
+        assertEquals(listOf(PanelTab.PARTS, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, parts = true).row)
+        assertEquals(listOf(PanelTab.CHAT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, chat = true).row)
+        val hidden = panelTabs(true, false, true, upNextHidden = true)
+        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.QUEUE), hidden.row)
+        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.QUEUE), hidden.enabled)
+        val empty = panelTabs(false, false, true)
+        assertEquals(listOf(PanelTab.QUEUE), empty.enabled)
+        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), empty.row)
+        assertEquals(PanelTab.UP_NEXT, shownTab(panelTabs(false, true, false).enabled, null))
     }
 
     @Test fun position() {

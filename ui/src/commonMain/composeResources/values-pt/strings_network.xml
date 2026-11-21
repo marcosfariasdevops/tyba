@@ -1,0 +1,29 @@
+<resources>
+    <string name="net_section">Rede</string>
+    <string name="net_hint">Feeds, extensões, imagens, reprodução e downloads passam por estas configurações. Se o proxy ou o resolvedor não responder, as requisições falham em vez de contorná-lo.</string>
+    <string name="net_off">Desligado</string>
+    <string name="net_proxy">Proxy</string>
+    <string name="net_proxy_hint">Envia todas as requisições por um proxy HTTP ou SOCKS5. Para Tor ou Orbot, use SOCKS5 com 127.0.0.1 e porta 9050. Fica só neste aparelho: os backups não o incluem.</string>
+    <string name="net_proxy_host">Host</string>
+    <string name="net_proxy_port">Porta</string>
+    <string name="net_proxy_user">Usuário (opcional)</string>
+    <string name="net_proxy_password">Senha</string>
+    <string name="net_proxy_login_hint">Só para um proxy que pede login. Fica guardado apenas neste dispositivo e fora dos backups.</string>
+    <string name="net_doh">DNS-over-HTTPS</string>
+    <string name="net_doh_hint">Consulta nomes de sites por uma conexão criptografada com o resolvedor escolhido, e não pelo DNS da sua rede. Nomes da rede local continuam usando o resolvedor do sistema.</string>
+    <string name="net_doh_off">Desligado (resolvedor do sistema)</string>
+    <string name="net_doh_custom">Personalizado…</string>
+    <string name="net_doh_filter">Filtragem</string>
+    <string name="net_doh_malware">Bloqueia malware</string>
+    <string name="net_doh_family">Bloqueia malware e sites adultos</string>
+    <string name="net_doh_malware_ecs">Bloqueia malware, envia sua sub-rede para servidores mais próximos</string>
+    <string name="net_doh_unfiltered">Sem bloqueio</string>
+    <string name="net_doh_ads">Bloqueia anúncios e rastreadores</string>
+    <string name="net_doh_ads_adult">Bloqueia anúncios, rastreadores e sites adultos</string>
+    <string name="net_doh_strict">Bloqueia malware, sites adultos, proxies e VPNs</string>
+    <string name="net_doh_phishing">Bloqueia phishing</string>
+    <string name="net_doh_phishing_adult">Bloqueia phishing e sites adultos</string>
+    <string name="net_doh_url">URL do resolvedor</string>
+    <string name="net_doh_url_hint">Um endereço https que responde a consultas DNS-over-HTTPS.</string>
+    <string name="net_doh_with_proxy">Com um proxy ligado, ele mesmo consulta os nomes dos sites, então o resolvedor acima não é usado.</string>
+</resources>

@@ -15,13 +15,12 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Where the shots' player sits; a shot sets it before opening an item. */
-internal var shotPosition = 754_000L
-
+/** A playing 1080p engine with two audio tracks and captions; [position] is where it sits once an item loads. */
 internal class ShotsPlatform : PlayerPlatform {
+    var position = 754_000L
     override val engine: PlayerEngine = FakeEngine(loadedState = {
         EngineState(
-            loaded = true, positionMillis = shotPosition, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
+            loaded = true, positionMillis = position, durationMillis = 1_822_000, bufferedMillis = 1_100_000, playing = true,
             videoHeights = listOf(360, 720, 1080), audioTracks = listOf(Track("a1", "English", "en"), Track("a2", "Portuguese", "pt")),
             selectedAudio = "a1", subtitleTracks = listOf(Track("s1", "English", "en")),
         )

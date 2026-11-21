@@ -2,19 +2,16 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import kotlinx.coroutines.flow.Flow
 
 /** Categories the user hid from the chips (by their source name); backed up. */
 public val HiddenCategoriesPref: Pref<Set<String>> = Pref(
-    "groups.hiddenCategories", emptySet(),
+    "groups.hiddenCategories", PrefScope.SYNCED, emptySet(),
     { it.sorted().joinToString("\n") },
     { v -> v.split("\n").filter { it.isNotEmpty() }.toSet() },
 )
 
 // why: synced, so a backup from before the split carries no flag and the restored groups are split on the next start
-internal val CategoriesSplitPref: Pref<Boolean> = boolPref("groups.categoriesSplit", false)
-
-public fun Library.hiddenCategories(): Flow<Set<String>> = pref(HiddenCategoriesPref)
+internal val CategoriesSplitPref: Pref<Boolean> = boolPref("groups.categoriesSplit", PrefScope.SYNCED, false)
 
 public suspend fun Library.setCategoryHidden(category: String, hidden: Boolean) {
     val now = prefValue(HiddenCategoriesPref)

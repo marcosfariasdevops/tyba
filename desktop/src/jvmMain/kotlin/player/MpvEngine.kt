@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
+import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
@@ -29,6 +30,7 @@ class MpvEngine internal constructor(
     private val fetch: (String, Map<String, String>) -> String? = ::fetchText,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val nanoTime: () -> Long = System::nanoTime,
+    private val proxy: () -> String? = { ProxyBridge.shared.url() },
 ) : PlayerEngine {
     constructor(scope: CoroutineScope) : this(scope, LibMpvPort(scope), true)
 
@@ -44,6 +46,9 @@ class MpvEngine internal constructor(
     @Volatile private var maxHeight: Int? = null
     @Volatile private var endedEmitted = false
     @Volatile private var capApplied = false
+    @Volatile private var skipSilence = false
+    @Volatile private var normalize = false
+    @Volatile private var hasVideo = true
     // why: poll runs off the main thread; a poll that began before load() must not publish the previous file's position over the new one
     private val stateLock = Any()
     @Volatile private var loadGeneration = 0
@@ -93,7 +98,10 @@ class MpvEngine internal constructor(
         maxHeight = source.maxHeight
         endedEmitted = false
         capApplied = false
+        hasVideo = !source.audioOnly
+        applyFilters()
         val (ua, others) = headerArgs(source.headers)
+        set("http-proxy", proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }
@@ -148,6 +156,8 @@ class MpvEngine internal constructor(
         val tracks = parseTracks(::prop)
         if (!capApplied && tracks.any { it.type == "video" || it.type == "audio" }) {
             capApplied = true
+            hasVideo = !src.audioOnly && tracks.any { it.type == "video" }
+            applyFilters()
             src.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, src.audioLanguage, cap)?.let { set("aid", it) } }
             applyCap(tracks)
         }
@@ -283,6 +293,10 @@ class MpvEngine internal constructor(
         synchronized(stateLock) { _state.value = _state.value.copy(muted = muted) }
     }
     private fun volumeOf() = (prop("volume")?.toFloatOrNull() ?: 100f) / 100f
+    override fun setSkipSilence(enabled: Boolean) { skipSilence = enabled; applyFilters() }
+    override fun setNormalizeVolume(enabled: Boolean) { normalize = enabled; applyFilters() }
+    private fun applyFilters() = set("af", audioFilters(skipSilence, normalize, hasVideo))
+
     override fun setMaxHeight(height: Int?) {
         maxHeight = height
         applyCap(parseTracks(::prop))

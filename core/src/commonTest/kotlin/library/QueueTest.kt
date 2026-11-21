@@ -217,11 +217,11 @@ class QueueTest {
     }
 
     @Test
-    fun itemActionsSeesQueuedOnlyWhileUpNext() = runTest {
+    fun itemStateSeesQueuedOnlyWhileUpNext() = runTest {
         val l = filled()
-        assertEquals(true, l.itemActions(item("a")).first().queued)
+        assertEquals(true, l.itemState(item("a")).first().queued)
         l.advanceQueue()
-        assertEquals(false, l.itemActions(item("a")).first().queued)
-        assertEquals(false, l.itemActions(item("zzz")).first().queued)
+        assertEquals(false, l.itemState(item("a")).first().queued)
+        assertEquals(false, l.itemState(item("zzz")).first().queued)
     }
 }

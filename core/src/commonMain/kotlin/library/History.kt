@@ -17,11 +17,7 @@ public fun isFinished(positionMillis: Long, durationMillis: Long?): Boolean =
 public fun resumePositionOf(entry: HistoryEntry?): Long =
     if (entry == null || entry.finished || entry.positionMillis <= RESUME_MIN_MILLIS) 0 else entry.positionMillis
 
-public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, false)
-
-public fun Library.historyPaused(): Flow<Boolean> = pref(HistoryPausedPref)
-
-public suspend fun Library.setHistoryPaused(paused: Boolean): Unit = set(HistoryPausedPref, paused)
+public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
 
 /** Upserts the row for [item]; no-op while history is paused. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
@@ -103,12 +99,30 @@ public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: ZoneId, mill
 public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
     db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }
 
+/** Marked by hand, so it counts even while history is paused: the item's row reads finished, and the resume point goes. */
+public suspend fun Library.markWatched(item: PlayItem) {
+    val row = db.history().get(item.source, item.itemId)
+    val duration = row?.durationMillis ?: item.durationSeconds?.let { it * 1000 }
+    db.history().upsert(
+        (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock()))
+            .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true),
+    )
+}
+
+/** Takes the item out of history and drops its resume points; its watch time stays in Stats. */
+public suspend fun Library.markUnwatched(source: String, itemId: String) {
+    db.history().delete(source, itemId)
+    db.partProgress().deleteForItem(source, itemId)
+}
+
 public suspend fun Library.removeFromHistory(source: String, itemId: String) {
     db.history().delete(source, itemId)
     db.partProgress().deleteForItem(source, itemId)
+    db.watchSessions().deleteForItem(source, itemId)
 }
 
 public suspend fun Library.clearHistory() {
     db.history().deleteAll()
     db.partProgress().deleteAll()
+    db.watchSessions().deleteAll()
 }

@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,7 +16,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -26,17 +32,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryDay
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.core.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.history
-import io.gitlab.marcosfariasdev.tyba.core.library.historyPaused
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
@@ -59,10 +69,12 @@ internal fun dayLabel(day: HistoryDay): String = when (day) {
 internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, tabs: @Composable () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
+    var showStats by rememberSaveable { mutableStateOf(false) }
+    var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing watched"
     val entries by remember(query) { library.history(query) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
-    val paused by remember { library.historyPaused() }.collectAsState(false)
+    val paused = rememberPref(library, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
@@ -70,7 +82,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
     Column(Modifier.fillMaxSize()) {
-        if (searching) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        if (searching && !showStats) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             OutlinedTextField(
                 query, { query = it }, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs).widthIn(max = Sizes.formMax).fillMaxWidth(),
                 placeholder = { Text(stringResource(Res.string.history_search)) },
@@ -79,8 +91,10 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                 singleLine = true,
             )
         } else AppBar(stringResource(Res.string.nav_library)) {
-            BarAction(Icons.Default.Search, stringResource(Res.string.history_search), { searching = true }, text = stringResource(Res.string.common_search))
-            LayoutAction(library, LayoutScreen.HISTORY, density, width)
+            if (!showStats) {
+                BarAction(Icons.Default.Search, stringResource(Res.string.history_search), { searching = true }, text = stringResource(Res.string.common_search))
+                LayoutAction(library, LayoutScreen.HISTORY, density, width)
+            }
             BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear), { confirmClear = true }, enabled = !entries.isNullOrEmpty())
         }
         tabs()
@@ -88,6 +102,11 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             stringResource(Res.string.history_paused_notice), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        HistoryViewChips(showStats, { showStats = it }, period, { period = it })
+        if (showStats) {
+            WatchStatsView(library, period)
+            return@Column
+        }
         val current = entries
         val layout = density?.let { GridLayout(it, width) }
         when {
@@ -121,6 +140,21 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
         onConfirm = { scope.launch { library.clearHistory() } },
         onDismiss = { confirmClear = false },
     )
+}
+
+@Composable
+private fun HistoryViewChips(showStats: Boolean, onShowStats: (Boolean) -> Unit, period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(!showStats, { onShowStats(false) }, { Text(stringResource(Res.string.history_tab_items)) })
+        FilterChip(showStats, { onShowStats(true) }, { Text(stringResource(Res.string.history_tab_stats)) })
+        if (showStats) {
+            VerticalDivider(Modifier.height(24.dp))
+            StatsPeriod.entries.forEach { p -> FilterChip(p == period, { onPeriod(p) }, { Text(stringResource(p.label)) }) }
+        }
+    }
 }
 
 /** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator. */

@@ -40,7 +40,7 @@ public suspend fun Library.addSyncedPlaylist(source: String, ref: PlaylistRef): 
     val c = ref.creator
     val existing = db.playlists().byRemote(source, ref.id)?.id
     val id = existing
-        ?: db.playlists().insert(Playlist(name = ref.title.ifBlank { ref.id }, createdAtMillis = clock(), remoteSource = source, remoteId = ref.id, remoteCreatorId = c?.id, remoteCreatorName = c?.name, remoteCreatorAvatar = c?.avatar))
+        ?: db.playlists().insert(Playlist(id = remotePlaylistId(source, ref.id), name = ref.title.ifBlank { ref.id }, createdAtMillis = clock(), remoteSource = source, remoteId = ref.id, remoteCreatorId = c?.id, remoteCreatorName = c?.name, remoteCreatorAvatar = c?.avatar))
     if (existing != null && c != null) db.playlists().setRemoteCreator(id, c.id, c.name, c.avatar)
     syncPlaylist(id)
     return id

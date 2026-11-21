@@ -39,6 +39,9 @@ public interface PlaylistDao {
     @Query("UPDATE playlists SET rules = :rules WHERE id = :id") public suspend fun setRules(id: Long, rules: SmartRules?)
     @Query("SELECT * FROM smart_exclusions") public suspend fun listExclusions(): List<SmartExclusion>
     @Query("SELECT * FROM smart_exclusions WHERE playlistId = :playlistId") public suspend fun exclusions(playlistId: Long): List<SmartExclusion>
+    /** The entries and exclusions of [playlistId] among [itemIds], from any source. */
+    @Query("SELECT source, itemId FROM playlist_items WHERE playlistId = :playlistId AND itemId IN (:itemIds) UNION SELECT source, itemId FROM smart_exclusions WHERE playlistId = :playlistId AND itemId IN (:itemIds)")
+    public suspend fun knownAmong(playlistId: Long, itemIds: List<String>): List<ItemKey>
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertExclusions(es: List<SmartExclusion>)
 
     @Query("SELECT * FROM playlist_folders ORDER BY createdAtMillis, id") public fun observeFolders(): Flow<List<PlaylistFolder>>

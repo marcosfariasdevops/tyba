@@ -26,11 +26,8 @@ internal const val VIDEO_BATCH: Int = 200
 // why: a source that is down would otherwise take a failed detail call for every pending video
 private const val MAX_FAILURES_IN_A_ROW = 3
 
-public val AutoCategoryPref: Pref<Boolean> = boolPref(AUTO_CATEGORY_SETTING, false)
-public val VideoCategoriesPref: Pref<Boolean> = boolPref(VIDEO_CATEGORY_SETTING, false)
-
-public fun Library.autoCategory(): Flow<Boolean> = pref(AutoCategoryPref)
-public fun Library.videoCategories(): Flow<Boolean> = pref(VideoCategoriesPref)
+public val AutoCategoryPref: Pref<Boolean> = boolPref(AUTO_CATEGORY_SETTING, PrefScope.SYNCED, false)
+public val VideoCategoriesPref: Pref<Boolean> = boolPref(VIDEO_CATEGORY_SETTING, PrefScope.SYNCED, false)
 
 public suspend fun Library.setAutoCategory(on: Boolean): Unit = setCategorySwitch(AutoCategoryPref, on)
 public suspend fun Library.setVideoCategories(on: Boolean): Unit = setCategorySwitch(VideoCategoriesPref, on)
@@ -43,7 +40,7 @@ private suspend fun Library.setCategorySwitch(p: Pref<Boolean>, on: Boolean) {
 public enum class CategoryMode { OFF, CHANNEL, VIDEO }
 
 // why: kept as the two switches, so settings and backups from before the choice keep working; per video wins when both are on
-public fun Library.categoryMode(): Flow<CategoryMode> = combine(autoCategory(), videoCategories()) { channel, video ->
+public fun Library.categoryMode(): Flow<CategoryMode> = combine(pref(AutoCategoryPref), pref(VideoCategoriesPref)) { channel, video ->
     when { video -> CategoryMode.VIDEO; channel -> CategoryMode.CHANNEL; else -> CategoryMode.OFF }
 }
 
@@ -66,7 +63,7 @@ public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, 
 public fun Library.filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
     when (mode) {
         CategoryMode.VIDEO -> feedCategories()
-        CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), hiddenCategories()) { byKey, hidden ->
+        CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), pref(HiddenCategoriesPref)) { byKey, hidden ->
             byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         }
         CategoryMode.OFF -> flowOf(emptyList())
@@ -194,4 +191,4 @@ private suspend fun Library.fileNow(sub: Subscription, category: String): Boolea
 }
 
 internal suspend fun Library.newCategory(category: String): Group =
-    Group(name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }
+    Group(id = categoryGroupId(category), name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }

@@ -23,12 +23,15 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Flag
+import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +55,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.ui.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.ui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.core.player.isLive
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
@@ -65,17 +70,36 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class PanelTab { CHAT, PARTS, CHAPTERS, UP_NEXT, QUEUE }
+internal enum class PanelTab { CHAT, PARTS, CHAPTERS, TRANSCRIPT, BOOKMARKS, UP_NEXT, QUEUE }
 
-/** Tabs with content, in display order; QUEUE alone when nothing has content. The others show disabled; CHAT (chat or time-synced comments) is only listed when [chat]. */
-internal fun panelTabs(chapters: Boolean, related: Boolean, queue: Boolean, chat: Boolean = false, parts: Boolean = false): List<PanelTab> =
-    listOfNotNull(
+/** The panel's tab row: [row] is every tab drawn, in display order; [enabled] the ones with content, QUEUE alone when none has. */
+internal data class PanelTabs(val row: List<PanelTab>, val enabled: List<PanelTab>)
+
+/**
+ * The tabs for an item. CHAT (chat or time-synced comments) and PARTS are drawn only when they have content, UP_NEXT unless
+ * [upNextHidden]; the other drawn tabs show disabled when empty.
+ */
+internal fun panelTabs(
+    chapters: Boolean,
+    related: Boolean,
+    queue: Boolean,
+    chat: Boolean = false,
+    parts: Boolean = false,
+    upNextHidden: Boolean = false,
+    transcript: Boolean = false,
+    bookmarks: Boolean = false,
+): PanelTabs = PanelTabs(
+    row = PanelTab.entries.filter { (it != PanelTab.CHAT || chat) && (it != PanelTab.PARTS || parts) && (it != PanelTab.TRANSCRIPT || transcript) && (it != PanelTab.UP_NEXT || !upNextHidden) },
+    enabled = listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
         PanelTab.PARTS.takeIf { parts },
         PanelTab.CHAPTERS.takeIf { chapters },
+        PanelTab.TRANSCRIPT.takeIf { transcript },
+        PanelTab.BOOKMARKS.takeIf { bookmarks },
         PanelTab.UP_NEXT.takeIf { related },
         PanelTab.QUEUE.takeIf { queue },
-    ).ifEmpty { listOf(PanelTab.QUEUE) }
+    ).ifEmpty { listOf(PanelTab.QUEUE) },
+)
 
 /** The tab to show: [picked] while visible, else CHAT if visible, else QUEUE, else UP_NEXT, else the first. */
 internal fun shownTab(tabs: List<PanelTab>, picked: PanelTab?): PanelTab =
@@ -91,6 +115,8 @@ internal fun SidePanel(
     positionMillis: Long,
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
+    bookmarks: List<Bookmark>,
+    onAddBookmark: () -> Unit,
     modifier: Modifier = Modifier,
     thumbnail: Dp = Sizes.rowThumbnail,
 ) {
@@ -98,20 +124,20 @@ internal fun SidePanel(
     val scope = rememberCoroutineScope()
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.detail?.chapters.orEmpty()
-    val upNext = rememberUpNext(n.detail)
+    val upNext = rememberUpNext(n.detail, n.item.source)
     val related = upNext.items
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null)
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden, n.transcript.isNotEmpty(), !isLive(n))
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
-    val shown = shownTab(tabs, picked)
+    val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = PanelTab.entries.filter { (it != PanelTab.CHAT || comments.tab) && (it != PanelTab.PARTS || partPosition(n) != null) && (it != PanelTab.UP_NEXT || !upNext.hidden) }
+            val row = tabs.row
             row.forEachIndexed { i, tab ->
                 SegmentedButton(
                     selected = shown == tab,
                     onClick = { picked = tab },
-                    enabled = tab in tabs,
+                    enabled = tab in tabs.enabled,
                     shape = SegmentedButtonDefaults.itemShape(i, row.size),
                     icon = {
                         SegmentedButtonDefaults.Icon(shown == tab) {
@@ -119,7 +145,8 @@ internal fun SidePanel(
                                 when (tab) {
                                     PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
                                     PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
-                                    PanelTab.CHAPTERS -> Icons.AutoMirrored.Filled.List
+                                    PanelTab.CHAPTERS, PanelTab.TRANSCRIPT -> Icons.AutoMirrored.Filled.List
+                                    PanelTab.BOOKMARKS -> Icons.Default.Flag
                                     PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
                                     PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
                                 },
@@ -139,6 +166,8 @@ internal fun SidePanel(
                 PartsList(n, progress, player.controller::playPart, content)
             }
             PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
+            PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
+            PanelTab.BOOKMARKS -> BookmarksPanel(player.library, bookmarks, positionMillis, !isLive(n), onAddBookmark, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
@@ -160,6 +189,8 @@ private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) 
     PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.player_episodes else Res.string.player_parts
     PanelTab.CHAT -> if (isLive(n)) Res.string.player_chat else Res.string.player_comments
     PanelTab.CHAPTERS -> Res.string.player_chapters
+    PanelTab.TRANSCRIPT -> Res.string.player_transcript
+    PanelTab.BOOKMARKS -> Res.string.bookmarks_title
     PanelTab.UP_NEXT -> Res.string.queue_up_next
     PanelTab.QUEUE -> Res.string.queue_title
 }
@@ -212,6 +243,49 @@ private fun ChapterList(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (playing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The index of the cue playing at [positionMillis] (the last one that started), or -1 before the first. [cues] must be sorted by start. */
+internal fun cueAt(positionMillis: Long, cues: List<TranscriptCue>): Int = cues.indexOfLast { it.startMillis <= positionMillis }
+
+internal fun searchCues(cues: List<TranscriptCue>, query: String): List<TranscriptCue> =
+    query.trim().takeIf { it.isNotEmpty() }?.let { q -> cues.filter { it.text.contains(q, ignoreCase = true) } } ?: cues
+
+@Composable
+private fun TranscriptList(cues: List<TranscriptCue>, positionMillis: Long, onSeek: (Long) -> Unit, modifier: Modifier) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = remember(cues, query) { searchCues(cues, query) }
+    val playing = cueAt(positionMillis, cues).let { cues.getOrNull(it) }
+    val seekLabel = stringResource(Res.string.a11y_sr_chapter_go)
+    val list = rememberLazyListState()
+    val playingIndex = shown.indexOf(playing)
+    // why: while no search is typed the list follows the playing line, so reading along needs no scrolling
+    LaunchedEffect(playingIndex, query.isEmpty()) { if (query.isEmpty() && playingIndex >= 0) list.animateScrollToItem(playingIndex) }
+    Column(modifier) {
+        OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+            placeholder = { Text(stringResource(Res.string.player_transcript_search)) }, singleLine = true,
+        )
+        if (shown.isEmpty()) Text(stringResource(Res.string.player_transcript_empty), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
+            items(shown) { c ->
+                val now = c == playing
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .background(if (now) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        .clickable(onClickLabel = seekLabel, role = Role.Button) { onSeek(c.startMillis) }
+                        .semantics { selected = now }
+                        .padding(Spacing.sm),
+                ) {
+                    Text(formatTime(c.startMillis), Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        c.text, style = MaterialTheme.typography.bodyMedium,
+                        color = if (now) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

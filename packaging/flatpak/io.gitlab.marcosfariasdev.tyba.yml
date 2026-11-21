@@ -7,7 +7,7 @@ finish-args:
   - --share=network
   - --socket=pulseaudio
   - --device=dri
-  # why: JDK 21 AWT is X11-only, so Compose Desktop needs XWayland; fallback-x11 would hide X11 on a Wayland session.
+  # why: upstream AWT is X11-only (JDK 25 too, ADR 0024), so Compose Desktop needs XWayland; fallback-x11 would hide X11 on a Wayland session.
   - --socket=x11
   - --share=ipc
   # why: screenshots (grill §8); only ~/Pictures/tyba, still no home access.
@@ -16,6 +16,8 @@ finish-args:
   - --filesystem=xdg-videos/tyba:create
   # why: color correction (ADR 0014) reads whether the KDE effect is on; the only way from the sandbox, read-only, one file.
   - --filesystem=xdg-config/kwinrc:ro
+  # why: new-upload notifications (issue 34) go to the desktop's notification daemon over the session bus.
+  - --talk-name=org.freedesktop.Notifications
 cleanup:
   - /include
   - /lib/pkgconfig
@@ -64,10 +66,7 @@ modules:
       - type: dir
         path: ../../desktop/build/compose/binaries/main/app/tyba
         dest: app
+      # why: tyba.sh is the launcher that trains and uses the AOT cache
       - type: dir
         path: .
         dest: .
-      - type: script
-        dest-filename: tyba.sh
-        commands:
-          - exec /app/tyba/bin/tyba "$@"

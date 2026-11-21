@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
@@ -46,7 +47,7 @@ public fun interface ChatConnector {
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
-public class KtorChatConnector(client: () -> HttpClient = { HttpClient { install(WebSockets) } }) : ChatConnector {
+public class KtorChatConnector(client: () -> HttpClient = { appHttpClient { install(WebSockets) } }) : ChatConnector {
     private val client by lazy(client)
 
     override suspend fun connect(url: String): ChatConnection = connect(url, false)

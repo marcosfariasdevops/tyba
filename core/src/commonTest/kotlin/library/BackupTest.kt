@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -31,14 +32,21 @@ class BackupTest {
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
+        lib.addHiddenWord(HiddenWord("spoiler", inChannel = true))
+        lib.addHiddenWord(HiddenWord("^\\d+ ", regex = true))
+        lib.hideChannel(HiddenChannel("youtube", "UCx", "Noisy"))
         lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false, partId = "p2", partIndex = 2, partCount = 3, partsKind = "parts"))
         lib.db.partProgress().upsert(PartProgress("rss", "h1", "p2", 20_000, 60_000, false, 9))
+        lib.addBookmark(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 12_000, "the good part")
+        lib.addBookmark(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 40_000)
         lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
         lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6, remoteCreatorId = "UC1", remoteCreatorName = "Owner", remoteCreatorAvatar = "http://av"))
     }
+
+    private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
 
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
         "rss", id, ContentType.VIDEO, "T", "http://d", kind = DownloadKind.ARCHIVE, status = status, pinned = true, path = path,
@@ -54,6 +62,7 @@ class BackupTest {
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
         lib.db.history().list(),
         lib.db.partProgress().list(),
+        lib.db.bookmarks().list().map { it.copy(id = 0) }.sortedBy { it.positionMillis },
         lib.db.downloads().list(),
         lib.db.playlists().list().map { it.copy(id = 0) },
         lib.db.playlists().listEntries().map { e ->
@@ -70,6 +79,29 @@ class BackupTest {
         assertEquals(snapshot(src), snapshot(dst))
         assertNull(dst.db.settings().get("device.x"))
         assertEquals("dark", dst.db.settings().get("theme"))
+    }
+
+    @Test fun linkedCreatorsTravelAndOldBackupsHaveNone() = runTest {
+        val src = testLibrary()
+        fill(src)
+        val id = src.linkCreators(b.key, a.key)
+        src.renameCreator(id, "Both")
+        val bytes = src.exportBackup()
+        val dst = testLibrary()
+        dst.restoreBackup(bytes)
+        val c = dst.creatorLinks().first().creators.single()
+        assertEquals("Both", c.name)
+        assertEquals(listOf(b.key, a.key), c.keys)
+        assertEquals(b.key, c.avatarMember)
+        dst.restoreBackup(gzip("""{"version":1,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"},{"source":"rss","creatorId":"http://b","name":"B"}],"groups":[],"repos":[],"grants":[],"settings":{}}"""))
+        assertTrue(dst.db.creators().list().isEmpty())
+    }
+
+    @Test fun restoreDropsCreatorsWithoutTwoMembers() = runTest {
+        val dst = testLibrary()
+        dst.restoreBackup(gzip("""{"version":2,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"},{"source":"rss","creatorId":"http://b","name":"B"}],"groups":[],"repos":[],"grants":[],"settings":{},
+            "creators":[{"name":"X","members":[{"source":"youtube","creatorId":"UCa"},{"source":"rss","creatorId":"gone"}]},{"name":"Y","members":[{"source":"youtube","creatorId":"UCa"},{"source":"rss","creatorId":"http://b"}]}]}"""))
+        assertEquals(listOf("Y"), dst.creatorLinks().first().creators.map { it.name })
     }
 
     @Test fun restoresBackupWithoutHistoryKey() = runTest {
@@ -89,6 +121,24 @@ class BackupTest {
         lib.restoreBackup(out.toByteArray())
         assertEquals(listOf("Liked", "Disliked", "Watch later", "Synced", "Mix"), lib.db.playlists().list().map { it.name })
         assertEquals(setOf("p1", "v1"), lib.db.playlists().listEntries().map { it.itemId }.toSet())
+    }
+
+    @Test fun restoreWithoutBookmarksKeepsLocal() = runTest {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
+        val lib = testLibrary()
+        fill(lib)
+        lib.restoreBackup(out.toByteArray())
+        assertEquals(2, lib.db.bookmarks().list().size)
+    }
+
+    @Test fun restoreReplacesBookmarks() = runTest {
+        val src = testLibrary()
+        src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
+        val dst = testLibrary()
+        fill(dst)
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(listOf("x"), dst.db.bookmarks().list().map { it.itemId })
     }
 
     @Test fun restoreMarksMissingFiles() = runTest {
@@ -141,7 +191,7 @@ class BackupTest {
         src.db.settings().put(Setting("a", "1"))
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{"device.b":"1","b":"1"}}""".encodeToByteArray()) }
-        assertTrue(src.exportBackup().let { b -> testLibrary().also { it.restoreBackup(b) }.db.settings().list().none { isDeviceKey(it.key) } })
+        assertTrue(src.exportBackup().let { b -> testLibrary().also { it.restoreBackup(b) }.db.settings().list().none { PrefScope.of(it.key) == PrefScope.DEVICE } })
         src.restoreBackup(out.toByteArray())
         assertNull(src.db.settings().get("device.b"))
         assertEquals("1", src.db.settings().get("b"))

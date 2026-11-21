@@ -26,6 +26,20 @@ public data class SearchState(
     val loaded: Int = 0,
 )
 
+/** What Browse shows below its search field. [FAILED]: every source failed and nothing is left, so only the error line shows. */
+public enum class BrowseView { EXPLORE, EXPLORE_HIDDEN, LOADING, FAILED, NO_RESULTS, RESULTS }
+
+/** Which [BrowseView] shows; with no search under way it is Explore, unless Distractions hide it ([exploreHidden]). */
+public fun SearchState.view(exploreHidden: Boolean): BrowseView = when {
+    results == null && !loading && error == null -> if (exploreHidden) BrowseView.EXPLORE_HIDDEN else BrowseView.EXPLORE
+    results == null -> if (loading) BrowseView.LOADING else BrowseView.FAILED
+    loaded == 0 && !loading && error == null -> BrowseView.NO_RESULTS
+    else -> BrowseView.RESULTS
+}
+
+/** Whether a search is under way or shown, so Browse leaves Explore. */
+public val BrowseView.searching: Boolean get() = this != BrowseView.EXPLORE && this != BrowseView.EXPLORE_HIDDEN
+
 /** Browse's search; [state] holds only the results Distractions leave visible. Outlives the Browse destination (App holds it). Not thread-safe: call from one dispatcher (the UI's). */
 public class SearchSession internal constructor(
     private val scope: CoroutineScope,
@@ -34,6 +48,7 @@ public class SearchSession internal constructor(
     distractions: Flow<Distractions> = flowOf(Distractions()),
     autoload: Flow<Boolean> = flowOf(true),
     sourceBusy: (String) -> Boolean = { false },
+    private val record: suspend (String) -> Unit = {},
 ) : PagedList {
     private val flow = MutableStateFlow(SearchState())
     private val visible = MutableStateFlow(SearchState())
@@ -48,7 +63,7 @@ public class SearchSession internal constructor(
 
     private fun publish() {
         val raw = flow.value
-        visible.value = raw.copy(results = raw.results?.filterNot { hidden.hides(it.item) }, loaded = raw.results?.size ?: 0)
+        visible.value = raw.copy(results = raw.results?.filterNot { hidden.hides(Surface.SEARCH, it.item.candidate(it.key)) }, loaded = raw.results?.size ?: 0)
         puller.update(raw.cursors.isNotEmpty() && raw.searched.isNotEmpty(), raw.loading, raw.results?.size ?: 0)
     }
 
@@ -92,6 +107,7 @@ public class SearchSession internal constructor(
     public fun submit(query: String) {
         val q = query.trim()
         if (q.isEmpty()) return
+        scope.launch { record(q) }
         if (sources.isEmpty()) pending = q else start(q)
     }
 
@@ -145,4 +161,4 @@ public class SearchSession internal constructor(
 }
 
 public fun Library.searchSession(scope: CoroutineScope): SearchSession =
-    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions(), autoload(AutoloadList.SEARCH), ::sourceBusy)
+    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions(), autoload(AutoloadList.SEARCH), ::sourceBusy, ::recordSearch)

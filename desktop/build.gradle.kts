@@ -7,7 +7,7 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
     jvm()
     sourceSets {
         jvmMain.dependencies {
@@ -19,6 +19,8 @@ kotlin {
             implementation(libs.mpv.kmp.core)
             implementation(libs.mpv.kmp.compose)
             implementation(libs.jna)
+            // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
+            runtimeOnly(libs.slf4j.nop)
         }
         jvmTest.dependencies {
             implementation(project(":testing"))
@@ -63,6 +65,8 @@ compose.desktop {
         // with no OOM, so 768m leaves headroom for image decodes. The periodic GC and free ratios return idle heap to the OS.
         // Keep scripts/portable.sh (which bypasses jvmArgs) in step.
         jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30")
+        // why: JDK 25 warns on, and a later JDK blocks, native calls (System.loadLibrary from bundled SQLite, JNA, Skiko) without it
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
         nativeDistributions {
             packageName = "tyba"
             packageVersion = project.version.toString()

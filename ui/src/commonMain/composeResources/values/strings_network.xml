@@ -1,0 +1,29 @@
+<resources>
+    <string name="net_section">Network</string>
+    <string name="net_hint">Feeds, extensions, images, playback and downloads all go through these settings. If the proxy or resolver can't be reached, requests fail rather than go around it.</string>
+    <string name="net_off">Off</string>
+    <string name="net_proxy">Proxy</string>
+    <string name="net_proxy_hint">Send every request through an HTTP or SOCKS5 proxy. For Tor or Orbot, use SOCKS5 with 127.0.0.1 and port 9050. Stays on this device: backups leave it out.</string>
+    <string name="net_proxy_host">Host</string>
+    <string name="net_proxy_port">Port</string>
+    <string name="net_proxy_user">Username (optional)</string>
+    <string name="net_proxy_password">Password</string>
+    <string name="net_proxy_login_hint">Only for a proxy that asks for a login. Stored on this device only and left out of backups.</string>
+    <string name="net_doh">DNS-over-HTTPS</string>
+    <string name="net_doh_hint">Look up site names over an encrypted connection to the resolver you pick, not through your network's DNS. Names on your local network still use the system resolver.</string>
+    <string name="net_doh_off">Off (system resolver)</string>
+    <string name="net_doh_custom">Custom…</string>
+    <string name="net_doh_filter">Filtering</string>
+    <string name="net_doh_malware">Blocks malware</string>
+    <string name="net_doh_family">Blocks malware and adult sites</string>
+    <string name="net_doh_malware_ecs">Blocks malware, shares your subnet for nearer servers</string>
+    <string name="net_doh_unfiltered">No blocking</string>
+    <string name="net_doh_ads">Blocks ads and trackers</string>
+    <string name="net_doh_ads_adult">Blocks ads, trackers and adult sites</string>
+    <string name="net_doh_strict">Blocks malware, adult sites, proxies and VPNs</string>
+    <string name="net_doh_phishing">Blocks phishing</string>
+    <string name="net_doh_phishing_adult">Blocks phishing and adult sites</string>
+    <string name="net_doh_url">Resolver URL</string>
+    <string name="net_doh_url_hint">An https address that answers DNS-over-HTTPS queries.</string>
+    <string name="net_doh_with_proxy">While a proxy is on, it looks up site names itself, so the resolver above isn't used.</string>
+</resources>

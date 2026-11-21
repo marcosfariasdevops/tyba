@@ -50,4 +50,15 @@ class MpvArgsTest {
     @Test fun quotesEscape() {
         assertEquals("\"a\\\"b\\\\c\"", quoted("a\"b\\c"))
     }
+
+    @Test fun audioFilterChain() {
+        assertEquals("", audioFilters(false, false, false))
+        assertEquals("", audioFilters(true, false, true))
+        assertEquals("lavfi=[silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-45dB]", audioFilters(true, false, false))
+        assertEquals("lavfi=[dynaudnorm=f=250:g=15]", audioFilters(true, true, true))
+        assertEquals(
+            "lavfi=[silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-45dB,dynaudnorm=f=250:g=15]",
+            audioFilters(true, true, false),
+        )
+    }
 }

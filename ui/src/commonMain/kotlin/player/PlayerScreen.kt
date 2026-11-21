@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.ui.TopEdgeTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
@@ -68,6 +70,13 @@ import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.core.player.SleepState
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
@@ -83,13 +92,11 @@ import androidx.compose.material.icons.filled.RecordVoiceOver
 import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.core.player.controlState
-import io.gitlab.marcosfariasdev.tyba.core.player.shownVolume
 import io.gitlab.marcosfariasdev.tyba.core.player.showsMusicPlayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
@@ -107,18 +114,21 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.scaleOut
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.core.player.commentsMode
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.SpeakerNotesOff
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -136,6 +146,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
@@ -143,15 +154,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
+import androidx.compose.material.icons.filled.Flag
+import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.core.library.bookmarksOf
+import io.gitlab.marcosfariasdev.tyba.ui.BookmarkNoteDialog
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-
-private enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments }
 
 @Composable
 fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
@@ -164,77 +177,34 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val fullscreen by platform.windowMode.fullscreen.collectAsState()
     val inPip by platform.windowMode.inPictureInPicture.collectAsState()
     val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
-    var dragVolume by remember { mutableStateOf<Float?>(null) }
-    var theater by remember { mutableStateOf(false) }
-    var panelOpen by rememberSaveable { mutableStateOf(true) }
-    var showStats by remember { mutableStateOf(false) }
-    var controlsVisible by remember { mutableStateOf(true) }
-    // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
-    var controlsFocused by remember { mutableStateOf(false) }
-    var interaction by remember { mutableIntStateOf(0) }
-    var menu by remember { mutableStateOf<Menu?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val collapseTo = rememberUpdatedState(onCollapse)
+    val s = rememberSaveable(player, saver = Saver({ it.panelOpen }, { PlayerScreenState(player, scope, { collapseTo.value() }, panelOpen = it) })) {
+        PlayerScreenState(player, scope, { collapseTo.value() })
+    }
     val focus = remember { FocusRequester() }
     val playing = es.playing
-    val commentsMode by remember(player.library) { player.library.commentsMode() }.collectAsState(CommentsMode.PANEL)
+    val commentsMode = rememberPref(player.library, CommentsModePref).value
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
-
-    fun poke() { interaction++ }
-    fun collapse() { if (fullscreen) platform.windowMode.setFullscreen(false) else onCollapse() }
-    fun shoot() {
-        scope.launch {
-            val where = platform.screenshots.save()
-            snackbar.showSnackbar(
-                if (where != null) getString(Res.string.player_screenshot_saved, where) else getString(Res.string.player_screenshot_failed),
-            )
-        }
-    }
+    val bookmarkItem = np?.item
+    val bookmarks by remember(player.library, bookmarkItem) { bookmarkItem?.let { player.library.bookmarksOf(it) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
 
     val translated = stringResource(Res.string.player_subtitles_translated, "%s")
     SideEffect { controller.translatedLabel = { translated.replace("%s", displayLanguage(it)) } }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(interaction, playing, menu, controlsFocused) {
-        controlsVisible = true
-        if (playing && menu == null && !controlsFocused) { delay(3000); controlsVisible = false }
-    }
-    LaunchedEffect(Unit) {
-        controller.notices.collect { n ->
-            scope.launch {
-                when (n) {
-                    is PlayerNotice.Skipped -> {
-                        val r = snackbar.showSnackbar(getString(Res.string.player_skipped, getString(segmentLabel(n.segment.category))), getString(Res.string.player_undo))
-                        if (r == SnackbarResult.ActionPerformed) controller.undoSkip(n.segment)
-                    }
-                    is PlayerNotice.AskSkip -> {
-                        val r = snackbar.showSnackbar(
-                            getString(Res.string.player_ask_skip, getString(segmentLabel(n.segment.category))),
-                            getString(Res.string.player_skip), duration = SnackbarDuration.Long,
-                        )
-                        if (r == SnackbarResult.ActionPerformed) controller.acceptSkip(n.segment)
-                    }
-                    is PlayerNotice.Failed -> if (controller.nowPlaying.value?.error != n.message) snackbar.showSnackbar(shortError(n.message))
-                }
-            }
-        }
-    }
+    LaunchedEffect(playing, s.menu, s.controlsFocused) { s.syncAutoHide(playing) }
+    LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
     val keys = Modifier
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            poke()
-            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { collapse(); true } else false
+            s.poke()
+            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { s.collapse(); true } else false
         }
-        .playerShortcuts { a ->
-            if (!controller.perform(a)) when (a) {
-                PlayerAction.ToggleFullscreen -> platform.windowMode.setFullscreen(!fullscreen)
-                PlayerAction.ToggleTheater -> theater = !theater
-                PlayerAction.Screenshot -> shoot()
-                PlayerAction.ToggleStats -> showStats = !showStats
-                else -> {}
-            }
-        }
+        .playerShortcuts(s::perform)
+
 
     if (inPip) {
         platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
@@ -253,7 +223,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             if (n != null && !fullscreen && n.showsMusicPlayer) {
                 Column(Modifier.fillMaxSize()) {
                     if (titleBar) WindowTitleBar()
-                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, ::collapse) }
+                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, s::collapse) }
                 }
                 return@BoxWithConstraints
             }
@@ -261,18 +231,24 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                 Box(
                     m.background(Color.Black)
                         .pointerInput(Unit) {
-                            awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); poke() } }
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                    s.pointer(e.changes.firstOrNull()?.let { it.type == PointerType.Touch })
+                                }
+                            }
                         }
                         .playerGestures(
                             gestures, fullscreen, platform.windowMode::setFullscreen,
-                            onVolumeByHeightFraction = { f ->
-                                val v = ((dragVolume ?: shownVolume(es)) + f).coerceIn(0f, 1f)
-                                dragVolume = v
-                                controller.setVolume(v)
-                            },
-                            onVolumeEnd = { dragVolume = null },
+                            onVolumeByHeightFraction = s::dragVolume,
+                            onVolumeEnd = s::endVolumeDrag,
                         )
-                        .pointerInput(Unit) { detectTapGestures { if (controlsVisible && playing) controlsVisible = false else poke() } },
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onDoubleTap = { at -> s.doubleTap(forward = at.x > size.width / 2, seekGesture = gestures.on(Gesture.DOUBLE_TAP_SEEK)) },
+                                onTap = { s.tap() },
+                            )
+                        },
                 ) {
                     // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
                     if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
@@ -280,24 +256,32 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
                         CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
                     }
-                    dragVolume?.let { VolumeBadge(it, Modifier.align(Alignment.CenterEnd).padding(Spacing.lg)) }
+                    s.dragVolume?.let { VolumeBadge(it, Modifier.align(Alignment.CenterEnd).padding(Spacing.lg)) }
                     if (n != null) {
-                        if (showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
+                        if (s.showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
                     AnimatedVisibility(
-                        controlsVisible || !playing, Modifier.fillMaxSize(),
+                        s.controlsShown || !playing, Modifier.fillMaxSize(),
                         enter = if (reduce) EnterTransition.None else fadeIn() + expandIn(),
                         exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
                     ) {
                         if (n != null) Controls(
-                            n, es, comments, sideBySide, fullscreen, n.error != null, menu, { menu = it }, theater, panelOpen,
-                            onCollapse = ::collapse, onTheater = { theater = !theater },
-                            onFullscreen = { platform.windowMode.setFullscreen(!fullscreen) },
+                            n, es, comments, sideBySide, fullscreen, n.error != null, s.menu, { s.menu = it }, s.theater, s.panelOpen,
+                            onCollapse = s::collapse, onTheater = s::toggleTheater,
+                            onFullscreen = s::toggleFullscreen,
                             onPip = platform.windowMode::enterPictureInPicture,
-                            onPanel = { panelOpen = !panelOpen },
-                            onShoot = ::shoot, onStats = { showStats = !showStats }, onFocusWithin = { controlsFocused = it }, controller = controller, scope = scope,
+                            onPanel = s::togglePanel,
+                            bookmarks = bookmarks, onBookmark = s::addBookmark,
+                            onShoot = s::shoot, onStats = s::toggleStats, onFocusWithin = { s.controlsFocused = it }, controller = controller, scope = scope,
+                            centerPlay = s.touch,
                         )
                     }
+                    AnimatedVisibility(
+                        s.flash != null, Modifier.align(Alignment.Center),
+                        enter = EnterTransition.None,
+                        exit = if (reduce) ExitTransition.None else fadeOut() + scaleOut(targetScale = 1.5f),
+                    ) { PlayPauseBadge(s.flash ?: playing) }
+                    s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                     if (n != null && n.error == null && (n.loading || es.buffering)) LoadingIndicator(Modifier.align(Alignment.Center))
                     n?.error?.let { err ->
@@ -325,7 +309,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
             when {
                 fullscreen -> video(Modifier.fillMaxSize())
-                sideBySide && !theater && panelOpen -> {
+                sideBySide && !s.theater && s.panelOpen -> {
                     val panelW = (boxW * 0.3f).coerceIn(Sizes.sidePanel, Sizes.sidePanelMax)
                     val columnW = boxW - panelW
                     val page = rememberScrollState()
@@ -335,33 +319,59 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             video(Modifier.fillMaxWidth().height(playerVideoHeight(columnW, boxH)))
                             if (n != null) {
                                 Details(n, es.positionMillis, controller::seekTo)
-                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                             }
                         }
                         // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
                         Column(Modifier.width(panelW).fillMaxHeight()) {
                             if (titleBar) WindowTitleBar()
-                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW))
+                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW))
                         }
                     }
                 }
                 else -> {
                     val page = rememberScrollState()
                     Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
-                        video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, theater)))
+                        video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, s.theater)))
                         if (n != null) Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
                             Details(n, es.positionMillis, controller::seekTo)
                             // why: comments can page forever, so a stacked panel sits above them where it stays reachable
-                            if (panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
-                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page) }
+                            if (s.panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
+                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                         }
                     }
                 }
             }
-            if (titleBar && !(sideBySide && !theater && panelOpen)) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
+            if (titleBar && !(sideBySide && !s.theater && s.panelOpen)) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
         }
         ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        val at = s.bookmarkAt
+        val current = np?.item
+        if (at != null && current != null) BookmarkNoteDialog(
+            stringResource(Res.string.bookmarks_add_at, formatTime(at)), "",
+            onSave = { note -> s.saveBookmark(current, at, note) },
+            onDismiss = s::dismissBookmark,
+        )
     } }
+}
+
+private suspend fun SnackbarHostState.show(s: PlayerSnack) {
+    when (s) {
+        is PlayerSnack.Skipped ->
+            if (showSnackbar(getString(Res.string.player_skipped, getString(segmentLabel(s.segment.category))), getString(Res.string.player_undo)) == SnackbarResult.ActionPerformed) s.undo()
+        is PlayerSnack.AskSkip -> {
+            val r = showSnackbar(
+                getString(Res.string.player_ask_skip, getString(segmentLabel(s.segment.category))),
+                getString(Res.string.player_skip), duration = SnackbarDuration.Long,
+            )
+            if (r == SnackbarResult.ActionPerformed) s.accept()
+        }
+        is PlayerSnack.Failed -> showSnackbar(shortError(s.message))
+        is PlayerSnack.Screenshot -> showSnackbar(
+            if (s.where != null) getString(Res.string.player_screenshot_saved, s.where) else getString(Res.string.player_screenshot_failed),
+        )
+        is PlayerSnack.BookmarkSaved -> showSnackbar(getString(Res.string.bookmarks_saved, formatTime(s.atMillis)))
+    }
 }
 
 @Composable
@@ -381,17 +391,30 @@ private fun Controls(
     onFullscreen: () -> Unit,
     onPip: () -> Unit,
     onPanel: () -> Unit,
+    bookmarks: List<Bookmark>,
+    onBookmark: () -> Unit,
     onShoot: () -> Unit,
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
     scope: kotlinx.coroutines.CoroutineScope,
+    centerPlay: Boolean,
 ) {
     val chapters = n.detail?.chapters.orEmpty()
     val library = LocalPlayerUi.current.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val loop by controller.loop.collectAsState()
+    val sleep by controller.sleepTimer.state.collectAsState()
+    val skipSilence by remember(library) { library.pref(SkipSilencePref) }.collectAsState(false)
+    val normalize by remember(library) { library.pref(NormalizeVolumePref) }.collectAsState(false)
+    val sleepLabel = when (val st = sleep) {
+        SleepState.Off -> stringResource(Res.string.player_sleep_off)
+        is SleepState.Counting -> formatTime(st.remainingMillis)
+        SleepState.EndOfItem -> stringResource(Res.string.player_sleep_end_label)
+        SleepState.Fading -> formatTime(0)
+    }
+    val sleepDescription = stringResource(Res.string.player_sleep_timer)
     val audio = c.audio.map { ch ->
         AudioOption(ch.id, ch.label ?: if (ch.original) stringResource(Res.string.player_audio_original, languageLabel(ch.language)) else languageLabel(ch.language))
     }
@@ -464,6 +487,24 @@ private fun Controls(
                             leadingIcon = { Icon(Icons.Default.Headphones, null) },
                             trailingIcon = { Checkbox(n.audioOnly, null) },
                         )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_sleep_timer)) },
+                            onClick = { setMenu(Menu.Sleep) },
+                            leadingIcon = { Icon(Icons.Default.Bedtime, null) },
+                            trailingIcon = { Text(sleepLabel) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_skip_silence)) },
+                            onClick = { controller.setSkipSilence(!skipSilence) },
+                            leadingIcon = { Icon(Icons.Default.GraphicEq, null) },
+                            trailingIcon = { Checkbox(skipSilence, null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.player_normalize_volume)) },
+                            onClick = { controller.setNormalizeVolume(!normalize) },
+                            leadingIcon = { Icon(Icons.Default.Equalizer, null) },
+                            trailingIcon = { Checkbox(normalize, null) },
+                        )
                         if (c.loopMenu) DropdownMenuItem(
                             text = { Text(stringResource(Res.string.player_loop)) },
                             onClick = { controller.setLoop(!loop) },
@@ -487,6 +528,7 @@ private fun Controls(
                             leadingIcon = { Icon(Icons.Default.Info, null) },
                         )
                     }
+                    SleepMenu(menu == Menu.Sleep, { setMenu(null) }, sleep, controller.sleepTimer)
                     if (!roomy && c.speedMenu) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
                     if (!roomy) QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
                 }
@@ -496,7 +538,8 @@ private fun Controls(
             }
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))),
+                    .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
+                    .pointerInput(Unit) { detectTapGestures {} },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
@@ -504,14 +547,26 @@ private fun Controls(
                 if (fullscreen) PlayerActions(n, compact = true)
                 if (narrow && !failed) pickers()
             }
+            // why: on touch the bar's buttons are small targets, so play and pause also sit in the middle, where the thumb taps; the spinner takes that spot while loading
+            if (centerPlay && !failed && !n.loading && !es.buffering) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ scope.launch { controller.previous() } }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(36.dp)) }
+                IconButton({ controller.togglePlay() }, Modifier.padding(horizontal = 24.dp).size(72.dp).background(Color(0x66000000), CircleShape)) {
+                    if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), Modifier.size(48.dp))
+                    else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), Modifier.size(48.dp))
+                }
+                IconButton({ scope.launch { controller.next() } }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(36.dp)) }
+            }
             if (!failed) Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+                    // why: a click between the bar's buttons is aimed at the bar, so it neither pauses nor hides the controls
+                    .pointerInput(Unit) { detectTapGestures {} }
                     .padding(start = 8.dp, end = 8.dp, top = 32.dp),
             ) {
                 SeekBar(
                     es.positionMillis, es.durationMillis, es.bufferedMillis, chapters, n.segments,
                     onSeek = controller::seekTo, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
+                    marks = bookmarks.map { it.positionMillis },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
@@ -526,10 +581,14 @@ private fun Controls(
                     } else {
                         Text(formatTime(es.positionMillis) + " / " + formatTime(es.durationMillis ?: 0), Modifier.padding(start = 8.dp), maxLines = 1)
                     }
+                    if (sleep != SleepState.Off) Text(
+                        sleepLabel, Modifier.padding(start = 8.dp).semantics { contentDescription = sleepDescription }, maxLines = 1,
+                    )
                     chapterAt(es.positionMillis, chapters)?.let {
                         Text(it.title, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } ?: Spacer(Modifier.weight(1f))
                     if (!narrow) pickers()
+                    if (!c.live) IconButton(onBookmark) { Icon(Icons.Default.Flag, stringResource(Res.string.bookmarks_add)) }
                     IconButton(onPanel) {
                         Icon(
                             Icons.AutoMirrored.Filled.QueueMusic,
@@ -544,6 +603,27 @@ private fun Controls(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlayPauseBadge(playing: Boolean) {
+    Box(Modifier.size(64.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(if (playing) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(40.dp), tint = Color.White)
+    }
+}
+
+@Composable
+private fun SeekBadge(deltaMs: Long, modifier: Modifier) {
+    val seconds = (kotlin.math.abs(deltaMs) / 1000).toInt()
+    Row(
+        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        if (deltaMs < 0) Icon(Icons.Default.FastRewind, null, tint = Color.White)
+        Text(stringResource(if (deltaMs < 0) Res.string.player_seek_back else Res.string.player_seek_forward, seconds), color = Color.White, style = MaterialTheme.typography.labelLarge)
+        if (deltaMs > 0) Icon(Icons.Default.FastForward, null, tint = Color.White)
     }
 }
 

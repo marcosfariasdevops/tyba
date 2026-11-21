@@ -12,4 +12,19 @@
     <string name="distractions_explore">隐藏探索动态</string>
     <string name="distractions_explore_hint">“浏览”只显示搜索，不显示热门和排行。</string>
     <string name="distractions_explore_hidden">探索动态已隐藏。搜索想看的内容。</string>
+    <string name="hidden_words_title">隐藏关键词</string>
+    <string name="hidden_words_hint">标题含有这些词的内容会从动态、搜索、探索、接下来播放、智能播放列表和通知中消失。你打开的频道页仍显示全部内容。</string>
+    <string name="hidden_words_field">词、短语或正则表达式</string>
+    <string name="hidden_words_regex">正则表达式</string>
+    <string name="hidden_words_channel">同时匹配频道名称</string>
+    <string name="hidden_words_add">添加</string>
+    <string name="hidden_words_remove">移除</string>
+    <string name="hidden_words_invalid">正则表达式无效</string>
+    <string name="hidden_words_kind_regex">正则</string>
+    <string name="hidden_words_kind_channel">标题和频道</string>
+    <string name="hidden_channels_title">已隐藏的频道</string>
+    <string name="hidden_channels_hint">从搜索、探索和接下来播放中隐藏。订阅该频道后会重新显示。</string>
+    <string name="hidden_channels_unhide">重新显示</string>
+    <string name="hidden_channels_hide">隐藏此频道</string>
+    <string name="hidden_channels_hidden_notice">已隐藏 %1$s。可在设置的“干扰”中撤销。</string>
 </resources>

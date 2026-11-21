@@ -1,0 +1,141 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncedTable
+
+/** What a backup does with a table. */
+internal sealed interface BackupRole {
+    /** [mapped] columns travel; [excluded] maps every other column to why it does not. Together they are every column of the table. */
+    class Mapped(val mapped: Set<String>, val excluded: Map<String, String> = emptyMap()) : BackupRole
+
+    class Left(val reason: String) : BackupRole
+}
+
+/** What device sync (ADR 0028) does with a table. */
+internal sealed interface SyncRole {
+    /** [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device. */
+    class Synced(val keep: String? = null) : SyncRole
+
+    class Local(val reason: String) : SyncRole
+}
+
+/** How a row with a numeric `id` gets one that is unique across devices (ADR 0028). */
+internal sealed interface IdPolicy {
+    /** The key is not a numeric id, or the table never leaves the device. */
+    data object None : IdPolicy
+
+    /** [newRowId]. */
+    data object Random : IdPolicy
+
+    /** An id that is the same on every device for a row that means the same thing, from [columns] of the row; null falls back to [newRowId]. */
+    class Derived(val columns: List<String>, val derive: (List<String?>) -> Long?) : IdPolicy
+}
+
+/** [column] of the child holds the numeric id of [table], so renumbering moves it along. */
+internal class Ref(val table: String, val column: String)
+
+/** One Room table and what leaves this device of it, by backup and by sync. */
+internal class Table(
+    val name: String,
+    val backup: BackupRole,
+    val sync: SyncRole,
+    val ids: IdPolicy = IdPolicy.None,
+    val refs: List<Ref> = emptyList(),
+)
+
+/** [column] of child table [table]. */
+internal class ChildColumn(val table: String, val column: String)
+
+/** A table whose numeric ids are renumbered, the child columns that move along, and the derived id of a row (null: random). */
+internal class Renumbered(val table: String, val children: List<ChildColumn>, val columns: List<String>, val derive: (List<String?>) -> Long?)
+
+/** Built-in playlists take ids 1..3 and synced playlists an id from their source and remote id, so two devices merge them; null for any other playlist. */
+internal fun derivedPlaylistId(builtin: BuiltinPlaylist?, remoteSource: String?, remoteId: String?): Long? =
+    builtin?.let(::builtinPlaylistId) ?: remoteSource?.let { s -> remoteId?.let { remotePlaylistId(s, it) } }
+
+private const val NEW_IDS = "the restore inserts new ids"
+private const val REFRESH = "refresh state; the next refresh rebuilds it"
+
+/**
+ * Every Room table, each with its backup role, sync role and id policy. Synced tables come in apply order: parents before children.
+ * `TableRegistryTest` holds this against the newest Room schema.
+ */
+internal object Tables {
+    val all: List<Table> = listOf(
+        Table("sync_devices", BackupRole.Left("the sync group; pairing rebuilds it"), SyncRole.Synced()),
+        // why: device-only keys stay on the device, in a backup and in sync
+        Table("settings", BackupRole.Mapped(setOf("key", "value")), SyncRole.Synced("R.\"key\" NOT LIKE 'device.%'")),
+        Table("repos", BackupRole.Mapped(setOf("url", "publicKey"), mapOf("addedAtMillis" to "set to the backup's createdAtMillis on restore; local repos are not exported")),
+            SyncRole.Synced("R.url != 'local:'")),
+        Table("extensions", BackupRole.Left("code is reinstalled from the trusted repos"), SyncRole.Synced("R.repoUrl != 'local:'")),
+        Table("grants", BackupRole.Mapped(setOf("extensionId", "domain")), SyncRole.Synced()),
+        Table("subscriptions", BackupRole.Mapped(setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify"),
+            mapOf("lastRefreshMillis" to REFRESH, "lastError" to REFRESH, "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it")),
+            SyncRole.Synced()),
+        Table("user_groups", BackupRole.Mapped(setOf("name", "position", "types", "sources", "allChannels", "autoCategory"), mapOf("id" to NEW_IDS)),
+            SyncRole.Synced(), IdPolicy.Derived(listOf("autoCategory")) { (category) -> category?.let(::categoryGroupId) }),
+        Table("group_members", BackupRole.Mapped(setOf("source", "creatorId"),
+            mapOf("groupId" to "travels inside BGroup.members; re-linked to the restored group's id, members without a backed-up subscription are dropped")),
+            SyncRole.Synced(), refs = listOf(Ref("user_groups", "groupId"))),
+        Table("linked_creators", BackupRole.Mapped(setOf("name", "avatarSource", "avatarCreatorId", "createdAtMillis"), mapOf("id" to NEW_IDS)),
+            SyncRole.Synced(), IdPolicy.Random),
+        Table("linked_members", BackupRole.Mapped(setOf("source", "creatorId"),
+            mapOf("linkId" to "travels inside BCreator.members; re-linked to the restored creator", "position" to "the order of BCreator.members")),
+            SyncRole.Synced(), refs = listOf(Ref("linked_creators", "linkId"))),
+        Table("playlists", BackupRole.Mapped(setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar", "rules"),
+            mapOf("id" to NEW_IDS)),
+            SyncRole.Synced(), IdPolicy.Derived(listOf("builtin", "remoteSource", "remoteId")) { (builtin, source, remote) ->
+                derivedPlaylistId(BuiltinPlaylist.entries.firstOrNull { it.name == builtin }, source, remote)
+            }),
+        Table("playlist_folders", BackupRole.Mapped(setOf("name", "createdAtMillis"), mapOf("id" to NEW_IDS)), SyncRole.Synced(), IdPolicy.Random),
+        Table("playlist_folder_members", BackupRole.Mapped(emptySet(),
+            mapOf("folderId" to "travels as BPlaylist.folders, indexes into Backup.folders", "playlistId" to "travels inside BPlaylist")),
+            SyncRole.Synced(), refs = listOf(Ref("playlist_folders", "folderId"), Ref("playlists", "playlistId"))),
+        Table("playlist_items", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis"),
+            mapOf("playlistId" to "re-linked to the restored playlist")),
+            SyncRole.Synced(), refs = listOf(Ref("playlists", "playlistId"))),
+        Table("smart_exclusions", BackupRole.Mapped(setOf("source", "itemId"), mapOf("playlistId" to "travels inside BPlaylist.excluded")),
+            SyncRole.Synced(), refs = listOf(Ref("playlists", "playlistId"))),
+        Table("bookmarks", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "positionMillis", "note", "createdAtMillis"),
+            mapOf("id" to NEW_IDS)),
+            SyncRole.Synced(), IdPolicy.Random),
+        Table("history", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind")),
+            SyncRole.Synced()),
+        Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced()),
+        Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis")), SyncRole.Synced()),
+        Table("queue", BackupRole.Left("the play queue belongs to this device's session"), SyncRole.Synced(), IdPolicy.Random),
+        Table("feed_items", BackupRole.Left("cache; the next refresh refetches"), SyncRole.Synced()),
+        Table("channel_cache", BackupRole.Left("cache"), SyncRole.Synced()),
+        Table("item_categories", BackupRole.Left("cache; refetched by categorizing"), SyncRole.Synced()),
+
+        Table("downloads", BackupRole.Mapped(
+            setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis"),
+            mapOf(
+                "status" to "derived on restore: DONE when the file exists, else MISSING",
+                "downloadedBytes" to "transfer progress", "totalBytes" to "transfer progress",
+                "attempts" to "retry state of this device", "retryAtMillis" to "retry state of this device", "error" to "retry state of this device",
+            )),
+            SyncRole.Local("the files are on this device")),
+        Table("extension_store", BackupRole.Left("an extension's private state on this device"), SyncRole.Local("an extension's private state on this device")),
+        Table("sync_log", BackupRole.Left("device sync's change log; a restore is logged as new changes"), SyncRole.Local("the change log itself")),
+        Table("sync_state", BackupRole.Left("this device's sync identity and clock"), SyncRole.Local("this device's sync identity and clock")),
+        Table("sync_peers", BackupRole.Left("how this device reaches the others"), SyncRole.Local("how this device reaches the others, with its cursors")),
+    )
+
+    /** Synced tables in apply order. */
+    val synced: List<SyncedTable> = all.mapNotNull { t -> (t.sync as? SyncRole.Synced)?.let { SyncedTable(t.name, it.keep) } }
+
+    private val rank: Map<String, Int> = synced.withIndex().associate { (i, t) -> t.name to i }
+
+    /** Where [table]'s rows come in a batch from a peer; null for a table that does not sync. */
+    fun applyRank(table: String): Int? = rank[table]
+
+    /** Tables whose numeric ids are renumbered, each with the child columns that hold its ids. */
+    val renumbered: List<Renumbered> = all.mapNotNull { t ->
+        val children = all.flatMap { c -> c.refs.filter { it.table == t.name }.map { ChildColumn(c.name, it.column) } }
+        when (val ids = t.ids) {
+            IdPolicy.None -> null
+            IdPolicy.Random -> Renumbered(t.name, children, emptyList()) { null }
+            is IdPolicy.Derived -> Renumbered(t.name, children, ids.columns, ids.derive)
+        }
+    }
+}

@@ -9,10 +9,11 @@ public data class GroupedSubscriptions(
     val members: List<GroupMember>,
     val subscriptions: List<Subscription>,
     val extensions: List<InstalledExtension>,
+    val links: CreatorLinks = CreatorLinks.EMPTY,
 ) {
-    /** Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, else its picked members; both narrowed by the group's sources ([Group.includes]). */
+    /** Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, else its picked members and the subscriptions linked with them; both narrowed by the group's sources ([Group.includes]). */
     public val membersByGroup: Map<Long, List<Subscription>> by lazy {
-        val picked = members.groupBy { it.groupId }.mapValues { (_, ms) -> ms.map { SubKey(it.source, it.creatorId) }.toSet() }
+        val picked = members.groupBy { it.groupId }.mapValues { (_, ms) -> ms.flatMap { links.siblings(SubKey(it.source, it.creatorId)) }.toSet() }
         groups.associate { g ->
             val keys = picked[g.id].orEmpty()
             g.id to subscriptions.filter { g.includes(it.source, it.key in keys) }
@@ -35,7 +36,9 @@ public fun sourceName(source: String, extensions: List<InstalledExtension>, rssL
     if (source == RSS_SOURCE) rssLabel else extensions.firstOrNull { it.id == source }?.name ?: missing
 
 public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> =
-    combine(db.groups().observe(), db.groups().observeMembers(), db.subscriptions().observe(), db.extensions().observeInstalled(), ::GroupedSubscriptions)
+    combine(db.groups().observe(), db.groups().observeMembers(), db.subscriptions().observe(), db.extensions().observeInstalled(), linkRows()) { g, m, s, e, (c, l) ->
+        GroupedSubscriptions(g, m, s, e, creatorLinks(c, l, s))
+    }
 
 public fun Library.installedExtensions(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
 /** The user's groups, without the categories. */

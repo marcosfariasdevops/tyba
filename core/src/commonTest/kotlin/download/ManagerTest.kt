@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
@@ -166,13 +167,13 @@ class ManagerTest {
         assertEquals(DownloadStatus.DONE, t.row("m").status)
         assertEquals(DownloadStatus.QUEUED, t.row("a").status)
         assertFalse(t.m.runNext())
-        t.lib.setArchiveWifiOnly(false)
+        t.lib.set(ArchiveWifiOnlyPref, false)
         assertTrue(t.m.runNext())
     }
 
     @Test fun eviction() = runTest {
         val t = Env()
-        t.lib.setArchiveCapBytes(100)
+        t.lib.set(ArchiveCapPref, 100)
         val adir = File(t.dir, "a").apply { mkdirs() }
         suspend fun put(id: String, kind: DownloadKind, size: Long, at: Long, pinned: Boolean = false) {
             val f = File(adir, "$id.mp4").apply { writeBytes(ByteArray(size.toInt())) }
@@ -190,7 +191,7 @@ class ManagerTest {
 
     @Test fun evictsAfterDownload() = runTest {
         val t = Env()
-        t.lib.setArchiveCapBytes(100)
+        t.lib.set(ArchiveCapPref, 100)
         val adir = File(t.dir, "a").apply { mkdirs() }
         val f = File(adir, "old.mp4").apply { writeBytes(ByteArray(60)) }
         t.dao.upsert(item("old").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = 60, completedAtMillis = 1))
@@ -233,7 +234,7 @@ class ManagerTest {
         val t = Env()
         t.m.archiveWatched(item("1"), 480, true)
         assertNull(t.dao.get("ext", "1"))
-        t.lib.setArchiveEnabled(true)
+        t.lib.set(ArchivePref, true)
         t.m.archiveWatched(item("1"), 480, true)
         val r = t.row("1")
         assertEquals(DownloadKind.ARCHIVE, r.kind); assertEquals(480, r.height); assertTrue(r.audioOnly)
@@ -329,7 +330,7 @@ class ManagerTest {
 
     @Test fun watcher() = runTest {
         val t = Env()
-        t.lib.setArchiveEnabled(true)
+        t.lib.set(ArchivePref, true)
         val engine = FakeEngine()
         val c = PlayerController(t.lib, engine, backgroundScope)
         t.m.watchPlayback(c, backgroundScope) { t.now }

@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.coroutines.NonCancellable
@@ -71,8 +72,9 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "playlists" -> json.encodeToJsonElement(playlists(arg(0), args.getOrNull(1)))
         "playlist" -> json.encodeToJsonElement(playlist(arg(0), args.getOrNull(1)))
         "resolvePlaylist" -> json.encodeToJsonElement(resolvePlaylist(arg(0)))
+        "suggestions" -> json.encodeToJsonElement(suggestions(arg(0)))
         "posts" -> json.encodeToJsonElement(posts(arg(0), args.getOrNull(1)))
-        "comments" -> json.encodeToJsonElement(comments(arg(0), args.getOrNull(1)))
+        "comments" -> json.encodeToJsonElement(comments(arg(0), args.getOrNull(1), args.getOrNull(2)?.let { requireNotNull(CommentSort.of(it)) { "comments: unknown sort $it" } }))
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
         "chat" -> json.encodeToJsonElement(chat(arg(0)))

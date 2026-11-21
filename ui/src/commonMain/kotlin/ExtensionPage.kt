@@ -3,7 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.core.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.core.player.commentSurfaces
-import io.gitlab.marcosfariasdev.tyba.core.player.setSourceComments
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics
@@ -30,8 +31,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.core.extension.addGrant
-import io.gitlab.marcosfariasdev.tyba.core.extension.setExtensionSetting
-import io.gitlab.marcosfariasdev.tyba.core.extension.setRateLimit
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
@@ -97,7 +96,7 @@ private fun CommentsRow(library: Library, extensionId: String) {
     if (s.below.off == SurfaceOff.UNSUPPORTED) return
     val scope = rememberCoroutineScope()
     val hint = if (s.belowSwitch) Res.string.ext_comments_hint else Res.string.ext_comments_all_off
-    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch) { scope.launch { library.setSourceComments(extensionId, it) } }
+    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch) { scope.launch { library.set(commentsPref(extensionId), it) } }
 }
 
 @Composable
@@ -111,10 +110,10 @@ private fun RateLimitRow(library: Library, extensionId: String) {
 
 @Composable
 private fun DeclaredSettingRow(library: Library, extensionId: String, spec: SettingSpec) {
-    val stored = rememberPref(library, extensionSettingPref(extensionId, spec.key)).value
-    val scope = rememberCoroutineScope()
+    val setting = rememberPref(library, extensionSettingPref(extensionId, spec.key))
+    val stored = setting.value
     val texts = LocalExtensionTexts.current
-    fun save(value: String?) { scope.launch { library.setExtensionSetting(extensionId, spec.key, value) } }
+    fun save(value: String?) = setting.set(value)
     val title = spec.title?.let { texts.of(extensionId, it) }
     val hint = spec.hint?.let { texts.of(extensionId, it) }
     when (spec.type) {

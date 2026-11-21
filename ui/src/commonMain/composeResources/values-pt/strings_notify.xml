@@ -1,0 +1,25 @@
+<resources>
+    <string name="notify_section">Notificações</string>
+    <string name="notify_uploads">Novos envios</string>
+    <string name="notify_uploads_hint">Verifica suas inscrições em segundo plano e avisa sobre novos vídeos, lives e episódios. Silencie um canal pelo menu dele em Inscrições.</string>
+    <string name="notify_every">Verificar a cada</string>
+    <plurals name="notify_every_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="notify_every_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="notify_close_quits">Fechar a janela encerra o Tyba e as verificações param. Ative Minimizar ao fechar em Aparência › Layout para mantê-las.</string>
+    <string name="notify_channel">Avisar sobre envios</string>
+    <string name="tray_open">Abrir o Tyba</string>
+    <string name="tray_refresh">Verificar envios agora</string>
+    <string name="tray_quit">Sair</string>
+    <string name="tray_still_running">O Tyba continua aberto</string>
+    <string name="tray_still_running_hint">Abra ou saia pelo ícone da bandeja.</string>
+    <plurals name="notify_summary">
+        <item quantity="one">%1$d novo envio</item>
+        <item quantity="other">%1$d novos envios</item>
+    </plurals>
+</resources>

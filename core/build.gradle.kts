@@ -7,7 +7,7 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
     jvm()
     android {
         namespace = "io.gitlab.marcosfariasdev.tyba.core"
@@ -21,11 +21,14 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ksoup)
             implementation(libs.bouncycastle)
+            implementation(libs.bouncycastle.pkix)
+            implementation(libs.jmdns)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
+            api(libs.okhttp)
+            implementation(libs.okhttp.doh)
+            implementation(libs.ktor.client.okhttp)
         }
-        jvmMain.dependencies { implementation(libs.ktor.client.okhttp) }
-        androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
         commonTest.dependencies {
             implementation(project(":testing"))
             implementation(libs.kotlin.test)

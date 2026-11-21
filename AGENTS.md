@@ -3,4 +3,5 @@
 - Read `docs/PRD.md` for scope and `docs/adr/` for why. A change that contradicts an ADR needs a new ADR, not a silent edit.
 - Never add source or scraping code to this repo. Extensions live in `tyba-extensions` ([ADR 0003](docs/adr/0003-extension-trust.md)).
 - Pick libraries on their own merits. Don't import other apps' setups or code (FreeTube, Materialious, Grayjay and Mihon are GPL, AGPL or non-commercial).
+- Read and write settings with `pref`, `set` or `rememberPref` on the `Pref`. Do not add a function that only forwards to a public `Pref`; `PrefTest.noFunctionOnlyForwardsToAPublicPref` fails the gate on one.
 - Git: `mst start <type>/<slug>`, commit per step, `mst finish <branch>`.

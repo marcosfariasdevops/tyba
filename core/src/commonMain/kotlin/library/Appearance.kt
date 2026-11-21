@@ -13,8 +13,8 @@ public enum class ThemePalette { DYNAMIC, TYBA }
 /** SYSTEM follows the OS light/dark preference. */
 public enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-public val ThemePalettePref: Pref<ThemePalette> = enumPref(THEME_PALETTE_SETTING, ThemePalette.DYNAMIC)
-public val ThemeModePref: Pref<ThemeMode> = enumPref(THEME_MODE_SETTING, ThemeMode.SYSTEM)
+public val ThemePalettePref: Pref<ThemePalette> = enumPref(THEME_PALETTE_SETTING, PrefScope.DEVICE, ThemePalette.DYNAMIC)
+public val ThemeModePref: Pref<ThemeMode> = enumPref(THEME_MODE_SETTING, PrefScope.DEVICE, ThemeMode.SYSTEM)
 
 /** What the app root reads together to dress the window: theme, accessibility, color correction and layout. */
 public data class Appearance(

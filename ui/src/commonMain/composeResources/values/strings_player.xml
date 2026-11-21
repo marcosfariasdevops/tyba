@@ -30,11 +30,9 @@
     <string name="queue_up_next">Up next</string>
     <string name="queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
     <string name="queue_remove">Remove from queue</string>
-    <string name="player_download">Download</string>
     <string name="player_downloading">Downloading</string>
     <string name="player_downloaded">Downloaded</string>
     <string name="player_download_unavailable">Download unavailable</string>
-    <string name="player_download_added">Added to downloads</string>
     <string name="queue_title">Queue</string>
     <string name="queue_now_playing">Now playing</string>
     <string name="queue_clear">Clear queue</string>
@@ -54,4 +52,17 @@
     <string name="player_subtitles_translate">Auto-translate</string>
     <string name="player_subtitles_translated">%1$s (auto-translated)</string>
     <string name="player_audio_original">%1$s (original)</string>
+    <string name="player_seek_back">−%1$d s</string>
+    <string name="player_seek_forward">+%1$d s</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_off">Off</string>
+    <string name="player_sleep_minutes">%1$d min</string>
+    <string name="player_sleep_end_of_item">End of current item</string>
+    <string name="player_sleep_extend">Add %1$d min</string>
+    <string name="player_sleep_end_label">End of item</string>
+    <string name="player_skip_silence">Skip silence</string>
+    <string name="player_normalize_volume">Normalize volume</string>
+    <string name="player_transcript">Transcript</string>
+    <string name="player_transcript_search">Search the transcript</string>
+    <string name="player_transcript_empty">No matches</string>
 </resources>

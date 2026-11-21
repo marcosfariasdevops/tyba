@@ -38,4 +38,7 @@
     <string name="appearance_quality_original">Original</string>
     <string name="appearance_interface_tablet">Tablet</string>
     <string name="appearance_interface_phone">Celular</string>
+    <string name="close_minimizes">Minimizar ao fechar</string>
+    <string name="close_minimizes_tray_hint">Fechar a janela deixa o Tyba na bandeja do sistema em vez de sair. Para sair, use o ícone da bandeja.</string>
+    <string name="close_minimizes_hint">Fechar a janela minimiza o Tyba em vez de sair. Seu desktop não tem bandeja do sistema.</string>
 </resources>

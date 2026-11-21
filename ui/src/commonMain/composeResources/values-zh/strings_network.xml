@@ -1,0 +1,29 @@
+<resources>
+    <string name="net_section">网络</string>
+    <string name="net_hint">订阅源、扩展、图片、播放和下载都会使用这些设置。如果无法连接代理或解析器，请求会失败，而不会绕过它。</string>
+    <string name="net_off">关闭</string>
+    <string name="net_proxy">代理</string>
+    <string name="net_proxy_hint">通过 HTTP 或 SOCKS5 代理发送所有请求。使用 Tor 或 Orbot 时，选择 SOCKS5，主机 127.0.0.1，端口 9050。仅保存在此设备上，备份不包含它。</string>
+    <string name="net_proxy_host">主机</string>
+    <string name="net_proxy_port">端口</string>
+    <string name="net_proxy_user">用户名（可选）</string>
+    <string name="net_proxy_password">密码</string>
+    <string name="net_proxy_login_hint">仅用于需要登录的代理。只保存在此设备上，不包含在备份中。</string>
+    <string name="net_doh">DNS-over-HTTPS</string>
+    <string name="net_doh_hint">通过与所选解析器的加密连接查询网站名称，而不是使用网络的 DNS。本地网络中的名称仍使用系统解析器。</string>
+    <string name="net_doh_off">关闭（系统解析器）</string>
+    <string name="net_doh_custom">自定义…</string>
+    <string name="net_doh_filter">过滤</string>
+    <string name="net_doh_malware">拦截恶意软件</string>
+    <string name="net_doh_family">拦截恶意软件和成人网站</string>
+    <string name="net_doh_malware_ecs">拦截恶意软件，发送你的子网以选择更近的服务器</string>
+    <string name="net_doh_unfiltered">不拦截</string>
+    <string name="net_doh_ads">拦截广告和跟踪器</string>
+    <string name="net_doh_ads_adult">拦截广告、跟踪器和成人网站</string>
+    <string name="net_doh_strict">拦截恶意软件、成人网站、代理和 VPN</string>
+    <string name="net_doh_phishing">拦截网络钓鱼</string>
+    <string name="net_doh_phishing_adult">拦截网络钓鱼和成人网站</string>
+    <string name="net_doh_url">解析器 URL</string>
+    <string name="net_doh_url_hint">一个响应 DNS-over-HTTPS 查询的 https 地址。</string>
+    <string name="net_doh_with_proxy">开启代理时，由代理自行查询网站名称，因此不会使用上面的解析器。</string>
+</resources>
