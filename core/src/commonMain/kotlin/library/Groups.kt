@@ -128,6 +128,10 @@ internal suspend fun Library.addToGroupNamed(name: String, keys: Collection<SubK
     return true
 }
 
+/** Creates an empty group at the end inside the caller's transaction, with the name rules of [createGroup]. */
+internal suspend fun Library.createGroupNamed(name: String): Long =
+    db.groups().insert(Group(name = cleanName(name, 0), position = db.groups().nextPosition()))
+
 /** Saves [group] (its rule in its columns) with [added] and [banned] replacing what it had; an all-channels group keeps neither. */
 public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, banned: Collection<SubKey> = emptyList()) {
     db.useWriterConnection { tx ->
