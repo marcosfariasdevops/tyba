@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.core.network.DohProvider
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyAuthException
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.core.network.isProxyAuthFailure
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -56,12 +59,17 @@ internal class ProxyBridge(private val dial: (String, Int) -> Upstream = ::dialL
         val upstream = runCatching {
             if (method == "CONNECT") hostPort(target, 443).let { (h, p) -> dial(h, p) }
             else URI(target).takeIf { it.scheme == "http" && !it.host.isNullOrEmpty() }?.let { dial(it.host.removeSurrounding("[", "]"), if (it.port > 0) it.port else 80) }
-        }.getOrNull()
-        if (upstream == null) {
-            out.write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                ?: throw IOException("not a proxy request")
+        }
+        val failure = upstream.exceptionOrNull() as? IOException
+        if (upstream.getOrNull() == null) {
+            // why: mpv and ffmpeg show only the status line, so a rejected proxy login says so there instead of a bare 502
+            val reason = if (failure?.isProxyAuthFailure() == true) "Proxy Authentication Failed" else "Bad Gateway"
+            out.write("HTTP/1.1 502 $reason\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             return
         }
-        upstream.socket.use { up ->
+        val opened = upstream.getOrThrow()
+        opened.socket.use { up ->
             if (method == "CONNECT") out.write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
             else {
                 val uri = URI(target)
@@ -71,7 +79,7 @@ internal class ProxyBridge(private val dial: (String, Int) -> Upstream = ::dialL
                 up.getOutputStream().write(("$method $path $version\r\n" + kept.joinToString("") { "$it\r\n" } + "Connection: close\r\n\r\n").toByteArray(Charsets.ISO_8859_1))
             }
             client.soTimeout = 0
-            val down = thread(isDaemon = true) { pipe(upstream.input, out); runCatching { client.shutdownOutput() } }
+            val down = thread(isDaemon = true) { pipe(opened.input, out); runCatching { client.shutdownOutput() } }
             pipe(input, up.getOutputStream())
             runCatching { up.shutdownOutput() }
             down.join()
@@ -115,8 +123,15 @@ internal fun hostPort(target: String, default: Int): Pair<String, Int> =
 private fun dialLikeApp(host: String, port: Int): ProxyBridge.Upstream {
     val proxy = AppNetwork.proxy()
     val socket = when (proxy?.type()) {
-        // why: an unresolved address makes the SOCKS proxy look the name up, so no lookup leaves this machine
-        Proxy.Type.SOCKS -> Socket(proxy).apply { connect(InetSocketAddress.createUnresolved(host, port), CONNECT_TIMEOUT) }
+        // why: an unresolved address makes the SOCKS proxy look the name up, so no lookup leaves this machine; the login comes from AppNetwork's Authenticator
+        Proxy.Type.SOCKS -> Socket(proxy).apply {
+            try {
+                connect(InetSocketAddress.createUnresolved(host, port), CONNECT_TIMEOUT)
+            } catch (e: IOException) {
+                close()
+                throw if (e.isProxyAuthFailure()) ProxyAuthException(AppNetwork.authMessage(), e) else e
+            }
+        }
         Proxy.Type.HTTP -> return tunnel(proxy, host, port)
         else -> AppNetwork.lookup(host).firstNotNullOfOrNull { addr ->
             runCatching { Socket().apply { connect(InetSocketAddress(addr, port), CONNECT_TIMEOUT) } }.getOrNull()
@@ -128,9 +143,12 @@ private fun dialLikeApp(host: String, port: Int): ProxyBridge.Upstream {
 private fun tunnel(proxy: Proxy, host: String, port: Int): ProxyBridge.Upstream {
     val socket = Socket().apply { connect(proxy.address(), CONNECT_TIMEOUT) }
     val authority = if (':' in host) "[$host]:$port" else "$host:$port"
-    socket.getOutputStream().write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n\r\n".toByteArray())
+    val login = AppNetwork.settings.proxy?.takeIf { it.type == ProxyType.HTTP && it.hasCredentials }
+        ?.let { "Proxy-Authorization: Basic " + Base64.getEncoder().encodeToString("${it.user}:${it.password}".toByteArray()) + "\r\n" }.orEmpty()
+    socket.getOutputStream().write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n$login\r\n".toByteArray())
     val input = BufferedInputStream(socket.getInputStream())
     val status = readHead(input)?.lineSequence()?.first()?.split(" ")?.getOrNull(1)
+    if (status == "407") { socket.close(); throw ProxyAuthException(AppNetwork.authMessage()) }
     if (status != "200") { socket.close(); throw IOException("proxy refused $authority: $status") }
     return ProxyBridge.Upstream(socket, input)
 }
