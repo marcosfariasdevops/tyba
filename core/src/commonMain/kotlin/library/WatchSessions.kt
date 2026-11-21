@@ -9,7 +9,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -69,7 +69,7 @@ public suspend fun Library.recordWatch(item: PlayItem, startedAtMillis: Long, wa
 
 public enum class StatsPeriod(public val days: Long?) { WEEK(7), MONTH(30), YEAR(365), ALL(null) }
 
-/** A channel's share of a period; [creatorId] null gathers items without a channel. */
+/** A channel's share of a period; [creatorId] null gathers items without a channel. A [linkedCreatorId] row gathers every subscription of that creator (ADR 0027), with [source] and [creatorId] of its latest session. */
 public data class ChannelStats(
     val source: String,
     val creatorId: String?,
@@ -77,7 +77,11 @@ public data class ChannelStats(
     val watchedMillis: Long,
     val items: Int,
     val lastWatchedAtMillis: Long,
-)
+    val linkedCreatorId: Long? = null,
+) {
+    /** Tells rows apart in a list. */
+    val key: String get() = linkedCreatorId?.let { "creator/$it" } ?: "$source/$creatorId"
+}
 
 public data class WatchStats(
     val watchedMillis: Long,
@@ -88,11 +92,15 @@ public data class WatchStats(
     val days: List<Pair<LocalDate, Long>>,
 )
 
-public fun watchStats(sessions: List<WatchSession>, zone: ZoneId): WatchStats {
-    val channels = sessions.groupBy { it.source to it.creatorId }.map { (key, rows) ->
+/** [sessions] summed per channel, a linked creator's channels as one ([links]), and per day in [zone]. */
+public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: CreatorLinks = CreatorLinks.EMPTY): WatchStats {
+    fun creatorOf(s: WatchSession) = s.creatorId?.let { links.of(SubKey(s.source, it)) }
+    val channels = sessions.groupBy { s -> creatorOf(s)?.id ?: (s.source to s.creatorId) }.map { (_, rows) ->
+        val latest = rows.maxBy { it.startedAtMillis }
+        val creator = creatorOf(latest)
         ChannelStats(
-            key.first, key.second, rows.maxBy { it.startedAtMillis }.creatorName,
-            rows.sumOf { it.watchedMillis }, rows.distinctBy { it.itemId }.size, rows.maxOf { it.endedAtMillis },
+            latest.source, latest.creatorId, creator?.name ?: latest.creatorName,
+            rows.sumOf { it.watchedMillis }, rows.distinctBy { it.source to it.itemId }.size, rows.maxOf { it.endedAtMillis }, creator?.id,
         )
     }.sortedWith(compareByDescending<ChannelStats> { it.watchedMillis }.thenByDescending { it.lastWatchedAtMillis })
     val days = sessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).toLocalDate() }
@@ -102,5 +110,5 @@ public fun watchStats(sessions: List<WatchSession>, zone: ZoneId): WatchStats {
 
 public fun Library.watchStats(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault()): Flow<WatchStats> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return db.watchSessions().observeSince(since).map { watchStats(it, zone) }
+    return combine(db.watchSessions().observeSince(since), creatorLinks()) { rows, links -> watchStats(rows, zone, links) }
 }

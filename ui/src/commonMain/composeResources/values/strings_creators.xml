@@ -1,0 +1,21 @@
+<resources>
+    <string name="creator_link_menu">Link with another subscription…</string>
+    <string name="creator_link_title">Link %1$s with</string>
+    <string name="creator_link_body">Pick the same creator on another source. Both stay subscriptions; the list shows them as one creator.</string>
+    <string name="creator_link_none">No subscription on another source to link with.</string>
+    <string name="creator_link_failed">Could not link: %1$s</string>
+    <string name="creator_open">Open creator</string>
+    <string name="creator_part_of">Linked in %1$s</string>
+    <string name="creator_sources">%1$d sources</string>
+    <string name="creator_all_uploads">Uploads</string>
+    <string name="creator_channels">Channels</string>
+    <string name="creator_open_channel">Open channel page</string>
+    <string name="creator_use_avatar">Use this avatar</string>
+    <string name="creator_unlink">Unlink</string>
+    <string name="creator_unlink_title">Unlink %1$s?</string>
+    <string name="creator_unlink_body">It stays subscribed and shows on its own again. A creator with one subscription left is removed.</string>
+    <string name="creator_rename">Rename</string>
+    <string name="creator_name">Name</string>
+    <string name="creator_empty">No uploads known yet. They appear after the next refresh.</string>
+    <string name="creator_gone">This creator is no longer linked.</string>
+</resources>

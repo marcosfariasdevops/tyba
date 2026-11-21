@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -45,6 +46,8 @@ class BackupTest {
         lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6, remoteCreatorId = "UC1", remoteCreatorName = "Owner", remoteCreatorAvatar = "http://av"))
     }
 
+    private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
+
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
         "rss", id, ContentType.VIDEO, "T", "http://d", kind = DownloadKind.ARCHIVE, status = status, pinned = true, path = path,
         sizeBytes = 3, detailJson = "{}", createdAtMillis = 1, completedAtMillis = 2,
@@ -76,6 +79,29 @@ class BackupTest {
         assertEquals(snapshot(src), snapshot(dst))
         assertNull(dst.db.settings().get("device.x"))
         assertEquals("dark", dst.db.settings().get("theme"))
+    }
+
+    @Test fun linkedCreatorsTravelAndOldBackupsHaveNone() = runTest {
+        val src = testLibrary()
+        fill(src)
+        val id = src.linkCreators(b.key, a.key)
+        src.renameCreator(id, "Both")
+        val bytes = src.exportBackup()
+        val dst = testLibrary()
+        dst.restoreBackup(bytes)
+        val c = dst.creatorLinks().first().creators.single()
+        assertEquals("Both", c.name)
+        assertEquals(listOf(b.key, a.key), c.keys)
+        assertEquals(b.key, c.avatarMember)
+        dst.restoreBackup(gzip("""{"version":1,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"},{"source":"rss","creatorId":"http://b","name":"B"}],"groups":[],"repos":[],"grants":[],"settings":{}}"""))
+        assertTrue(dst.db.creators().list().isEmpty())
+    }
+
+    @Test fun restoreDropsCreatorsWithoutTwoMembers() = runTest {
+        val dst = testLibrary()
+        dst.restoreBackup(gzip("""{"version":2,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"},{"source":"rss","creatorId":"http://b","name":"B"}],"groups":[],"repos":[],"grants":[],"settings":{},
+            "creators":[{"name":"X","members":[{"source":"youtube","creatorId":"UCa"},{"source":"rss","creatorId":"gone"}]},{"name":"Y","members":[{"source":"youtube","creatorId":"UCa"},{"source":"rss","creatorId":"http://b"}]}]}"""))
+        assertEquals(listOf("Y"), dst.creatorLinks().first().creators.map { it.name })
     }
 
     @Test fun restoresBackupWithoutHistoryKey() = runTest {

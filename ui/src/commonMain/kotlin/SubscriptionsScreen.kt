@@ -98,7 +98,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.setGroupsOf
+import io.gitlab.marcosfariasdev.tyba.core.library.setGroupsOfAll
+import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.core.library.CreatorView
+import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionRows
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Person
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -120,7 +127,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
-    var groupsFor by remember { mutableStateOf<Subscription?>(null) }
+    var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }
+    var linkFor by remember { mutableStateOf<Subscription?>(null) }
+    val links by remember { library.creatorLinks() }.collectAsState(null)
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
     var adding by remember { mutableStateOf(false) }
     val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
@@ -129,13 +138,19 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
 
     val subs = loaded.orEmpty()
     val shown = filter.shown(subs, grouped, categoriesOf)
+    val rows = remember(shown, links) { links?.let { subscriptionRows(shown, it) } }
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
-    val latestShown by rememberUpdatedState(shown)
+    val latestRows by rememberUpdatedState(rows.orEmpty())
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
             val onScreen = keys.toSet()
-            library.fetchAvatarsOnScreen(latestShown.filter { (it.source + "\u0000" + it.creatorId) in onScreen })
+            library.fetchAvatarsOnScreen(latestRows.filter { it.key in onScreen }.flatMap { r ->
+                when (r) {
+                    is SubscriptionRow.Single -> listOf(r.subscription)
+                    is SubscriptionRow.Linked -> r.creator.members
+                }
+            })
         }
     }
 
@@ -159,7 +174,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             BarAction(Icons.Default.Add, stringResource(Res.string.subs_add), { adding = true }, primary = true, text = stringResource(Res.string.subs_add_short))
         }
         when {
-            loaded == null -> {}
+            loaded == null || rows == null -> {}
             subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.subs_add), onAction = { adding = true })
             shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
             else -> LazyVerticalGrid(
@@ -168,16 +183,36 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 gridState,
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
-                items(shown, key = { it.source + "\u0000" + it.creatorId }) { sub ->
-                    val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
-                        ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
-                        sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
+                items(rows, key = { it.key }) { row ->
                     var menu by remember { mutableStateOf(false) }
-                    val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
-                    Box {
-                        if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], Modifier.menuGestures(sub, { menu = true }, open))
-                        else ChannelCell(sub, label, categoriesOf[sub.key], Modifier.menuGestures(sub, { menu = true }, open))
-                        ChannelMenu(menu, { menu = false }, sub, { groupsFor = sub }, { unsubFor = sub }, library)
+                    when (row) {
+                        is SubscriptionRow.Single -> {
+                            val sub = row.subscription
+                            val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                                ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
+                                sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
+                            val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+                            Box {
+                                if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
+                                else ChannelCell(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
+                                ChannelMenu(menu, { menu = false }, sub, { groupsFor = listOf(sub.key) }, { linkFor = sub }, { unsubFor = sub }, library)
+                            }
+                        }
+                        is SubscriptionRow.Linked -> {
+                            val c = row.creator
+                            val open = { shell.openCreator(CreatorRoute(c.id, c.name)) }
+                            Box {
+                                CreatorEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
+                                DropdownMenu(menu, { menu = false }) {
+                                    DropdownMenuItem({ Text(stringResource(Res.string.creator_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
+                                    DropdownMenuItem(
+                                        { Text(stringResource(Res.string.subs_groups_menu)) },
+                                        { menu = false; groupsFor = c.keys },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -185,8 +220,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     }
     }
 
-    groupsFor?.let { sub ->
-        var selected by remember(sub) { mutableStateOf(memberships[sub.key].orEmpty().map { it.id }.toSet()) }
+    linkFor?.let { sub -> LinkCreatorDialog(library, sub) { linkFor = null } }
+
+    groupsFor?.let { keys ->
+        var selected by remember(keys) { mutableStateOf(keys.flatMap { k -> memberships[k].orEmpty().map { it.id } }.toSet()) }
         AlertDialog(
             onDismissRequest = { groupsFor = null },
             title = { Text(stringResource(Res.string.subs_groups_title), Modifier.semantics { heading() }) },
@@ -203,7 +240,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 }
             },
             confirmButton = {
-                TextButton({ scope.launch { library.setGroupsOf(sub.key, selected) }; groupsFor = null }) {
+                TextButton({ scope.launch { library.setGroupsOfAll(keys, selected) }; groupsFor = null }) {
                     Text(stringResource(Res.string.common_save))
                 }
             },
@@ -283,8 +320,8 @@ private fun CategoryIcons(categories: Set<String>) {
 // why: right-click and long-press open the menu; a plain click opens the channel
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.menuGestures(sub: Subscription, onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
-    .pointerInput(sub) {
+private fun Modifier.menuGestures(key: String, onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
+    .pointerInput(key) {
         awaitEachGesture {
             val e = awaitPointerEvent(PointerEventPass.Initial)
             if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
@@ -296,13 +333,18 @@ private fun Modifier.menuGestures(sub: Subscription, onMenu: () -> Unit, onOpen:
     .combinedClickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
 
 @Composable
-private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onUnsub: () -> Unit, library: Library) {
+private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, library: Library) {
     val scope = rememberCoroutineScope()
     DropdownMenu(expanded, dismiss) {
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_groups_menu)) },
             { dismiss(); onGroups() },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+        )
+        DropdownMenuItem(
+            { Text(stringResource(Res.string.creator_link_menu)) },
+            { dismiss(); onLink() },
+            leadingIcon = { Icon(Icons.Default.Link, null) },
         )
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_always_archive)) },
@@ -367,6 +409,34 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         categories?.let { CategoryIcons(it) }
+    }
+}
+
+/** A linked creator in the list: its avatar and name, and its members' source icons where a channel shows its source. */
+@Composable
+private fun CreatorEntry(library: Library, c: CreatorView, list: Boolean, gestures: Modifier) {
+    val line = @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            SourceIcons(library, c.sources)
+            Text(stringResource(Res.string.creator_sources, c.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+    if (list) Row(
+        Modifier.testTag("creator-row").fillMaxWidth().then(gestures).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) }
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            line()
+        }
+    } else Column(
+        Modifier.testTag("creator-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
+        Text(c.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        line()
     }
 }
 

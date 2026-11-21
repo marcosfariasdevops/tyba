@@ -81,7 +81,7 @@ public data class FeedItem(
     val fetchedAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") val membersOnly: Boolean = false,
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
-    /** Podcasting 2.0 `podcast:chapters` URL (ADR 0025); RSS items only. */
+    /** Podcasting 2.0 `podcast:chapters` URL (ADR 0026); RSS items only. */
     val chaptersUrl: String? = null,
     /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
     val transcripts: String? = null,

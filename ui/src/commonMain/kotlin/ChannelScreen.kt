@@ -84,10 +84,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.flowOf
+import androidx.compose.material.icons.filled.Link
+import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.canHideChannel
 import io.gitlab.marcosfariasdev.tyba.core.library.hideChannel
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
@@ -160,6 +163,9 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val scope = rememberCoroutineScope()
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf<Subscription?>(null) }
+    val linkedIn by remember(route) { library.creatorLinks().map { it.of(SubKey(route.source, route.creatorId)) } }.collectAsState(null)
+    val shell = LocalShell.current
     var expanded by remember(route) { mutableStateOf(false) }
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
     val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
@@ -181,7 +187,10 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val width = maxWidth
         val compact = width < Sizes.railWindow
         Column(Modifier.fillMaxSize()) {
-            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) { LayoutAction(library, LayoutScreen.CHANNEL, density, width) }
+            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) {
+                sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.creator_link_menu), { linking = s }) }
+                LayoutAction(library, LayoutScreen.CHANNEL, density, width)
+            }
             LoadingBar(state?.loading == true)
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             // why: a list is capped per column, a card grid only loses its edge padding
@@ -219,6 +228,13 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                     Text(stringResource(Res.string.channel_subscribers, compactCount(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                linkedIn?.let { l ->
+                                    Text(
+                                        stringResource(Res.string.creator_part_of, l.name),
+                                        Modifier.clickable(onClickLabel = stringResource(Res.string.creator_open), role = Role.Button) { shell.openCreator(CreatorRoute(l.id, l.name)) },
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                             if (!compact) { subButton(); hideButton() }
                         }
@@ -312,6 +328,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         }
     }
 
+    linking?.let { s -> LinkCreatorDialog(library, s) { linking = null } }
     if (subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { subscribing = false })
     if (confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()

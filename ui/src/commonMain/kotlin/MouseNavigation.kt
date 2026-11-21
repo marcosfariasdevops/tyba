@@ -85,6 +85,7 @@ private class MouseHistory {
         val d = entry.destination
         return when {
             d.hasRoute<ChannelRoute>() -> entry.toRoute<ChannelRoute>().let { r -> Forward.Page { it.navigate(r) } }
+            d.hasRoute<CreatorRoute>() -> entry.toRoute<CreatorRoute>().let { r -> Forward.Page { it.navigate(r) } }
             d.hasRoute<RemotePlaylistRoute>() -> entry.toRoute<RemotePlaylistRoute>().let { r -> Forward.Page { it.navigate(r) } }
             else -> d.route?.let { r -> Forward.Page { it.navigate(r) { launchSingleTop = true } } }
         }
