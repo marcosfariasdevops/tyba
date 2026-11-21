@@ -30,7 +30,7 @@ private const val CREATOR_BUNDLE = """globalThis.extension = {
 private const val TABS_BUNDLE = """globalThis.extension = {
   async creator(id) {
     if (id === "flaky") { const n = Number(store.get("n") ?? 0); store.set("n", String(n + 1)); if (n > 0) throw new Error("boom"); }
-    return { id, name: "T", url: "https://e/t", tabs: ["videos","shorts","live","playlists","community"] }; },
+    return { id, name: "T", url: "https://e/t", tabs: ["videos","shorts","live","playlists","community"], tags: ["jazz", "live music"] }; },
   async uploads(id, cursor) { return { items: [{ id: "m1", type: "video", title: "M", url: "https://e/m", membersOnly: true }], nextCursor: cursor ? undefined : "p2" }; },
   async tabItems(id, tab, cursor) { return { items: [{ id: tab + "1", type: "video", title: tab, url: "https://e/" + tab, membersOnly: true }] }; },
   async playlists(id, cursor) { return { items: [{ id: "pl1", title: "PL", url: "https://e/pl" }] }; },
@@ -146,6 +146,7 @@ class ChannelTest {
         val info = l.channelInfo("t.ext", "tabs")
         val first = l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS)
         assertEquals(info, l.cachedChannelInfo("t.ext", "tabs"))
+        assertEquals(listOf("jazz", "live music"), l.cachedChannelInfo("t.ext", "tabs")?.tags)
         assertEquals(first, l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
         l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS, "p2")
         assertEquals(first, l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))

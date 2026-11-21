@@ -165,3 +165,10 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 // Manifest gains: commentSorts?: CommentSort[]; SourceSpec gains: commentSorts?: CommentSort[]
 // Extension.comments becomes: comments?(id: string, cursor: string | null, sort?: CommentSort | null, source?: string): Promise<Page<Comment>>  // sort is passed only when the manifest lists commentSorts
 ```
+
+## API 1.22.0 (additive)
+- `Creator.tags` (default empty): the source's own tags or keywords for the channel, as it shows them. The host keeps them with the channel's cached header and lets group rules match on them ([ADR 0030](0030-group-rules.md)). No capability and no `minApi` bump.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// Creator gains: tags?: string[]
+```
