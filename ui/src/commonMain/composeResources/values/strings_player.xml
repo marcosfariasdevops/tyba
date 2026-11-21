@@ -64,4 +64,7 @@
     <string name="player_sleep_end_label">End of item</string>
     <string name="player_skip_silence">Skip silence</string>
     <string name="player_normalize_volume">Normalize volume</string>
+    <string name="player_transcript">Transcript</string>
+    <string name="player_transcript_search">Search the transcript</string>
+    <string name="player_transcript_empty">No matches</string>
 </resources>
