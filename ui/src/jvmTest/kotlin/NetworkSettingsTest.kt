@@ -5,7 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.core.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.core.network.DohUrlPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -31,6 +33,22 @@ class NetworkSettingsTest {
         onNodeWithText(str(Res.string.common_save)).performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(ProxyPref) } != null }
         assertEquals(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050), runBlocking { library.prefValue(ProxyPref) })
+    }
+
+    @Test
+    fun theProxyLoginIsStoredApartFromTheAddress() = runComposeUiTest {
+        val library = testLibrary()
+        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        onNodeWithTag("proxy-row").performClick()
+        onNodeWithText("HTTP").performClick()
+        onNodeWithTag("proxy-host").performTextInput("10.0.0.1")
+        onNodeWithTag("proxy-port").performTextInput("3128")
+        onNodeWithTag("proxy-user").performTextInput("ana")
+        onNodeWithTag("proxy-password").performTextInput("s3cret")
+        onNodeWithText(str(Res.string.common_save)).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(ProxyPasswordPref) } == "s3cret" }
+        assertEquals(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128), runBlocking { library.prefValue(ProxyPref) })
+        assertEquals("ana", runBlocking { library.prefValue(ProxyUserPref) })
     }
 
     @Test

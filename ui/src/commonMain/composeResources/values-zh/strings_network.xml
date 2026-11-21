@@ -6,6 +6,9 @@
     <string name="net_proxy_hint">通过 HTTP 或 SOCKS5 代理发送所有请求。使用 Tor 或 Orbot 时，选择 SOCKS5，主机 127.0.0.1，端口 9050。仅保存在此设备上，备份不包含它。</string>
     <string name="net_proxy_host">主机</string>
     <string name="net_proxy_port">端口</string>
+    <string name="net_proxy_user">用户名（可选）</string>
+    <string name="net_proxy_password">密码</string>
+    <string name="net_proxy_login_hint">仅用于需要登录的代理。只保存在此设备上，不包含在备份中。</string>
     <string name="net_doh">DNS-over-HTTPS</string>
     <string name="net_doh_hint">通过与所选解析器的加密连接查询网站名称，而不是使用网络的 DNS。本地网络中的名称仍使用系统解析器。</string>
     <string name="net_doh_off">关闭（系统解析器）</string>

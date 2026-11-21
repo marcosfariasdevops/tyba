@@ -66,10 +66,7 @@ modules:
       - type: dir
         path: ../../desktop/build/compose/binaries/main/app/tyba
         dest: app
+      # why: tyba.sh is the launcher that trains and uses the AOT cache
       - type: dir
         path: .
         dest: .
-      - type: script
-        dest-filename: tyba.sh
-        commands:
-          - exec /app/tyba/bin/tyba "$@"
