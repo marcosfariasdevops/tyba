@@ -202,14 +202,19 @@ public class SyncService(
         _pairing.value = null
     }
 
-    /** Dials [address] to pair; the outcome arrives in [pairing]. */
-    public suspend fun pair(address: String) {
+/** Dials [addresses] in turn, until one answers, to pair; the outcome arrives in [pairing]. */
+    public suspend fun pair(vararg addresses: String) {
         start()
-        val target = parseAddress(address) ?: return run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
-        _pairing.value = PairingState.Connecting(address)
+        val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }
+        if (targets.isEmpty()) return run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
+        _pairing.value = PairingState.Connecting(targets.first().first)
         scope.launch {
-            val c = connect(target) ?: return@launch run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
-            handle(c, pairing = true, expect = null, address = address)
+            for ((address, target) in targets) {
+                val c = connect(target) ?: continue
+                handle(c, pairing = true, expect = null, address = address)
+                return@launch
+            }
+            _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE)
         }
     }
 
@@ -265,8 +270,8 @@ public class SyncService(
 
     private suspend fun dialPeer(id: String) {
         val p = dao.peer(id)
-        val mdns = discovery.found.value.firstOrNull { it.deviceId == id }?.let { "${if (':' in it.host) "[${it.host}]" else it.host}:${it.port}" }
-        for (a in listOfNotNull(p?.address, mdns, p?.lastAddress).distinct()) {
+        val mdns = discovery.found.value.firstOrNull { it.deviceId == id }?.addresses.orEmpty()
+        for (a in (listOfNotNull(p?.address) + mdns + listOfNotNull(p?.lastAddress)).distinct()) {
             if (sessions.containsKey(id)) return
             val target = parseAddress(a) ?: continue
             val c = connect(target) ?: continue
@@ -284,6 +289,8 @@ public class SyncService(
                 socket.connect(InetSocketAddress(target.hostString, target.port), CONNECT_TIMEOUT_MILLIS)
                 socket.soTimeout = READ_TIMEOUT_MILLIS
                 socket.startHandshake()
+                // why: an address can lead back to this device (a VPN that gives every client the same one); the next address may reach the peer
+                if (deviceIdOf(socket.session.peerCertificates.single() as X509Certificate) == identity().id) error("dialed itself")
                 Connection(socket, dialed = true)
             } catch (e: Exception) {
                 socket.close()
