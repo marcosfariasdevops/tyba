@@ -33,9 +33,9 @@ class DistractionsTest {
 
     @Test fun hidesMatchesTheShortFlagAndTheLiveType() {
         val d = Distractions(hideShorts = true)
-        assertTrue(d.hides(Item("s", ContentType.VIDEO, "t", "u", short = true)))
-        assertFalse(d.hides(Item("l", ContentType.LIVE, "t", "u")))
-        assertTrue(Distractions(hideLives = true).hides(Item("l", ContentType.LIVE, "t", "u")))
+        assertTrue(d.hides(Surface.CHANNEL_PAGE, Item("s", ContentType.VIDEO, "t", "u", short = true).candidate("")))
+        assertFalse(d.hides(Surface.CHANNEL_PAGE, Item("l", ContentType.LIVE, "t", "u").candidate("")))
+        assertTrue(Distractions(hideLives = true).hides(Surface.CHANNEL_PAGE, Item("l", ContentType.LIVE, "t", "u").candidate("")))
     }
 
     @Test fun everythingShowsByDefault() = runBlocking {
