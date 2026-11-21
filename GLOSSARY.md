@@ -24,6 +24,10 @@ _Avoid_: priority, channel rank
 The ready-to-draw result of a Watch stats period: bar buckets (days or months), the average, the top-5-plus-Other breakdown and percentages that sum to 100.
 _Avoid_: stats model
 
+**Linked creator**:
+One person or channel followed on several sources: two or more subscriptions the user linked by hand, shown as one row and one page. Each member stays a subscription.
+_Avoid_: merged subscription, channel group
+
 **Upload cadence**:
 A channel's typical gap between uploads, used to skip refreshing it until a new upload is likely.
 _Avoid_: posting frequency, schedule
