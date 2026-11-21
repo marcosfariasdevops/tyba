@@ -79,9 +79,7 @@ public class Subscriptions internal constructor(private val library: Library) {
             for ((name, keys) in groups) {
                 val members = keys.filter { it in subscribed }.distinct()
                 if (members.isEmpty()) continue
-                val id = db.groups().byName(name)?.id ?: db.groups().insert(Group(name = name, position = db.groups().nextPosition()))
-                db.groups().addMembers(members.map { GroupMember(id, it.source, it.creatorId) })
-                touched++
+                if (library.addToGroupNamed(name, members)) touched++
             }
             ImportResult(added, unique.size - added, touched, skipped)
         }
