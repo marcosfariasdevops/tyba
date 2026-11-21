@@ -211,4 +211,4 @@ public fun subscriptionRows(shown: List<Subscription>, links: CreatorLinks): Lis
 
 /** The known uploads of creator [id]'s subscriptions in one list, newest first, Distractions applied. */
 public fun Library.creatorUploads(id: Long): Flow<List<FeedItem>> =
-    combine(db.creators().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(it.type, it.short) } }
+    combine(db.creators().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(Surface.CREATOR_PAGE, it.candidate()) } }

@@ -27,7 +27,7 @@ internal suspend fun Library.newUploadsAmong(items: List<FeedItem>, seasoned: Se
     val now = clock()
     val d = distractionsNow()
     val candidates = items.filter { i ->
-        SubKey(i.source, i.creatorId) in seasoned && i.publishedAtMillis?.let { now - it <= NEW_UPLOAD_MAX_AGE_MILLIS } == true && !d.hidesFeed(i)
+        SubKey(i.source, i.creatorId) in seasoned && i.publishedAtMillis?.let { now - it <= NEW_UPLOAD_MAX_AGE_MILLIS } == true && !d.hides(Surface.NOTIFICATION, i.candidate())
     }
     if (candidates.isEmpty()) return emptyList()
     return candidates.groupBy { it.source }.flatMap { (source, list) ->
@@ -58,6 +58,3 @@ internal suspend fun Library.announce(items: List<FeedItem>) {
 public suspend fun Library.feedItem(source: String, itemId: String): FeedItem? = db.feed().get(source, itemId)
 
 public suspend fun Library.setNotify(sub: Subscription, on: Boolean): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, on)
-
-private suspend fun Library.distractionsNow(): Distractions =
-    Distractions(prefValue(HideShortsPref), prefValue(HideLivesPref), prefValue(HideUpNextPref), prefValue(HideExploreFeedsPref), prefValue(HiddenWordsPref))

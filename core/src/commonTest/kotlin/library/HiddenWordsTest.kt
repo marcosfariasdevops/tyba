@@ -143,9 +143,9 @@ class HiddenWordsTest {
 
     @Test fun browsedItemsFollowTheChannelAndTheWords() {
         val d = Distractions(words = listOf(HiddenWord("x")), channels = setOf(SubKey("src", "noisy")))
-        assertTrue(d.hidesBrowsed("src", Item("1", ContentType.VIDEO, "fine", "u", creator = CreatorRef("noisy", "N"))))
-        assertFalse(d.hidesBrowsed("elsewhere", Item("1", ContentType.VIDEO, "fine", "u", creator = CreatorRef("noisy", "N"))))
-        assertTrue(d.hidesBrowsed("src", Item("1", ContentType.VIDEO, "an x here", "u")))
-        assertFalse(d.hidesBrowsed("src", Item("1", ContentType.VIDEO, "fine", "u")))
+        assertTrue(d.hides(Surface.SEARCH, Item("1", ContentType.VIDEO, "fine", "u", creator = CreatorRef("noisy", "N")).candidate("src")))
+        assertFalse(d.hides(Surface.SEARCH, Item("1", ContentType.VIDEO, "fine", "u", creator = CreatorRef("noisy", "N")).candidate("elsewhere")))
+        assertTrue(d.hides(Surface.SEARCH, Item("1", ContentType.VIDEO, "an x here", "u").candidate("src")))
+        assertFalse(d.hides(Surface.SEARCH, Item("1", ContentType.VIDEO, "fine", "u").candidate("src")))
     }
 }
