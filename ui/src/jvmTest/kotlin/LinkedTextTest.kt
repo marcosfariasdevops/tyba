@@ -89,7 +89,8 @@ class LinkedTextTest {
         onNodeWithText("https://claims.test/v/abc").performClick()
         val play = s(Res.string.link_play, "Video abc")
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(play).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText(s(Res.string.feed_add_to_queue)).assertExists()
+        onNodeWithContentDescription(s(Res.string.feed_add_to_queue)).assertExists()
+        onNodeWithContentDescription(s(Res.string.feed_play_next)).assertExists()
         onNodeWithText(s(Res.string.feed_open_in_browser)).assertExists()
         onNodeWithText(play).performClick()
         onNodeWithText(play).assertDoesNotExist()

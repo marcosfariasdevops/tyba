@@ -26,4 +26,9 @@
     <string name="feed_search">Pesquisar no feed</string>
     <string name="feed_search_empty">Nada no feed corresponde a “%1$s”.</string>
     <string name="feed_search_sources">Buscar nas suas fontes</string>
+    <string name="item_menu_play_next">A seguir</string>
+    <string name="item_menu_queue">Fila</string>
+    <string name="item_menu_queued">Na fila</string>
+    <string name="item_menu_later">Depois</string>
+    <string name="item_menu_save">Salvar</string>
 </resources>
