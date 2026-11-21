@@ -53,7 +53,7 @@ private val NativeProjects = listOf(
     Triple("OpenJDK", "GPL-2.0 with Classpath Exception", "https://openjdk.org"),
 )
 
-private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES }
+private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, CRASHES }
 
 @Composable
 private fun aboutFile(name: String): String? =
@@ -74,6 +74,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
         SettingRow(stringResource(Res.string.about_changelog), stringResource(Res.string.about_changelog_hint), onClick = { page = AboutPage.CHANGELOG }) { chevron() }
         SettingRow(stringResource(Res.string.about_license), stringResource(Res.string.about_license_hint), onClick = { page = AboutPage.LICENSE }) { chevron() }
         SettingRow(stringResource(Res.string.about_libraries), stringResource(Res.string.about_libraries_hint), onClick = { page = AboutPage.LIBRARIES }) { chevron() }
+        SettingRow(stringResource(Res.string.crash_reports), stringResource(Res.string.crash_reports_hint), onClick = { page = AboutPage.CRASHES }) { chevron() }
         SettingRow(stringResource(Res.string.about_source), SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -96,12 +97,13 @@ internal fun AboutSettings(shown: SettingsSection?) {
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }
+        AboutPage.CRASHES -> CrashReportsPage { page = null }
         null -> {}
     }
 }
 
 @Composable
-private fun FullWindowPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+internal fun FullWindowPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize()) {
@@ -112,7 +114,7 @@ private fun FullWindowPage(title: String, onClose: () -> Unit, content: @Composa
     }
 
 @Composable
-private fun ScrollingText(content: @Composable ColumnScope.() -> Unit) =
+internal fun ScrollingText(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), content = content)
     }
@@ -167,4 +169,5 @@ internal val AboutSearch = listOf(
     SettingEntry(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint),
     SettingEntry(SettingsSection.ABOUT, Res.string.about_libraries, Res.string.about_libraries_hint),
     SettingEntry(SettingsSection.ABOUT, Res.string.about_source),
+    SettingEntry(SettingsSection.ABOUT, Res.string.crash_reports, Res.string.crash_reports_hint),
 )

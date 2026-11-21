@@ -15,6 +15,10 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashEnvironment
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.ui.appVersion
+import java.util.concurrent.atomic.AtomicReference
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.core.library.desktopDataDir
@@ -73,8 +77,12 @@ private suspend fun announceTrayOnce(library: Library, send: (String, String) ->
 
 fun main() {
     val scope = MainScope()
-    val crashLog = File(desktopDataDir(), "crash.log")
-    installCrashLog(crashLog, scope) { outOfMemoryNotice(crashLog.path) }
+    val appVersion = AtomicReference("unknown")
+    scope.launch { appVersion.set(appVersion()) }
+    val crashes = CrashReports.open(desktopDataDir()) {
+        CrashEnvironment(appVersion.get(), "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})", "desktop, JVM ${System.getProperty("java.version")}")
+    }
+    installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
     val library = openLibrary(desktopDataDir())
     trackMetered(library, scope)
     var windowState: WindowState? = null
