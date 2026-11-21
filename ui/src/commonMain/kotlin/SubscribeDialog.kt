@@ -34,6 +34,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groups
+import io.gitlab.marcosfariasdev.tyba.core.library.includes
+import io.gitlab.marcosfariasdev.tyba.core.library.matchesByName
+import io.gitlab.marcosfariasdev.tyba.core.library.matchesName
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -62,15 +65,24 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     groups.forEach { g ->
-                        val on = g.allChannels || g.id in ticked
+                        val byRule = g.allChannels || g.matchesByName
+                        val on = when {
+                            g.matchesByName -> g.includes(source, g.matchesName(creator.name))
+                            else -> g.allChannels || g.id in ticked
+                        }
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, !g.allChannels, Role.Checkbox) { ticked = if (on) ticked - g.id else ticked + g.id },
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, !byRule, Role.Checkbox) { ticked = if (on) ticked - g.id else ticked + g.id },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(on, null, enabled = !g.allChannels)
+                            Checkbox(on, null, enabled = !byRule)
                             Column(Modifier.padding(start = Spacing.md)) {
                                 Text(g.name)
-                                if (g.allChannels) Text(stringResource(Res.string.groups_all_channels), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val rule = when {
+                                    g.allChannels -> stringResource(Res.string.groups_all_channels)
+                                    g.matchesByName -> stringResource(Res.string.groups_name_match_summary, g.nameTerms.joinToString())
+                                    else -> null
+                                }
+                                if (rule != null) Text(rule, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

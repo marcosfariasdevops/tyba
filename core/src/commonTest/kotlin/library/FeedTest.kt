@@ -77,6 +77,19 @@ class FeedTest {
         assertEquals(listOf("1", "2"), l.ids(null, f = FeedFilter(sources = setOf("a"))))
     }
 
+    @Test fun nameMatchGroupFollowsSubscriptionNames() = runBlocking<Unit> {
+        val l = filtered()
+        val id = l.createGroup("C1", nameTerms = setOf("C1"))
+        val narrowed = l.createGroup("C1 on b", sources = setOf("b"), nameTerms = setOf("c1"))
+        suspend fun ids(g: Long) = l.feed(none.copy(groupId = g)).first().map { it.itemId }.sorted()
+        assertEquals(listOf("1", "4"), ids(id))
+        assertEquals(listOf("4"), ids(narrowed))
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "x9", "Another c1 fan")))
+        l.db.feed().upsertAll(listOf(item("5", "a", "x9")))
+        assertEquals(listOf("1", "4", "5"), ids(id))
+        assertEquals(listOf("1", "4"), l.ids(Group(1, "g", 0), setOf(SubKey("a", "c1"), SubKey("b", "c1"))))
+    }
+
     @Test fun feedHonoursTheLimitAndFollowsGroupEdits() = runBlocking<Unit> {
         val l = filtered()
         assertEquals(2, l.feed(none, limit = 2).first().map { it.itemId }.distinct().size)

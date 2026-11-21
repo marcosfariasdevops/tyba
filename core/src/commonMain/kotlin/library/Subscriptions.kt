@@ -21,7 +21,7 @@ public class Subscriptions internal constructor(private val library: Library) {
         db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
 
     /**
-     * Creates [newGroups], writes the row (when missing) and the memberships of [groupIds] (allChannels = false only)
+     * Creates [newGroups], writes the row (when missing) and the memberships of [groupIds] (chosen-list groups only)
      * plus the new groups in one transaction, then starts the uploads fetch. Returns the created group ids.
      */
     public suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long> {
@@ -37,7 +37,7 @@ public class Subscriptions internal constructor(private val library: Library) {
                 if (db.subscriptions().get(source, creator.id) == null) {
                     db.subscriptions().upsert(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()))
                 }
-                val explicit = groupIds.filter { id -> groups.get(id)?.allChannels == false }
+                val explicit = library.listingGroups(groupIds)
                 groups.addMembers((explicit + ids).distinct().map { GroupMember(it, source, creator.id) })
                 ids
             }

@@ -38,10 +38,17 @@ public const val FEED_PAGE: Int = 200
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE): Flow<List<FeedItem>> {
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
+    val scope = group.distinctUntilChanged().flatMapLatest { g ->
+        if (g?.matchesByName == true) groupedSubscriptions().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
+        else flowOf(GroupScope(g, emptyList()))
+    }
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
-    return combine(group, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
+    return combine(scope, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
         .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, g, m, d, w, n) } else feedQuery(filter, g, m, d, w, limit) }
 }
+
+/** The selected group and, for a name-match group, the [feedKey]s of the subscriptions it takes. */
+private data class GroupScope(val group: Group?, val matched: List<String>)
 
 /** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (ADR 0026). */
 private const val OVERFETCH_MAX: Int = 32
@@ -64,12 +71,14 @@ private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow
 /** Feed › Hide watched: leaves out items whose history says finished. */
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
 
-private data class FeedInputs(val group: Group?, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean)
+private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean)
 
 // why: the DAO takes a flag per set, because an empty set means "any" and not "none"; this maps the filter to them once
-private class FeedArgs(filter: FeedFilter, group: Group?, d: Distractions, hideWatched: Boolean) {
+private class FeedArgs(filter: FeedFilter, scope: GroupScope, d: Distractions, hideWatched: Boolean) {
+    private val group = scope.group
     val noGroup = group == null
     val allChannels = group?.allChannels ?: true
+    val matched = scope.matched
     val groupId = group?.id ?: 0
     val groupSources = group?.sources.orEmpty().toList()
     val groupTypes = group?.types.orEmpty().map { it.name }
@@ -84,19 +93,19 @@ private class FeedArgs(filter: FeedFilter, group: Group?, d: Distractions, hideW
 }
 
 // why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
-private fun Library.feedQuery(filter: FeedFilter, group: Group?, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, group, d, hideWatched)) {
+private fun Library.feedQuery(filter: FeedFilter, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, scope, d, hideWatched)) {
     val dao = db.feed()
     when {
         categories.isEmpty() -> dao.observeFiltered(
-            noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, limit,
         )
         mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
-            noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
         )
         else -> dao.observeFilteredByItemCategory(
-            noGroup, allChannels, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
         )
     }

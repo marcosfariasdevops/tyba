@@ -159,6 +159,16 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v20To21KeepsGroupsAsChosenLists() = runBlocking<Unit> {
+        val file = fileAt(20) {
+            execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels) VALUES (5, 'G', 0, '', '', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(emptySet(), db.groups().get(5)!!.nameTerms)
+        db.close()
+        file.delete()
+    }
+
     @Test fun v19To20GivesIdsUniqueAcrossDevices() = runBlocking<Unit> {
         val file = fileAt(19) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c', 'C', 1)")

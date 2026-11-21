@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,10 +49,29 @@ class GroupsTest {
         val x = lib.createGroup("X"); val y = lib.createGroup("Y")
         lib.setGroupsOf(a.key, setOf(x, y))
         assertEquals(2, lib.db.groups().listMembers().size)
-        assertEquals(listOf("Y"), alsoIn(a.key, x, lib.db.groups().list(), lib.db.groups().listMembers()))
-        assertEquals(listOf("X", "Y"), alsoIn(a.key, null, lib.db.groups().list(), lib.db.groups().listMembers()))
+        val grouped = lib.groupedSubscriptions().first()
+        assertEquals(listOf("Y"), grouped.alsoIn(a.key, x))
+        assertEquals(listOf("X", "Y"), grouped.alsoIn(a.key, null))
         lib.setGroupsOf(a.key, setOf(y))
         assertEquals(1, lib.db.groups().listMembers().size)
+    }
+
+    @Test fun nameMatchGroupStoresTermsAndNoMembers() = runTest {
+        val lib = testLibrary(); lib.seed()
+        val id = lib.createGroup("Lo-fi", members = listOf(a.key), nameTerms = setOf(" lofi ", "LOFI", "", "chill"))
+        assertEquals(setOf("lofi", "chill"), lib.db.groups().get(id)!!.nameTerms)
+        assertTrue(lib.db.groups().membersOf(id).isEmpty())
+        lib.setGroupsOf(b.key, setOf(id))
+        lib.setGroupsOfAll(listOf(a.key), setOf(id))
+        assertTrue(lib.db.groups().membersOf(id).isEmpty())
+        assertFailsWith<IllegalArgumentException> { lib.createGroup("Both", allChannels = true, nameTerms = setOf("x")) }
+        lib.updateGroup(lib.db.groups().get(id)!!.copy(nameTerms = emptySet()), listOf(b.key))
+        assertEquals(listOf(b.key), lib.db.groups().membersOf(id).map { SubKey(it.source, it.creatorId) })
+    }
+
+    @Test fun nameTermsSplitOnCommas() {
+        assertEquals(setOf("a b", "Café"), nameTermsOf(" a b , Café,, café ,"))
+        assertTrue(nameTermsOf(" , ").isEmpty())
     }
 
     @Test fun allChannelsStoresNoMembers() = runTest {
