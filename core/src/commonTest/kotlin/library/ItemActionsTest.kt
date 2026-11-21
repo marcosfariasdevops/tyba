@@ -1,68 +1,180 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.core.download.FakeHost
 import io.gitlab.marcosfariasdev.tyba.core.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction.Builtin
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction.Download
+import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ItemActionsTest {
-    private fun item(type: ContentType = ContentType.VIDEO) = PlayItem("s", "i", type, "T", "u")
+    private fun item(type: ContentType = ContentType.VIDEO, creator: String? = "c") = PlayItem("s", "i", type, "T", "u", creator, "Chan")
 
     private fun row(status: DownloadStatus, error: String? = null) = DownloadEntry(
         "s", "i", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = status, error = error, createdAtMillis = 1,
     )
 
-    @Test fun table() {
+    private val menu = ItemContext.Menu()
+    private fun player(live: Boolean = false) = ItemContext.Player(live, offline = false, audioOnly = false, choice = null)
+
+    private fun off() = BuiltinPlaylist.entries.map { Builtin(it, false) }
+
+    private fun actions(lib: Library) = ItemActions(lib, DownloadManager(lib, FakeHost(Files.createTempDirectory("ia").toFile())))
+
+    @Test fun downloadOfferTable() {
         val single = DownloadChoice.Single(Stream("u", StreamKind.PROGRESSIVE))
-        val none = emptySet<BuiltinPlaylist>()
-        fun offer(o: DownloadOffer?) = ItemActions(download = o)
         val cases = listOf(
-            itemActions(item(), none, null) to offer(DownloadOffer.AVAILABLE),
-            itemActions(item(ContentType.LIVE), none, null) to offer(null),
-            itemActions(item(), none, null, live = true) to offer(null),
-            itemActions(item(), none, row(DownloadStatus.DONE)) to offer(DownloadOffer.DONE),
-            itemActions(item(), none, null, offline = true) to offer(DownloadOffer.DONE),
-            itemActions(item(), none, row(DownloadStatus.QUEUED)) to offer(DownloadOffer.QUEUED),
-            itemActions(item(), none, row(DownloadStatus.RUNNING)) to offer(DownloadOffer.QUEUED),
-            itemActions(item(), none, row(DownloadStatus.PAUSED)) to offer(DownloadOffer.QUEUED),
-            itemActions(item(), none, row(DownloadStatus.FAILED)) to offer(DownloadOffer.RETRY),
-            itemActions(item(), none, row(DownloadStatus.MISSING)) to offer(DownloadOffer.RETRY),
-            itemActions(item(), none, row(DownloadStatus.FAILED, UNAVAILABLE_ERROR)) to offer(DownloadOffer.UNAVAILABLE),
-            itemActions(item(), none, null, choice = DownloadChoice.Unavailable) to offer(DownloadOffer.UNAVAILABLE),
-            itemActions(item(), none, null, choice = single) to offer(DownloadOffer.AVAILABLE),
-            itemActions(item(), setOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.WATCH_LATER), null) to
-                ItemActions(liked = true, disliked = false, watchLater = true),
+            downloadOffer(null, live = false, offline = false, choice = null) to DownloadOffer.AVAILABLE,
+            downloadOffer(null, live = true, offline = false, choice = null) to null,
+            downloadOffer(row(DownloadStatus.DONE), false, false, null) to DownloadOffer.DONE,
+            downloadOffer(null, false, offline = true, choice = null) to DownloadOffer.DONE,
+            downloadOffer(row(DownloadStatus.QUEUED), false, false, null) to DownloadOffer.QUEUED,
+            downloadOffer(row(DownloadStatus.RUNNING), false, false, null) to DownloadOffer.QUEUED,
+            downloadOffer(row(DownloadStatus.PAUSED), false, false, null) to DownloadOffer.QUEUED,
+            downloadOffer(row(DownloadStatus.FAILED), false, false, null) to DownloadOffer.RETRY,
+            downloadOffer(row(DownloadStatus.MISSING), false, false, null) to DownloadOffer.RETRY,
+            downloadOffer(row(DownloadStatus.FAILED, UNAVAILABLE_ERROR), false, false, null) to DownloadOffer.UNAVAILABLE,
+            downloadOffer(null, false, false, DownloadChoice.Unavailable) to DownloadOffer.UNAVAILABLE,
+            downloadOffer(null, false, false, single) to DownloadOffer.AVAILABLE,
         )
         cases.forEachIndexed { i, (got, want) -> assertEquals(want, got, "case $i") }
     }
 
-    @Test fun flowFollowsLibrary() = runTest {
+    @Test fun menuOffersEverythingInOrder() {
+        assertEquals(
+            listOf(ItemAction.HideChannel) + off() + listOf(
+                ItemAction.SaveToPlaylist, ItemAction.Watched(false), ItemAction.PlayNext, ItemAction.Queue(false),
+                Download(DownloadOffer.AVAILABLE), Download(DownloadOffer.AVAILABLE, audioOnly = true), ItemAction.OpenInBrowser,
+            ),
+            itemActions(item(), menu, ItemState(canHide = true)),
+        )
+    }
+
+    @Test fun liveOffersNoMarkWatchedNorDownload() {
+        assertTrue(itemActions(item(ContentType.LIVE), menu, ItemState()).none { it is ItemAction.Watched || it is Download })
+        assertTrue(itemActions(item(), player(live = true), ItemState()).none { it is Download })
+    }
+
+    @Test fun downloadedItemOffersNoDownloadInTheMenu() {
+        for (s in listOf(DownloadStatus.DONE, DownloadStatus.QUEUED, DownloadStatus.FAILED)) {
+            assertTrue(itemActions(item(), menu, ItemState(download = row(s))).none { it is Download }, "$s")
+        }
+        assertEquals(
+            listOf(Download(DownloadOffer.DONE)),
+            itemActions(item(), player(), ItemState(download = row(DownloadStatus.DONE))).filterIsInstance<Download>(),
+        )
+        assertFalse(Download(DownloadOffer.DONE).enabled)
+    }
+
+    @Test fun hideOnlyOnAHideableLinkedChannel() {
+        assertTrue(ItemAction.HideChannel !in itemActions(item(), menu, ItemState(canHide = false)))
+        assertTrue(ItemAction.HideChannel !in itemActions(item(creator = null), menu, ItemState(canHide = true)))
+        assertTrue(ItemAction.HideChannel !in itemActions(item(), ItemContext.Menu(channel = false), ItemState(canHide = true)))
+        assertTrue(ItemAction.HideChannel !in itemActions(item(), player(), ItemState(canHide = true)))
+    }
+
+    @Test fun stateFlowsIntoToggles() {
+        val got = itemActions(item(), menu, ItemState(builtins = setOf(BuiltinPlaylist.LIKED), queued = true, watched = true))
+        assertTrue(Builtin(BuiltinPlaylist.LIKED, true) in got && Builtin(BuiltinPlaylist.DISLIKED, false) in got)
+        assertTrue(ItemAction.Queue(true) in got && ItemAction.Watched(true) in got)
+        assertTrue(itemActions(item(), ItemContext.Menu(queue = false), ItemState()).none { it is ItemAction.Queue || it == ItemAction.PlayNext })
+    }
+
+    @Test fun playerDownloadUsesTheChosenStreams() = runTest {
+        val a = actions(testLibrary())
+        val manifestOnly = a.player(NowPlaying(item(), streams = Streams(listOf(Stream("m", StreamKind.HLS)))))
+        assertEquals(DownloadChoice.Unavailable, manifestOnly.choice)
+        assertEquals(off() + listOf(ItemAction.SaveToPlaylist, Download(DownloadOffer.UNAVAILABLE)), itemActions(item(), manifestOnly, ItemState()))
+        val audio = a.player(NowPlaying(item(), audioOnly = true, streams = Streams(listOf(Stream("p", StreamKind.PROGRESSIVE)))))
+        assertEquals(listOf(Download(DownloadOffer.AVAILABLE, audioOnly = true)), itemActions(item(), audio, ItemState()).filterIsInstance<Download>())
+    }
+
+    @Test fun performDownloadsAndReports() = runTest {
         val lib = testLibrary()
-        val seen = mutableListOf<ItemActions>()
-        backgroundScope.launch { lib.itemActions(item()).toList(seen) }
+        val a = actions(lib)
+        assertEquals(ItemFeedback.DownloadAdded, a.perform(item(), Download(DownloadOffer.AVAILABLE, audioOnly = true)))
+        assertEquals(true, lib.db.downloads().get("s", "i")?.audioOnly)
+        assertNull(a.perform(item(), Download(DownloadOffer.QUEUED)))
+    }
+
+    @Test fun likeTogglesAndReports() = runTest {
+        val lib = testLibrary()
+        val a = actions(lib)
+        assertEquals(ItemFeedback.Saved(BuiltinPlaylist.LIKED), a.perform(item(), Builtin(BuiltinPlaylist.LIKED, false)))
+        assertTrue(Builtin(BuiltinPlaylist.LIKED, true) in a.offered(item(), menu).first())
+        assertNull(a.perform(item(), Builtin(BuiltinPlaylist.LIKED, true)))
+        assertTrue(Builtin(BuiltinPlaylist.LIKED, false) in a.offered(item(), menu).first())
+    }
+
+    @Test fun queueTogglesToRemoveAndUndoes() = runTest {
+        val lib = testLibrary()
+        val a = actions(lib)
+        val added = assertIs<ItemFeedback.Queued>(a.perform(item(), ItemAction.Queue(false)))
+        assertEquals(QueueChange.ADDED, added.change)
+        assertTrue(ItemAction.Queue(true) in a.offered(item(), menu).first())
+        val again = assertIs<ItemFeedback.Queued>(a.perform(item(), ItemAction.Queue(false)))
+        assertEquals(QueueChange.ALREADY_QUEUED, again.change)
+        assertNull(again.undo)
+        assertNotNull(added.undo).invoke()
+        assertTrue(ItemAction.Queue(false) in a.offered(item(), menu).first())
+        a.perform(item(), ItemAction.Queue(false))
+        assertNull(a.perform(item(), ItemAction.Queue(true)))
+        assertTrue(lib.queue().first().isEmpty())
+    }
+
+    @Test fun hideReportsTheChannel() = runTest {
+        val a = actions(testLibrary())
+        assertTrue(ItemAction.HideChannel in a.offered(item(), menu).first())
+        assertEquals(ItemFeedback.ChannelHidden("Chan"), a.perform(item(), ItemAction.HideChannel))
+        assertTrue(ItemAction.HideChannel !in a.offered(item(), menu).first())
+    }
+
+    @Test fun watchedToggles() = runTest {
+        val lib = testLibrary()
+        val a = actions(lib)
+        assertNull(a.perform(item(), ItemAction.Watched(false)))
+        assertTrue(ItemAction.Watched(true) in a.offered(item(), menu).first { ItemAction.Watched(true) in it })
+        a.perform(item(), ItemAction.Watched(true))
+        assertTrue(ItemAction.Watched(false) in a.offered(item(), menu).first { ItemAction.Watched(false) in it })
+    }
+
+    @Test fun nowOffersNoDownloadUntilTheRowIsRead() {
+        val a = actions(testLibrary())
+        assertTrue(a.offeredNow(item(), menu).none { it is Download || it == ItemAction.HideChannel })
+        assertEquals(off() + ItemAction.SaveToPlaylist, a.offeredNow(item(), player()))
+    }
+
+    @Test fun stateFollowsLibrary() = runTest {
+        val lib = testLibrary()
+        val seen = mutableListOf<ItemState>()
+        backgroundScope.launch { lib.itemState(item(), ItemContext.Menu(channel = false)).toList(seen) }
         suspend fun await(n: Int) { while (seen.size < n) yield() }
         await(1)
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, item())
         await(2)
         lib.db.downloads().upsert(row(DownloadStatus.QUEUED))
         await(3)
-        lib.db.downloads().upsert(row(DownloadStatus.DONE))
-        await(4)
         yield()
         assertEquals(
-            listOf(
-                ItemActions(),
-                ItemActions(liked = true),
-                ItemActions(liked = true, download = DownloadOffer.QUEUED),
-                ItemActions(liked = true, download = DownloadOffer.DONE),
-            ),
+            listOf(ItemState(), ItemState(setOf(BuiltinPlaylist.LIKED)), ItemState(setOf(BuiltinPlaylist.LIKED), row(DownloadStatus.QUEUED))),
             seen.toList(),
         )
     }

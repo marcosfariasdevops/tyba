@@ -30,11 +30,9 @@
     <string name="queue_up_next">A seguir</string>
     <string name="queue_empty">A fila está vazia. Use “Adicionar à fila” em qualquer item.</string>
     <string name="queue_remove">Remover da fila</string>
-    <string name="player_download">Baixar</string>
     <string name="player_downloading">Baixando</string>
     <string name="player_downloaded">Baixado</string>
     <string name="player_download_unavailable">Download indisponível</string>
-    <string name="player_download_added">Adicionado aos downloads</string>
     <string name="queue_title">Fila</string>
     <string name="queue_now_playing">Reproduzindo agora</string>
     <string name="queue_clear">Limpar fila</string>
