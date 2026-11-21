@@ -84,6 +84,18 @@ class SyncServiceTest {
         eventually<Boolean> { b.library.prefValue(RefetchPref).isEmpty().takeIf { it } }
     }
 
+    @Test fun catchUpWaitsForAMemberThatWasAway() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        pair(a, b)
+        eventually { a.sync.status.value[b.id()]?.takeIf { it.caughtUp } }
+        a.sync.stop()
+        b.library.db.subscriptions().upsert(Subscription("yt", "away", "Added while away"))
+        a.sync.start()
+        assertTrue(a.sync.catchUp(10_000))
+        assertNotNull(a.library.db.subscriptions().get("yt", "away"))
+    }
+
     @Test fun pauseHoldsChangesUntilResumed() = runBlocking<Unit> {
         val a = node("A")
         val b = node("B")
