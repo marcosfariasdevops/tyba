@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
@@ -391,7 +392,8 @@ internal fun ConfirmButton(
     color: Color = Color.Unspecified,
 ) {
     TextButton(onClick, modifier, enabled, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize), tint = color)
+        // why: an Unspecified tint draws the vector black instead of in the button colour
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize), tint = color.takeOrElse { LocalContentColor.current })
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(label, color = color)
     }
