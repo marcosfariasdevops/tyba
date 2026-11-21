@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Tables
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -25,18 +27,25 @@ private class Side(val id: String, val peer: String) {
     val playback = MutableStateFlow<RemotePlayback?>(null)
     val caughtUp = Channel<Unit>(Channel.UNLIMITED)
     val remote = Channel<RemotePlayback?>(Channel.UNLIMITED)
+    var selection = Selection.ALL
 
     fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
         while (caughtUp.tryReceive().isSuccess) continue
         SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE)
-            .run(channel, peer, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) })
+            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) })
     }
 
     suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
     suspend fun cursor() = library.db.sync().peer(peer)!!.cursor
     suspend fun subscriptions() = library.db.subscriptions().list().map { it.creatorId }.sorted()
     suspend fun add(vararg ids: String) = ids.forEach { library.db.subscriptions().upsert(Subscription("yt", it, it)) }
+    suspend fun watch(id: String, at: Long = 1_000) = library.db.history().upsert(HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = at))
+    suspend fun watched() = library.db.history().list().map { it.itemId }.sorted()
 }
+
+private val HISTORY = SyncType.HISTORY.tables.toSet()
+
+private fun without(vararg types: SyncType) = Selection(Selection.ALL.tables - types.flatMap { it.tables }.toSet(), handoff = SyncType.HANDOFF !in types)
 
 private suspend fun pair(): Pair<Side, Side> {
     val a = Side("a", peer = "b")
@@ -103,7 +112,7 @@ class SyncSessionTest {
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(listOf(Message.Pull(cursor)), again.fromB.filterIsInstance<Message.Pull>())
+        assertEquals(listOf(cursor), again.fromB.filterIsInstance<Message.Pull>().map { it.after })
         val sent = again.fromA.pages().flatMap { it.changes }
         assertEquals(listOf("""["yt","new"]"""), sent.filter { it.table == "subscriptions" }.map { it.pk })
         assertTrue(sent.all { it.seq > cursor })
@@ -168,6 +177,121 @@ class SyncSessionTest {
         pipe.b.send(Message.Bye(BYE_NOT_PAIRED))
         assertEquals(BYE_NOT_PAIRED, withTimeout(5_000) { end.await() })
         pipe.cut()
+    }
+
+    @Test fun everySyncedTableBelongsToOneTypeOrTheGroup() {
+        val typed = SyncType.entries.flatMap { it.tables }
+        assertEquals(typed.size, typed.toSet().size)
+        assertEquals(Tables.synced.map { it.name }.toSet(), typed.toSet() + GROUP_TABLE)
+    }
+
+    @Test fun aTypeThatIsOffIsNeitherSentNorApplied() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.selection = without(SyncType.HISTORY)
+        b.selection = without(SyncType.SUBSCRIPTIONS)
+        a.add("sa"); a.watch("ha")
+        b.add("sb"); b.watch("hb")
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        val sent = (pipe.fromA + pipe.fromB).filterIsInstance<Message.Changes>().flatMap { it.changes }.map { it.table }
+        assertTrue(sent.none { it == "history" || it == "subscriptions" }, sent.toString())
+        assertEquals(listOf("sa"), a.subscriptions())
+        assertEquals(listOf("sb"), b.subscriptions())
+        assertEquals(listOf("ha"), a.watched())
+        assertEquals(listOf("hb"), b.watched())
+        pipe.cut()
+    }
+
+    @Test fun aTableTheReceiverDoesNotTakeIsDroppedEvenWhenSent() = runBlocking<Unit> {
+        val (a, b) = pair()
+        b.selection = without(SyncType.HISTORY)
+        a.watch("ha")
+        a.add("sa")
+        val history = a.store.after(0, "b", limit = 1_000).filter { it.table in HISTORY }
+        val pipe = Pipe()
+        pipe.relayFromA = { m -> if (m is Message.Changes && !m.more) listOf(m.copy(changes = m.changes + history)) else listOf(m) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        assertEquals(listOf("sa"), b.subscriptions())
+        assertEquals(emptyList(), b.watched())
+        pipe.cut()
+    }
+
+    @Test fun turningATypeBackOnPullsItInFullAndSendsWhatChangedMeanwhile() = runBlocking<Unit> {
+        val (a, b) = pair()
+        b.selection = without(SyncType.HISTORY)
+        a.watch("old")
+        a.watch("both", at = 1_000)
+        a.add("s1")
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+        assertEquals(emptyList(), b.watched())
+        val cursor = b.cursor()
+        assertTrue(a.store.after(0, "b", limit = 1_000).filter { it.table in HISTORY }.all { it.seq <= cursor })
+
+        b.watch("mine")
+        b.watch("both", at = 9_000)
+        b.store.renumber(HISTORY)
+        b.selection = Selection.ALL.copy(refetch = HISTORY)
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertTrue(again.fromB.filterIsInstance<Message.Pull>().single().full.containsAll(HISTORY))
+        assertEquals(listOf("both", "mine", "old"), b.watched())
+        assertEquals(listOf("both", "mine", "old"), a.watched())
+        // why: B's edit of "both" came later, so last writer wins keeps it on both sides
+        assertEquals(9_000, a.library.db.history().get("yt", "both")!!.lastWatchedAtMillis)
+        assertEquals(9_000, b.library.db.history().get("yt", "both")!!.lastWatchedAtMillis)
+        again.cut()
+    }
+
+    @Test fun handoffOffSendsNoPlaybackAndIgnoresThePeers() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.selection = without(SyncType.HANDOFF)
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
+        a.playback.value = RemotePlayback("a", "A", item, 1_000, playing = true, atMillis = 1)
+        b.playback.value = RemotePlayback("b", "B", item, 2_000, playing = true, atMillis = 1)
+        a.add("still syncs")
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        withTimeout(5_000) { while (pipe.fromB.none { it is Message.Now }) kotlinx.coroutines.delay(10) }
+        assertTrue(pipe.fromA.filterIsInstance<Message.Now>().all { it.state == null })
+        assertNull(a.remote.tryReceive().getOrNull())
+        assertEquals(listOf("still syncs"), b.subscriptions())
+        pipe.cut()
+    }
+
+    @Test fun pausedExchangesNothingAndResumesFromTheCursor() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.selection = Selection.PAUSED
+        a.add("x")
+        b.add("y")
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = true, atMillis = 1)
+        val paused = Pipe()
+        connect(a, b, paused)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertTrue((paused.fromA + paused.fromB).filterIsInstance<Message.Changes>().all { it.changes.isEmpty() })
+        assertTrue(paused.fromA.filterIsInstance<Message.Now>().all { it.state == null })
+        assertEquals(listOf("x"), a.subscriptions())
+        assertEquals(listOf("y"), b.subscriptions())
+        paused.cut()
+
+        a.selection = Selection.ALL
+        val resumed = Pipe()
+        connect(a, b, resumed)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertEquals(listOf("x", "y"), a.subscriptions())
+        assertEquals(listOf("x", "y"), b.subscriptions())
+        resumed.cut()
     }
 
     @Test fun matchingHellosAreReady() = runBlocking<Unit> {

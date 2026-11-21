@@ -63,6 +63,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.exploreSession
+import io.gitlab.marcosfariasdev.tyba.core.library.FEED_SEARCH_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.parseFeedSearch
 import io.gitlab.marcosfariasdev.tyba.core.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.core.library.suggestionsSession
@@ -82,6 +84,13 @@ import org.jetbrains.compose.resources.stringResource
 /** Browse's UI state, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
 internal class BrowseSession(private val library: Library, val scope: CoroutineScope) {
     var query by mutableStateOf("")
+    /** The term the Feed filters on, set by a `<trigger>loc term` submit; [feedText] is the field text that set it. */
+    var feedQuery by mutableStateOf("")
+        private set
+    private var feedText = ""
+    /** Bumped to ask the desktop header field for focus. */
+    var focusTick by mutableStateOf(0)
+        private set
     val sources = SearchScope()
     val grid = LazyGridState()
     val exploreGrid = LazyGridState()
@@ -94,6 +103,12 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     /** Typing in either field: a `<trigger><key> ` prefix scopes the search to that source and leaves the rest as text. */
     fun onType(text: String, trigger: String, keys: Map<String, String>, searchable: List<String>): String {
         var out = text
+        // why: the Feed key is applied on submit, not typed away like a source's
+        if (parseFeedSearch(text, trigger, keys) != null) {
+            query = text
+            closeSuggestions()
+            return text
+        }
         if (searchable.size > 1) parseSearchKey(text, trigger, keys)?.takeIf { it.first in searchable }?.let { (source, rest) ->
             sources.picked = setOf(source)
             out = rest
@@ -122,6 +137,28 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
         sources.panelOpen = false
         highlighted = -1
         suggestions.clear()
+    }
+
+    /** [text] from either field: `<trigger>loc term` filters the Feed ([openFeed] shows it); anything else goes to [search]. */
+    fun submitText(text: String, trigger: String, keys: Map<String, String>, openFeed: () -> Unit, search: (String) -> Unit) {
+        val term = parseFeedSearch(text, trigger, keys) ?: return search(text)
+        feedQuery = term
+        feedText = text
+        query = text
+        closeSuggestions()
+        openFeed()
+    }
+
+    /** The Feed's Clear: drops its filter and the field text that set it. */
+    fun clearFeedSearch() {
+        feedQuery = ""
+        if (query == feedText) query = ""
+    }
+
+    /** The Feed's search button: the field holds "<trigger>loc " ready to type after; [focus] also focuses the header field (desktop). */
+    fun startFeedSearch(trigger: String, keys: Map<String, String>, focus: Boolean) {
+        query = "$trigger${keys.getValue(FEED_SEARCH_SOURCE)} "
+        if (focus) focusTick++
     }
 
     /** A search for [q] from either field. */
@@ -174,6 +211,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
+    fun go(q: String) = session.submitText(q, ss.trigger, ss.keys, { shell.nav.select(Destination.Feed) }, session::submit)
 
     LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
 
@@ -213,7 +251,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     .trackBounds { fieldBounds = it }.onFocusChanged { if (it.isFocused && !focused) session.offer(keys); focused = it.isFocused }.onPreviewKeyEvent {
                         val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && focused
                         if (escape) { session.closeSuggestions(); focusManager.clearFocus() }
-                        escape || session.suggestionKey(it, session::submit)
+                        escape || session.suggestionKey(it, ::go)
                     },
                 placeholder = { Text(stringResource(Res.string.browse_hint_all)) },
                 leadingIcon = {
@@ -231,9 +269,9 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { session.submit(query) }),
+                keyboardActions = KeyboardActions(onSearch = { go(query.trim()) }),
             )
-            if (!shell.topNav) SearchScopePanel(session, ss, fieldBounds, session::submit)
+            if (!shell.topNav) SearchScopePanel(session, ss, fieldBounds, ::go)
             LoadingBar(st.loading)
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results

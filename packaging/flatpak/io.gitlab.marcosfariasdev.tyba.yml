@@ -18,6 +18,8 @@ finish-args:
   - --filesystem=xdg-config/kwinrc:ro
   # why: new-upload notifications (issue 34) go to the desktop's notification daemon over the session bus.
   - --talk-name=org.freedesktop.Notifications
+  # why: the native tray item (ADR 0032) registers with the panel's watcher; it registers by unique name, so no --own-name
+  - --talk-name=org.kde.StatusNotifierWatcher
 cleanup:
   - /include
   - /lib/pkgconfig

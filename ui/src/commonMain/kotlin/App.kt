@@ -83,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreen
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -141,7 +142,7 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null) = AppLanguage(library) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, pairLink: MutableStateFlow<String?>? = null) = AppLanguage(library) {
     DataSaverImageLoader(library)
     val look by remember(library) { library.appearance() }.collectAsState(Appearance())
     val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())
@@ -185,6 +186,12 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val inSettings = navigator.inSettings
 
         if (openFeed != null) LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } }
+        // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
+        val scanned = pairLink?.collectAsState()?.value
+        if (pairLink != null && scanned != null) {
+            LaunchedEffect(scanned) { navigator.openSettings(SettingsCategory.DEVICES) }
+            PairDialog(library, scanned) { pairLink.value = null }
+        }
 
         // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
         BoxWithConstraints(Modifier.fillMaxSize().mouseNavigation(navigator)) {
@@ -222,7 +229,17 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 popEnterTransition = { navEnter(reduce) }, popExitTransition = { navExit(reduce) },
                             ) {
                                 val back = navigator::back
-                                composable(Routes.FEED) { FeedScreen(library, onOpenSubscriptions = navigator::openSubscriptions) }
+                                composable(Routes.FEED) {
+                                    val ss = rememberSearchSources(library)
+                                    FeedScreen(
+                                        library, onOpenSubscriptions = navigator::openSubscriptions,
+                                        search = search.feedQuery, onClearSearch = search::clearFeedSearch,
+                                        onSearch = {
+                                            search.startFeedSearch(ss.trigger, ss.keys, focus = topNav)
+                                            if (!topNav) navigator.select(Destination.Browse)
+                                        },
+                                    )
+                                }
                                 composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
                                 composable(Routes.GROUPS) { GroupsScreen(library, onEdit = navigator::editGroup, onBack = back) }
                                 composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, navigator.editedGroup, onBack = back) }
@@ -249,6 +266,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     library = library,
                     search = search,
                     onSearch = { q -> search.submit(q); navigator.showSearch() },
+                    onFeed = { navigator.select(Destination.Feed) },
                     onHome = { navigator.select(Destination.Feed) },
                     content = content,
                 ) else if (rail) Column(Modifier.fillMaxSize()) {

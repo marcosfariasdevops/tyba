@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -226,7 +227,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
             title = { Text(stringResource(Res.string.creator_rename)) },
             text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.creator_name)) }, singleLine = true) },
             confirmButton = {
-                TextButton({ scope.launch { library.renameCreator(c.id, name) }; renaming = false }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.common_save)) }
+                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.renameCreator(c.id, name) }; renaming = false }, enabled = name.isNotBlank())
             },
             dismissButton = { TextButton({ renaming = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )

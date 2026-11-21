@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Restore
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupLastPref
@@ -175,7 +177,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
                         }
                     }
                 },
-                confirmButton = { TextButton({ pendingRestore = null; launchOp { restore(checked.toSet()) } }) { Text(stringResource(Res.string.data_restore_confirm)) } },
+                confirmButton = { ConfirmButton(stringResource(Res.string.data_restore_confirm), Icons.Default.Restore, { pendingRestore = null; launchOp { restore(checked.toSet()) } }) },
                 dismissButton = { TextButton({ pendingRestore = null }) { Text(stringResource(Res.string.common_cancel)) } },
             )
         }

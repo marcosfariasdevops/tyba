@@ -1,0 +1,109 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.tray
+
+import org.freedesktop.dbus.Struct
+import org.freedesktop.dbus.Tuple
+import org.freedesktop.dbus.annotations.DBusInterfaceName
+import org.freedesktop.dbus.annotations.Position
+import org.freedesktop.dbus.interfaces.DBusInterface
+import org.freedesktop.dbus.interfaces.Properties
+import org.freedesktop.dbus.types.UInt32
+import org.freedesktop.dbus.types.Variant
+
+/** One row of the tray menu; a [label] of null is a separator. */
+internal class MenuEntry(val id: Int, val label: String?, val onClick: () -> Unit = {})
+
+/** A dbusmenu layout node, D-Bus `(ia{sv}av)`: id, properties, children wrapped in variants of the same type. */
+@JvmSuppressWildcards
+class MenuNode(
+    @field:Position(0) @JvmField val id: Int,
+    @field:Position(1) @JvmField val properties: Map<String, Variant<*>>,
+    @field:Position(2) @JvmField val children: List<Variant<*>>,
+) : Struct()
+
+/** A two-value method reply; generic because dbus-java reads a reply's D-Bus types from the return type's arguments, not its field types. */
+class Reply<A, B>(@field:Position(0) @JvmField val first: A, @field:Position(1) @JvmField val second: B) : Tuple()
+
+/** One entry of GetGroupProperties' reply, `(ia{sv})`. */
+@JvmSuppressWildcards
+class ItemProperties(@field:Position(0) @JvmField val id: Int, @field:Position(1) @JvmField val properties: Map<String, Variant<*>>) : Struct()
+
+/** One event of EventGroup, `(isvu)`. */
+class MenuEvent(
+    @field:Position(0) @JvmField val id: Int,
+    @field:Position(1) @JvmField val eventId: String,
+    @field:Position(2) @JvmField val data: Variant<*>,
+    @field:Position(3) @JvmField val timestamp: UInt32,
+) : Struct()
+
+/** The com.canonical.dbusmenu methods a StatusNotifierHost calls to draw and drive the item's menu. */
+@DBusInterfaceName("com.canonical.dbusmenu")
+@JvmSuppressWildcards
+interface DbusMenuInterface : DBusInterface {
+    /** The layout revision and the node [parentId] with its children. */
+    fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply<UInt32, MenuNode>
+    fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProperties>
+    fun GetProperty(id: Int, name: String): Variant<*>
+    fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32)
+    fun EventGroup(events: List<MenuEvent>): List<Int>
+    fun AboutToShow(id: Int): Boolean
+    /** The ids to update and the ids not found. */
+    fun AboutToShowGroup(ids: List<Int>): Reply<List<Int>, List<Int>>
+}
+
+internal const val MENU_PATH = "/MenuBar"
+private const val MENU_INTERFACE = "com.canonical.dbusmenu"
+private const val NODE_SIGNATURE = "(ia{sv}av)"
+
+/** The properties dbusmenu reads for [entry]; an underscore is doubled, since a single one marks a mnemonic. */
+internal fun menuProperties(entry: MenuEntry): Map<String, Variant<*>> = when (entry.label) {
+    null -> mapOf("type" to Variant("separator"))
+    else -> mapOf("label" to Variant(entry.label.replace("_", "__")), "enabled" to Variant(true), "visible" to Variant(true))
+}
+
+/** The whole menu as one dbusmenu tree: root 0 with [entries] as its children. */
+internal fun menuLayout(entries: List<MenuEntry>): MenuNode =
+    MenuNode(0, mapOf("children-display" to Variant("submenu")), entries.map { Variant(MenuNode(it.id, menuProperties(it), emptyList()), NODE_SIGNATURE) })
+
+/** The tray menu over D-Bus: a fixed list of [entries], so the layout never changes and revision stays 1. */
+internal class DbusMenu(private val entries: List<MenuEntry>) : DbusMenuInterface, Properties {
+    override fun getObjectPath() = MENU_PATH
+
+    override fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply<UInt32, MenuNode> {
+        val root = menuLayout(entries)
+        val node = if (parentId == 0) root else entries.firstOrNull { it.id == parentId }?.let { MenuNode(it.id, menuProperties(it), emptyList()) } ?: root
+        return Reply(UInt32(1), node)
+    }
+
+    override fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProperties> =
+        entries.filter { ids.isEmpty() || it.id in ids }.map { ItemProperties(it.id, menuProperties(it)) }
+
+    override fun GetProperty(id: Int, name: String): Variant<*> =
+        entries.firstOrNull { it.id == id }?.let { menuProperties(it)[name] } ?: Variant("")
+
+    override fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32) {
+        if (eventId == "clicked") entries.firstOrNull { it.id == id }?.onClick?.invoke()
+    }
+
+    override fun EventGroup(events: List<MenuEvent>): List<Int> {
+        events.forEach { Event(it.id, it.eventId, it.data, it.timestamp) }
+        return events.map { it.id }.filter { id -> entries.none { it.id == id } }
+    }
+
+    override fun AboutToShow(id: Int) = false
+
+    override fun AboutToShowGroup(ids: List<Int>): Reply<List<Int>, List<Int>> = Reply(emptyList(), emptyList())
+
+    private fun all(): Map<String, Variant<*>> = mapOf(
+        "Version" to Variant(UInt32(3)),
+        "TextDirection" to Variant("ltr"),
+        "Status" to Variant("normal"),
+        "IconThemePath" to Variant(emptyList<String>(), "as"),
+    )
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <A : Any?> Get(interfaceName: String, propertyName: String): A = all()[propertyName] as A
+
+    override fun <A : Any?> Set(interfaceName: String, propertyName: String, value: A) = throw UnsupportedOperationException("read-only")
+
+    override fun GetAll(interfaceName: String): Map<String, Variant<*>> = if (interfaceName == MENU_INTERFACE) all() else emptyMap()
+}
