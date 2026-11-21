@@ -118,7 +118,7 @@ internal fun SidePanel(
     val scope = rememberCoroutineScope()
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.detail?.chapters.orEmpty()
-    val upNext = rememberUpNext(n.detail)
+    val upNext = rememberUpNext(n.detail, n.item.source)
     val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden, n.transcript.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
