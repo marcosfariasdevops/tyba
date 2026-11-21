@@ -14,9 +14,9 @@ private fun rows(c: SQLiteConnection, r: Renumbered): List<Row> = c.prepare("SEL
  * Gives every row with a numeric id an id that is unique across devices (ADR 0028), and moves child rows along.
  * [Tables] says which tables and how: random ids, or ids derived from what a row is, so two devices merge it.
  */
-internal fun renumberIds(c: SQLiteConnection) {
+internal fun renumberIds(c: SQLiteConnection, only: Set<String>) {
     c.execSQL("PRAGMA defer_foreign_keys = ON")
-    for (r in Tables.renumbered) {
+    for (r in Tables.renumbered.filter { it.table in only }.map { r -> Renumbered(r.table, r.children.filter { it.table in only }, r.columns, r.derive) }) {
         val taken = mutableSetOf<Long>()
         val map = rows(c, r).associate { row -> row.id to ((r.derive(row.values) ?: newRowId()).takeIf { taken.add(it) } ?: newRowId().also { taken.add(it) }) }
         // why: through negative ids first, so a new id never meets an old one that has not moved yet
@@ -32,9 +32,20 @@ private fun move(c: SQLiteConnection, r: Renumbered, from: Long, to: Long) {
     }
 }
 
+/**
+ * The tables of database 20. [RenumberForSync] runs on a database at version 20, so it renumbers only these: a table added to [Tables]
+ * later does not exist yet when it runs. `TableRegistryTest` holds this against schema 20.
+ */
+internal val TABLES_AT_20: Set<String> = setOf(
+    "bookmarks", "channel_cache", "downloads", "extension_store", "extensions", "feed_items", "grants", "group_members", "history",
+    "item_categories", "linked_creators", "linked_members", "part_progress", "playlist_folder_members", "playlist_folders", "playlist_items",
+    "playlists", "queue", "repos", "settings", "smart_exclusions", "subscriptions", "sync_devices", "sync_log", "sync_peers", "sync_state",
+    "user_groups", "watch_sessions",
+)
+
 /** Database 20: the sync tables (created by Room) and ids unique across devices. */
 internal class RenumberForSync : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
-        renumberIds(connection)
+        renumberIds(connection, TABLES_AT_20)
     }
 }
