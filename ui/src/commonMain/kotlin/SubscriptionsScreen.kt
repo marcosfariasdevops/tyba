@@ -98,7 +98,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.core.library.includes
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
@@ -136,7 +135,6 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     var linkFor by remember { mutableStateOf<Subscription?>(null) }
     val links by remember { library.creatorLinks() }.collectAsState(null)
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
-    var adding by remember { mutableStateOf(false) }
     val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
     val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
     val gridState = rememberLazyGridState()
@@ -176,11 +174,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         ) {
             LayoutAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
             BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups, text = stringResource(Res.string.subs_groups_short))
-            BarAction(Icons.Default.Add, stringResource(Res.string.subs_add), { adding = true }, primary = true, text = stringResource(Res.string.subs_add_short))
         }
         when {
             loaded == null || rows == null -> {}
-            subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.subs_add), onAction = { adding = true })
+            subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
             shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
             else -> LazyVerticalGrid(
                 GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
@@ -260,53 +257,6 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         )
     }
 
-    if (adding) {
-        var url by remember { mutableStateOf("") }
-        var busy by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { if (!busy) adding = false },
-            title = { Text(stringResource(Res.string.subs_add_title)) },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        url, { url = it }, Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(Res.string.subs_add_url)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    )
-                    if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.md))
-                    error?.let {
-                        Text(
-                            stringResource(Res.string.subs_add_error, it),
-                            Modifier.padding(top = Spacing.sm),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                ConfirmButton(
-                    stringResource(Res.string.subs_add_button), Icons.Default.Add,
-                    {
-                        busy = true; error = null
-                        scope.launch {
-                            try {
-                                library.addRssFeed(url.trim())
-                                adding = false
-                            } catch (e: Exception) {
-                                error = e.errorText()
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = url.isNotBlank() && !busy,
-                )
-            },
-            dismissButton = { TextButton({ adding = false }, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
-        )
-    }
 }
 
 // why: a 120dp card fits about four icons; the names are in the chips above, so the icons carry them as descriptions

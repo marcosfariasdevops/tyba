@@ -15,6 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.filled.Add
+import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
@@ -217,6 +223,9 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             onConfirm = { launchOp { library.clearCategories(); getString(Res.string.data_categories_cleared) } },
             onDismiss = { confirmClear = false },
         )
+        var adding by remember { mutableStateOf(false) }
+        ActionRow(stringResource(Res.string.data_add_feed), stringResource(Res.string.data_add_feed_hint), stringResource(Res.string.data_add_feed_action), !busy) { adding = true }
+        if (adding) AddFeedDialog(library) { adding = false }
         ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
         ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
     }
@@ -234,6 +243,54 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             onSecondary = { launchOp { library.set(AutoBackupFolderPref, null); getString(Res.string.data_auto_off) } },
         ) { folderPicker.launch() }
     }
+}
+
+@Composable
+private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var url by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(Res.string.data_add_feed)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    url, { url = it }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.data_add_feed_url)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+                if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.md))
+                error?.let {
+                    Text(stringResource(Res.string.data_add_feed_error, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            ConfirmButton(
+                stringResource(Res.string.data_add_feed_action), Icons.Default.Add,
+                {
+                    busy = true; error = null
+                    scope.launch {
+                        try {
+                            library.addRssFeed(url.trim())
+                            onDismiss()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = e.errorText()
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = url.isNotBlank() && !busy,
+            )
+        },
+        dismissButton = { TextButton(onDismiss, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
+    )
 }
 
 /** Writes a due auto-backup into the chosen folder; start-up runs it. */
