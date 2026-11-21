@@ -67,4 +67,8 @@ public fun Library.sourceStats(source: String): Flow<SourceStats> = pref(sourceS
 
 /** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
 public suspend fun Library.isHeavyLoad(source: String): Boolean =
-    source != RSS_SOURCE && (prefValue(sourceStatsPref(source)).heavy || db.subscriptions().countOf(source) > HEAVY_SUBSCRIPTIONS)
+    heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
+
+// why: the one heavy-load rule between rounds; the lambdas keep RSS and a stored heavy flag from costing a read
+internal inline fun heavyNow(source: String, stats: () -> SourceStats, subscriptions: () -> Int): Boolean =
+    source != RSS_SOURCE && (stats().heavy || subscriptions() > HEAVY_SUBSCRIPTIONS)

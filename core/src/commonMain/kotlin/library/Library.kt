@@ -31,6 +31,7 @@ public class Library(
     public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     public val clock: () -> Long = { System.currentTimeMillis() },
     public val chatConnector: ChatConnector = KtorChatConnector(),
+    public val pacers: Pacers = Pacers(),
 ) {
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
@@ -44,15 +45,12 @@ public class Library(
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
     internal val categorizing: Mutex = Mutex()
-    internal val refreshLock: Mutex = Mutex()
-    internal val retries: java.util.concurrent.ConcurrentHashMap<String, Job> = java.util.concurrent.ConcurrentHashMap()
-    internal val updateState: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
+    internal val refreshing: Refresh by lazy { Refresh(this) }
     /** Whether a refresh round runs and its progress, for every screen. */
-    public val updates: StateFlow<UpdatesState> get() = updateState
+    public val updates: StateFlow<UpdatesState> get() = refreshing.state
     @Volatile internal var avatarJob: Job? = null
     internal val onScreenAvatars: Mutex = Mutex()
     internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-    public val pacers: Pacers = Pacers()
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
