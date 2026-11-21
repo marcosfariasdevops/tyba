@@ -272,3 +272,13 @@ internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
 
 @Composable
 internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)
+
+/** Extensions settings, searched from Settings. */
+internal val ExtensionsSearch = listOf(
+    SettingEntry(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos),
+    SettingEntry(SettingsSection.INSTALLED, Res.string.ext_installed_title),
+    SettingEntry(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint),
+    SettingEntry(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger),
+    SettingEntry(SettingsSection.AVAILABLE, Res.string.ext_available_title),
+    SettingEntry(SettingsSection.MANUAL_INSTALL, Res.string.ext_manual_title),
+)

@@ -189,3 +189,11 @@ private fun UrlDialog(current: String, onDismiss: () -> Unit, onSave: (String) -
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
+
+/** Network settings (proxy, DNS-over-HTTPS), searched from Settings. */
+internal val NetworkSearch = listOf(
+    SettingEntry(SettingsSection.NETWORK, Res.string.net_proxy, Res.string.net_proxy_hint),
+    SettingEntry(SettingsSection.NETWORK, Res.string.net_doh, Res.string.net_doh_hint),
+    SettingEntry(SettingsSection.NETWORK, Res.string.net_doh_filter),
+    SettingEntry(SettingsSection.NETWORK, Res.string.net_doh_url, Res.string.net_doh_url_hint),
+)

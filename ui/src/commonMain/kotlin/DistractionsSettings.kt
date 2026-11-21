@@ -34,3 +34,15 @@ private fun PrefSwitch(library: Library, pref: Pref<Boolean>, tag: String, title
     val on = rememberPref(library, pref)
     Box(Modifier.testTag(tag)) { SwitchRow(stringResource(title), stringResource(hint), on.value) { on.set(it) } }
 }
+
+/** Distractions settings, searched from Settings. */
+internal val DistractionsSearch = listOf(
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.distractions_shorts, Res.string.distractions_shorts_hint),
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.distractions_lives, Res.string.distractions_lives_hint),
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.distractions_up_next, Res.string.distractions_up_next_hint),
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.distractions_explore, Res.string.distractions_explore_hint),
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.distractions_members_only, Res.string.distractions_members_only_hint),
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.distractions_comments, Res.string.distractions_comments_hint),
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.hidden_words_title, Res.string.hidden_words_hint),
+    SettingEntry(SettingsSection.DISTRACTIONS, Res.string.hidden_channels_title, Res.string.hidden_channels_hint),
+)

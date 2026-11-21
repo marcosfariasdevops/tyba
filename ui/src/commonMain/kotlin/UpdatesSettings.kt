@@ -221,3 +221,17 @@ private fun ChannelsDialog(library: Library, source: String, name: String, onDis
         confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
     )
 }
+
+/** Updates and notifications settings, searched from Settings. */
+internal val UpdatesSearch = listOf(
+    SettingEntry(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint),
+    SettingEntry(SettingsSection.NOTIFICATIONS, Res.string.notify_every),
+    SettingEntry(SettingsSection.UPDATES_SMART, Res.string.updates_smart, Res.string.updates_smart_hint),
+    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_feed, Res.string.autoload_hint),
+    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_comments, Res.string.autoload_hint),
+    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_search, Res.string.autoload_hint),
+    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_channel, Res.string.autoload_hint),
+    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_explore, Res.string.autoload_hint),
+    SettingEntry(SettingsSection.UPDATES_SOURCES, Res.string.updates_channels, Res.string.updates_channels_hint),
+    SettingEntry(SettingsSection.UPDATES_SOURCES, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint),
+)

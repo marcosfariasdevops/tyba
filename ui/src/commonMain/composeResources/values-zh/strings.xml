@@ -51,4 +51,7 @@
     <string name="settings_group_watching">观看</string>
     <string name="settings_group_library">媒体库</string>
     <string name="settings_group_app">应用</string>
+    <string name="settings_search">搜索设置</string>
+    <string name="settings_search_clear">清除搜索</string>
+    <string name="settings_search_none">没有与“%1$s”匹配的设置</string>
 </resources>

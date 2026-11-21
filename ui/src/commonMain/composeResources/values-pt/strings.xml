@@ -51,4 +51,7 @@
     <string name="settings_group_watching">Assistir</string>
     <string name="settings_group_library">Biblioteca</string>
     <string name="settings_group_app">App</string>
+    <string name="settings_search">Buscar nas configurações</string>
+    <string name="settings_search_clear">Limpar busca</string>
+    <string name="settings_search_none">Nenhuma configuração corresponde a “%1$s”</string>
 </resources>
