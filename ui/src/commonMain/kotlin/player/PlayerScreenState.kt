@@ -1,0 +1,185 @@
+package io.gitlab.marcosfariasdev.tyba.ui.player
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.addBookmark
+import io.gitlab.marcosfariasdev.tyba.core.player.ControlsAutoHide
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerNotice
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.core.player.shownVolume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
+
+internal enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments, Sleep }
+
+internal const val SEEK_STEP_MS = 10_000L
+private const val FLASH_MS = 500L
+private const val SEEK_BADGE_MS = 800L
+
+/** What the expanded player's snackbar shows; the screen picks the words. */
+internal sealed interface PlayerSnack {
+    /** A segment was skipped; [undo] goes back to its start. */
+    class Skipped(val segment: Segment, val undo: () -> Unit) : PlayerSnack
+    /** The segment can be skipped on request; [accept] skips it. */
+    class AskSkip(val segment: Segment, val accept: () -> Unit) : PlayerSnack
+    /** Playback failed with [message] and the screen does not already show it. */
+    class Failed(val message: String) : PlayerSnack
+    /** A screenshot went to [where], or failed when null. */
+    class Screenshot(val where: String?) : PlayerSnack
+    class BookmarkSaved(val atMillis: Long) : PlayerSnack
+}
+
+/**
+ * The expanded player's view state and its rules, apart from rendering. Key actions, pointer input and the window go in;
+ * the view state and [snacks] come out. Playback itself stays with the [PlayerUi.controller]. [scope] runs the badge
+ * timers, the auto-hide timer, screenshots and bookmark saves.
+ */
+internal class PlayerScreenState(
+    private val player: PlayerUi,
+    private val scope: CoroutineScope,
+    private val onCollapse: () -> Unit,
+    panelOpen: Boolean = true,
+    private val now: () -> Long = TimeSource.Monotonic.markNow().let { mark -> { mark.elapsedNow().inWholeMilliseconds } },
+) {
+    private val controller get() = player.controller
+    private val engine get() = player.platform.engine
+    private val windowMode get() = player.platform.windowMode
+
+    var theater by mutableStateOf(false); private set
+    /** The side or stacked panel; theater leaves it as it is and only hides it while on. */
+    var panelOpen by mutableStateOf(panelOpen); private set
+    var showStats by mutableStateOf(false); private set
+    var menu by mutableStateOf<Menu?>(null)
+    // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
+    var controlsFocused by mutableStateOf(false)
+    // why: the last pointer decides what a tap on the video means, so a touchscreen laptop or a phone with a mouse each get their own
+    var touch by mutableStateOf(false); private set
+    /** The volume a drag on the video is setting, while one is in progress. */
+    var dragVolume by mutableStateOf<Float?>(null); private set
+    /** The play or pause badge after a click: true for play. */
+    var flash by mutableStateOf<Boolean?>(null); private set
+    /** The double-tap seek total in ms, shown on its side while taps keep coming. */
+    var seekBadge by mutableStateOf<Long?>(null); private set
+    /** Where the bookmark being noted sits; the note dialog is up while set. */
+    var bookmarkAt by mutableStateOf<Long?>(null); private set
+
+    private var autoHide by mutableStateOf(ControlsAutoHide())
+    val controlsShown: Boolean get() = autoHide.shown
+
+    private val own = MutableSharedFlow<PlayerSnack>(extraBufferCapacity = 16)
+    /** Everything the snackbar shows: the controller's notices and this screen's own results. */
+    val snacks: Flow<PlayerSnack> = merge(controller.notices.mapNotNull(::snackFor), own)
+
+    private var flashJob: Job? = null
+    private var seekJob: Job? = null
+    private var hideJob: Job? = null
+
+    /** A key action: the controller's first; what it leaves belongs to the window and this screen. */
+    fun perform(a: PlayerAction) {
+        if (!controller.perform(a)) when (a) {
+            PlayerAction.ToggleFullscreen -> toggleFullscreen()
+            PlayerAction.ToggleTheater -> toggleTheater()
+            PlayerAction.Screenshot -> shoot()
+            PlayerAction.ToggleStats -> toggleStats()
+            PlayerAction.AddBookmark -> addBookmark()
+            else -> {}
+        }
+    }
+
+    /** Back or Escape: leaves fullscreen first, then collapses the player. */
+    fun collapse() { if (windowMode.fullscreen.value) windowMode.setFullscreen(false) else onCollapse() }
+
+    fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
+    fun toggleTheater() { theater = !theater }
+    fun togglePanel() { panelOpen = !panelOpen }
+    fun toggleStats() { showStats = !showStats }
+
+    /** Opens the note dialog at the current position, unless the item is live, loading or failed. */
+    fun addBookmark() {
+        // why: the spot is the position when the button or key is pressed, not when the dialog is confirmed
+        if (controller.nowPlaying.value?.let { !it.live && !it.loading && it.error == null } == true) bookmarkAt = engine.state.value.positionMillis
+    }
+
+    /** Saves a bookmark on [item] at [atMillis] with [note]; the dialog closes on its own. */
+    fun saveBookmark(item: PlayItem, atMillis: Long, note: String) {
+        scope.launch {
+            player.library.addBookmark(item, atMillis, note)
+            own.emit(PlayerSnack.BookmarkSaved(atMillis))
+        }
+    }
+
+    fun dismissBookmark() { bookmarkAt = null }
+
+    fun shoot() {
+        scope.launch { own.emit(PlayerSnack.Screenshot(player.platform.screenshots.save())) }
+    }
+
+    /** A key press or pointer event: keeps the controls up. */
+    fun poke() = updateAutoHide(autoHide.interact(now()))
+
+    /** Call when playback, [menu] or [controlsFocused] changes. */
+    fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, menu != null, controlsFocused, now()))
+
+    /** A pointer event on the video; [touch] says whether it came from a touchscreen, null when it carries no pointer. */
+    fun pointer(touch: Boolean?) { touch?.let { this.touch = it }; poke() }
+
+    // why: the convention of YouTube and most web players: a click plays or pauses and a double-click toggles fullscreen; a tap on touch shows or hides the controls
+    fun tap() {
+        val playing = engine.state.value.playing
+        if (touch) updateAutoHide(autoHide.tap(playing, now()))
+        else {
+            flash = !playing
+            flashJob?.cancel()
+            flashJob = scope.launch { delay(FLASH_MS); flash = null }
+            controller.togglePlay()
+        }
+    }
+
+    /** A double tap on the [forward] or back half; seeks on touch when [seekGesture] is on. */
+    fun doubleTap(forward: Boolean, seekGesture: Boolean) {
+        if (!touch) toggleFullscreen()
+        else if (seekGesture) {
+            val step = if (forward) SEEK_STEP_MS else -SEEK_STEP_MS
+            controller.seekBy(step)
+            // why: repeated double-taps on one side add up in the badge, as on YouTube
+            seekBadge = seekBadge.let { if (it != null && (it > 0) == forward) it + step else step }
+            seekJob?.cancel()
+            seekJob = scope.launch { delay(SEEK_BADGE_MS); seekBadge = null }
+        }
+    }
+
+    /** A volume drag by [fraction] of the video's height. */
+    fun dragVolume(fraction: Float) {
+        val v = ((dragVolume ?: shownVolume(engine.state.value)) + fraction).coerceIn(0f, 1f)
+        dragVolume = v
+        controller.setVolume(v)
+    }
+
+    fun endVolumeDrag() { dragVolume = null }
+
+    private fun updateAutoHide(next: ControlsAutoHide) {
+        val before = autoHide.hideAt
+        autoHide = next
+        val at = next.hideAt
+        if (at == before && hideJob?.isActive == true) return
+        hideJob?.cancel()
+        hideJob = at?.let { scope.launch { delay(it - now()); autoHide = autoHide.tick(it) } }
+    }
+
+    /** What the snackbar shows for a controller notice: undo for a skip, accept for an offer, and a failure the screen does not already show. */
+    fun snackFor(n: PlayerNotice): PlayerSnack? = when (n) {
+        is PlayerNotice.Skipped -> PlayerSnack.Skipped(n.segment) { controller.undoSkip(n.segment) }
+        is PlayerNotice.AskSkip -> PlayerSnack.AskSkip(n.segment) { controller.acceptSkip(n.segment) }
+        is PlayerNotice.Failed -> if (controller.nowPlaying.value?.error != n.message) PlayerSnack.Failed(n.message) else null
+    }
+}
