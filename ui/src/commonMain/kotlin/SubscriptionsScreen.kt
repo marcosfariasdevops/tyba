@@ -191,7 +191,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                             val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
                                 ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
                                 sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                            val open = { shell.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+                            val open = { shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
                             Box {
                                 if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
                                 else ChannelCell(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
@@ -200,7 +200,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                         }
                         is SubscriptionRow.Linked -> {
                             val c = row.creator
-                            val open = { shell.openCreator(CreatorRoute(c.id, c.name)) }
+                            val open = { shell.nav.openCreator(CreatorRoute(c.id, c.name)) }
                             Box {
                                 CreatorEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
                                 DropdownMenu(menu, { menu = false }) {

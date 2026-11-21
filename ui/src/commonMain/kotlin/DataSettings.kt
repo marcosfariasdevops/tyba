@@ -194,7 +194,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             stringResource(Res.string.failed_title),
             hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),
             modifier = Modifier.testTag("failed-entry"),
-            onClick = LocalShell.current.openFailedSubscriptions,
+            onClick = LocalShell.current.nav::openFailedSubscriptions,
         ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
         ChoiceRow(
             stringResource(Res.string.data_category_mode), stringResource(modeHint),
