@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.21.0"
+public const val API_VERSION: String = "1.22.0"
 
 @Serializable
 public enum class Capability {
@@ -153,6 +153,7 @@ public enum class CreatorTab {
     @SerialName("community") COMMUNITY,
 }
 
+/** A channel's header. [tags] (API 1.22.0): the source's own tags or keywords for the channel, as it shows them; empty when it has none. */
 @Serializable
 public data class Creator(
     val id: String,
@@ -166,6 +167,7 @@ public data class Creator(
     val tabs: List<CreatorTab> = emptyList(),
     val avatars: List<SizedImage> = emptyList(),
     val banners: List<SizedImage> = emptyList(),
+    val tags: List<String> = emptyList(),
 )
 
 @Serializable
