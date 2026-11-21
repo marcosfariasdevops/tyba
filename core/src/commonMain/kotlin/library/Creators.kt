@@ -168,13 +168,14 @@ public suspend fun Library.setCreatorAvatar(id: Long, key: SubKey) {
     db.creators().setAvatar(id, key.source, key.creatorId)
 }
 
-/** Sets the user groups of every subscription in [keys] (a creator's members) to [groupIds]; their categories stay. */
+/** Sets the chosen-list groups of every subscription in [keys] (a creator's members) to [groupIds]; their categories stay, and groups that take channels by a rule ignore [groupIds]. */
 public suspend fun Library.setGroupsOfAll(keys: Collection<SubKey>, groupIds: Set<Long>) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
+            val listing = listingGroups(groupIds)
             for (k in keys) {
                 db.groups().clearUserGroupsOf(k.source, k.creatorId)
-                db.groups().addMembers(groupIds.map { GroupMember(it, k.source, k.creatorId) })
+                db.groups().addMembers(listing.map { GroupMember(it, k.source, k.creatorId) })
             }
         }
     }

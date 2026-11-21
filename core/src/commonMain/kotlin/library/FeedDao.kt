@@ -7,9 +7,13 @@ import kotlinx.coroutines.flow.Flow
 
 private const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis IS NULL, f.publishedAtMillis DESC, f.fetchedAtMillis DESC LIMIT :limit"
 
-// why: a flag per set, because an empty set means "any" and not "none"; a group holds a creator when it holds any of its subscriptions (ADR 0027)
+/** How [FeedDao] matches a subscription against the `matched` keys of a name-match group: source and creator id joined by char 31. */
+internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
+
+// why: a flag per set, because an empty set means "any" and not "none"; a group holds a creator when it holds any of its subscriptions (ADR 0027);
+// a name-match group's subscriptions come matched in Kotlin (ADR 0029), already with their linked ones
 private const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
-    "(:noGroup OR ((:allChannels OR EXISTS (SELECT 1 FROM group_members m WHERE m.groupId = :groupId AND m.source = f.source AND m.creatorId = f.creatorId) " +
+    "(:noGroup OR ((:allChannels OR (f.source || char(31) || f.creatorId) IN (:matched) OR EXISTS (SELECT 1 FROM group_members m WHERE m.groupId = :groupId AND m.source = f.source AND m.creatorId = f.creatorId) " +
     "OR EXISTS (SELECT 1 FROM linked_members y JOIN linked_members x ON x.linkId = y.linkId JOIN group_members m ON m.source = x.source AND m.creatorId = x.creatorId " +
     "WHERE y.source = f.source AND y.creatorId = f.creatorId AND m.groupId = :groupId)) " +
     "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
@@ -29,21 +33,21 @@ public interface FeedDao {
     /** The newest [limit] items that pass the group and the filter's types and sources; see [Library.feed] for the arguments. */
     @Query(FEED_WHERE + NEWEST_FIRST)
     public fun observeFiltered(
-        noGroup: Boolean, allChannels: Boolean, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
+        noGroup: Boolean, allChannels: Boolean, matched: List<String>, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
         anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, showShorts: Boolean, showLives: Boolean, showWatched: Boolean, anyFrequency: Boolean, frequencies: List<String>, limit: Int,
     ): Flow<List<FeedItem>>
 
     /** Like [observeFiltered], keeping only items whose subscription's category is one of [categories]. */
     @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories))" + NEWEST_FIRST)
     public fun observeFilteredByChannelCategory(
-        noGroup: Boolean, allChannels: Boolean, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
+        noGroup: Boolean, allChannels: Boolean, matched: List<String>, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
         anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, showShorts: Boolean, showLives: Boolean, showWatched: Boolean, anyFrequency: Boolean, frequencies: List<String>, categories: List<String>, limit: Int,
     ): Flow<List<FeedItem>>
 
     /** Like [observeFiltered], keeping only items whose own category is one of [categories]. */
     @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories))" + NEWEST_FIRST)
     public fun observeFilteredByItemCategory(
-        noGroup: Boolean, allChannels: Boolean, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
+        noGroup: Boolean, allChannels: Boolean, matched: List<String>, groupId: Long, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
         anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, showShorts: Boolean, showLives: Boolean, showWatched: Boolean, anyFrequency: Boolean, frequencies: List<String>, categories: List<String>, limit: Int,
     ): Flow<List<FeedItem>>
 
