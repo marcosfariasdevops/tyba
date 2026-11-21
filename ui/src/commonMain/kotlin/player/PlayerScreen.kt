@@ -38,8 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Avatar
-import io.gitlab.marcosfariasdev.tyba.ui.compactCount
-import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -707,11 +705,7 @@ private fun Details(
                 )
             }
         }
-        val meta = listOfNotNull(
-            n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
-            n.detail?.category?.let { categoryLabelOrSourceName(it) },
-        ).joinToString(" · ")
-        if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PlayerStats(n.detail, Modifier.padding(top = Spacing.md))
         n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.md).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md)) {
                 LinkedText(it, LinkContext(n.item.source, n.item.sourceId), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, current = n.item, onSeek = onSeek)
