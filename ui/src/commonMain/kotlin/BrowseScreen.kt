@@ -201,7 +201,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             if (searchable.isEmpty()) {
                 EmptyState(
                     Icons.Default.Explore, stringResource(Res.string.browse_no_extensions),
-                    actionLabel = stringResource(Res.string.browse_open_extensions), onAction = { shell.openSettings(SettingsCategory.EXTENSIONS) },
+                    actionLabel = stringResource(Res.string.browse_open_extensions), onAction = { shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
                 )
                 return@Column
             }

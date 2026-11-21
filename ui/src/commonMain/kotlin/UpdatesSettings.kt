@@ -177,7 +177,7 @@ private fun SourceCard(library: Library, o: SourceOverview, name: String) {
     SettingRow(stringResource(Res.string.updates_channels), stringResource(Res.string.updates_channels_hint), onClick = { channels = true })
     if (o.source != RSS_SOURCE) SettingRow(
         stringResource(Res.string.updates_rate_limit), stringResource(Res.string.updates_rate_limit_hint),
-        onClick = { requestedExtensionPage.value = o.source; shell.openSettings(SettingsCategory.EXTENSIONS) },
+        onClick = { requestedExtensionPage.value = o.source; shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
     ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
     if (channels) ChannelsDialog(library, o.source, name) { channels = false }
 }

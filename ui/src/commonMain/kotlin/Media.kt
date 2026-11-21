@@ -277,7 +277,7 @@ internal class ItemAction(val label: String, val icon: ImageVector, val enabled:
 internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     val id = item.creatorId ?: return null
     val shell = LocalShell.current
-    return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
+    return { shell.nav.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
 /** The one item menu: [extra], channel, like, dislike, watch later, save to playlist, then play next, add to queue, download and download audio (when the item can be downloaded), open in browser. */

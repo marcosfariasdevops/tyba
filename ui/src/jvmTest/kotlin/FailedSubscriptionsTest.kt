@@ -6,11 +6,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class FailedSubscriptionsTest {
@@ -46,10 +45,9 @@ class FailedSubscriptionsTest {
     @Test
     fun settingsEntryOpensPage() = runComposeUiTest {
         val library = seeded(testDatabase())
-        var opened = false
-        val shell = Shell(rail = false, wide = false, openSettings = {}, openChannel = {}, reselectedRoutes = MutableSharedFlow(), openFailedSubscriptions = { opened = true })
-        setContent { TestHost(library, shell = shell) { SettingsScreen(library, SettingsSection.SUBSCRIPTIONS, {}, null) } }
+        val stack = ListStack()
+        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(library, SettingsSection.SUBSCRIPTIONS, {}, null) } }
         onNodeWithTag("failed-entry").performClick()
-        assertTrue(opened)
+        assertEquals(Routes.FAILED_SUBSCRIPTIONS, stack.top)
     }
 }

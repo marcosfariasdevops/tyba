@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -61,9 +60,13 @@ internal fun testShell(
     rail: Boolean = false,
     wide: Boolean = false,
     topNav: Boolean = false,
-    reselected: MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 1),
+    stack: ListStack = ListStack(),
     openChannel: (ChannelRoute) -> Unit = {},
-): Shell = Shell(rail = rail, wide = wide, openSettings = {}, openChannel = openChannel, reselectedRoutes = reselected, topNav = topNav)
+): Shell {
+    stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
+    val layout = when { rail -> NavLayout.RAIL; topNav -> NavLayout.TOP; else -> NavLayout.BOTTOM }
+    return Shell(Navigator(stack, PlayerSheet()::expanded).also { it.layout = layout }, layout, wide)
+}
 
 @Composable
 internal fun TestHost(
