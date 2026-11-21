@@ -53,10 +53,8 @@ import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.fromBookmarkData
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
-import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
-import io.gitlab.marcosfariasdev.tyba.core.library.ImportResult
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.categoryMode
@@ -65,10 +63,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.clearCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
-import io.gitlab.marcosfariasdev.tyba.core.library.importFreeTube
-import io.gitlab.marcosfariasdev.tyba.core.library.importNewPipe
-import io.gitlab.marcosfariasdev.tyba.core.library.importOpml
-import io.gitlab.marcosfariasdev.tyba.core.library.importTakeout
+import io.gitlab.marcosfariasdev.tyba.core.library.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.core.library.importFile
 import io.gitlab.marcosfariasdev.tyba.core.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
@@ -107,19 +103,10 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
 
     val importer = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
         if (file != null) launchOp {
-            val name = file.name.lowercase()
-            val r: ImportResult? = when {
-                name.endsWith(".opml") || name.endsWith(".xml") -> library.importOpml(file.readString())
-                name.endsWith(".csv") -> library.importTakeout(file.readString())
-                name.endsWith(".zip") -> library.importNewPipe(file.readBytes())
-                name.endsWith(".json") -> file.readBytes().let {
-                    if (it.decodeToString().contains("\"app_version\"")) library.importNewPipe(it) else library.importFreeTube(it.decodeToString())
-                }
-                name.endsWith(".db") -> library.importFreeTube(file.readString())
-                else -> null
+            when (val o = library.importFile(file.name, file.readBytes())) {
+                ImportOutcome.Unknown -> getString(Res.string.data_unknown_type)
+                is ImportOutcome.Imported -> o.result.let { getString(Res.string.data_import_result, it.added, it.existing, it.groups, it.skipped) }
             }
-            if (r == null) getString(Res.string.data_unknown_type)
-            else getString(Res.string.data_import_result, r.added, r.existing, r.groups, r.skipped)
         }
     }
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->

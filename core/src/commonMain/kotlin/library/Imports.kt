@@ -143,3 +143,26 @@ public suspend fun Library.importNewPipe(bytes: ByteArray): ImportResult {
     val zip = bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() && bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
     return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 }
+
+/** Which import file kinds [importFile] knows, chosen from the file name (and, for JSON, its content). */
+public sealed interface ImportOutcome {
+    public data class Imported(val result: ImportResult) : ImportOutcome
+    public data object Unknown : ImportOutcome
+}
+
+/**
+ * Imports a subscription file, choosing the parser from [name]'s extension.
+ * why: a .json is NewPipe when it carries "app_version", otherwise FreeTube.
+ */
+public suspend fun Library.importFile(name: String, bytes: ByteArray): ImportOutcome {
+    val n = name.lowercase()
+    val result = when {
+        n.endsWith(".opml") || n.endsWith(".xml") -> importOpml(bytes.decodeToString())
+        n.endsWith(".csv") -> importTakeout(bytes.decodeToString())
+        n.endsWith(".zip") -> importNewPipe(bytes)
+        n.endsWith(".json") -> if (bytes.decodeToString().contains("\"app_version\"")) importNewPipe(bytes) else importFreeTube(bytes.decodeToString())
+        n.endsWith(".db") -> importFreeTube(bytes.decodeToString())
+        else -> return ImportOutcome.Unknown
+    }
+    return ImportOutcome.Imported(result)
+}

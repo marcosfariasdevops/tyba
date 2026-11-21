@@ -81,4 +81,23 @@ class ImportsTest {
         assertEquals(ImportResult(0, 2, 2, 1), lib.importNewPipe(bytes))
         assertFailsWith<IllegalArgumentException> { parseNewPipeZip(ByteArrayOutputStream().also { ZipOutputStream(it).use { z -> z.putNextEntry(ZipEntry("x")); z.closeEntry() } }.toByteArray()) }
     }
+
+    @Test
+    fun importFileDispatchesByNameAndSniff() = runTest {
+        fun imported(r: ImportOutcome) = (r as ImportOutcome.Imported).result
+        val lib = testLibrary()
+        assertEquals(3, imported(lib.importFile("Subs.CSV", takeout.encodeToByteArray())).added)
+        assertEquals(ImportResult(0, 3, 0), imported(lib.importFile("s.csv", takeout.encodeToByteArray())))
+        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().importFile("ft.db", freeTube.encodeToByteArray())))
+        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().importFile("ft.json", freeTube.encodeToByteArray())))
+        val np = """{"app_version":"0.27","subscriptions":[{"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"}]}"""
+        assertEquals(ImportResult(1, 0, 0), imported(testLibrary().importFile("np.json", np.encodeToByteArray())))
+        val opml = """<opml version="2.0"><body><outline type="rss" text="A" xmlUrl="https://a.com/rss"/></body></opml>"""
+        assertEquals(1, imported(testLibrary().importFile("a.opml", opml.encodeToByteArray())).added)
+        assertEquals(1, imported(testLibrary().importFile("a.xml", opml.encodeToByteArray())).added)
+        val emptyZip = ByteArrayOutputStream().also { ZipOutputStream(it).use { z -> z.putNextEntry(ZipEntry("x")); z.closeEntry() } }.toByteArray()
+        assertFailsWith<IllegalArgumentException> { lib.importFile("np.zip", emptyZip) }
+        assertEquals(ImportOutcome.Unknown, lib.importFile("notes.txt", "garbage".encodeToByteArray()))
+        assertEquals(ImportOutcome.Unknown, lib.importFile("noext", ByteArray(0)))
+    }
 }
