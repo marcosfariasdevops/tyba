@@ -33,6 +33,8 @@ class UpdateStatsTest {
         assertFalse(a.heavy)
         assertEquals(1, all.getValue("b").subscriptions)
         assertEquals("a", l.updateOverview().first().first().source)
+        l.set(sourceStatsPref("b"), SourceStats(heavy = true))
+        assertEquals(l.isHeavyLoad("b"), l.updateOverview().first().first { it.source == "b" }.heavy)
     }
 
     @Test fun channelLinesCarryCadenceAndNextCheck() = runBlocking<Unit> {
