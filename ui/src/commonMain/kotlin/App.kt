@@ -202,6 +202,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             LaunchedEffect(scanned) { navigator.openSettings(SettingsCategory.DEVICES) }
             PairDialog(library, scanned) { pairLink.value = null }
         }
+        CrashPrompt()
 
         // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
         BoxWithConstraints(Modifier.fillMaxSize().mouseNavigation(navigator)) {
