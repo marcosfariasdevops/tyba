@@ -118,11 +118,11 @@ public suspend fun Library.removeUnmatched(id: Long) {
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
 private const val KNOWN_CHUNK: Int = 400
 
-/** Call inside a transaction. Appends [allItems] that match and no hidden word hides (ADR 0026), oldest first, skipping ones already in or removed by hand. */
+/** Call inside a transaction. Appends [allItems] that match and no hidden word or members-only switch hides (ADR 0022, 0026), oldest first, skipping ones already in or removed by hand. */
 internal suspend fun Library.collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
     if (allItems.isEmpty()) return
     val d = distractionsNow()
-    val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST)) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
+    val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST) || d.hideMembersOnly) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
     if (items.isEmpty()) return
     val smart = only?.let(::listOf) ?: db.playlists().listSmart()
     if (smart.isEmpty()) return

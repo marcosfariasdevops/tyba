@@ -62,6 +62,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -114,14 +115,17 @@ import org.jetbrains.compose.resources.stringResource
 /** The app's one snackbar: [show] returns at once and outlives the screen that called it. */
 internal class Notices(val host: SnackbarHostState, private val scope: CoroutineScope) {
     fun show(message: String, action: String? = null, onAction: () -> Unit = {}) {
-        scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
+        scope.launch { if (host.showSnackbar(message, action, duration = durationFor(action)) == SnackbarResult.ActionPerformed) onAction() }
     }
 
     /** Like [show], for an action that suspends; the caller is not held while the snackbar is up. */
     fun showSuspending(message: String, action: String, onAction: suspend () -> Unit) {
-        scope.launch { if (host.showSnackbar(message, action) == SnackbarResult.ActionPerformed) onAction() }
+        scope.launch { if (host.showSnackbar(message, action, duration = durationFor(action)) == SnackbarResult.ActionPerformed) onAction() }
     }
 }
+
+// why: Material 3 keeps a snackbar with an action up until dismissed, so an action snackbar names a finite duration
+private fun durationFor(action: String?) = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long
 
 /** Shows what start-up or a refresh round wants the user told; a refresh failure offers to show the failed subscriptions. */
 internal suspend fun Notices.show(notice: StartupNotice, nav: Navigator) = when (notice) {
@@ -141,10 +145,10 @@ internal fun ThemedSnackbarHost(state: SnackbarHostState, modifier: Modifier = M
             data,
             Modifier.padding(Spacing.md),
             shape = MaterialTheme.shapes.medium,
-            containerColor = colors.inverseSurface,
-            contentColor = colors.inverseOnSurface,
-            actionColor = colors.inversePrimary,
-            dismissActionContentColor = colors.inverseOnSurface,
+            containerColor = colors.surfaceContainerHighest,
+            contentColor = colors.onSurface,
+            actionColor = colors.primary,
+            dismissActionContentColor = colors.onSurface,
         )
     }
 }

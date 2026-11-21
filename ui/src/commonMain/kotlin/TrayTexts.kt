@@ -18,5 +18,8 @@ suspend fun newUploadsSummary(count: Int): String = getPluralString(Res.plurals.
 /** The notification shown the first time closing the window leaves the app in the tray. */
 suspend fun inTrayNotice(): Pair<String, String> = getString(Res.string.tray_still_running) to getString(Res.string.tray_still_running_hint)
 
+/** The desktop's notice after it ran out of memory, pointing at [crashLog]. */
+suspend fun outOfMemoryNotice(crashLog: String): String = getString(Res.string.out_of_memory_notice, crashLog)
+
 /** The label of a desktop notification's Open action. */
 suspend fun openActionLabel(): String = getString(Res.string.tray_open)

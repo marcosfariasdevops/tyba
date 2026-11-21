@@ -60,10 +60,10 @@ public fun writeOpml(subs: List<Subscription>, groups: List<Group>, members: Lis
             (s.url?.let { " htmlUrl=\"${esc(it)}\"" } ?: "") + "/>"
     }
     val bySub = subs.associateBy { it.key }
-    val listed = groups.filter { !it.allChannels }.map { it.id }.toSet()
+    val listed = groups.filter { it.listsChannels }.map { it.id }.toSet()
     val grouped = members.filter { it.groupId in listed }.map { SubKey(it.source, it.creatorId) }.toSet()
     val out = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n<head><title>tyba subscriptions</title></head>\n<body>\n")
-    for (g in groups.sortedBy { it.position }.filter { !it.allChannels }) {
+    for (g in groups.sortedBy { it.position }.filter { it.listsChannels }) {
         val lines = members.filter { it.groupId == g.id }.mapNotNull { bySub[SubKey(it.source, it.creatorId)] }.mapNotNull { line(it, "    ") }
         out.append("  <outline text=\"${esc(g.name)}\" title=\"${esc(g.name)}\">\n")
         lines.forEach { out.append(it).append('\n') }

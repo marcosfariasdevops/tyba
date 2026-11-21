@@ -77,6 +77,46 @@ class FeedTest {
         assertEquals(listOf("1", "2"), l.ids(null, f = FeedFilter(sources = setOf("a"))))
     }
 
+    @Test fun textMatchesTitleOrChannelWithinTheFilter() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "Cooking Club"), Subscription("a", "c2", "Tech"), Subscription("b", "c3", "Tech")))
+        l.db.feed().upsertAll(listOf(
+            FeedItem("a", "1", "c1", "Cooking Club", ContentType.VIDEO, "Pasta night", "u1", publishedAtMillis = 3),
+            FeedItem("a", "2", "c2", "Tech", ContentType.PODCAST, "New pasta maker", "u2", publishedAtMillis = 2),
+            FeedItem("b", "3", "c3", "Tech", ContentType.VIDEO, "Kernel 100% done", "u3", publishedAtMillis = 1),
+        ))
+        suspend fun ids(text: String, f: FeedFilter = none) = l.feed(f, text = text).first().map { it.itemId }
+        assertEquals(listOf("1", "2"), ids("PASTA"))
+        assertEquals(listOf("1"), ids("cooking"))
+        assertEquals(listOf("2", "3"), ids("tech"))
+        assertEquals(listOf("2"), ids("pasta", FeedFilter(types = setOf(ContentType.PODCAST))))
+        assertEquals(listOf("3"), ids("100%"))
+        assertEquals(emptyList(), ids("_"))
+        assertEquals(listOf("1", "2", "3"), ids("  "))
+    }
+
+    @Test fun tiedItemsKeepTheirOrderAsTheLimitGrows() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1"), Subscription("b", "c1", "c1")))
+        l.db.feed().upsertAll((0 until 30).map { item("i$it", source = if (it % 2 == 0) "a" else "b", at = 5) })
+        val all = l.feed(none, limit = 30).first()
+        assertEquals(all.sortedWith(newestFirst), all)
+        for (n in listOf(5, 10, 20)) assertEquals(all.take(n), l.feed(none, limit = n).first())
+    }
+
+    @Test fun nameMatchGroupFollowsSubscriptionNames() = runBlocking<Unit> {
+        val l = filtered()
+        val id = l.createGroup("C1", nameTerms = setOf("C1"))
+        val narrowed = l.createGroup("C1 on b", sources = setOf("b"), nameTerms = setOf("c1"))
+        suspend fun ids(g: Long) = l.feed(none.copy(groupId = g)).first().map { it.itemId }.sorted()
+        assertEquals(listOf("1", "4"), ids(id))
+        assertEquals(listOf("4"), ids(narrowed))
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "x9", "Another c1 fan")))
+        l.db.feed().upsertAll(listOf(item("5", "a", "x9")))
+        assertEquals(listOf("1", "4", "5"), ids(id))
+        assertEquals(listOf("1", "4"), l.ids(Group(1, "g", 0), setOf(SubKey("a", "c1"), SubKey("b", "c1"))))
+    }
+
     @Test fun feedHonoursTheLimitAndFollowsGroupEdits() = runBlocking<Unit> {
         val l = filtered()
         assertEquals(2, l.feed(none, limit = 2).first().map { it.itemId }.distinct().size)

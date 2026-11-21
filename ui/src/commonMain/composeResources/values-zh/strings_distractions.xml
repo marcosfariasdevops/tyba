@@ -11,6 +11,8 @@
     <string name="distractions_up_next_hint">播放器中的相关视频。</string>
     <string name="distractions_explore">隐藏探索动态</string>
     <string name="distractions_explore_hint">“浏览”只显示搜索，不显示热门和排行。</string>
+    <string name="distractions_members_only">隐藏会员专属内容</string>
+    <string name="distractions_members_only_hint">仅频道会员可打开的视频和帖子。</string>
     <string name="distractions_explore_hidden">探索动态已隐藏。搜索想看的内容。</string>
     <string name="hidden_words_title">隐藏关键词</string>
     <string name="hidden_words_hint">标题含有这些词的内容会从动态、搜索、探索、接下来播放、智能播放列表和通知中消失。你打开的频道页仍显示全部内容。</string>

@@ -2,7 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +15,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -112,15 +117,46 @@ private fun ScrollingText(content: @Composable ColumnScope.() -> Unit) =
         Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), content = content)
     }
 
+/** One "## version - date" section of CHANGELOG.md: its [title] and the raw lines below it. */
+internal data class ChangelogRelease(val title: String, val lines: List<String>)
+
+/** Splits CHANGELOG.md into its release sections, newest first as written; text before the first `## ` heading is dropped. */
+internal fun parseChangelog(text: String): List<ChangelogRelease> {
+    val releases = mutableListOf<ChangelogRelease>()
+    var title: String? = null
+    var lines = mutableListOf<String>()
+    for (line in text.lineSequence()) {
+        if (line.startsWith("## ")) {
+            title?.let { releases += ChangelogRelease(it, lines) }
+            title = line.removePrefix("## ").trim()
+            lines = mutableListOf()
+        } else if (title != null) lines += line
+    }
+    title?.let { releases += ChangelogRelease(it, lines) }
+    return releases
+}
+
 // why: CHANGELOG.md is what `mst release` writes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
 @Composable
-private fun ColumnScope.ChangelogEntries(text: String) = text.lineSequence().forEach { line ->
-    when {
-        line.startsWith("## ") -> Text(line.removePrefix("## "), Modifier.padding(top = Spacing.lg), style = MaterialTheme.typography.titleLarge)
-        line.startsWith("### ") -> Text(
-            line.removePrefix("### "), Modifier.padding(top = Spacing.md, bottom = Spacing.xs),
-            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-        )
-        line.startsWith("- ") -> Text("•  " + line.removePrefix("- "), Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
+private fun ColumnScope.ChangelogEntries(text: String) {
+    val releases = remember(text) { parseChangelog(text) }
+    releases.forEachIndexed { index, release ->
+        var open by remember(release.title) { mutableStateOf(index == 0) }
+        Row(
+            Modifier.fillMaxWidth().padding(top = Spacing.md).clickable(onClickLabel = release.title, role = Role.Button) { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(release.title, Modifier.weight(1f).padding(vertical = Spacing.sm), style = MaterialTheme.typography.titleLarge)
+            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (open) release.lines.forEach { line ->
+            when {
+                line.startsWith("### ") -> Text(
+                    line.removePrefix("### "), Modifier.padding(top = Spacing.md, bottom = Spacing.xs),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                )
+                line.startsWith("- ") -> Text("•  " + line.removePrefix("- "), Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }

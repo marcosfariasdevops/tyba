@@ -167,6 +167,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val linkedIn by remember(route) { library.creatorLinks().map { it.of(SubKey(route.source, route.creatorId)) } }.collectAsState(null)
     val shell = LocalShell.current
     var expanded by remember(route) { mutableStateOf(false) }
+    var descriptionOverflows by remember(route) { mutableStateOf(false) }
     var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
     val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
     val tabsEnd by holder.end.collectAsState()
@@ -240,8 +241,9 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         }
                         if (compact) Row(Modifier.padding(top = Spacing.sm)) { subButton(); hideButton() }
                         c.description?.takeIf { it.isNotBlank() }?.let {
-                            LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-                            TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
+                            LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                                onTextLayout = { if (!expanded) descriptionOverflows = it.hasVisualOverflow })
+                            if (descriptionOverflows || expanded) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
                         }
                         c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                         if (!c.hasUploads) Text(

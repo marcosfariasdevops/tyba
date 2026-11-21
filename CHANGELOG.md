@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 - 2026-11-21
+
+### Added
+
+- desktop: write uncaught crashes to a local crash log and tell the user on out of memory
+- feed: search the feed and go to the newest items after an import or refresh
+- ui: pick a group's channels by name match
+- core: groups that take channels by name match
+- ui: hover preview waits for the pointer to rest
+- ui: channel avatar on feed, search and explore cards, hover preview wiring
+- ui: desktop hover preview timing and card
+- distractions: hide members-only content
+
+### Fixed
+
+- extension: stop leaking every fetched body inside the extension runtime
+- feed: keep shown items in place while pages and refreshes land
+- player: finite action snackbars, dark snackbar, scroll to video after timestamp seek, follow chapters, hide empty bookmarks tab
+- ui: selectable link text, overflow-only Show more, changelog by version
+
 ## 0.7.2 - 2026-11-21
 
 ### Fixed

@@ -38,6 +38,7 @@ public class BackupRejected(message: String) : Exception(message)
     val allChannels: Boolean = false,
     val members: List<BKey> = emptyList(),
     val autoCategory: String? = null,
+    val nameTerms: Set<String> = emptySet(),
 )
 @Serializable internal data class BRepo(val url: String, val publicKey: String)
 @Serializable internal data class BGrant(val extensionId: String, val domain: String)
@@ -172,8 +173,8 @@ public class BackupRejected(message: String) : Exception(message)
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 
-internal fun Group.toWire(members: List<GroupMember>) = BGroup(name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) }, autoCategory = autoCategory)
-internal fun BGroup.toEntity() = Group(id = autoCategory?.let(::categoryGroupId) ?: newRowId(), name = name, position = position, types = types, sources = sources, allChannels = allChannels, autoCategory = autoCategory)
+internal fun Group.toWire(members: List<GroupMember>) = BGroup(name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) }, autoCategory = autoCategory, nameTerms = nameTerms)
+internal fun BGroup.toEntity() = Group(id = autoCategory?.let(::categoryGroupId) ?: newRowId(), name = name, position = position, types = types, sources = sources, allChannels = allChannels, autoCategory = autoCategory, nameTerms = nameTerms)
 
 internal fun Repo.toWire() = BRepo(url = url, publicKey = publicKey)
 internal fun BRepo.toEntity(addedAtMillis: Long) = Repo(url = url, publicKey = publicKey, addedAtMillis = addedAtMillis)

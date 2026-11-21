@@ -11,14 +11,32 @@ public data class GroupedSubscriptions(
     val extensions: List<InstalledExtension>,
     val links: CreatorLinks = CreatorLinks.EMPTY,
 ) {
-    /** Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, else its picked members and the subscriptions linked with them; both narrowed by the group's sources ([Group.includes]). */
+    /**
+     * Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, the ones whose name or
+     * creator name matches for a name-match group (ADR 0029), else its picked members; with the subscriptions linked with them, and narrowed
+     * by the group's sources ([Group.includes]).
+     */
     public val membersByGroup: Map<Long, List<Subscription>> by lazy {
         val picked = members.groupBy { it.groupId }.mapValues { (_, ms) -> ms.flatMap { links.siblings(SubKey(it.source, it.creatorId)) }.toSet() }
         groups.associate { g ->
-            val keys = picked[g.id].orEmpty()
+            val keys = if (g.matchesByName) nameMatched(g) else picked[g.id].orEmpty()
             g.id to subscriptions.filter { g.includes(it.source, it.key in keys) }
         }
     }
+
+    private fun nameMatched(g: Group): Set<SubKey> =
+        subscriptions.filter { g.matchesName(it.name) || links.of(it.key)?.let { c -> g.matchesName(c.name) } == true }.flatMap { links.siblings(it.key) }.toSet()
+
+    /** Subscription -> the user groups that list it or whose name rule takes it, in group order. */
+    public val userGroupsOf: Map<SubKey, List<Group>> by lazy {
+        val byId = userGroups.associateBy { it.id }
+        val listed = members.mapNotNull { m -> byId[m.groupId]?.let { SubKey(m.source, m.creatorId) to it } }
+        val matched = userGroups.filter { it.matchesByName }.flatMap { g -> membersOf(g.id).map { it.key to g } }
+        (listed + matched).groupBy({ it.first }, { it.second }).mapValues { (_, gs) -> gs.distinct().sortedBy { it.position } }
+    }
+
+    /** Names of the user groups holding [key], except [editingGroupId], in group order. */
+    public fun alsoIn(key: SubKey, editingGroupId: Long?): List<String> = userGroupsOf[key].orEmpty().filter { it.id != editingGroupId }.map { it.name }
 
     /** The groups the user made, in their order. */
     public val userGroups: List<Group> by lazy { groups.filter { !it.isCategory } }

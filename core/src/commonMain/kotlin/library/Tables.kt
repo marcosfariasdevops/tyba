@@ -71,7 +71,7 @@ internal object Tables {
         Table("subscriptions", BackupRole.Mapped(setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify"),
             mapOf("lastRefreshMillis" to REFRESH, "lastError" to REFRESH, "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it")),
             SyncRole.Synced()),
-        Table("user_groups", BackupRole.Mapped(setOf("name", "position", "types", "sources", "allChannels", "autoCategory"), mapOf("id" to NEW_IDS)),
+        Table("user_groups", BackupRole.Mapped(setOf("name", "position", "types", "sources", "allChannels", "autoCategory", "nameTerms"), mapOf("id" to NEW_IDS)),
             SyncRole.Synced(), IdPolicy.Derived(listOf("autoCategory")) { (category) -> category?.let(::categoryGroupId) }),
         Table("group_members", BackupRole.Mapped(setOf("source", "creatorId"),
             mapOf("groupId" to "travels inside BGroup.members; re-linked to the restored group's id, members without a backed-up subscription are dropped")),

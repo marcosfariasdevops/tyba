@@ -11,6 +11,8 @@
     <string name="distractions_up_next_hint">Os vídeos relacionados no player.</string>
     <string name="distractions_explore">Esconder os feeds do Explorar</string>
     <string name="distractions_explore_hint">Explorar abre só com a busca, sem em alta nem paradas.</string>
+    <string name="distractions_members_only">Esconder conteúdo exclusivo para membros</string>
+    <string name="distractions_members_only_hint">Vídeos e posts que só os membros de um canal podem abrir.</string>
     <string name="distractions_explore_hidden">Os feeds do Explorar estão escondidos. Busque algo para assistir.</string>
     <string name="hidden_words_title">Palavras escondidas</string>
     <string name="hidden_words_hint">Itens com uma dessas palavras no título somem do feed, da busca, do Explorar, do Próximos, das playlists inteligentes e das notificações. A página de um canal que você abre continua mostrando tudo.</string>

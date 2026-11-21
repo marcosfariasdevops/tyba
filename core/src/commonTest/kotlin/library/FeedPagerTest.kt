@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -12,7 +14,7 @@ class FeedPagerTest {
 
     @Test fun aFullPageGrowsTheLimitAndAFilterStartsOver() = runTest {
         val asked = mutableListOf<Int>()
-        val pager = FeedPager(backgroundScope, { _, limit -> asked += limit; flowOf(rows(limit)) })
+        val pager = FeedPager(backgroundScope, { _, _, limit -> asked += limit; flowOf(rows(limit)) })
         pager.setFilter(FeedFilter())
         runCurrent()
         assertEquals(ListEnd.AUTO, pager.end.value)
@@ -25,9 +27,36 @@ class FeedPagerTest {
     }
 
     @Test fun aShortFeedHasNoMoreAndNeverWaitsOnABusySource() = runTest {
-        val pager = FeedPager(backgroundScope, { _, _ -> flowOf(rows(3)) })
+        val pager = FeedPager(backgroundScope, { _, _, _ -> flowOf(rows(3)) })
         pager.setFilter(FeedFilter())
         runCurrent()
         assertEquals(ListEnd.NONE, pager.end.value)
+    }
+
+    @Test fun newerItemsAboveGrowTheLimitInsteadOfPushingShownOnesOut() = runTest {
+        fun at(id: String, t: Long) = FeedItem("rss", id, "c", "C", ContentType.VIDEO, id, id, publishedAtMillis = t)
+        val table = MutableStateFlow((1..5).map { at("old$it", 10L - it) })
+        val pager = FeedPager(backgroundScope, { _, _, limit -> table.map { it.sortedWith(newestFirst).take(limit) } }, limit = 3)
+        pager.setFilter(FeedFilter())
+        runCurrent()
+        val shown = pager.items.value.orEmpty().map { it.itemId }
+        assertEquals(listOf("old1", "old2", "old3"), shown)
+        table.value += listOf(at("new1", 20), at("new2", 21))
+        runCurrent()
+        assertEquals(listOf("new2", "new1") + shown, pager.items.value.orEmpty().map { it.itemId })
+        assertEquals(5, pager.limit)
+    }
+
+    @Test fun anotherTextStartsOverAtOnePage() = runTest {
+        val asked = mutableListOf<String>()
+        val pager = FeedPager(backgroundScope, { _, text, limit -> asked += text; flowOf(rows(limit)) })
+        pager.setFilter(FeedFilter())
+        runCurrent()
+        pager.nearEnd()
+        runCurrent()
+        pager.setFilter(FeedFilter(), "cats")
+        runCurrent()
+        assertEquals(FEED_PAGE, pager.limit)
+        assertEquals("cats", asked.last())
     }
 }
