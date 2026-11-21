@@ -29,6 +29,20 @@ class SearchKeysTest {
         assertNotEquals("pe", searchKeys(names, mapOf("pi.ext" to "pe")).getValue("pt.ext"))
     }
 
+    @Test fun feedKey() {
+        val keys = searchKeysWithFeed(names, emptyMap())
+        assertEquals("loc", keys[FEED_SEARCH_SOURCE])
+        assertEquals("zz", searchKeysWithFeed(names, mapOf(FEED_SEARCH_SOURCE to "zz"))[FEED_SEARCH_SOURCE])
+        assertEquals(keys.size, keys.values.toSet().size)
+        assertEquals("gta 5", parseFeedSearch("!loc gta 5", "!", keys))
+        assertEquals("gta", parseFeedSearch("!LOC  gta ", "!", keys))
+        assertEquals("", parseFeedSearch("!loc", "!", keys))
+        assertEquals("", parseFeedSearch("!loc ", "!", keys))
+        assertEquals("x", parseFeedSearch(":loc x", ":", keys))
+        for (t in listOf("!yt gta", "!locgta", "loc gta", ":loc gta", "!zz gta")) assertNull(parseFeedSearch(t, "!", keys), t)
+        assertEquals("yt.ext" to "gta", parseSearchKey("!yt gta", "!", keys))
+    }
+
     @Test fun parse() {
         val keys = mapOf("yt.ext" to "yt")
         assertEquals("yt.ext" to "gta", parseSearchKey("!yt gta", "!", keys))

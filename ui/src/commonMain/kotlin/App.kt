@@ -222,7 +222,17 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 popEnterTransition = { navEnter(reduce) }, popExitTransition = { navExit(reduce) },
                             ) {
                                 val back = navigator::back
-                                composable(Routes.FEED) { FeedScreen(library, onOpenSubscriptions = navigator::openSubscriptions) }
+                                composable(Routes.FEED) {
+                                    val ss = rememberSearchSources(library)
+                                    FeedScreen(
+                                        library, onOpenSubscriptions = navigator::openSubscriptions,
+                                        search = search.feedQuery, onClearSearch = search::clearFeedSearch,
+                                        onSearch = {
+                                            search.startFeedSearch(ss.trigger, ss.keys, focus = topNav)
+                                            if (!topNav) navigator.select(Destination.Browse)
+                                        },
+                                    )
+                                }
                                 composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
                                 composable(Routes.GROUPS) { GroupsScreen(library, onEdit = navigator::editGroup, onBack = back) }
                                 composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, navigator.editedGroup, onBack = back) }
@@ -249,6 +259,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     library = library,
                     search = search,
                     onSearch = { q -> search.submit(q); navigator.showSearch() },
+                    onFeed = { navigator.select(Destination.Feed) },
                     onHome = { navigator.select(Destination.Feed) },
                     content = content,
                 ) else if (rail) Column(Modifier.fillMaxSize()) {

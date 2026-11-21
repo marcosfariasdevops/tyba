@@ -8,7 +8,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.ComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
@@ -20,6 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val DAY = 24 * 60 * 60 * 1000L
@@ -81,13 +84,17 @@ class FeedScrollTest {
     }
 
     @Test fun searchKeepsOnlyMatchingItems() = runComposeUiTest {
-        showFeed()
-        onNode(hasContentDescription("Search the feed")).performClick()
-        onNode(hasTestTag("feed-search")).performTextInput("video 7")
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isEmpty() }
-        onNode(card("Video 7")).assertIsDisplayed()
+        var term by mutableStateOf("video 7")
+        var started = 0
+        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}, search = term, onClearSearch = { term = "" }, onSearch = { started++ }) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Video 7")).fetchSemanticsNodes().isNotEmpty() }
         onNode(card("Video 1")).assertDoesNotExist()
-        onNode(hasTestTag("feed-search")).performTextInput("x")
+        assertTrue(onAllNodes(hasTestTag("feed-search")).fetchSemanticsNodes().isEmpty())
+        onNode(hasContentDescription("Search the feed")).performClick()
+        assertEquals(1, started)
+        term = "video 7x"
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Nothing in the feed matches", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasText("Clear search")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isNotEmpty() }
     }
 }
