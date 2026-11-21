@@ -6,7 +6,6 @@
     <string name="devices_sync">与我的设备同步</string>
     <string name="devices_sync_hint">设置、媒体库、历史、队列和订阅源在每台设备上保持一致。通过你自己的网络或 VPN，从不经过服务器。</string>
     <string name="devices_name">名称</string>
-    <string name="devices_name_hint">%1$s · 你的其他设备显示本设备的名称</string>
     <string name="devices_addresses">地址</string>
     <string name="devices_addresses_hint">在找不到本设备的设备上输入其中一个，例如通过 VPN</string>
     <string name="devices_addresses_off">开启同步后显示</string>
@@ -14,9 +13,6 @@
     <string name="devices_pair_hint">装有 tyba 的手机、平板或电脑</string>
     <string name="devices_none">尚未配对任何设备。</string>
     <string name="devices_connected">已连接 · %1$s</string>
-    <string name="devices_connected_plain">已连接</string>
-    <string name="devices_seen">上次同步 %1$s</string>
-    <string name="devices_never">尚未连接过</string>
     <string name="devices_unreachable">当前无法连接</string>
     <string name="devices_update_this">请在本设备上更新 tyba 后再与其同步</string>
     <string name="devices_update_peer">请在那台设备上更新 tyba 后再与其同步</string>
@@ -51,7 +47,6 @@
     <string name="handoff_playing_on">正在 %1$s 上播放</string>
     <string name="handoff_from">来自 %1$s</string>
     <string name="devices_section_data">本设备同步的内容</string>
-    <string name="devices_section_status">同步状态</string>
     <string name="sync_pause">暂停同步</string>
     <string name="sync_pause_hint">暂时不发送也不接收。设备保持连接，更改会等待。</string>
     <string name="sync_type_settings">设置</string>
@@ -79,17 +74,11 @@
     <string name="sync_to_send">待发送 %1$d</string>
     <string name="sync_to_receive">待接收 %1$d</string>
     <string name="sync_up_to_date">已是最新</string>
-    <string name="sync_log">同步日志</string>
     <string name="sync_now">立即同步</string>
     <string name="sync_now_hint">重新连接所有设备并交换更改</string>
-    <string name="sync_status_off">开启同步后可查看状态。</string>
     <plurals name="sync_rows">
         <item quantity="one">%1$d 行</item>
         <item quantity="other">%1$d 行</item>
-    </plurals>
-    <plurals name="sync_log_entries">
-        <item quantity="one">%1$d 条</item>
-        <item quantity="other">%1$d 条</item>
     </plurals>
     <string name="devices_check">检查连接</string>
     <string name="devices_check_hint">此网络上哪些可用，以及为何无法连接到其他设备</string>
@@ -137,4 +126,34 @@
     <string name="check_unknown_host">找不到该名称</string>
     <string name="check_not_tyba">该端口上应答的不是 tyba</string>
     <string name="check_invalid">不是有效地址</string>
+    <string name="devices_section_connection">连接</string>
+    <string name="devices_rename">重命名此设备</string>
+    <string name="sync_pause_short">暂停</string>
+    <string name="sync_resume">继续</string>
+    <string name="sync_starting">正在启动…</string>
+    <string name="sync_card_on">已开启 · 其他设备通过 %1$s 访问此设备</string>
+    <string name="sync_card_on_no_lan">已开启 · 不在局域网中，其他设备需要 VPN 地址</string>
+    <string name="sync_card_paused">已暂停 · 更改会等到你继续</string>
+    <string name="firewall_title">设备找不到彼此？</string>
+    <string name="firewall_hint">通常是防火墙。每台电脑都需放行 TCP %1$s 和 UDP %2$s。</string>
+    <string name="firewall_search_hint">防火墙中需要开放的端口及相应命令</string>
+    <string name="firewall_intro">其他设备通过以下端口访问此设备：</string>
+    <string name="firewall_port_tcp">同步连接：加密，仅限已配对设备</string>
+    <string name="firewall_port_udp">发现附近设备（mDNS）；没有它时请按地址配对</string>
+    <string name="firewall_port_moved">端口 %1$s 被占用，tyba 在重启前改用 %2$s，届时针对 %2$s 的规则会失效。请关闭占用 %1$s 的应用。</string>
+    <string name="firewall_detected">%1$s · 此设备</string>
+    <string name="firewall_copy">复制命令</string>
+    <string name="firewall_os_firewalld">Fedora、openSUSE（firewalld）</string>
+    <string name="firewall_os_ufw">Ubuntu、Debian、Mint（ufw）</string>
+    <string name="firewall_os_windows">Windows</string>
+    <string name="firewall_os_macos">macOS</string>
+    <string name="firewall_os_android">Android</string>
+    <string name="firewall_os_other">其他</string>
+    <string name="firewall_after_firewalld">这些命令会在默认区域中添加名为 tyba 的服务。之后它会按名称出现在防火墙应用（firewall-config › 服务）中，你可以在那里关闭它或将它加入其他区域。如果你的网络在其他区域，请在 --add-service 那一行加上 --zone=&lt;区域&gt;。</string>
+    <string name="firewall_after_ufw">这些命令会把 tyba 注册为 ufw 应用：之后它会出现在 sudo ufw app list 中，以及 Gufw 的 规则 › + › 预配置 中。</string>
+    <string name="firewall_after_windows">请以管理员身份在 PowerShell 中运行。Windows 在 tyba 首次监听时也会询问：请允许专用网络，并把 Wi-Fi 设为专用。</string>
+    <string name="firewall_after_macos">macOS 会在 tyba 首次监听时询问：请允许。如果你拒绝了，请在 系统设置 › 网络 › 防火墙 › 选项 中允许 tyba。</string>
+    <string name="firewall_after_android">Android 不需要防火墙规则。如果设备仍然互相看不到，可能是 Wi-Fi 隔离了它们，访客网络和部分路由器会这样做。</string>
+    <string name="firewall_after_other">在防火墙设置中放行来自局域网的 TCP %1$s 和 UDP 5353，例如 KDE 的 系统设置 › 防火墙，或 GNOME 的防火墙应用。</string>
+    <string name="firewall_every">在每台装有防火墙的电脑上都这样做。</string>
 </resources>

@@ -4,6 +4,26 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,7 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.PairingFailure
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
-import io.gitlab.marcosfariasdev.tyba.core.sync.PeerStatus
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
@@ -67,13 +86,13 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.THIS_DEVICE, shown) { ThisDeviceRows(library) }
-    Section(SettingsSection.SYNC_DATA, shown) { SyncDataRows(library) }
+    Section(SettingsSection.THIS_DEVICE, shown) { ThisDeviceCard(library) }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(library) }
-    Section(SettingsSection.SYNC_STATUS, shown) { SyncStatusRows(library) }
+    Section(SettingsSection.SYNC_DATA, shown) { SyncDataChips(library) }
+    Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
 }
 
-private val SyncType.title
+internal val SyncType.title
     get() = when (this) {
         SyncType.SETTINGS -> Res.string.sync_type_settings to Res.string.sync_type_settings_hint
         SyncType.SUBSCRIPTIONS -> Res.string.sync_type_subscriptions to Res.string.sync_type_subscriptions_hint
@@ -85,24 +104,136 @@ private val SyncType.title
         SyncType.HANDOFF -> Res.string.sync_type_handoff to Res.string.sync_type_handoff_hint
     }
 
+// why: one card holds what this device is and what it can do now, so turning sync on, pairing and pausing sit together, out of a list of rows
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SyncDataRows(library: Library) {
+private fun ThisDeviceCard(library: Library) {
+    val sync = library.deviceSync
+    val on = rememberPref(library, SyncOnPref)
+    val paused = rememberPref(library, SyncPausedPref)
+    val name = rememberPref(library, DeviceNamePref)
+    val port by sync.boundPort.collectAsState()
+    var renaming by remember { mutableStateOf(false) }
+    var pairing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val shownName = name.value ?: library.platformDeviceName
+    val syncLabel = stringResource(Res.string.devices_sync)
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(Spacing.lg).testTag("this-device"),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimaryContainer) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Devices, null, Modifier.size(32.dp))
+                Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(shownName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
+                        IconButton({ renaming = true }, Modifier.testTag("rename-device")) { Icon(Icons.Default.Edit, stringResource(Res.string.devices_rename)) }
+                    }
+                    Text(reachLine(on.value, port, paused.value), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(on.value, { on.set(it) }, Modifier.testTag("sync-on").semantics { contentDescription = syncLabel })
+            }
+            if (on.value) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                FilledTonalButton({ pairing = true }, Modifier.testTag("pair-device")) {
+                    Icon(Icons.Default.Add, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(Res.string.devices_pair))
+                }
+                OutlinedButton({ sync.syncNow() }, Modifier.testTag("sync-now"), enabled = !paused.value) {
+                    Icon(Icons.Default.Sync, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(Res.string.sync_now))
+                }
+                TextButton({ paused.set(!paused.value) }, Modifier.testTag("sync-pause")) {
+                    Icon(if (paused.value) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(if (paused.value) Res.string.sync_resume else Res.string.sync_pause_short))
+                }
+            }
+        }
+    }
+    if (renaming) PlaylistNameDialog(
+        stringResource(Res.string.devices_name), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
+        onConfirm = { n -> scope.launch { sync.rename(n) }; renaming = false }, onDismiss = { renaming = false },
+    )
+    if (pairing) PairDialog(library) { pairing = false }
+}
+
+@Composable
+private fun reachLine(on: Boolean, port: Int?, paused: Boolean): String {
+    val address = remember(port) { port?.let { p -> localAddresses().firstOrNull()?.let { if (p == SYNC_PORT) it else "$it:$p" } } }
+    return when {
+        !on -> stringResource(Res.string.devices_sync_hint)
+        port == null -> stringResource(Res.string.sync_starting)
+        paused -> stringResource(Res.string.sync_card_paused)
+        address == null -> stringResource(Res.string.sync_card_on_no_lan)
+        else -> stringResource(Res.string.sync_card_on, address)
+    }
+}
+
+@Composable
+private fun PairedDeviceRows(library: Library) {
+    val sync = library.deviceSync
+    val overview by remember(sync) { sync.overview() }.collectAsState(null)
+    val peers by remember(sync) { sync.peers() }.collectAsState(emptyList())
+    var open by remember { mutableStateOf<SyncDevice?>(null) }
+    val list = overview?.peers.orEmpty()
+    if (overview != null && list.isEmpty()) SettingNote(stringResource(Res.string.devices_none))
+    list.forEach { p ->
+        Column(Modifier.testTag("device-${p.device.id}")) {
+            SettingRow(
+                p.device.name, peerLine(p), onClick = { open = p.device },
+                leading = { Icon(if (looksLikePhone(p.device.name)) Icons.Default.Smartphone else Icons.Default.Computer, null) },
+            )
+            p.status.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter)) }
+        }
+    }
+    open?.let { d -> DeviceDialog(library, d, peers.firstOrNull { it.deviceId == d.id }) { open = null } }
+}
+
+// why: one line per device says whether it is there, when it last synced and what still waits, so the list needs no separate status section
+@Composable
+private fun peerLine(p: PeerOverview): String {
+    val s = p.status
+    val presence = when {
+        s.problem == PeerProblem.UPDATE_THIS -> return stringResource(Res.string.devices_update_this)
+        s.problem == PeerProblem.UPDATE_PEER -> return stringResource(Res.string.devices_update_peer)
+        s.problem == PeerProblem.NOT_PAIRED_THERE -> return stringResource(Res.string.devices_not_paired_there)
+        s.connected -> s.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
+        p.lastSeenAtMillis != null -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
+        s.unreachable -> stringResource(Res.string.devices_unreachable)
+        else -> stringResource(Res.string.sync_never_seen)
+    }
+    val synced = p.lastSyncAtMillis?.let { stringResource(Res.string.sync_last_sync, relativeTime(it)) } ?: stringResource(Res.string.sync_never_synced)
+    val pending = listOfNotNull(
+        p.toSend?.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_send, it) },
+        s.toReceive.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_receive, it) },
+    ).ifEmpty { listOfNotNull(stringResource(Res.string.sync_up_to_date).takeIf { s.connected && s.caughtUp }) }
+    return (listOf("$presence · $synced") + pending).joinToString(" · ")
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SyncDataChips(library: Library) {
     val sync = library.deviceSync
     val paused = rememberPref(library, SyncPausedPref)
     val overview by remember(sync) { sync.overview() }.collectAsState(null)
     val scope = rememberCoroutineScope()
-    Column(Modifier.testTag("sync-pause")) {
-        SwitchRow(stringResource(Res.string.sync_pause), stringResource(Res.string.sync_pause_hint), paused.value) { paused.set(it) }
-    }
-    SyncType.entries.forEach { type ->
-        val shown = overview?.types?.firstOrNull { it.type == type }
-        val on = rememberPref(library, type.onPref)
-        val (title, hint) = type.title
-        val rows = shown?.rows?.takeIf { type != SyncType.HANDOFF }?.let { pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) }
-        Column(Modifier.testTag("sync-type-${type.name.lowercase()}")) {
-            SwitchRow(stringResource(title), listOfNotNull(stringResource(hint), rows).joinToString(" · "), on.value, enabled = !paused.value) { v ->
-                scope.launch { sync.setSyncs(type, v) }
-            }
+    FlowRow(
+        Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        SyncType.entries.forEach { type ->
+            val on = rememberPref(library, type.onPref)
+            val rows = overview?.types?.firstOrNull { it.type == type }?.rows?.takeIf { type != SyncType.HANDOFF }
+            val title = stringResource(type.title.first)
+            val label = rows?.let { "$title · " + pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) } ?: title
+            FilterChip(
+                on.value, { scope.launch { sync.setSyncs(type, !on.value) } }, { Text(label) },
+                Modifier.testTag("sync-type-${type.name.lowercase()}"), enabled = !paused.value,
+                leadingIcon = if (on.value) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+            )
         }
     }
     SettingNote(stringResource(Res.string.sync_types_note))
@@ -112,61 +243,15 @@ private fun SyncDataRows(library: Library) {
 private fun Long.toQuantity(): Int = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 @Composable
-private fun SyncStatusRows(library: Library) {
-    val sync = library.deviceSync
-    val on = rememberPref(library, SyncOnPref)
-    val overview by remember(sync) { sync.overview() }.collectAsState(null)
-    if (!on.value) return SettingNote(stringResource(Res.string.sync_status_off))
-    val o = overview ?: return
-    o.peers.forEach { p -> PeerStatusRow(p) }
-    SettingRow(stringResource(Res.string.sync_log), pluralStringResource(Res.plurals.sync_log_entries, o.logSize.toQuantity(), o.logSize))
-    SettingRow(
-        stringResource(Res.string.sync_now), stringResource(Res.string.sync_now_hint), Modifier.testTag("sync-now"),
-        onClick = { sync.syncNow() }, enabled = !o.paused, leading = { Icon(Icons.Default.Sync, null) },
-    )
-}
-
-@Composable
-private fun PeerStatusRow(p: PeerOverview) {
-    val s = p.status
-    val presence = when {
-        s.connected -> stringResource(Res.string.sync_online)
-        p.lastSeenAtMillis != null -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
-        else -> stringResource(Res.string.sync_never_seen)
-    }
-    val synced = p.lastSyncAtMillis?.let { stringResource(Res.string.sync_last_sync, relativeTime(it)) } ?: stringResource(Res.string.sync_never_synced)
-    val pending = listOfNotNull(
-        p.toSend?.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_send, it) },
-        s.toReceive.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_receive, it) },
-    ).ifEmpty { listOfNotNull(stringResource(Res.string.sync_up_to_date).takeIf { s.connected && s.caughtUp }) }
-    Column(Modifier.testTag("sync-peer-${p.device.id}")) {
-        SettingRow(
-            p.device.name, (listOf("$presence · $synced") + pending.joinToString(" · ").ifEmpty { null }).filterNotNull().joinToString("\n"),
-            leading = { Icon(if (looksLikePhone(p.device.name)) Icons.Default.Smartphone else Icons.Default.Computer, null) },
-        )
-        s.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter)) }
-    }
-}
-
-@Composable
-private fun ThisDeviceRows(library: Library) {
-    val sync = library.deviceSync
-    val on = rememberPref(library, SyncOnPref)
-    val name = rememberPref(library, DeviceNamePref)
-    val port by sync.boundPort.collectAsState()
-    var renaming by remember { mutableStateOf(false) }
-    var pairing by remember { mutableStateOf(false) }
+private fun ConnectionRows(library: Library) {
+    val port by library.deviceSync.boundPort.collectAsState()
+    var guide by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.testTag("sync-on")) {
-        SwitchRow(stringResource(Res.string.devices_sync), stringResource(Res.string.devices_sync_hint), on.value) { on.set(it) }
-    }
-    val shownName = name.value ?: library.platformDeviceName
-    SettingRow(stringResource(Res.string.devices_name), stringResource(Res.string.devices_name_hint, shownName), onClick = { renaming = true })
     SettingRow(
-        stringResource(Res.string.devices_pair), stringResource(Res.string.devices_pair_hint), Modifier.testTag("pair-device"),
-        onClick = { pairing = true }, leading = { Icon(Icons.Default.Devices, null) },
-    )
+        stringResource(Res.string.firewall_title), stringResource(Res.string.firewall_hint, (port ?: SYNC_PORT).toString(), MDNS_PORT.toString()),
+        Modifier.testTag("firewall"), onClick = { guide = !guide }, leading = { Icon(Icons.Default.Security, null) },
+    ) { Icon(if (guide) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
+    if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
     val addresses = remember(port) { port?.let { p -> localAddresses().map { if (p == SYNC_PORT) it else "$it:$p" } }.orEmpty() }
     SettingRow(
         stringResource(Res.string.devices_addresses),
@@ -177,46 +262,12 @@ private fun ThisDeviceRows(library: Library) {
         stringResource(Res.string.devices_check), stringResource(Res.string.devices_check_hint), Modifier.testTag("check-connection"),
         onClick = { checking = true }, leading = { Icon(Icons.Default.NetworkCheck, null) },
     )
-    if (renaming) PlaylistNameDialog(
-        stringResource(Res.string.devices_name), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
-        onConfirm = { n -> scope.launch { sync.rename(n) }; renaming = false }, onDismiss = { renaming = false },
-    )
-    if (pairing) PairDialog(library) { pairing = false }
     if (checking) NetworkCheckDialog(library) { checking = false }
-}
-
-@Composable
-private fun PairedDeviceRows(library: Library) {
-    val sync = library.deviceSync
-    val devices by remember(sync) { sync.devices() }.collectAsState(emptyList())
-    val peers by remember(sync) { sync.peers() }.collectAsState(emptyList())
-    val status by sync.status.collectAsState()
-    var open by remember { mutableStateOf<SyncDevice?>(null) }
-    if (devices.isEmpty()) SettingNote(stringResource(Res.string.devices_none))
-    devices.forEach { d ->
-        val peer = peers.firstOrNull { it.deviceId == d.id }
-        SettingRow(
-            d.name, statusLine(status[d.id], peer), Modifier.testTag("device-${d.id}"), onClick = { open = d },
-            leading = { Icon(if (looksLikePhone(d.name)) Icons.Default.Smartphone else Icons.Default.Computer, null) },
-        )
-    }
-    open?.let { d -> DeviceDialog(library, d, peers.firstOrNull { it.deviceId == d.id }) { open = null } }
 }
 
 // why: the group stores no device kind, and a guess only picks the icon; Android names carry the model, desktops a host name
 private fun looksLikePhone(name: String): Boolean =
     listOf("pixel", "galaxy", "phone", "moto", "xiaomi", "redmi", "oneplus", "tablet", "tab ", "pad", "sm-").any { name.lowercase().contains(it) }
-
-@Composable
-private fun statusLine(s: PeerStatus?, peer: SyncPeer?): String = when {
-    s?.problem == PeerProblem.UPDATE_THIS -> stringResource(Res.string.devices_update_this)
-    s?.problem == PeerProblem.UPDATE_PEER -> stringResource(Res.string.devices_update_peer)
-    s?.problem == PeerProblem.NOT_PAIRED_THERE -> stringResource(Res.string.devices_not_paired_there)
-    s?.connected == true -> s.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.devices_connected_plain)
-    peer?.lastSeenAtMillis != null -> stringResource(Res.string.devices_seen, relativeTime(peer.lastSeenAtMillis!!))
-    s?.unreachable == true -> stringResource(Res.string.devices_unreachable)
-    else -> stringResource(Res.string.devices_never)
-}
 
 @Composable
 private fun DeviceDialog(library: Library, device: SyncDevice, peer: SyncPeer?, onDismiss: () -> Unit) {
@@ -354,9 +405,9 @@ internal val DevicesSearch = listOf(
     SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint),
     SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_name),
     SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_pair, Res.string.devices_pair_hint),
-    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_addresses, Res.string.devices_addresses_hint),
-    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_check, Res.string.devices_check_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_pause, Res.string.sync_pause_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.sync_now, Res.string.sync_now_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.sync_pause, Res.string.sync_pause_hint),
+    SettingEntry(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired),
     SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_settings, Res.string.sync_type_settings_hint),
     SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_subscriptions, Res.string.sync_type_subscriptions_hint),
     SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_playlists, Res.string.sync_type_playlists_hint),
@@ -365,7 +416,7 @@ internal val DevicesSearch = listOf(
     SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_extensions, Res.string.sync_type_extensions_hint),
     SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_feed, Res.string.sync_type_feed_hint),
     SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_handoff, Res.string.sync_type_handoff_hint),
-    SettingEntry(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired),
-    SettingEntry(SettingsSection.SYNC_STATUS, Res.string.sync_log),
-    SettingEntry(SettingsSection.SYNC_STATUS, Res.string.sync_now, Res.string.sync_now_hint),
+    SettingEntry(SettingsSection.CONNECTION, Res.string.firewall_title, Res.string.firewall_search_hint),
+    SettingEntry(SettingsSection.CONNECTION, Res.string.devices_addresses, Res.string.devices_addresses_hint),
+    SettingEntry(SettingsSection.CONNECTION, Res.string.devices_check, Res.string.devices_check_hint),
 )

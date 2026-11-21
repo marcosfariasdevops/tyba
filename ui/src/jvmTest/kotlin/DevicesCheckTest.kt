@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -15,7 +17,7 @@ class DevicesCheckTest {
     fun theCheckSaysWhenSyncIsOff() = runComposeUiTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
-        onNodeWithTag("check-connection").performClick()
+        onNodeWithTag("check-connection").performScrollTo().performClick()
         onNodeWithText(str(Res.string.check_not_listening)).assertExists()
     }
 
@@ -23,6 +25,7 @@ class DevicesCheckTest {
     fun pairingShowsAQrCodeAndTheCheckTestsAnAddress() = runComposeUiTest {
         val library = testLibrary()
         try {
+            runBlocking { library.set(SyncOnPref, true) }
             setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
             onNodeWithTag("pair-device").performClick()
             waitUntil(timeoutMillis = 10_000) { library.deviceSync.boundPort.value != null }
@@ -30,7 +33,7 @@ class DevicesCheckTest {
             // why: a machine with no network but loopback has no address to put in a QR code
             if (runBlocking { library.deviceSync.pairLink() } != null) waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("pair-qr").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText(str(Res.string.pair_close)).performClick()
-            onNodeWithTag("check-connection").performClick()
+            onNodeWithTag("check-connection").performScrollTo().performClick()
             onNodeWithText(str(Res.string.check_listening, port.toString())).assertExists()
             onNodeWithTag("check-address").performTextInput("127.0.0.1:$port")
             onNodeWithTag("check-test").performClick()

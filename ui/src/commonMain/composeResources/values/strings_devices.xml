@@ -6,7 +6,6 @@
     <string name="devices_sync">Sync with my devices</string>
     <string name="devices_sync_hint">Settings, library, history, queue and feeds stay the same on every device. Over your own network or a VPN, never through a server.</string>
     <string name="devices_name">Name</string>
-    <string name="devices_name_hint">%1$s · how your other devices show this one</string>
     <string name="devices_addresses">Addresses</string>
     <string name="devices_addresses_hint">Type one of these on a device that cannot find this one, for example over a VPN</string>
     <string name="devices_addresses_off">Shown while sync is on</string>
@@ -14,9 +13,6 @@
     <string name="devices_pair_hint">Phone, tablet or computer with tyba</string>
     <string name="devices_none">No devices paired yet.</string>
     <string name="devices_connected">Connected · %1$s</string>
-    <string name="devices_connected_plain">Connected</string>
-    <string name="devices_seen">Last synced %1$s</string>
-    <string name="devices_never">Not reached yet</string>
     <string name="devices_unreachable">Not reachable now</string>
     <string name="devices_update_this">Update tyba on this device to sync with it</string>
     <string name="devices_update_peer">Update tyba on that device to sync with it</string>
@@ -51,7 +47,6 @@
     <string name="handoff_playing_on">Playing on %1$s</string>
     <string name="handoff_from">From %1$s</string>
     <string name="devices_section_data">What this device syncs</string>
-    <string name="devices_section_status">Sync status</string>
     <string name="sync_pause">Pause sync</string>
     <string name="sync_pause_hint">Send and take nothing for now. Your devices stay connected and changes wait.</string>
     <string name="sync_type_settings">Settings</string>
@@ -79,17 +74,11 @@
     <string name="sync_to_send">%1$d to send</string>
     <string name="sync_to_receive">%1$d to receive</string>
     <string name="sync_up_to_date">Up to date</string>
-    <string name="sync_log">Sync log</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_now_hint">Reconnect to every device and exchange what changed</string>
-    <string name="sync_status_off">Turn on sync to see its status.</string>
     <plurals name="sync_rows">
         <item quantity="one">%1$d row</item>
         <item quantity="other">%1$d rows</item>
-    </plurals>
-    <plurals name="sync_log_entries">
-        <item quantity="one">%1$d entry</item>
-        <item quantity="other">%1$d entries</item>
     </plurals>
     <string name="devices_check">Check the connection</string>
     <string name="devices_check_hint">What works on this network and why another device cannot be reached</string>
@@ -137,4 +126,34 @@
     <string name="check_unknown_host">Name not found</string>
     <string name="check_not_tyba">Something other than tyba answers on that port</string>
     <string name="check_invalid">Not an address</string>
+    <string name="devices_section_connection">Connection</string>
+    <string name="devices_rename">Rename this device</string>
+    <string name="sync_pause_short">Pause</string>
+    <string name="sync_resume">Resume</string>
+    <string name="sync_starting">Starting…</string>
+    <string name="sync_card_on">On · other devices reach this one at %1$s</string>
+    <string name="sync_card_on_no_lan">On · not on a local network, so other devices need a VPN address</string>
+    <string name="sync_card_paused">Paused · changes wait until you resume</string>
+    <string name="firewall_title">Devices can't find each other?</string>
+    <string name="firewall_hint">Often a firewall. Each computer must let in TCP %1$s and UDP %2$s.</string>
+    <string name="firewall_search_hint">The ports to open in a firewall, and the commands for it</string>
+    <string name="firewall_intro">Other devices reach this one on:</string>
+    <string name="firewall_port_tcp">the sync connection: encrypted, paired devices only</string>
+    <string name="firewall_port_udp">finding devices nearby (mDNS); without it, pair by address</string>
+    <string name="firewall_port_moved">Port %1$s was taken, so tyba listens on %2$s until it restarts, and a rule for %2$s stops working then. Close the app that holds %1$s.</string>
+    <string name="firewall_detected">%1$s · this device</string>
+    <string name="firewall_copy">Copy the commands</string>
+    <string name="firewall_os_firewalld">Fedora, openSUSE (firewalld)</string>
+    <string name="firewall_os_ufw">Ubuntu, Debian, Mint (ufw)</string>
+    <string name="firewall_os_windows">Windows</string>
+    <string name="firewall_os_macos">macOS</string>
+    <string name="firewall_os_android">Android</string>
+    <string name="firewall_os_other">Other</string>
+    <string name="firewall_after_firewalld">These add a service named tyba to your default zone. It then shows by name in the Firewall app (firewall-config › Services), where you can turn it off or add it to another zone. If your network is in another zone, add --zone=&lt;zone&gt; to the --add-service line.</string>
+    <string name="firewall_after_ufw">These register tyba as a ufw app: it then shows in sudo ufw app list and in Gufw under Rules › + › Preconfigured.</string>
+    <string name="firewall_after_windows">Run them in PowerShell as administrator. Windows also asks the first time tyba listens: allow it on private networks, and set your Wi-Fi to Private.</string>
+    <string name="firewall_after_macos">macOS asks the first time tyba listens: allow it. If you said no, allow tyba in System Settings › Network › Firewall › Options.</string>
+    <string name="firewall_after_android">Android needs no firewall rule. If devices still miss each other, the Wi-Fi may keep them apart, as guest networks and some routers do.</string>
+    <string name="firewall_after_other">Let in TCP %1$s and UDP 5353 from your local network in your firewall's settings, for example System Settings › Firewall on KDE or the Firewall app on GNOME.</string>
+    <string name="firewall_every">Do the same on each computer that has a firewall.</string>
 </resources>

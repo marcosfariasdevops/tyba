@@ -4,6 +4,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
@@ -16,25 +18,47 @@ import kotlin.test.assertEquals
 class DevicesSettingsTest {
     @Test
     fun categoryHoldsTheSyncSections() = assertEquals(
-        listOf(SettingsSection.THIS_DEVICE, SettingsSection.SYNC_DATA, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_STATUS),
+        listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION),
         SettingsCategory.DEVICES.sections,
     )
 
-    private fun ComposeUiTest.toggle(tag: String) {
-        onNodeWithTag(tag).performScrollTo()
-        onNode(hasAnyAncestor(hasTestTag(tag)) and isToggleable(), useUnmergedTree = true).performClick()
-    }
-
     private fun ComposeUiTest.show(library: Library) =
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.SYNC_DATA, {}, null) } }
+        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
 
     @Test
-    fun aTypeSwitchTurnsThatTypeOffOnThisDevice() = runComposeUiTest {
+    fun aTypeChipTurnsThatTypeOffOnThisDevice() = runComposeUiTest {
         val library = testLibrary()
         show(library)
         SyncType.entries.forEach { onNodeWithTag("sync-type-${it.name.lowercase()}").assertExists() }
-        toggle("sync-type-history")
+        onNodeWithTag("sync-type-history").performScrollTo().performClick()
         waitUntil { !runBlocking { library.pref(SyncType.HISTORY.onPref).first() } }
+    }
+
+    @Test
+    fun theCardOffersPairSyncAndPauseOnlyWhileSyncIsOn() = runComposeUiTest {
+        val library = testLibrary()
+        show(library)
+        onNodeWithTag("sync-on").assertIsOff()
+        onNodeWithTag("pair-device").assertDoesNotExist()
+        onNodeWithTag("sync-on").performClick()
+        waitUntil { runBlocking { library.pref(SyncOnPref).first() } }
+        onNodeWithTag("pair-device").assertExists()
+        onNodeWithTag("sync-now").assertIsEnabled()
+        onNodeWithTag("sync-pause").performClick()
+        waitUntil { runBlocking { library.pref(SyncPausedPref).first() } }
+        onNodeWithTag("sync-now").assertIsNotEnabled()
+        runBlocking { library.set(SyncOnPref, false) }
+    }
+
+    @Test
+    fun theFirewallRowFoldsOutTheGuide() = runComposeUiTest {
+        val library = testLibrary()
+        show(library)
+        onNodeWithTag("firewall-guide").assertDoesNotExist()
+        onNodeWithTag("firewall").performScrollTo().performClick()
+        onNodeWithTag("firewall-guide").assertExists()
+        onNodeWithTag("firewall-ufw").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        onNodeWithTag("firewall-commands").assertTextContains("sudo ufw allow tyba", substring = true)
     }
 
     @Test
@@ -49,13 +73,5 @@ class DevicesSettingsTest {
         setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-scan").performClick()
         assertEquals(1, scans)
-    }
-
-    @Test
-    fun pauseWritesTheSetting() = runComposeUiTest {
-        val library = testLibrary()
-        show(library)
-        toggle("sync-pause")
-        waitUntil { runBlocking { library.pref(SyncPausedPref).first() } }
     }
 }
