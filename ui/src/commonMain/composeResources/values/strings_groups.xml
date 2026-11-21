@@ -35,4 +35,12 @@
     <string name="groups_category_remove">Remove %1$s from this category</string>
     <string name="groups_category_remove_hint">A removed channel is not filed into this category again.</string>
     <string name="groups_kept_notice">Groups you had edited were kept as your own groups</string>
+    <string name="groups_mode_all">All</string>
+    <string name="groups_mode_chosen">Chosen</string>
+    <string name="groups_mode_name">By name</string>
+    <string name="groups_name_terms">Name contains</string>
+    <string name="groups_name_terms_hint">Separate terms with commas. A channel whose name contains any of them is in the group, also when you subscribe later.</string>
+    <string name="groups_name_terms_missing">Add at least one term</string>
+    <string name="groups_name_matching">Matching now: %1$d</string>
+    <string name="groups_name_match_summary">Name contains: %1$s</string>
 </resources>
