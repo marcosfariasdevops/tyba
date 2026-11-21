@@ -1,5 +1,5 @@
 <resources>
-    <string name="updates_title">Atualizações</string>
+    <string name="updates_title">Atualizações e notificações</string>
     <string name="settings_updates_hint">Notificações, atualizações inteligentes, com que frequência os canais são verificados</string>
     <string name="updates_section_smart">Atualizações inteligentes</string>
     <string name="updates_section_sources">Fontes</string>
@@ -43,7 +43,7 @@
     <string name="feed_heavy_strip_open">Mostrar estatísticas de atualização</string>
     <string name="autoload_title">Carregar mais ao rolar</string>
     <string name="autoload_feed">Feed</string>
-    <string name="autoload_comments">Comentários abaixo do vídeo</string>
+    <string name="autoload_comments">Comentários</string>
     <string name="autoload_search">Resultados da busca</string>
     <string name="autoload_channel">Páginas de canal</string>
     <string name="autoload_explore">Explorar</string>

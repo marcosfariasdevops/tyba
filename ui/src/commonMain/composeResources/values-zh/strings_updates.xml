@@ -1,5 +1,5 @@
 <resources>
-    <string name="updates_title">更新</string>
+    <string name="updates_title">更新与通知</string>
     <string name="settings_updates_hint">通知、智能更新、频道的检查频率</string>
     <string name="updates_section_smart">智能更新</string>
     <string name="updates_section_sources">来源</string>
@@ -43,7 +43,7 @@
     <string name="feed_heavy_strip_open">显示更新统计</string>
     <string name="autoload_title">滚动时自动加载</string>
     <string name="autoload_feed">订阅动态</string>
-    <string name="autoload_comments">视频下方的评论</string>
+    <string name="autoload_comments">评论</string>
     <string name="autoload_search">搜索结果</string>
     <string name="autoload_channel">频道页面</string>
     <string name="autoload_explore">探索</string>

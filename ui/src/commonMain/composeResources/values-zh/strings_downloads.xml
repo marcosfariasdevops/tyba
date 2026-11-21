@@ -1,6 +1,6 @@
 <resources>
     <string name="downloads_title">下载</string>
-    <string name="downloads_section_manual">下载</string>
+    <string name="downloads_section_manual">手动下载</string>
     <string name="downloads_section_archive">归档</string>
     <string name="downloads_empty">还没有下载内容。</string>
     <string name="downloads_section_empty">无</string>
