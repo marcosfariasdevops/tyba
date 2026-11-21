@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import io.gitlab.marcosfariasdev.tyba.core.library.failed
 import io.gitlab.marcosfariasdev.tyba.core.library.fetchAvatarsOnScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceLimitRetryAt
@@ -97,7 +99,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
-import io.gitlab.marcosfariasdev.tyba.core.library.matchesByName
+import io.gitlab.marcosfariasdev.tyba.core.library.includes
+import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.setGroupsOfAll
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
@@ -224,30 +227,17 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     linkFor?.let { sub -> LinkCreatorDialog(library, sub) { linkFor = null } }
 
     groupsFor?.let { keys ->
+        val model = grouped
+        fun matches(g: Group) = model != null && keys.any { k -> k in model.matchedOf(g.id) && g.includes(k.source, true) }
         var selected by remember(keys) { mutableStateOf(keys.flatMap { k -> memberships[k].orEmpty().map { it.id } }.toSet()) }
         AlertDialog(
             onDismissRequest = { groupsFor = null },
             title = { Text(stringResource(Res.string.subs_groups_title), Modifier.semantics { heading() }) },
             text = {
                 if (groups.isNullOrEmpty()) Text(stringResource(Res.string.subs_groups_none))
-                else Column {
+                else Column(Modifier.verticalScroll(rememberScrollState())) {
                     groups.orEmpty().forEach { g ->
-                        // why: a name-match group takes channels by its rule (ADR 0029), so it shows whether it holds them and cannot be ticked
-                        val byRule = g.matchesByName
-                        val on = if (byRule) keys.any { k -> memberships[k].orEmpty().any { it.id == g.id } } else g.id in selected
-                        Row(
-                            Modifier.fillMaxWidth().toggleable(on, enabled = !byRule, role = Role.Checkbox) { selected = if (it) selected + g.id else selected - g.id },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(on, null, enabled = !byRule)
-                            Column {
-                                Text(g.name)
-                                if (byRule) Text(
-                                    stringResource(Res.string.groups_name_match_summary, g.nameTerms.joinToString()),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        GroupTickRow(g, g.allChannels || g.id in selected, matches(g)) { selected = if (it) selected + g.id else selected - g.id }
                     }
                 }
             },

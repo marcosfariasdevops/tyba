@@ -47,7 +47,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import io.gitlab.marcosfariasdev.tyba.core.library.rule
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -452,7 +454,15 @@ internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.(
 /** "All" (kept inline) then one chip per group, pick one; collapses after the categories. */
 internal fun groupSegment(groups: List<Group>, selected: Long?, title: String, onSelect: (Long?) -> Unit) = ChipSegment(
     listOf(RowChip("all", selected == null, pinned = true) { FilterChip(selected == null, { onSelect(null) }, { Text(stringResource(Res.string.common_all)) }) }) +
-        groups.map { g -> RowChip("group/${g.id}", selected == g.id) { FilterChip(selected == g.id, { onSelect(g.id) }, { Text(g.name) }) } },
+        groups.map { g ->
+            RowChip("group/${g.id}", selected == g.id) {
+                // why: a sparkle tells a group that follows a rule (ADR 0033) from one picked by hand
+                FilterChip(
+                    selected == g.id, { onSelect(g.id) }, { Text(g.name) },
+                    leadingIcon = if (g.rule != null) { { Icon(Icons.Default.AutoAwesome, stringResource(Res.string.groups_has_rule), Modifier.size(16.dp)) } } else null,
+                )
+            }
+        },
     collapseRank = 1, title = title,
 )
 
