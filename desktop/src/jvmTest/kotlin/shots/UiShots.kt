@@ -8,6 +8,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -151,6 +154,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         settle(500) // crossfade of the last thumbnails
     }
 
+    /** Wall-clock wait: the hover dwell reads the real clock, which virtual time does not move. */
+    private fun ComposeUiTest.realWait(ms: Long) { var left = ms; while (left > 0) { Thread.sleep(100); settle(100); left -= 100 } }
+
     private val failures = mutableListOf<String>()
 
     private fun shot(name: String, seed: Boolean = true, steps: Steps = {}) {
@@ -197,6 +203,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-archive-card", steps = prefs(setting(ArchiveCardPref, false)))
         shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
+        if (sizeName == "desktop") shot("feed-hover-card") {
+            val card = onAllNodes(hasContentDescription("Episode 112", substring = true) and hasClickAction()).onFirst()
+            card.performMouseInput { moveTo(center); moveBy(Offset(3f, 3f)); moveBy(Offset(-2f, 1f)) }
+            mainClock.autoAdvance = false
+            realWait(1600)
+        }
         shot("feed-list-item-menu") { e -> density(FeedDensity.LIST)(this, e); clickDesc("More") }
         shot("feed-type-filter") { pickChip("Podcast") }
         shot("feed-group") { pickChip("Retro") }
