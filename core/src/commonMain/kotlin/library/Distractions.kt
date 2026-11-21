@@ -30,11 +30,11 @@ public data class Distractions(
     private val matcher by lazy { HiddenMatcher(words) }
 
     /**
-     * Whether [item] is hidden on [surface] (ADR 0026): the Shorts and lives switches apply everywhere, hidden words on every surface
-     * but a channel or creator page, hidden channels only where [Surface.hidesChannels].
+     * Whether [item] is hidden on [surface] (ADR 0022, 0026): the Shorts and lives switches apply on every surface but smart playlist
+     * collection, hidden words on every surface but a channel or creator page, hidden channels only where [Surface.hidesChannels].
      */
     public fun hides(surface: Surface, item: Candidate): Boolean =
-        (hideShorts && item.short) || (hideLives && item.type == ContentType.LIVE) ||
+        (surface.hidesSwitches && ((hideShorts && item.short) || (hideLives && item.type == ContentType.LIVE))) ||
             (surface.hidesWords && matcher.matches(item.title, item.creatorName)) ||
             (surface.hidesChannels && item.creatorId != null && SubKey(item.source, item.creatorId) in channels)
 
@@ -48,15 +48,15 @@ public data class Distractions(
 }
 
 /** Where an item is listed; decides which of the Distractions rules apply to it (ADR 0026). */
-public enum class Surface(internal val hidesWords: Boolean, internal val hidesChannels: Boolean) {
-    FEED(true, false),
-    NOTIFICATION(true, false),
-    SMART_PLAYLIST(true, false),
-    SEARCH(true, true),
-    EXPLORE(true, true),
-    UP_NEXT(true, true),
-    CHANNEL_PAGE(false, false),
-    CREATOR_PAGE(false, false),
+public enum class Surface(internal val hidesSwitches: Boolean, internal val hidesWords: Boolean, internal val hidesChannels: Boolean) {
+    FEED(true, true, false),
+    NOTIFICATION(true, true, false),
+    SMART_PLAYLIST(false, true, false),
+    SEARCH(true, true, true),
+    EXPLORE(true, true, true),
+    UP_NEXT(true, true, true),
+    CHANNEL_PAGE(true, false, false),
+    CREATOR_PAGE(true, false, false),
 }
 
 /** What the rules look at in an item, whatever type it comes in: [source] is the source key, [creatorId] null when the item has no creator. */

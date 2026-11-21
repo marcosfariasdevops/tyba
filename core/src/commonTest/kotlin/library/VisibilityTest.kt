@@ -6,7 +6,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ADR 0026's table: which rule applies on which surface. */
+/** ADR 0022 and 0026's table: which rule applies on which surface. */
 class VisibilityTest {
     private fun item(
         title: String = "fine", creatorId: String = "good", creatorName: String = "Good", type: ContentType = ContentType.VIDEO, short: Boolean = false,
@@ -28,7 +28,7 @@ class VisibilityTest {
         Case.TITLE_WORD, Case.CHANNEL_NAME_WORD -> s != Surface.CHANNEL_PAGE && s != Surface.CREATOR_PAGE
         Case.CHANNEL_NAME_WORD_NOT_MATCHED, Case.HIDDEN_SUBSCRIBED_CHANNEL -> false
         Case.HIDDEN_CHANNEL -> s == Surface.SEARCH || s == Surface.EXPLORE || s == Surface.UP_NEXT
-        Case.SHORT, Case.LIVE -> true
+        Case.SHORT, Case.LIVE -> s != Surface.SMART_PLAYLIST
     }
 
     @Test fun everySurfaceAppliesItsRows() = runBlocking {
@@ -50,7 +50,7 @@ class VisibilityTest {
     @Test fun switchesApplyAloneToo() {
         val d = Distractions(hideShorts = true)
         for (s in Surface.entries) {
-            assertEquals(true, d.hides(s, item(short = true)), "$s short")
+            assertEquals(s != Surface.SMART_PLAYLIST, d.hides(s, item(short = true)), "$s short")
             assertEquals(false, d.hides(s, item(type = ContentType.LIVE)), "$s live")
         }
     }
