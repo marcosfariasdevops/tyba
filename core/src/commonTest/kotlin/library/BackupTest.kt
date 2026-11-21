@@ -33,6 +33,8 @@ class BackupTest {
         lib.db.settings().put(Setting("device.x", "1"))
         lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false, partId = "p2", partIndex = 2, partCount = 3, partsKind = "parts"))
         lib.db.partProgress().upsert(PartProgress("rss", "h1", "p2", 20_000, 60_000, false, 9))
+        lib.addBookmark(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 12_000, "the good part")
+        lib.addBookmark(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 40_000)
         lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
@@ -54,6 +56,7 @@ class BackupTest {
         lib.db.settings().list().filter { !it.key.startsWith("device.") },
         lib.db.history().list(),
         lib.db.partProgress().list(),
+        lib.db.bookmarks().list().map { it.copy(id = 0) }.sortedBy { it.positionMillis },
         lib.db.downloads().list(),
         lib.db.playlists().list().map { it.copy(id = 0) },
         lib.db.playlists().listEntries().map { e ->
@@ -89,6 +92,24 @@ class BackupTest {
         lib.restoreBackup(out.toByteArray())
         assertEquals(listOf("Liked", "Disliked", "Watch later", "Synced", "Mix"), lib.db.playlists().list().map { it.name })
         assertEquals(setOf("p1", "v1"), lib.db.playlists().listEntries().map { it.itemId }.toSet())
+    }
+
+    @Test fun restoreWithoutBookmarksKeepsLocal() = runTest {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
+        val lib = testLibrary()
+        fill(lib)
+        lib.restoreBackup(out.toByteArray())
+        assertEquals(2, lib.db.bookmarks().list().size)
+    }
+
+    @Test fun restoreReplacesBookmarks() = runTest {
+        val src = testLibrary()
+        src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
+        val dst = testLibrary()
+        fill(dst)
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(listOf("x"), dst.db.bookmarks().list().map { it.itemId })
     }
 
     @Test fun restoreMarksMissingFiles() = runTest {
