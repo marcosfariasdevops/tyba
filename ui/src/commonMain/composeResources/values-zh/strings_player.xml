@@ -30,11 +30,9 @@
     <string name="queue_up_next">接下来播放</string>
     <string name="queue_empty">队列为空。可对任意内容使用“添加到队列”。</string>
     <string name="queue_remove">从队列中移除</string>
-    <string name="player_download">下载</string>
     <string name="player_downloading">下载中</string>
     <string name="player_downloaded">已下载</string>
     <string name="player_download_unavailable">无法下载</string>
-    <string name="player_download_added">已添加到下载</string>
     <string name="queue_title">队列</string>
     <string name="queue_now_playing">正在播放</string>
     <string name="queue_clear">清空队列</string>

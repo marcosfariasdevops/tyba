@@ -157,7 +157,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     fun refresh(mode: RefreshMode) {
         if (refreshing) return
         scope.launch {
-            library.refresh(mode).notices().forEach { notices.show(it, shell) }
+            library.refresh(mode).notices().forEach { notices.show(it, shell.nav) }
         }
     }
     fun refresh() = refresh(RefreshMode.SMART)
@@ -198,7 +198,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                     }
                 }
             }
-            HeavyLoadStrip(updates.heavy, installed) { shell.openSettings(SettingsCategory.UPDATES) }
+            HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
             progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
                 Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
                     LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())

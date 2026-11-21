@@ -59,7 +59,7 @@ internal fun ChannelBubble(channel: ChannelRoute, size: Dp) {
     val name = channel.name ?: channel.creatorId
     Column(
         Modifier.width(size + 24.dp).clip(MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = name, role = Role.Button) { shell.openChannel(channel) }.padding(vertical = Spacing.xs),
+            .clickable(onClickLabel = name, role = Role.Button) { shell.nav.openChannel(channel) }.padding(vertical = Spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Avatar(name, channel.avatar, size)

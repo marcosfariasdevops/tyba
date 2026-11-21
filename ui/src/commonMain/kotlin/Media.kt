@@ -67,10 +67,11 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
-import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.core.library.canHideChannel
-import io.gitlab.marcosfariasdev.tyba.core.library.hideChannel
-import kotlinx.coroutines.flow.flowOf
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemFeedback
+import io.gitlab.marcosfariasdev.tyba.core.library.QueueChange
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -122,17 +123,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import androidx.compose.material.icons.filled.PlaylistRemove
-import io.gitlab.marcosfariasdev.tyba.core.library.itemActions
-import io.gitlab.marcosfariasdev.tyba.core.library.markWatched
-import io.gitlab.marcosfariasdev.tyba.core.library.markUnwatched
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import io.gitlab.marcosfariasdev.tyba.core.library.itemStatus
@@ -141,7 +137,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.maxColumnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -277,10 +272,76 @@ internal class ItemAction(val label: String, val icon: ImageVector, val enabled:
 internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     val id = item.creatorId ?: return null
     val shell = LocalShell.current
-    return { shell.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
+    return { shell.nav.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
-/** The one item menu: [extra], channel, like, dislike, watch later, save to playlist, then play next, add to queue, download and download audio (when the item can be downloaded), open in browser. */
+/** The app's core [ItemActions], over its Library and downloads. */
+@Composable
+internal fun rememberItemActions(): ItemActions {
+    val player = LocalPlayerUi.current
+    return remember(player) { ItemActions(player.library, player.downloads) }
+}
+
+private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {
+    BuiltinPlaylist.LIKED -> Res.string.playlists_liked
+    BuiltinPlaylist.DISLIKED -> Res.string.playlists_disliked
+    BuiltinPlaylist.WATCH_LATER -> Res.string.playlists_watch_later
+}
+
+/** Tells what an item action did, in the same words on every surface (lists and the player). [perform] runs the follow-up a notice offers. */
+private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
+    when (f) {
+        is ItemFeedback.Saved -> show(getString(Res.string.playlists_saved, getString(builtinName(f.playlist))))
+        ItemFeedback.DownloadAdded -> show(getString(Res.string.dlmenu_added))
+        is ItemFeedback.ChannelHidden -> show(getString(Res.string.hidden_channels_hidden_notice, f.name))
+        is ItemFeedback.Queued -> {
+            val text = getString(
+                when (f.change) {
+                    QueueChange.ADDED -> Res.string.feed_added_to_queue
+                    QueueChange.PLAYING_NEXT -> Res.string.feed_playing_next
+                    QueueChange.MOVED_NEXT -> Res.string.queue_moved_next
+                    QueueChange.ALREADY_QUEUED -> Res.string.queue_already
+                    QueueChange.ALREADY_NEXT -> Res.string.queue_already_next
+                },
+            )
+            val undo = f.undo
+            when {
+                undo != null -> showSuspending(text, getString(Res.string.player_undo), undo)
+                f.change == QueueChange.ALREADY_QUEUED -> showSuspending(text, getString(Res.string.feed_play_next)) { perform(ItemOffer.PlayNext) }
+                else -> show(text)
+            }
+            onQueue(f.change)
+        }
+        ItemFeedback.ChoosePlaylist, is ItemFeedback.Open -> Unit
+    }
+}
+
+/**
+ * Performs an action on [item] in [scope] and takes its feedback to [notices]: the item menu's Notices or the player's snackbar.
+ * The playlist chooser opens through [choosePlaylist]; [onQueue] hears each queue change.
+ */
+@Composable
+internal fun rememberPerform(
+    actions: ItemActions,
+    item: PlayItem,
+    notices: Notices,
+    scope: CoroutineScope,
+    choosePlaylist: () -> Unit,
+    onQueue: (QueueChange) -> Unit = {},
+): (ItemOffer) -> Unit {
+    val uriHandler = LocalUriHandler.current
+    suspend fun perform(a: ItemOffer) {
+        when (val f = actions.perform(item, a)) {
+            null -> Unit
+            ItemFeedback.ChoosePlaylist -> choosePlaylist()
+            is ItemFeedback.Open -> runCatching { uriHandler.openUri(f.url) }
+            else -> notices.tell(f, { perform(it) }, onQueue)
+        }
+    }
+    return { a -> scope.launch { perform(a) } }
+}
+
+/** The one item menu: [extra], channel, then the actions core [ItemActions] offers in a list. */
 @Composable
 internal fun ItemMenu(
     expanded: Boolean,
@@ -291,12 +352,17 @@ internal fun ItemMenu(
     creatorLink: Boolean = true,
 ) {
     val player = LocalPlayerUi.current
-    val notices = LocalNotices.current
     val queueFeedback = LocalQueueFeedback.current
-    val uriHandler = LocalUriHandler.current
-    val scope = rememberCoroutineScope()
+    val actions = rememberItemActions()
     val channel = if (creatorLink) creatorLink(item) else null
     var saving by remember { mutableStateOf(false) }
+    val perform = rememberPerform(actions, item, LocalNotices.current, rememberCoroutineScope(), { saving = true }) { change ->
+        when (change) {
+            QueueChange.ADDED, QueueChange.PLAYING_NEXT -> queueFeedback.pulse(player.expanded, plusOne = true)
+            QueueChange.MOVED_NEXT -> queueFeedback.pulse(player.expanded, plusOne = false)
+            QueueChange.ALREADY_QUEUED, QueueChange.ALREADY_NEXT -> Unit
+        }
+    }
     DropdownMenu(expanded, onDismiss) {
         @Composable
         fun entry(label: String, icon: ImageVector, enabled: Boolean = true, run: () -> Unit) =
@@ -304,58 +370,26 @@ internal fun ItemMenu(
         extra.forEach { entry(it.label, it.icon, it.enabled, it.onClick) }
         if (extra.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
-        val creatorId = item.creatorId
-        val canHide by remember(player.library, item.source, creatorId) {
-            if (creatorId == null || !creatorLink) flowOf(false) else player.library.canHideChannel(item.source, creatorId)
-        }.collectAsState(false)
-        if (canHide && creatorId != null) entry(stringResource(Res.string.hidden_channels_hide), Icons.Default.VisibilityOff) {
-            scope.launch {
-                player.library.hideChannel(HiddenChannel(item.source, creatorId, (item.creatorName ?: "")))
-                notices.show(getString(Res.string.hidden_channels_hidden_notice, (item.creatorName ?: "")))
+        val context = ItemContext.Menu(queueActions, creatorLink)
+        val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
+        offered.forEach { a ->
+            val (label, icon) = when (a) {
+                ItemOffer.HideChannel -> Res.string.hidden_channels_hide to Icons.Default.VisibilityOff
+                is ItemOffer.Builtin -> when (a.playlist) {
+                    BuiltinPlaylist.LIKED -> if (a.on) Res.string.playlists_unlike to Icons.Default.ThumbUp else Res.string.playlists_like to Icons.Outlined.ThumbUp
+                    BuiltinPlaylist.DISLIKED -> if (a.on) Res.string.playlists_undislike to Icons.Default.ThumbDown else Res.string.playlists_dislike to Icons.Outlined.ThumbDown
+                    BuiltinPlaylist.WATCH_LATER ->
+                        if (a.on) Res.string.playlists_watch_later_remove to Icons.Default.WatchLater else Res.string.playlists_watch_later_add to Icons.Outlined.WatchLater
+                }
+                ItemOffer.SaveToPlaylist -> Res.string.playlists_save_to to Icons.Default.BookmarkAdd
+                is ItemOffer.Watched -> if (a.on) Res.string.history_mark_unwatched to Icons.Default.VisibilityOff else Res.string.history_mark_watched to Icons.Default.Visibility
+                ItemOffer.PlayNext -> Res.string.feed_play_next to Icons.AutoMirrored.Filled.PlaylistPlay
+                is ItemOffer.Queue -> if (a.on) Res.string.queue_remove to Icons.Default.PlaylistRemove else Res.string.feed_add_to_queue to Icons.AutoMirrored.Filled.PlaylistAdd
+                is ItemOffer.Download -> if (a.audioOnly) Res.string.dlmenu_download_audio to Icons.Default.Headphones else Res.string.dlmenu_download to Icons.Default.Download
+                ItemOffer.OpenInBrowser -> Res.string.feed_open_in_browser to Icons.AutoMirrored.Filled.OpenInNew
             }
+            entry(stringResource(label), icon, enabled = a !is ItemOffer.Download || a.enabled) { perform(a) }
         }
-        val a by remember(player.library, item) { player.library.itemActions(item) }.collectAsState(ItemActions(download = null))
-        val liked = a.liked
-        val disliked = a.disliked
-        val later = a.watchLater
-        entry(
-            stringResource(if (liked) Res.string.playlists_unlike else Res.string.playlists_like),
-            if (liked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
-        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.LIKED, item) } }
-        entry(
-            stringResource(if (disliked) Res.string.playlists_undislike else Res.string.playlists_dislike),
-            if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
-        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item) } }
-        entry(
-            stringResource(if (later) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add),
-            if (later) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
-        ) { scope.launch { player.library.toggleBuiltin(BuiltinPlaylist.WATCH_LATER, item) } }
-        entry(stringResource(Res.string.playlists_save_to), Icons.Default.BookmarkAdd) { saving = true }
-        if (item.type != ContentType.LIVE) {
-            val watched = remember(player.library, item) { player.library.itemStatus(item.source, item.itemId) }.collectAsState(player.library.itemStatusNow(item.source, item.itemId)).value.watched
-            entry(stringResource(if (watched) Res.string.history_mark_unwatched else Res.string.history_mark_watched), if (watched) Icons.Default.VisibilityOff else Icons.Default.Visibility) {
-                scope.launch { if (watched) player.library.markUnwatched(item.source, item.itemId) else player.library.markWatched(item) }
-            }
-        }
-        if (queueActions) {
-            entry(stringResource(Res.string.feed_play_next), Icons.AutoMirrored.Filled.PlaylistPlay) {
-                scope.launch { player.library.playNextAndAnnounce(notices, queueFeedback, player.expanded, item) }
-            }
-            if (a.queued) entry(stringResource(Res.string.queue_remove), Icons.Default.PlaylistRemove) {
-                scope.launch { player.library.removeFromQueue(item) }
-            } else entry(stringResource(Res.string.feed_add_to_queue), Icons.AutoMirrored.Filled.PlaylistAdd) {
-                scope.launch { player.library.enqueueAndAnnounce(notices, queueFeedback, player.expanded, item) }
-            }
-        }
-        if (a.download == DownloadOffer.AVAILABLE) {
-            entry(stringResource(Res.string.dlmenu_download), Icons.Default.Download) {
-                scope.launch { player.downloads.download(item, audioOnly = false); notices.show(getString(Res.string.dlmenu_added)) }
-            }
-            entry(stringResource(Res.string.dlmenu_download_audio), Icons.Default.Headphones) {
-                scope.launch { player.downloads.download(item, audioOnly = true); notices.show(getString(Res.string.dlmenu_added)) }
-            }
-        }
-        entry(stringResource(Res.string.feed_open_in_browser), Icons.AutoMirrored.Filled.OpenInNew) { runCatching { uriHandler.openUri(item.url) } }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
 }

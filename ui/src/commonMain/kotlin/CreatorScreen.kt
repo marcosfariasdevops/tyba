@@ -188,7 +188,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                         SectionHeader(stringResource(Res.string.creator_channels), inset = 0.dp)
                         c.members.forEach { m ->
                             MemberRow(library, m, sourceLabel(m.source, extensions), m.key == c.avatarMember,
-                                onOpen = { shell.openChannel(ChannelRoute(m.source, m.creatorId, m.name, m.avatar)) },
+                                onOpen = { shell.nav.openChannel(ChannelRoute(m.source, m.creatorId, m.name, m.avatar)) },
                                 onAvatar = { scope.launch { library.setCreatorAvatar(c.id, m.key) } },
                                 onUnlink = { unlinkFor = m },
                             )
