@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -260,14 +260,17 @@ public class SyncService(
     private suspend fun dialLoop() {
         while (scope.isActive) {
             val me = identity().id
-            val peers = dao.devices().filter { it.id != me }
+            val all = dao.devices()
+            val seenFound = discovery.found.value
+            val peers = all.filter { it.id != me }
             for (d in peers) {
                 if (sessions.containsKey(d.id) || !dialing.add(d.id)) continue
                 scope.launch {
                     try { dialPeer(d.id) } finally { dialing.remove(d.id) }
                 }
             }
-            withTimeoutOrNull(dialEveryMillis) { merge(discovery.found.drop(1), dao.observeDevices().drop(1)).first() }
+            // why: compared with what this round saw, so a device added while the round ran is dialed at once, not a round later
+            withTimeoutOrNull(dialEveryMillis) { merge(discovery.found.filter { it != seenFound }, dao.observeDevices().filter { it != all }).first() }
         }
     }
 

@@ -67,12 +67,15 @@ class HandoffTest {
         val (a, b) = pairedPair()
         a.controller.play(episode("e1"))
         a.engine.seekTo(600_000)
+        val aid = a.library.deviceSync.identity().id
+        soon { b.library.deviceSync.remote.value[aid]?.takeIf { it.positionMillis >= 600_000 } }
         soon { b.controller.nowPlaying.value?.takeIf { it.item.itemId == "e1" && !it.loading } }
         assertEquals(false, b.engine.state.value.playing)
         assertEquals(HandoffEvent.Prepared("Desktop"), soon { b.events.firstOrNull() })
 
         b.controller.togglePlay()
-        soon { b.engine.seeks.lastOrNull()?.takeIf { it >= 600_000 } }
+        // why: b loaded at a's position or seeked there on play, depending on which update came first
+        soon { b.engine.state.value.positionMillis.takeIf { it >= 600_000 } }
         soon { a.engine.state.value.playing.takeIf { !it } }
         assertEquals(HandoffEvent.PlayingElsewhere("Phone"), soon { a.events.firstOrNull() })
     }
