@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -132,7 +133,7 @@ fun main() {
         val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
         val closeToTray = trayAvailable && minimizes
         val texts = trayTexts()
-        // why: the tray icon only stands in for a hidden window; the first-close notice suspends until this Tray is composed
+        // why: the tray icon only stands in for a hidden window
         val trayIcon = remember { if (trayAvailable) trayBitmapPainter() else icon }
         if (trayAvailable && !visible) Tray(trayIcon, tray, tooltip = "Tyba", onAction = { visible = true }) {
             Item(texts.open) { visible = true }
@@ -140,6 +141,9 @@ fun main() {
             Separator()
             Item(texts.quit, onClick = quit)
         }
+        val trayShown = trayAvailable && !visible
+        // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits for the Tray's frame
+        LaunchedEffect(trayShown) { if (trayShown) { withFrameNanos { }; withFrameNanos { }; announceTrayOnce(library, tray) } }
         val close: () -> Unit = {
             if (!minimizes) quit()
             else if (!closeToTray) state.isMinimized = true
@@ -147,7 +151,6 @@ fun main() {
                 // why: the video surface goes with the hidden window, so playback stops rather than play unseen
                 platform.engine.pause()
                 visible = false
-                scope.launch { announceTrayOnce(library, tray) }
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
