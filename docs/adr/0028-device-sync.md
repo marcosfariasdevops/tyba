@@ -44,4 +44,6 @@ The PRD has no server and no accounts, and named backups as "the future sync pat
 - A device whose clock runs far ahead wins every conflict until the others catch up.
 - Two devices editing the same row offline keep the later edit, and the queue edited on both keeps a mix of their rows.
 - The first sync of a large feed cache sends a few MB, which is fine on a LAN.
+- Restoring a backup on one device replaces the restored data on every device of the group: the restore is logged as new changes.
+- While sync is on, a device announces its name and id on the local network and listens on its port. A device outside the group can learn that name, nothing else.
 - Sync needs the INTERNET permission (Android has it) and multicast (`CHANGE_WIFI_MULTICAST_STATE`). The Flatpak already has `--share=network`.
