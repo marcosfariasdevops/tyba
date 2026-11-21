@@ -10,32 +10,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.core.player.*
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import java.io.File
-import java.nio.file.Files
+import java.util.Collections
+import java.util.WeakHashMap
 
-/** Shared by every ui test: an in-memory library, a fake player and the locals the screens read. */
-internal fun testLibrary(db: TybaDatabase = testDatabase()): Library =
-    io.gitlab.marcosfariasdev.tyba.core.library.testLibrary(db = db, clock = { System.currentTimeMillis() })
+// why: TestHost is handed only the library, so it finds the rest of that library's graph here
+private val fixtures = Collections.synchronizedMap(WeakHashMap<Library, AppFixture>())
 
-private class FakePlatform : PlayerPlatform {
-    override val engine: PlayerEngine = FakeEngine()
+/** Shared by every ui test: the app's graph over an in-memory library, a fake player and the locals the screens read. */
+internal fun testFixture(db: TybaDatabase = testDatabase()): AppFixture = AppFixture(db).also { fixtures[it.library] = it }
+
+internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
+
+private class FakePlatform(override val engine: PlayerEngine) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
     override val windowMode: WindowMode = FakeWindowMode()
     override val screenshots = Screenshots { null }
@@ -52,8 +50,8 @@ internal class FakeWindowMode : WindowMode {
 }
 
 internal fun testPlayerUi(library: Library): PlayerUi {
-    val platform = FakePlatform()
-    return PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
+    val f = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
+    return PlayerUi(library, f.controller, FakePlatform(f.engine), f.downloads)
 }
 
 internal fun testShell(
