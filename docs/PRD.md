@@ -30,7 +30,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
-- One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. No recommendation algorithm.
+- One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. The main search bar also filters it locally: `!loc term` (the `loc` search key is renamable in Settings > Search keys); the Feed's search button fills the bar with `!loc `, or opens Browse search with it on a phone. No recommendation algorithm.
 - User-created groups: all channels, a chosen channel list, or the channels whose name matches one of a few terms (new subscriptions that match join on their own), optionally narrowed by type and source ([ADR 0029](adr/0029-smart-groups.md)). A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips. ([decisions](features/library/grill.md))
 - Auto categories (Settings > Data > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them. A one-off split kept every group the user had edited as their own group. ([#6](https://gitlab.com/marcosFariasDev/tyba/-/work_items/6))
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
@@ -40,9 +40,10 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Backup: one gzipped JSON file (subscriptions, history, playlists, settings, repo list; no media), plus optional periodic auto-backup to a folder the user picks.
 
 ### Device sync
-[ADR 0028](adr/0028-device-sync.md).
+[ADR 0028](adr/0028-device-sync.md), [ADR 0030](adr/0030-pairing-qr-and-network-check.md).
 - The user's devices, in any mix, keep one library with no server: settings, subscriptions, groups, playlists, bookmarks, history, watch stats, the queue, repos and extensions, and the feed cache, so a refresh on one device shows on the others. Downloads, device settings and search history stay on each device.
-- Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
+- Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. A device can also be paired by scanning its QR code with the phone camera. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
+- A connection check shows what works: listening, LAN and VPN addresses, discovery, and a test connection to each address of each device.
 - Handoff: a device with nothing playing takes up what another played in the last 6 hours, paused at its position; playing it there pauses the other device.
 - Each device picks what it syncs and can pause ([ADR 0031](adr/0031-selective-sync.md)): one switch per data type (settings, subscriptions and groups, playlists and bookmarks, history and progress, queue, extensions, feed cache, handoff); a type that is off is neither sent nor taken there, and turning it back on fetches it again in full. A status view shows each device's state, pending changes and catch-up progress, with Sync now.
 

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.Check
 import io.gitlab.marcosfariasdev.tyba.core.library.failed
 import io.gitlab.marcosfariasdev.tyba.core.library.fetchAvatarsOnScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceLimitRetryAt
@@ -252,9 +253,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 }
             },
             confirmButton = {
-                TextButton({ scope.launch { library.setGroupsOfAll(keys, selected) }; groupsFor = null }) {
-                    Text(stringResource(Res.string.common_save))
-                }
+                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.setGroupsOfAll(keys, selected) }; groupsFor = null })
             },
             dismissButton = { TextButton({ groupsFor = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
@@ -297,7 +296,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 }
             },
             confirmButton = {
-                TextButton(
+                ConfirmButton(
+                    stringResource(Res.string.subs_add_button), Icons.Default.Add,
                     {
                         busy = true; error = null
                         scope.launch {
@@ -312,7 +312,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                         }
                     },
                     enabled = url.isNotBlank() && !busy,
-                ) { Text(stringResource(Res.string.subs_add_button)) }
+                )
             },
             dismissButton = { TextButton({ adding = false }, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
         )

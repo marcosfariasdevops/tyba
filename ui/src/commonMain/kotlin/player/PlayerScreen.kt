@@ -677,6 +677,11 @@ private fun CompositionLocalWhite(content: @Composable () -> Unit) =
         content = content,
     )
 
+/** The channel picture for the player page: the detail's own creator, else the subscription's saved one (a feed item carries neither). */
+internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.core.library.Subscription>): String? =
+    n.detail?.item?.creator?.avatar
+        ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
+
 @Composable
 private fun Details(
     n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying,
@@ -684,6 +689,8 @@ private fun Details(
     onSeek: (Long) -> Unit,
 ) {
     var expanded by remember(n.item) { mutableStateOf(false) }
+    val library = LocalPlayerUi.current.library
+    val subs by remember(library) { library.subscriptions.all() }.collectAsState(emptyList())
     Column(Modifier.padding(16.dp)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -691,7 +698,7 @@ private fun Details(
         val openChannel = creatorLink(n.item)
         n.item.creatorName?.let {
             Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(it, null, Sizes.avatar)
+                Avatar(it, playerCreatorAvatar(n, subs), Sizes.avatar)
                 Text(
                     it,
                     Modifier.padding(start = Spacing.md).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },

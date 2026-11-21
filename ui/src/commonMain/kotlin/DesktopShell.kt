@@ -219,7 +219,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     })
     if (meaning) AlertDialog(
         onDismissRequest = { meaning = false },
-        confirmButton = { TextButton({ meaning = false }) { Text(stringResource(Res.string.shell_name_close)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.shell_name_close), Icons.Default.Close, { meaning = false }) },
         title = { Text(stringResource(Res.string.shell_name_title)) },
         text = { Text(stringResource(Res.string.shell_name_meaning)) },
     )
@@ -234,6 +234,7 @@ internal fun TopNavShell(
     library: Library,
     search: BrowseSession,
     onSearch: (String) -> Unit,
+    onFeed: () -> Unit,
     onHome: () -> Unit,
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -241,6 +242,7 @@ internal fun TopNavShell(
     val focusManager = LocalFocusManager.current
     // why: the header outlives every screen, so changing tab drops the field's focus and with it the scope panel
     LaunchedEffect(entries.indexOfFirst { it.selected }) { search.closeSuggestions(); focusManager.clearFocus() }
+    LaunchedEffect(search.focusTick) { if (search.focusTick > 0) focus.requestFocus() }
     val ctrlKFocusesSearch = Modifier.onPreviewKeyEvent {
         val shortcut = it.type == KeyEventType.KeyDown && it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed)
         if (shortcut) focus.requestFocus()
@@ -248,21 +250,21 @@ internal fun TopNavShell(
     }
     Box(Modifier.fillMaxSize().then(ctrlKFocusesSearch)) {
         Column(Modifier.fillMaxSize()) {
-            Header(entries, settings, library, search, onSearch, onHome, focus)
+            Header(entries, settings, library, search, onSearch, onFeed, onHome, focus)
             content(Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester) {
+private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onFeed: () -> Unit, onHome: () -> Unit, focus: FocusRequester) {
     val controls = LocalWindowControls.current
-    if (controls == null) HeaderRow(entries, settings, library, search, onSearch, onHome, focus, null)
-    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, library, search, onSearch, onHome, focus, controls) }
+    if (controls == null) HeaderRow(entries, settings, library, search, onSearch, onFeed, onHome, focus, null)
+    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, library, search, onSearch, onFeed, onHome, focus, controls) }
 }
 
 @Composable
-private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
+private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onFeed: () -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.semantics { isTraversalGroup = true }.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
@@ -287,7 +289,7 @@ private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Libr
             }
         }
         Box(Modifier.weight(1f).padding(start = Spacing.xl), Alignment.CenterEnd) {
-            SearchField(library, search, onSearch, focus, Modifier.widthIn(max = Sizes.headerSearch).fillMaxWidth())
+            SearchField(library, search, onSearch, onFeed, focus, Modifier.widthIn(max = Sizes.headerSearch).fillMaxWidth())
         }
         Spacer(Modifier.width(Spacing.sm))
         IconAction(Icons.Default.Settings, settings.label, settings.onClick, tint = if (settings.selected) c.primary else c.onSurfaceVariant)
@@ -299,7 +301,7 @@ private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Libr
 }
 
 @Composable
-private fun SearchField(library: Library, search: BrowseSession, onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
+private fun SearchField(library: Library, search: BrowseSession, onSearch: (String) -> Unit, onFeed: () -> Unit, focus: FocusRequester, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
@@ -309,7 +311,7 @@ private fun SearchField(library: Library, search: BrowseSession, onSearch: (Stri
     val focusManager = LocalFocusManager.current
     fun pick(q: String) {
         search.closeSuggestions()
-        onSearch(q)
+        search.submitText(q, ss.trigger, ss.keys, onFeed, onSearch)
     }
     fun submit() {
         if (query.isNotBlank()) pick(query.trim())

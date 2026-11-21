@@ -25,6 +25,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- why: ADR 0030, the system camera opens a scanned pairing QR code (tyba://pair?...) in tyba -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tyba" android:host="pair" />
+            </intent-filter>
         </activity>
         <service
             android:name=".player.PlaybackService"

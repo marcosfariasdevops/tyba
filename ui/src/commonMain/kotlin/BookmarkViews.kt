@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -55,7 +56,7 @@ internal fun BookmarkNoteDialog(title: String, initial: String, onSave: (String)
                 keyboardActions = KeyboardActions(onDone = { save() }),
             )
         },
-        confirmButton = { TextButton(save) { Text(stringResource(Res.string.common_save)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, save) },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
