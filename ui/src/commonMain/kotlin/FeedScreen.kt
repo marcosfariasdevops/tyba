@@ -233,6 +233,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                     FeedView.NO_ITEMS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
                     FeedView.ITEMS -> if (current != null && layout != null) {
+                        val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
                         val zone = remember { ZoneId.systemDefault() }
                         val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState) {
@@ -243,6 +244,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
                                     )
                                 }
                             }
