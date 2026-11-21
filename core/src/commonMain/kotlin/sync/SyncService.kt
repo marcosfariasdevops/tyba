@@ -60,7 +60,14 @@ public enum class PeerProblem {
     NOT_PAIRED_THERE,
 }
 
-public data class PeerStatus(val connected: Boolean, val address: String? = null, val problem: PeerProblem? = null)
+/** [caughtUp]: this connection has received everything the peer had when it connected. [unreachable]: every known address failed in the last dial round. */
+public data class PeerStatus(
+    val connected: Boolean,
+    val address: String? = null,
+    val problem: PeerProblem? = null,
+    val caughtUp: Boolean = false,
+    val unreachable: Boolean = false,
+)
 
 private const val PAGE = 200
 private const val PING_EVERY_MILLIS = 30_000L
@@ -186,6 +193,15 @@ public class SyncService(
         }
     }
 
+    /** Waits up to [timeoutMillis] until every member has sent what it had or could not be reached; false on timeout. */
+    public suspend fun awaitCaughtUp(timeoutMillis: Long): Boolean = withTimeoutOrNull(timeoutMillis) {
+        val me = identity().id
+        val members = dao.devices().map { it.id }.filter { it != me }
+        if (members.isEmpty()) return@withTimeoutOrNull true
+        _status.first { s -> members.all { s[it]?.caughtUp == true || s[it]?.unreachable == true } }
+        true
+    } ?: false
+
     /** Lets another device pair with this one until [closePairing]; starts the service if it was off. */
     public suspend fun openPairing() {
         start()
@@ -265,6 +281,7 @@ public class SyncService(
             handle(c, pairing = false, expect = id, address = a)
             return
         }
+        _status.update { it + (id to (it[id] ?: PeerStatus(false)).copy(connected = false, unreachable = true)) }
     }
 
     private suspend fun connect(target: InetSocketAddress): Connection? = withContext(Dispatchers.IO) {
@@ -390,6 +407,7 @@ public class SyncService(
                             if (pending.isNotEmpty()) store.apply(pending)
                             pending.clear()
                             dao.peer(c.peerId)?.let { dao.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = library.clock())) }
+                            _status.update { s -> s[c.peerId]?.let { s + (c.peerId to it.copy(caughtUp = true)) } ?: s }
                         }
                     }
                     is Message.Now -> onRemote(c.peerId, m.state)

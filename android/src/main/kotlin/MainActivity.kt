@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -34,6 +36,8 @@ private var player: PlayerUi? = null
 private var lock: AppLock? = null
 
 // why: BiometricPrompt needs a FragmentActivity
+private const val SYNC_GRACE_MILLIS = 60_000L
+
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -83,13 +87,20 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         AndroidUploads.inForeground = true
         lock?.back()
+        syncOff?.cancel()
+        AndroidDownloads.library(applicationContext).deviceSyncAllowed.value = true
     }
 
     override fun onStop() {
         super.onStop()
         AndroidUploads.inForeground = false
         lock?.away()
+        val lib = AndroidDownloads.library(applicationContext)
+        // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
+        syncOff = MainScope().launch { delay(SYNC_GRACE_MILLIS); lib.deviceSyncAllowed.value = false }
     }
+
+    private var syncOff: Job? = null
 
     // why: API 33+ can skip only the Overview snapshot; below, FLAG_SECURE is the one way, and it also blocks screenshots of the app
     private fun hideFromRecents(hide: Boolean) {
