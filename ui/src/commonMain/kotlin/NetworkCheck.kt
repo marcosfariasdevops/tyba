@@ -137,6 +137,9 @@ private fun NetworkLines(network: List<LocalAddress>) {
     if (lan.isEmpty()) CheckLine(Mark.FAIL, stringResource(Res.string.check_no_lan), stringResource(Res.string.check_no_lan_hint))
     lan.forEach { CheckLine(Mark.OK, stringResource(Res.string.check_lan, it.address), it.interfaceName) }
     network.filter { !it.lan && !it.vpn }.forEach { CheckLine(Mark.OK, stringResource(Res.string.check_other_address, it.address), it.interfaceName) }
+    network.filter { it.qemuNat }.forEach {
+        CheckLine(Mark.WARN, stringResource(Res.string.check_qemu_nat, it.address), stringResource(Res.string.check_qemu_nat_hint), Modifier.testTag("check-qemu-nat"))
+    }
     if (vpn.isNotEmpty()) CheckLine(
         Mark.WARN, stringResource(Res.string.check_vpn, vpn.joinToString { "${it.address} (${it.interfaceName})" }), stringResource(Res.string.check_vpn_hint),
         Modifier.testTag("check-vpn"),
