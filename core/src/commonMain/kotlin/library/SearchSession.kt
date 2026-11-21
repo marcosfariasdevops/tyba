@@ -63,7 +63,7 @@ public class SearchSession internal constructor(
 
     private fun publish() {
         val raw = flow.value
-        visible.value = raw.copy(results = raw.results?.filterNot { hidden.hides(it.item) }, loaded = raw.results?.size ?: 0)
+        visible.value = raw.copy(results = raw.results?.filterNot { hidden.hidesBrowsed(it.key, it.item) }, loaded = raw.results?.size ?: 0)
         puller.update(raw.cursors.isNotEmpty() && raw.searched.isNotEmpty(), raw.loading, raw.results?.size ?: 0)
     }
 

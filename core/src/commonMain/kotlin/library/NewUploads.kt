@@ -21,13 +21,13 @@ public const val NEW_UPLOADS_SHOWN: Int = 5
 
 /**
  * Of a refresh batch, the items worth a notification: from a channel refreshed before (so a new subscription or an import stays quiet)
- * whose notifications are on, not in the feed yet, published in the last [NEW_UPLOAD_MAX_AGE_MILLIS], and not hidden by Distractions.
+ * whose notifications are on, not in the feed yet, published in the last [NEW_UPLOAD_MAX_AGE_MILLIS], and not hidden by Distractions (switches and hidden words).
  */
 internal suspend fun Library.newUploadsAmong(items: List<FeedItem>, seasoned: Set<SubKey>): List<FeedItem> {
     val now = clock()
     val d = distractionsNow()
     val candidates = items.filter { i ->
-        SubKey(i.source, i.creatorId) in seasoned && i.publishedAtMillis?.let { now - it <= NEW_UPLOAD_MAX_AGE_MILLIS } == true && !d.hides(i.type, i.short)
+        SubKey(i.source, i.creatorId) in seasoned && i.publishedAtMillis?.let { now - it <= NEW_UPLOAD_MAX_AGE_MILLIS } == true && !d.hidesFeed(i)
     }
     if (candidates.isEmpty()) return emptyList()
     return candidates.groupBy { it.source }.flatMap { (source, list) ->
@@ -60,4 +60,4 @@ public suspend fun Library.feedItem(source: String, itemId: String): FeedItem? =
 public suspend fun Library.setNotify(sub: Subscription, on: Boolean): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, on)
 
 private suspend fun Library.distractionsNow(): Distractions =
-    Distractions(prefValue(HideShortsPref), prefValue(HideLivesPref), prefValue(HideUpNextPref), prefValue(HideExploreFeedsPref))
+    Distractions(prefValue(HideShortsPref), prefValue(HideLivesPref), prefValue(HideUpNextPref), prefValue(HideExploreFeedsPref), prefValue(HiddenWordsPref))

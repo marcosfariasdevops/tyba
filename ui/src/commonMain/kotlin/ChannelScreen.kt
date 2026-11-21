@@ -85,6 +85,13 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.core.library.canHideChannel
+import io.gitlab.marcosfariasdev.tyba.core.library.hideChannel
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.unhideChannel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -192,6 +199,12 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             Text(stringResource(Res.string.channel_subscribe))
                         } else OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
                     }
+                    val canHide by remember(route) { library.canHideChannel(route.source, route.creatorId) }.collectAsState(false)
+                    val hiddenNow by remember(route) { library.pref(HiddenChannelsPref).map { l -> l.any { it.key == SubKey(route.source, route.creatorId) } } }.collectAsState(false)
+                    val hideButton: @Composable () -> Unit = {
+                        if (canHide) TextButton({ scope.launch { library.hideChannel(HiddenChannel(route.source, route.creatorId, c.name)) } }) { Text(stringResource(Res.string.hidden_channels_hide)) }
+                        else if (hiddenNow) TextButton({ scope.launch { library.unhideChannel(SubKey(route.source, route.creatorId)) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
+                    }
                     Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
                         c.banner?.let {
                             Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
@@ -207,9 +220,9 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                 }
                                 Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (!compact) subButton()
+                            if (!compact) { subButton(); hideButton() }
                         }
-                        if (compact) Box(Modifier.padding(top = Spacing.sm)) { subButton() }
+                        if (compact) Row(Modifier.padding(top = Spacing.sm)) { subButton(); hideButton() }
                         c.description?.takeIf { it.isNotBlank() }?.let {
                             LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                             TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
