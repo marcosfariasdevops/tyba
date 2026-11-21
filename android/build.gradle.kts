@@ -22,6 +22,10 @@ android {
             // TODO: signingConfig from a CI variable (keystore + passwords); unsigned until then.
         }
     }
+    // why: the BouncyCastle jars (device sync TLS) each ship META-INF/LICENSE.md, and the release merge refuses duplicates
+    packaging {
+        resources.excludes += "META-INF/LICENSE.md"
+    }
 }
 
 dependencies {
