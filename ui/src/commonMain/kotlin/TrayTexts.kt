@@ -23,3 +23,6 @@ suspend fun outOfMemoryNotice(crashLog: String): String = getString(Res.string.o
 
 /** The label of a desktop notification's Open action. */
 suspend fun openActionLabel(): String = getString(Res.string.tray_open)
+
+/** The version the About page shows, or "unknown" when it cannot be read; the desktop puts it in crash reports. */
+suspend fun appVersion(): String = runCatching { Res.readBytes("files/about/version.txt").decodeToString().trim() }.getOrDefault("unknown")
