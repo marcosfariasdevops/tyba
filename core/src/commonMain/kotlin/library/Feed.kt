@@ -86,6 +86,7 @@ private class FeedArgs(filter: FeedFilter, scope: GroupScope, d: Distractions, h
     val sources = filter.sources.toList()
     val showShorts = !d.hideShorts
     val showLives = !d.hideLives
+    val showMembersOnly = !d.hideMembersOnly
     val showWatched = !hideWatched
     val frequencies = filter.frequencies.map { it.name }
     val categories = filter.categories.toList()
@@ -97,15 +98,15 @@ private fun Library.feedQuery(filter: FeedFilter, scope: GroupScope, mode: Categ
     when {
         categories.isEmpty() -> dao.observeFiltered(
             noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showWatched, frequencies.isEmpty(), frequencies, limit,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, limit,
         )
         mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
             noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
         )
         else -> dao.observeFilteredByItemCategory(
             noGroup, allChannels, matched, groupId, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
+            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, categories, limit,
         )
     }
 }
