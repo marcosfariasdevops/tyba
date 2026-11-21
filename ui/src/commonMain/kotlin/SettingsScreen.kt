@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -9,6 +12,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -51,23 +55,17 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -80,6 +78,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -205,10 +204,12 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
     val title = stringResource(Res.string.nav_settings)
-    var query by rememberSaveable { mutableStateOf("") }
+    val search = rememberBarSearch()
+    val query = search.query
+    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"))
     val focus = remember { SettingFocus() }
     val pick = { hit: SettingText ->
-        query = ""
+        search.close()
         focus.target = SettingFocus.Target(hit.entry.section, hit.title)
         onSection(hit.entry.section)
     }
@@ -216,41 +217,45 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     focus.target?.let { target -> LaunchedEffect(target) { delay(4_000); if (focus.target === target) focus.target = null } }
     CompositionLocalProvider(LocalSettingFocus provides focus) { Column(Modifier.fillMaxSize()) {
         when {
-            LocalShell.current.wide -> {
+            LocalShell.current.wide -> BoxWithConstraints(Modifier.fillMaxSize()) {
                 val category = (section ?: SettingsSection.entries.first()).category
-                AppBar(title, onBack)
-                Row(Modifier.fillMaxSize()) {
-                    Column(
-                        Modifier.width(Sizes.settingsNav).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        SettingsSearchField(query, { query = it })
-                        CategoryGroup.entries.forEachIndexed { i, group ->
-                            if (i > 0) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-                            // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
-                            group.title?.let {
-                                Text(
-                                    stringResource(it), Modifier.padding(start = Spacing.lg, top = Spacing.xs, bottom = Spacing.xs),
-                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                            SettingsCategory.entries.filter { it.group == group }.forEach { c ->
-                                NavigationDrawerItem(
-                                    label = { Text(stringResource(c.title)) }, selected = c == category,
-                                    onClick = { query = ""; if (c != category) onSection(c.sections.first()) }, icon = { Icon(c.icon, null) },
-                                )
+                val roomy = maxWidth >= Sizes.wideWindow
+                Column(Modifier.fillMaxSize()) {
+                    AppBar(title, onBack, search = searchSpec)
+                    Row(Modifier.fillMaxSize()) {
+                        Column(
+                            Modifier.width(if (roomy) Sizes.settingsNavRoomy else Sizes.settingsNav).fillMaxHeight().verticalScroll(rememberScrollState())
+                                .padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg).selectableGroup(),
+                        ) {
+                            CategoryGroup.entries.forEach { group ->
+                                // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
+                                group.title?.let {
+                                    Text(
+                                        stringResource(it), Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.xs),
+                                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                SettingsCategory.entries.filter { it.group == group }.forEach { c ->
+                                    CategoryItem(c, c == category && query.isBlank(), hintLines = if (roomy) 2 else 1) {
+                                        search.close(); if (c != category) onSection(c.sections.first())
+                                    }
+                                }
                             }
                         }
+                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do, so the list needs no divider
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().padding(end = Spacing.md, bottom = Spacing.md)
+                                .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        ) {
+                            if (query.isBlank()) SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
+                            else SettingsPage { SettingsSearchResults(query, pick) }
+                        }
                     }
-                    VerticalDivider()
-                    if (query.isBlank()) SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
-                    else SettingsPage { SettingsSearchResults(query, pick) }
                 }
             }
             section == null -> {
-                AppBar(title, onBack)
+                AppBar(title, onBack, search = searchSpec)
                 SettingsPage {
-                    SettingsSearchField(query, { query = it }, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm))
                     if (query.isNotBlank()) SettingsSearchResults(query, pick) else CategoryGroup.entries.forEach { group ->
                         group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
                         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
@@ -270,11 +275,31 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     } }
 }
 
-// why: Android 16's settings overview sets each category's icon in a tonal circle
+// why: Android 16's settings overview sets each category's icon in a tonal circle; the picked one in the side list fills it with the primary colour
 @Composable
-private fun CategoryIcon(icon: ImageVector) = Box(
-    Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center,
-) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+private fun CategoryIcon(icon: ImageVector, selected: Boolean = false) = Box(
+    Modifier.size(40.dp).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+    contentAlignment = Alignment.Center,
+) { Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer) }
+
+// why: the hint under each category says what it holds, so a setting is found from the list without opening every category
+@Composable
+private fun CategoryItem(category: SettingsCategory, selected: Boolean, hintLines: Int, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
+        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+        .selectable(selected, role = Role.Tab, onClick = onClick)
+        .heightIn(min = 56.dp).padding(horizontal = Spacing.md, vertical = Spacing.md),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    CategoryIcon(category.icon, selected)
+    Column(Modifier.padding(start = Spacing.lg)) {
+        Text(stringResource(category.title), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(category.hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = hintLines, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
 // why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable

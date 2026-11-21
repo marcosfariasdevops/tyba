@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class UiPrefsTest {
-    private val prefs = mapOf("LanguagePref" to LanguagePref, "SectionPref" to SectionPref)
+    private val prefs = mapOf("LanguagePref" to LanguagePref, "StartSectionPref" to StartSectionPref)
 
     @Test fun devicePrefsStayOnTheDevice() = runTest {
         for (p in prefs.values) assertEquals(PrefScope.DEVICE, p.scope, p.key)

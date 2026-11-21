@@ -198,16 +198,22 @@ internal object Sizes {
     val playerColumnMax = 1000.dp // the stacked details, panel and comments under the video on a narrower window
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
-    val settingsNav = 260.dp
+    val settingsNav = 260.dp // the category list of two-pane Settings
+    val settingsNavRoomy = 320.dp // the same list from wideWindow, where each hint gets two lines
+    val settingsTwoPane = 600.dp // why: a big phone unfolded or held sideways has room for categories beside their page
     val sideNav = 240.dp // a desktop screen's side list (Library sections)
     val rail = 96.dp // why: wider than Material's 80dp so "Subscriptions" does not touch the edges
     val railWindow = 600.dp // from this window width the bottom bar becomes a rail
-    val wideWindow = 840.dp // from this window width Settings is two-pane
+    val wideWindow = 840.dp // from this window width the music player leaves its phone layout and the settings list widens
     val musicRoomy = 1200.dp // from this window width the music player adds its About card and volume slider
     val textMax = 420.dp
     val topNavWindow = 1100.dp // why: below this the header's wordmark, four destinations and search no longer fit one row; the desktop build falls back to the rail
     val header = 64.dp
     val headerSearch = 360.dp
+    val searchPill = 48.dp
+    val toolbarSearch = 40.dp // why: the desktop toolbar row is chip height, so a full pill would make it taller than the header's chips
+    val appBar = 64.dp // Material's small top app bar
+    val searchExpanded = 600.dp // from this screen width a search shows as a field in the bar, not behind an icon
     val floatingPlayer = 360.dp
     val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes
 }

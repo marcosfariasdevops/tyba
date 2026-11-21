@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -48,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -77,30 +77,31 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
-    QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
     HISTORY(Res.string.history_title, Icons.Default.History),
+    QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
     BOOKMARKS(Res.string.bookmarks_title, Icons.Default.Flag),
     PLAYLISTS(Res.string.playlists_title, Icons.AutoMirrored.Filled.PlaylistPlay),
     DOWNLOADS(Res.string.downloads_title, Icons.Default.Download),
 }
 
 // why: `device.` keeps it out of backups, like the layout choices
-private const val SECTION_SETTING = "device.library.section"
+private const val START_SECTION_SETTING = "device.library.start"
 
-internal val SectionPref = enumPref(SECTION_SETTING, PrefScope.DEVICE, LibrarySection.QUEUE)
+/** The section Library opens on when the app starts; picking another tab lasts until the app closes. */
+internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE, LibrarySection.HISTORY)
 
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
-    val scope = rememberCoroutineScope()
-    // why: null until the stored section is read, so the screen never opens on Queue and then jumps
-    val stored by remember { library.pref(SectionPref) }.collectAsState(null as LibrarySection?)
-    val section = stored
+    // why: null until the start section is read, so the screen never opens on one section and then jumps
+    val start by remember { library.pref(StartSectionPref) }.collectAsState(null as LibrarySection?)
+    var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
+    val section = picked ?: start
     if (section == null) {
         Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
         return
     }
     val sectionState = rememberSaveableStateHolder()
-    val select = { s: LibrarySection -> scope.launch { library.set(SectionPref, s) }; Unit }
+    val select = { s: LibrarySection -> picked = s }
     // why: under the desktop header the sections are a side list, so each section's filters and actions get the full row
     val side = LocalShell.current.topNav
     Row(Modifier.fillMaxSize()) {

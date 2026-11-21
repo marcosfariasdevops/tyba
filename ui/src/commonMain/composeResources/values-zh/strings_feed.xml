@@ -25,4 +25,10 @@
     <string name="feed_empty_all_watched">这里的内容你都看过了</string>
     <string name="feed_search">搜索动态</string>
     <string name="feed_search_empty">动态中没有与“%1$s”匹配的内容。</string>
+    <string name="feed_search_sources">在你的来源中搜索</string>
+    <string name="item_menu_play_next">下一个</string>
+    <string name="item_menu_queue">队列</string>
+    <string name="item_menu_queued">已加入</string>
+    <string name="item_menu_later">稍后</string>
+    <string name="item_menu_save">保存</string>
 </resources>

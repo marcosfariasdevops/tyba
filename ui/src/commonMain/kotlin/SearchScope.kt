@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +31,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeysWithFeed
+import io.gitlab.marcosfariasdev.tyba.core.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -88,7 +88,7 @@ internal fun rememberSearchSources(library: Library): SearchSources {
     val trigger = rememberPref(library, SearchTriggerPref).value
     val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val names = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
-    return SearchSources(searchable, icons, names, trigger, searchKeysWithFeed(names, overrides))
+    return SearchSources(searchable, icons, names, trigger, searchKeys(names, overrides))
 }
 
 @Composable

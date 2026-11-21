@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -8,51 +11,34 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.core.library.BrowseView
@@ -63,8 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.exploreSession
-import io.gitlab.marcosfariasdev.tyba.core.library.FEED_SEARCH_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.parseFeedSearch
 import io.gitlab.marcosfariasdev.tyba.core.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.core.library.suggestionsSession
@@ -84,13 +68,6 @@ import org.jetbrains.compose.resources.stringResource
 /** Browse's UI state, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
 internal class BrowseSession(private val library: Library, val scope: CoroutineScope) {
     var query by mutableStateOf("")
-    /** The term the Feed filters on, set by a `<trigger>loc term` submit; [feedText] is the field text that set it. */
-    var feedQuery by mutableStateOf("")
-        private set
-    private var feedText = ""
-    /** Bumped to ask the desktop header field for focus. */
-    var focusTick by mutableStateOf(0)
-        private set
     val sources = SearchScope()
     val grid = LazyGridState()
     val exploreGrid = LazyGridState()
@@ -103,12 +80,6 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     /** Typing in either field: a `<trigger><key> ` prefix scopes the search to that source and leaves the rest as text. */
     fun onType(text: String, trigger: String, keys: Map<String, String>, searchable: List<String>): String {
         var out = text
-        // why: the Feed key is applied on submit, not typed away like a source's
-        if (parseFeedSearch(text, trigger, keys) != null) {
-            query = text
-            closeSuggestions()
-            return text
-        }
         if (searchable.size > 1) parseSearchKey(text, trigger, keys)?.takeIf { it.first in searchable }?.let { (source, rest) ->
             sources.picked = setOf(source)
             out = rest
@@ -137,28 +108,6 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
         sources.panelOpen = false
         highlighted = -1
         suggestions.clear()
-    }
-
-    /** [text] from either field: `<trigger>loc term` filters the Feed ([openFeed] shows it); anything else goes to [search]. */
-    fun submitText(text: String, trigger: String, keys: Map<String, String>, openFeed: () -> Unit, search: (String) -> Unit) {
-        val term = parseFeedSearch(text, trigger, keys) ?: return search(text)
-        feedQuery = term
-        feedText = text
-        query = text
-        closeSuggestions()
-        openFeed()
-    }
-
-    /** The Feed's Clear: drops its filter and the field text that set it. */
-    fun clearFeedSearch() {
-        feedQuery = ""
-        if (query == feedText) query = ""
-    }
-
-    /** The Feed's search button: the field holds "<trigger>loc " ready to type after; [focus] also focuses the header field (desktop). */
-    fun startFeedSearch(trigger: String, keys: Map<String, String>, focus: Boolean) {
-        query = "$trigger${keys.getValue(FEED_SEARCH_SOURCE)} "
-        if (focus) focusTick++
     }
 
     /** A search for [q] from either field. */
@@ -211,7 +160,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
-    fun go(q: String) = session.submitText(q, ss.trigger, ss.keys, { shell.nav.select(Destination.Feed) }, session::submit)
+    fun go(q: String) { if (q.isNotBlank()) session.submit(q) }
 
     LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
 
@@ -222,16 +171,37 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val searching = view.searching
     var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
     var focused by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
+    var opened by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }
     // why: on a phone the bar sits under the search field; from rail width it shares the app bar's row
     val barInAppBar = shell.topNav || shell.rail
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
+            // why: under the desktop header its search field is Browse's, so the screen shows none of its own
+            val fieldSearch = if (shell.topNav || installed == null || searchable.isEmpty()) null else SearchSpec(
+                hint = stringResource(Res.string.browse_hint_all),
+                query = query,
+                onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOpen = true) },
+                open = opened || query.isNotEmpty(),
+                onOpen = { opened = true },
+                onClose = { opened = false; session.clear() },
+                onSubmit = ::go,
+                onEscape = session::closeSuggestions,
+                onClear = { session.clear(keepOpen = focused) },
+                leading = {
+                    SearchScopeLead(session.sources, ss.sources, ss.icons, ss.names, query.isNotEmpty()) {
+                        Icon(Icons.Default.Search, stringResource(Res.string.browse_search), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                fieldModifier = Modifier.trackBounds { fieldBounds = it },
+                onFocus = { if (it && !focused) session.offer(keys); focused = it },
+                onKey = { session.suggestionKey(it, ::go) },
+            )
             AppBar(
                 stringResource(Res.string.nav_browse),
                 filters = if (exploreBar != null && barInAppBar) ({ ExploreBar(exploreBar, icons, searching = searching, onLeaveSearch = session::clear) }) else null,
+                search = fieldSearch,
             ) {
                 if (searchable.isNotEmpty()) LayoutAction(library, LayoutScreen.BROWSE, density, width)
             }
@@ -243,34 +213,6 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 )
                 return@Column
             }
-            // why: the same pill as the desktop header's search, so the field reads alike on every form factor
-            if (!shell.topNav) TextField(
-                query,
-                { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOpen = true) },
-                Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.formMax).fillMaxWidth()
-                    .trackBounds { fieldBounds = it }.onFocusChanged { if (it.isFocused && !focused) session.offer(keys); focused = it.isFocused }.onPreviewKeyEvent {
-                        val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && focused
-                        if (escape) { session.closeSuggestions(); focusManager.clearFocus() }
-                        escape || session.suggestionKey(it, ::go)
-                    },
-                placeholder = { Text(stringResource(Res.string.browse_hint_all)) },
-                leadingIcon = {
-                    SearchScopeLead(session.sources, ss.sources, ss.icons, ss.names, query.isNotEmpty()) {
-                        Icon(Icons.Default.Search, stringResource(Res.string.browse_search), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                trailingIcon = if (query.isEmpty()) null else ({ IconAction(Icons.Default.Delete, stringResource(Res.string.search_clear), { session.clear() }, tint = MaterialTheme.colorScheme.onSurfaceVariant) }),
-                singleLine = true,
-                shape = CircleShape,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { go(query.trim()) }),
-            )
             if (!shell.topNav) SearchScopePanel(session, ss, fieldBounds, ::go)
             LoadingBar(st.loading)
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
