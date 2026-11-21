@@ -2,6 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -28,14 +32,33 @@ public const val FEED_PAGE: Int = 200
 
 /**
  * The newest [limit] feed items that pass [filter], newest first, updated on every write. A [FeedFilter.groupId]
- * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows.
+ * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows;
+ * with hidden words set it reads more as needed to fill the page.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE): Flow<List<FeedItem>> {
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
     return combine(group, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
-        .flatMapLatest { (g, m, d, w) -> feedQuery(filter, g, m, d, w, limit) }
+        .flatMapLatest { (g, m, d, w) -> if (d.hasWords) withoutHiddenWords(d, limit) { n -> feedQuery(filter, g, m, d, w, n) } else feedQuery(filter, g, m, d, w, limit) }
+}
+
+/** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (ADR 0026). */
+private const val OVERFETCH_MAX: Int = 32
+
+/**
+ * Hidden words match in memory, not in SQL, so the page is kept full by reading more rows: [limit], then double that, and so on until
+ * [limit] items survive, SQL has no more rows, or [OVERFETCH_MAX] pages were read. Nothing is emitted for a read that came up short.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow<List<FeedItem>>): Flow<List<FeedItem>> = flow {
+    val fetch = MutableStateFlow(limit)
+    emitAll(fetch.flatMapLatest { n ->
+        query(n).transform { rows ->
+            val kept = rows.filterNot { d.hidesWords(it.title, it.creatorName) }
+            if (kept.size >= limit || rows.size < n || n >= limit * OVERFETCH_MAX) emit(kept.take(limit)) else fetch.value = n * 2
+        }
+    })
 }
 
 /** Feed › Hide watched: leaves out items whose history says finished. */
