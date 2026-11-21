@@ -35,3 +35,22 @@ Playlists opens a source playlist page. Community posts are read-only (text, ima
 From 1100dp of window width the desktop build shows one header: wordmark, the three destinations as a connected button group, a search field and Settings. Its search field is the only search bar there: it runs its query in Browse across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. `!loc term` filters the Feed locally instead of searching Browse, and the Feed's search button puts `!loc ` in the field and focuses it (on a phone or rail it opens Browse search with `!loc ` filled in). The player floats as a card in the bottom-right corner instead of the mini-player strip. Under Auto, narrower desktop windows fall back to the rail.
 
 The desktop window is undecorated: the header is its title bar (below 1100dp, and over the expanded player, a slim title bar with the wordmark takes its place). Drag it to move the window, double-click it to maximize or restore; minimize, maximize/restore and close sit at its right end. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.
+
+## Desktop shortcuts
+
+App-wide, on the desktop only; the Ctrl ones also work while a text field has focus, the plain ones do not.
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+Q | Quit for real (releases the player, like the tray's Quit) |
+| Ctrl+W | Close the window, as the close button does (to the tray when "Minimize when closed" is on) |
+| Ctrl+, | Settings |
+| Ctrl+1 / 2 / 3 | Feed / Library / Browse |
+| Ctrl+K | Focus the search field |
+| Ctrl+L | Lock now (when the app lock is on) |
+| Ctrl+R, F5 | Refresh the feed |
+| Ctrl+Shift+P | Toggle picture-in-picture (only with something playing) |
+| Ctrl+Shift+M | Toggle the mini-player: collapse the player, or expand the one playing |
+| ?, Ctrl+/ | List every app and player shortcut |
+
+The player's own keys (`core/.../player/Shortcuts.kt`) are unchanged. The mapping from key to action is `appShortcutFor`, tested in `AppShortcutsTest`. "?" is ignored while a field or the expanded player has focus (Ctrl+/ always works), and Ctrl+Q, Ctrl+W, Ctrl+R, F5 and Ctrl+Shift+P are handled by the window in `:desktop`.

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import kotlinx.coroutines.CancellationException
 
@@ -43,6 +44,7 @@ public suspend fun <K> Library.forEachOfSource(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        CrashReports.error("extension", e)
         val failed = CallOutcome.Failed(e.errorText())
         for (k in items) onOutcome(k, failed)
         return
@@ -59,6 +61,7 @@ public suspend fun <K> Library.forEachOfSource(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                CrashReports.error("extension", e)
                 CallOutcome.Failed(e.errorText())
             }
             onOutcome(k, outcome)

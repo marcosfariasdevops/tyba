@@ -8,6 +8,7 @@ export PATH="$HOME/.local/bin:$PATH"
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local/bin/java")")")}"
 
 ./gradlew :desktop:createDistributable
+mkdir -p build/release && sh scripts/metainfo.sh > build/release/$APP.metainfo.xml
 flatpak run --user org.flatpak.Builder --user --force-clean --install --repo=build/repo \
   --state-dir=build/.flatpak-builder build/flatpak-app "packaging/flatpak/$APP.yml"
 case "${1:-}" in

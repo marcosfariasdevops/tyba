@@ -59,4 +59,7 @@
     <string name="groups_unban">Desbanir</string>
     <string name="groups_unban_a11y">Desbanir %1$s</string>
     <string name="groups_has_rule">Tem uma regra</string>
+    <string name="groups_channel_search">Buscar canais</string>
+    <string name="groups_selected_count">%1$d selecionados</string>
+    <string name="groups_channels_none">Nenhum canal encontrado</string>
 </resources>

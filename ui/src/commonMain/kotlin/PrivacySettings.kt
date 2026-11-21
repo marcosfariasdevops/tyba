@@ -118,3 +118,14 @@ private fun SetupDialog(library: Library, onCancel: () -> Unit, onDone: () -> Un
         }
     }
 }
+
+/** Privacy and security settings, searched from Settings. */
+internal val PrivacySearch = listOf(
+    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_switch, Res.string.lock_hint),
+    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_timeout, Res.string.lock_timeout_hint),
+    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_change),
+    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_now, Res.string.lock_now_hint),
+    SettingEntry(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_history, Res.string.privacy_search_history_hint),
+    SettingEntry(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_suggestions, Res.string.privacy_search_suggestions_hint),
+    SettingEntry(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_clear),
+)

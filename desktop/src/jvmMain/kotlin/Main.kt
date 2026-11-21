@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.loadSvgPainter
 import androidx.compose.ui.unit.Density
@@ -14,6 +15,10 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashEnvironment
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.ui.appVersion
+import java.util.concurrent.atomic.AtomicReference
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.core.library.desktopDataDir
@@ -72,8 +77,12 @@ private suspend fun announceTrayOnce(library: Library, send: (String, String) ->
 
 fun main() {
     val scope = MainScope()
-    val crashLog = File(desktopDataDir(), "crash.log")
-    installCrashLog(crashLog, scope) { outOfMemoryNotice(crashLog.path) }
+    val appVersion = AtomicReference("unknown")
+    scope.launch { appVersion.set(appVersion()) }
+    val crashes = CrashReports.open(desktopDataDir()) {
+        CrashEnvironment(appVersion.get(), "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})", "desktop, JVM ${System.getProperty("java.version")}")
+    }
+    installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
     val library = openLibrary(desktopDataDir())
     trackMetered(library, scope)
     var windowState: WindowState? = null
@@ -113,6 +122,11 @@ fun main() {
         val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
         val closeToTray = trayAvailable && minimizes
         val texts = trayTexts()
+        // why: shrinking the window around nothing would leave an empty corner window
+        val togglePip = {
+            val mode = platform.windowMode
+            if (mode.inPictureInPicture.value) mode.exitPictureInPicture() else if (controller.nowPlaying.value != null) mode.enterPictureInPicture()
+        }
         var native by remember { mutableStateOf(nativeTray) }
         // why: the tray icon only stands in for a hidden window
         val trayShown = trayAvailable && !visible
@@ -157,12 +171,14 @@ fun main() {
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(visible, raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
-            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
+            // why: remember keeps the first controls, so they must call the latest close, not the one built before the pref loaded
+            val currentClose by rememberUpdatedState(close)
+            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, { currentClose() }, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
                 App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable, openFeed = feedRequests)
                 if (controls != null) ResizeEdges(state)

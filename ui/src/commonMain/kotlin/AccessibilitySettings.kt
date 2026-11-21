@@ -149,3 +149,12 @@ private fun CorrectionDialog(selected: CorrectionType, intensity: CorrectionInte
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
+
+/** Accessibility settings, searched from Settings. */
+internal val AccessibilitySearch = listOf(
+    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_high_contrast, Res.string.a11y_high_contrast_hint),
+    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_animations, Res.string.a11y_animations_hint),
+    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_cc, Res.string.a11y_cc_cc_hint),
+    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_intensity),
+    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_scope, Res.string.a11y_cc_scope_hint),
+)

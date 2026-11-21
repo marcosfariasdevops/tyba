@@ -6,14 +6,17 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
@@ -245,6 +248,7 @@ private fun DeviceDialog(library: Library, device: SyncDevice, peer: SyncPeer?, 
 @Composable
 internal fun PairDialog(library: Library, link: String? = null, onDismiss: () -> Unit) {
     val sync = library.deviceSync
+    val scanner = LocalQrScanner.current
     val scope = rememberCoroutineScope()
     val state by sync.pairing.collectAsState()
     val found by sync.found.collectAsState()
@@ -279,11 +283,19 @@ internal fun PairDialog(library: Library, link: String? = null, onDismiss: () ->
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                         others.forEach { f ->
-                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(*f.addresses.toTypedArray()) } })
+                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(*f.addresses.toTypedArray(), expect = f.deviceId) } })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address_or_link)) }, singleLine = true)
                             FilledTonalButton({ scope.launch { sync.pairTo(address) } }, enabled = address.isNotBlank()) { Text(stringResource(Res.string.pair_action)) }
+                        }
+                        // why: ADR 0034, the scan result reopens this dialog through App's pairLink flow, so this one closes first
+                        scanner?.let { s ->
+                            TextButton({ s.scan(); onDismiss() }, Modifier.testTag("pair-scan")) {
+                                Icon(Icons.Default.QrCodeScanner, null)
+                                Spacer(Modifier.width(Spacing.sm))
+                                Text(stringResource(Res.string.pair_scan))
+                            }
                         }
                     }
                     is PairingState.Connecting -> {
@@ -336,3 +348,24 @@ private val PairingFailure.text
         PairingFailure.PROTOCOL -> Res.string.pair_failed_protocol
         PairingFailure.VERSION -> Res.string.pair_failed_version
     }
+
+/** Devices settings, searched from Settings. */
+internal val DevicesSearch = listOf(
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_name),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_pair, Res.string.devices_pair_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_addresses, Res.string.devices_addresses_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_check, Res.string.devices_check_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_pause, Res.string.sync_pause_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_settings, Res.string.sync_type_settings_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_subscriptions, Res.string.sync_type_subscriptions_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_playlists, Res.string.sync_type_playlists_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_history, Res.string.sync_type_history_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_queue, Res.string.sync_type_queue_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_extensions, Res.string.sync_type_extensions_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_feed, Res.string.sync_type_feed_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_handoff, Res.string.sync_type_handoff_hint),
+    SettingEntry(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired),
+    SettingEntry(SettingsSection.SYNC_STATUS, Res.string.sync_log),
+    SettingEntry(SettingsSection.SYNC_STATUS, Res.string.sync_now, Res.string.sync_now_hint),
+)

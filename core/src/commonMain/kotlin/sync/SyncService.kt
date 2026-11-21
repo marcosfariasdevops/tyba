@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
@@ -534,6 +535,7 @@ public class SyncService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            CrashReports.error("sync", e)
             if (pairing) _pairing.value = PairingState.Failed(PairingFailure.PROTOCOL)
         } finally {
             c.close()

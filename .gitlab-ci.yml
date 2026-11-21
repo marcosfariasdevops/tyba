@@ -10,6 +10,8 @@ variables:
   ANDROID_HOME: $CI_PROJECT_DIR/.android-sdk
   GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
   GRADLE_OPTS: -Dorg.gradle.daemon=false
+  # why: the app version and changelog come from the release tags and their notes, which a shallow clone lacks
+  GIT_DEPTH: "0"
   CMDLINE_TOOLS: commandlinetools-linux-15859902_latest.zip
 
 .android:
@@ -64,6 +66,7 @@ flatpak:
     - flatpak install -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.freedesktop.Platform.codecs-extra//26.08 || true
   script:
     - ./gradlew :desktop:createDistributable
+    - mkdir -p build/release && sh scripts/metainfo.sh > build/release/io.gitlab.marcosfariasdev.tyba.metainfo.xml
     - flatpak-builder --force-clean --disable-rofiles-fuse --repo=build/repo build/flatpak-app packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml
     - flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo build/repo tyba.flatpak io.gitlab.marcosfariasdev.tyba
   artifacts:

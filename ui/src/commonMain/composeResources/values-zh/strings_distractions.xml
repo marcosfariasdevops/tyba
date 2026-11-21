@@ -1,7 +1,7 @@
 <resources>
     <string name="distractions_title">干扰项</string>
     <string name="settings_distractions_hint">隐藏评论、短视频、直播、接下来播放</string>
-    <string name="distractions_comments">视频下方的评论</string>
+    <string name="distractions_comments">在视频下方显示评论</string>
     <string name="distractions_comments_hint">关闭后，所有来源都不在视频下方显示评论。也可以在“扩展”中的各来源页面单独关闭。</string>
     <string name="distractions_shorts">隐藏短视频</string>
     <string name="distractions_shorts_hint">在订阅动态、搜索、探索和频道页面中隐藏。需要来源标记其短视频。</string>
@@ -28,5 +28,5 @@
     <string name="hidden_channels_hint">从搜索、探索和接下来播放中隐藏。订阅该频道后会重新显示。</string>
     <string name="hidden_channels_unhide">重新显示</string>
     <string name="hidden_channels_hide">隐藏此频道</string>
-    <string name="hidden_channels_hidden_notice">已隐藏 %1$s。可在设置的“干扰”中撤销。</string>
+    <string name="hidden_channels_hidden_notice">已隐藏 %1$s。可在 设置 › 干扰 中撤销。</string>
 </resources>

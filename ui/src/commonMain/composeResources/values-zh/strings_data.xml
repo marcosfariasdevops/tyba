@@ -1,5 +1,10 @@
 <resources>
     <string name="data_title">数据与备份</string>
+    <string name="data_add_feed">添加播客或 RSS 订阅源</string>
+    <string name="data_add_feed_hint">播客或任意 RSS、Atom 订阅源地址</string>
+    <string name="data_add_feed_action">添加</string>
+    <string name="data_add_feed_url">订阅源地址</string>
+    <string name="data_add_feed_error">无法添加订阅源：%1$s</string>
     <string name="data_import">导入订阅</string>
     <string name="data_import_hint">OPML、Takeout CSV、FreeTube 或 NewPipe 文件</string>
     <string name="data_export">导出订阅</string>

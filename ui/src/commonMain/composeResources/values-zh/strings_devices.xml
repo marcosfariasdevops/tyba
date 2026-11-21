@@ -39,7 +39,7 @@
     <string name="pair_no_match">否</string>
     <string name="pair_waiting">正在等待 %1$s 确认…</string>
     <string name="pair_done">已与 %1$s 配对。它们现在开始同步，与其中任一设备配对的设备也会同步。</string>
-    <string name="pair_failed_unreachable">无法连接那台设备。请检查地址，并确认那里的 tyba 已打开。</string>
+    <string name="pair_failed_unreachable">那台设备没有接受连接。请改为从那台设备发起配对，并检查它的防火墙，以及它是否在 NAT 之后或在虚拟机中。</string>
     <string name="pair_failed_closed">那台设备尚未准备好配对。请先在它上面打开“配对设备”。</string>
     <string name="pair_failed_mismatch">配对未通过安全检查。请重试。</string>
     <string name="pair_failed_declined">其中一台设备取消了配对。</string>
@@ -96,6 +96,7 @@
     <string name="pair_qr">用另一台设备的相机扫描，或将下方链接粘贴到它的地址栏。</string>
     <string name="pair_qr_description">本设备的配对二维码</string>
     <string name="pair_address_or_link">或输入其地址或配对链接</string>
+    <string name="pair_scan">扫描二维码</string>
     <string name="pair_check">检查连接</string>
     <string name="check_title">连接检查</string>
     <string name="check_ok">正常</string>
@@ -110,6 +111,8 @@
     <string name="check_no_lan_hint">没有 Wi-Fi 或以太网时，设备只能通过 VPN 地址互相连接。</string>
     <string name="check_vpn">VPN 已开启：%1$s</string>
     <string name="check_vpn_hint">即使允许局域网访问，大多数 VPN 也会阻止设备发现。请用二维码或地址配对，并在每台设备上设置另一台的地址。</string>
+    <string name="check_qemu_nat">位于虚拟机的 NAT 之后：%1$s</string>
+    <string name="check_qemu_nat_hint">这看起来是 QEMU 用户模式网络。其他设备无法连接此地址。请从本设备发起配对，或为虚拟机使用桥接网络。</string>
     <string name="check_discovery_off">设备发现未运行</string>
     <string name="check_discovery_off_hint">此网络不允许，请改为输入地址。</string>
     <string name="check_discovery_none">尚未在此网络上找到设备</string>

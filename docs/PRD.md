@@ -9,7 +9,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ## Principles
 
 - **No built-in sources.** The app has no scraping code and no default repo. Users add extension repos. ([ADR 0002](adr/0002-extension-format.md), [0003](adr/0003-extension-trust.md))
-- **No server.** All data stays on the user's devices: no accounts, no telemetry. Device sync goes straight between them ([ADR 0028](adr/0028-device-sync.md)). Crashes are written to a local log the user can export.
+- **No server.** All data stays on the user's devices: no accounts, no telemetry. Device sync goes straight between them ([ADR 0028](adr/0028-device-sync.md)). Crashes are saved as reports on the device (the newest 20, plus a small error log) that the user can read, share or save from Settings > About; the app offers to share the last one after a crash and never sends anything itself.
 - **Own design.** FreeTube, Materialious, Grayjay and Mihon are studied for UX and architecture. Their code is never copied.
 - **License.** App GPL-3.0, extension API and SDK Apache-2.0.
 
@@ -18,7 +18,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ### Platforms
 - Android 8+ (API 26): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
 - Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it, drag the right half of the fullscreen video for volume, double-tap the left or right half to go back or forward 10 s.
-- Linux desktop: navigation rail plus a side panel, keyboard shortcuts.
+- Linux desktop: navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([navigation](features/ui/navigation.md)).
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([navigation](features/ui/navigation.md))
 - Out of v1: Android TV, Windows, macOS, iOS.
 - UI language is English, with all strings in resources. Translations come later via Weblate.

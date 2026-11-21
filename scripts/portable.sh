@@ -8,7 +8,7 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local
 [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
 
 TARGETS="${*:-windows-x64 macos-arm64 macos-x64}"
-VERSION=$(sed -n 's/^version=//p' gradle.properties)
+VERSION=$(sh scripts/version.sh)
 MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
 JRE=25.0.5.1+2
 # why: shinchiro's build is the usual libmpv for Windows; pinned by hash so a re-tagged release cannot slip in
@@ -68,8 +68,8 @@ for t in $TARGETS; do
   <key>CFBundleIdentifier</key><string>io.gitlab.marcosfariasdev.tyba</string>
   <key>CFBundleExecutable</key><string>tyba</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$VERSION</string>
-  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION%%-*}</string>
+  <key>CFBundleVersion</key><string>${VERSION%%-*}</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

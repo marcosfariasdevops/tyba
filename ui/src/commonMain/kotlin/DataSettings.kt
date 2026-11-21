@@ -15,6 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.filled.Add
+import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
@@ -198,6 +204,11 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             modifier = Modifier.testTag("failed-entry"),
             onClick = LocalShell.current.nav::openFailedSubscriptions,
         ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
+        var adding by remember { mutableStateOf(false) }
+        ActionRow(stringResource(Res.string.data_add_feed), stringResource(Res.string.data_add_feed_hint), stringResource(Res.string.data_add_feed_action), !busy) { adding = true }
+        if (adding) AddFeedDialog(library) { adding = false }
+        ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
+        ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
         ChoiceRow(
             stringResource(Res.string.data_category_mode), stringResource(modeHint),
             listOf(
@@ -217,8 +228,6 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             onConfirm = { launchOp { library.clearCategories(); getString(Res.string.data_categories_cleared) } },
             onDismiss = { confirmClear = false },
         )
-        ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
-        ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
     }
 
     Section(SettingsSection.BACKUP, shown) {
@@ -236,7 +245,68 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     }
 }
 
+@Composable
+private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var url by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(Res.string.data_add_feed)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    url, { url = it }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.data_add_feed_url)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+                if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.md))
+                error?.let {
+                    Text(stringResource(Res.string.data_add_feed_error, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            ConfirmButton(
+                stringResource(Res.string.data_add_feed_action), Icons.Default.Add,
+                {
+                    busy = true; error = null
+                    scope.launch {
+                        try {
+                            library.addRssFeed(url.trim())
+                            onDismiss()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = e.errorText()
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = url.isNotBlank() && !busy,
+            )
+        },
+        dismissButton = { TextButton(onDismiss, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
+    )
+}
+
 /** Writes a due auto-backup into the chosen folder; start-up runs it. */
 internal suspend fun writeAutoBackup(library: Library, name: String, bytes: ByteArray) {
     folder(library)?.let { (it / name).write(bytes) } ?: error("no folder")
 }
+
+/** Data and backup settings, searched from Settings. */
+internal val DataSearch = listOf(
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.failed_title),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_add_feed, Res.string.data_add_feed_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_import, Res.string.data_import_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_export, Res.string.data_export_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_category_mode, Res.string.data_category_off_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_clear_categories, Res.string.data_clear_categories_hint),
+    SettingEntry(SettingsSection.BACKUP, Res.string.data_backup, Res.string.data_backup_hint),
+    SettingEntry(SettingsSection.BACKUP, Res.string.data_restore, Res.string.data_restore_body),
+    SettingEntry(SettingsSection.BACKUP, Res.string.data_auto, Res.string.data_auto_hint),
+)

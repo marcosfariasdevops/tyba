@@ -72,3 +72,6 @@ modules:
       - type: dir
         path: .
         dest: .
+      # why: scripts/metainfo.sh adds the release tags to the metainfo; this copy replaces the one above
+      - type: file
+        path: ../../build/release/io.gitlab.marcosfariasdev.tyba.metainfo.xml
