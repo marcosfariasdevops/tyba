@@ -31,9 +31,19 @@ public data class Subscription(
     val uploadGapMillis: Long? = null,
     /** Whether a new upload from this channel notifies, while new-upload notifications are on. */
     @ColumnInfo(defaultValue = "1") val notify: Boolean = true,
+    /** The channel's description on its source, for group rules (ADR 0033); null = not fetched yet, "" = it has none. */
+    val description: String? = null,
+    /** The source's tags for the channel (Creator.tags), for group rules, one per line ([tagList]). */
+    @ColumnInfo(defaultValue = "") val tags: String = "",
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)
+
+/** [Subscription.tags] as a list. */
+public val Subscription.tagList: List<String> get() = tags.split('\n').filter { it.isNotBlank() }
+
+/** How [Subscription.tags] stores [tags]: one per line, blank ones and line breaks inside a tag dropped. */
+internal fun tagsText(tags: List<String>): String = tags.map { it.replace('\n', ' ').trim() }.filter { it.isNotEmpty() }.joinToString("\n")
 
 @Entity(tableName = "user_groups")
 public data class Group(
@@ -45,8 +55,11 @@ public data class Group(
     val allChannels: Boolean = false,
     /** The source category this group collects when auto-grouping is on; it survives a rename. */
     val autoCategory: String? = null,
-    /** When not empty, the group holds the channels whose name contains any of these terms ([matchesName], ADR 0029) instead of a chosen list. */
-    @ColumnInfo(defaultValue = "") val nameTerms: Set<String> = emptySet(),
+    /** The fields [rule] matches; empty: no rule (ADR 0033). */
+    @ColumnInfo(defaultValue = "") val ruleFields: Set<RuleField> = emptySet(),
+    /** Comma-separated terms, or one regex when [ruleRegex]; blank: no rule. */
+    @ColumnInfo(defaultValue = "") val ruleText: String = "",
+    @ColumnInfo(defaultValue = "0") val ruleRegex: Boolean = false,
 )
 
 /** A category belongs to the app: its members come from the source, and the user can only hide it, copy it or take channels out. */
@@ -62,6 +75,18 @@ public val Group.isCategory: Boolean get() = autoCategory != null
     indices = [Index("source", "creatorId")],
 )
 public data class GroupMember(val groupId: Long, val source: String, val creatorId: String)
+
+/** A channel taken out of a user group: it stays out even when the group's rule matches it or it was added (ADR 0033). */
+@Entity(
+    tableName = "group_bans",
+    primaryKeys = ["groupId", "source", "creatorId"],
+    foreignKeys = [
+        ForeignKey(Group::class, ["id"], ["groupId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Subscription::class, ["source", "creatorId"], ["source", "creatorId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("source", "creatorId")],
+)
+public data class GroupBan(val groupId: Long, val source: String, val creatorId: String)
 
 @Entity(
     tableName = "feed_items",
@@ -292,6 +317,9 @@ public class Converters {
     @TypeConverter public fun toTypes(v: String): Set<ContentType> = v.split(',').filter { it.isNotEmpty() }.map { ContentType.valueOf(it) }.toSet()
     @TypeConverter public fun fromStrings(v: Set<String>): String = v.joinToString(",")
     @TypeConverter public fun toStrings(v: String): Set<String> = v.split(',').filter { it.isNotEmpty() }.toSet()
+    @TypeConverter public fun fromFields(v: Set<RuleField>): String = v.joinToString(",") { it.name }
+    // why: a field this version does not know (written by a newer one) is dropped, not a crash
+    @TypeConverter public fun toFields(v: String): Set<RuleField> = v.split(',').mapNotNull { n -> RuleField.entries.firstOrNull { it.name == n } }.toSet()
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }

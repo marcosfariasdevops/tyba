@@ -14,54 +14,120 @@ private suspend fun Library.cleanName(name: String, exceptId: Long): String {
 }
 
 private fun members(id: Long, keys: Collection<SubKey>) = keys.distinct().map { GroupMember(id, it.source, it.creatorId) }
+private fun bans(id: Long, keys: Collection<SubKey>) = keys.distinct().map { GroupBan(id, it.source, it.creatorId) }
 
-/** Splits what the user typed into name-match terms: separated by commas, trimmed, blanks and repeats in any case dropped. */
+/** What a group rule can look at (ADR 0033). */
+public enum class RuleField {
+    /** The subscription's name, or the name of the linked creator it belongs to. */
+    NAME,
+    DESCRIPTION,
+    /** The source's tags for the channel. */
+    TAGS,
+    /** The source categories of the channel's known items. */
+    CATEGORIES,
+}
+
+/** What a rule matches one subscription against; [names] holds its own name and its linked creator's. */
+public class ChannelFacts(
+    public val names: List<String>,
+    public val description: String? = null,
+    public val tags: List<String> = emptyList(),
+    public val categories: Collection<String> = emptyList(),
+) {
+    internal fun of(field: RuleField): Collection<String> = when (field) {
+        RuleField.NAME -> names
+        RuleField.DESCRIPTION -> listOfNotNull(description)
+        RuleField.TAGS -> tags
+        RuleField.CATEGORIES -> categories
+    }
+}
+
+/**
+ * A group's rule over the checked [fields] (ADR 0033): [text] is comma-separated terms, a field matching when it contains any of them,
+ * or with [regex] one regular expression found anywhere in a field. Both ignore case; an invalid regex matches nothing.
+ */
+public data class GroupRule(val fields: Set<RuleField>, val text: String, val regex: Boolean = false) {
+    private val terms: Set<String> = if (regex) emptySet() else nameTermsOf(text)
+    private val pattern: Regex? = if (regex && text.isNotBlank()) regexOrNull(text) else null
+
+    /** Whether the rule can match anything: a field checked and some text. */
+    public val isActive: Boolean get() = fields.isNotEmpty() && (if (regex) text.isNotBlank() else terms.isNotEmpty())
+
+    /** The reason [text] is not a valid regex, for the editor; null when it is, or when [regex] is off. */
+    public val error: String? get() = if (regex && text.isNotBlank()) regexError(text) else null
+
+    public fun matches(facts: ChannelFacts): Boolean = isActive && fields.any { f -> facts.of(f).any(::matchesText) }
+
+    private fun matchesText(value: String): Boolean =
+        if (regex) pattern?.containsMatchIn(value) == true else terms.any { value.contains(it, ignoreCase = true) }
+}
+
+private fun regexOrNull(text: String): Regex? = try {
+    Regex(text, RegexOption.IGNORE_CASE)
+} catch (e: IllegalArgumentException) {
+    null
+}
+
+private fun regexError(text: String): String? = try {
+    Regex(text, RegexOption.IGNORE_CASE)
+    null
+} catch (e: IllegalArgumentException) {
+    e.message?.lineSequence()?.firstOrNull()?.trim().orEmpty().ifEmpty { "Invalid regex" }
+}
+
+/** Splits what the user typed into rule terms: separated by commas, trimmed, blanks and repeats in any case dropped. */
 public fun nameTermsOf(text: String): Set<String> =
     text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.toSet()
 
-/** A group whose channels are the ones whose name matches its terms (ADR 0029). */
-public val Group.matchesByName: Boolean get() = nameTerms.isNotEmpty()
+/** The group's rule, or null when it has none (all channels, nothing checked or no text). */
+public val Group.rule: GroupRule? get() = if (allChannels) null else GroupRule(ruleFields, ruleText, ruleRegex).takeIf { it.isActive }
 
-/** Whether [name] contains any of the group's name terms, ignoring case. */
-public fun Group.matchesName(name: String): Boolean = nameTerms.any { name.contains(it, ignoreCase = true) }
-
-/** A chosen-list group, the only kind that stores members. */
-internal val Group.listsChannels: Boolean get() = !allChannels && !matchesByName
-
-private fun checkedTerms(allChannels: Boolean, terms: Set<String>): Set<String> {
-    val clean = nameTermsOf(terms.joinToString(","))
-    require(!(allChannels && clean.isNotEmpty())) { "A group cannot hold all channels and match names" }
-    return clean
+/** Writes [rule] into the group's columns; terms are stored tidied, a regex as typed. */
+public fun Group.withRule(rule: GroupRule?): Group = when {
+    rule == null -> copy(ruleFields = emptySet(), ruleText = "", ruleRegex = false)
+    rule.regex -> copy(ruleFields = rule.fields, ruleText = rule.text, ruleRegex = true)
+    else -> copy(ruleFields = rule.fields, ruleText = nameTermsOf(rule.text).joinToString(", "), ruleRegex = false)
 }
 
-/** Of [groupIds], the chosen-list groups, which alone take members by hand. */
-internal suspend fun Library.listingGroups(groupIds: Collection<Long>): List<Long> = groupIds.filter { db.groups().get(it)?.listsChannels == true }
+private fun checked(group: Group): Group {
+    require(!(group.allChannels && GroupRule(group.ruleFields, group.ruleText, group.ruleRegex).isActive)) { "A group cannot hold all channels and have a rule" }
+    return group.withRule(group.rule)
+}
 
+/** Creates a group: [members] (the channels added by hand) and [banned] are kept for a group that does not hold all channels. */
 public suspend fun Library.createGroup(
     name: String,
     types: Set<ContentType> = emptySet(),
     sources: Set<String> = emptySet(),
     allChannels: Boolean = false,
     members: Collection<SubKey> = emptyList(),
-    nameTerms: Set<String> = emptySet(),
+    rule: GroupRule? = null,
+    banned: Collection<SubKey> = emptyList(),
 ): Long = db.useWriterConnection { tx ->
     tx.immediateTransaction {
-        val terms = checkedTerms(allChannels, nameTerms)
-        val group = Group(name = cleanName(name, 0), position = db.groups().nextPosition(), types = types, sources = sources, allChannels = allChannels, nameTerms = terms)
+        val group = checked(Group(name = cleanName(name, 0), position = db.groups().nextPosition(), types = types, sources = sources, allChannels = allChannels).withRule(rule))
         val id = db.groups().insert(group)
-        if (group.listsChannels) db.groups().addMembers(members(id, members))
+        if (!allChannels) {
+            db.groups().addMembers(members(id, members))
+            db.groups().addBans(bans(id, banned))
+        }
         id
     }
 }
 
-public suspend fun Library.updateGroup(group: Group, members: Collection<SubKey>) {
+/** Saves [group] (its rule in its columns) with [added] and [banned] replacing what it had; an all-channels group keeps neither. */
+public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, banned: Collection<SubKey> = emptyList()) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val current = db.groups().get(group.id) ?: return@immediateTransaction
-            val updated = group.copy(name = cleanName(group.name, group.id), position = current.position, nameTerms = checkedTerms(group.allChannels, group.nameTerms))
+            val updated = checked(group.copy(name = cleanName(group.name, group.id), position = current.position))
             db.groups().update(listOf(updated))
             db.groups().clearMembers(group.id)
-            if (updated.listsChannels) db.groups().addMembers(members(group.id, members))
+            db.groups().clearBans(group.id)
+            if (!updated.allChannels) {
+                db.groups().addMembers(members(group.id, added))
+                db.groups().addBans(bans(group.id, banned))
+            }
         }
     }
 }
@@ -90,12 +156,33 @@ public suspend fun Library.moveGroup(id: Long, toIndex: Int) {
     }
 }
 
-/** Sets the chosen-list groups of [key]; its categories stay, and groups that take channels by a rule ignore [groupIds]. */
-public suspend fun Library.setGroupsOf(key: SubKey, groupIds: Set<Long>) {
+/** Sets the user groups of [key] as the Groups dialog ticks them; see [setGroupsOfAll]. */
+public suspend fun Library.setGroupsOf(key: SubKey, groupIds: Set<Long>): Unit = setGroupsOfAll(listOf(key), groupIds)
+
+/**
+ * The Groups dialog (ADR 0033): for each user group that does not hold all channels, ticked ([groupIds]) lifts a ban on [keys] and adds them
+ * unless the rule already matches; unticked drops the add and bans them when the rule matches. [keys] are one subscription or a
+ * creator's members, and the linked subscriptions of each go along. Categories stay.
+ */
+public suspend fun Library.setGroupsOfAll(keys: Collection<SubKey>, groupIds: Set<Long>) {
     db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            db.groups().clearUserGroupsOf(key.source, key.creatorId)
-            db.groups().addMembers(listingGroups(groupIds).map { GroupMember(it, key.source, key.creatorId) })
+        tx.immediateTransaction { applyTicks(groupModel(), keys, groupIds) }
+    }
+}
+
+/** [setGroupsOfAll] against [model], inside the caller's transaction. */
+internal suspend fun Library.applyTicks(model: GroupedSubscriptions, keys: Collection<SubKey>, ticked: Set<Long>) {
+    val all = keys.flatMap { model.links.siblings(it) }.toSet()
+    for (g in model.userGroups) {
+        if (g.allChannels) continue
+        val matched = model.matchedOf(g.id)
+        val isMatched = all.any { it in matched && g.includes(it.source, true) }
+        if (g.id in ticked) {
+            all.forEach { db.groups().removeBan(g.id, it.source, it.creatorId) }
+            if (!isMatched) db.groups().addMembers(members(g.id, keys))
+        } else {
+            all.forEach { db.groups().removeMember(g.id, it.source, it.creatorId) }
+            if (isMatched) db.groups().addBans(bans(g.id, keys))
         }
     }
 }

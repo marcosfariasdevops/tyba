@@ -38,7 +38,12 @@ public class BackupRejected(message: String) : Exception(message)
     val allChannels: Boolean = false,
     val members: List<BKey> = emptyList(),
     val autoCategory: String? = null,
+    // why: a backup from before ADR 0033 holds a name-match group's terms here; it restores as a rule on Name
     val nameTerms: Set<String> = emptySet(),
+    val ruleFields: Set<String> = emptySet(),
+    val ruleText: String = "",
+    val ruleRegex: Boolean = false,
+    val banned: List<BKey> = emptyList(),
 )
 @Serializable internal data class BRepo(val url: String, val publicKey: String)
 @Serializable internal data class BGrant(val extensionId: String, val domain: String)
@@ -173,8 +178,19 @@ public class BackupRejected(message: String) : Exception(message)
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify)
 
-internal fun Group.toWire(members: List<GroupMember>) = BGroup(name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) }, autoCategory = autoCategory, nameTerms = nameTerms)
-internal fun BGroup.toEntity() = Group(id = autoCategory?.let(::categoryGroupId) ?: newRowId(), name = name, position = position, types = types, sources = sources, allChannels = allChannels, autoCategory = autoCategory, nameTerms = nameTerms)
+internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList()) = BGroup(
+    name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) },
+    autoCategory = autoCategory, ruleFields = ruleFields.map { it.name }.toSet(), ruleText = ruleText, ruleRegex = ruleRegex, banned = bans.map { BKey(source = it.source, creatorId = it.creatorId) },
+)
+internal fun BGroup.toEntity(): Group {
+    val legacy = ruleText.isEmpty() && nameTerms.isNotEmpty()
+    return Group(
+        id = autoCategory?.let(::categoryGroupId) ?: newRowId(), name = name, position = position, types = types, sources = sources, allChannels = allChannels, autoCategory = autoCategory,
+        ruleFields = if (legacy) setOf(RuleField.NAME) else Converters().toFields(ruleFields.joinToString(",")),
+        ruleText = if (legacy) nameTerms.joinToString(", ") else ruleText,
+        ruleRegex = !legacy && ruleRegex,
+    )
+}
 
 internal fun Repo.toWire() = BRepo(url = url, publicKey = publicKey)
 internal fun BRepo.toEntity(addedAtMillis: Long) = Repo(url = url, publicKey = publicKey, addedAtMillis = addedAtMillis)
@@ -262,6 +278,7 @@ private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 public suspend fun Library.exportBackup(): ByteArray {
     val members = db.groups().listMembers().groupBy { it.groupId }
+    val bans = db.groups().listBans().groupBy { it.groupId }
     val entries = db.playlists().listEntries().groupBy { it.playlistId }
     val folders = db.playlists().listFolders()
     val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
@@ -271,7 +288,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         version = BACKUP_VERSION,
         createdAtMillis = clock(),
         subscriptions = db.subscriptions().list().map { it.toWire() },
-        groups = db.groups().list().map { it.toWire(members[it.id].orEmpty()) },
+        groups = db.groups().list().map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty()) },
         repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
         grants = db.extensions().listGrants().map { it.toWire() },
         settings = db.settings().list().filter { PrefScope.of(it.key) == PrefScope.SYNCED }.associate { it.key to it.value },
@@ -338,6 +355,7 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             for (g in b.groups) {
                 val id = db.groups().insert(g.toEntity())
                 db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
+                db.groups().addBans(g.banned.filter { SubKey(it.source, it.creatorId) in present }.map { GroupBan(groupId = id, source = it.source, creatorId = it.creatorId) })
             }
             db.creators().deleteAll()
             val linked = mutableSetOf<SubKey>()

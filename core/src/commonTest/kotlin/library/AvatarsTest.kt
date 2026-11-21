@@ -16,7 +16,7 @@ import kotlin.test.assertNull
 
 private const val BUNDLE = """globalThis.extension = { async creator(id) {
   if (id === "bad") throw new Error("boom");
-  return { id, name: "N", url: "https://example.org/c", avatar: "https://img/" + id }; } };"""
+  return { id, name: "N", url: "https://example.org/c", avatar: "https://img/" + id, description: "about " + id, tags: ["t1", "t 2"] }; } };"""
 
 class AvatarsTest {
     @Test fun fetchesMissingAvatars() = runBlocking<Unit> {
@@ -37,6 +37,9 @@ class AvatarsTest {
         assertEquals("https://img/a", dao.get("test.ext", "a")?.avatar)
         assertEquals("https://img/b", dao.get("test.ext", "b")?.avatar)
         assertEquals("keep", dao.get("test.ext", "c")?.avatar)
+        assertEquals("about c", dao.get("test.ext", "c")?.description)
+        assertEquals(listOf("t1", "t 2"), dao.get("test.ext", "a")?.tagList)
+        assertNull(dao.get("test.ext", "c")?.lastError)
         assertNull(dao.get("test.ext", "bad")?.avatar)
         assertNotNull(dao.get("test.ext", "bad")?.lastError)
         assertNull(dao.get(RSS_SOURCE, "https://h/x")?.avatar)

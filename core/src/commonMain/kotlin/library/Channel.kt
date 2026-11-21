@@ -118,6 +118,7 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     return try {
         val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
         cachePut(source, creatorId, "creator", c)
+        if (sub != null) storeDetails(source, creatorId, c)
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e

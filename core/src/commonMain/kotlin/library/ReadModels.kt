@@ -1,38 +1,69 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
-/** What the groups screens, the group editor and the feed filter all combine. */
+/** What the groups screens, the group editor and the feed filter all combine. [channelCategories]: each channel's item categories, for rules on Categories. */
 public data class GroupedSubscriptions(
     val groups: List<Group>,
     val members: List<GroupMember>,
     val subscriptions: List<Subscription>,
     val extensions: List<InstalledExtension>,
     val links: CreatorLinks = CreatorLinks.EMPTY,
+    val bans: List<GroupBan> = emptyList(),
+    val channelCategories: Map<SubKey, Set<String>> = emptyMap(),
 ) {
+    private val added: Map<Long, Set<SubKey>> by lazy { members.groupBy({ it.groupId }, { SubKey(it.source, it.creatorId) }).mapValues { (_, ks) -> expand(ks) } }
+    private val banned: Map<Long, Set<SubKey>> by lazy { bans.groupBy({ it.groupId }, { SubKey(it.source, it.creatorId) }).mapValues { (_, ks) -> expand(ks) } }
+    private val matched: Map<Long, Set<SubKey>> by lazy { groups.associate { g -> g.id to (g.rule?.let(::matching) ?: emptySet()) } }
+
+    private fun expand(keys: Collection<SubKey>): Set<SubKey> = keys.flatMap { links.siblings(it) }.toSet()
+
+    /** What a rule looks at for [sub]: its name and its linked creator's, its description, tags and item categories. */
+    public fun factsOf(sub: Subscription): ChannelFacts =
+        ChannelFacts(listOfNotNull(sub.name, links.of(sub.key)?.name), sub.description, sub.tagList, channelCategories[sub.key].orEmpty())
+
+    /** The subscriptions [rule] matches, with the ones linked with them (ADR 0027), before any source narrowing. */
+    public fun matching(rule: GroupRule): Set<SubKey> = expand(subscriptions.filter { rule.matches(factsOf(it)) }.map { it.key })
+
+    /** The channels the group's rule matches, with their linked ones; empty without a rule. */
+    public fun matchedOf(groupId: Long): Set<SubKey> = matched[groupId].orEmpty()
+
+    /** The channels added to the group by hand (for a category, the ones it holds), with their linked ones. */
+    public fun addedOf(groupId: Long): Set<SubKey> = added[groupId].orEmpty()
+
+    /** The channels banned from the group, with their linked ones. */
+    public fun bannedOf(groupId: Long): Set<SubKey> = banned[groupId].orEmpty()
+
     /**
-     * Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, the ones whose name or
-     * creator name matches for a name-match group (ADR 0029), else its picked members; with the subscriptions linked with them, and narrowed
-     * by the group's sources ([Group.includes]).
+     * Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, else (matched + added) - banned
+     * (ADR 0033), with linked subscriptions going together; both narrowed by the group's sources ([Group.includes]).
      */
     public val membersByGroup: Map<Long, List<Subscription>> by lazy {
-        val picked = members.groupBy { it.groupId }.mapValues { (_, ms) -> ms.flatMap { links.siblings(SubKey(it.source, it.creatorId)) }.toSet() }
         groups.associate { g ->
-            val keys = if (g.matchesByName) nameMatched(g) else picked[g.id].orEmpty()
+            val keys = (matchedOf(g.id) + addedOf(g.id)) - bannedOf(g.id)
             g.id to subscriptions.filter { g.includes(it.source, it.key in keys) }
         }
     }
 
-    private fun nameMatched(g: Group): Set<SubKey> =
-        subscriptions.filter { g.matchesName(it.name) || links.of(it.key)?.let { c -> g.matchesName(c.name) } == true }.flatMap { links.siblings(it.key) }.toSet()
+    private val memberKeys: Map<Long, Set<SubKey>> by lazy { membersByGroup.mapValues { (_, ss) -> ss.map { it.key }.toSet() } }
 
-    /** Subscription -> the user groups that list it or whose name rule takes it, in group order. */
+    /** Why [key] is in the group: [GroupReason.MATCHED] when the rule takes it (also when added), else [GroupReason.ADDED]; null when not in it. */
+    public fun reasonOf(groupId: Long, key: SubKey): GroupReason? = when {
+        memberKeys[groupId]?.contains(key) != true -> null
+        key in matchedOf(groupId) -> GroupReason.MATCHED
+        else -> GroupReason.ADDED
+    }
+
+    /** Subscription -> the user groups that hold it (all-channels groups left out), in group order. */
     public val userGroupsOf: Map<SubKey, List<Group>> by lazy {
-        val byId = userGroups.associateBy { it.id }
-        val listed = members.mapNotNull { m -> byId[m.groupId]?.let { SubKey(m.source, m.creatorId) to it } }
-        val matched = userGroups.filter { it.matchesByName }.flatMap { g -> membersOf(g.id).map { it.key to g } }
-        (listed + matched).groupBy({ it.first }, { it.second }).mapValues { (_, gs) -> gs.distinct().sortedBy { it.position } }
+        userGroups.filter { !it.allChannels }.flatMap { g -> membersOf(g.id).map { it.key to g } }
+            .groupBy({ it.first }, { it.second }).mapValues { (_, gs) -> gs.distinct().sortedBy { it.position } }
     }
 
     /** Names of the user groups holding [key], except [editingGroupId], in group order. */
@@ -53,10 +84,36 @@ public data class GroupedSubscriptions(
 public fun sourceName(source: String, extensions: List<InstalledExtension>, rssLabel: String, missing: String = source): String =
     if (source == RSS_SOURCE) rssLabel else extensions.firstOrNull { it.id == source }?.name ?: missing
 
-public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> =
-    combine(db.groups().observe(), db.groups().observeMembers(), db.subscriptions().observe(), db.extensions().observeInstalled(), linkRows()) { g, m, s, e, (c, l) ->
-        GroupedSubscriptions(g, m, s, e, creatorLinks(c, l, s))
+/** Why a channel is in a group. */
+public enum class GroupReason { MATCHED, ADDED }
+
+private class GroupRows(val groups: List<Group>, val members: List<GroupMember>, val bans: List<GroupBan>)
+
+// why: the categories query reads the whole feed on every feed write, so it runs only while some rule looks at categories
+@OptIn(ExperimentalCoroutinesApi::class)
+public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> {
+    val rows = combine(db.groups().observe(), db.groups().observeMembers(), db.groups().observeBans(), ::GroupRows)
+    val categories = db.groups().observe().map { gs -> gs.any { RuleField.CATEGORIES in it.rule?.fields.orEmpty() } }.distinctUntilChanged()
+        .flatMapLatest { needed -> if (needed) channelCategories() else flowOf(emptyMap()) }
+    return combine(rows, db.subscriptions().observe(), db.extensions().observeInstalled(), linkRows(), categories) { r, s, e, (c, l), k ->
+        GroupedSubscriptions(r.groups, r.members, s, e, creatorLinks(c, l, s), r.bans, k)
     }
+}
+
+/** Each channel's item categories (non-blank), kept up to date. */
+public fun Library.channelCategories(): Flow<Map<SubKey, Set<String>>> = db.itemCategories().observeByCreator().map(::categoriesByChannel)
+
+private fun categoriesByChannel(rows: List<CreatorCategory>): Map<SubKey, Set<String>> =
+    rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.category }).mapValues { (_, cs) -> cs.toSet() }
+
+/** [groupedSubscriptions] read once, through the DAOs, so it can run inside a write transaction. */
+internal suspend fun Library.groupModel(): GroupedSubscriptions {
+    val subs = db.subscriptions().list()
+    return GroupedSubscriptions(
+        db.groups().list(), db.groups().listMembers(), subs, emptyList(), creatorLinks(db.creators().list(), db.creators().listMembers(), subs),
+        db.groups().listBans(), categoriesByChannel(db.itemCategories().listByCreator()),
+    )
+}
 
 public fun Library.installedExtensions(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
 /** The user's groups, without the categories. */
