@@ -4,6 +4,11 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.LastSeenPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.RefetchPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCardPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
@@ -73,8 +78,9 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref,
         QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref,
-        SyncOnPref, DeviceNamePref, IdentityPref, HandoffPref,
+        SyncOnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref,
     ) +
+        SyncType.entries.map { it.onPref } +
         Gesture.entries.map(::gesturePref) +
         ImageKind.entries.flatMap { listOf(imageQualityPref(it), meteredImagePref(it)) } +
         LayoutScreen.entries.map { it.pref } +

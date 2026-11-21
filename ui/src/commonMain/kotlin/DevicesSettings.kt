@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -45,21 +46,103 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingFailure
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingState
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerStatus
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.THIS_DEVICE, shown) { ThisDeviceRows(library) }
+    Section(SettingsSection.SYNC_DATA, shown) { SyncDataRows(library) }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(library) }
+    Section(SettingsSection.SYNC_STATUS, shown) { SyncStatusRows(library) }
+}
+
+private val SyncType.title
+    get() = when (this) {
+        SyncType.SETTINGS -> Res.string.sync_type_settings to Res.string.sync_type_settings_hint
+        SyncType.SUBSCRIPTIONS -> Res.string.sync_type_subscriptions to Res.string.sync_type_subscriptions_hint
+        SyncType.PLAYLISTS -> Res.string.sync_type_playlists to Res.string.sync_type_playlists_hint
+        SyncType.HISTORY -> Res.string.sync_type_history to Res.string.sync_type_history_hint
+        SyncType.QUEUE -> Res.string.sync_type_queue to Res.string.sync_type_queue_hint
+        SyncType.EXTENSIONS -> Res.string.sync_type_extensions to Res.string.sync_type_extensions_hint
+        SyncType.FEED -> Res.string.sync_type_feed to Res.string.sync_type_feed_hint
+        SyncType.HANDOFF -> Res.string.sync_type_handoff to Res.string.sync_type_handoff_hint
+    }
+
+@Composable
+private fun SyncDataRows(library: Library) {
+    val sync = library.deviceSync
+    val paused = rememberPref(library, SyncPausedPref)
+    val overview by remember(sync) { sync.overview() }.collectAsState(null)
+    val scope = rememberCoroutineScope()
+    Column(Modifier.testTag("sync-pause")) {
+        SwitchRow(stringResource(Res.string.sync_pause), stringResource(Res.string.sync_pause_hint), paused.value) { paused.set(it) }
+    }
+    SyncType.entries.forEach { type ->
+        val shown = overview?.types?.firstOrNull { it.type == type }
+        val on = rememberPref(library, type.onPref)
+        val (title, hint) = type.title
+        val rows = shown?.rows?.takeIf { type != SyncType.HANDOFF }?.let { pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) }
+        Column(Modifier.testTag("sync-type-${type.name.lowercase()}")) {
+            SwitchRow(stringResource(title), listOfNotNull(stringResource(hint), rows).joinToString(" · "), on.value, enabled = !paused.value) { v ->
+                scope.launch { sync.setSyncs(type, v) }
+            }
+        }
+    }
+    SettingNote(stringResource(Res.string.sync_types_note))
+}
+
+// why: plural rules pick by an Int; counts past it read as "many" all the same
+private fun Long.toQuantity(): Int = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+@Composable
+private fun SyncStatusRows(library: Library) {
+    val sync = library.deviceSync
+    val on = rememberPref(library, SyncOnPref)
+    val overview by remember(sync) { sync.overview() }.collectAsState(null)
+    if (!on.value) return SettingNote(stringResource(Res.string.sync_status_off))
+    val o = overview ?: return
+    o.peers.forEach { p -> PeerStatusRow(p) }
+    SettingRow(stringResource(Res.string.sync_log), pluralStringResource(Res.plurals.sync_log_entries, o.logSize.toQuantity(), o.logSize))
+    SettingRow(
+        stringResource(Res.string.sync_now), stringResource(Res.string.sync_now_hint), Modifier.testTag("sync-now"),
+        onClick = { sync.syncNow() }, enabled = !o.paused, leading = { Icon(Icons.Default.Sync, null) },
+    )
+}
+
+@Composable
+private fun PeerStatusRow(p: PeerOverview) {
+    val s = p.status
+    val presence = when {
+        s.connected -> stringResource(Res.string.sync_online)
+        p.lastSeenAtMillis != null -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
+        else -> stringResource(Res.string.sync_never_seen)
+    }
+    val synced = p.lastSyncAtMillis?.let { stringResource(Res.string.sync_last_sync, relativeTime(it)) } ?: stringResource(Res.string.sync_never_synced)
+    val pending = listOfNotNull(
+        p.toSend?.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_send, it) },
+        s.toReceive.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_receive, it) },
+    ).ifEmpty { listOfNotNull(stringResource(Res.string.sync_up_to_date).takeIf { s.connected && s.caughtUp }) }
+    Column(Modifier.testTag("sync-peer-${p.device.id}")) {
+        SettingRow(
+            p.device.name, (listOf("$presence · $synced") + pending.joinToString(" · ").ifEmpty { null }).filterNotNull().joinToString("\n"),
+            leading = { Icon(if (looksLikePhone(p.device.name)) Icons.Default.Smartphone else Icons.Default.Computer, null) },
+        )
+        s.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter)) }
+    }
 }
 
 @Composable

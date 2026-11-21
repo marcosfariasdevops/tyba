@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -57,6 +60,46 @@ class SyncServiceTest {
         b.library.db.subscriptions().upsert(Subscription("yt", "after", "From the phone"))
         eventually { a.library.db.subscriptions().get("yt", "after") }
         assertTrue(a.sync.status.value.getValue(b.id()).connected)
+    }
+
+    @Test fun aTypeSwitchedBackOnArrivesInFullBothWays() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        fun watched(id: String) = HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = 1)
+        b.sync.setSyncs(SyncType.HISTORY, false)
+        a.library.db.history().upsert(watched("there"))
+        b.library.db.history().upsert(watched("here"))
+        pair(a, b)
+        a.library.db.subscriptions().upsert(Subscription("yt", "marker", "Marker"))
+        eventually { b.library.db.subscriptions().get("yt", "marker") }
+        assertNull(b.library.db.history().get("yt", "there"))
+        assertNull(a.library.db.history().get("yt", "here"))
+        val off = b.sync.overview().first { o -> o.types.any { it.type == SyncType.HISTORY && !it.on } }
+        assertEquals(1, off.types.single { it.type == SyncType.HISTORY }.rows)
+        assertEquals(listOf(a.id()), off.peers.map { it.device.id })
+
+        b.sync.setSyncs(SyncType.HISTORY, true)
+        eventually { b.library.db.history().get("yt", "there") }
+        eventually { a.library.db.history().get("yt", "here") }
+        eventually<Boolean> { b.library.prefValue(RefetchPref).isEmpty().takeIf { it } }
+    }
+
+    @Test fun pauseHoldsChangesUntilResumed() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        pair(a, b)
+        b.library.set(SyncPausedPref, true)
+        val aid = a.id()
+        b.library.db.subscriptions().upsert(Subscription("yt", "held", "Held"))
+        a.library.db.subscriptions().upsert(Subscription("yt", "waits", "Waits"))
+        kotlinx.coroutines.delay(1_000)
+        eventually { b.sync.status.value[aid]?.takeIf { it.connected && it.caughtUp } }
+        assertNull(a.library.db.subscriptions().get("yt", "held"))
+        assertNull(b.library.db.subscriptions().get("yt", "waits"))
+
+        b.library.set(SyncPausedPref, false)
+        eventually { a.library.db.subscriptions().get("yt", "held") }
+        eventually<Subscription> { b.library.db.subscriptions().get("yt", "waits") }
     }
 
     @Test fun aThirdDeviceJoinsTheWholeGroup() = runBlocking<Unit> {

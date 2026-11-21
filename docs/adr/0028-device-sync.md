@@ -1,6 +1,6 @@
 # 0028: Device sync is peer to peer, row by row, with no server
 
-Status: accepted, 2026-11-20. Amends [0003](0003-extension-trust.md) and [0013](0013-restore-repo-trust.md). Issue #46.
+Status: accepted, 2026-11-20. Amends [0003](0003-extension-trust.md) and [0013](0013-restore-repo-trust.md). Issue #46. Amended by [0031](0031-selective-sync.md): each device picks the data types it syncs and can pause.
 
 ## Context
 The PRD has no server and no accounts, and named backups as "the future sync path". Users run tyba on several devices in any mix: two desktops, two phones, a tablet and a computer. Moving from one to another should feel seamless: the item and the queue the desktop was playing wait on the phone, settings match, and a feed the desktop refreshed shows on the phone without fetching it again. A backup file replaces data instead of merging it, and nobody wants to carry one around.
