@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.advanceQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.retreatQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.upNext
 import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -89,6 +90,8 @@ public data class NowPlaying(
     /** 0-based index into [parts] while a parts/episodes item plays; null otherwise. */
     val partIndex: Int? = null,
     val audioQuality: AudioQuality = AudioQuality.HIGH,
+    /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
+    val transcript: List<TranscriptCue> = emptyList(),
 ) {
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
@@ -233,7 +236,7 @@ public class PlayerController(
             engine.load(source)
             engine.setSpeed(p.speed)
             engine.play()
-            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality)
+            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality, r.transcript)
             updateNavigation()
             if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {

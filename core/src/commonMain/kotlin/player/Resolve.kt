@@ -6,14 +6,21 @@ import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.core.library.podcastExtras
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.security.MessageDigest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
-public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?)
+public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
 
 /**
  * The finished download when there is one (not [forDownload]), else the RSS enclosure, else the extension:
@@ -23,7 +30,7 @@ public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val p
 public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia {
     val local = if (forDownload) null else localMedia(item.source, item.itemId)
     if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
-    if (item.source == RSS_SOURCE) return ResolvedMedia(null, podcastStreams(item), null, null)
+    if (item.source == RSS_SOURCE) return podcastMedia(item)
     return callSource(item.source, item.sourceId) {
         val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
         val parts = d?.parts.orEmpty()
@@ -33,4 +40,21 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
             ResolvedMedia(d, it.streams(parts[i].id), i, null)
         }
     }
+}
+
+private const val EXTRAS_TIMEOUT_MILLIS = 8_000L
+
+/** The enclosure, with the feed's chapters as a Detail and its timed transcript as a subtitle track and as cues; a slow or failing fetch leaves them out. */
+private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
+    val extras = withTimeoutOrNull(EXTRAS_TIMEOUT_MILLIS) { podcastExtras(item.source, item.itemId) }
+    val base = podcastStreams(item)
+    val vtt = extras?.transcriptVtt
+    val track = vtt?.let {
+        val dir = File(System.getProperty("java.io.tmpdir"), "tyba-transcripts").apply { mkdirs() }
+        val name = MessageDigest.getInstance("SHA-1").digest(item.itemId.encodeToByteArray()).joinToString("") { b -> "%02x".format(b) }
+        val f = File(dir, "$name.vtt").apply { writeText(it) }
+        Subtitle(f.path, "und", "Transcript", format = "vtt")
+    }
+    val detail = extras?.chapters?.takeIf { it.isNotEmpty() }?.let { Detail(Item(item.itemId, item.type, item.title, item.url), chapters = it) }
+    return ResolvedMedia(detail, if (track == null) base else base.copy(subtitles = base.subtitles + track), null, null, extras?.cues.orEmpty())
 }

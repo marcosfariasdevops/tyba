@@ -30,7 +30,7 @@ class PartsTest {
 
     @Test fun tabRow() {
         val all = PanelTab.entries
-        assertEquals(all, panelTabs(true, true, true, chat = true, parts = true).row)
+        assertEquals(all, panelTabs(true, true, true, chat = true, parts = true, transcript = true, bookmarks = true).row)
         assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false).row)
         assertEquals(listOf(PanelTab.PARTS, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, parts = true).row)
         assertEquals(listOf(PanelTab.CHAT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, chat = true).row)
