@@ -16,7 +16,7 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** 2: linked creators (ADR 0026). */
+/** 2: linked creators (ADR 0027). */
 public const val BACKUP_VERSION: Int = 2
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"

@@ -23,6 +23,7 @@ internal fun DistractionsSettings(library: Library, shown: SettingsSection?) {
         PrefSwitch(library, HideLivesPref, "hide-lives", Res.string.distractions_lives, Res.string.distractions_lives_hint)
         PrefSwitch(library, HideUpNextPref, "hide-up-next", Res.string.distractions_up_next, Res.string.distractions_up_next_hint)
         PrefSwitch(library, HideExploreFeedsPref, "hide-explore", Res.string.distractions_explore, Res.string.distractions_explore_hint)
+        HiddenWordsSettings(library)
     }
 }
 

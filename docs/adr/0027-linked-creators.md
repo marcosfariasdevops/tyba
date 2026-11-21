@@ -1,4 +1,4 @@
-# 0026: One creator across sources is linked by hand, above its subscriptions
+# 0027: One creator across sources is linked by hand, above its subscriptions
 
 Status: accepted, 2026-11-20.
 

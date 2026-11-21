@@ -118,8 +118,11 @@ public suspend fun Library.removeUnmatched(id: Long) {
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
 private const val KNOWN_CHUNK: Int = 400
 
-/** Call inside a transaction. Appends [items] that match, oldest first, skipping ones already in or removed by hand. */
-internal suspend fun Library.collectSmart(items: List<FeedItem>, only: Playlist? = null) {
+/** Call inside a transaction. Appends [allItems] that match and no hidden word hides (ADR 0026), oldest first, skipping ones already in or removed by hand. */
+internal suspend fun Library.collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
+    if (allItems.isEmpty()) return
+    val hiddenWords = HiddenMatcher(prefValue(HiddenWordsPref))
+    val items = if (hiddenWords.isEmpty) allItems else allItems.filterNot { hiddenWords.matches(it.title, it.creatorName) }
     if (items.isEmpty()) return
     val smart = only?.let(::listOf) ?: db.playlists().listSmart()
     if (smart.isEmpty()) return

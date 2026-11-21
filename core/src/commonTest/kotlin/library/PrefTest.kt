@@ -52,6 +52,8 @@ class PrefTest {
 
     private val samples: Map<String, Any> = mapOf(
         QualityPref.key to Quality.Auto,
+        HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
+        HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,
         DownloadQualityPref.key to Quality.Max(480),

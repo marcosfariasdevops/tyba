@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 private const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis IS NULL, f.publishedAtMillis DESC, f.fetchedAtMillis DESC LIMIT :limit"
 
-// why: a flag per set, because an empty set means "any" and not "none"; a group holds a creator when it holds any of its subscriptions (ADR 0026)
+// why: a flag per set, because an empty set means "any" and not "none"; a group holds a creator when it holds any of its subscriptions (ADR 0027)
 private const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "(:noGroup OR ((:allChannels OR EXISTS (SELECT 1 FROM group_members m WHERE m.groupId = :groupId AND m.source = f.source AND m.creatorId = f.creatorId) " +
     "OR EXISTS (SELECT 1 FROM linked_members y JOIN linked_members x ON x.linkId = y.linkId JOIN group_members m ON m.source = x.source AND m.creatorId = x.creatorId " +

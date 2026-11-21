@@ -385,7 +385,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     val dirty = name != start.name || types != start.types || sources != start.sources || all != start.allChannels || picked != startKeys
     val leave = { if (dirty) confirmDiscard = true else onBack() }
     val links = grouped?.links
-    // why: a group holds a creator when it holds any of its subscriptions (ADR 0026), so its subscriptions tick and untick together
+    // why: a group holds a creator when it holds any of its subscriptions (ADR 0027), so its subscriptions tick and untick together
     fun isPicked(key: SubKey) = links?.siblings(key).orEmpty().ifEmpty { setOf(key) }.any { it in picked }
     fun togglePick(key: SubKey) {
         val all = links?.siblings(key) ?: setOf(key)

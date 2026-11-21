@@ -67,6 +67,10 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
+import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.core.library.canHideChannel
+import io.gitlab.marcosfariasdev.tyba.core.library.hideChannel
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -300,6 +304,16 @@ internal fun ItemMenu(
         extra.forEach { entry(it.label, it.icon, it.enabled, it.onClick) }
         if (extra.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         if (channel != null) entry(stringResource(Res.string.channel_open), Icons.Default.AccountCircle, run = channel)
+        val creatorId = item.creatorId
+        val canHide by remember(player.library, item.source, creatorId) {
+            if (creatorId == null || !creatorLink) flowOf(false) else player.library.canHideChannel(item.source, creatorId)
+        }.collectAsState(false)
+        if (canHide && creatorId != null) entry(stringResource(Res.string.hidden_channels_hide), Icons.Default.VisibilityOff) {
+            scope.launch {
+                player.library.hideChannel(HiddenChannel(item.source, creatorId, (item.creatorName ?: "")))
+                notices.show(getString(Res.string.hidden_channels_hidden_notice, (item.creatorName ?: "")))
+            }
+        }
         val a by remember(player.library, item) { player.library.itemActions(item) }.collectAsState(ItemActions(download = null))
         val liked = a.liked
         val disliked = a.disliked

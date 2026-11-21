@@ -12,4 +12,19 @@
     <string name="distractions_explore">Esconder os feeds do Explorar</string>
     <string name="distractions_explore_hint">Explorar abre só com a busca, sem em alta nem paradas.</string>
     <string name="distractions_explore_hidden">Os feeds do Explorar estão escondidos. Busque algo para assistir.</string>
+    <string name="hidden_words_title">Palavras escondidas</string>
+    <string name="hidden_words_hint">Itens com uma dessas palavras no título somem do feed, da busca, do Explorar, do Próximos, das playlists inteligentes e das notificações. A página de um canal que você abre continua mostrando tudo.</string>
+    <string name="hidden_words_field">Palavra, frase ou regex</string>
+    <string name="hidden_words_regex">Regex</string>
+    <string name="hidden_words_channel">Também no nome do canal</string>
+    <string name="hidden_words_add">Adicionar</string>
+    <string name="hidden_words_remove">Remover</string>
+    <string name="hidden_words_invalid">Regex inválida</string>
+    <string name="hidden_words_kind_regex">Regex</string>
+    <string name="hidden_words_kind_channel">título e canal</string>
+    <string name="hidden_channels_title">Canais escondidos</string>
+    <string name="hidden_channels_hint">Escondidos da busca, do Explorar e do Próximos. Ao se inscrever no canal, ele volta a aparecer.</string>
+    <string name="hidden_channels_unhide">Mostrar de novo</string>
+    <string name="hidden_channels_hide">Esconder este canal</string>
+    <string name="hidden_channels_hidden_notice">%1$s foi escondido. Desfaça em Ajustes, Distrações.</string>
 </resources>

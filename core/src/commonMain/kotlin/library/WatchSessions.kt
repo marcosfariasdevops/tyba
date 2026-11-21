@@ -69,7 +69,7 @@ public suspend fun Library.recordWatch(item: PlayItem, startedAtMillis: Long, wa
 
 public enum class StatsPeriod(public val days: Long?) { WEEK(7), MONTH(30), YEAR(365), ALL(null) }
 
-/** A channel's share of a period; [creatorId] null gathers items without a channel. A [linkedCreatorId] row gathers every subscription of that creator (ADR 0026), with [source] and [creatorId] of its latest session. */
+/** A channel's share of a period; [creatorId] null gathers items without a channel. A [linkedCreatorId] row gathers every subscription of that creator (ADR 0027), with [source] and [creatorId] of its latest session. */
 public data class ChannelStats(
     val source: String,
     val creatorId: String?,

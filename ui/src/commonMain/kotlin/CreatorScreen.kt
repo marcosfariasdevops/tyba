@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
-/** A linked creator's page (ADR 0026). */
+/** A linked creator's page (ADR 0027). */
 @Serializable
 internal data class CreatorRoute(val id: Long, val name: String? = null)
 

@@ -154,7 +154,7 @@ public class ExploreSession internal constructor(
         }
         val states = feeding.mapNotNull { k -> feeds[k]?.let { k to it } }
         val feed = if (states.isEmpty()) null else FeedState(
-            items = (if (all) newestFirst(states.map { it.second.items }) else states.single().second.items).filterNot { d.hides(it.item) },
+            items = (if (all) newestFirst(states.map { it.second.items }) else states.single().second.items).filterNot { d.hidesBrowsed(it.key, it.item) },
             loaded = states.sumOf { it.second.items.size },
             cursor = states.firstNotNullOfOrNull { it.second.cursor },
             loading = pending || states.size < feeding.size || states.any { it.second.loading },
