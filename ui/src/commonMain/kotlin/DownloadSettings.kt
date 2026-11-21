@@ -89,3 +89,12 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         )
     }
 }
+
+/** Downloads settings, searched from Settings. */
+internal val DownloadsSearch = listOf(
+    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_archive, Res.string.dlset_archive_hint),
+    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_cap, Res.string.dlset_cap_hint),
+    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_wifi),
+    SettingEntry(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint),
+    SettingEntry(SettingsSection.LOCATION, Res.string.dlset_location),
+)

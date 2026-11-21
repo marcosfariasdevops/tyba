@@ -89,3 +89,16 @@ private fun MeteredRows(library: Library) {
         }
     }
 }
+
+/** Data saver settings, searched from Settings. */
+internal val DataSaverSearch = listOf(
+    SettingEntry(SettingsSection.IMAGES, Res.string.appearance_images_thumbnails, Res.string.appearance_images_hint),
+    SettingEntry(SettingsSection.IMAGES, Res.string.appearance_images_avatars, Res.string.appearance_images_hint),
+    SettingEntry(SettingsSection.IMAGES, Res.string.appearance_images_banners, Res.string.appearance_images_hint),
+    SettingEntry(SettingsSection.METERED, Res.string.datasaver_video, Res.string.playback_quality_hint),
+    SettingEntry(SettingsSection.METERED, Res.string.datasaver_audio, Res.string.playback_audio_quality_hint),
+    SettingEntry(SettingsSection.METERED, Res.string.datasaver_images_off, Res.string.datasaver_images_off_hint),
+    SettingEntry(SettingsSection.METERED, Res.string.appearance_images_thumbnails, Res.string.appearance_images_hint),
+    SettingEntry(SettingsSection.METERED, Res.string.appearance_images_avatars, Res.string.appearance_images_hint),
+    SettingEntry(SettingsSection.METERED, Res.string.appearance_images_banners, Res.string.appearance_images_hint),
+)

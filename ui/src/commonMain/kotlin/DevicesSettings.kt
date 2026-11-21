@@ -348,3 +348,24 @@ private val PairingFailure.text
         PairingFailure.PROTOCOL -> Res.string.pair_failed_protocol
         PairingFailure.VERSION -> Res.string.pair_failed_version
     }
+
+/** Devices settings, searched from Settings. */
+internal val DevicesSearch = listOf(
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_name),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_pair, Res.string.devices_pair_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_addresses, Res.string.devices_addresses_hint),
+    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_check, Res.string.devices_check_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_pause, Res.string.sync_pause_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_settings, Res.string.sync_type_settings_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_subscriptions, Res.string.sync_type_subscriptions_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_playlists, Res.string.sync_type_playlists_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_history, Res.string.sync_type_history_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_queue, Res.string.sync_type_queue_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_extensions, Res.string.sync_type_extensions_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_feed, Res.string.sync_type_feed_hint),
+    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_handoff, Res.string.sync_type_handoff_hint),
+    SettingEntry(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired),
+    SettingEntry(SettingsSection.SYNC_STATUS, Res.string.sync_log),
+    SettingEntry(SettingsSection.SYNC_STATUS, Res.string.sync_now, Res.string.sync_now_hint),
+)

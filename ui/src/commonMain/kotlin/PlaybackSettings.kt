@@ -89,3 +89,19 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         }
     }
 }
+
+/** Playback settings, searched from Settings. */
+internal val PlaybackSearch = listOf(
+    SettingEntry(SettingsSection.QUALITY, Res.string.playback_quality, Res.string.playback_quality_hint),
+    SettingEntry(SettingsSection.QUALITY, Res.string.playback_audio_quality, Res.string.playback_audio_quality_hint),
+    SettingEntry(SettingsSection.QUALITY, Res.string.playback_music_audio_only, Res.string.playback_music_audio_only_hint),
+    SettingEntry(SettingsSection.QUALITY, Res.string.playback_skip_silence, Res.string.playback_skip_silence_hint),
+    SettingEntry(SettingsSection.QUALITY, Res.string.playback_normalize_volume, Res.string.playback_normalize_volume_hint),
+    SettingEntry(SettingsSection.HISTORY, Res.string.playback_pause_history, Res.string.playback_pause_history_hint),
+    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint),
+    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_swipe_up),
+    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_swipe_down),
+    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_volume, Res.string.gestures_volume_hint),
+    SettingEntry(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint),
+    SettingEntry(SettingsSection.LINKS, Res.string.links_title, Res.string.links_trusted),
+)

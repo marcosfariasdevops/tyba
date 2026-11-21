@@ -297,3 +297,16 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
 internal suspend fun writeAutoBackup(library: Library, name: String, bytes: ByteArray) {
     folder(library)?.let { (it / name).write(bytes) } ?: error("no folder")
 }
+
+/** Data and backup settings, searched from Settings. */
+internal val DataSearch = listOf(
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.failed_title),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_add_feed, Res.string.data_add_feed_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_import, Res.string.data_import_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_export, Res.string.data_export_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_category_mode, Res.string.data_category_off_hint),
+    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_clear_categories, Res.string.data_clear_categories_hint),
+    SettingEntry(SettingsSection.BACKUP, Res.string.data_backup, Res.string.data_backup_hint),
+    SettingEntry(SettingsSection.BACKUP, Res.string.data_restore, Res.string.data_restore_body),
+    SettingEntry(SettingsSection.BACKUP, Res.string.data_auto, Res.string.data_auto_hint),
+)
