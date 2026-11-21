@@ -246,6 +246,16 @@ public class SyncService(
         true
     } ?: false
 
+    /**
+     * Dials every member not connected now and waits up to [timeoutMillis] until each has sent what it had or could not be reached;
+     * false on timeout. A connected member already streams its changes, so only the others are waited for afresh.
+     */
+    public suspend fun catchUp(timeoutMillis: Long): Boolean {
+        _status.update { s -> s.mapValues { (_, p) -> if (p.connected) p else p.copy(caughtUp = false, unreachable = false) } }
+        kick.trySend(Unit)
+        return awaitCaughtUp(timeoutMillis)
+    }
+
     /** Lets another device pair with this one until [closePairing]; starts the service if it was off. */
     public suspend fun openPairing() {
         start()
