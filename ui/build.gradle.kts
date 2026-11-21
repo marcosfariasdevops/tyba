@@ -68,16 +68,20 @@ aboutLibraries {
     }
 }
 
+val changelog = providers.exec { commandLine("sh", rootProject.file("scripts/changelog.sh").path) }.standardOutput.asText
+
 val aboutFiles = tasks.register("aboutFiles") {
     val version = project.version.toString()
-    val sources = listOf(rootProject.file("CHANGELOG.md"), rootProject.file("LICENSE"))
+    val license = rootProject.file("LICENSE")
     val out = aboutDir.asFile
     inputs.property("version", version)
-    inputs.files(sources)
-    outputs.files(sources.map { out.resolve(it.name) } + out.resolve("version.txt"))
+    inputs.property("changelog", changelog)
+    inputs.file(license)
+    outputs.files(listOf("CHANGELOG.md", "LICENSE", "version.txt").map(out::resolve))
     doLast {
         out.mkdirs()
-        sources.forEach { it.copyTo(out.resolve(it.name), overwrite = true) }
+        out.resolve("CHANGELOG.md").writeText(changelog.get())
+        license.copyTo(out.resolve("LICENSE"), overwrite = true)
         out.resolve("version.txt").writeText(version)
     }
 }
