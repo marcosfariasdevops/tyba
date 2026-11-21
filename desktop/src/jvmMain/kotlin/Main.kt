@@ -26,8 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.App
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -50,41 +50,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.ui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.toAwtImage
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.unit.LayoutDirection
-import java.awt.Dimension
-import java.awt.GraphicsEnvironment
-import java.awt.RenderingHints
 import java.awt.SystemTray
-import java.awt.image.BufferedImage
 import java.io.File
 
 internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
-
-/**
- * The tray icon at the tray's real pixel size, drawn from the SVG into straight (non-premultiplied) ARGB.
- * why: Compose's Tray scaled a painter into a premultiplied buffer that AWT reads as straight alpha, so antialiased edges came out as a pale fringe.
- */
-private fun trayBitmapPainter(): Painter {
-    val size = runCatching { SystemTray.getSystemTray().trayIconSize }.getOrDefault(Dimension(22, 22))
-    val scale = GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.defaultTransform.scaleX
-    val px = (maxOf(size.width, size.height) * maxOf(scale, 1.0)).toInt().coerceAtLeast(16)
-    val svg = loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f))
-    val bitmap = ImageBitmap(px, px)
-    val target = Size(px.toFloat(), px.toFloat())
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), target) { with(svg) { draw(target) } }
-    val rendered = bitmap.toAwtImage()
-    val argb = BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB)
-    argb.createGraphics().apply { setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC); drawImage(rendered, 0, 0, null); dispose() }
-    return BitmapPainter(argb.toComposeImageBitmap())
-}
 
 /** The first close to the tray says the app is still running, so it does not look like it quit. */
 private suspend fun announceTrayOnce(library: Library, tray: TrayState) {
@@ -134,16 +103,15 @@ fun main() {
         val closeToTray = trayAvailable && minimizes
         val texts = trayTexts()
         // why: the tray icon only stands in for a hidden window
-        val trayIcon = remember { if (trayAvailable) trayBitmapPainter() else icon }
-        if (trayAvailable && !visible) Tray(trayIcon, tray, tooltip = "Tyba", onAction = { visible = true }) {
+        if (trayAvailable && !visible) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
             Item(texts.open) { visible = true }
             Item(texts.refresh) { library.refreshLater(RefreshMode.ALL) }
             Separator()
             Item(texts.quit, onClick = quit)
         }
         val trayShown = trayAvailable && !visible
-        // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits for the Tray's frame
-        LaunchedEffect(trayShown) { if (trayShown) { withFrameNanos { }; withFrameNanos { }; announceTrayOnce(library, tray) } }
+        // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits until the Tray collects; a delay, since frames may not tick with no window shown
+        LaunchedEffect(trayShown) { if (trayShown) { delay(500); announceTrayOnce(library, tray) } }
         val close: () -> Unit = {
             if (!minimizes) quit()
             else if (!closeToTray) state.isMinimized = true
