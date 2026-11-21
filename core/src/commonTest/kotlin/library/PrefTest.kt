@@ -1,5 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
+import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
+import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.IdentityPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
@@ -68,6 +74,9 @@ class PrefTest {
         commentSortPref(SAMPLE_ID, null).key to CommentSort.NEWEST,
         LockSecretPref.key to "secret",
         LockRecoveryPref.key to "recovery",
+        DeviceNamePref.key to "Desk",
+        IdentityPref.key to "key.cert",
+        HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
     )
 
     /** A value other than the default that [p] can store. */

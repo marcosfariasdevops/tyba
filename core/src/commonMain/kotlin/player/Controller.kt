@@ -199,7 +199,10 @@ public class PlayerController(
 
     public suspend fun play(item: PlayItem, startMillis: Long? = null): Unit = launchLoad { start(item, push = true, startMillis = startMillis) }.join()
 
-    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null) {
+    /** Loads [item] paused at [startMillis] (or its resume point), ready to play: what another device played (handoff, ADR 0028). */
+    public fun prepare(item: PlayItem, startMillis: Long? = null) { launchLoad { start(item, push = true, startMillis = startMillis, autoplay = false) } }
+
+    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null, autoplay: Boolean = true) {
         val current = _nowPlaying.value
         saveProgress()
         saveSession()
@@ -235,7 +238,7 @@ public class PlayerController(
             val source = if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation)
             engine.load(source)
             engine.setSpeed(p.speed)
-            engine.play()
+            if (autoplay) engine.play() else engine.pause()
             _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality, r.transcript)
             updateNavigation()
             if (p.live) library.recordProgress(item, 0, null, true)

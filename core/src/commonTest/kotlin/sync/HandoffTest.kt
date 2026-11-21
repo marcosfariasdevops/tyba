@@ -1,0 +1,92 @@
+package io.gitlab.marcosfariasdev.tyba.core.sync
+
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private class Player(name: String, val scope: CoroutineScope) {
+    val library: Library = testLibrary(clock = { System.currentTimeMillis() }).apply { platformDeviceName = name }
+    val engine = FakeEngine()
+    val controller = PlayerController(library, engine, scope)
+    val events = CopyOnWriteArrayList<HandoffEvent>()
+    fun startHandoff() = scope.launch { Handoff(library, controller).run { events += it } }
+    suspend fun address() = "127.0.0.1:${library.deviceSync.boundPort.first { it != null }}"
+}
+
+private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
+    while (true) { block()?.let { return@withTimeout it }; delay(50) }
+    @Suppress("UNREACHABLE_CODE") error("unreachable")
+}
+
+private fun episode(id: String) = PlayItem(RSS_SOURCE, id, ContentType.PODCAST, "Episode $id", "https://x/$id.mp3", durationSeconds = 3_600)
+
+class HandoffTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val players = mutableListOf<Player>()
+
+    @AfterTest fun stop() = runBlocking {
+        players.forEach { it.library.deviceSync.stop() }
+        scope.cancel()
+    }
+
+    private suspend fun pairedPair(): Pair<Player, Player> {
+        val a = Player("Desktop", scope).also { players += it }
+        val b = Player("Phone", scope).also { players += it }
+        b.library.deviceSync.openPairing()
+        a.library.deviceSync.pair(b.address())
+        soon { a.library.deviceSync.pairing.value as? PairingState.Compare }
+        soon { b.library.deviceSync.pairing.value as? PairingState.Compare }
+        a.library.deviceSync.answer(true)
+        b.library.deviceSync.answer(true)
+        val bid = b.library.deviceSync.identity().id
+        soon { a.library.deviceSync.status.value[bid]?.connected?.takeIf { it } }
+        a.startHandoff()
+        b.startHandoff()
+        return a to b
+    }
+
+    @Test fun theIdleDeviceTakesUpThePeersItemPausedAndCatchesUpOnPlay() = runBlocking<Unit> {
+        val (a, b) = pairedPair()
+        a.controller.play(episode("e1"))
+        a.engine.seekTo(600_000)
+        val aid = a.library.deviceSync.identity().id
+        soon { b.library.deviceSync.remote.value[aid]?.takeIf { it.positionMillis >= 600_000 } }
+        soon { b.controller.nowPlaying.value?.takeIf { it.item.itemId == "e1" && !it.loading } }
+        assertEquals(false, b.engine.state.value.playing)
+        assertEquals(HandoffEvent.Prepared("Desktop"), soon { b.events.firstOrNull() })
+
+        b.controller.togglePlay()
+        // why: b loaded at a's position or seeked there on play, depending on which update came first
+        soon { b.engine.state.value.positionMillis.takeIf { it >= 600_000 } }
+        soon { a.engine.state.value.playing.takeIf { !it } }
+        assertEquals(HandoffEvent.PlayingElsewhere("Phone"), soon { a.events.firstOrNull() })
+    }
+
+    @Test fun aDeviceThatPlaysKeepsItsOwnItem() = runBlocking<Unit> {
+        val (a, b) = pairedPair()
+        b.controller.play(episode("mine"))
+        a.controller.play(episode("theirs"))
+        soon { b.library.deviceSync.remote.value.values.firstOrNull { it.item.itemId == "theirs" } }
+        delay(300)
+        assertEquals("mine", b.controller.nowPlaying.value?.item?.itemId)
+        assertTrue(b.events.none { it is HandoffEvent.Prepared })
+    }
+}

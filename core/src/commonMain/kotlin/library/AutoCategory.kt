@@ -191,4 +191,4 @@ private suspend fun Library.fileNow(sub: Subscription, category: String): Boolea
 }
 
 internal suspend fun Library.newCategory(category: String): Group =
-    Group(name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }
+    Group(id = categoryGroupId(category), name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }

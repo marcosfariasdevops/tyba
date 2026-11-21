@@ -57,6 +57,15 @@ public class Library(
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
     @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
+    /** How this platform finds other devices and what they call this one; set before [deviceSync] is first used. */
+    @Volatile public var syncDiscovery: io.gitlab.marcosfariasdev.tyba.core.sync.Discovery = io.gitlab.marcosfariasdev.tyba.core.sync.NoDiscovery
+    @Volatile public var platformDeviceName: String = "tyba"
+    /** Device sync (ADR 0028). */
+    public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
+        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName)
+    }
+    // why: Android turns this off a while after the app leaves the screen, since Doze would cut the connections anyway
+    public val deviceSyncAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
     internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
 }

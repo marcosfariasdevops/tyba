@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.notify
 
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -98,9 +100,15 @@ object AndroidUploads {
 }
 
 /** One smart refresh round; the round's new uploads reach [AndroidUploads] through the library. */
+private const val SYNC_WAIT_MILLIS = 15_000L
+
 class UploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        AndroidDownloads.library(applicationContext).refresh(RefreshMode.SMART)
+        val lib = AndroidDownloads.library(applicationContext)
+        // why: another device may have refreshed these channels already; its feed arrives first and the smart refresh skips them
+        if (lib.prefValue(SyncOnPref)) runCatching { lib.deviceSync.start(); lib.deviceSync.awaitCaughtUp(SYNC_WAIT_MILLIS) }
+        lib.refresh(RefreshMode.SMART)
+        if (!lib.deviceSyncAllowed.value || !AndroidUploads.inForeground) runCatching { lib.deviceSync.stop() }
         return Result.success()
     }
 }

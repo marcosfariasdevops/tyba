@@ -5,7 +5,10 @@ import io.gitlab.marcosfariasdev.tyba.core.network.watchNetwork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -42,6 +45,9 @@ public fun Library.start(
     if (!started.compareAndSet(false, true)) return
     scope.launch {
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
+        if (attempt { prefValue(SyncOnPref) } == true) attempt { deviceSync.start(); deviceSync.awaitCaughtUp(STARTUP_SYNC_WAIT_MILLIS) }
+        launch { runDeviceSync() }
         attempt { refresh() }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()
         launch { runPlaylistSync() }
@@ -51,6 +57,15 @@ public fun Library.start(
                 delay(backupEvery)
             }
         }
+    }
+}
+
+private const val STARTUP_SYNC_WAIT_MILLIS = 3_000L
+
+/** Keeps device sync running while it is on and the platform allows it. */
+internal suspend fun Library.runDeviceSync() {
+    combine(pref(SyncOnPref), deviceSyncAllowed) { on, allowed -> on && allowed }.distinctUntilChanged().collect { run ->
+        attempt { if (run) deviceSync.start() else deviceSync.stop() }
     }
 }
 

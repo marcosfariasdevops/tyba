@@ -302,6 +302,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             shot("settings-extensions-installed") { settings("Extensions"); scrollToText("Installed") }
         }
         shot("settings-data") { settings("Data & backup") }
+        shot("settings-devices") { settings("Devices") }
+        shot("settings-devices-pair") { settings("Devices"); click("Pair a device"); waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Or its address")).fetchSemanticsNodes().isNotEmpty() } }
         shot("settings-about") { settings("About") }
         shot("settings-about-changelog") { settings("About"); click("What's new") }
         shot("settings-about-libraries") { settings("About"); click("Open source projects") }

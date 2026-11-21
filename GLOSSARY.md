@@ -59,3 +59,15 @@ _Avoid_: playlist group, collection
 **Smart playlist**:
 A playlist whose rules collect matching items from the subscriptions' feed; collected items stay after the feed drops them.
 _Avoid_: auto playlist, generated playlist, filter
+
+**Device sync**:
+Keeping the user's own devices in step over the local network or a VPN, with no server: each device holds all the data and exchanges changed rows with the others.
+_Avoid_: cloud sync, account sync; "synced" alone, which already means a synced playlist or a setting that travels in backups
+
+**Sync group**:
+The devices the user paired. Pairing a device with any member adds it to all of them.
+_Avoid_: cluster, mesh, account
+
+**Handoff**:
+Picking up on one device what another was playing: the same item and queue, paused at the same position.
+_Avoid_: cast, remote play

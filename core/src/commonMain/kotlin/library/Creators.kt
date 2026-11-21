@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
 /** One creator over subscriptions on different sources, linked by hand (ADR 0027). [avatarSource]/[avatarCreatorId] name the member whose avatar it shows; null = the first member's. */
 @Entity(tableName = "linked_creators")
 public data class LinkedCreator(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
     val name: String,
     val avatarSource: String? = null,
     val avatarCreatorId: String? = null,
@@ -39,8 +39,8 @@ public data class LinkedMember(val linkId: Long, val source: String, val creator
 
 @Dao
 public interface CreatorDao {
-    @Query("SELECT * FROM linked_creators ORDER BY id") public fun observe(): Flow<List<LinkedCreator>>
-    @Query("SELECT * FROM linked_creators ORDER BY id") public suspend fun list(): List<LinkedCreator>
+    @Query("SELECT * FROM linked_creators ORDER BY createdAtMillis, id") public fun observe(): Flow<List<LinkedCreator>>
+    @Query("SELECT * FROM linked_creators ORDER BY createdAtMillis, id") public suspend fun list(): List<LinkedCreator>
     @Query("SELECT * FROM linked_members ORDER BY linkId, position") public fun observeMembers(): Flow<List<LinkedMember>>
     @Query("SELECT * FROM linked_members ORDER BY linkId, position") public suspend fun listMembers(): List<LinkedMember>
     @Query("SELECT * FROM linked_creators WHERE id = :id") public suspend fun get(id: Long): LinkedCreator?

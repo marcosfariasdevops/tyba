@@ -7,7 +7,15 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDao
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncLogEntry
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncState
 import kotlinx.coroutines.Dispatchers
+
+/** Peers sync only at the same version (ADR 0028). */
+public const val DB_VERSION: Int = 20
 
 @Database(
     entities = [
@@ -17,9 +25,10 @@ import kotlinx.coroutines.Dispatchers
         ChannelCacheEntry::class, ItemCategory::class, PartProgress::class,
         PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class,
         LinkedCreator::class, LinkedMember::class,
+        SyncLogEntry::class, SyncState::class, SyncDevice::class, SyncPeer::class,
     ],
-    version = 19,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19)],
+    version = DB_VERSION,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -39,6 +48,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun watchSessions(): WatchSessionDao
     public abstract fun creators(): CreatorDao
     public abstract fun bookmarks(): BookmarkDao
+    public abstract fun sync(): SyncDao
 }
 
 // why: Room's KSP processor generates the actual for each target

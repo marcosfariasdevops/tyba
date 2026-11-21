@@ -19,6 +19,8 @@ kotlin {
             implementation(libs.mpv.kmp.core)
             implementation(libs.mpv.kmp.compose)
             implementation(libs.jna)
+            // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
+            runtimeOnly(libs.slf4j.nop)
         }
         jvmTest.dependencies {
             implementation(project(":testing"))

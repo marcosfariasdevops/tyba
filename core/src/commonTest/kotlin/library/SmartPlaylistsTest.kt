@@ -141,7 +141,8 @@ class SmartPlaylistsTest {
     }
 
     @Test fun foldersTagPlaylistsAndKeepThemOnDelete() = runTest {
-        val lib = testLibrary()
+        var now = 1L
+        val lib = testLibrary(clock = { now++ })
         val p = lib.createPlaylist("Mix")
         val f = lib.createFolder(" Music ")
         val g = lib.createFolder("Fav")

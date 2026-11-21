@@ -165,7 +165,7 @@ private suspend fun Library.edit(change: (List<QueueEntry>) -> List<QueueEntry>)
             val keep = new.filter { it.id != 0L }.map { it.id }.toSet()
             old.filter { it.id !in keep }.forEach { dao.delete(it.id) }
             dao.update(new.renumbered().filter { it.id != 0L })
-            new.renumbered().filter { it.id == 0L }.forEach { dao.insert(it) }
+            new.renumbered().filter { it.id == 0L }.forEach { dao.insert(it.copy(id = newRowId())) }
         }
     }
 }

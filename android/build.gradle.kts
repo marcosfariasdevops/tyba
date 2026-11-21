@@ -36,4 +36,6 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.biometric)
     implementation(libs.fragment)
+    // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
+    runtimeOnly(libs.slf4j.nop)
 }
