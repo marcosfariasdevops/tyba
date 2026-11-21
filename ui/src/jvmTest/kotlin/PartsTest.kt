@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.partPosition
 import io.gitlab.marcosfariasdev.tyba.ui.player.shownTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class PartsTest {
@@ -31,6 +32,8 @@ class PartsTest {
     @Test fun tabRow() {
         val all = PanelTab.entries
         assertEquals(all, panelTabs(true, true, true, chat = true, parts = true, transcript = true, bookmarks = true).row)
+        assertFalse(PanelTab.BOOKMARKS in panelTabs(true, true, true, bookmarks = true, bookmarked = false).row)
+        assertFalse(PanelTab.BOOKMARKS in panelTabs(true, true, true, bookmarks = true, bookmarked = false).enabled)
         assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false).row)
         assertEquals(listOf(PanelTab.PARTS, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, parts = true).row)
         assertEquals(listOf(PanelTab.CHAT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, chat = true).row)
