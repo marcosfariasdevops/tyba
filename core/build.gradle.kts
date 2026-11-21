@@ -21,6 +21,8 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ksoup)
             implementation(libs.bouncycastle)
+            implementation(libs.bouncycastle.pkix)
+            implementation(libs.jmdns)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             api(libs.okhttp)

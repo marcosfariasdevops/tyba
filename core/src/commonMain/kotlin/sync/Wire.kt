@@ -1,0 +1,99 @@
+package io.gitlab.marcosfariasdev.tyba.core.sync
+
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.EOFException
+
+public const val SYNC_PROTOCOL: Int = 1
+private const val MAX_FRAME_BYTES = 32 * 1024 * 1024
+
+/** One frame of the sync protocol: a 4-byte length, then this as JSON. */
+@Serializable
+public sealed interface Message {
+    /** First frame both ways. [pairing]: the sender wants to pair, not sync. */
+    @Serializable @SerialName("hello")
+    public data class Hello(val name: String, val dbVersion: Int, val protocol: Int = SYNC_PROTOCOL, val pairing: Boolean = false) : Message
+
+    /** Send me your changes after [after]. */
+    @Serializable @SerialName("pull")
+    public data class Pull(val after: Long) : Message
+
+    /** A page of changes; [more]: further pages follow right away, so the receiver applies them together. */
+    @Serializable @SerialName("changes")
+    public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long) : Message
+
+    @Serializable @SerialName("now")
+    public data class Now(val state: RemotePlayback?) : Message
+
+    @Serializable @SerialName("commit")
+    public data class Commit(val hash: String) : Message
+
+    @Serializable @SerialName("nonce")
+    public data class Nonce(val nonce: String) : Message
+
+    @Serializable @SerialName("reveal")
+    public data class Reveal(val nonce: String) : Message
+
+    /** The user's answer to "do the codes match?". */
+    @Serializable @SerialName("confirm")
+    public data class Confirm(val accepted: Boolean) : Message
+
+    /** Keeps an idle connection's read timeout from firing; a peer silent for longer is gone. */
+    @Serializable @SerialName("ping")
+    public data object Ping : Message
+
+    /** Why the sender closes, for the other side's status line. */
+    @Serializable @SerialName("bye")
+    public data class Bye(val reason: String) : Message
+}
+
+/** An item as it travels in a [RemotePlayback]. */
+@Serializable
+public data class WireItem(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+)
+
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+
+public fun WireItem.toPlayItem(): PlayItem = PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+
+/** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the sender's clock. */
+@Serializable
+public data class RemotePlayback(
+    val deviceId: String,
+    val deviceName: String,
+    val item: WireItem,
+    val positionMillis: Long,
+    val playing: Boolean,
+    val atMillis: Long,
+)
+
+internal val wireJson = Json { ignoreUnknownKeys = true; classDiscriminator = "type"; encodeDefaults = true }
+
+internal fun DataOutputStream.writeMessage(m: Message) {
+    val bytes = wireJson.encodeToString(Message.serializer(), m).encodeToByteArray()
+    writeInt(bytes.size)
+    write(bytes)
+    flush()
+}
+
+/** Null at the end of the stream. */
+internal fun DataInputStream.readMessage(): Message? {
+    val size = try { readInt() } catch (_: EOFException) { return null }
+    require(size in 0..MAX_FRAME_BYTES) { "Frame of $size bytes" }
+    val bytes = ByteArray(size).also { readFully(it) }
+    return wireJson.decodeFromString(Message.serializer(), bytes.decodeToString())
+}
