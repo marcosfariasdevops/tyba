@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HideMembersOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -23,6 +24,7 @@ internal fun DistractionsSettings(library: Library, shown: SettingsSection?) {
         PrefSwitch(library, HideLivesPref, "hide-lives", Res.string.distractions_lives, Res.string.distractions_lives_hint)
         PrefSwitch(library, HideUpNextPref, "hide-up-next", Res.string.distractions_up_next, Res.string.distractions_up_next_hint)
         PrefSwitch(library, HideExploreFeedsPref, "hide-explore", Res.string.distractions_explore, Res.string.distractions_explore_hint)
+        PrefSwitch(library, HideMembersOnlyPref, "hide-members-only", Res.string.distractions_members_only, Res.string.distractions_members_only_hint)
         HiddenWordsSettings(library)
     }
 }

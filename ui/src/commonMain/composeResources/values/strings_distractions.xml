@@ -11,6 +11,8 @@
     <string name="distractions_up_next_hint">The related videos in the player.</string>
     <string name="distractions_explore">Hide Explore feeds</string>
     <string name="distractions_explore_hint">Browse opens on search only, without trending or charts.</string>
+    <string name="distractions_members_only">Hide members-only content</string>
+    <string name="distractions_members_only_hint">Videos and posts only members of a channel can open.</string>
     <string name="distractions_explore_hidden">Explore feeds are hidden. Search to find something to watch.</string>
     <string name="hidden_words_title">Hidden words</string>
     <string name="hidden_words_hint">Items whose title has one of these words disappear from the feed, search, Explore, Up next, smart playlists and notifications. A channel page you open still shows everything.</string>

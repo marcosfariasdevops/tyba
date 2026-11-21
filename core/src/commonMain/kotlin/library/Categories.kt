@@ -71,7 +71,7 @@ public suspend fun Library.splitCategoriesOnce(): Boolean {
                 val category = g.autoCategory!!
                 val expected = subs.filter { it.category == category }.map { it.key }.toSet()
                 val members = db.groups().membersOf(g.id).map { SubKey(it.source, it.creatorId) }.toSet()
-                val untouched = g.name == category && g.types.isEmpty() && g.sources.isEmpty() && !g.allChannels && members == expected
+                val untouched = g.name == category && g.types.isEmpty() && g.sources.isEmpty() && !g.allChannels && !g.matchesByName && members == expected
                 if (untouched) continue
                 kept = true
                 db.groups().update(listOf(g.copy(autoCategory = null)))
