@@ -1,0 +1,34 @@
+<resources>
+    <string name="shortcuts_title">键盘快捷键</string>
+    <string name="shortcuts_close">关闭</string>
+    <string name="shortcuts_group_app">应用</string>
+    <string name="shortcuts_group_player">播放器</string>
+    <string name="shortcuts_quit">退出</string>
+    <string name="shortcuts_close_window">关闭窗口</string>
+    <string name="shortcuts_settings">打开设置</string>
+    <string name="shortcuts_feed">前往动态</string>
+    <string name="shortcuts_library">前往媒体库</string>
+    <string name="shortcuts_browse">前往浏览</string>
+    <string name="shortcuts_search">搜索</string>
+    <string name="shortcuts_lock">立即锁定</string>
+    <string name="shortcuts_refresh">刷新动态</string>
+    <string name="shortcuts_pip">切换画中画</string>
+    <string name="shortcuts_miniplayer">切换迷你播放器</string>
+    <string name="shortcuts_help">显示此列表</string>
+    <string name="shortcuts_play">播放或暂停</string>
+    <string name="shortcuts_seek10">后退或前进 10 秒</string>
+    <string name="shortcuts_seek5">后退或前进 5 秒</string>
+    <string name="shortcuts_volume">音量增大或减小</string>
+    <string name="shortcuts_fullscreen">全屏</string>
+    <string name="shortcuts_theater">影院模式</string>
+    <string name="shortcuts_mute">静音</string>
+    <string name="shortcuts_subtitles">开关字幕</string>
+    <string name="shortcuts_frame">上一帧或下一帧(暂停时)</string>
+    <string name="shortcuts_speed">减速或加速</string>
+    <string name="shortcuts_skip">上一项或下一项</string>
+    <string name="shortcuts_stats">统计信息叠层</string>
+    <string name="shortcuts_bookmark">添加书签</string>
+    <string name="shortcuts_fraction">跳至 0% 到 90%</string>
+    <string name="shortcuts_screenshot">保存截图</string>
+    <string name="shortcuts_leave">退出播放器</string>
+</resources>

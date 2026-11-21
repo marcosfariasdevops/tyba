@@ -114,6 +114,11 @@ fun main() {
         val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
         val closeToTray = trayAvailable && minimizes
         val texts = trayTexts()
+        // why: shrinking the window around nothing would leave an empty corner window
+        val togglePip = {
+            val mode = platform.windowMode
+            if (mode.inPictureInPicture.value) mode.exitPictureInPicture() else if (controller.nowPlaying.value != null) mode.enterPictureInPicture()
+        }
         var native by remember { mutableStateOf(nativeTray) }
         // why: the tray icon only stands in for a hidden window
         val trayShown = trayAvailable && !visible
@@ -158,7 +163,7 @@ fun main() {
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(visible, raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)

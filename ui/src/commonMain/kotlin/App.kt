@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import io.gitlab.marcosfariasdev.tyba.core.player.AppShortcut
 import org.jetbrains.compose.resources.getString
 import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.core.sync.Handoff
@@ -194,6 +197,9 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         )) { Navigator(NavControllerStack(nav), player::expanded) }
         navigator.onStackChanged()
         val inSettings = navigator.inSettings
+        var showHelp by remember { mutableStateOf(false) }
+        var typing by remember { mutableStateOf(false) }
+        if (showHelp) ShortcutsDialog { showHelp = false }
 
         if (openFeed != null) LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } }
         // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
@@ -204,7 +210,23 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         }
 
         // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
-        BoxWithConstraints(Modifier.fillMaxSize().mouseNavigation(navigator)) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
+                // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
+                val action = e.appShortcut(typing || player.expanded) ?: return@onPreviewKeyEvent false
+                val go = { d: Destination -> player.expanded = false; navigator.select(d) }
+                when (action) {
+                    AppShortcut.OpenSettings -> { player.expanded = false; navigator.openSettings() }
+                    AppShortcut.GoFeed -> go(Destination.Feed)
+                    AppShortcut.GoLibrary -> go(Destination.Library)
+                    AppShortcut.GoBrowse -> go(Destination.Browse)
+                    AppShortcut.ToggleMiniPlayer -> if (player.expanded) player.expanded = false else if (nowPlaying != null) player.expanded = true
+                    AppShortcut.ShowShortcuts -> showHelp = true
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
+            },
+        ) {
             val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
             val topNav = layout == NavLayout.TOP
             val rail = layout == NavLayout.RAIL

@@ -1,0 +1,34 @@
+<resources>
+    <string name="shortcuts_title">Atalhos de teclado</string>
+    <string name="shortcuts_close">Fechar</string>
+    <string name="shortcuts_group_app">Aplicativo</string>
+    <string name="shortcuts_group_player">Player</string>
+    <string name="shortcuts_quit">Sair</string>
+    <string name="shortcuts_close_window">Fechar a janela</string>
+    <string name="shortcuts_settings">Abrir Configurações</string>
+    <string name="shortcuts_feed">Ir para o Feed</string>
+    <string name="shortcuts_library">Ir para a Biblioteca</string>
+    <string name="shortcuts_browse">Ir para Explorar</string>
+    <string name="shortcuts_search">Buscar</string>
+    <string name="shortcuts_lock">Bloquear agora</string>
+    <string name="shortcuts_refresh">Atualizar o feed</string>
+    <string name="shortcuts_pip">Alternar picture-in-picture</string>
+    <string name="shortcuts_miniplayer">Alternar o miniplayer</string>
+    <string name="shortcuts_help">Mostrar esta lista</string>
+    <string name="shortcuts_play">Reproduzir ou pausar</string>
+    <string name="shortcuts_seek10">Voltar ou avançar 10 segundos</string>
+    <string name="shortcuts_seek5">Voltar ou avançar 5 segundos</string>
+    <string name="shortcuts_volume">Aumentar ou diminuir o volume</string>
+    <string name="shortcuts_fullscreen">Tela cheia</string>
+    <string name="shortcuts_theater">Modo teatro</string>
+    <string name="shortcuts_mute">Silenciar</string>
+    <string name="shortcuts_subtitles">Ligar ou desligar legendas</string>
+    <string name="shortcuts_frame">Quadro anterior ou seguinte (pausado)</string>
+    <string name="shortcuts_speed">Mais lento ou mais rápido</string>
+    <string name="shortcuts_skip">Item anterior ou seguinte</string>
+    <string name="shortcuts_stats">Estatísticas na tela</string>
+    <string name="shortcuts_bookmark">Adicionar um marcador</string>
+    <string name="shortcuts_fraction">Ir para 0% a 90%</string>
+    <string name="shortcuts_screenshot">Salvar uma captura de tela</string>
+    <string name="shortcuts_leave">Sair do player</string>
+</resources>
