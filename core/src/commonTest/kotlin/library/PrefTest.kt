@@ -6,6 +6,9 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
+import io.gitlab.marcosfariasdev.tyba.core.sync.LastSeenPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.RefetchPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
@@ -76,6 +79,8 @@ class PrefTest {
         LockRecoveryPref.key to "recovery",
         DeviceNamePref.key to "Desk",
         IdentityPref.key to "key.cert",
+        RefetchPref.key to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
+        LastSeenPref.key to mapOf("peer" to 1_234L),
         HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
     )
 

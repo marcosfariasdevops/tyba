@@ -61,6 +61,11 @@ public interface SyncDao {
     @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log") public suspend fun lastSeq(): Long
     @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice ORDER BY seq LIMIT :limit")
     public suspend fun after(after: Long, skipDevice: String, limit: Int): List<SyncLogEntry>
+    @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND tbl IN (:tables) ORDER BY seq LIMIT :limit")
+    public suspend fun afterIn(after: Long, skipDevice: String, tables: List<String>, limit: Int): List<SyncLogEntry>
+    @Query("SELECT COUNT(*) FROM sync_log WHERE seq > :after AND device != :skipDevice AND tbl IN (:tables)")
+    public suspend fun countAfter(after: Long, skipDevice: String, tables: List<String>): Long
+    @Query("SELECT COUNT(*) FROM sync_log") public fun observeSize(): Flow<Long>
     @Query("SELECT * FROM sync_log WHERE tbl = :tbl AND pk = :pk") public suspend fun entry(tbl: String, pk: String): SyncLogEntry?
     @Query("DELETE FROM sync_log WHERE deleted = 1 AND ts < :before") public suspend fun dropTombstones(before: Long)
 
