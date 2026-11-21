@@ -29,9 +29,12 @@ public interface SubscriptionDao {
     public suspend fun setCategory(source: String, creatorId: String, category: String)
     @Query("UPDATE subscriptions SET category = NULL") public suspend fun clearCategories()
     // why: Room cannot reference RSS_SOURCE here; keep 'rss' in step with it.
-    @Query("SELECT * FROM subscriptions WHERE avatar IS NULL AND source != 'rss' ORDER BY addedAtMillis DESC") public suspend fun missingAvatars(): List<Subscription>
+    @Query("SELECT * FROM subscriptions WHERE (avatar IS NULL OR description IS NULL) AND source != 'rss' ORDER BY addedAtMillis DESC") public suspend fun missingDetails(): List<Subscription>
     @Query("UPDATE subscriptions SET avatar = :avatar WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setAvatar(source: String, creatorId: String, avatar: String)
+    /** [tags]: as [tagsText] writes them. */
+    @Query("UPDATE subscriptions SET description = :description, tags = :tags WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setDetails(source: String, creatorId: String, description: String, tags: String)
     @Query("UPDATE subscriptions SET uploadGapMillis = :gap WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setUploadGap(source: String, creatorId: String, gap: Long?)
     @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId = :creatorId")

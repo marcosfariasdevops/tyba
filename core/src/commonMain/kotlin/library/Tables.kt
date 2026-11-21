@@ -54,6 +54,7 @@ internal fun derivedPlaylistId(builtin: BuiltinPlaylist?, remoteSource: String?,
 
 private const val NEW_IDS = "the restore inserts new ids"
 private const val REFRESH = "refresh state; the next refresh rebuilds it"
+private const val DETAILS = "fetched again from the source by the avatar sweep (ADR 0033)"
 
 /**
  * Every Room table, each with its backup role, sync role and id policy. Synced tables come in apply order: parents before children.
@@ -69,12 +70,16 @@ internal object Tables {
         Table("extensions", BackupRole.Left("code is reinstalled from the trusted repos"), SyncRole.Synced("R.repoUrl != 'local:'")),
         Table("grants", BackupRole.Mapped(setOf("extensionId", "domain")), SyncRole.Synced()),
         Table("subscriptions", BackupRole.Mapped(setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify"),
-            mapOf("lastRefreshMillis" to REFRESH, "lastError" to REFRESH, "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it")),
+            mapOf("lastRefreshMillis" to REFRESH, "lastError" to REFRESH, "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it",
+                "description" to DETAILS, "tags" to DETAILS)),
             SyncRole.Synced()),
-        Table("user_groups", BackupRole.Mapped(setOf("name", "position", "types", "sources", "allChannels", "autoCategory", "nameTerms"), mapOf("id" to NEW_IDS)),
+        Table("user_groups", BackupRole.Mapped(setOf("name", "position", "types", "sources", "allChannels", "autoCategory", "ruleFields", "ruleText", "ruleRegex"), mapOf("id" to NEW_IDS)),
             SyncRole.Synced(), IdPolicy.Derived(listOf("autoCategory")) { (category) -> category?.let(::categoryGroupId) }),
         Table("group_members", BackupRole.Mapped(setOf("source", "creatorId"),
             mapOf("groupId" to "travels inside BGroup.members; re-linked to the restored group's id, members without a backed-up subscription are dropped")),
+            SyncRole.Synced(), refs = listOf(Ref("user_groups", "groupId"))),
+        Table("group_bans", BackupRole.Mapped(setOf("source", "creatorId"),
+            mapOf("groupId" to "travels inside BGroup.banned; re-linked to the restored group's id, bans without a backed-up subscription are dropped")),
             SyncRole.Synced(), refs = listOf(Ref("user_groups", "groupId"))),
         Table("linked_creators", BackupRole.Mapped(setOf("name", "avatarSource", "avatarCreatorId", "createdAtMillis"), mapOf("id" to NEW_IDS)),
             SyncRole.Synced(), IdPolicy.Random),

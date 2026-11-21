@@ -23,17 +23,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
@@ -113,7 +105,6 @@ import java.time.ZoneId
 private const val LOAD_AHEAD = 40
 
 // why: a query per keystroke would reread the feed while the word is half typed
-private const val SEARCH_DEBOUNCE_MS = 250L
 
 internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.VIDEO -> Res.string.type_video
@@ -135,7 +126,7 @@ internal val FeedFilterSaver = listSaver<FeedFilter, Any?>(save = { it.saved() }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, search: String = "", onClearSearch: () -> Unit = {}, onSearch: () -> Unit = {}) {
     var selection by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
     val choices by remember { library.scopeChoices() }.collectAsState(null)
     val filter = selection.within(choices)
@@ -143,14 +134,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val scope = rememberCoroutineScope()
     // why: the limit survives recreation, so the scroll position does too
     val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var searchText by rememberSaveable { mutableStateOf("") }
-    var searched by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(searchText) {
-        if (searchText.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
-        searched = searchText.trim()
-    }
-    fun closeSearch() { searching = false; searchText = ""; searched = "" }
+    // why: the term comes from the main search bar (`!loc term`), which owns the typing
+    val searched = search.trim()
     remember(pager, filter.selection, searched) { pager.setFilter(filter.selection, searched) }
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
@@ -219,7 +204,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 stringResource(Res.string.nav_feed),
                 filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter) { selection = it } },
             ) {
-                BarAction(Icons.Default.Search, stringResource(Res.string.feed_search), { if (searching) closeSearch() else searching = true }, active = searching, text = stringResource(Res.string.common_search))
+                BarAction(Icons.Default.Search, stringResource(Res.string.feed_search), onSearch, active = searched.isNotEmpty(), text = stringResource(Res.string.common_search))
                 if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.selection.sources.isNotEmpty())
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 LayoutAction(library, LayoutScreen.FEED, density, width)
@@ -246,7 +231,6 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                     }
                 }
             }
-            if (searching) FeedSearchField(searchText, { searchText = it }, ::closeSearch)
             HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
             progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
                 Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
@@ -276,7 +260,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                     FeedView.NO_SUBSCRIPTIONS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
                     FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty())
-                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.search_clear), onAction = { searchText = ""; searched = "" })
+                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.search_clear), onAction = onClearSearch)
                     else
                         EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
                     FeedView.ALL_WATCHED ->
@@ -317,24 +301,6 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun FeedSearchField(text: String, onChange: (String) -> Unit, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        OutlinedTextField(
-            text, onChange,
-            Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs).widthIn(max = Sizes.formMax).fillMaxWidth()
-                .focusRequester(focus).testTag("feed-search")
-                .onPreviewKeyEvent { (it.type == KeyEventType.KeyDown && it.key == Key.Escape).also { escape -> if (escape) onClose() } },
-            placeholder = { Text(stringResource(Res.string.feed_search_hint)) },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = { IconAction(Icons.Default.Clear, stringResource(Res.string.feed_search_close), onClose) },
-            singleLine = true,
-        )
     }
 }
 

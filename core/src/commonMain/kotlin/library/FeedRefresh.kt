@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -67,6 +68,8 @@ private class RefreshWrites(private val lib: Library) {
 public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult = refreshLock.withLock {
     try {
         updateState.value = UpdatesState(running = true)
+        // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
+        if (prefValue(SyncOnPref) && deviceSync.isRunning) runCatching { deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS) }
         val all = db.subscriptions().list()
         val plan = planRound(all, channelSignals(), tierCadencesNow(), clock(), mode, prefValue(SmartUpdatesPref))
         val heavy = plan.due.map { it.source }.distinct().filter { isHeavyLoad(it) }.toSet()
@@ -76,6 +79,8 @@ public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, onProg
         updateState.value = UpdatesState()
     }
 }
+
+private const val REFRESH_SYNC_WAIT_MILLIS = 5_000L
 
 /** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
 public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART): Job? {

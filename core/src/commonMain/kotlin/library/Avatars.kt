@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -21,20 +22,21 @@ public const val AVATAR_CONCURRENCY: Int = 2
 public const val HEAVY_AVATAR_PAUSE_MILLIS: Long = 2_000
 
 /**
- * Fetches creator() for every subscription without an avatar whose source supports it, at most [AVATAR_CONCURRENCY] at a time; saves each avatar as it arrives.
+ * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
+ * at a time; saves each avatar, description and tags as they arrive (descriptions and tags feed group rules, ADR 0033).
  * A source under heavy load waits for the refresh round, takes only channels refreshed without error, one call at a time with a pause.
- * A failing call sets that subscription's lastError. Returns how many avatars were saved.
+ * A failing call sets the lastError of a subscription that had no avatar. Returns how many avatars were saved.
  */
 public suspend fun Library.fetchMissingAvatars(): Int = coroutineScope {
     val gate = Semaphore(AVATAR_CONCURRENCY)
-    db.subscriptions().missingAvatars().groupBy { it.source }.filterKeys { supportsCreator(it) }
+    db.subscriptions().missingDetails().groupBy { it.source }.filterKeys { supportsCreator(it) }
         .map { (source, found) -> async { avatarsOf(source, found, gate) } }.awaitAll().sum()
 }
 
 private suspend fun Library.avatarsOf(source: String, found: List<Subscription>, gate: Semaphore): Int = coroutineScope {
     val heavy = isHeavyLoad(source)
     if (heavy) updates.first { !it.running }
-    val subs = if (heavy) db.subscriptions().missingAvatars().filter { it.source == source && it.lastRefreshMillis != null && !it.failed } else found
+    val subs = if (heavy) db.subscriptions().missingDetails().filter { it.source == source && it.lastRefreshMillis != null && !it.failed } else found
     val queue = Channel<Subscription>(Channel.UNLIMITED).also { q -> subs.forEach { q.trySend(it) }; q.close() }
     val workers = if (heavy) 1 else minOf(AVATAR_CONCURRENCY, subs.size)
     List(workers) {
@@ -59,14 +61,21 @@ private suspend fun Library.avatarsOf(source: String, found: List<Subscription>,
 }
 
 private suspend fun Library.fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = try {
-    val avatar = rt.creator(sub.creatorId).avatar
-    if (!avatar.isNullOrBlank()) { db.subscriptions().setAvatar(sub.source, sub.creatorId, avatar); true } else false
+    val c = rt.creator(sub.creatorId)
+    storeDetails(sub.source, sub.creatorId, c)
+    val avatar = c.avatar
+    if (sub.avatar == null && !avatar.isNullOrBlank()) { db.subscriptions().setAvatar(sub.source, sub.creatorId, avatar); true } else false
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    db.subscriptions().setError(sub.source, sub.creatorId, e.errorText())
+    // why: a channel that has its avatar only lacked a description; its refresh says whether it is healthy
+    if (sub.avatar == null) db.subscriptions().setError(sub.source, sub.creatorId, e.errorText())
     false
 }
+
+/** Saves the description and tags of [c] on the subscription, if there is one (ADR 0033). */
+internal suspend fun Library.storeDetails(source: String, creatorId: String, c: Creator) =
+    db.subscriptions().setDetails(source, creatorId, c.description.orEmpty(), tagsText(c.tags))
 
 /** Starts [fetchMissingAvatars] in [Library.scope] unless a run is already going; returns that run. */
 public fun Library.fetchMissingAvatarsLater(): Job = synchronized(this) {

@@ -98,7 +98,6 @@ import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.core.player.controlState
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
-import io.gitlab.marcosfariasdev.tyba.ui.compactCount
 import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -276,12 +275,8 @@ private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> =
 
 @Composable
 private fun About(n: NowPlaying) {
-    val meta = listOfNotNull(
-        rememberBranded(n.item).creatorName,
-        n.detail?.category,
-        n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
-    ).joinToString(" · ")
-    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f))
+    rememberBranded(n.item).creatorName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f)) }
+    PlayerStats(n, Modifier.padding(top = Spacing.sm))
     val controller = LocalPlayerUi.current.controller
     n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
         LinkedText(it, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)

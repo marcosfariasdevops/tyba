@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
@@ -111,8 +112,12 @@ public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
     val now = clock()
     val sub = db.subscriptions().get(source, creator.id)
         ?: Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = now).also { db.subscriptions().upsert(it) }
+    val details = supportsCreator(source)
     val error = try {
-        callSource(source) { rt -> storeFeed(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }) }
+        callSource(source) { rt ->
+            storeFeed(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
+            if (details) fetchDetails(rt, source, creator.id)
+        }
         null
     } catch (e: CancellationException) {
         throw e
@@ -121,4 +126,15 @@ public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
     }
     db.subscriptions().setRefreshed(source, creator.id, now, error)
     if (error == null) categorizeLater()
+}
+
+// why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
+private suspend fun Library.fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
+    try {
+        storeDetails(source, creatorId, rt.creator(creatorId))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        return
+    }
 }

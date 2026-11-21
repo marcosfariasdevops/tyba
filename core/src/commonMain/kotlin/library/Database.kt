@@ -4,7 +4,11 @@ import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.RenameColumn
 import androidx.room.RoomDatabaseConstructor
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import androidx.room.TypeConverters
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDao
@@ -15,11 +19,11 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.SyncState
 import kotlinx.coroutines.Dispatchers
 
 /** Peers sync only at the same version (ADR 0028). */
-public const val DB_VERSION: Int = 21
+public const val DB_VERSION: Int = 22
 
 @Database(
     entities = [
-        Subscription::class, Group::class, GroupMember::class, FeedItem::class,
+        Subscription::class, Group::class, GroupMember::class, GroupBan::class, FeedItem::class,
         Repo::class, InstalledExtension::class, Grant::class, StoredValue::class, Setting::class,
         HistoryEntry::class, QueueEntry::class, DownloadEntry::class, Playlist::class, PlaylistEntry::class,
         ChannelCacheEntry::class, ItemCategory::class, PartProgress::class,
@@ -28,7 +32,7 @@ public const val DB_VERSION: Int = 21
         SyncLogEntry::class, SyncState::class, SyncDevice::class, SyncPeer::class,
     ],
     version = DB_VERSION,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -49,6 +53,14 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun creators(): CreatorDao
     public abstract fun bookmarks(): BookmarkDao
     public abstract fun sync(): SyncDao
+}
+
+/** Database 22 (ADR 0033): a name-match group's terms become a rule on Name, the same comma-separated text. */
+@RenameColumn(tableName = "user_groups", fromColumnName = "nameTerms", toColumnName = "ruleText")
+internal class GroupRulesMigration : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL("UPDATE user_groups SET ruleFields = 'NAME' WHERE ruleText != ''")
+    }
 }
 
 // why: Room's KSP processor generates the actual for each target

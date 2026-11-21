@@ -15,11 +15,12 @@ class BackupMappingTest {
     @Test fun roundTripEveryColumn() = runTest {
         val src = testLibrary()
         val file = File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }
-        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat")
+        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", description = "about", tags = "x\ny")
         val b = Subscription("youtube", "cb", "B", addedAtMillis = 13)
         src.db.subscriptions().insertIgnore(listOf(a, b))
-        val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac", nameTerms = setOf("lofi", "Música")))
+        val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac", ruleFields = setOf(RuleField.NAME, RuleField.TAGS), ruleText = "lo-?fi", ruleRegex = true))
         src.db.groups().addMembers(listOf(GroupMember(g, a.source, a.creatorId), GroupMember(g, b.source, b.creatorId)))
+        src.db.groups().addBans(listOf(GroupBan(g, b.source, b.creatorId)))
         val linked = src.db.creators().insert(LinkedCreator(name = "AB", avatarSource = b.source, avatarCreatorId = b.creatorId, createdAtMillis = 14))
         src.db.creators().putMembers(listOf(LinkedMember(linked, b.source, b.creatorId, 0), LinkedMember(linked, a.source, a.creatorId, 1)))
         src.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY, addedAtMillis = 77)))
@@ -47,7 +48,7 @@ class BackupMappingTest {
         val t0 = src.clock()
         dst.restoreBackup(src.exportBackup())
 
-        assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }, dst.db.subscriptions().list())
+        assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null, description = null, tags = "") }, dst.db.subscriptions().list())
         assertEquals(src.db.groups().list().map { it.copy(id = 0) }, dst.db.groups().list().map { it.copy(id = 0) })
         suspend fun members(l: Library) = run {
         val gs = l.db.groups()
@@ -56,6 +57,7 @@ class BackupMappingTest {
     }
         assertEquals(members(src), members(dst))
         assertEquals(setOf(Triple("G", "rss", "ca"), Triple("G", "youtube", "cb")), members(dst))
+        assertEquals(listOf(b.source to b.creatorId), dst.db.groups().listBans().map { it.source to it.creatorId })
         assertEquals(src.db.creators().list().map { it.copy(id = 0) }, dst.db.creators().list().map { it.copy(id = 0) })
         assertEquals(src.db.creators().listMembers().map { it.copy(linkId = 0) }, dst.db.creators().listMembers().map { it.copy(linkId = 0) })
         assertEquals(src.db.extensions().listRepos().map { it.copy(addedAtMillis = t0) }, dst.db.extensions().listRepos().map { it.copy(addedAtMillis = t0) })

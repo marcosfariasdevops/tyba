@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 import androidx.room.PooledConnection
 import androidx.room.execSQL
 import androidx.room.immediateTransaction
+import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.core.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
@@ -93,8 +94,41 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     public fun observeLastSeq(): kotlinx.coroutines.flow.Flow<Long> = dao.observeLastSeq()
 
-    /** Changes after [seq], oldest first, leaving out those [peer] wrote itself (it has them or newer). */
-    public suspend fun after(seq: Long, peer: String, limit: Int = 200): List<Change> = dao.after(seq, peer, limit).map { it.toChange() }
+    /** Changes after [seq], oldest first, leaving out those [peer] wrote itself (it has them or newer); only of [tables] when given. */
+    public suspend fun after(seq: Long, peer: String, limit: Int = 200, tables: Set<String>? = null): List<Change> = when {
+        tables == null -> dao.after(seq, peer, limit)
+        tables.isEmpty() -> emptyList()
+        else -> dao.afterIn(seq, peer, tables.toList(), limit)
+    }.map { it.toChange() }
+
+    /** How many changes of [tables] [after] would still return past [seq]. */
+    public suspend fun count(seq: Long, peer: String, tables: Set<String>): Long = if (tables.isEmpty()) 0 else dao.countAfter(seq, peer, tables.toList())
+
+    public fun observeSize(): kotlinx.coroutines.flow.Flow<Long> = dao.observeSize()
+
+    /** The rows this device holds of [table] that sync, without the ones its keep rule leaves on the device. */
+    public suspend fun rows(table: String): Long {
+        val t = Tables.synced.firstOrNull { it.name == table } ?: return 0
+        return db.useReaderConnection { c -> c.usePrepared("SELECT COUNT(*) FROM ${quoted(t.name)} R WHERE 1${t.keepFor("R")}") { st -> st.step(); st.getLong(0) } }
+    }
+
+    /**
+     * Gives the log entries of [tables] new `seq` numbers past the newest, keeping their timestamps, so every peer's cursor
+     * reaches them again (ADR 0031: a type turned back on sends what changed here while it was off). Last writer wins still decides.
+     */
+    public suspend fun renumber(tables: Set<String>) {
+        if (tables.isEmpty()) return
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                val base = usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st -> st.step(); st.getLong(0) }
+                usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE tbl IN (SELECT value FROM json_each(?2))") { st ->
+                    st.bindLong(1, base)
+                    st.bindText(2, kotlinx.serialization.json.JsonArray(tables.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
+                    st.step()
+                }
+            }
+        }
+    }
 
     /**
      * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.

@@ -164,7 +164,27 @@ class MigrationTest {
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels) VALUES (5, 'G', 0, '', '', 0)")
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
-        assertEquals(emptySet(), db.groups().get(5)!!.nameTerms)
+        assertEquals("", db.groups().get(5)!!.ruleText)
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v21To22TurnsNameTermsIntoANameRule() = runBlocking<Unit> {
+        val file = fileAt(21) {
+            execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, nameTerms) VALUES (5, 'Lo-fi', 0, '', '', 0, 'lofi,chill')")
+            execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, nameTerms) VALUES (6, 'Picked', 1, '', '', 0, '')")
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c', 'Chill beats', 1)")
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'd', 'Other', 1)")
+            execSQL("INSERT INTO group_members (groupId, source, creatorId) VALUES (6, 'yt', 'd')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val lofi = db.groups().get(5)!!
+        assertEquals(GroupRule(setOf(RuleField.NAME), "lofi,chill"), lofi.rule)
+        assertEquals(null, db.groups().get(6)!!.rule)
+        assertEquals(listOf(GroupMember(6, "yt", "d")), db.groups().membersOf(6))
+        assertEquals(null, db.subscriptions().get("yt", "c")!!.description)
+        assertEquals("", db.subscriptions().get("yt", "c")!!.tags)
+        assertEquals(emptyList(), db.groups().listBans())
         db.close()
         file.delete()
     }

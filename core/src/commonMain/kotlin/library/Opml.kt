@@ -48,7 +48,8 @@ public suspend fun Library.importOpml(xml: String): ImportResult {
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-public fun writeOpml(subs: List<Subscription>, groups: List<Group>, members: List<GroupMember>): String {
+/** [membersOf]: a group's channels as it holds them now; a rule group is written as a plain folder of them (ADR 0033), all-channels groups not at all. */
+public fun writeOpml(subs: List<Subscription>, groups: List<Group>, membersOf: (Long) -> List<Subscription>): String {
     fun feedUrl(s: Subscription) = when (s.source) {
         RSS_SOURCE -> s.creatorId
         YOUTUBE_SOURCE -> "https://www.youtube.com/feeds/videos.xml?channel_id=${s.creatorId}"
@@ -59,12 +60,11 @@ public fun writeOpml(subs: List<Subscription>, groups: List<Group>, members: Lis
         return "$indent<outline type=\"rss\" text=\"${esc(s.name)}\" title=\"${esc(s.name)}\" xmlUrl=\"${esc(x)}\"" +
             (s.url?.let { " htmlUrl=\"${esc(it)}\"" } ?: "") + "/>"
     }
-    val bySub = subs.associateBy { it.key }
-    val listed = groups.filter { it.listsChannels }.map { it.id }.toSet()
-    val grouped = members.filter { it.groupId in listed }.map { SubKey(it.source, it.creatorId) }.toSet()
+    val folders = groups.sortedBy { it.position }.filter { !it.allChannels }.map { it to membersOf(it.id) }
+    val grouped = folders.flatMap { (_, ms) -> ms.map { it.key } }.toSet()
     val out = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n<head><title>tyba subscriptions</title></head>\n<body>\n")
-    for (g in groups.sortedBy { it.position }.filter { it.listsChannels }) {
-        val lines = members.filter { it.groupId == g.id }.mapNotNull { bySub[SubKey(it.source, it.creatorId)] }.mapNotNull { line(it, "    ") }
+    for ((g, ms) in folders) {
+        val lines = ms.mapNotNull { line(it, "    ") }
         out.append("  <outline text=\"${esc(g.name)}\" title=\"${esc(g.name)}\">\n")
         lines.forEach { out.append(it).append('\n') }
         out.append("  </outline>\n")
@@ -73,4 +73,4 @@ public fun writeOpml(subs: List<Subscription>, groups: List<Group>, members: Lis
     return out.append("</body>\n</opml>\n").toString()
 }
 
-public suspend fun Library.exportOpml(): String = writeOpml(db.subscriptions().list(), db.groups().list(), db.groups().listMembers())
+public suspend fun Library.exportOpml(): String = groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.Check
 import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Box
@@ -217,6 +218,6 @@ private fun ChannelsDialog(library: Library, source: String, name: String, onDis
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
     )
 }

@@ -49,8 +49,16 @@ The group, categories, types, upload frequencies and sources picked to narrow th
 _Avoid_: filter state, selection
 
 **User group**:
-A group the user made and edits; never filled by categorizing.
+A group the user made and edits; never filled by categorizing. It holds all channels, or its rule's matches plus the channels added by hand, minus the banned ones.
 _Avoid_: custom group, manual group
+
+**Group rule**:
+What a user group matches channels by: terms or one regex over the checked fields (name, description, tags, categories). A matched channel joins on its own.
+_Avoid_: smart group, filter, name match
+
+**Ban**:
+A channel the user took out of a user group; it stays out even when the rule matches it or it was added.
+_Avoid_: exclusion, block
 
 **Playlist folder**:
 A tag over playlists; a playlist can be in several folders, and deleting a folder keeps its playlists.

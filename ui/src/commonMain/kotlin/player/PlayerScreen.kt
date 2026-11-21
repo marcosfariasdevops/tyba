@@ -38,8 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Avatar
-import io.gitlab.marcosfariasdev.tyba.ui.compactCount
-import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -285,7 +283,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     ) { PlayPauseBadge(s.flash ?: playing) }
                     s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
-                    if (n != null && n.error == null && (n.loading || es.buffering)) LoadingIndicator(Modifier.align(Alignment.Center))
+                    if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
                     n?.error?.let { err ->
                         Column(
                             Modifier.align(Alignment.Center).widthIn(max = 480.dp)
@@ -677,6 +675,11 @@ private fun CompositionLocalWhite(content: @Composable () -> Unit) =
         content = content,
     )
 
+/** The channel picture for the player page: the detail's own creator, else the subscription's saved one (a feed item carries neither). */
+internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.core.library.Subscription>): String? =
+    n.detail?.item?.creator?.avatar
+        ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
+
 @Composable
 private fun Details(
     n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying,
@@ -684,6 +687,8 @@ private fun Details(
     onSeek: (Long) -> Unit,
 ) {
     var expanded by remember(n.item) { mutableStateOf(false) }
+    val library = LocalPlayerUi.current.library
+    val subs by remember(library) { library.subscriptions.all() }.collectAsState(emptyList())
     Column(Modifier.padding(16.dp)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -691,7 +696,7 @@ private fun Details(
         val openChannel = creatorLink(n.item)
         n.item.creatorName?.let {
             Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(it, null, Sizes.avatar)
+                Avatar(it, playerCreatorAvatar(n, subs), Sizes.avatar)
                 Text(
                     it,
                     Modifier.padding(start = Spacing.md).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
@@ -700,11 +705,7 @@ private fun Details(
                 )
             }
         }
-        val meta = listOfNotNull(
-            n.detail?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
-            n.detail?.category?.let { categoryLabelOrSourceName(it) },
-        ).joinToString(" · ")
-        if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PlayerStats(n, Modifier.padding(top = Spacing.md))
         n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.md).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md)) {
                 LinkedText(it, LinkContext(n.item.source, n.item.sourceId), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, current = n.item, onSeek = onSeek)

@@ -101,8 +101,18 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.core.library.matchesByName
-import io.gitlab.marcosfariasdev.tyba.core.library.nameTermsOf
+import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.core.library.channelCategories
+import io.gitlab.marcosfariasdev.tyba.core.library.rule
+import io.gitlab.marcosfariasdev.tyba.core.library.withRule
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
 import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.moveGroup
@@ -159,7 +169,7 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
                     val typeNames = g.types.map { stringResource(typeLabel(it)) }
                     val sourceNames = g.sources.map { s -> sourceLabel(s, installed) }
                     val summary = listOfNotNull(
-                        if (g.matchesByName) stringResource(Res.string.groups_name_match_summary, g.nameTerms.joinToString()) else null,
+                        g.rule?.let { stringResource(Res.string.groups_rule_summary, it.text) },
                         if (typeNames.isEmpty()) null else stringResource(Res.string.groups_types_summary, typeNames.joinToString()),
                         if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
                     ).joinToString(" · ")
@@ -352,7 +362,7 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
     )
 }
 
@@ -360,152 +370,177 @@ private val TypesSaver = listSaver<Set<ContentType>, String>({ it.map(ContentTyp
 private val StringsSaver = listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })
 private val KeysSaver = listSaver<Set<SubKey>, String>({ it.flatMap { k -> listOf(k.source, k.creatorId) } }, { it.chunked(2).map { (s, c) -> SubKey(s, c) }.toSet() })
 
+private val FieldsSaver = listSaver<Set<RuleField>, String>({ it.map(RuleField::name) }, { it.map(RuleField::valueOf).toSet() })
+
+/** Which channels the editor's list shows; none picked: every subscription. */
+private enum class ChannelFilter(val label: StringResource) { MATCHED(Res.string.groups_filter_matched), ADDED(Res.string.groups_filter_added) }
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val groups = grouped?.groups
-    val members = grouped?.members
-    val subs = grouped?.subscriptions
-    val installed = grouped?.extensions.orEmpty()
+    // why: the preview needs item categories even before a saved rule asks for them
+    val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
     val title = stringResource(if (groupId == null) Res.string.groups_new else Res.string.groups_edit)
-    val allGroups = groups
-    val allMembers = members
-    val allSubs = subs
-    if (allGroups == null || allMembers == null || allSubs == null) {
+    val model = grouped
+    if (model == null) {
         Column(Modifier.fillMaxSize()) { AppBar(title, onBack) }
         return
     }
+    val allSubs = model.subscriptions
+    val installed = model.extensions
+    val links = model.links
 
     // why: remembered, so "unsaved changes" compares against the group as it was opened
-    val start = remember { allGroups.firstOrNull { it.id == groupId } ?: Group(name = "", position = allGroups.size) }
-    val startKeys = remember { allMembers.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet() }
+    val start = remember { model.groups.firstOrNull { it.id == groupId } ?: Group(name = "", position = model.groups.size) }
+    val startAdded = remember { model.members.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet() }
+    val startBanned = remember { model.bans.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet() }
+    val startFields = start.ruleFields.ifEmpty { setOf(RuleField.NAME) }
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf(start.name) }
     var types by rememberSaveable(stateSaver = TypesSaver) { mutableStateOf(start.types) }
     var sources by rememberSaveable(stateSaver = StringsSaver) { mutableStateOf(start.sources) }
-    var mode by rememberSaveable { mutableStateOf(start.pickMode) }
-    var termsText by rememberSaveable { mutableStateOf(start.nameTerms.joinToString(", ")) }
-    var termsMissing by remember { mutableStateOf(false) }
-    val terms = nameTermsOf(termsText)
-    var picked by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startKeys) }
+    var all by rememberSaveable { mutableStateOf(start.allChannels) }
+    var fields by rememberSaveable(stateSaver = FieldsSaver) { mutableStateOf(startFields) }
+    var ruleText by rememberSaveable { mutableStateOf(start.ruleText) }
+    var regex by rememberSaveable { mutableStateOf(start.ruleRegex) }
+    var added by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startAdded) }
+    var banned by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startBanned) }
+    var filter by remember { mutableStateOf<ChannelFilter?>(null) }
+    var showBanned by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    val dirty = name != start.name || types != start.types || sources != start.sources || mode != start.pickMode || picked != startKeys ||
-        (mode == ChannelPickMode.NAME && terms != start.nameTerms)
+    val rule = GroupRule(fields, ruleText, regex).takeIf { it.isActive }
+    val dirty = name != start.name || types != start.types || sources != start.sources || all != start.allChannels ||
+        rule != start.rule || added != startAdded || banned != startBanned
     val leave = { if (dirty) confirmDiscard = true else onBack() }
-    val links = grouped?.links
-    val matched = remember(grouped, terms, sources, mode) {
-        if (mode != ChannelPickMode.NAME) emptyList()
-        else grouped?.copy(groups = listOf(Group(id = PREVIEW_GROUP_ID, name = "", position = 0, sources = sources, nameTerms = terms)))?.membersOf(PREVIEW_GROUP_ID).orEmpty()
+    val withCategories = remember(model, categories) { model.copy(channelCategories = categories) }
+    val matched = remember(withCategories, rule) { rule?.let(withCategories::matching).orEmpty() }
+    fun siblings(key: SubKey) = links.siblings(key)
+    val addedAll = added.flatMap(::siblings).toSet()
+    val bannedAll = banned.flatMap(::siblings).toSet()
+    fun inSources(key: SubKey) = sources.isEmpty() || key.source in sources
+    fun isMember(key: SubKey) = (key in matched || key in addedAll) && key !in bannedAll && inSources(key)
+    // why: the same as ticking in the Groups dialog (ADR 0033), and a creator's subscriptions go together (ADR 0027)
+    fun toggle(key: SubKey) {
+        val sibs = siblings(key)
+        if (isMember(key)) {
+            added = added - sibs
+            if (key in matched) banned = banned + key
+        } else {
+            banned = banned - sibs
+            if (key !in matched) added = added + key
+        }
     }
-    fun alsoIn(key: SubKey) = grouped?.alsoIn(key, groupId).orEmpty()
-    // why: a group holds a creator when it holds any of its subscriptions (ADR 0027), so its subscriptions tick and untick together
-    fun isPicked(key: SubKey) = links?.siblings(key).orEmpty().ifEmpty { setOf(key) }.any { it in picked }
-    fun togglePick(key: SubKey) {
-        val all = links?.siblings(key) ?: setOf(key)
-        picked = if (isPicked(key)) picked - all else picked + key
+    val members = allSubs.filter { isMember(it.key) }
+    val shown = when (filter) {
+        null -> allSubs.filter { it.key !in bannedAll }
+        ChannelFilter.MATCHED -> members.filter { it.key in matched }
+        ChannelFilter.ADDED -> members.filter { it.key in addedAll }
     }
+    val bannedSubs = allSubs.filter { it.key in bannedAll }
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
     Column(Modifier.fillMaxSize()) {
         AppBar(title, leave) {
-            TextButton({
-                if (mode == ChannelPickMode.NAME && terms.isEmpty()) termsMissing = true
-                else scope.launch {
+            ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
+                scope.launch {
                     try {
-                        val all = mode == ChannelPickMode.ALL
-                        val nameTerms = if (mode == ChannelPickMode.NAME) terms else emptySet()
-                        if (groupId == null) library.createGroup(name, types, sources, all, picked, nameTerms)
-                        else library.updateGroup(start.copy(name = name, types = types, sources = sources, allChannels = all, nameTerms = nameTerms), picked)
+                        if (groupId == null) library.createGroup(name, types, sources, all, added, if (all) null else rule, banned)
+                        else library.updateGroup(start.copy(name = name, types = types, sources = sources, allChannels = all).withRule(if (all) null else rule), added, banned)
                         onBack()
                     } catch (e: IllegalArgumentException) {
                         error = e.errorText()
                     }
                 }
-            }) { Text(stringResource(Res.string.common_save)) }
+            })
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= Sizes.twoPane
             val formItems: LazyListScope.() -> Unit = {
-            item {
-                OutlinedTextField(
-                    name, { name = it; error = null }, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
-                    label = { Text(stringResource(Res.string.groups_name)) },
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    singleLine = true,
-                )
-            }
-            item {
-                SectionHeader(stringResource(Res.string.groups_content_types))
-                FormChips {
-                    ContentType.entries.forEach { t ->
-                        FilterChip(t in types, { types = if (t in types) types - t else types + t }, { Text(stringResource(typeLabel(t))) })
+                item {
+                    OutlinedTextField(
+                        name, { name = it; error = null }, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
+                        label = { Text(stringResource(Res.string.groups_name)) },
+                        isError = error != null,
+                        supportingText = error?.let { { Text(it) } },
+                        singleLine = true,
+                    )
+                }
+                item {
+                    SectionHeader(stringResource(Res.string.groups_content_types))
+                    FormChips {
+                        ContentType.entries.forEach { t ->
+                            FilterChip(t in types, { types = if (t in types) types - t else types + t }, { Text(stringResource(typeLabel(t))) })
+                        }
                     }
                 }
-            }
-            val available = allSubs.map { it.source }.distinct()
-            if (available.isNotEmpty()) item {
-                SectionHeader(stringResource(Res.string.groups_sources))
-                FormChips {
-                    available.forEach { s ->
-                        val label = sourceLabel(s, installed)
-                        FilterChip(s in sources, { sources = if (s in sources) sources - s else sources + s }, { Text(label) })
+                val available = allSubs.map { it.source }.distinct()
+                if (available.isNotEmpty()) item {
+                    SectionHeader(stringResource(Res.string.groups_sources))
+                    FormChips {
+                        available.forEach { s ->
+                            FilterChip(s in sources, { sources = if (s in sources) sources - s else sources + s }, { Text(sourceLabel(s, installed)) })
+                        }
                     }
                 }
+                item {
+                    Text(
+                        stringResource(Res.string.groups_no_selection_any), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                item { ModeRow(all) { all = it } }
+                if (!all) item {
+                    RuleSection(fields, { fields = it }, ruleText, { ruleText = it }, regex, { regex = it }, GroupRule(fields, ruleText, regex).error, matched.count { inSources(it) })
+                }
             }
-            item {
-                Text(
-                    stringResource(Res.string.groups_no_selection_any), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val channelItems: LazyListScope.() -> Unit = {
+                if (!all) {
+                    item {
+                        SectionHeader(stringResource(Res.string.groups_channels))
+                        FormChips {
+                            ChannelFilter.entries.forEach { f ->
+                                FilterChip(filter == f, { filter = if (filter == f) null else f }, { Text(stringResource(f.label)) }, leadingIcon = { Icon(f.icon, null, Modifier.size(18.dp)) })
+                            }
+                        }
+                    }
+                    items(shown, key = { "${it.source}/${it.creatorId}" }) { sub ->
+                        val key = sub.key
+                        ChannelRow(sub, isMember(key), key in matched && isMember(key), key in addedAll && isMember(key), model.alsoIn(key, groupId)) { toggle(key) }
+                    }
+                    if (bannedSubs.isNotEmpty()) {
+                        item {
+                            Row(
+                                Modifier.fillMaxWidth().toggleable(showBanned, role = Role.Switch) { showBanned = it }.padding(end = Spacing.gutter),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.weight(1f)) { SectionHeader(stringResource(Res.string.groups_banned, bannedSubs.size)) }
+                                Icon(if (showBanned) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                            }
+                        }
+                        if (showBanned) items(bannedSubs, key = { "banned/${it.source}/${it.creatorId}" }) { sub ->
+                            Row(
+                                Modifier.testTag("banned-row").fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
+                                Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val label = stringResource(Res.string.groups_unban_a11y, sub.name)
+                                TextButton({ banned = banned - siblings(sub.key) }, Modifier.semantics { contentDescription = label }) { Text(stringResource(Res.string.groups_unban)) }
+                            }
+                        }
+                    }
+                } else item { Hint(stringResource(Res.string.groups_all_channels_hint)) }
             }
-            }
-            val channelsHeader: @Composable () -> Unit = {
-                ChannelsHeader(mode, { mode = it }, termsText, { termsText = it; termsMissing = false }, termsMissing, matched.size)
-            }
-            val shown = if (mode == ChannelPickMode.NAME) matched else allSubs
-            if (!wide) LazyColumn(Modifier.align(Alignment.TopCenter).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
+            if (!wide) LazyColumn(Modifier.testTag("group-editor-list").align(Alignment.TopCenter).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
                 formItems()
-                item { channelsHeader() }
-            if (mode != ChannelPickMode.ALL) items(shown, key = { "${it.source}/${it.creatorId}" }) { sub ->
-                val key = SubKey(sub.source, sub.creatorId)
-                val also = alsoIn(key)
-                val checked = mode == ChannelPickMode.NAME || isPicked(key)
-                val toggle = if (mode == ChannelPickMode.CHOSEN) Modifier.toggleable(checked, role = Role.Checkbox) { togglePick(key) } else Modifier
-                Row(
-                    Modifier.fillMaxWidth().then(toggle).padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (mode == ChannelPickMode.CHOSEN) Checkbox(checked, null)
-                    Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
-                    Column(Modifier.padding(start = Spacing.md)) {
-                        Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (also.isNotEmpty()) Text(
-                            stringResource(Res.string.groups_also_in, also.joinToString()),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+                channelItems()
             }
             else Row(Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.width(Sizes.formMax.coerceAtMost(this@BoxWithConstraints.maxWidth * 0.45f)).fillMaxHeight(), contentPadding = PaddingValues(bottom = Spacing.lg)) { formItems() }
                 VerticalDivider()
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    channelsHeader()
-                    if (mode != ChannelPickMode.ALL) LazyVerticalGrid(
-                        GridCells.Adaptive(Sizes.channelCell), Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
-                    ) {
-                        gridItems(shown, key = { "${it.source}/${it.creatorId}" }) { sub ->
-                            val key = SubKey(sub.source, sub.creatorId)
-                            if (mode == ChannelPickMode.NAME) ChannelPick(sub, true, alsoIn(key), null)
-                            else ChannelPick(sub, isPicked(key), alsoIn(key)) { togglePick(key) }
-                        }
-                    }
-                }
+                LazyColumn(Modifier.testTag("group-editor-list").weight(1f).fillMaxHeight(), contentPadding = PaddingValues(bottom = Spacing.lg)) { channelItems() }
             }
         }
     }
@@ -519,72 +554,106 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     )
 }
 
+private val ChannelFilter.icon: ImageVector get() = when (this) {
+    ChannelFilter.MATCHED -> Icons.Default.AutoAwesome
+    ChannelFilter.ADDED -> Icons.Default.PushPin
+}
+
 @Composable
-private fun ChannelPick(sub: Subscription, checked: Boolean, also: List<String>, toggle: (() -> Unit)?) {
-    val primary = MaterialTheme.colorScheme.primary
-    Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-            .then(if (toggle != null) Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = { toggle() }) else Modifier).padding(Spacing.sm),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
-            Box(if (checked) Modifier.border(3.dp, primary, CircleShape) else Modifier) { Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, Sizes.avatarLarge) } }
-            if (checked) Icon(Icons.Default.Check, null, Modifier.align(Alignment.BottomEnd).background(primary, CircleShape).padding(2.dp).size(Spacing.lg), tint = MaterialTheme.colorScheme.onPrimary)
+private fun Hint(text: String) = Text(
+    text, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
+private fun ModeRow(all: Boolean, onAll: (Boolean) -> Unit) {
+    SectionHeader(stringResource(Res.string.groups_channels))
+    val labels = listOf(Res.string.groups_mode_all, Res.string.groups_mode_chosen)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs)) {
+        labels.forEachIndexed { i, l ->
+            SegmentedButton(all == (i == 0), { onAll(i == 0) }, SegmentedButtonDefaults.itemShape(i, labels.size)) { Text(stringResource(l), maxLines = 1) }
         }
-        Text(sub.name, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        if (also.isNotEmpty()) Text(
-            stringResource(Res.string.groups_also_in, also.joinToString()),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+    }
+}
+
+private val RuleField.label: StringResource get() = when (this) {
+    RuleField.NAME -> Res.string.groups_rule_field_name
+    RuleField.DESCRIPTION -> Res.string.groups_rule_field_description
+    RuleField.TAGS -> Res.string.groups_rule_field_tags
+    RuleField.CATEGORIES -> Res.string.groups_rule_field_categories
+}
+
+@Composable
+private fun RuleSection(
+    fields: Set<RuleField>, onFields: (Set<RuleField>) -> Unit, text: String, onText: (String) -> Unit,
+    regex: Boolean, onRegex: (Boolean) -> Unit, regexError: String?, matching: Int,
+) {
+    Column(Modifier.testTag("rule-section")) {
+        SectionHeader(stringResource(Res.string.groups_rule))
+        Hint(stringResource(Res.string.groups_rule_hint))
+        FormChips {
+            RuleField.entries.forEach { f ->
+                Row(
+                    Modifier.heightIn(min = 48.dp).toggleable(f in fields, role = Role.Checkbox) { onFields(if (it) fields + f else fields - f) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(f in fields, null)
+                    Text(stringResource(f.label), Modifier.padding(end = Spacing.sm))
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(regex, role = Role.Switch, onValueChange = onRegex).padding(horizontal = Spacing.gutter),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(Res.string.groups_rule_regex), Modifier.weight(1f))
+            Switch(regex, null)
+        }
+        OutlinedTextField(
+            text, onText, Modifier.testTag("rule-text").fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs),
+            label = { Text(stringResource(if (regex) Res.string.groups_rule_pattern else Res.string.groups_rule_terms)) },
+            isError = regexError != null,
+            supportingText = {
+                Text(
+                    regexError?.let { stringResource(Res.string.groups_rule_invalid, it) }
+                        ?: stringResource(if (regex) Res.string.groups_rule_pattern_hint else Res.string.groups_rule_terms_hint),
+                )
+            },
+            singleLine = true,
+        )
+        Text(
+            stringResource(Res.string.groups_rule_matching, matching), Modifier.testTag("rule-matching").padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+            style = MaterialTheme.typography.labelLarge,
         )
     }
 }
 
-// why: in a form every option stays in sight, so the chips wrap instead of collapsing
-@OptIn(ExperimentalLayoutApi::class)
-/** How the editor chooses a group's channels (ADR 0029). */
-private enum class ChannelPickMode(val label: StringResource) {
-    ALL(Res.string.groups_mode_all), CHOSEN(Res.string.groups_mode_chosen), NAME(Res.string.groups_mode_name),
-}
-
-private val Group.pickMode: ChannelPickMode get() = when {
-    allChannels -> ChannelPickMode.ALL
-    matchesByName -> ChannelPickMode.NAME
-    else -> ChannelPickMode.CHOSEN
-}
-
-/** The id the editor gives the group it previews, so the read model computes the channels its name terms take. */
-private const val PREVIEW_GROUP_ID = Long.MIN_VALUE
-
+/** A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (ADR 0033). */
 @Composable
-private fun ChannelsHeader(
-    mode: ChannelPickMode, onMode: (ChannelPickMode) -> Unit, terms: String, onTerms: (String) -> Unit, termsMissing: Boolean, matching: Int,
-) {
-    Column {
-        SectionHeader(stringResource(Res.string.groups_channels))
-        val modes = ChannelPickMode.entries
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs)) {
-            modes.forEachIndexed { i, m ->
-                SegmentedButton(mode == m, { onMode(m) }, SegmentedButtonDefaults.itemShape(i, modes.size)) { Text(stringResource(m.label), maxLines = 1) }
-            }
+private fun ChannelRow(sub: Subscription, checked: Boolean, matched: Boolean, added: Boolean, also: List<String>, onToggle: () -> Unit) {
+    Row(
+        Modifier.testTag("channel-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() }
+            .padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked, null)
+        Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (also.isNotEmpty()) Text(
+                stringResource(Res.string.groups_also_in, also.joinToString()),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
-        val hint: @Composable (String) -> Unit = { text ->
-            Text(text, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        when (mode) {
-            ChannelPickMode.ALL -> hint(stringResource(Res.string.groups_all_channels_hint))
-            ChannelPickMode.CHOSEN -> Unit
-            ChannelPickMode.NAME -> {
-                OutlinedTextField(
-                    terms, onTerms, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs),
-                    label = { Text(stringResource(Res.string.groups_name_terms)) },
-                    isError = termsMissing,
-                    supportingText = { Text(stringResource(if (termsMissing) Res.string.groups_name_terms_missing else Res.string.groups_name_terms_hint)) },
-                    singleLine = true,
-                )
-                SectionHeader(stringResource(Res.string.groups_name_matching, matching))
-            }
-        }
+        ReasonIcons(matched, added)
     }
+}
+
+/** Sparkle for matched by the rule, pin for added by hand; each says so to a screen reader. */
+@Composable
+internal fun ReasonIcons(matched: Boolean, added: Boolean) {
+    val tint = MaterialTheme.colorScheme.primary
+    if (matched) Icon(Icons.Default.AutoAwesome, stringResource(Res.string.groups_reason_matched), Modifier.size(18.dp), tint = tint)
+    if (added) Icon(Icons.Default.PushPin, stringResource(Res.string.groups_reason_added), Modifier.size(18.dp), tint = tint)
 }
 
 @Composable

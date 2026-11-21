@@ -23,6 +23,8 @@ filekit = "0.17.0"
 media3 = "1.11.1"
 mpv-kmp = "0.1.0"
 jna = "5.19.1"
+# why: the version FileKit already brings, so the tray and the file dialogs share one dbus-java
+dbus-java = "5.2.2"
 coil = "3.6.3"
 work = "2.12.0"
 # why: ADR 0017, the last stable line; 1.4.0 is still a release candidate
@@ -32,6 +34,7 @@ fragment = "1.9.1"
 aboutlibraries = "15.3.0"
 # why: the version ktor-client-okhttp already brings, so the DNS-over-HTTPS module matches it
 okhttp = "5.5.1"
+zxing = "3.5.4"
 
 [libraries]
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
@@ -52,6 +55,7 @@ ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
@@ -71,6 +75,8 @@ fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 mpv-kmp-core = { module = "com.guyuuan.kmp.mpv:core", version.ref = "mpv-kmp" }
 mpv-kmp-compose = { module = "com.guyuuan.kmp.mpv:compose", version.ref = "mpv-kmp" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
+dbus-java-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 compose-ui-backhandler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose" }

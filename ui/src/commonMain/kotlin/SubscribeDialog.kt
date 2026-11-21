@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -35,8 +38,9 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groups
 import io.gitlab.marcosfariasdev.tyba.core.library.includes
-import io.gitlab.marcosfariasdev.tyba.core.library.matchesByName
-import io.gitlab.marcosfariasdev.tyba.core.library.matchesName
+import io.gitlab.marcosfariasdev.tyba.core.library.ChannelFacts
+import io.gitlab.marcosfariasdev.tyba.core.library.Group
+import io.gitlab.marcosfariasdev.tyba.core.library.rule
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -46,7 +50,11 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SubscribeDialog(library: Library, source: String, creator: CreatorRef, onDismiss: () -> Unit, onSubscribed: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val groups by remember(library) { library.groups() }.collectAsState(emptyList())
-    var ticked by remember { mutableStateOf(emptySet<Long>()) }
+    fun matches(g: Group) = g.includes(source, g.rule?.matches(ChannelFacts(listOf(creator.name))) == true)
+    // why: null until the groups load, then the groups whose rule takes the channel start ticked; unticking one bans it (ADR 0033)
+    var picked by remember { mutableStateOf<Set<Long>?>(null) }
+    if (picked == null && groups.isNotEmpty()) picked = groups.filter { !it.allChannels && matches(it) }.map { it.id }.toSet()
+    val ticked = picked.orEmpty()
     val pending = remember { mutableStateListOf<String>() }
     var name by remember { mutableStateOf("") }
     val trimmed = name.trim()
@@ -65,26 +73,7 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     groups.forEach { g ->
-                        val byRule = g.allChannels || g.matchesByName
-                        val on = when {
-                            g.matchesByName -> g.includes(source, g.matchesName(creator.name))
-                            else -> g.allChannels || g.id in ticked
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, !byRule, Role.Checkbox) { ticked = if (on) ticked - g.id else ticked + g.id },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(on, null, enabled = !byRule)
-                            Column(Modifier.padding(start = Spacing.md)) {
-                                Text(g.name)
-                                val rule = when {
-                                    g.allChannels -> stringResource(Res.string.groups_all_channels)
-                                    g.matchesByName -> stringResource(Res.string.groups_name_match_summary, g.nameTerms.joinToString())
-                                    else -> null
-                                }
-                                if (rule != null) Text(rule, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                        GroupTickRow(g, g.allChannels || g.id in ticked, matches(g)) { picked = if (it) ticked + g.id else ticked - g.id }
                     }
                     pending.toList().forEach { p ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(true, role = Role.Checkbox) { pending -= p }, verticalAlignment = Alignment.CenterVertically) {
@@ -107,10 +96,35 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
             }
         },
         confirmButton = {
-            TextButton({
+            ConfirmButton(stringResource(Res.string.subscribe_confirm), Icons.Default.Check, {
                 scope.launch { library.subscriptions.subscribe(source, creator, ticked, pending.toList()); onSubscribed(); onDismiss() }
-            }) { Text(stringResource(Res.string.subscribe_confirm)) }
+            })
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.subscribe_cancel)) } },
     )
+}
+
+/**
+ * A group in a Groups dialog (ADR 0033): ticking adds the channel or lifts its ban, unticking drops the add or bans a match.
+ * The second line says why it is in ([matched] by the rule, or added); an all-channels group cannot be ticked.
+ */
+@Composable
+internal fun GroupTickRow(g: Group, on: Boolean, matched: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.testTag("group-tick").fillMaxWidth().heightIn(min = 48.dp).toggleable(on, enabled = !g.allChannels, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(on, null, enabled = !g.allChannels)
+        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+            Text(g.name)
+            val note = when {
+                g.allChannels -> stringResource(Res.string.groups_all_channels)
+                on && matched -> stringResource(Res.string.groups_reason_matched)
+                on -> stringResource(Res.string.groups_reason_added)
+                else -> null
+            }
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!g.allChannels && on) ReasonIcons(matched, !matched)
+    }
 }

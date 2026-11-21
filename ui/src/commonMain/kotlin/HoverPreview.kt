@@ -6,7 +6,19 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -68,19 +83,38 @@ internal fun Modifier.trackRest(rest: HoverRest): Modifier {
     }
 }
 
-private val PreviewWidth = 360.dp
+private val GrownMin = 300.dp
+private val GrownMax = 440.dp
+private const val GROWTH = 1.3f
 
-private class AboveCard(private val overlap: Int) : PopupPositionProvider {
+/** The width of the grown card: [GROWTH] times the card's, within sane bounds so a wide list row does not balloon. */
+internal fun grownWidth(cardWidth: Dp): Dp = (cardWidth * GROWTH).coerceIn(GrownMin, GrownMax)
+
+/** Centres the grown card on the card it grew from; near a window edge it shifts inside instead of clipping. */
+internal class OnCard : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val x = (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
-        val above = anchorBounds.top - popupContentSize.height + overlap
-        val y = if (above >= 0) above else (anchorBounds.bottom - overlap).coerceAtMost(maxOf(0, windowSize.height - popupContentSize.height))
+        val y = (anchorBounds.center.y - popupContentSize.height / 2).coerceIn(0, maxOf(0, windowSize.height - popupContentSize.height))
         return IntOffset(x, y)
     }
 }
 
+private fun shortLabel(a: ItemOffer): StringResource = when (a) {
+    is ItemOffer.Queue -> Res.string.queue_title
+    ItemOffer.SaveToPlaylist -> Res.string.playlists_save
+    else -> Res.string.playlists_watch_later
+}
+
+/** The quick actions of the grown card, in the order they are drawn: Watch later, Save to playlist, Queue. */
+internal fun quickActions(offers: List<ItemOffer>): List<ItemOffer> =
+    listOfNotNull(
+        offers.firstOrNull { it is ItemOffer.Builtin && it.playlist == BuiltinPlaylist.WATCH_LATER },
+        offers.firstOrNull { it == ItemOffer.SaveToPlaylist },
+        offers.firstOrNull { it is ItemOffer.Queue },
+    )
+
 /**
- * Desktop only: once the pointer rests on the card ([cardHover]) an enlarged card opens above it with quick actions; it closes when the pointer is off both.
+ * Desktop only: once the pointer rests on the card ([cardHover]) the card grows about 1.3x from its centre, over its neighbours, with quick actions under the title; it closes when the pointer is off both.
  * Call it inside the card's box, which is what the popup is placed against.
  */
 @Composable
@@ -111,25 +145,37 @@ internal fun HoverPreview(
     val actions = rememberItemActions()
     var saving by remember { mutableStateOf(false) }
     val perform = rememberItemPerform(actions, item) { saving = true }
-    val overlap = with(LocalDensity.current) { 8.dp.roundToPx() }
-    if (open && onClick != null) Popup(remember(overlap) { AboveCard(overlap) }, properties = PopupProperties(focusable = false)) {
+    var cardWidth by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    // why: the grown card is sized from the card, which this call sits inside; a passive spacer reads its size without taking pointer input
+    Spacer(Modifier.fillMaxSize().onSizeChanged { cardWidth = with(density) { it.width.toDp() } })
+    if (open && onClick != null && cardWidth > 0.dp) Popup(remember { OnCard() }, properties = PopupProperties(focusable = false)) {
         val shown = rememberBranded(item)
-        val offers = remember(actions, item) { actions.offeredNow(item, ItemContext.Menu(queueActions, creatorLink)).filter(::quickAction) }
+        val offers = remember(actions, item) { quickActions(actions.offeredNow(item, ItemContext.Menu(queueActions, creatorLink))) }
+        val reduce = reduceMotion()
+        val scale = remember { Animatable(if (reduce) 1f else 1f / GROWTH) }
+        LaunchedEffect(Unit) { scale.animateTo(1f, tween(180)) }
+        val width = grownWidth(cardWidth)
         Surface(
-            Modifier.width(PreviewWidth).hoverable(previewHover).clickable(previewHover, null) { dwell.dismiss(); open = false; onClick() },
-            shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp, shadowElevation = 8.dp,
+            Modifier.width(width).graphicsLayer { scaleX = scale.value; scaleY = scale.value }.hoverable(previewHover).clickable(previewHover, null) { dwell.dismiss(); open = false; onClick() },
+            shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp, shadowElevation = 16.dp,
         ) {
             Column(Modifier.padding(Spacing.sm)) {
-                Thumbnail(shown.thumbnail, item.type, Modifier.width(PreviewWidth - Spacing.sm * 2).clearAndSetSemantics {}, item.durationSeconds, membersOnly = item.membersOnly)
-                Text(shown.title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, membersOnly = item.membersOnly)
+                Text(shown.title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.padding(top = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     if (avatar != null && item.creatorName != null) Avatar(item.creatorName!!, avatar.url, 24.dp)
                     if (meta != null) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     offers.forEach { a ->
                         val (label, icon) = offerLook(a)
-                        IconAction(icon, stringResource(label), { dwell.dismiss(); open = false; perform(a) })
+                        val full = stringResource(label)
+                        // why: the short label keeps three buttons in one row at the narrowest grown card; the full action name stays as the accessible name
+                        FilledTonalButton({ dwell.dismiss(); open = false; perform(a) }, Modifier.weight(1f).semantics { contentDescription = full }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Icon(icon, null, Modifier.size(16.dp))
+                            Text(stringResource(shortLabel(a)), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -137,6 +183,3 @@ internal fun HoverPreview(
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
 }
-
-private fun quickAction(a: ItemOffer): Boolean =
-    a is ItemOffer.Queue || a == ItemOffer.SaveToPlaylist || (a is ItemOffer.Builtin && a.playlist == BuiltinPlaylist.WATCH_LATER)

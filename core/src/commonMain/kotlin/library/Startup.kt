@@ -45,8 +45,8 @@ public fun Library.start(
     if (!started.compareAndSet(false, true)) return
     scope.launch {
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
-        // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
-        if (attempt { prefValue(SyncOnPref) } == true) attempt { deviceSync.start(); deviceSync.awaitCaughtUp(STARTUP_SYNC_WAIT_MILLIS) }
+        // why: started before the first refresh, which then waits for what the other devices have
+        if (attempt { prefValue(SyncOnPref) } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
         attempt { refresh() }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()
@@ -59,8 +59,6 @@ public fun Library.start(
         }
     }
 }
-
-private const val STARTUP_SYNC_WAIT_MILLIS = 3_000L
 
 /** Keeps device sync running while it is on and the platform allows it. */
 internal suspend fun Library.runDeviceSync() {

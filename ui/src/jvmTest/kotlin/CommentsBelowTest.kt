@@ -12,6 +12,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.autoload
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -68,6 +71,19 @@ class CommentsBelowTest {
         onNodeWithText("Hide replies").performClick()
         waitForIdle()
         onNodeWithText("a reply").assertDoesNotExist()
+    }
+
+    @Test fun aSingleReplyIsSingular() = runComposeUiTest {
+        val one = mapOf<String?, Page<Comment>>(null to Page(listOf(Comment("a", "only", CreatorRef("UC1", "@alice"), likes = 3, replies = 1, repliesCursor = "ra"))))
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { one.getValue(it) }, item, {}, it) } } }
+        waitUntil { runCatching { onNodeWithText("1 reply").assertExists() }.isSuccess }
+    }
+
+    @Test fun likesShowAsAPillThatIsNotAButton() = runComposeUiTest {
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
+        waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
+        onNodeWithText("1.2K", substring = true, useUnmergedTree = true).assertExists()
+        onAllNodes(hasClickAction() and hasText("1.2K", substring = true), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun withAutoloadOffTheNextPageWaitsForTheButton() = runComposeUiTest {

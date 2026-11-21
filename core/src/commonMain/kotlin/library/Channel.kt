@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 
-/** why: callers cannot tell from the fields alone. [hasUploads]: the source can page this channel's uploads ([channelUploads]); otherwise show [localChannelItems]. [error]: creator() failed and the rest is from the subscription. */
+/** why: callers cannot tell from the fields alone. [hasUploads]: the source can page this channel's uploads ([channelUploads]); otherwise show [localChannelItems]. [error]: creator() failed and the rest is from the subscription. [tags]: the source's tags for the channel (API 1.22.0). */
 public data class ChannelInfo(
     val source: String, val creatorId: String, val name: String,
     val url: String? = null, val avatar: String? = null, val banner: String? = null,
@@ -26,6 +26,7 @@ public data class ChannelInfo(
     val hasUploads: Boolean = false, val error: String? = null,
     /** Tabs the page shows, in order. A creator that reports none gets [CreatorTab.VIDEOS] when [hasUploads]; local-only channels get none. */
     val tabs: List<CreatorTab> = emptyList(),
+    val tags: List<String> = emptyList(),
 )
 
 /** One page of a channel tab: [items] for Videos/Shorts/Live, [playlists] for Playlists, [posts] for Community. */
@@ -61,7 +62,7 @@ private suspend inline fun <reified T> Library.cachePut(source: String, creatorI
     db.channelCache().put(ChannelCacheEntry(source, creatorId, key, lenientJson.encodeToString(value), clock()))
 
 private fun Creator.toInfo(source: String, avatarFallback: String? = null) =
-    ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) })
+    ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) }, tags = tags)
 
 /** The cached header, or null. hasUploads = true, tabs from the cached Creator (VIDEOS when it had none). */
 public suspend fun Library.cachedChannelInfo(source: String, creatorId: String): ChannelInfo? =
@@ -117,6 +118,7 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     return try {
         val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
         cachePut(source, creatorId, "creator", c)
+        if (sub != null) storeDetails(source, creatorId, c)
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e

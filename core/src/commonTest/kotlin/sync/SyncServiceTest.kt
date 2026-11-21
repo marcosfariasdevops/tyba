@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -57,6 +60,58 @@ class SyncServiceTest {
         b.library.db.subscriptions().upsert(Subscription("yt", "after", "From the phone"))
         eventually { a.library.db.subscriptions().get("yt", "after") }
         assertTrue(a.sync.status.value.getValue(b.id()).connected)
+    }
+
+    @Test fun aTypeSwitchedBackOnArrivesInFullBothWays() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        fun watched(id: String) = HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = 1)
+        b.sync.setSyncs(SyncType.HISTORY, false)
+        a.library.db.history().upsert(watched("there"))
+        b.library.db.history().upsert(watched("here"))
+        pair(a, b)
+        a.library.db.subscriptions().upsert(Subscription("yt", "marker", "Marker"))
+        eventually { b.library.db.subscriptions().get("yt", "marker") }
+        assertNull(b.library.db.history().get("yt", "there"))
+        assertNull(a.library.db.history().get("yt", "here"))
+        val off = b.sync.overview().first { o -> o.types.any { it.type == SyncType.HISTORY && !it.on } }
+        assertEquals(1, off.types.single { it.type == SyncType.HISTORY }.rows)
+        assertEquals(listOf(a.id()), off.peers.map { it.device.id })
+
+        b.sync.setSyncs(SyncType.HISTORY, true)
+        eventually { b.library.db.history().get("yt", "there") }
+        eventually { a.library.db.history().get("yt", "here") }
+        eventually<Boolean> { b.library.prefValue(RefetchPref).isEmpty().takeIf { it } }
+    }
+
+    @Test fun catchUpWaitsForAMemberThatWasAway() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        pair(a, b)
+        eventually { a.sync.status.value[b.id()]?.takeIf { it.caughtUp } }
+        a.sync.stop()
+        b.library.db.subscriptions().upsert(Subscription("yt", "away", "Added while away"))
+        a.sync.start()
+        assertTrue(a.sync.catchUp(10_000))
+        assertNotNull(a.library.db.subscriptions().get("yt", "away"))
+    }
+
+    @Test fun pauseHoldsChangesUntilResumed() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        pair(a, b)
+        b.library.set(SyncPausedPref, true)
+        val aid = a.id()
+        b.library.db.subscriptions().upsert(Subscription("yt", "held", "Held"))
+        a.library.db.subscriptions().upsert(Subscription("yt", "waits", "Waits"))
+        kotlinx.coroutines.delay(1_000)
+        eventually { b.sync.status.value[aid]?.takeIf { it.connected && it.caughtUp } }
+        assertNull(a.library.db.subscriptions().get("yt", "held"))
+        assertNull(b.library.db.subscriptions().get("yt", "waits"))
+
+        b.library.set(SyncPausedPref, false)
+        eventually { a.library.db.subscriptions().get("yt", "held") }
+        eventually<Subscription> { b.library.db.subscriptions().get("yt", "waits") }
     }
 
     @Test fun aThirdDeviceJoinsTheWholeGroup() = runBlocking<Unit> {
@@ -117,6 +172,63 @@ class SyncServiceTest {
         eventually { b.sync.remote.value[a.id()]?.takeIf { it.positionMillis == 2_000L } }
         eventually { b.sync.pauseRequests.value.takeIf { it > pauses } }
         assertNotNull(a.sync.remote.value[b.id()])
+    }
+
+    @Test fun probeTellsWhatAnswersAtAnAddress() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        a.sync.start()
+        b.sync.start()
+        val dead = java.net.ServerSocket(0).use { it.localPort }
+        val reached = a.sync.probe(b.address())
+        assertEquals(Reach.REACHABLE, reached.reach)
+        assertEquals(b.id(), reached.deviceId)
+        assertEquals(Reach.THIS_DEVICE, a.sync.probe(a.address()).reach)
+        assertEquals(Reach.REFUSED, a.sync.probe("127.0.0.1:$dead").reach)
+        assertEquals(Reach.INVALID, a.sync.probe("not an address").reach)
+        java.net.ServerSocket(0).use { plain ->
+            kotlin.concurrent.thread { runCatching { plain.accept().use { it.getOutputStream().write("HTTP/1.1 400\r\n\r\n".toByteArray()) } } }
+            assertEquals(Reach.NOT_TYBA, a.sync.probe("127.0.0.1:${plain.localPort}").reach)
+        }
+    }
+
+    @Test fun aScannedLinkPairsOnlyWithItsDevice() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        val c = node("Other")
+        c.sync.openPairing()
+        b.sync.openPairing()
+        val link = PairLink(b.id(), "Desktop", listOf(c.address(), b.address()))
+        assertEquals(link, PairLink.parse(link.encode()))
+        a.sync.pairTo(link.encode())
+        assertEquals(b.id(), eventually { a.sync.pairing.value as? PairingState.Compare }.peerId)
+        assertNull(c.sync.pairing.value as? PairingState.Compare)
+    }
+
+    @Test fun pairLinkCarriesThisDevice() = runBlocking<Unit> {
+        val a = node("Desktop")
+        assertNull(a.sync.pairLink())
+        a.sync.start()
+        a.address()
+        val link = a.sync.pairLink()
+        if (link != null) {
+            assertEquals(a.id(), link.deviceId)
+            assertEquals("Desktop", link.name)
+            assertTrue(link.addresses.all { it.endsWith(":${a.sync.boundPort.value}") })
+        }
+        assertNull(PairLink.parse("192.168.1.2"))
+        assertNull(PairLink.parse("tyba://pair?id=x"))
+    }
+
+    @Test fun knownAddressesKeepTheDialOrder() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        pair(a, b)
+        a.sync.setAddress(b.id(), "100.64.0.2")
+        val known = a.sync.knownAddresses(b.id())
+        assertEquals(AddressSource.MANUAL, known.first().source)
+        assertEquals("100.64.0.2", known.first().address)
+        assertEquals(b.address(), known.last { it.source == AddressSource.LAST }.address)
     }
 
     @Test fun addressesParse() {

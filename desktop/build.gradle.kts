@@ -19,6 +19,9 @@ kotlin {
             implementation(libs.mpv.kmp.core)
             implementation(libs.mpv.kmp.compose)
             implementation(libs.jna)
+            // why: the native StatusNotifierItem tray (ADR 0032); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
+            implementation(libs.dbus.java.core)
+            implementation(libs.dbus.java.unixsocket)
             // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
             runtimeOnly(libs.slf4j.nop)
         }
