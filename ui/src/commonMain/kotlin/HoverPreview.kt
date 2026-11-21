@@ -16,6 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -41,6 +46,28 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 
+/** Counts the pointer's moves on a card, ignoring jitter under 4dp, so [HoverPreview] can wait for it to rest. */
+internal class HoverRest {
+    var moves by mutableIntStateOf(0)
+    var anchor: Offset? = null
+}
+
+@Composable
+internal fun Modifier.trackRest(rest: HoverRest): Modifier {
+    val slop = with(LocalDensity.current) { 4.dp.toPx() }
+    return pointerInput(rest, slop) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.type != PointerEventType.Move) continue
+                val at = e.changes.first().position
+                val from = rest.anchor
+                if (from == null || (at - from).getDistance() > slop) { rest.anchor = at; rest.moves++ }
+            }
+        }
+    }
+}
+
 private val PreviewWidth = 360.dp
 
 private class AboveCard(private val overlap: Int) : PopupPositionProvider {
@@ -60,6 +87,7 @@ private class AboveCard(private val overlap: Int) : PopupPositionProvider {
 internal fun HoverPreview(
     item: PlayItem,
     cardHover: MutableInteractionSource,
+    rest: HoverRest,
     onClick: (() -> Unit)?,
     meta: String?,
     avatar: CreatorAvatar?,
@@ -72,7 +100,8 @@ internal fun HoverPreview(
     val previewHovered by previewHover.collectIsHoveredAsState()
     val dwell = remember { HoverDwell() }
     var open by remember { mutableStateOf(false) }
-    LaunchedEffect(enabled, cardHovered, previewHovered) {
+    LaunchedEffect(enabled, cardHovered, previewHovered, rest.moves) {
+        dwell.moved(System.nanoTime() / 1_000_000)
         while (true) {
             val now = System.nanoTime() / 1_000_000
             open = dwell.update(enabled && cardHovered, enabled && previewHovered, now)

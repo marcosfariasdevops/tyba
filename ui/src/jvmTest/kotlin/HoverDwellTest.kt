@@ -18,6 +18,24 @@ class HoverDwellTest {
     }
 
     @Test
+    fun movingOnTheCardRestartsTheDwell() {
+        dwell.update(true, false, 0)
+        dwell.moved(500)
+        assertFalse(dwell.update(true, false, 800))
+        assertEquals(500L, dwell.waitMillis(800))
+        assertFalse(dwell.update(true, false, 1_299))
+        assertTrue(dwell.update(true, false, 1_300))
+    }
+
+    @Test
+    fun movingOnAnOpenPreviewChangesNothing() {
+        dwell.update(true, false, 0)
+        dwell.update(true, false, 800)
+        dwell.moved(900)
+        assertTrue(dwell.update(true, false, 900))
+    }
+
+    @Test
     fun leavingBeforeTheDwellStartsOver() {
         dwell.update(true, false, 0)
         dwell.update(false, false, 500)

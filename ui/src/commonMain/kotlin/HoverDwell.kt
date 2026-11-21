@@ -31,6 +31,11 @@ internal class HoverDwell(private val dwellMillis: Long = HOVER_DWELL_MILLIS, pr
         return open
     }
 
+    /** The pointer moved on the card: a closed preview starts its dwell over. */
+    fun moved(now: Long) {
+        if (!open && cardSince != null) cardSince = now
+    }
+
     /** Closes at once and stays closed until the pointer has left the card and the preview. */
     fun dismiss() {
         open = false

@@ -518,7 +518,8 @@ internal fun MediaCard(
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
+    val rest = remember { HoverRest() }
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).trackRest(rest).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
             Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
             Row(Modifier.padding(top = Spacing.sm)) {
@@ -542,7 +543,7 @@ internal fun MediaCard(
                 }
             }
         }
-        HoverPreview(item, interaction, onClick, meta, creatorAvatar, queueActions, creatorLink)
+        HoverPreview(item, interaction, rest, onClick, meta, creatorAvatar, queueActions, creatorLink)
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
@@ -573,10 +574,11 @@ internal fun MediaRow(
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
+    val rest = remember { HoverRest() }
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).trackRest(rest).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
         // why: the overflow button's own 12dp inset completes the end gutter; a large row sits in the grid's 8dp edge padding, like a card
         Row(
             Modifier.padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
@@ -601,7 +603,7 @@ internal fun MediaRow(
                 ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
             }
         }
-        HoverPreview(item, interaction, onClick, meta, creatorAvatar, queueActions, creatorLink)
+        HoverPreview(item, interaction, rest, onClick, meta, creatorAvatar, queueActions, creatorLink)
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
