@@ -2,7 +2,6 @@
 <resources>
     <string name="search_keys_title">搜索快捷键</string>
     <string name="search_keys_hint">以触发符和来源快捷键开头即可只搜索该来源，例如 %1$s</string>
-    <string name="search_keys_feed">订阅动态</string>
     <string name="search_keys_trigger">触发符</string>
     <string name="search_keys_duplicate">已被 %1$s 使用</string>
 </resources>

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.core.download.declineArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.core.download.archiveOfferShown
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedPager
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.flow.filter
@@ -36,27 +38,23 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,8 +102,6 @@ import java.time.ZoneId
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
 
-// why: a query per keystroke would reread the feed while the word is half typed
-
 internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.VIDEO -> Res.string.type_video
     ContentType.LIVE -> Res.string.type_live
@@ -126,7 +122,8 @@ internal val FeedFilterSaver = listSaver<FeedFilter, Any?>(save = { it.saved() }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, search: String = "", onClearSearch: () -> Unit = {}, onSearch: () -> Unit = {}) {
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSources: (String) -> Unit = {}) {
+    val search = rememberBarSearch()
     var selection by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
     val choices by remember { library.scopeChoices() }.collectAsState(null)
     val filter = selection.within(choices)
@@ -134,8 +131,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, search: String
     val scope = rememberCoroutineScope()
     // why: the limit survives recreation, so the scroll position does too
     val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
-    // why: the term comes from the main search bar (`!loc term`), which owns the typing
-    val searched = search.trim()
+    val searched = search.query.trim()
     remember(pager, filter.selection, searched) { pager.setFilter(filter.selection, searched) }
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
@@ -200,11 +196,15 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, search: String
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
+            val toSources = stringResource(Res.string.feed_search_sources)
             AppBar(
                 stringResource(Res.string.nav_feed),
                 filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter) { selection = it } },
+                search = search.spec(
+                    stringResource(Res.string.feed_search),
+                    trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
+                ),
             ) {
-                BarAction(Icons.Default.Search, stringResource(Res.string.feed_search), onSearch, active = searched.isNotEmpty(), text = stringResource(Res.string.common_search))
                 if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.selection.sources.isNotEmpty())
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 LayoutAction(library, LayoutScreen.FEED, density, width)
@@ -260,7 +260,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, search: String
                     FeedView.NO_SUBSCRIPTIONS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
                     FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty())
-                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.search_clear), onAction = onClearSearch)
+                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
                     else
                         EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
                     FeedView.ALL_WATCHED ->

@@ -208,6 +208,10 @@ internal object Sizes {
     val topNavWindow = 1100.dp // why: below this the header's wordmark, four destinations and search no longer fit one row; the desktop build falls back to the rail
     val header = 64.dp
     val headerSearch = 360.dp
+    val searchPill = 48.dp
+    val toolbarSearch = 40.dp // why: the desktop toolbar row is chip height, so a full pill would make it taller than the header's chips
+    val appBar = 64.dp // Material's small top app bar
+    val searchExpanded = 600.dp // from this screen width a search shows as a field in the bar, not behind an icon
     val floatingPlayer = 360.dp
     val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes
 }

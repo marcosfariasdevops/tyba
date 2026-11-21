@@ -21,12 +21,7 @@ public fun Library.searchKeyOverrides(): Flow<Map<String, String>> =
 public fun normalizeSearchKey(raw: String): String =
     raw.lowercase().filter { !it.isWhitespace() && it.toString() !in SEARCH_TRIGGERS }
 
-/** The pseudo source behind the `loc` key: it filters the subscriptions Feed instead of searching a source. Its key is renamable like a source's. */
-public const val FEED_SEARCH_SOURCE: String = "tyba#feed"
-
-private const val FEED_SEARCH_NAME = "loc"
-
-private val BUILT_IN_KEYS = mapOf("youtube" to "yt", "twitch" to "tw", FEED_SEARCH_NAME to "loc")
+private val BUILT_IN_KEYS = mapOf("youtube" to "yt", "twitch" to "tw")
 
 /** [names]: source key -> display name, in source order. Overrides win; the rest get a default no other source uses. */
 public fun searchKeys(names: Map<String, String>, overrides: Map<String, String>): Map<String, String> {
@@ -47,14 +42,6 @@ public fun searchKeys(names: Map<String, String>, overrides: Map<String, String>
     }
     return out
 }
-
-/** [searchKeys] plus the Feed's key, which comes first so a source cannot take its default. */
-public fun searchKeysWithFeed(names: Map<String, String>, overrides: Map<String, String>): Map<String, String> =
-    searchKeys(mapOf(FEED_SEARCH_SOURCE to FEED_SEARCH_NAME) + names, overrides)
-
-/** "<trigger><key> term" with the Feed's key -> "term" (trimmed, maybe empty); null for anything else. */
-public fun parseFeedSearch(text: String, trigger: String, keys: Map<String, String>): String? =
-    parseSearchKey("$text ", trigger, keys)?.takeIf { it.first == FEED_SEARCH_SOURCE }?.second?.trim()
 
 /** "<trigger><key> rest" -> (source key, "rest"); null when the text does not start that way or no source has that key. */
 public fun parseSearchKey(text: String, trigger: String, keys: Map<String, String>): Pair<String, String>? {

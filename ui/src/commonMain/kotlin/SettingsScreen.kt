@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -62,12 +65,9 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -205,10 +205,12 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
     val title = stringResource(Res.string.nav_settings)
-    var query by rememberSaveable { mutableStateOf("") }
+    val search = rememberBarSearch()
+    val query = search.query
+    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"))
     val focus = remember { SettingFocus() }
     val pick = { hit: SettingText ->
-        query = ""
+        search.close()
         focus.target = SettingFocus.Target(hit.entry.section, hit.title)
         onSection(hit.entry.section)
     }
@@ -218,13 +220,12 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
         when {
             LocalShell.current.wide -> {
                 val category = (section ?: SettingsSection.entries.first()).category
-                AppBar(title, onBack)
+                AppBar(title, onBack, search = searchSpec)
                 Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.width(Sizes.settingsNav).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.md),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
-                        SettingsSearchField(query, { query = it })
                         CategoryGroup.entries.forEachIndexed { i, group ->
                             if (i > 0) HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
                             // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
@@ -237,7 +238,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             SettingsCategory.entries.filter { it.group == group }.forEach { c ->
                                 NavigationDrawerItem(
                                     label = { Text(stringResource(c.title)) }, selected = c == category,
-                                    onClick = { query = ""; if (c != category) onSection(c.sections.first()) }, icon = { Icon(c.icon, null) },
+                                    onClick = { search.close(); if (c != category) onSection(c.sections.first()) }, icon = { Icon(c.icon, null) },
                                 )
                             }
                         }
@@ -248,9 +249,8 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                 }
             }
             section == null -> {
-                AppBar(title, onBack)
+                AppBar(title, onBack, search = searchSpec)
                 SettingsPage {
-                    SettingsSearchField(query, { query = it }, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm))
                     if (query.isNotBlank()) SettingsSearchResults(query, pick) else CategoryGroup.entries.forEach { group ->
                         group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
                         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {

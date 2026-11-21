@@ -10,7 +10,6 @@
     <string name="settings_downloads_hint">Arquivo, qualidade, local</string>
     <string name="feed_filter">Filtrar</string>
     <string name="feed_filter_sources">Fonte</string>
-    <string name="history_search_close">Fechar busca</string>
     <string name="common_done">Concluído</string>
     <string name="common_cancel">Cancelar</string>
     <string name="common_search">Buscar</string>
@@ -52,6 +51,5 @@
     <string name="settings_group_library">Biblioteca</string>
     <string name="settings_group_app">App</string>
     <string name="settings_search">Buscar nas configurações</string>
-    <string name="settings_search_clear">Limpar busca</string>
     <string name="settings_search_none">Nenhuma configuração corresponde a “%1$s”</string>
 </resources>
