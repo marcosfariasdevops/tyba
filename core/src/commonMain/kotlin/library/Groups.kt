@@ -115,6 +115,23 @@ public suspend fun Library.createGroup(
     }
 }
 
+/**
+ * The import path, inside the caller's transaction: adds [keys] by hand to the user group named [name] (trimmed, found in any case), creating it
+ * at the end when missing. A blank name does nothing; an all-channels group keeps no members. Returns whether a group took the call.
+ */
+internal suspend fun Library.addToGroupNamed(name: String, keys: Collection<SubKey>): Boolean {
+    val n = name.trim()
+    if (n.isEmpty()) return false
+    val group = db.groups().nameTaken(n, 0)
+    val id = group?.id ?: db.groups().insert(Group(name = n, position = db.groups().nextPosition()))
+    if (group?.allChannels != true) db.groups().addMembers(members(id, keys))
+    return true
+}
+
+/** Creates an empty group at the end inside the caller's transaction, with the name rules of [createGroup]. */
+internal suspend fun Library.createGroupNamed(name: String): Long =
+    db.groups().insert(Group(name = cleanName(name, 0), position = db.groups().nextPosition()))
+
 /** Saves [group] (its rule in its columns) with [added] and [banned] replacing what it had; an all-channels group keeps neither. */
 public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, banned: Collection<SubKey> = emptyList()) {
     db.useWriterConnection { tx ->

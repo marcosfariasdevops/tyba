@@ -15,4 +15,15 @@ class MergeTest {
         assertEquals(listOf("Music"), lib.db.groups().list().map { it.name })
         assertEquals(2, lib.db.groups().listMembers().size)
     }
+
+    @Test fun importedGroupsGetCleanNamesAndReuseExistingOnes() = runTest {
+        val lib = testLibrary()
+        val a = Subscription(YOUTUBE_SOURCE, "UCa", "A")
+        val b = Subscription(YOUTUBE_SOURCE, "UCb", "B")
+        val mine = lib.createGroup("Music")
+        lib.subscriptions.importAll(listOf(a, b), listOf("  music " to listOf(a.key), " Jazz " to listOf(b.key), "   " to listOf(a.key)))
+        assertEquals(listOf("Music", "Jazz"), lib.db.groups().list().map { it.name })
+        assertEquals(listOf(a.key), lib.db.groups().membersOf(mine).map { SubKey(it.source, it.creatorId) })
+        assertEquals(1, lib.db.groups().listMembers().count { it.groupId != mine })
+    }
 }

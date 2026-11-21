@@ -35,13 +35,7 @@ public class Subscriptions internal constructor(private val library: Library) {
     public suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long> {
         val created = db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val groups = db.groups()
-                val ids = newGroups.map { name ->
-                    val n = name.trim()
-                    require(n.isNotEmpty()) { "Group name is blank" }
-                    require(groups.nameTaken(n, 0) == null) { "Group name taken: $n" }
-                    groups.insert(Group(name = n, position = groups.nextPosition()))
-                }
+                val ids = newGroups.map { library.createGroupNamed(it) }
                 if (db.subscriptions().get(source, creator.id) == null) {
                     db.subscriptions().upsert(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()))
                 }
@@ -79,9 +73,7 @@ public class Subscriptions internal constructor(private val library: Library) {
             for ((name, keys) in groups) {
                 val members = keys.filter { it in subscribed }.distinct()
                 if (members.isEmpty()) continue
-                val id = db.groups().byName(name)?.id ?: db.groups().insert(Group(name = name, position = db.groups().nextPosition()))
-                db.groups().addMembers(members.map { GroupMember(id, it.source, it.creatorId) })
-                touched++
+                if (library.addToGroupNamed(name, members)) touched++
             }
             ImportResult(added, unique.size - added, touched, skipped)
         }

@@ -54,6 +54,14 @@ class SubscriptionsTest {
         assertEquals("Fresh", l.db.groups().get(ids.single())!!.name)
     }
 
+    @Test fun newGroupNameIsTrimmedAndBlankThrows() = runBlocking<Unit> {
+        val l = library()
+        val ids = l.subscriptions.subscribe("test.ext", chan, emptySet(), listOf("  Fresh "))
+        assertEquals("Fresh", l.db.groups().get(ids.single())!!.name)
+        assertFailsWith<IllegalArgumentException> { l.subscriptions.subscribe("test.ext", CreatorRef("ch2", "Two"), emptySet(), listOf("  ")) }
+        assertNull(l.db.subscriptions().get("test.ext", "ch2"))
+    }
+
     @Test fun takenNameThrowsBeforeSubscribing() = runBlocking<Unit> {
         val l = library()
         l.createGroup("Retro")

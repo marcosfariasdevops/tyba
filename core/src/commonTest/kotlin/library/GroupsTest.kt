@@ -134,6 +134,22 @@ class GroupsTest {
         assertEquals(setOf(synth.key), members())
     }
 
+    @Test fun banAddAndRulePrecedenceHoldsForTheFeedAndTheSubscriptionsList() = runTest {
+        val lib = testLibrary()
+        val matched = Subscription(YOUTUBE_SOURCE, "m", "Lofi one")
+        val matchedBanned = Subscription(YOUTUBE_SOURCE, "mb", "Lofi two")
+        val addedBanned = Subscription(YOUTUBE_SOURCE, "ab", "Plain")
+        val added = Subscription(YOUTUBE_SOURCE, "ad", "Added")
+        val outside = Subscription(YOUTUBE_SOURCE, "o", "Outside")
+        val all = listOf(matched, matchedBanned, addedBanned, added, outside)
+        lib.db.subscriptions().insertIgnore(all)
+        lib.db.feed().upsertAll(all.map { FeedItem(it.source, "i-" + it.creatorId, it.creatorId, it.name, ContentType.VIDEO, "t", "u", publishedAtMillis = 1) })
+        val id = lib.createGroup("G", members = listOf(added.key, addedBanned.key), rule = GroupRule(name, "lofi"), banned = listOf(matchedBanned.key, addedBanned.key))
+        val expected = setOf(matched.key, added.key)
+        assertEquals(expected, lib.groupedSubscriptions().first().membersOf(id).map { it.key }.toSet())
+        assertEquals(expected.map { "i-" + it.creatorId }.toSet(), lib.feed(FeedFilter(groupId = id)).first().map { it.itemId }.toSet())
+    }
+
     @Test fun tickingAddsOrLiftsABanAndUntickingBansOrDropsTheAdd() = runTest {
         val lib = testLibrary()
         val lofi = Subscription(YOUTUBE_SOURCE, "l", "Lofi beats")
