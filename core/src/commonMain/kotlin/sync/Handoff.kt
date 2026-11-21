@@ -63,7 +63,9 @@ public class Handoff(private val library: Library, private val controller: Playe
         }
         launch {
             // why: a stored playback was read on another clock and may be hours old, so it never counts as still playing
-            combine(sync.remote, library.pref(HandoffPref)) { live, stored -> live.values + listOfNotNull(stored?.copy(playing = false)) }.collect { candidates ->
+            combine(sync.remote, library.pref(HandoffPref), library.pref(SyncOnPref)) { live, stored, on ->
+                if (on) live.values + listOfNotNull(stored?.copy(playing = false)) else emptyList()
+            }.collect { candidates ->
                 takeUp(candidates)?.let { onEvent(HandoffEvent.Prepared(it)) }
             }
         }
