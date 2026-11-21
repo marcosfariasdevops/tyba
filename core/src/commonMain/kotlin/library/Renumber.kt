@@ -4,46 +4,21 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
-private class Child(val table: String, val column: String)
+private class Row(val id: Long, val values: List<String?>)
 
-private class Renumbered(val table: String, val children: List<Child>, val idFor: (SQLiteConnection, Long) -> Long = { _, _ -> newRowId() })
+private fun rows(c: SQLiteConnection, r: Renumbered): List<Row> = c.prepare("SELECT " + (listOf("id") + r.columns).joinToString() + " FROM ${r.table}").use { st ->
+    buildList { while (st.step()) add(Row(st.getLong(0), r.columns.indices.map { i -> if (st.isNull(i + 1)) null else st.getText(i + 1) })) }
+}
 
 /**
  * Gives every row with a numeric id an id that is unique across devices (ADR 0028), and moves child rows along.
- * Built-in playlists take ids 1..3 and synced playlists and categories ids derived from what they are, so two devices merge them.
+ * [Tables] says which tables and how: random ids, or ids derived from what a row is, so two devices merge it.
  */
-private val RENUMBERED = listOf(
-    Renumbered("user_groups", listOf(Child("group_members", "groupId"))) { c, id ->
-        textOf(c, "SELECT autoCategory FROM user_groups WHERE id = ?1", id)?.let(::categoryGroupId) ?: newRowId()
-    },
-    Renumbered("playlists", listOf(Child("playlist_items", "playlistId"), Child("playlist_folder_members", "playlistId"), Child("smart_exclusions", "playlistId"))) { c, id ->
-        val builtin = textOf(c, "SELECT builtin FROM playlists WHERE id = ?1", id)?.let { b -> BuiltinPlaylist.entries.firstOrNull { it.name == b } }
-        val source = textOf(c, "SELECT remoteSource FROM playlists WHERE id = ?1", id)
-        val remote = textOf(c, "SELECT remoteId FROM playlists WHERE id = ?1", id)
-        when {
-            builtin != null -> builtinPlaylistId(builtin)
-            source != null && remote != null -> remotePlaylistId(source, remote)
-            else -> newRowId()
-        }
-    },
-    Renumbered("playlist_folders", listOf(Child("playlist_folder_members", "folderId"))),
-    Renumbered("linked_creators", listOf(Child("linked_members", "linkId"))),
-    Renumbered("bookmarks", emptyList()),
-    Renumbered("queue", emptyList()),
-)
-
-private fun textOf(c: SQLiteConnection, sql: String, id: Long): String? = c.prepare(sql).use { st ->
-    st.bindLong(1, id)
-    if (st.step() && !st.isNull(0)) st.getText(0) else null
-}
-
-private fun ids(c: SQLiteConnection, table: String): List<Long> = c.prepare("SELECT id FROM $table").use { st -> buildList { while (st.step()) add(st.getLong(0)) } }
-
 internal fun renumberIds(c: SQLiteConnection) {
     c.execSQL("PRAGMA defer_foreign_keys = ON")
-    for (r in RENUMBERED) {
+    for (r in Tables.renumbered) {
         val taken = mutableSetOf<Long>()
-        val map = ids(c, r.table).associateWith { old -> r.idFor(c, old).takeIf { taken.add(it) } ?: newRowId().also { taken.add(it) } }
+        val map = rows(c, r).associate { row -> row.id to ((r.derive(row.values) ?: newRowId()).takeIf { taken.add(it) } ?: newRowId().also { taken.add(it) }) }
         // why: through negative ids first, so a new id never meets an old one that has not moved yet
         map.keys.forEach { move(c, r, it, -it) }
         map.forEach { (old, new) -> move(c, r, -old, new) }

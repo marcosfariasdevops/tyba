@@ -1,40 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
-/**
- * A table whose rows travel between devices (ADR 0028). [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device.
- * The order of [SYNCED_TABLES] puts parents before children, which is the order a batch from a peer is applied in.
- */
+/** A synced table (ADR 0028), as [io.gitlab.marcosfariasdev.tyba.core.library.Tables] lists it. [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device. */
 internal class SyncedTable(val name: String, val keep: String? = null) {
     fun keepFor(alias: String): String = keep?.replace("R.", "$alias.")?.let { " AND ($it)" } ?: ""
 }
-
-internal val SYNCED_TABLES: List<SyncedTable> = listOf(
-    SyncedTable("sync_devices"),
-    SyncedTable("settings", "R.\"key\" NOT LIKE 'device.%'"),
-    SyncedTable("repos", "R.url != 'local:'"),
-    SyncedTable("extensions", "R.repoUrl != 'local:'"),
-    SyncedTable("grants"),
-    SyncedTable("subscriptions"),
-    SyncedTable("user_groups"),
-    SyncedTable("group_members"),
-    SyncedTable("linked_creators"),
-    SyncedTable("linked_members"),
-    SyncedTable("playlists"),
-    SyncedTable("playlist_folders"),
-    SyncedTable("playlist_folder_members"),
-    SyncedTable("playlist_items"),
-    SyncedTable("smart_exclusions"),
-    SyncedTable("bookmarks"),
-    SyncedTable("history"),
-    SyncedTable("part_progress"),
-    SyncedTable("watch_sessions"),
-    SyncedTable("queue"),
-    SyncedTable("feed_items"),
-    SyncedTable("channel_cache"),
-    SyncedTable("item_categories"),
-)
-
-internal val tableRank: Map<String, Int> = SYNCED_TABLES.withIndex().associate { (i, t) -> t.name to i }
 
 /** A table's columns in declaration order and its primary key in key order. */
 internal data class Columns(val all: List<String>, val pk: List<String>)
