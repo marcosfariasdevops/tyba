@@ -16,7 +16,7 @@ data class WindowShown(val visible: Boolean, val raise: Int, val native: Boolean
 
 /**
  * The close-to-tray state machine of the desktop window, with no AWT, D-Bus or Compose: events in, [state] out.
- * [closeMinimizes] is read when a close happens, so a preference that loads or changes after start is honoured (4087125).
+ * [closeMinimizes] is read when a close happens, so a preference that loads or changes after start is honoured.
  * [announced] and [markAnnounced] hold the one-time "still running in the tray" flag, and [notice] its text.
  */
 class WindowVisibility(
