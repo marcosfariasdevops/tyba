@@ -31,6 +31,10 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -91,6 +95,12 @@ private val Destination.icon: ImageVector get() = when (this) {
     Destination.Feed -> Icons.Default.Home
     Destination.Library -> Icons.Default.VideoLibrary
     Destination.Browse -> Icons.Default.Explore
+}
+
+private val Destination.outlinedIcon: ImageVector get() = when (this) {
+    Destination.Feed -> Icons.Outlined.Home
+    Destination.Library -> Icons.Outlined.VideoLibrary
+    Destination.Browse -> Icons.Outlined.Explore
 }
 
 private val Destination.label: StringResource get() = when (this) {
@@ -216,8 +226,9 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; navigator.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
-                if (d == Destination.Library) LibraryIcon(d.icon, activeDownloads, queueFeedback)
-                else Icon(d.icon, null)
+                val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d)) }
+                if (d == Destination.Library) LibraryIcon(navIcon, activeDownloads, queueFeedback)
+                else navIcon()
             }
             val content: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
@@ -287,7 +298,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 WideNavigationRailItem(
                                     selected = inSettings,
                                     onClick = navigator::selectSettings,
-                                    icon = { Icon(Icons.Default.Settings, null) },
+                                    icon = { NavIcon(Icons.Outlined.Settings, Icons.Default.Settings, inSettings) },
                                     label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
                                     railExpanded = false,
                                 )
@@ -329,16 +340,16 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
 
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
-private fun LibraryIcon(icon: ImageVector, activeDownloads: Int, feedback: QueueFeedback) {
+private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {
         if (feedback.plusOnes > 0) { plusOne = true; delay(1500); plusOne = false }
     }
     Box(Modifier.queueBounce(feedback.navPulse)) {
         when {
-            plusOne -> BadgedBox({ Badge { Text("+1") } }) { Icon(icon, null) }
-            activeDownloads > 0 -> BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { Icon(icon, null) }
-            else -> Icon(icon, null)
+            plusOne -> BadgedBox({ Badge { Text("+1") } }) { icon() }
+            activeDownloads > 0 -> BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { icon() }
+            else -> icon()
         }
     }
 }
