@@ -17,6 +17,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -74,7 +75,7 @@ class ScanActivity : ComponentActivity() {
             frames.setAnalyzer(analysis, ::read)
             provider.unbindAll()
             provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, view, frames)
-        }, mainExecutor)
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun read(image: ImageProxy) {
