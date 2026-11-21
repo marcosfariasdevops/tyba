@@ -15,6 +15,10 @@ private fun item(id: String) = """{ id: "$id", type: "video", title: "$id", url:
 private val A = """globalThis.extension = { async search(q, cursor) {
   return cursor === "p2" ? { items: [${item("a3")}] } : { items: [${item("a0")}, ${item("a1")}], nextCursor: "p2" }; } };"""
 private val B = """globalThis.extension = { async search(q, cursor) { return { items: [${item("b0")}] }; } };"""
+private val SHORT_FIRST = """globalThis.extension = { async search(q, cursor) {
+  return cursor === "n" ? { items: [${item("a1")}] } : { items: [${item("a0")}], nextCursor: "n" }; } };"""
+private val LONG_FIRST = """globalThis.extension = { async search(q, cursor) {
+  return cursor === "n" ? { items: [${item("b2")}] } : { items: [${item("b0")}, ${item("b1")}], nextCursor: "n" }; } };"""
 private val C = """globalThis.extension = { async search(q, cursor) { return { items: [${item("c0")}] }; } };"""
 private val VIDEO = """globalThis.extension = { async search(q, cursor) { return { items: [${item("s")}] }; } };"""
 private val MUSIC = """globalThis.extension = { async search(q, cursor) { return { items: [{ id: "s", type: "music", title: "s", url: "https://m/s" }] }; } };"""
@@ -65,6 +69,15 @@ class SearchCacheTest {
         val next = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
         assertEquals(listOf("a0", "b0", "a1", "a3"), next.items.map { it.item.id })
         assertEquals(emptyMap(), next.cursors)
+    }
+
+    @Test fun moreKeepsTheShownOrderWhenSourcesPageUnevenly() = runBlocking<Unit> {
+        val l = library("a.ext" to SHORT_FIRST, "b.ext" to LONG_FIRST)
+        val cache = SearchCache({ 0L })
+        val first = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
+        assertEquals(listOf("a0", "b0", "b1"), first.items.map { it.item.id })
+        val next = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
+        assertEquals(listOf("a0", "b0", "b1", "a1", "b2"), next.items.map { it.item.id })
     }
 
     @Test fun sharedIdSpaceDedupesPreferringMusic() = runBlocking<Unit> {

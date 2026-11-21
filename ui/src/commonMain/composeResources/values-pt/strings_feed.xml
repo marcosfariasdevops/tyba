@@ -23,4 +23,8 @@
     <string name="feed_hide_watched">Esconder assistidos</string>
     <string name="feed_show_watched">Mostrar assistidos</string>
     <string name="feed_empty_all_watched">Você já assistiu a tudo aqui</string>
+    <string name="feed_search">Pesquisar no feed</string>
+    <string name="feed_search_hint">Pesquisar títulos e canais</string>
+    <string name="feed_search_close">Fechar pesquisa</string>
+    <string name="feed_search_empty">Nada no feed corresponde a “%1$s”.</string>
 </resources>
