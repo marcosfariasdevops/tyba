@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 - 2026-11-21
+
+### Fixed
+
+- sync: pair over a VPN with LAN access by trying every announced address
+
 ## 0.7.1 - 2026-11-20
 
 ### Fixed
