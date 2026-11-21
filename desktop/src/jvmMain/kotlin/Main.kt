@@ -50,17 +50,24 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.ui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.MenuEntry
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.SniTray
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
 import java.awt.SystemTray
 import java.io.File
 
 internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
 
-/** The first close to the tray says the app is still running, so it does not look like it quit. */
-private suspend fun announceTrayOnce(library: Library, tray: TrayState) {
+/** The first close to the tray says the app is still running, so it does not look like it quit; [send] posts the title and body. */
+private suspend fun announceTrayOnce(library: Library, send: (String, String) -> Unit) {
     if (library.prefValue(TrayAnnouncedPref)) return
     library.set(TrayAnnouncedPref, true)
     val (title, body) = inTrayNotice()
-    tray.sendNotification(Notification(title, body))
+    send(title, body)
 }
 
 fun main() {
@@ -79,8 +86,12 @@ fun main() {
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
+    // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (ADR 0032)
+    val nativeTray = SniTray.watcherPresent()
+    val awtTray = runCatching { SystemTray.isSupported() }.getOrDefault(false)
     // why: GNOME has no tray without an extension; there "minimize when closed" minimizes the window instead
-    val trayAvailable = runCatching { SystemTray.isSupported() }.getOrDefault(false)
+    val trayAvailable = nativeTray || awtTray
+    val trayIcon by lazy { trayPixmaps(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")).use { it.readBytes() }) }
     val tray = TrayState()
     var visible by mutableStateOf(true)
     var focused = true
@@ -102,16 +113,40 @@ fun main() {
         val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
         val closeToTray = trayAvailable && minimizes
         val texts = trayTexts()
+        var native by remember { mutableStateOf(nativeTray) }
         // why: the tray icon only stands in for a hidden window
-        if (trayAvailable && !visible) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
+        val trayShown = trayAvailable && !visible
+        if (trayShown && !native) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
             Item(texts.open) { visible = true }
             Item(texts.refresh) { library.refreshLater(RefreshMode.ALL) }
             Separator()
             Item(texts.quit, onClick = quit)
         }
-        val trayShown = trayAvailable && !visible
         // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits until the Tray collects; a delay, since frames may not tick with no window shown
-        LaunchedEffect(trayShown) { if (trayShown) { delay(500); announceTrayOnce(library, tray) } }
+        LaunchedEffect(trayShown, native) { if (trayShown && !native) { delay(500); announceTrayOnce(library) { title, body -> tray.sendNotification(Notification(title, body)) } } }
+        LaunchedEffect(trayShown, native, texts.open, texts.refresh, texts.quit) {
+            if (!trayShown || !native) return@LaunchedEffect
+            val show = { scope.launch { visible = true }; Unit }
+            val menu = listOf(
+                MenuEntry(1, texts.open, show),
+                MenuEntry(2, texts.refresh) { library.refreshLater(RefreshMode.ALL) },
+                MenuEntry(3, null),
+                MenuEntry(4, texts.quit) { scope.launch { quit() } },
+            )
+            val item = withContext(Dispatchers.IO) { runCatching { SniTray.show("Tyba", trayIcon, menu, show) }.getOrNull() }
+            if (item == null) {
+                // why: the watcher went away since start; the AWT tray takes over, or with none the window comes back rather than vanish
+                native = false
+                if (!awtTray) visible = true
+                return@LaunchedEffect
+            }
+            try {
+                withContext(Dispatchers.IO) { announceTrayOnce(library) { title, body -> runCatching { item.notify(title, body) } } }
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { item.close() }
+            }
+        }
         val close: () -> Unit = {
             if (!minimizes) quit()
             else if (!closeToTray) state.isMinimized = true
