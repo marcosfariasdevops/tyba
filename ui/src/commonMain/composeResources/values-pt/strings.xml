@@ -48,4 +48,7 @@
     <string name="common_collapsed">Recolhido</string>
     <string name="chips_more_filter_one">Mais 1 filtro</string>
     <string name="chips_more_filters">Mais %1$d filtros</string>
+    <string name="settings_group_watching">Assistir</string>
+    <string name="settings_group_library">Biblioteca</string>
+    <string name="settings_group_app">App</string>
 </resources>

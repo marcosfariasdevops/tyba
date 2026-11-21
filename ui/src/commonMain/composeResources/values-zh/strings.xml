@@ -48,4 +48,7 @@
     <string name="common_collapsed">已收起</string>
     <string name="chips_more_filter_one">还有 1 个筛选</string>
     <string name="chips_more_filters">还有 %1$d 个筛选</string>
+    <string name="settings_group_watching">观看</string>
+    <string name="settings_group_library">媒体库</string>
+    <string name="settings_group_app">应用</string>
 </resources>
