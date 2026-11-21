@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.App
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,12 +102,16 @@ fun main() {
         val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
         val closeToTray = trayAvailable && minimizes
         val texts = trayTexts()
-        if (closeToTray || (trayAvailable && !visible)) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
+        // why: the tray icon only stands in for a hidden window
+        if (trayAvailable && !visible) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
             Item(texts.open) { visible = true }
             Item(texts.refresh) { library.refreshLater(RefreshMode.ALL) }
             Separator()
             Item(texts.quit, onClick = quit)
         }
+        val trayShown = trayAvailable && !visible
+        // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits until the Tray collects; a delay, since frames may not tick with no window shown
+        LaunchedEffect(trayShown) { if (trayShown) { delay(500); announceTrayOnce(library, tray) } }
         val close: () -> Unit = {
             if (!minimizes) quit()
             else if (!closeToTray) state.isMinimized = true
@@ -114,7 +119,6 @@ fun main() {
                 // why: the video surface goes with the hidden window, so playback stops rather than play unseen
                 platform.engine.pause()
                 visible = false
-                scope.launch { announceTrayOnce(library, tray) }
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
