@@ -14,13 +14,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -32,10 +30,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.SocketException
 import java.security.cert.X509Certificate
@@ -69,8 +63,6 @@ public data class PeerStatus(
     val unreachable: Boolean = false,
 )
 
-private const val PAGE = 200
-private const val PING_EVERY_MILLIS = 30_000L
 private const val READ_TIMEOUT_MILLIS = 90_000
 private const val PAIRING_TIMEOUT_MILLIS = 180_000
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
@@ -95,16 +87,12 @@ public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketA
 }
 
 private class Connection(val socket: SSLSocket, val dialed: Boolean) {
-    val input = DataInputStream(BufferedInputStream(socket.inputStream))
-    val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
-    private val writeLock = Mutex()
+    val channel = SocketChannel(socket)
     lateinit var peerCert: X509Certificate
     lateinit var peerId: String
     var peerName: String = ""
 
-    suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
-    suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage() }
-    fun close() { runCatching { socket.close() } }
+    fun close() = channel.close()
 }
 
 /**
@@ -137,6 +125,7 @@ public class SyncService(
     /** The last playback each peer told about this run, by device id. */
     public val remote: StateFlow<Map<String, RemotePlayback>> = _remote.asStateFlow()
     private val local = MutableStateFlow<RemotePlayback?>(null)
+    private val session = SyncSession(store, dao, library.clock, local)
     private val _pairing = MutableStateFlow<PairingState?>(null)
     public val pairing: StateFlow<PairingState?> = _pairing.asStateFlow()
     private var answer: CompletableDeferred<Boolean>? = null
@@ -314,32 +303,36 @@ public class SyncService(
             c.peerId = deviceIdOf(c.peerCert)
             if (c.peerId == me.id || (expect != null && c.peerId != expect)) return
             val pairingOpen = _pairing.value == PairingState.Open
-            c.send(Message.Hello(name(), DB_VERSION, pairing = if (c.dialed) pairing else pairingOpen))
-            val hello = c.receive() as? Message.Hello ?: return
+            val greeting = greet(c.channel, Message.Hello(name(), DB_VERSION, pairing = if (c.dialed) pairing else pairingOpen)) ?: return
+            val hello = greeting.hello
             c.peerName = hello.name
             val wantsPairing = if (c.dialed) pairing else hello.pairing
-            if (hello.protocol != SYNC_PROTOCOL || hello.dbVersion != DB_VERSION) {
+            if (greeting is Greeting.Mismatch) {
                 if (wantsPairing) _pairing.value = PairingState.Failed(PairingFailure.VERSION)
-                recordVersion(c.peerId, hello.dbVersion, address)
-                c.send(Message.Bye("version"))
+                recordVersion(c.peerId, hello.dbVersion, greeting.problem, address)
                 return
             }
             if (wantsPairing) {
                 when {
                     c.dialed && !hello.pairing -> _pairing.value = PairingState.Failed(PairingFailure.CLOSED)
-                    !c.dialed && !pairingOpen -> c.send(Message.Bye("pairing closed"))
+                    !c.dialed && !pairingOpen -> c.channel.send(Message.Bye(BYE_PAIRING_CLOSED))
                     else -> runPairing(c, me, address)
                 }
                 return
             }
             if (dao.device(c.peerId) == null) {
-                c.send(Message.Bye("not paired"))
+                c.channel.send(Message.Bye(BYE_NOT_PAIRED))
                 return
             }
             if (!register(c, me.id)) return
             try {
                 connected(c, address)
-                runSync(c)
+                val bye = session.run(
+                    c.channel, c.peerId,
+                    onCaughtUp = { _status.update { s -> s[c.peerId]?.let { s + (c.peerId to it.copy(caughtUp = true)) } ?: s } },
+                    onRemote = { onRemote(c.peerId, it) },
+                )
+                if (bye == BYE_NOT_PAIRED) _status.update { it + (c.peerId to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) }
             } finally {
                 sessions.remove(c.peerId, c)
                 _remote.update { m -> m[c.peerId]?.let { m + (c.peerId to it.copy(playing = false)) } ?: m }
@@ -372,59 +365,9 @@ public class SyncService(
         dao.device(c.peerId)?.takeIf { it.name != c.peerName && c.peerName.isNotBlank() }?.let { dao.putDevice(it.copy(name = c.peerName)) }
     }
 
-    private suspend fun recordVersion(peer: String, version: Int, address: String?) {
+    private suspend fun recordVersion(peer: String, version: Int, problem: PeerProblem, address: String?) {
         dao.peer(peer)?.let { dao.putPeer(it.copy(dbVersion = version, lastSeenAtMillis = library.clock())) }
-        val problem = if (version > DB_VERSION) PeerProblem.UPDATE_THIS else PeerProblem.UPDATE_PEER
         _status.update { it + (peer to PeerStatus(false, address, problem)) }
-    }
-
-    private suspend fun runSync(c: Connection) = coroutineScope {
-        val pullAfter = CompletableDeferred<Long>()
-        val sender = launch {
-            var after = pullAfter.await()
-            store.observeLastSeq().conflate().collect {
-                var open = false
-                while (true) {
-                    val page = store.after(after, c.peerId, PAGE)
-                    if (page.isEmpty()) {
-                        if (open) c.send(Message.Changes(emptyList(), more = false, upTo = after))
-                        break
-                    }
-                    after = page.last().seq
-                    open = page.size == PAGE
-                    c.send(Message.Changes(page, more = open, upTo = after))
-                    if (!open) break
-                }
-            }
-        }
-        val pinger = launch { while (isActive) { delay(PING_EVERY_MILLIS); c.send(Message.Ping) } }
-        val playback = launch { local.collect { c.send(Message.Now(it)) } }
-        c.send(Message.Pull(dao.peer(c.peerId)?.cursor ?: 0))
-        val pending = mutableListOf<Change>()
-        try {
-            loop@ while (true) {
-                when (val m = c.receive() ?: break) {
-                    is Message.Pull -> pullAfter.complete(m.after)
-                    is Message.Changes -> {
-                        pending += m.changes
-                        if (!m.more) {
-                            if (pending.isNotEmpty()) store.apply(pending)
-                            pending.clear()
-                            dao.peer(c.peerId)?.let { dao.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = library.clock())) }
-                            _status.update { s -> s[c.peerId]?.let { s + (c.peerId to it.copy(caughtUp = true)) } ?: s }
-                        }
-                    }
-                    is Message.Now -> onRemote(c.peerId, m.state)
-                    is Message.Bye -> {
-                        if (m.reason == "not paired") _status.update { it + (c.peerId to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) }
-                        break@loop
-                    }
-                    else -> {}
-                }
-            }
-        } finally {
-            sender.cancel(); pinger.cancel(); playback.cancel()
-        }
     }
 
     // why: [RemotePlayback.atMillis] is read on the sender's clock; on arrival it becomes this device's, so a position can be carried forward here
@@ -438,29 +381,17 @@ public class SyncService(
 
     private suspend fun runPairing(c: Connection, me: DeviceIdentity, address: String?) {
         c.socket.soTimeout = PAIRING_TIMEOUT_MILLIS
-        val code = if (c.dialed) {
-            val mine = newNonce()
-            c.send(Message.Commit(commitment(mine)))
-            val theirs = (c.receive() as? Message.Nonce)?.nonce?.let { Base64.decode(it) } ?: return fail(PairingFailure.PROTOCOL)
-            c.send(Message.Reveal(Base64.encode(mine)))
-            pairingCode(me.certificate, c.peerCert, mine, theirs)
-        } else {
-            val commit = (c.receive() as? Message.Commit)?.hash ?: return fail(PairingFailure.PROTOCOL)
-            val mine = newNonce()
-            c.send(Message.Nonce(Base64.encode(mine)))
-            val theirs = (c.receive() as? Message.Reveal)?.nonce?.let { Base64.decode(it) } ?: return fail(PairingFailure.PROTOCOL)
-            if (commitment(theirs) != commit) return fail(PairingFailure.MISMATCH)
-            pairingCode(c.peerCert, me.certificate, theirs, mine)
-        }
-        val asked = CompletableDeferred<Boolean>()
-        answer = asked
-        _pairing.value = PairingState.Compare(code, c.peerId, c.peerName)
-        val yes = withTimeoutOrNull(ANSWER_TIMEOUT_MILLIS) { asked.await() }
-        if (yes == null) { c.send(Message.Confirm(false)); return fail(PairingFailure.TIMEOUT) }
-        c.send(Message.Confirm(yes))
-        if (yes) _pairing.value = PairingState.Waiting(c.peerName)
-        val theirs = (c.receive() as? Message.Confirm)?.accepted ?: return fail(PairingFailure.PROTOCOL)
-        if (!yes || !theirs) return fail(PairingFailure.DECLINED)
+        val failure = exchangePairing(
+            c.channel, c.dialed, me.certificate, c.peerCert,
+            ask = { code ->
+                val asked = CompletableDeferred<Boolean>()
+                answer = asked
+                _pairing.value = PairingState.Compare(code, c.peerId, c.peerName)
+                withTimeoutOrNull(ANSWER_TIMEOUT_MILLIS) { asked.await() }
+            },
+            onAccepted = { _pairing.value = PairingState.Waiting(c.peerName) },
+        )
+        if (failure != null) return fail(failure)
         val now = library.clock()
         if (dao.device(me.id) == null) dao.putDevice(SyncDevice(me.id, name(), me.certificateText, now))
         dao.putDevice(SyncDevice(c.peerId, c.peerName, Base64.encode(c.peerCert.encoded), now))
