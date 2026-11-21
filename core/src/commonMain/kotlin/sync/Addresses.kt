@@ -50,11 +50,17 @@ public fun localAddresses(): List<String> =
     localNets().filter { it.address is Inet4Address }.sortedBy { it.vpn }.map { it.address.hostAddress }.distinct()
 
 /** An address of this device, for the network check: [lan] when it is on a private network another device can share. */
-public data class LocalAddress(val address: String, val interfaceName: String, val vpn: Boolean, val lan: Boolean)
+public data class LocalAddress(val address: String, val interfaceName: String, val vpn: Boolean, val lan: Boolean, val qemuNat: Boolean = false)
+
+/** Whether [host] is in 10.0.2.0/24, the network QEMU's user-mode NAT gives a guest: only the VM's host can dial into it. */
+internal fun isQemuNat(host: InetAddress): Boolean {
+    val b = host.address
+    return b.size == 4 && b[0] == 10.toByte() && b[1] == 0.toByte() && b[2] == 2.toByte()
+}
 
 /** This device's IPv4 and global IPv6 addresses, LAN ones first. */
 public fun localNetwork(): List<LocalAddress> =
     localNets().filter { it.address is Inet4Address || !(it.address.isLinkLocalAddress) }
-        .map { LocalAddress(it.address.hostAddress.substringBefore('%'), it.interfaceName, it.vpn, !it.vpn && it.address.isSiteLocalAddress) }
+        .map { LocalAddress(it.address.hostAddress.substringBefore('%'), it.interfaceName, it.vpn, !it.vpn && it.address.isSiteLocalAddress, isQemuNat(it.address)) }
         .distinctBy { it.address }
         .sortedWith(compareBy({ !it.lan }, { it.vpn }, { ':' in it.address }))

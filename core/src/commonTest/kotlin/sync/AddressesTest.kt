@@ -21,6 +21,10 @@ class AddressesTest {
         assertEquals(listOf("192.168.1.30"), ranked.map { it.hostAddress })
     }
 
+    @Test fun qemuUserNetworkingAddressesAreFlagged() {
+        assertEquals(listOf(true, false, false), listOf("10.0.2.15", "10.0.3.15", "192.168.1.5").map { isQemuNat(ip(it)) })
+    }
+
     @Test fun prefixesThatEndMidByteAreMatched() {
         val lan = LocalNet(ip("172.16.5.1"), 20, vpn = false)
         val ranked = rankHosts(listOf(ip("8.8.8.8"), ip("172.16.20.1"), ip("172.16.10.1")), listOf(lan))
