@@ -162,3 +162,11 @@ private fun ColumnScope.ChangelogEntries(text: String) {
         }
     }
 }
+
+/** About settings, searched from Settings. */
+internal val AboutSearch = listOf(
+    SettingEntry(SettingsSection.ABOUT, Res.string.about_changelog, Res.string.about_changelog_hint),
+    SettingEntry(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint),
+    SettingEntry(SettingsSection.ABOUT, Res.string.about_libraries, Res.string.about_libraries_hint),
+    SettingEntry(SettingsSection.ABOUT, Res.string.about_source),
+)

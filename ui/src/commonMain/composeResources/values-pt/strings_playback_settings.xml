@@ -21,7 +21,7 @@
     <string name="gestures_enabled_hint">Gestos de toque no vídeo. Desligado desativa todos.</string>
     <string name="gestures_swipe_up">Deslizar para cima: tela cheia</string>
     <string name="gestures_swipe_down">Deslizar para baixo: sair da tela cheia</string>
-    <string name="gestures_volume">Volume</string>
+    <string name="gestures_volume">Arrastar para mudar o volume</string>
     <string name="gestures_volume_hint">Em tela cheia, arraste para cima ou para baixo na metade direita do vídeo</string>
     <string name="playback_music_audio_only">Tocar músicas só como áudio</string>
     <string name="playback_music_audio_only_hint">Músicas, como as do YouTube Music ou vídeos da categoria Música, começam sem vídeo. O player ainda pode ligar o vídeo.</string>
@@ -29,7 +29,7 @@
     <string name="playback_audio_hint">Toca neste idioma quando o vídeo tiver, senão no original. Escolher uma faixa de áudio no player também muda esta opção.</string>
     <string name="playback_audio_auto">Automático (idioma do app, senão original)</string>
     <string name="playback_audio_original">Original</string>
-    <string name="gestures_double_tap">Toque duplo para pular</string>
+    <string name="gestures_double_tap">Toque duplo para avançar e voltar</string>
     <string name="gestures_double_tap_hint">Toque duas vezes na metade esquerda ou direita do vídeo para voltar ou avançar 10 s</string>
     <string name="playback_skip_silence">Pular silêncio</string>
     <string name="playback_skip_silence_hint">Corta trechos silenciosos. No desktop vale só para áudio sem vídeo.</string>

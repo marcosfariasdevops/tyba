@@ -1,5 +1,5 @@
 <resources>
-    <string name="updates_title">Updates</string>
+    <string name="updates_title">Updates &amp; notifications</string>
     <string name="settings_updates_hint">Notifications, smart updates, how often channels are checked</string>
     <string name="updates_section_smart">Smart updates</string>
     <string name="updates_section_sources">Sources</string>
@@ -43,7 +43,7 @@
     <string name="feed_heavy_strip_open">Show update stats</string>
     <string name="autoload_title">Load more as you scroll</string>
     <string name="autoload_feed">Feed</string>
-    <string name="autoload_comments">Comments below the video</string>
+    <string name="autoload_comments">Comments</string>
     <string name="autoload_search">Search results</string>
     <string name="autoload_channel">Channel pages</string>
     <string name="autoload_explore">Explore</string>

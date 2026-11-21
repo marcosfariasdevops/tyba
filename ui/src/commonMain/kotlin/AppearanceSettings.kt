@@ -168,3 +168,21 @@ private fun <T> InlinePicker(tag: String, options: List<Pair<T, String>>, select
         }
     }
 }
+
+/** Appearance settings, searched from Settings. */
+internal val AppearanceSearch = listOf(
+    SettingEntry(SettingsSection.THEME, Res.string.appearance_palette, Res.string.appearance_palette_hint),
+    SettingEntry(SettingsSection.THEME, Res.string.appearance_mode),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.close_minimizes, Res.string.close_minimizes_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_history, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_downloads, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_browse, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_channel, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_remote_playlist, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_playlists, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_playlist, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_subscriptions, Res.string.appearance_layout_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_groups, Res.string.appearance_layout_hint),
+)

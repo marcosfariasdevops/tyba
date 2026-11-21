@@ -26,7 +26,7 @@ fun Modifier.playerShortcuts(onAction: (PlayerAction) -> Unit): Modifier = onPre
     action != null
 }
 
-private fun keyName(e: KeyEvent): String? = when (val k = e.key) {
+internal fun keyName(e: KeyEvent): String? = when (val k = e.key) {
     Key.Spacebar -> "Space"
     Key.DirectionLeft -> "Left"
     Key.DirectionRight -> "Right"
@@ -34,12 +34,14 @@ private fun keyName(e: KeyEvent): String? = when (val k = e.key) {
     Key.DirectionDown -> "Down"
     Key.Comma -> ","
     Key.Period -> "."
+    Key.Slash -> "/"
+    Key.F5 -> "F5"
     else -> when (k.keyCode) {
     in Key.A.keyCode..Key.Z.keyCode -> ('a' + (k.keyCode - Key.A.keyCode).toInt()).toString()
     in Key.Zero.keyCode..Key.Nine.keyCode -> ('0' + (k.keyCode - Key.Zero.keyCode).toInt()).toString()
     in Key.NumPad0.keyCode..Key.NumPad9.keyCode -> ('0' + (k.keyCode - Key.NumPad0.keyCode).toInt()).toString()
-    // Layouts where "<" / ">" are their own keys.
-    Key.Unknown.keyCode -> e.utf16CodePoint.takeIf { it == '<'.code || it == '>'.code }?.let { it.toChar().toString() }
+    // Layouts where "<" / ">" / "?" are their own keys.
+    Key.Unknown.keyCode -> e.utf16CodePoint.takeIf { it == '<'.code || it == '>'.code || it == '?'.code }?.let { it.toChar().toString() }
     else -> null
     }
 }

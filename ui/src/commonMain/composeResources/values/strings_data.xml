@@ -1,5 +1,10 @@
 <resources>
     <string name="data_title">Data &amp; backup</string>
+    <string name="data_add_feed">Add podcast or RSS feed</string>
+    <string name="data_add_feed_hint">Podcast or any RSS or Atom feed URL</string>
+    <string name="data_add_feed_action">Add</string>
+    <string name="data_add_feed_url">Feed URL</string>
+    <string name="data_add_feed_error">Could not add feed: %1$s</string>
     <string name="data_import">Import subscriptions</string>
     <string name="data_import_hint">OPML, Takeout CSV, FreeTube or NewPipe file</string>
     <string name="data_export">Export subscriptions</string>

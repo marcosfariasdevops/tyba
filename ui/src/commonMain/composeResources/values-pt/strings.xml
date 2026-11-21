@@ -5,7 +5,7 @@
     <string name="nav_settings">Configurações</string>
     <string name="nav_back">Voltar</string>
     <string name="common_all">Tudo</string>
-    <string name="settings_data_hint">Importar, exportar, backups</string>
+    <string name="settings_data_hint">Adicionar feeds, importar, exportar, backups</string>
     <string name="settings_playback_hint">Qualidade, histórico, gestos</string>
     <string name="settings_downloads_hint">Arquivo, qualidade, local</string>
     <string name="feed_filter">Filtrar</string>
@@ -48,4 +48,10 @@
     <string name="common_collapsed">Recolhido</string>
     <string name="chips_more_filter_one">Mais 1 filtro</string>
     <string name="chips_more_filters">Mais %1$d filtros</string>
+    <string name="settings_group_watching">Assistir</string>
+    <string name="settings_group_library">Biblioteca</string>
+    <string name="settings_group_app">App</string>
+    <string name="settings_search">Buscar nas configurações</string>
+    <string name="settings_search_clear">Limpar busca</string>
+    <string name="settings_search_none">Nenhuma configuração corresponde a “%1$s”</string>
 </resources>

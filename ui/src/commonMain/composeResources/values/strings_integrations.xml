@@ -1,7 +1,7 @@
 <resources>
     <string name="integrations_title">Third-party integrations</string>
     <string name="settings_integrations_hint">SponsorBlock, DeArrow and Return YouTube Dislike, off until you turn them on</string>
-    <string name="integrations_privacy">SponsorBlock and DeArrow get only the first 4 characters of a hash of each YouTube video id are sent to these servers, never the id. The server still learns roughly what you browse and watch.</string>
+    <string name="integrations_privacy">SponsorBlock and DeArrow get only the first 4 characters of a hash of each YouTube video id, never the id. The server still learns roughly what you browse and watch.</string>
     <string name="integrations_server">Server</string>
     <string name="integrations_save">Save</string>
     <string name="integrations_reset">Reset</string>
@@ -9,9 +9,9 @@
     <string name="sponsorblock_title">SponsorBlock</string>
     <string name="sponsorblock_enable">Use SponsorBlock</string>
     <string name="sponsorblock_enable_hint">Crowd-sourced skip segments for YouTube videos</string>
-    <string name="segments_categories_hint">What the player does in each kind of segment, and its colour on the seek bar. Also applies to segments from extensions.</string>
-    <string name="segment_color">Colour of %1$s</string>
-    <string name="segment_color_default">Default colour</string>
+    <string name="segments_categories_hint">What the player does in each kind of segment, and its color on the seek bar. Also applies to segments from extensions.</string>
+    <string name="segment_color">Color of %1$s</string>
+    <string name="segment_color_default">Default color</string>
     <string name="dearrow_title">DeArrow</string>
     <string name="dearrow_enable">Use DeArrow</string>
     <string name="dearrow_enable_hint">Crowd-sourced titles and thumbnails for YouTube videos, in place of clickbait</string>

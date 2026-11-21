@@ -39,7 +39,7 @@
     <string name="pair_no_match">No</string>
     <string name="pair_waiting">Waiting for %1$s to confirm…</string>
     <string name="pair_done">Paired with %1$s. They sync now, and so will every device either is paired with.</string>
-    <string name="pair_failed_unreachable">Could not reach that device. Check the address and that tyba is open there.</string>
+    <string name="pair_failed_unreachable">That device did not take the connection. Try pairing from that device instead, and check its firewall and whether it is behind NAT or in a virtual machine.</string>
     <string name="pair_failed_closed">That device is not ready to pair. Open Pair a device on it first.</string>
     <string name="pair_failed_mismatch">Pairing failed a security check. Try again.</string>
     <string name="pair_failed_declined">Pairing was cancelled on one of the devices.</string>
@@ -96,6 +96,7 @@
     <string name="pair_qr">Scan this with the other device's camera, or paste the link below into its address field.</string>
     <string name="pair_qr_description">Pairing QR code for this device</string>
     <string name="pair_address_or_link">Or its address or pairing link</string>
+    <string name="pair_scan">Scan a QR code</string>
     <string name="pair_check">Check the connection</string>
     <string name="check_title">Connection check</string>
     <string name="check_ok">Works</string>
@@ -110,6 +111,8 @@
     <string name="check_no_lan_hint">Without Wi-Fi or Ethernet, devices only reach each other over a VPN address.</string>
     <string name="check_vpn">VPN on: %1$s</string>
     <string name="check_vpn_hint">Most VPNs drop device discovery even with LAN access allowed. Pair with the QR code or an address, and set the other device's address on each device.</string>
+    <string name="check_qemu_nat">Behind a virtual machine's NAT: %1$s</string>
+    <string name="check_qemu_nat_hint">This looks like a QEMU user-mode network. Other devices cannot connect to this address. Pair from this device instead, or give the virtual machine a bridged network.</string>
     <string name="check_discovery_off">Discovery is not running</string>
     <string name="check_discovery_off_hint">This network does not allow it; type addresses instead.</string>
     <string name="check_discovery_none">No device found on this network yet</string>

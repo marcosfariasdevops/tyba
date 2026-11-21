@@ -39,7 +39,7 @@
     <string name="pair_no_match">Não</string>
     <string name="pair_waiting">Esperando %1$s confirmar…</string>
     <string name="pair_done">Pareado com %1$s. Eles sincronizam agora, assim como todo dispositivo pareado com qualquer um dos dois.</string>
-    <string name="pair_failed_unreachable">Não deu para alcançar aquele dispositivo. Confira o endereço e se o tyba está aberto nele.</string>
+    <string name="pair_failed_unreachable">Aquele dispositivo não aceitou a conexão. Tente parear a partir dele e confira o firewall dele e se ele está atrás de um NAT ou numa máquina virtual.</string>
     <string name="pair_failed_closed">Aquele dispositivo não está pronto para parear. Abra Parear um dispositivo nele antes.</string>
     <string name="pair_failed_mismatch">O pareamento falhou numa verificação de segurança. Tente de novo.</string>
     <string name="pair_failed_declined">O pareamento foi cancelado em um dos dispositivos.</string>
@@ -96,6 +96,7 @@
     <string name="pair_qr">Escaneie com a câmera do outro dispositivo ou cole o link abaixo no campo de endereço dele.</string>
     <string name="pair_qr_description">QR code de pareamento deste dispositivo</string>
     <string name="pair_address_or_link">Ou o endereço ou link de pareamento</string>
+    <string name="pair_scan">Escanear um QR code</string>
     <string name="pair_check">Verificar a conexão</string>
     <string name="check_title">Verificação da conexão</string>
     <string name="check_ok">Funciona</string>
@@ -110,6 +111,8 @@
     <string name="check_no_lan_hint">Sem Wi-Fi ou Ethernet, os dispositivos só se alcançam por um endereço de VPN.</string>
     <string name="check_vpn">VPN ligada: %1$s</string>
     <string name="check_vpn_hint">A maioria das VPNs bloqueia a descoberta de dispositivos mesmo com acesso à LAN liberado. Pareie pelo QR code ou por endereço e defina o endereço do outro em cada dispositivo.</string>
+    <string name="check_qemu_nat">Atrás do NAT de uma máquina virtual: %1$s</string>
+    <string name="check_qemu_nat_hint">Parece uma rede de modo usuário do QEMU. Outros dispositivos não conseguem se conectar a este endereço. Pareie a partir deste dispositivo ou use uma rede em ponte na máquina virtual.</string>
     <string name="check_discovery_off">A descoberta não está rodando</string>
     <string name="check_discovery_off_hint">Esta rede não permite; digite os endereços.</string>
     <string name="check_discovery_none">Nenhum dispositivo encontrado nesta rede ainda</string>

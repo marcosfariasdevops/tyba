@@ -188,3 +188,13 @@ private fun ServerField(label: String, current: String, default: String, enabled
         }
     }
 }
+
+/** Third-party integration settings, searched from Settings. */
+internal val IntegrationsSearch = listOf(
+    SettingEntry(SettingsSection.SPONSORBLOCK, Res.string.sponsorblock_enable, Res.string.sponsorblock_enable_hint),
+    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_enable, Res.string.dearrow_enable_hint),
+    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_titles),
+    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_thumbnails),
+    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_thumbnail_server),
+    SettingEntry(SettingsSection.RYD, Res.string.ryd_enable, Res.string.ryd_enable_hint),
+)

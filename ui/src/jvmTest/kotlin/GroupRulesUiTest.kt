@@ -62,6 +62,30 @@ class GroupRulesUiTest {
     }
 
     @Test
+    fun editorSearchFiltersChannelsAndSelectedComeFirst() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        val cafe = Subscription("rss", "https://h/cafe", "Café Music")
+        val id = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha, cafe))
+            library.createGroup("Pick", members = listOf(lofi.key))
+        }
+        setContent { TestHost(library) { GroupEditorScreen(library, id) {} } }
+        waitUntil { onAllNodesWithTag("group-editor-list").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("channel-row"))
+        waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("selected-count").assertTextEquals(s(Res.string.groups_selected_count, 1))
+        onAllNodesWithTag("channel-row")[0].assertIsOn().assertTextContains("Lofi beats", substring = true)
+        onNodeWithTag("channel-search").performTextInput("CAFE")
+        waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("channel-row").assertTextContains("Café Music", substring = true).performClick()
+        onNodeWithTag("selected-count").assertTextEquals(s(Res.string.groups_selected_count, 2))
+        onNodeWithTag("channel-search").performTextReplacement("zzz")
+        waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isEmpty() }
+        onNodeWithText(s(Res.string.groups_channels_none)).assertExists()
+    }
+
+    @Test
     fun editorPreviewsTheRuleShowsARegexErrorAndUnbans() = runComposeUiTest {
         val db = testDatabase()
         val library = testLibrary(db)

@@ -1,7 +1,5 @@
 <resources>
-    <string name="subs_add">Adicionar podcast ou feed RSS</string>
-    <string name="subs_add_short">Adicionar feed</string>
-    <string name="subs_empty">Nenhuma inscrição ainda. Adicione um feed aqui, busque em Explorar ou importe em Configurações › Dados e backup.</string>
+    <string name="subs_empty">Nenhuma inscrição ainda. Busque em Explorar, ou adicione um feed ou importe em Configurações › Dados e backup.</string>
     <string name="subs_source_missing">%1$s · nenhuma extensão instalada</string>
     <string name="subs_groups_menu">Grupos…</string>
     <string name="subs_unsubscribe">Cancelar inscrição</string>
@@ -9,10 +7,6 @@
     <string name="subs_groups_none">Nenhum grupo ainda. Crie um em Gerenciar grupos.</string>
     <string name="subs_unsub_title">Cancelar inscrição?</string>
     <string name="subs_unsub_body">Cancelar inscrição em %1$s? Os itens do feed e a participação em grupos serão removidos.</string>
-    <string name="subs_add_title">Adicionar podcast ou feed RSS</string>
-    <string name="subs_add_url">URL do feed</string>
-    <string name="subs_add_button">Adicionar</string>
-    <string name="subs_add_error">Não foi possível adicionar o feed: %1$s</string>
     <string name="subs_always_archive">Sempre arquivar</string>
     <string name="subs_always_archive_on">Sempre arquivado</string>
     <string name="subs_group_empty">Nenhum canal neste grupo ainda.</string>

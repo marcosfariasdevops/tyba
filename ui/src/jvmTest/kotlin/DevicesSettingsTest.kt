@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
@@ -34,6 +35,20 @@ class DevicesSettingsTest {
         SyncType.entries.forEach { onNodeWithTag("sync-type-${it.name.lowercase()}").assertExists() }
         toggle("sync-type-history")
         waitUntil { !runBlocking { library.pref(SyncType.HISTORY.onPref).first() } }
+    }
+
+    @Test
+    fun theScanButtonAppearsOnlyWithAScannerAndOpensIt() = runComposeUiTest {
+        val library = testLibrary()
+        var scans = 0
+        var scanner: QrScanner? = null
+        setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
+        onNodeWithTag("pair-dialog").assertExists()
+        onNodeWithTag("pair-scan").assertDoesNotExist()
+        scanner = object : QrScanner { override fun scan() { scans++ } }
+        setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
+        onNodeWithTag("pair-scan").performClick()
+        assertEquals(1, scans)
     }
 
     @Test

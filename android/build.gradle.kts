@@ -40,6 +40,12 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.biometric)
     implementation(libs.fragment)
+    // why: ADR 0034, the in-app pairing scanner: CameraX for frames, ZXing core to decode them (no ML Kit or Play Services)
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.zxing.core)
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
 }

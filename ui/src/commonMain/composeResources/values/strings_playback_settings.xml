@@ -21,7 +21,7 @@
     <string name="gestures_enabled_hint">Touch gestures on the video. Off turns all of them off.</string>
     <string name="gestures_swipe_up">Swipe up for fullscreen</string>
     <string name="gestures_swipe_down">Swipe down to leave fullscreen</string>
-    <string name="gestures_volume">Volume</string>
+    <string name="gestures_volume">Drag to change volume</string>
     <string name="gestures_volume_hint">In fullscreen, drag up or down on the right half of the video</string>
     <string name="playback_music_audio_only">Play music as audio only</string>
     <string name="playback_music_audio_only_hint">Songs, like those from YouTube Music or videos in the Music category, start without video. The player can still turn the video on.</string>
@@ -29,7 +29,7 @@
     <string name="playback_audio_hint">Plays in this language when the video has it, else in the original. Picking an audio track in the player changes it too.</string>
     <string name="playback_audio_auto">Automatic (app language, else original)</string>
     <string name="playback_audio_original">Original</string>
-    <string name="gestures_double_tap">Double-tap to skip</string>
+    <string name="gestures_double_tap">Double-tap to seek</string>
     <string name="gestures_double_tap_hint">Double-tap the left or right half of the video to go back or forward 10 s</string>
     <string name="playback_skip_silence">Skip silence</string>
     <string name="playback_skip_silence_hint">Cuts quiet stretches. On desktop it applies to audio without video.</string>

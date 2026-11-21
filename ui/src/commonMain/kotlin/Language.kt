@@ -98,3 +98,10 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
         ChoiceRow(stringResource(Res.string.playback_captions), stringResource(Res.string.playback_captions_hint), options, captions.value) { captions.set(it) }
     }
 }
+
+/** Language settings, searched from Settings. */
+internal val LanguageSearch = listOf(
+    SettingEntry(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint),
+    SettingEntry(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint),
+    SettingEntry(SettingsSection.CAPTIONS, Res.string.playback_captions, Res.string.playback_captions_hint),
+)
