@@ -341,6 +341,40 @@ internal fun rememberPerform(
     return { a -> scope.launch { perform(a) } }
 }
 
+/** The words and icon an item action goes by, in the item menu and the hover preview. */
+internal fun offerLook(a: ItemOffer): Pair<StringResource, ImageVector> = when (a) {
+    ItemOffer.HideChannel -> Res.string.hidden_channels_hide to Icons.Default.VisibilityOff
+    is ItemOffer.Builtin -> when (a.playlist) {
+        BuiltinPlaylist.LIKED -> if (a.on) Res.string.playlists_unlike to Icons.Default.ThumbUp else Res.string.playlists_like to Icons.Outlined.ThumbUp
+        BuiltinPlaylist.DISLIKED -> if (a.on) Res.string.playlists_undislike to Icons.Default.ThumbDown else Res.string.playlists_dislike to Icons.Outlined.ThumbDown
+        BuiltinPlaylist.WATCH_LATER ->
+            if (a.on) Res.string.playlists_watch_later_remove to Icons.Default.WatchLater else Res.string.playlists_watch_later_add to Icons.Outlined.WatchLater
+    }
+    ItemOffer.SaveToPlaylist -> Res.string.playlists_save_to to Icons.Default.BookmarkAdd
+    is ItemOffer.Watched -> if (a.on) Res.string.history_mark_unwatched to Icons.Default.VisibilityOff else Res.string.history_mark_watched to Icons.Default.Visibility
+    ItemOffer.PlayNext -> Res.string.feed_play_next to Icons.AutoMirrored.Filled.PlaylistPlay
+    is ItemOffer.Queue -> if (a.on) Res.string.queue_remove to Icons.Default.PlaylistRemove else Res.string.feed_add_to_queue to Icons.AutoMirrored.Filled.PlaylistAdd
+    is ItemOffer.Download -> if (a.audioOnly) Res.string.dlmenu_download_audio to Icons.Default.Headphones else Res.string.dlmenu_download to Icons.Default.Download
+    ItemOffer.OpenInBrowser -> Res.string.feed_open_in_browser to Icons.AutoMirrored.Filled.OpenInNew
+}
+
+/** [rememberPerform] with the app's notices and the queue button's pulse; the playlist chooser opens through [choosePlaylist]. */
+@Composable
+internal fun rememberItemPerform(actions: ItemActions, item: PlayItem, choosePlaylist: () -> Unit): (ItemOffer) -> Unit {
+    val player = LocalPlayerUi.current
+    val queueFeedback = LocalQueueFeedback.current
+    return rememberPerform(actions, item, LocalNotices.current, rememberCoroutineScope(), choosePlaylist) { change ->
+        when (change) {
+            QueueChange.ADDED, QueueChange.PLAYING_NEXT -> queueFeedback.pulse(player.expanded, plusOne = true)
+            QueueChange.MOVED_NEXT -> queueFeedback.pulse(player.expanded, plusOne = false)
+            QueueChange.ALREADY_QUEUED, QueueChange.ALREADY_NEXT -> Unit
+        }
+    }
+}
+
+/** The channel's picture on a card: [url] when the source gave one, else the name's initial. */
+internal class CreatorAvatar(val url: String?)
+
 /** The one item menu: [extra], channel, then the actions core [ItemActions] offers in a list. */
 @Composable
 internal fun ItemMenu(
@@ -351,18 +385,10 @@ internal fun ItemMenu(
     queueActions: Boolean = true,
     creatorLink: Boolean = true,
 ) {
-    val player = LocalPlayerUi.current
-    val queueFeedback = LocalQueueFeedback.current
     val actions = rememberItemActions()
     val channel = if (creatorLink) creatorLink(item) else null
     var saving by remember { mutableStateOf(false) }
-    val perform = rememberPerform(actions, item, LocalNotices.current, rememberCoroutineScope(), { saving = true }) { change ->
-        when (change) {
-            QueueChange.ADDED, QueueChange.PLAYING_NEXT -> queueFeedback.pulse(player.expanded, plusOne = true)
-            QueueChange.MOVED_NEXT -> queueFeedback.pulse(player.expanded, plusOne = false)
-            QueueChange.ALREADY_QUEUED, QueueChange.ALREADY_NEXT -> Unit
-        }
-    }
+    val perform = rememberItemPerform(actions, item) { saving = true }
     DropdownMenu(expanded, onDismiss) {
         @Composable
         fun entry(label: String, icon: ImageVector, enabled: Boolean = true, run: () -> Unit) =
@@ -373,21 +399,7 @@ internal fun ItemMenu(
         val context = ItemContext.Menu(queueActions, creatorLink)
         val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
         offered.forEach { a ->
-            val (label, icon) = when (a) {
-                ItemOffer.HideChannel -> Res.string.hidden_channels_hide to Icons.Default.VisibilityOff
-                is ItemOffer.Builtin -> when (a.playlist) {
-                    BuiltinPlaylist.LIKED -> if (a.on) Res.string.playlists_unlike to Icons.Default.ThumbUp else Res.string.playlists_like to Icons.Outlined.ThumbUp
-                    BuiltinPlaylist.DISLIKED -> if (a.on) Res.string.playlists_undislike to Icons.Default.ThumbDown else Res.string.playlists_dislike to Icons.Outlined.ThumbDown
-                    BuiltinPlaylist.WATCH_LATER ->
-                        if (a.on) Res.string.playlists_watch_later_remove to Icons.Default.WatchLater else Res.string.playlists_watch_later_add to Icons.Outlined.WatchLater
-                }
-                ItemOffer.SaveToPlaylist -> Res.string.playlists_save_to to Icons.Default.BookmarkAdd
-                is ItemOffer.Watched -> if (a.on) Res.string.history_mark_unwatched to Icons.Default.VisibilityOff else Res.string.history_mark_watched to Icons.Default.Visibility
-                ItemOffer.PlayNext -> Res.string.feed_play_next to Icons.AutoMirrored.Filled.PlaylistPlay
-                is ItemOffer.Queue -> if (a.on) Res.string.queue_remove to Icons.Default.PlaylistRemove else Res.string.feed_add_to_queue to Icons.AutoMirrored.Filled.PlaylistAdd
-                is ItemOffer.Download -> if (a.audioOnly) Res.string.dlmenu_download_audio to Icons.Default.Headphones else Res.string.dlmenu_download to Icons.Default.Download
-                ItemOffer.OpenInBrowser -> Res.string.feed_open_in_browser to Icons.AutoMirrored.Filled.OpenInNew
-            }
+            val (label, icon) = offerLook(a)
             entry(stringResource(label), icon, enabled = a !is ItemOffer.Download || a.enabled) { perform(a) }
         }
     }
@@ -500,6 +512,7 @@ internal fun MediaCard(
     creatorLink: Boolean = true,
     badge: String? = null,
     source: SourceBadge? = null,
+    creatorAvatar: CreatorAvatar? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val shown = rememberBranded(item)
@@ -509,21 +522,27 @@ internal fun MediaCard(
         Column(Modifier.padding(Spacing.sm)) {
             Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
             Row(Modifier.padding(top = Spacing.sm)) {
-                Text(
-                    shown.title, Modifier.weight(1f).clearAndSetSemantics {},
-                    style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
-                if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-                    IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+                // why: a compact card has no room beside its title for a picture
+                if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
+                Column(Modifier.weight(1f)) {
+                    Row {
+                        Text(
+                            shown.title, Modifier.weight(1f).clearAndSetSemantics {},
+                            style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                        // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
+                        if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+                            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+                        }
+                    }
+                    if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            // below the title row, so the meta line gets the card's full width
-            if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        HoverPreview(item, interaction, onClick, meta, creatorAvatar, queueActions, creatorLink)
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
@@ -548,6 +567,7 @@ internal fun MediaRow(
     source: SourceBadge? = null,
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
+    creatorAvatar: CreatorAvatar? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val shown = rememberBranded(item)
@@ -563,7 +583,10 @@ internal fun MediaRow(
             verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
         ) {
             Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
-            Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
+            // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
+            val avatarShown = large && creatorAvatar != null && item.creatorName != null
+            if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
+            Column(Modifier.weight(1f).padding(start = if (large && !avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
                 Text(shown.title, Modifier.clearAndSetSemantics {}, style = if (large) type.titleMedium else type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
                     meta, Modifier.padding(top = if (large) Spacing.xs else 2.dp).channelClick(item, creatorLink),
@@ -578,9 +601,14 @@ internal fun MediaRow(
                 ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
             }
         }
+        HoverPreview(item, interaction, onClick, meta, creatorAvatar, queueActions, creatorLink)
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
+
+@Composable
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) =
+    Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
 
 internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true) {
     val list = density.list
@@ -662,6 +690,7 @@ internal fun MediaEntry(
     creatorLink: Boolean = true,
     badge: String? = null,
     source: SourceBadge? = null,
+    creatorAvatar: CreatorAvatar? = null,
 ) {
     val library = LocalPlayerUi.current.library
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
@@ -670,13 +699,13 @@ internal fun MediaEntry(
     if (layout.list) MediaRow(
         item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows,
+        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
         compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source,
+        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar,
     )
 }
 
