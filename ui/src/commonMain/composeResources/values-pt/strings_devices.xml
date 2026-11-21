@@ -50,4 +50,45 @@
     <string name="pair_close">Fechar</string>
     <string name="handoff_playing_on">Tocando em %1$s</string>
     <string name="handoff_from">De %1$s</string>
+    <string name="devices_section_data">O que este dispositivo sincroniza</string>
+    <string name="devices_section_status">Estado da sincronização</string>
+    <string name="sync_pause">Pausar sincronização</string>
+    <string name="sync_pause_hint">Não enviar nem receber nada por enquanto. Os dispositivos continuam conectados e as mudanças esperam.</string>
+    <string name="sync_type_settings">Configurações</string>
+    <string name="sync_type_settings_hint">Suas preferências, não as próprias deste dispositivo</string>
+    <string name="sync_type_subscriptions">Inscrições e grupos</string>
+    <string name="sync_type_subscriptions_hint">Com criadores vinculados</string>
+    <string name="sync_type_playlists">Playlists e marcadores</string>
+    <string name="sync_type_playlists_hint">Com pastas e exclusões</string>
+    <string name="sync_type_history">Histórico e progresso</string>
+    <string name="sync_type_history_hint">Com tempo assistido</string>
+    <string name="sync_type_queue">Fila</string>
+    <string name="sync_type_queue_hint">O que toca a seguir</string>
+    <string name="sync_type_extensions">Extensões</string>
+    <string name="sync_type_extensions_hint">Repositórios, extensões e suas permissões</string>
+    <string name="sync_type_feed">Cache do feed</string>
+    <string name="sync_type_feed_hint">Uma atualização em um dispositivo aparece nos outros</string>
+    <string name="sync_type_handoff">Continuidade</string>
+    <string name="sync_type_handoff_hint">Retomar o que outro dispositivo toca e pausá-lo quando este tocar</string>
+    <string name="sync_types_note">Desligado: este dispositivo não envia nem recebe. Ao religar, ele é buscado de novo por inteiro nos seus dispositivos.</string>
+    <string name="sync_online">Online</string>
+    <string name="sync_last_seen">Visto %1$s</string>
+    <string name="sync_never_seen">Ainda não visto</string>
+    <string name="sync_last_sync">última sincronização %1$s</string>
+    <string name="sync_never_synced">nunca sincronizado</string>
+    <string name="sync_to_send">%1$d a enviar</string>
+    <string name="sync_to_receive">%1$d a receber</string>
+    <string name="sync_up_to_date">Em dia</string>
+    <string name="sync_log">Registro de sincronização</string>
+    <string name="sync_now">Sincronizar agora</string>
+    <string name="sync_now_hint">Reconectar a todos os dispositivos e trocar o que mudou</string>
+    <string name="sync_status_off">Ligue a sincronização para ver o estado.</string>
+    <plurals name="sync_rows">
+        <item quantity="one">%1$d linha</item>
+        <item quantity="other">%1$d linhas</item>
+    </plurals>
+    <plurals name="sync_log_entries">
+        <item quantity="one">%1$d entrada</item>
+        <item quantity="other">%1$d entradas</item>
+    </plurals>
 </resources>

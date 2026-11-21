@@ -50,4 +50,45 @@
     <string name="pair_close">关闭</string>
     <string name="handoff_playing_on">正在 %1$s 上播放</string>
     <string name="handoff_from">来自 %1$s</string>
+    <string name="devices_section_data">本设备同步的内容</string>
+    <string name="devices_section_status">同步状态</string>
+    <string name="sync_pause">暂停同步</string>
+    <string name="sync_pause_hint">暂时不发送也不接收。设备保持连接，更改会等待。</string>
+    <string name="sync_type_settings">设置</string>
+    <string name="sync_type_settings_hint">你的偏好设置，不含本设备专属的设置</string>
+    <string name="sync_type_subscriptions">订阅和分组</string>
+    <string name="sync_type_subscriptions_hint">包括关联的创作者</string>
+    <string name="sync_type_playlists">播放列表和书签</string>
+    <string name="sync_type_playlists_hint">包括文件夹和排除项</string>
+    <string name="sync_type_history">历史和进度</string>
+    <string name="sync_type_history_hint">包括观看时长</string>
+    <string name="sync_type_queue">队列</string>
+    <string name="sync_type_queue_hint">接下来播放的内容</string>
+    <string name="sync_type_extensions">扩展</string>
+    <string name="sync_type_extensions_hint">仓库、扩展及其权限</string>
+    <string name="sync_type_feed">订阅源缓存</string>
+    <string name="sync_type_feed_hint">一台设备上的刷新会显示在其他设备上</string>
+    <string name="sync_type_handoff">接力</string>
+    <string name="sync_type_handoff_hint">接续另一台设备正在播放的内容，并在本设备播放时暂停它</string>
+    <string name="sync_types_note">关闭：本设备既不发送也不接收。重新开启时会从你的设备完整地重新获取。</string>
+    <string name="sync_online">在线</string>
+    <string name="sync_last_seen">上次在线 %1$s</string>
+    <string name="sync_never_seen">尚未见到</string>
+    <string name="sync_last_sync">上次同步 %1$s</string>
+    <string name="sync_never_synced">从未同步</string>
+    <string name="sync_to_send">待发送 %1$d</string>
+    <string name="sync_to_receive">待接收 %1$d</string>
+    <string name="sync_up_to_date">已是最新</string>
+    <string name="sync_log">同步日志</string>
+    <string name="sync_now">立即同步</string>
+    <string name="sync_now_hint">重新连接所有设备并交换更改</string>
+    <string name="sync_status_off">开启同步后可查看状态。</string>
+    <plurals name="sync_rows">
+        <item quantity="one">%1$d 行</item>
+        <item quantity="other">%1$d 行</item>
+    </plurals>
+    <plurals name="sync_log_entries">
+        <item quantity="one">%1$d 条</item>
+        <item quantity="other">%1$d 条</item>
+    </plurals>
 </resources>
