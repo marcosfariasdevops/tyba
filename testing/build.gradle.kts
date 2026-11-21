@@ -13,6 +13,10 @@ kotlin {
             implementation(libs.sqlite.bundled)
         }
         // why: kotlin.test's @Test needs its JUnit actual in a main source set too
-        jvmMain.dependencies { api(kotlin("test-junit")) }
+        jvmMain.dependencies {
+            api(kotlin("test-junit"))
+            // why: the Showcase scenario signs the fake-channel extension with a throwaway Ed25519 key
+            implementation(libs.bouncycastle)
+        }
     }
 }

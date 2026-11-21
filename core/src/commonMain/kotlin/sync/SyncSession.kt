@@ -1,0 +1,139 @@
+package io.gitlab.marcosfariasdev.tyba.core.sync
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import javax.net.ssl.SSLSocket
+
+/** Both directions of one connection to a peer, one [Message] at a time. */
+internal interface MessageChannel {
+    suspend fun send(m: Message)
+    /** Null once the peer has closed its side. */
+    suspend fun receive(): Message?
+    fun close()
+}
+
+/** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
+internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
+    private val input = DataInputStream(BufferedInputStream(socket.inputStream))
+    private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
+    private val writeLock = Mutex()
+
+    override suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
+    override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage() }
+    override fun close() { runCatching { socket.close() } }
+}
+
+/** How the hellos went: [Ready] to pair or sync, or [Mismatch] when the versions differ, after which this side has said [Message.Bye]. */
+internal sealed interface Greeting {
+    val hello: Message.Hello
+    data class Ready(override val hello: Message.Hello) : Greeting
+    data class Mismatch(override val hello: Message.Hello, val problem: PeerProblem) : Greeting
+}
+
+/** The first frames both ways: sends [mine], reads the peer's hello. Null when the peer sent something else or closed. */
+internal suspend fun greet(channel: MessageChannel, mine: Message.Hello): Greeting? {
+    channel.send(mine)
+    val theirs = channel.receive() as? Message.Hello ?: return null
+    if (theirs.protocol == mine.protocol && theirs.dbVersion == mine.dbVersion) return Greeting.Ready(theirs)
+    channel.send(Message.Bye(BYE_VERSION))
+    return Greeting.Mismatch(theirs, if (theirs.dbVersion > mine.dbVersion) PeerProblem.UPDATE_THIS else PeerProblem.UPDATE_PEER)
+}
+
+internal const val BYE_VERSION = "version"
+internal const val BYE_NOT_PAIRED = "not paired"
+internal const val BYE_PAIRING_CLOSED = "pairing closed"
+
+internal const val PAGE = 200
+internal const val PING_EVERY_MILLIS = 30_000L
+
+/**
+ * The sync protocol between two paired devices once their hellos match (ADR 0028). Each side asks for the peer's changes after its
+ * stored cursor, sends its own changes in pages as they happen, applies a peer's pages together once the last one (`more = false`) arrives,
+ * then stores the cursor. It also carries what each device plays and keeps the connection alive with pings.
+ */
+internal class SyncSession(
+    private val store: SyncStore,
+    private val peers: SyncDao,
+    private val clock: () -> Long,
+    /** What this device plays; every value goes to the peer. */
+    private val playback: Flow<RemotePlayback?>,
+    private val pageSize: Int = PAGE,
+    private val pingEveryMillis: Long = PING_EVERY_MILLIS,
+) {
+    /**
+     * Runs the session with [peerId] over [channel] until the connection ends. [onCaughtUp]: a batch of the peer's changes is applied
+     * and stored; the first one means this side has what the peer had when it connected. [onRemote]: the peer told what it plays.
+     * Returns the reason of the peer's [Message.Bye], or null when the connection ended without one.
+     */
+    suspend fun run(channel: MessageChannel, peerId: String, onCaughtUp: () -> Unit = {}, onRemote: (RemotePlayback?) -> Unit = {}): String? = try {
+        coroutineScope {
+            val pullAfter = CompletableDeferred<Long>()
+            val sender = launch { push(channel, peerId, pullAfter.await()) }
+            val pinger = launch { while (isActive) { delay(pingEveryMillis); channel.send(Message.Ping) } }
+            val live = launch { playback.collect { channel.send(Message.Now(it)) } }
+            channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0))
+            try {
+                pull(channel, peerId, pullAfter, onCaughtUp, onRemote)
+            } finally {
+                sender.cancel(); pinger.cancel(); live.cancel()
+            }
+        }
+    } catch (_: IOException) {
+        null
+    }
+
+    private suspend fun pull(channel: MessageChannel, peerId: String, pullAfter: CompletableDeferred<Long>, onCaughtUp: () -> Unit, onRemote: (RemotePlayback?) -> Unit): String? {
+        val pending = mutableListOf<Change>()
+        while (true) {
+            when (val m = channel.receive() ?: return null) {
+                is Message.Pull -> pullAfter.complete(m.after)
+                is Message.Changes -> {
+                    pending += m.changes
+                    if (m.more) continue
+                    if (pending.isNotEmpty()) store.apply(pending)
+                    pending.clear()
+                    peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = clock())) }
+                    onCaughtUp()
+                }
+                is Message.Now -> onRemote(m.state)
+                is Message.Bye -> return m.reason
+                else -> {}
+            }
+        }
+    }
+
+    private suspend fun push(channel: MessageChannel, peerId: String, from: Long) {
+        var after = from
+        // why: the first round ends with a page even when there is nothing to send, so the peer learns it is caught up
+        var first = true
+        store.observeLastSeq().conflate().collect {
+            var open = first
+            first = false
+            while (true) {
+                val page = store.after(after, peerId, pageSize)
+                if (page.isEmpty()) {
+                    if (open) channel.send(Message.Changes(emptyList(), more = false, upTo = after))
+                    break
+                }
+                after = page.last().seq
+                open = page.size == pageSize
+                channel.send(Message.Changes(page, more = open, upTo = after))
+                if (!open) break
+            }
+        }
+    }
+}
