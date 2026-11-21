@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import io.gitlab.marcosfariasdev.tyba.core.library.rule
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -224,8 +223,6 @@ internal fun AppBar(
             CompositionLocalProvider(LocalToolbar provides shell.topNav) {
                 Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically, actions)
             }
-            // why: a top-level screen on a phone has no rail to hold Settings
-            if (onBack == null && !shell.rail) IconAction(Icons.Default.Settings, stringResource(Res.string.nav_settings), { shell.nav.openSettings() })
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
     )

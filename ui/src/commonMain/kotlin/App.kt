@@ -106,6 +106,15 @@ private val Destination.outlinedIcon: ImageVector get() = when (this) {
     Destination.Browse -> Icons.Outlined.Explore
 }
 
+private val Destination.motion: NavMotion get() = when (this) {
+    Destination.Feed -> NavMotion.HOP
+    Destination.Library -> NavMotion.SHELVE
+    Destination.Browse -> NavMotion.COMPASS
+}
+
+@Composable
+private fun SettingsNavIcon(selected: Boolean) = NavIcon(Icons.Outlined.Settings, Icons.Default.Settings, selected, NavMotion.SPIN)
+
 private val Destination.label: StringResource get() = when (this) {
     Destination.Feed -> Res.string.nav_feed
     Destination.Library -> Res.string.nav_library
@@ -250,7 +259,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             }
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; navigator.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
-                val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d)) }
+                val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
                 if (d == Destination.Library) LibraryIcon(navIcon, activeDownloads, queueFeedback)
                 else navIcon()
             }
@@ -322,7 +331,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 WideNavigationRailItem(
                                     selected = inSettings,
                                     onClick = navigator::selectSettings,
-                                    icon = { NavIcon(Icons.Outlined.Settings, Icons.Default.Settings, inSettings) },
+                                    icon = { SettingsNavIcon(inSettings) },
                                     label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
                                     railExpanded = false,
                                 )
@@ -340,6 +349,12 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             onClick = { navigator.select(d) },
                             icon = { icon(d) },
                             label = { Text(stringResource(d.label), maxLines = 1) },
+                        )
+                        ShortNavigationBarItem(
+                            selected = inSettings,
+                            onClick = navigator::selectSettings,
+                            icon = { SettingsNavIcon(inSettings) },
+                            label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
                         )
                     }
                 }

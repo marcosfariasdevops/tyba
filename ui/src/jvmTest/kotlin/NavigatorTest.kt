@@ -102,18 +102,27 @@ class NavigatorTest {
         assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY), stack.routes)
     }
 
-    @Test fun onAPhoneSettingsIsPushedOverTheDestinationWhichStaysHighlighted() {
-        on(NavLayout.BOTTOM)
+    @Test fun underTheDesktopHeaderSettingsIsPushedOverTheDestination() {
+        on(NavLayout.TOP)
         nav.select(Destination.Library)
         nav.openSettings()
         assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY, Routes.SETTINGS), stack.routes)
         assertTrue(nav.inSettings)
         assertTrue(nav.settingsHasBack)
-        assertTrue(nav.highlighted(Destination.Library))
+        assertFalse(Destination.entries.any(nav::highlighted))
+    }
+
+    @Test fun onAPhoneSettingsIsABottomBarDestination() {
+        on(NavLayout.BOTTOM)
+        nav.select(Destination.Library)
+        nav.openSettings()
+        assertEquals(listOf<Any>(Routes.FEED, Routes.SETTINGS), stack.routes)
+        assertFalse(nav.settingsHasBack)
+        assertFalse(Destination.entries.any(nav::highlighted))
     }
 
     @Test fun leavingSettingsThroughTheNavBarDropsIt() {
-        on(NavLayout.BOTTOM)
+        on(NavLayout.TOP)
         nav.select(Destination.Library)
         nav.openSettings()
         nav.select(Destination.Library)

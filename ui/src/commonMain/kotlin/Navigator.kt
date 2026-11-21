@@ -67,11 +67,10 @@ internal class Navigator(
 
     val inSettings: Boolean get() = here == Routes.SETTINGS || here == Routes.FAILED_SUBSCRIPTIONS
     val atBrowse: Boolean get() = here == Routes.BROWSE
-    /** Settings pages show a back button unless Settings is a rail destination of its own. */
-    val settingsHasBack: Boolean get() = layout != NavLayout.RAIL
+    /** Settings pages show a back button only under the desktop header, where Settings is pushed over a destination; the bar and rail hold it as a destination of its own. */
+    val settingsHasBack: Boolean get() = layout == NavLayout.TOP
 
-    // why: Settings on a phone is pushed over a destination, and the bottom bar keeps showing which one
-    fun highlighted(d: Destination): Boolean = d == lastDestination && (layout == NavLayout.BOTTOM || !inSettings)
+    fun highlighted(d: Destination): Boolean = d == lastDestination && !inSettings
 
     fun onStackChanged() {
         val top = stack.top
@@ -102,11 +101,11 @@ internal class Navigator(
 
     fun openSettings(category: SettingsCategory? = null) {
         if (category != settingsSection?.category) settingsSection = category?.sections?.first()
-        if (layout == NavLayout.RAIL) stack.switchTo(Routes.SETTINGS) else stack.navigate(Routes.SETTINGS, singleTop = true)
+        if (layout == NavLayout.TOP) stack.navigate(Routes.SETTINGS, singleTop = true) else stack.switchTo(Routes.SETTINGS)
         onStackChanged()
     }
 
-    /** The Settings entry of the rail or header: opens Settings where it was left. */
+    /** The Settings entry of the bar, rail or header: opens Settings where it was left. */
     fun selectSettings() { if (!inSettings) openSettings(settingsSection?.category) }
 
     fun openSubscriptions() = open(Routes.SUBSCRIPTIONS, singleTop = true)
