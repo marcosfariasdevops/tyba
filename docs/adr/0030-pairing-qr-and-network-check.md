@@ -1,6 +1,6 @@
 # 0030: Pairing by QR code through the system camera, and a network check
 
-Status: accepted, 2026-11-21. Amends [0028](0028-device-sync.md). Issue #46.
+Status: accepted, 2026-11-21. Amends [0028](0028-device-sync.md). Issue #46. Amended by [0034](0034-android-qr-scanner.md).
 
 ## Context
 ADR 0028 left QR codes out because scanning needs a camera library. Users on a VPN (even with LAN access allowed and tyba excluded) found that devices did not see each other: most VPNs drop mDNS multicast, and the app gave no hint of which part failed, so typing an address was not obvious.

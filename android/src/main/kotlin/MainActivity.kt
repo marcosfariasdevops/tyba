@@ -24,7 +24,9 @@ import io.gitlab.marcosfariasdev.tyba.core.lock.appLock
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.lock.AndroidOsAuth
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.scan.ScanActivity
 import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.QrScanner
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,11 @@ private const val SYNC_GRACE_MILLIS = 60_000L
 
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (ADR 0034)
+    private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = it }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +77,10 @@ class MainActivity : FragmentActivity() {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         openFrom(intent)
-        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink) }
+        val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) object : QrScanner {
+            override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
+        } else null
+        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner) }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -1,0 +1,106 @@
+package io.gitlab.marcosfariasdev.tyba.scan
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import io.gitlab.marcosfariasdev.tyba.R
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val PAIR_LINK_PREFIX = "tyba://pair?"
+
+/**
+ * Reads a pairing QR code with the camera (ADR 0034) and returns its link in [EXTRA_TEXT].
+ * The camera permission is asked here, so only a user who taps Scan QR is ever asked.
+ */
+class ScanActivity : ComponentActivity() {
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera() else { Toast.makeText(this, R.string.scan_permission_denied, Toast.LENGTH_LONG).show(); finish() }
+    }
+    private lateinit var preview: PreviewView
+    private lateinit var analysis: ExecutorService
+    private val done = AtomicBoolean(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        analysis = Executors.newSingleThreadExecutor()
+        preview = PreviewView(this)
+        val hint = TextView(this).apply {
+            setText(R.string.scan_hint)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0x99000000.toInt())
+            setPadding(48, 48, 48, 48)
+            gravity = Gravity.CENTER
+        }
+        setContentView(FrameLayout(this).apply {
+            addView(preview, FrameLayout.LayoutParams(-1, -1))
+            addView(hint, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        })
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera() else permission.launch(Manifest.permission.CAMERA)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        analysis.shutdown()
+    }
+
+    private fun startCamera() {
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            val provider = future.get()
+            val view = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
+            val frames = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+            frames.setAnalyzer(analysis, ::read)
+            provider.unbindAll()
+            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, view, frames)
+        }, mainExecutor)
+    }
+
+    private fun read(image: ImageProxy) {
+        image.use {
+            if (done.get()) return
+            val plane = it.planes[0]
+            val data = ByteArray(plane.buffer.remaining()).also { b -> plane.buffer.get(b) }
+            // why: the Y plane's rows can be padded, so the row stride is the data width and the image width is the crop
+            val rows = data.size / plane.rowStride
+            val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(data, plane.rowStride, rows, 0, 0, minOf(it.width, plane.rowStride), rows, false)))
+            val text = runCatching { reader.decodeWithState(bitmap).text }.getOrNull()
+            reader.reset()
+            if (text != null && text.startsWith(PAIR_LINK_PREFIX) && done.compareAndSet(false, true)) {
+                runOnUiThread {
+                    setResult(RESULT_OK, Intent().putExtra(EXTRA_TEXT, text))
+                    finish()
+                }
+            }
+        }
+    }
+
+    private val reader = MultiFormatReader().apply {
+        setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true))
+    }
+
+    companion object {
+        const val EXTRA_TEXT = "text"
+    }
+}
