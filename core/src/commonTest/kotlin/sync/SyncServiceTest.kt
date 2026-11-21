@@ -72,6 +72,17 @@ class SyncServiceTest {
         assertEquals("From C", eventually { a.library.db.subscriptions().get("yt", "x") }.name)
     }
 
+    @Test fun pairingSkipsAddressesThatLeadNowhereOrBackHere() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        a.sync.start()
+        val dead = java.net.ServerSocket(0).use { it.localPort }
+        b.sync.openPairing()
+        a.sync.pair("127.0.0.1:$dead", a.address(), b.address())
+        eventually { a.sync.pairing.value as? PairingState.Compare }
+        assertEquals(b.id(), (a.sync.pairing.value as PairingState.Compare).peerId)
+    }
+
     @Test fun pairingNeedsTheOtherSideOpen() = runBlocking<Unit> {
         val a = node("A")
         val b = node("B")
