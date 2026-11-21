@@ -230,7 +230,7 @@ private fun SyncDataChips(library: Library) {
             val title = stringResource(type.title.first)
             val label = rows?.let { "$title · " + pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) } ?: title
             FilterChip(
-                on.value, { scope.launch { sync.setSyncs(type, !on.value) } }, { Text(label) },
+                on.value, { scope.launch { sync.selection.setSyncs(type, !on.value) } }, { Text(label) },
                 Modifier.testTag("sync-type-${type.name.lowercase()}"), enabled = !paused.value,
                 leadingIcon = if (on.value) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
             )

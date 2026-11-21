@@ -66,7 +66,7 @@ class SyncServiceTest {
         val a = node("A")
         val b = node("B")
         fun watched(id: String) = HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = 1)
-        b.sync.setSyncs(SyncType.HISTORY, false)
+        b.sync.selection.setSyncs(SyncType.HISTORY, false)
         a.library.db.history().upsert(watched("there"))
         b.library.db.history().upsert(watched("here"))
         pair(a, b)
@@ -78,7 +78,7 @@ class SyncServiceTest {
         assertEquals(1, off.types.single { it.type == SyncType.HISTORY }.rows)
         assertEquals(listOf(a.id()), off.peers.map { it.device.id })
 
-        b.sync.setSyncs(SyncType.HISTORY, true)
+        b.sync.selection.setSyncs(SyncType.HISTORY, true)
         eventually { b.library.db.history().get("yt", "there") }
         eventually { a.library.db.history().get("yt", "here") }
         eventually<Boolean> { b.library.prefValue(RefetchPref).isEmpty().takeIf { it } }

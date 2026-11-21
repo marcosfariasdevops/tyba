@@ -1,13 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.Tables
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
@@ -29,7 +25,7 @@ public enum class SyncType(internal val tables: List<String>) {
     HANDOFF(emptyList()),
 }
 
-/** Whether this device syncs this type; on by default. Turn one back on with [SyncService.setSyncs], which also re-pulls it in full. */
+/** Whether this device syncs this type; on by default. Turn one back on with [SyncSelection.setSyncs], which also re-pulls it in full. */
 public val SyncType.onPref: Pref<Boolean> get() = boolPref("device.sync.type.${name.lowercase()}", PrefScope.DEVICE, true)
 
 /** Stops every exchange on this device; it stays connected, so the status still shows its peers. */
@@ -39,15 +35,7 @@ public val SyncPausedPref: Pref<Boolean> = boolPref("device.sync.paused", PrefSc
 internal const val GROUP_TABLE = "sync_devices"
 
 private val prefJson = Json { ignoreUnknownKeys = true }
-private val typesByPeer = MapSerializer(String.serializer(), SetSerializer(String.serializer()))
 private val timeByPeer = MapSerializer(String.serializer(), Long.serializer())
-
-/** The types to pull in full from each peer, by its id: turned back on here, and not yet received from it since. */
-internal val RefetchPref: Pref<Map<String, Set<SyncType>>> = Pref(
-    "device.sync.refetch", PrefScope.DEVICE, emptyMap(),
-    { m -> prefJson.encodeToString(typesByPeer, m.mapValues { (_, types) -> types.map { it.name }.toSet() }) },
-    { s -> runCatching { prefJson.decodeFromString(typesByPeer, s) }.getOrNull()?.mapValues { (_, names) -> names.mapNotNull { n -> SyncType.entries.firstOrNull { it.name == n } }.toSet() } },
-)
 
 /** When each peer was last connected or answered, by its id. */
 internal val LastSeenPref: Pref<Map<String, Long>> = Pref(
@@ -55,27 +43,3 @@ internal val LastSeenPref: Pref<Map<String, Long>> = Pref(
     { prefJson.encodeToString(timeByPeer, it) },
     { s -> runCatching { prefJson.decodeFromString(timeByPeer, s) }.getOrNull() },
 )
-
-/**
- * What one session exchanges: the tables this device sends and takes, whether now-playing travels both ways,
- * and the tables to pull in full ([refetchTypes] is what they come from).
- */
-internal data class Selection(
-    val tables: Set<String>,
-    val handoff: Boolean,
-    val refetch: Set<String> = emptySet(),
-    val refetchTypes: Set<SyncType> = emptySet(),
-) {
-    companion object {
-        val ALL = Selection(Tables.synced.map { it.name }.toSet(), handoff = true)
-        val PAUSED = Selection(emptySet(), handoff = false)
-    }
-}
-
-/** This device's switches for a session with [peer]. */
-internal suspend fun Library.selection(peer: String): Selection {
-    if (prefValue(SyncPausedPref)) return Selection.PAUSED
-    val on = SyncType.entries.filter { prefValue(it.onPref) }.toSet()
-    val refetch = prefValue(RefetchPref)[peer].orEmpty() intersect on
-    return Selection(on.flatMap { it.tables }.toSet() + GROUP_TABLE, SyncType.HANDOFF in on, refetch.flatMap { it.tables }.toSet(), refetch)
-}
