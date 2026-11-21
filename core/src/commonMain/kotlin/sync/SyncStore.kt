@@ -6,6 +6,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.core.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.core.library.Tables
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -56,7 +57,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val s = dao.state()
                 if (s == null) dao.putState(SyncState(device = deviceId, clock = clock()))
                 else check(s.device == deviceId) { "This database already syncs as ${s.device}" }
-                for (t in SYNCED_TABLES) install(this, t)
+                for (t in Tables.synced) install(this, t)
             }
         }
     }
@@ -108,10 +109,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var skipped = 0
             var rejected = 0
             var newest = self.clock
-            val ordered = changes.filter { it.table in tableRank }
+            val known = changes.filter { Tables.applyRank(it.table) != null }
+            val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
-                .sortedWith(compareBy<Change>({ tableRank.getValue(it.table) }, { it.seq }))
-            rejected += changes.size - changes.count { it.table in tableRank }
+                .sortedWith(compareBy<Change>({ Tables.applyRank(it.table) }, { it.seq }))
+            rejected += changes.size - known.size
             for (ch in ordered) {
                 val cols = columns(this, ch.table)
                 val pk = runCatching { normalizedPk(this, cols, ch.pk) }.getOrNull()

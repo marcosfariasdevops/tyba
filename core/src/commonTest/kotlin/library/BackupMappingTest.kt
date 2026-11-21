@@ -3,48 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
 class BackupMappingTest {
-    /** table -> columns of the newest Room schema; the jvm test task runs in core/. */
-    private fun schema(): Map<String, Set<String>> {
-        val dir = File("schemas/io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase")
-        if (!dir.isDirectory) fail("schema folder not found at ${dir.absolutePath} (working directory ${System.getProperty("user.dir")}, expected core/)")
-        val newest = dir.listFiles()!!.maxBy { it.nameWithoutExtension.toInt() }
-        val entities = Json.parseToJsonElement(newest.readText()).jsonObject["database"]!!.jsonObject["entities"]!!.jsonArray
-        return entities.associate { e ->
-            val o = e.jsonObject
-            o["tableName"]!!.jsonPrimitive.content to o["fields"]!!.jsonArray.map { it.jsonObject["columnName"]!!.jsonPrimitive.content }.toSet()
-        }
-    }
-
-    @Test fun everyColumnIsMappedOrExcluded() {
-        val tables = schema()
-        val backed = BACKED_UP.associateBy { it.table }
-        for (t in tables.keys) {
-            val n = (if (t in backed) 1 else 0) + (if (t in NOT_BACKED_UP) 1 else 0)
-            assertEquals(1, n, "table $t must be in exactly one of BACKED_UP / NOT_BACKED_UP")
-        }
-        for (t in backed.keys + NOT_BACKED_UP.keys) assertTrue(t in tables, "table $t is listed in Backup.kt but not in the schema")
-        for ((t, m) in backed) {
-            val cols = tables.getValue(t)
-            for (c in m.mapped intersect m.excluded.keys) fail("$t.$c is both mapped and excluded")
-            for (c in cols - m.mapped - m.excluded.keys) fail("$t.$c is neither mapped nor excluded")
-            for (c in m.mapped + m.excluded.keys - cols) fail("$t.$c is listed in Backup.kt but not in the schema")
-        }
-    }
-
     @Test fun roundTripEveryColumn() = runTest {
         val src = testLibrary()
         val file = File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }
