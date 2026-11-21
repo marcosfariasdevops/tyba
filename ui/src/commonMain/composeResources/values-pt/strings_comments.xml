@@ -9,7 +9,10 @@
     <string name="player_comments_below">Comentários</string>
     <string name="comments_below_none">Sem comentários</string>
     <string name="comments_below_failed">Não foi possível carregar os comentários</string>
-    <string name="comments_replies">%1$s respostas</string>
+    <plurals name="comments_replies">
+        <item quantity="one">%1$s resposta</item>
+        <item quantity="other">%1$s respostas</item>
+    </plurals>
     <string name="comments_hide_replies">Ocultar respostas</string>
     <string name="comments_more_replies">Mais respostas</string>
     <string name="comments_pinned">Fixado</string>
