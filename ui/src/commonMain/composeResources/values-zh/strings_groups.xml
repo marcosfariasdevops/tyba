@@ -35,4 +35,12 @@
     <string name="groups_category_remove">从此分类移除 %1$s</string>
     <string name="groups_category_remove_hint">移除的频道不会再被归入此分类。</string>
     <string name="groups_kept_notice">你编辑过的分组已保留为你自己的分组</string>
+    <string name="groups_mode_all">全部</string>
+    <string name="groups_mode_chosen">手动选择</string>
+    <string name="groups_mode_name">按名称</string>
+    <string name="groups_name_terms">名称包含</string>
+    <string name="groups_name_terms_hint">用逗号分隔多个词。名称包含其中任一词的频道都在本组中，以后订阅的频道也一样。</string>
+    <string name="groups_name_terms_missing">请至少添加一个词</string>
+    <string name="groups_name_matching">当前匹配：%1$d</string>
+    <string name="groups_name_match_summary">名称包含：%1$s</string>
 </resources>

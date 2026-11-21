@@ -49,7 +49,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -270,7 +272,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             onCollapse = s::collapse, onTheater = s::toggleTheater,
                             onFullscreen = s::toggleFullscreen,
                             onPip = platform.windowMode::enterPictureInPicture,
-                            onPanel = s::togglePanel,
+                            onPanel = s::togglePanel, onChapterSeek = s::showChapters,
                             bookmarks = bookmarks, onBookmark = s::addBookmark,
                             onShoot = s::shoot, onStats = s::toggleStats, onFocusWithin = { s.controlsFocused = it }, controller = controller, scope = scope,
                             centerPlay = s.touch,
@@ -313,31 +315,33 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     val panelW = (boxW * 0.3f).coerceIn(Sizes.sidePanel, Sizes.sidePanelMax)
                     val columnW = boxW - panelW
                     val page = rememberScrollState()
+                    val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
                     Row(Modifier.fillMaxSize()) {
                         // why: the video band spans the column, letterboxed in black, so no app-coloured strips sit beside the video
                         Column(Modifier.width(columnW).verticalScroll(page)) {
                             video(Modifier.fillMaxWidth().height(playerVideoHeight(columnW, boxH)))
                             if (n != null) {
-                                Details(n, es.positionMillis, controller::seekTo)
-                                comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
+                                Details(n, es.positionMillis, seekFromPage)
+                                comments.below?.let { CommentsBelow(it, n.item, seekFromPage, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                             }
                         }
                         // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
                         Column(Modifier.width(panelW).fillMaxHeight()) {
                             if (titleBar) WindowTitleBar()
-                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW))
+                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW), requestedTab = s.requestedTab, onTabShown = s::tabShown)
                         }
                     }
                 }
                 else -> {
                     val page = rememberScrollState()
+                    val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
                     Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
                         video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, s.theater)))
                         if (n != null) Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
-                            Details(n, es.positionMillis, controller::seekTo)
+                            Details(n, es.positionMillis, seekFromPage)
                             // why: comments can page forever, so a stacked panel sits above them where it stays reachable
-                            if (s.panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)))
-                            comments.below?.let { CommentsBelow(it, n.item, controller::seekTo, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
+                            if (s.panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                            comments.below?.let { CommentsBelow(it, n.item, seekFromPage, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
                         }
                     }
                 }
@@ -355,10 +359,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     } }
 }
 
+// why: a timestamp tapped in the description or a comment sits far below the video, so the page returns to it
+private fun seekAndScrollTop(seek: (Long) -> Unit, page: ScrollState, scope: CoroutineScope, reduce: Boolean): (Long) -> Unit = { ms ->
+    seek(ms)
+    scope.launch { if (reduce) page.scrollTo(0) else page.animateScrollTo(0) }
+}
+
 private suspend fun SnackbarHostState.show(s: PlayerSnack) {
     when (s) {
         is PlayerSnack.Skipped ->
-            if (showSnackbar(getString(Res.string.player_skipped, getString(segmentLabel(s.segment.category))), getString(Res.string.player_undo)) == SnackbarResult.ActionPerformed) s.undo()
+            if (showSnackbar(getString(Res.string.player_skipped, getString(segmentLabel(s.segment.category))), getString(Res.string.player_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) s.undo()
         is PlayerSnack.AskSkip -> {
             val r = showSnackbar(
                 getString(Res.string.player_ask_skip, getString(segmentLabel(s.segment.category))),
@@ -391,6 +401,7 @@ private fun Controls(
     onFullscreen: () -> Unit,
     onPip: () -> Unit,
     onPanel: () -> Unit,
+    onChapterSeek: () -> Unit,
     bookmarks: List<Bookmark>,
     onBookmark: () -> Unit,
     onShoot: () -> Unit,
@@ -565,7 +576,10 @@ private fun Controls(
             ) {
                 SeekBar(
                     es.positionMillis, es.durationMillis, es.bufferedMillis, chapters, n.segments,
-                    onSeek = controller::seekTo, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
+                    onSeek = { ms ->
+                        if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
+                        controller.seekTo(ms)
+                    }, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
                     marks = bookmarks.map { it.positionMillis },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {

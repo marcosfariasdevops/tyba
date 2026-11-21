@@ -45,6 +45,8 @@ public data class Group(
     val allChannels: Boolean = false,
     /** The source category this group collects when auto-grouping is on; it survives a rename. */
     val autoCategory: String? = null,
+    /** When not empty, the group holds the channels whose name contains any of these terms ([matchesName], ADR 0029) instead of a chosen list. */
+    @ColumnInfo(defaultValue = "") val nameTerms: Set<String> = emptySet(),
 )
 
 /** A category belongs to the app: its members come from the source, and the user can only hide it, copy it or take channels out. */

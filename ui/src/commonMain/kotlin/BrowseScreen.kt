@@ -309,5 +309,6 @@ internal fun LazyGridScope.sourcedItems(
             },
         ),
         source = SourceBadge(names[key] ?: source, icons[key]),
+        creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
     )
 }

@@ -102,6 +102,14 @@ internal class PlayerScreenState(
     fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
     fun toggleTheater() { theater = !theater }
     fun togglePanel() { panelOpen = !panelOpen }
+
+    /** The tab the panel should switch to, set by [showChapters] and cleared by the panel once it has switched. */
+    var requestedTab by mutableStateOf<PanelTab?>(null); private set
+
+    /** A seek by chapter switches an open panel to its chapters; a closed panel stays closed. */
+    fun showChapters() { if (panelOpen) requestedTab = PanelTab.CHAPTERS }
+
+    fun tabShown() { requestedTab = null }
     fun toggleStats() { showStats = !showStats }
 
     /** Opens the note dialog at the current position, unless the item is live, loading or failed. */

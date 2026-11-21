@@ -23,6 +23,18 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -100,6 +112,9 @@ import java.time.ZoneId
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
 
+// why: a query per keystroke would reread the feed while the word is half typed
+private const val SEARCH_DEBOUNCE_MS = 250L
+
 internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.VIDEO -> Res.string.type_video
     ContentType.LIVE -> Res.string.type_live
@@ -128,7 +143,15 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val scope = rememberCoroutineScope()
     // why: the limit survives recreation, so the scroll position does too
     val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
-    remember(pager, filter.selection) { pager.setFilter(filter.selection) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var searchText by rememberSaveable { mutableStateOf("") }
+    var searched by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(searchText) {
+        if (searchText.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
+        searched = searchText.trim()
+    }
+    fun closeSearch() { searching = false; searchText = ""; searched = "" }
+    remember(pager, filter.selection, searched) { pager.setFilter(filter.selection, searched) }
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
@@ -144,6 +167,29 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val notices = LocalNotices.current
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
+    // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
+    var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.isScrollInProgress }.filter { !it }.collect {
+            followNewest = gridState.firstVisibleItemIndex <= gridState.layoutInfo.maxSpan
+        }
+    }
+    val imports by library.subscriptions.imports.collectAsState()
+    var seenImports by rememberSaveable { mutableStateOf(imports) }
+    LaunchedEffect(imports) {
+        if (imports == seenImports) return@LaunchedEffect
+        seenImports = imports
+        followNewest = true
+        gridState.scrollToItem(0)
+    }
+    val newest = items?.firstOrNull()?.let { it.publishedAtMillis ?: it.fetchedAtMillis }
+    var newestSeen by rememberSaveable(filter.selection, searched) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(newest) {
+        val seen = newestSeen
+        if (newest == null || (seen != null && newest <= seen)) return@LaunchedEffect
+        newestSeen = newest
+        if (seen != null && followNewest && !gridState.isScrollInProgress) gridState.scrollToItem(0)
+    }
     LaunchedEffect(gridState) {
         snapshotFlow {
             val info = gridState.layoutInfo
@@ -156,6 +202,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
     val shell = LocalShell.current
     fun refresh(mode: RefreshMode) {
         if (refreshing) return
+        followNewest = true
         scope.launch {
             library.refresh(mode).notices().forEach { notices.show(it, shell.nav) }
         }
@@ -172,6 +219,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 stringResource(Res.string.nav_feed),
                 filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter) { selection = it } },
             ) {
+                BarAction(Icons.Default.Search, stringResource(Res.string.feed_search), { if (searching) closeSearch() else searching = true }, active = searching, text = stringResource(Res.string.common_search))
                 if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.selection.sources.isNotEmpty())
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 LayoutAction(library, LayoutScreen.FEED, density, width)
@@ -198,6 +246,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                     }
                 }
             }
+            if (searching) FeedSearchField(searchText, { searchText = it }, ::closeSearch)
             HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
             progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
                 Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
@@ -221,18 +270,21 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
             ) {
                 val current = items
                 val layout = density?.let { GridLayout(it, width) }
-                when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed, hideWatched.value)) {
+                when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
                     FeedView.LOADING ->
                         (layout ?: GridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l) { loadingSkeletons(l) } }
                     FeedView.NO_SUBSCRIPTIONS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-                    FeedView.FILTERED_EMPTY ->
+                    FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty())
+                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.search_clear), onAction = { searchText = ""; searched = "" })
+                    else
                         EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
                     FeedView.ALL_WATCHED ->
                         EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
                     FeedView.NO_ITEMS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
                     FeedView.ITEMS -> if (current != null && layout != null) {
+                        val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
                         val zone = remember { ZoneId.systemDefault() }
                         val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState) {
@@ -243,6 +295,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
                                     )
                                 }
                             }
@@ -264,6 +317,24 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FeedSearchField(text: String, onChange: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        OutlinedTextField(
+            text, onChange,
+            Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs).widthIn(max = Sizes.formMax).fillMaxWidth()
+                .focusRequester(focus).testTag("feed-search")
+                .onPreviewKeyEvent { (it.type == KeyEventType.KeyDown && it.key == Key.Escape).also { escape -> if (escape) onClose() } },
+            placeholder = { Text(stringResource(Res.string.feed_search_hint)) },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = { IconAction(Icons.Default.Clear, stringResource(Res.string.feed_search_close), onClose) },
+            singleLine = true,
+        )
     }
 }
 

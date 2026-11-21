@@ -36,6 +36,35 @@ class ReadModelsTest {
         assertEquals(listOf(r, r2), m.membersOf(2))
     }
 
+    @Test fun nameMatchGroupTakesMatchingNamesInAnyCaseWithinItsSources() {
+        val m1 = Subscription(YOUTUBE_SOURCE, "m1", "Música Boa")
+        val m2 = Subscription(RSS_SOURCE, "m2", "MÚSICA pod")
+        val n = Subscription(YOUTUBE_SOURCE, "n", "News")
+        val model = GroupedSubscriptions(
+            listOf(Group(1, "M", 0, nameTerms = setOf("música")), Group(2, "Y", 1, sources = setOf(YOUTUBE_SOURCE), nameTerms = setOf("música", "zzz"))),
+            emptyList(), listOf(m1, m2, n), emptyList(),
+        )
+        assertEquals(listOf(m1, m2), model.membersOf(1))
+        assertEquals(listOf(m1), model.membersOf(2))
+        assertEquals(listOf("M", "Y"), model.userGroupsOf.getValue(m1.key).map { it.name })
+        assertEquals(listOf("Y"), model.alsoIn(m1.key, 1))
+        assertTrue(model.alsoIn(n.key, null).isEmpty())
+    }
+
+    @Test fun nameMatchGroupTakesLinkedCreators() {
+        val m = Subscription(YOUTUBE_SOURCE, "m", "Lofi Girl")
+        val p = Subscription(RSS_SOURCE, "p", "Her podcast")
+        val q = Subscription(RSS_SOURCE, "q", "Other")
+        val s = Subscription(YOUTUBE_SOURCE, "s", "Someone")
+        val links = creatorLinks(
+            listOf(LinkedCreator(1, "Lofi Girl", m.source, m.creatorId, 0), LinkedCreator(2, "Lofi Two", q.source, q.creatorId, 0)),
+            listOf(LinkedMember(1, m.source, m.creatorId, 0), LinkedMember(1, p.source, p.creatorId, 1), LinkedMember(2, q.source, q.creatorId, 0), LinkedMember(2, s.source, s.creatorId, 1)),
+            listOf(m, p, q, s),
+        )
+        val model = GroupedSubscriptions(listOf(Group(1, "L", 0, nameTerms = setOf("lofi"))), emptyList(), listOf(m, p, q, s), emptyList(), links)
+        assertEquals(listOf(m, p, q, s), model.membersOf(1))
+    }
+
     @Test fun unknownGroupIsEmpty() {
         assertTrue(model(emptyList()).membersOf(9).isEmpty())
         assertEquals(0, model(emptyList()).countOf(9))

@@ -76,8 +76,8 @@ internal enum class PanelTab { CHAT, PARTS, CHAPTERS, TRANSCRIPT, BOOKMARKS, UP_
 internal data class PanelTabs(val row: List<PanelTab>, val enabled: List<PanelTab>)
 
 /**
- * The tabs for an item. CHAT (chat or time-synced comments) and PARTS are drawn only when they have content, UP_NEXT unless
- * [upNextHidden]; the other drawn tabs show disabled when empty.
+ * The tabs for an item. CHAT (chat or time-synced comments) and PARTS are drawn only when they have content, BOOKMARKS only when
+ * [bookmarked] (the item has some), UP_NEXT unless [upNextHidden]; the other drawn tabs show disabled when empty.
  */
 internal fun panelTabs(
     chapters: Boolean,
@@ -88,14 +88,15 @@ internal fun panelTabs(
     upNextHidden: Boolean = false,
     transcript: Boolean = false,
     bookmarks: Boolean = false,
+    bookmarked: Boolean = true,
 ): PanelTabs = PanelTabs(
-    row = PanelTab.entries.filter { (it != PanelTab.CHAT || chat) && (it != PanelTab.PARTS || parts) && (it != PanelTab.TRANSCRIPT || transcript) && (it != PanelTab.UP_NEXT || !upNextHidden) },
+    row = PanelTab.entries.filter { (it != PanelTab.CHAT || chat) && (it != PanelTab.PARTS || parts) && (it != PanelTab.TRANSCRIPT || transcript) && (it != PanelTab.UP_NEXT || !upNextHidden) && (it != PanelTab.BOOKMARKS || bookmarked) },
     enabled = listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
         PanelTab.PARTS.takeIf { parts },
         PanelTab.CHAPTERS.takeIf { chapters },
         PanelTab.TRANSCRIPT.takeIf { transcript },
-        PanelTab.BOOKMARKS.takeIf { bookmarks },
+        PanelTab.BOOKMARKS.takeIf { bookmarks && bookmarked },
         PanelTab.UP_NEXT.takeIf { related },
         PanelTab.QUEUE.takeIf { queue },
     ).ifEmpty { listOf(PanelTab.QUEUE) },
@@ -119,6 +120,8 @@ internal fun SidePanel(
     onAddBookmark: () -> Unit,
     modifier: Modifier = Modifier,
     thumbnail: Dp = Sizes.rowThumbnail,
+    requestedTab: PanelTab? = null,
+    onTabShown: () -> Unit = {},
 ) {
     val entries by player.library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
@@ -126,8 +129,9 @@ internal fun SidePanel(
     val chapters = n.detail?.chapters.orEmpty()
     val upNext = rememberUpNext(n.detail, n.item.source)
     val related = upNext.items
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden, n.transcript.isNotEmpty(), !isLive(n))
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
+    LaunchedEffect(requestedTab) { requestedTab?.let { picked = it; onTabShown() } }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
@@ -214,6 +218,8 @@ private fun ChapterList(
     val list = rememberLazyListState()
     // why: opening the tab mid-video lands on the chapter playing now, not the first one
     LaunchedEffect(Unit) { if (currentIndex > 0) list.scrollToItem(currentIndex) }
+    // why: playback and seeks move the current chapter, and the list keeps it in view
+    LaunchedEffect(currentIndex) { if (currentIndex >= 0) list.animateScrollToItem(currentIndex) }
     LazyColumn(modifier, list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
         itemsIndexed(chapters) { i, c ->
             val start = (c.startSeconds * 1000).toLong()

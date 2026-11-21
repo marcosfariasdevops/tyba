@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -17,6 +18,26 @@ class DistractionsTest {
         FeedItem("a", "short", "c", "n", ContentType.VIDEO, "s", "u", publishedAtMillis = 2, short = true),
         FeedItem("a", "live", "c", "n", ContentType.LIVE, "l", "u", publishedAtMillis = 1),
     )
+
+    @Test fun theFeedLeavesOutMembersOnlyWhenHidden() = runBlocking {
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
+        l.db.feed().upsertAll(items + FeedItem("a", "members", "c", "n", ContentType.VIDEO, "m", "u", publishedAtMillis = 0, membersOnly = true))
+        assertEquals(listOf("video", "short", "live", "members"), l.ids())
+        l.set(HideMembersOnlyPref, true)
+        assertEquals(listOf("video", "short", "live"), l.ids())
+    }
+
+    @Test fun hidesMembersOnlyItemsAndPostsOnEverySurface() {
+        val d = Distractions(hideMembersOnly = true)
+        val members = Item("m", ContentType.VIDEO, "t", "u", membersOnly = true).candidate("")
+        for (s in Surface.entries) assertTrue(d.hides(s, members), s.name)
+        assertFalse(d.hides(Surface.FEED, Item("m", ContentType.VIDEO, "t", "u").candidate("")))
+        assertFalse(Distractions().hides(Surface.FEED, members))
+        assertTrue(d.hidesPost(Post("p", "u", membersOnly = true)))
+        assertFalse(d.hidesPost(Post("p", "u")))
+        assertFalse(Distractions().hidesPost(Post("p", "u", membersOnly = true)))
+    }
 
     private suspend fun Library.ids() = feed(FeedFilter()).first().map { it.itemId }
 
