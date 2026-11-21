@@ -59,4 +59,7 @@
     <string name="groups_unban">Unban</string>
     <string name="groups_unban_a11y">Unban %1$s</string>
     <string name="groups_has_rule">Has a rule</string>
+    <string name="groups_channel_search">Search channels</string>
+    <string name="groups_selected_count">%1$d selected</string>
+    <string name="groups_channels_none">No channels match</string>
 </resources>
