@@ -47,8 +47,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import kotlinx.coroutines.flow.MutableSharedFlow
 import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
+import io.gitlab.marcosfariasdev.tyba.ui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
 import java.awt.SystemTray
+import java.io.File
 
 internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
 
@@ -61,8 +63,10 @@ private suspend fun announceTrayOnce(library: Library, tray: TrayState) {
 }
 
 fun main() {
-    val library = openLibrary(desktopDataDir())
     val scope = MainScope()
+    val crashLog = File(desktopDataDir(), "crash.log")
+    installCrashLog(crashLog, scope) { outOfMemoryNotice(crashLog.path) }
+    val library = openLibrary(desktopDataDir())
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }
