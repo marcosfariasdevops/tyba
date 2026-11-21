@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.loadSvgPainter
 import androidx.compose.ui.unit.Density
@@ -162,7 +163,9 @@ fun main() {
             LaunchedEffect(visible, raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
-            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
+            // why: remember keeps the first controls, so they must call the latest close, not the one built before the pref loaded
+            val currentClose by rememberUpdatedState(close)
+            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, { currentClose() }, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
                 App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable, openFeed = feedRequests)
                 if (controls != null) ResizeEdges(state)
