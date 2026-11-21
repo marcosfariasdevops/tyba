@@ -231,7 +231,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                 linkedIn?.let { l ->
                                     Text(
                                         stringResource(Res.string.creator_part_of, l.name),
-                                        Modifier.clickable(onClickLabel = stringResource(Res.string.creator_open), role = Role.Button) { shell.openCreator(CreatorRoute(l.id, l.name)) },
+                                        Modifier.clickable(onClickLabel = stringResource(Res.string.creator_open), role = Role.Button) { shell.nav.openCreator(CreatorRoute(l.id, l.name)) },
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                                     )
                                 }
