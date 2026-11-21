@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import io.gitlab.marcosfariasdev.tyba.core.player.AppShortcut
@@ -40,7 +42,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -54,12 +55,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -274,14 +273,9 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                             ) {
                                 val back = navigator::back
                                 composable(Routes.FEED) {
-                                    val ss = rememberSearchSources(library)
                                     FeedScreen(
                                         library, onOpenSubscriptions = navigator::openSubscriptions,
-                                        search = search.feedQuery, onClearSearch = search::clearFeedSearch,
-                                        onSearch = {
-                                            search.startFeedSearch(ss.trigger, ss.keys, focus = topNav)
-                                            if (!topNav) navigator.select(Destination.Browse)
-                                        },
+                                        onSearchSources = { q -> search.submit(q); navigator.showSearch() },
                                     )
                                 }
                                 composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
@@ -310,7 +304,6 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     library = library,
                     search = search,
                     onSearch = { q -> search.submit(q); navigator.showSearch() },
-                    onFeed = { navigator.select(Destination.Feed) },
                     onHome = { navigator.select(Destination.Feed) },
                     content = content,
                 ) else if (rail) Column(Modifier.fillMaxSize()) {

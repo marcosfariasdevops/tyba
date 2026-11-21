@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Check
@@ -10,13 +15,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.ScrollState
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
@@ -80,9 +78,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -186,21 +181,55 @@ internal val LocalToolbar = staticCompositionLocalOf { false }
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
  * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
+ * A [search] shows as a field before the actions where the screen is wide enough; on a narrower one it is an action that turns the bar into the field.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppBar(
     title: String,
     onBack: (() -> Unit)? = null,
     filters: (@Composable () -> Unit)? = null,
+    search: SearchSpec? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    if (search == null) return BarRow(title, onBack, filters, null, null, actions)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = maxWidth
+        val wide = width >= Sizes.searchExpanded
+        Column {
+            if (!wide && search.open) {
+                OpenSearchBar(search)
+                filters?.invoke()
+            } else BarRow(title, onBack, filters, search, if (wide) min(Sizes.headerSearch, width * 0.4f) else null, actions)
+        }
+    }
+}
+
+/** [AppBar] without its open narrow search: [fieldWidth] is the width of the search field shown in the bar, null for the search action instead. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BarRow(
+    title: String,
+    onBack: (() -> Unit)?,
+    filters: (@Composable () -> Unit)?,
+    search: SearchSpec?,
+    fieldWidth: Dp?,
+    actions: @Composable RowScope.() -> Unit,
+) {
     val shell = LocalShell.current
+    val searchSlot: @Composable () -> Unit = {
+        if (search != null) {
+            if (fieldWidth != null) SearchPill(search, Modifier.width(fieldWidth), height = if (LocalToolbar.current) Sizes.toolbarSearch else Sizes.searchPill)
+            else BarAction(Icons.Default.Search, search.hint, search.onOpen, text = stringResource(Res.string.common_search))
+        }
+    }
     if (shell.topNav && onBack == null) {
         CompositionLocalProvider(LocalToolbar provides true) {
             Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { filters?.invoke() }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically, content = actions)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    searchSlot()
+                    actions()
+                }
             }
         }
         return
@@ -221,7 +250,10 @@ internal fun AppBar(
         actions = {
             // why: a sub-screen under the desktop header gets the same labelled toolbar buttons as a top-level screen
             CompositionLocalProvider(LocalToolbar provides shell.topNav) {
-                Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically, actions)
+                Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically) {
+                    searchSlot()
+                    actions()
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),

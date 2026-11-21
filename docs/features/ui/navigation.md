@@ -30,9 +30,13 @@ Opened from any creator name, a subscription card, a Browse channel chip or the 
 
 Playlists opens a source playlist page. Community posts are read-only (text, images, counts, embedded video, poll results; no voting or comments); a card opens the post in the browser. Members-only items get an outline and a lock everywhere (cards, posts, lists), and the player says the video is for members. The page opens from cache, then refreshes in place.
 
+## Screen search
+
+Feed, History, Settings and Browse (outside the desktop header) search the same way: a pill field in the screen's bar, before its actions, where the screen is at least 600dp wide; below that a search action that turns the bar into the field, focused with the keyboard open, and back or the arrow ends the search. Feed's search filters the feed in place; its field and its no-match state offer the same query to Browse search across the sources.
+
 ## Desktop header
 
-From 1100dp of window width the desktop build shows one header: wordmark, the three destinations as a connected button group, a search field and Settings. Its search field is the only search bar there: it runs its query in Browse across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. `!loc term` filters the Feed locally instead of searching Browse, and the Feed's search button puts `!loc ` in the field and focuses it (on a phone or rail it opens Browse search with `!loc ` filled in). The player floats as a card in the bottom-right corner instead of the mini-player strip. Under Auto, narrower desktop windows fall back to the rail.
+From 1100dp of window width the desktop build shows one header: wordmark, the three destinations as a connected button group, a search field and Settings. The header's field is Browse's search: it runs its query across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Under Auto, narrower desktop windows fall back to the rail.
 
 The desktop window is undecorated: the header is its title bar (below 1100dp, and over the expanded player, a slim title bar with the wordmark takes its place). Drag it to move the window, double-click it to maximize or restore; minimize, maximize/restore and close sit at its right end. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.
 

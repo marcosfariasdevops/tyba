@@ -25,4 +25,5 @@
     <string name="feed_empty_all_watched">You've watched everything here</string>
     <string name="feed_search">Search the feed</string>
     <string name="feed_search_empty">Nothing in the feed matches “%1$s”.</string>
+    <string name="feed_search_sources">Search your sources</string>
 </resources>

@@ -1,10 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,8 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.SEARCH_TRIGGERS
 import io.gitlab.marcosfariasdev.tyba.core.library.normalizeSearchKey
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
-import io.gitlab.marcosfariasdev.tyba.core.library.FEED_SEARCH_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeysWithFeed
+import io.gitlab.marcosfariasdev.tyba.core.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -39,20 +34,18 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
     val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val texts = LocalExtensionTexts.current
     val sourceNames = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
-    val feedName = stringResource(Res.string.search_keys_feed)
-    val names = mapOf(FEED_SEARCH_SOURCE to feedName) + sourceNames
-    val defaults = searchKeysWithFeed(sourceNames, emptyMap())
-    val effective = searchKeysWithFeed(sourceNames, overrides)
+    val defaults = searchKeys(sourceNames, emptyMap())
+    val effective = searchKeys(sourceNames, overrides)
     Section(SettingsSection.SEARCH_KEYS, shown) {
-        SettingNote(stringResource(Res.string.search_keys_hint, "${trigger.value}${effective.getValue(searchable.firstOrNull()?.key ?: FEED_SEARCH_SOURCE)} gta"))
+        searchable.firstOrNull()?.let { SettingNote(stringResource(Res.string.search_keys_hint, "${trigger.value}${effective.getValue(it.key)} gta")) }
         ChoiceRow(stringResource(Res.string.search_keys_trigger), options = SEARCH_TRIGGERS.map { it to it }, selected = trigger.value) { trigger.set(it) }
-        (listOf<BrowseSource?>(null) + searchable).forEach { s ->
-            val id = s?.key ?: FEED_SEARCH_SOURCE
-            val name = names.getValue(id)
+        searchable.forEach { s ->
+            val id = s.key
+            val name = sourceNames.getValue(id)
             val mine = effective.getValue(id)
             // the first source in order keeps a shared key, so only the later one is flagged
             val clash = effective.entries.firstOrNull { it.key != id && it.value == mine }?.key
-            SettingRow(name, leading = { if (s != null) ExtensionIcon(name, pngDataUriBytes(s.icon)) else Icon(Icons.Default.Search, null) }, modifier = Modifier.testTag("search-key-$id")) {
+            SettingRow(name, leading = { ExtensionIcon(name, pngDataUriBytes(s.icon)) }, modifier = Modifier.testTag("search-key-$id")) {
                 OutlinedTextField(
                     value = overrides[id].orEmpty(),
                     onValueChange = { v -> scope.launch { library.set(searchKeyPref(id), normalizeSearchKey(v)) } },
@@ -60,7 +53,7 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
                     singleLine = true,
                     placeholder = { Text(defaults.getValue(id)) },
                     isError = clash != null,
-                    supportingText = clash?.let { c -> { Text(stringResource(Res.string.search_keys_duplicate, names.getValue(c))) } },
+                    supportingText = clash?.let { c -> { Text(stringResource(Res.string.search_keys_duplicate, sourceNames.getValue(c))) } },
                 )
             }
         }
