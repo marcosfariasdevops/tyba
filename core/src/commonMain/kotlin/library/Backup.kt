@@ -16,7 +16,8 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-public const val BACKUP_VERSION: Int = 1
+/** 2: linked creators (ADR 0025). */
+public const val BACKUP_VERSION: Int = 2
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
 public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
@@ -129,6 +130,8 @@ public class BackupRejected(message: String) : Exception(message)
     val excluded: List<BItemKey> = emptyList(),
 )
 @Serializable internal data class BItemKey(val source: String, val itemId: String)
+/** [members] in link order; [avatar] the member whose avatar shows. */
+@Serializable internal data class BCreator(val name: String, val avatar: BKey? = null, val createdAtMillis: Long = 0, val members: List<BKey> = emptyList())
 @Serializable internal data class BFolder(val name: String, val createdAtMillis: Long = 0)
 @Serializable internal data class Backup(
     val version: Int,
@@ -146,6 +149,8 @@ public class BackupRejected(message: String) : Exception(message)
     val folders: List<BFolder> = emptyList(),
     /** Null in backups made before watch sessions existed. */
     val watchSessions: List<BWatchSession>? = null,
+    /** Linked creators; empty in backups before version 2. */
+    val creators: List<BCreator> = emptyList(),
 )
 
 /** One backed-up table: [mapped] columns travel; [excluded] maps every other column to why it does not. Together they are every column of [table]. */
@@ -174,6 +179,9 @@ internal val BACKED_UP: List<TableMapping> = listOf(
         )),
     TableMapping("playlists", setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar", "rules"),
         mapOf("id" to "the restore inserts new ids")),
+    TableMapping("linked_creators", setOf("name", "avatarSource", "avatarCreatorId", "createdAtMillis"), mapOf("id" to "the restore inserts new ids")),
+    TableMapping("linked_members", setOf("source", "creatorId"),
+        mapOf("linkId" to "travels inside BCreator.members; re-linked to the restored creator", "position" to "the order of BCreator.members")),
     TableMapping("playlist_folders", setOf("name", "createdAtMillis"), mapOf("id" to "the restore inserts new ids")),
     TableMapping("playlist_folder_members", emptySet(),
         mapOf("folderId" to "travels as BPlaylist.folders, indexes into Backup.folders", "playlistId" to "travels inside BPlaylist")),
@@ -258,6 +266,18 @@ internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis,
 )
 
+internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedMember>): List<BCreator> {
+    val byLink = members.groupBy { it.linkId }
+    return creators.map { c ->
+        BCreator(
+            name = c.name,
+            avatar = if (c.avatarSource != null && c.avatarCreatorId != null) BKey(c.avatarSource, c.avatarCreatorId) else null,
+            createdAtMillis = c.createdAtMillis,
+            members = byLink[c.id].orEmpty().sortedBy { it.position }.map { BKey(it.source, it.creatorId) },
+        )
+    }
+}
+
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 public suspend fun Library.exportBackup(): ByteArray {
@@ -281,6 +301,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         partProgress = db.partProgress().list().map { it.toWire() },
         folders = folders.map { BFolder(it.name, it.createdAtMillis) },
         watchSessions = db.watchSessions().list().map { it.toWire() },
+        creators = creatorsToWire(db.creators().list(), db.creators().listMembers()),
     )
     val out = ByteArrayOutputStream()
     GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
@@ -323,7 +344,7 @@ public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = de
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
 
-/** Replaces subscriptions, groups, grants, watch history, watch sessions, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists or watch sessions (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, linked creators, grants, watch history, watch sessions, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists or watch sessions (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
     val b = preview.backup
     var dropped = 0
@@ -336,6 +357,16 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             for (g in b.groups) {
                 val id = db.groups().insert(g.toEntity())
                 db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
+            }
+            db.creators().deleteAll()
+            val linked = mutableSetOf<SubKey>()
+            for (c in b.creators) {
+                // why: a subscription is in at most one creator and a creator has one per source, so a member breaking either is dropped
+                val keys = c.members.map { SubKey(it.source, it.creatorId) }.filter { it in present && it !in linked }.distinctBy { it.source }
+                if (keys.size < 2) continue
+                linked += keys
+                val id = db.creators().insert(LinkedCreator(name = c.name, avatarSource = c.avatar?.source, avatarCreatorId = c.avatar?.creatorId, createdAtMillis = c.createdAtMillis))
+                db.creators().putMembers(keys.mapIndexed { i, k -> LinkedMember(id, k.source, k.creatorId, i) })
             }
             dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
             db.settings().deleteSynced()

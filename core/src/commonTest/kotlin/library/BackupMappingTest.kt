@@ -53,6 +53,8 @@ class BackupMappingTest {
         src.db.subscriptions().insertIgnore(listOf(a, b))
         val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac"))
         src.db.groups().addMembers(listOf(GroupMember(g, a.source, a.creatorId), GroupMember(g, b.source, b.creatorId)))
+        val linked = src.db.creators().insert(LinkedCreator(name = "AB", avatarSource = b.source, avatarCreatorId = b.creatorId, createdAtMillis = 14))
+        src.db.creators().putMembers(listOf(LinkedMember(linked, b.source, b.creatorId, 0), LinkedMember(linked, a.source, a.creatorId, 1)))
         src.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY, addedAtMillis = 77)))
         src.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         src.db.settings().put(Setting("theme", "dark"))
@@ -87,6 +89,8 @@ class BackupMappingTest {
     }
         assertEquals(members(src), members(dst))
         assertEquals(setOf(Triple("G", "rss", "ca"), Triple("G", "youtube", "cb")), members(dst))
+        assertEquals(src.db.creators().list().map { it.copy(id = 0) }, dst.db.creators().list().map { it.copy(id = 0) })
+        assertEquals(src.db.creators().listMembers().map { it.copy(linkId = 0) }, dst.db.creators().listMembers().map { it.copy(linkId = 0) })
         assertEquals(src.db.extensions().listRepos().map { it.copy(addedAtMillis = t0) }, dst.db.extensions().listRepos().map { it.copy(addedAtMillis = t0) })
         assertEquals(t0, dst.db.extensions().listRepos().single { it.url == "http://repo" }.addedAtMillis)
         assertEquals(src.db.extensions().listGrants(), dst.db.extensions().listGrants())

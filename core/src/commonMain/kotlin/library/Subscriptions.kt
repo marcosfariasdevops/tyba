@@ -46,9 +46,14 @@ public class Subscriptions internal constructor(private val library: Library) {
         return created
     }
 
-    /** Feed items and memberships go with the row through the foreign-key cascade. */
+    /** Feed items and memberships go with the row through the foreign-key cascade; a creator left with one subscription goes too. */
     public suspend fun remove(source: String, creatorId: String) {
-        db.subscriptions().delete(source, creatorId)
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                db.subscriptions().delete(source, creatorId)
+                db.creators().prune()
+            }
+        }
     }
 
     /** Adds [subs] that are not subscribed yet and puts members into groups by name (creating missing groups at the end). */
