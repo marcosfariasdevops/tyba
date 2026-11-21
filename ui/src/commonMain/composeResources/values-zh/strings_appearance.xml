@@ -38,6 +38,8 @@
     <string name="appearance_quality_original">原图</string>
     <string name="appearance_interface_tablet">平板</string>
     <string name="appearance_interface_phone">手机</string>
+    <string name="library_start">媒体库打开时显示</string>
+    <string name="library_start_hint">应用启动时媒体库显示的分区</string>
     <string name="close_minimizes">关闭时最小化</string>
     <string name="close_minimizes_tray_hint">关闭窗口后 Tyba 会留在系统托盘中，而不是退出。可通过托盘图标退出。</string>
     <string name="close_minimizes_hint">关闭窗口会最小化 Tyba，而不是退出。你的桌面没有系统托盘。</string>

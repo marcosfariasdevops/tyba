@@ -67,6 +67,7 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.THEME, shown) { ThemeRows(library) }
     Section(SettingsSection.LAYOUT, shown) {
         InterfaceRow(library)
+        LibraryStartRow(library)
         if (LocalDesktop.current) CloseRow(library)
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
@@ -104,6 +105,18 @@ private fun CloseRow(library: Library) {
     val minimizes = rememberPref(library, CloseMinimizesPref)
     val hint = if (LocalTray.current) Res.string.close_minimizes_tray_hint else Res.string.close_minimizes_hint
     Box(Modifier.testTag("close-minimizes")) { SwitchRow(stringResource(Res.string.close_minimizes), stringResource(hint), minimizes.value, onChange = minimizes::set) }
+}
+
+@Composable
+private fun LibraryStartRow(library: Library) {
+    val start = rememberPref(library, StartSectionPref)
+    Box(Modifier.testTag("library-start")) {
+        ChoiceRow(
+            stringResource(Res.string.library_start), stringResource(Res.string.library_start_hint),
+            LibrarySection.entries.map { it to stringResource(it.label) },
+            start.value,
+        ) { start.set(it) }
+    }
 }
 
 @Composable
@@ -174,6 +187,7 @@ internal val AppearanceSearch = listOf(
     SettingEntry(SettingsSection.THEME, Res.string.appearance_palette, Res.string.appearance_palette_hint),
     SettingEntry(SettingsSection.THEME, Res.string.appearance_mode),
     SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint),
+    SettingEntry(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint),
     SettingEntry(SettingsSection.LAYOUT, Res.string.close_minimizes, Res.string.close_minimizes_hint),
     SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, Res.string.appearance_layout_hint),
     SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_history, Res.string.appearance_layout_hint),
