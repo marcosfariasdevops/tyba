@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeVariant
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
@@ -70,6 +71,34 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
         if (LocalDesktop.current) CloseRow(library)
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
+        PrototypeRows(library)
+    }
+}
+
+// TODO(#103): the two prototype switches; removed once a variant of each is picked
+@Composable
+private fun PrototypeRows(library: Library) {
+    SettingNote(stringResource(Res.string.proto_title))
+    val off = PrototypeVariant.OFF to stringResource(Res.string.proto_off)
+    Box(Modifier.testTag("proto-feed-view")) {
+        ChoiceRow(
+            Setting.protoFeedView, library,
+            listOf(
+                off,
+                PrototypeVariant.A to stringResource(Res.string.proto_feed_a), PrototypeVariant.B to stringResource(Res.string.proto_feed_b),
+                PrototypeVariant.C to stringResource(Res.string.proto_feed_c), PrototypeVariant.D to stringResource(Res.string.proto_feed_d),
+            ),
+        )
+    }
+    Box(Modifier.testTag("proto-chrome")) {
+        ChoiceRow(
+            Setting.protoChrome, library,
+            listOf(
+                off,
+                PrototypeVariant.A to stringResource(Res.string.proto_chrome_a), PrototypeVariant.B to stringResource(Res.string.proto_chrome_b),
+                PrototypeVariant.C to stringResource(Res.string.proto_chrome_c), PrototypeVariant.D to stringResource(Res.string.proto_chrome_d),
+            ),
+        )
     }
 }
 

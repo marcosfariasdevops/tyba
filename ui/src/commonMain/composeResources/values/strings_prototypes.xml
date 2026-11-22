@@ -1,0 +1,16 @@
+<resources>
+    <string name="proto_title">Prototypes (temporary)</string>
+    <string name="proto_feed_view">Feed View button</string>
+    <string name="proto_chrome">Tablet chrome</string>
+    <string name="proto_off">Off (today)</string>
+    <string name="proto_feed_a">A: sheet on phone, popover elsewhere, tabs</string>
+    <string name="proto_feed_b">B: popover everywhere, segmented tabs</string>
+    <string name="proto_feed_c">C: side sheet from the right</string>
+    <string name="proto_feed_d">D: inline panel under the bar</string>
+    <string name="proto_chrome_a">A: top bar on the content colour</string>
+    <string name="proto_chrome_b">B: both on content colour, divider</string>
+    <string name="proto_chrome_c">C: rail owns the top-left corner</string>
+    <string name="proto_chrome_d">D: content as a rounded card</string>
+    <string name="feed_view">View</string>
+    <string name="feed_view_actions">Actions</string>
+</resources>

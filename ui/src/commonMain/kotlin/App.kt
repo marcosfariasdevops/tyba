@@ -18,6 +18,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.appearance
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeChromePref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeVariant
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -187,6 +191,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val search = remember { BrowseSession(library, scope) }
         LaunchedEffect(library) { library.start { name, bytes -> writeAutoBackup(library, name, bytes) } }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
+        val chromeVariant = rememberPref(library, PrototypeChromePref).value
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
             if (desktop) PipOverlay(player, window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
@@ -313,7 +318,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
+            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi, LocalChromeVariant provides chromeVariant) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, navigator.highlighted(d)) { navigator.select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings, navigator::selectSettings),
@@ -322,12 +327,11 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     onSearch = { q -> search.submit(q); navigator.showSearch() },
                     onHome = { navigator.select(Destination.Feed) },
                     content = content,
-                ) else if (rail) Column(Modifier.fillMaxSize()) {
-                    WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
-                    Row(Modifier.weight(1f)) {
+                ) else if (rail) {
+                    val railNav: @Composable () -> Unit = {
                         WideNavigationRail(
                             Modifier.width(Sizes.rail).fillMaxHeight(),
-                            colors = WideNavigationRailDefaults.colors(containerColor = chrome),
+                            colors = WideNavigationRailDefaults.colors(containerColor = if (chromeVariant == PrototypeVariant.B) MaterialTheme.colorScheme.surface else chrome),
                         ) {
                             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                                 for (d in Destination.entries) WideNavigationRailItem(
@@ -346,8 +350,33 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 )
                             }
                         }
-                        // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                        content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
+                    }
+                    // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+                    val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
+                    // TODO(#103): chrome prototype; OFF, A and B share today's layout, C and D rearrange it
+                    when (chromeVariant) {
+                        PrototypeVariant.C -> Row(Modifier.fillMaxSize()) {
+                            railNav()
+                            Column(Modifier.weight(1f)) {
+                                WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                                content(Modifier.weight(1f).then(navInsets))
+                            }
+                        }
+                        PrototypeVariant.D -> Column(Modifier.fillMaxSize()) {
+                            WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                            Row(Modifier.weight(1f).background(chrome)) {
+                                railNav()
+                                Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
+                            }
+                        }
+                        else -> Column(Modifier.fillMaxSize()) {
+                            WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                            Row(Modifier.weight(1f)) {
+                                railNav()
+                                if (chromeVariant == PrototypeVariant.B) Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                                content(Modifier.weight(1f).then(navInsets))
+                            }
+                        }
                     }
                 } else Column(Modifier.fillMaxSize()) {
                     WindowTitleBar(onHome = { navigator.select(Destination.Feed) })

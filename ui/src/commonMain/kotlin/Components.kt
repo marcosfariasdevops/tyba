@@ -104,6 +104,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeVariant
 import io.gitlab.marcosfariasdev.tyba.core.library.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
@@ -165,6 +166,9 @@ internal class Shell(val nav: Navigator, val layout: NavLayout, val wide: Boolea
 }
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
+
+// TODO(#103): read by the app bar; removed with the chrome prototype
+internal val LocalChromeVariant = staticCompositionLocalOf { PrototypeVariant.OFF }
 
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
@@ -235,7 +239,9 @@ private fun BarRow(
         return
     }
     // why: under the desktop header a sub-screen's title sits on the content surface, or two chrome bands stack
-    val chrome = if (shell.topNav) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    // TODO(#103): the chrome prototype's A, B, C and D all put the top bar on the content colour on a rail layout
+    val chromeVariant = LocalChromeVariant.current
+    val chrome = if (shell.topNav || (shell.rail && chromeVariant != PrototypeVariant.OFF)) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail
     TopAppBar(

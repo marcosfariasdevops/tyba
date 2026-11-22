@@ -1,0 +1,16 @@
+<resources>
+    <string name="proto_title">Protótipos (temporário)</string>
+    <string name="proto_feed_view">Botão Ver do feed</string>
+    <string name="proto_chrome">Moldura do tablet</string>
+    <string name="proto_off">Desligado (atual)</string>
+    <string name="proto_feed_a">A: folha no celular, popover nos demais, abas</string>
+    <string name="proto_feed_b">B: popover em todo lugar, abas segmentadas</string>
+    <string name="proto_feed_c">C: painel lateral pela direita</string>
+    <string name="proto_feed_d">D: painel embutido sob a barra</string>
+    <string name="proto_chrome_a">A: barra superior na cor do conteúdo</string>
+    <string name="proto_chrome_b">B: ambos na cor do conteúdo, divisor</string>
+    <string name="proto_chrome_c">C: o rail ocupa o canto superior esquerdo</string>
+    <string name="proto_chrome_d">D: conteúdo como cartão arredondado</string>
+    <string name="feed_view">Ver</string>
+    <string name="feed_view_actions">Ações</string>
+</resources>

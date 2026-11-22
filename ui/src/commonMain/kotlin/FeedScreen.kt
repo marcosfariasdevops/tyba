@@ -74,6 +74,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.saved
 import io.gitlab.marcosfariasdev.tyba.core.library.scopeChoices
 import io.gitlab.marcosfariasdev.tyba.core.library.within
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeFeedViewPref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeVariant
+import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshProgress
@@ -197,8 +200,17 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val sources = subs.orEmpty().map { it.source }.distinct()
 
     val hideWatched = rememberPref(library, HideWatchedPref)
+    // TODO(#103): prototype switch for the View button; the else branches below are today's bar
+    val proto = rememberPref(library, PrototypeFeedViewPref).value
+    var viewOpen by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
+        val viewSpec = FeedViewSpec(
+            sources, installed, filter.selection.sources, { selection = filter.toggleSource(it) },
+            hideWatched.value, hideWatched::set,
+            density ?: LayoutScreen.FEED.default, width.value.toInt(), { d -> scope.launch { library.setDensity(LayoutScreen.FEED, d) } },
+            refreshing, { viewOpen = false; refresh(RefreshMode.ALL) },
+        )
         Column(Modifier.fillMaxSize()) {
             val toSources = stringResource(Res.string.feed_search_sources)
             AppBar(
@@ -209,6 +221,13 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
                 ),
             ) {
+                if (proto != PrototypeVariant.OFF) {
+                    BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
+                    if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
+                    else if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
+                    FeedViewButton(proto, viewSpec, viewOpen) { viewOpen = it }
+                    return@AppBar
+                }
                 if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.selection.sources.isNotEmpty())
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 LayoutAction(library, LayoutScreen.FEED, density, width)
@@ -237,6 +256,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     }
                 }
             }
+            FeedViewInline(proto, viewSpec, viewOpen)
             HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
             progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
                 Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
@@ -298,17 +318,25 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                 }
             }
         }
+        if (proto != PrototypeVariant.OFF) FeedViewOverlay(proto, viewSpec, viewOpen) { viewOpen = false }
     }
 
     if (sourceSheet) ModalBottomSheet({ sourceSheet = false }) {
         Column(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.xxl)) {
-            Text(stringResource(Res.string.feed_filter_sources), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                sources.forEach { s ->
-                    val label = sourceLabel(s, installed)
-                    FilterChip(s in filter.selection.sources, { selection = filter.toggleSource(s) }, { Text(label) })
-                }
-            }
+            SourceChips(sources, installed, filter.selection.sources) { selection = filter.toggleSource(it) }
+        }
+    }
+}
+
+/** The source chips of the filter sheet, shared with the prototype View overlay. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SourceChips(sources: List<String>, installed: List<InstalledExtension>, picked: Set<String>, onToggle: (String) -> Unit) {
+    Text(stringResource(Res.string.feed_filter_sources), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        sources.forEach { s ->
+            val label = sourceLabel(s, installed)
+            FilterChip(s in picked, { onToggle(s) }, { Text(label) })
         }
     }
 }
