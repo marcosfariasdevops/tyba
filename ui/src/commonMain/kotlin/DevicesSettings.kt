@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
@@ -86,7 +88,10 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.THIS_DEVICE, shown) { ThisDeviceCard(library) }
+    Section(SettingsSection.THIS_DEVICE, shown) {
+        ThisDeviceCard(library)
+        LocalBackgroundReach.current?.let { ReachableRows(library, it) }
+    }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(library) }
     Section(SettingsSection.SYNC_DATA, shown) { SyncDataChips(library) }
     Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
@@ -159,6 +164,30 @@ private fun ThisDeviceCard(library: Library) {
     )
     if (pairing) PairDialog(library) { pairing = false }
 }
+
+// why: only where the platform can keep running in the background (Android, ADR 0038); asking for the battery exemption happens when the switch is turned on, never earlier
+@Composable
+private fun ReachableRows(library: Library, reach: BackgroundReach) {
+    val on = rememberPref(library, SyncReachablePref)
+    val exempt by reach.batteryExempt.collectAsState()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Box(Modifier.testTag("reachable")) {
+        SwitchRow(Setting.devicesReachable, on.value) { v ->
+            on.set(v)
+            if (v && !exempt) reach.requestBatteryExemption()
+        }
+    }
+    if (on.value) {
+        SettingRow(
+            Setting.devicesBattery, stringResource(if (exempt) Res.string.devices_battery_ok else Res.string.devices_battery_off), Modifier.testTag("battery"),
+        ) {
+            if (!exempt) TextButton({ reach.requestBatteryExemption() }, Modifier.testTag("battery-ask")) { Text(stringResource(Res.string.devices_battery_ask)) }
+        }
+        SettingRow(Setting.devicesBatteryHelp, modifier = Modifier.testTag("battery-help"), onClick = { uri.openUri(DONT_KILL_MY_APP) })
+    }
+}
+
+private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com"
 
 @Composable
 private fun reachLine(on: Boolean, port: Int?, paused: Boolean): String {

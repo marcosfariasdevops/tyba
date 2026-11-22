@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
 import kotlinx.coroutines.flow.first
@@ -73,5 +74,45 @@ class DevicesSettingsTest {
         setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-scan").performClick()
         assertEquals(1, scans)
+    }
+
+    private class FakeReach(exempt: Boolean) : BackgroundReach {
+        override val batteryExempt = kotlinx.coroutines.flow.MutableStateFlow(exempt)
+        var asked = 0
+        override fun requestBatteryExemption() { asked++ }
+    }
+
+    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) =
+        setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } } }
+
+    @Test
+    fun theReachableSwitchIsHiddenWithoutPlatformSupport() = runComposeUiTest {
+        showWith(testLibrary(), null)
+        onNodeWithTag("reachable").assertDoesNotExist()
+    }
+
+    @Test
+    fun turningReachableOnSetsItAndAsksForTheBatteryExemption() = runComposeUiTest {
+        val library = testLibrary()
+        val reach = FakeReach(exempt = false)
+        showWith(library, reach)
+        onNodeWithTag("battery").assertDoesNotExist()
+        onNodeWithTag("reachable").performScrollTo().performClick()
+        waitUntil { runBlocking { library.pref(SyncReachablePref).first() } }
+        assertEquals(1, reach.asked)
+        onNodeWithTag("battery-ask").performScrollTo().performClick()
+        assertEquals(2, reach.asked)
+        onNodeWithTag("battery-help").assertExists()
+    }
+
+    @Test
+    fun anExemptDeviceIsNotAskedAgain() = runComposeUiTest {
+        val library = testLibrary()
+        val reach = FakeReach(exempt = true)
+        showWith(library, reach)
+        onNodeWithTag("reachable").performScrollTo().performClick()
+        waitUntil { runBlocking { library.pref(SyncReachablePref).first() } }
+        assertEquals(0, reach.asked)
+        onNodeWithTag("battery-ask").assertDoesNotExist()
     }
 }

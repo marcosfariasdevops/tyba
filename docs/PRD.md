@@ -47,6 +47,8 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Handoff: a device with nothing playing takes up what another played in the last 6 hours, paused at its position; playing it there pauses the other device.
 - Each device picks what it syncs and can pause ([ADR 0031](adr/0031-selective-sync.md)): one switch per data type (settings, subscriptions and groups, playlists and bookmarks, history and progress, queue, extensions, feed cache, handoff); a type that is off is neither sent nor taken there, and turning it back on fetches it again in full. A status view shows each device's state, pending changes and catch-up progress, with Sync now.
 
+- Android can stay reachable in the background ([ADR 0038](adr/0038-android-reachable.md)): "Keep this device reachable" runs sync (and relaying) in a foreground service with an ongoing notification and a Stop action, asks for the battery-optimisation exemption when turned on, and starts again after a reboot. Off, Android syncs while the app is on screen and a minute after.
+
 ### Player
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
 - quality and audio-track picker

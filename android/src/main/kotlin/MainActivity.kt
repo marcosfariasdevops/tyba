@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.feedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -70,6 +72,12 @@ class MainActivity : FragmentActivity() {
         }
         val l = lock ?: lib.appLock(MainScope(), needsSecret = false).also { lock = it }
         val auth = AndroidOsAuth(this)
+        val reach = AndroidBackgroundReach(this).also { backgroundReach = it }
+        // why: the ongoing notification of the keep-alive service shows only with the permission, asked when the user turns the switch on
+        lifecycleScope.launch {
+            lib.pref(SyncReachablePref).first { it }
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         lifecycleScope.launch { l.enabled.collect(::hideFromRecents) }
         // why: Android 13+ shows new-upload notifications only with the permission, asked when the user turns them on
         lifecycleScope.launch {
@@ -80,7 +88,7 @@ class MainActivity : FragmentActivity() {
         val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) object : QrScanner {
             override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
         } else null
-        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner) }
+        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, backgroundReach = reach) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -106,6 +114,7 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         AndroidUploads.inForeground = true
         lock?.back()
+        backgroundReach?.refresh()
         syncOff?.cancel()
         AndroidDownloads.library(applicationContext).deviceSyncAllowed.value = true
     }
@@ -120,6 +129,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private var syncOff: Job? = null
+    private var backgroundReach: AndroidBackgroundReach? = null
 
     // why: API 33+ can skip only the Overview snapshot; below, FLAG_SECURE is the one way, and it also blocks screenshots of the app
     private fun hideFromRecents(hide: Boolean) {

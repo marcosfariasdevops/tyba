@@ -6,6 +6,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.core.sync.syncShouldRun
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -62,7 +64,7 @@ public fun Library.start(
 
 /** Keeps device sync running while it is on and the platform allows it. */
 internal suspend fun Library.runDeviceSync() {
-    combine(pref(SyncOnPref), deviceSyncAllowed) { on, allowed -> on && allowed }.distinctUntilChanged().collect { run ->
+    combine(pref(SyncOnPref), deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun).distinctUntilChanged().collect { run ->
         attempt { if (run) deviceSync.start() else deviceSync.stop() }
     }
 }
