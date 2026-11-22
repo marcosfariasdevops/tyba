@@ -72,59 +72,11 @@ class PrefTest {
         }
     }
 
-    private val samples: Map<String, Any> = mapOf(
-        QualityPref.key to Quality.Auto,
-        HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
-        HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
-        RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
-        ArchiveRulesPref.key to listOf(ArchiveRule("s", ContentType.MUSIC, 60, ArchiveAction.MAX_QUALITY, 480)),
-        MeteredQualityPref.key to Quality.Max(360),
-        MeteredAudioQualityPref.key to AudioQuality.LOW,
-        DownloadQualityPref.key to Quality.Max(480),
-        SearchTriggerPref.key to ":",
-        rateLimitPref(SAMPLE_ID).key to RateLimit.Fixed(30),
-        sourceStatsPref(SAMPLE_ID).key to SourceStats(heavy = true, failures = 2),
-        ProxyPref.key to ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050),
-        ShortcutsPref.key to Keymap.Default.replace(Shortcut.Quit, 0, KeyCombo("x", ctrl = true)),
-        DownloadLocationPref.key to "/tmp/d",
-        AutoBackupFolderPref.key to "abc",
-        AutoBackupLastPref.key to "123",
-        extensionSettingPref(SAMPLE_ID, "region").key to "BR",
-        commentSortPref(SAMPLE_ID, null).key to CommentSort.NEWEST,
-        LockSecretPref.key to "secret",
-        LockRecoveryPref.key to "recovery",
-        DeviceNamePref.key to "Desk",
-        IdentityPref.key to "key.cert",
-        RefetchPref.key to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
-        LastSeenPref.key to mapOf("peer" to 1_234L),
-        PeerDetailsPref.key to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
-        relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
-        HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
-    )
-
-    /** A value other than the default that [p] can store. */
-    private fun sample(p: Pref<*>): Any = samples[p.key] ?: when {
-        p.key.startsWith("datasaver.images.") -> ImageQuality.LOW
-        p.key.endsWith(".density") -> FeedDensity.LIST
-        p.key.startsWith("segments.") && p.key.endsWith(".color") -> 0xFF112233L
-        else -> when (val d = p.default) {
-            is Boolean -> !d
-            is Enum<*> -> d.declaringJavaClass.enumConstants.first { it != d }
-            is String -> d + "x"
-            is Int -> d + 3
-            is Long -> d + 7
-            is Float -> 1.5f
-            is Set<*> -> setOf("a.example")
-            is List<*> -> listOf("a query")
-            else -> null
-        }
-    } ?: error("${p.key}: add a sample value to PrefTest")
-
     @Suppress("UNCHECKED_CAST")
     private fun Pref<*>.any(): Pref<Any?> = this as Pref<Any?>
 
     @Test fun everyPrefRoundTrips() = runTest {
-        for (p in AllPrefs) check(p.any(), sample(p))
+        for (p in AllPrefs) check(p.any(), samplePref(p))
     }
 
     @Test fun registryKeysAreUnique() {
@@ -138,34 +90,8 @@ class PrefTest {
         assertEquals(PrefScope.SYNCED, PrefScope.of("x"))
     }
 
-    @Test fun devicePrefsNeverLeaveTheDevice() = runTest {
-        val a = testLibrary()
-        for (p in AllPrefs) a.set(p.any(), sample(p))
-        val bytes = a.exportBackup()
-        val text = GZIPInputStream(bytes.inputStream()).use { it.readBytes().decodeToString() }
-        val exported = Json.parseToJsonElement(text).jsonObject.getValue("settings").jsonObject.keys
-        val (device, synced) = AllPrefs.partition { it.scope == PrefScope.DEVICE }
-        assertTrue(device.isNotEmpty() && synced.isNotEmpty())
-        for (p in device) assertFalse(p.key in exported, p.key)
-        for (p in synced) assertTrue(p.key in exported, p.key)
-        val b = testLibrary()
-        b.restoreBackup(bytes)
-        for (p in device) assertNull(b.db.settings().get(p.key), p.key)
-        for (p in synced) assertEquals(sample(p), b.prefValue(p.any()), p.key)
-    }
-
-    /** A Pref defined in core but missing from [AllPrefs] would skip both checks above. */
-    @Test fun registryListsEveryPref() {
-        val sources = File("src/commonMain/kotlin").walk().filter { it.extension == "kt" && it.name != "Pref.kt" }
-        val registry = File("src/commonMain/kotlin/library/PrefRegistry.kt").readLines().filterNot { it.startsWith("import ") }.joinToString("\n")
-        val named = Regex("""^(?:public |internal )?(?:val|fun) (\w+)(?:\([^)]*\))?\s*:\s*Pref<""")
-        val onEnum = Regex("""^(?:public |internal )?val (\w+)\.\w+\s*:\s*Pref<""")
-        val found = sources.flatMap { it.readLines() }.mapNotNull { line ->
-            named.find(line)?.groupValues?.get(1) ?: onEnum.find(line)?.groupValues?.get(1)?.let { "$it.entries" }
-        }.toList()
-        assertTrue(found.size > 40, "scan found only $found")
-        val missing = found.filter { !Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(registry) }
-        assertTrue(missing.isEmpty(), "not in AllPrefs: $missing")
+    @Test fun everyDeclaredPrefIsListedAndScoped() = runTest {
+        checkModulePrefs(Pref::class.java, AllPrefs, CoreFamilies)
     }
 
     /**

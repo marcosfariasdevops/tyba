@@ -1,44 +1,175 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveAction
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRule
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRulesPref
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownload
+import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.KeyCombo
+import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
+import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
+import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerDetails
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
+import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
 import java.io.File
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+import java.util.jar.JarFile
 import java.util.zip.GZIPInputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** The id standing in for an extension or source in a module's list, for prefs whose key holds one. */
+public const val SAMPLE_ID: String = "sample.ext"
+
 /**
- * Core's AllPrefs cannot name a Pref declared in another module, so each module lists its own here by name.
- * Checks that [prefs] names every Pref declared under [sources], that each round-trips, and that device prefs
- * stay out of exported and restored backups.
+ * Checks a module's Prefs from its compiled classes, so a Pref nobody listed cannot skip the checks.
+ * [anchor] is any class of the module (its output root is scanned). Every Pref held by a static field or returned by a
+ * no-argument static method must be in [prefs] (by identity); every static method returning a Pref from arguments
+ * (a family, such as one keyed by extension id) must be named in [families], with one instance in [prefs].
+ * Then each listed Pref round-trips and backups keep device prefs out and restore synced ones.
  */
-public suspend fun checkModulePrefs(prefs: Map<String, Pref<*>>, sources: File) {
-    val declared = Regex("""^(?:public |internal |private )?val (\w+)\b[^=]*=\s*(?:[\w.]+\.)?(?:Pref|boolPref|stringPref|optionalStringPref|enumPref)\(""")
-    val found = sources.walk().filter { it.extension == "kt" }.flatMap { it.readLines() }
-        .mapNotNull { declared.find(it.trim())?.groupValues?.get(1) }.toSet()
-    assertTrue(found.isNotEmpty(), "no Pref found under $sources")
-    assertEquals(found, prefs.keys, "Prefs declared under $sources")
+public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, families: Set<String> = emptySet()) {
+    val found = declaredPrefs(anchor)
+    val listed = prefs.map { System.identityHashCode(it) to it }.toMap()
+    val missing = found.prefs.filter { System.identityHashCode(it.value) !in listed }.keys
+    assertTrue(found.prefs.isNotEmpty(), "no Pref found in the classes of ${anchor.name}")
+    assertTrue(missing.isEmpty(), "declared but not in the list: $missing")
+    assertEquals(found.families, families, "Pref families declared by the module")
+    assertEquals(prefs.size, prefs.map { it.key }.toSet().size, "duplicate Pref keys")
 
     val a = testLibrary()
-    for (p in prefs.values) {
-        @Suppress("UNCHECKED_CAST") val any = p as Pref<Any?>
-        val v = sample(p)
+    for (p in prefs) {
+        val any = p.any()
+        val v = samplePref(p)
         a.set(any, v)
         assertEquals(v, a.prefValue(any), p.key)
+        assertEquals(v, a.pref(any).first(), p.key)
+        a.set(any, p.default)
+        assertEquals(p.default, a.prefValue(any), p.key)
     }
+    for (p in prefs) a.set(p.any(), samplePref(p))
     val bytes = a.exportBackup()
     val text = GZIPInputStream(bytes.inputStream()).use { it.readBytes().decodeToString() }
     val b = testLibrary()
     b.restoreBackup(bytes)
-    for (p in prefs.values) {
-        assertEquals(p.scope == PrefScope.SYNCED, "\"${p.key}\"" in text, p.key)
-        @Suppress("UNCHECKED_CAST") val restored = b.prefValue(p as Pref<Any?>)
-        assertEquals(if (p.scope == PrefScope.DEVICE) p.default else sample(p), restored, p.key)
+    for (p in prefs) {
+        val synced = p.scope == PrefScope.SYNCED
+        assertEquals(synced, "\"${p.key}\"" in text, "exported: ${p.key}")
+        assertEquals(if (synced) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
     }
 }
 
-private fun sample(p: Pref<*>): Any = when (val d = p.default) {
-    null -> "x"
-    is Boolean -> !d
-    is Enum<*> -> d.declaringJavaClass.enumConstants.first { it != d }
-    is String -> d + "x"
-    else -> error("${p.key}: add a sample for ${d::class}")
+@Suppress("UNCHECKED_CAST")
+private fun Pref<*>.any(): Pref<Any?> = this as Pref<Any?>
+
+private class Declared(val prefs: Map<String, Pref<*>>, val families: Set<String>)
+
+private fun declaredPrefs(anchor: Class<*>): Declared {
+    val prefs = LinkedHashMap<String, Pref<*>>()
+    val families = sortedSetOf<String>()
+    for (name in classNames(anchor)) {
+        // why: Pref.kt's builders (boolPref, enumPref...) make a Pref, they are not one module's family
+        if (name == Pref::class.java.name + "Kt") continue
+        val c = Class.forName(name, false, anchor.classLoader)
+        if (c.isSynthetic || c.isAnonymousClass) continue
+        val instance = if (c.declaredFields.any { it.name == "INSTANCE" && Modifier.isStatic(it.modifiers) }) c.getDeclaredField("INSTANCE").also { it.isAccessible = true }.get(null) else null
+        fun add(what: String, value: Any?) { if (value is Pref<*>) prefs["${c.simpleName}.$what"] = value }
+        for (f in c.declaredFields) {
+            if (!Pref::class.java.isAssignableFrom(f.type) || f.isSynthetic) continue
+            if (!Modifier.isStatic(f.modifiers)) continue
+            f.isAccessible = true
+            add(f.name, f.get(null))
+        }
+        for (m in c.declaredMethods) {
+            if (!Pref::class.java.isAssignableFrom(m.returnType) || m.isSynthetic || Regex("""\$(default|lambda|\d)""").containsMatchIn(m.name)) continue
+            val static = Modifier.isStatic(m.modifiers)
+            val receiver = if (static) null else instance
+            if (!static && receiver == null && !c.isEnum) continue
+            if (m.parameterCount == 0 && (static || receiver != null)) { m.isAccessible = true; add(m.cleanName(), m.invoke(receiver)) }
+            else if (static || c.isEnum) families += "${c.simpleName}.${m.cleanName()}"
+        }
+    }
+    return Declared(prefs, families)
+}
+
+private fun Method.cleanName(): String = name.substringBefore('$')
+
+/** Fully qualified names of the classes in the output root (a directory or a jar) that holds [anchor]. */
+private fun classNames(anchor: Class<*>): List<String> {
+    val root = File(anchor.protectionDomain.codeSource.location.toURI())
+    val entries = if (root.isDirectory) root.walk().filter { it.isFile }.map { it.relativeTo(root).path }.toList()
+    else JarFile(root).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
+    return entries.filter { it.endsWith(".class") && !it.startsWith("META-INF") && !it.endsWith("module-info.class") }
+        .map { it.removeSuffix(".class").replace(File.separatorChar, '.').replace('/', '.') }
+}
+
+/** A value other than the default that [p] can store, one rule for every module. */
+public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
+    p.key.startsWith("datasaver.images.") -> ImageQuality.LOW
+    p.key.endsWith(".density") -> FeedDensity.LIST
+    p.key.startsWith("segments.") && p.key.endsWith(".color") -> 0xFF112233L
+    else -> when (val d = p.default) {
+        null -> "x"
+        is Boolean -> !d
+        is Enum<*> -> d.declaringJavaClass.enumConstants.first { it != d }
+        is String -> d + "x"
+        is Int -> d + 3
+        is Long -> d + 7
+        is Float -> 1.5f
+        is Set<*> -> setOf("a.example")
+        is List<*> -> listOf("a query")
+        else -> null
+    }
+} ?: error("${p.key}: add a sample value to samplePref")
+
+private val samples: Map<String, Any> by lazy {
+    mapOf(
+        QualityPref.key to Quality.Auto,
+        HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
+        HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
+        RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
+        ArchiveRulesPref.key to listOf(ArchiveRule("s", ContentType.MUSIC, 60, ArchiveAction.MAX_QUALITY, 480)),
+        MeteredQualityPref.key to Quality.Max(360),
+        MeteredAudioQualityPref.key to AudioQuality.LOW,
+        DownloadQualityPref.key to Quality.Max(480),
+        SearchTriggerPref.key to ":",
+        rateLimitPref(SAMPLE_ID).key to RateLimit.Fixed(30),
+        sourceStatsPref(SAMPLE_ID).key to SourceStats(heavy = true, failures = 2),
+        ProxyPref.key to ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050),
+        ShortcutsPref.key to Keymap.Default.replace(Shortcut.Quit, 0, KeyCombo("x", ctrl = true)),
+        DownloadLocationPref.key to "/tmp/d",
+        AutoBackupFolderPref.key to "abc",
+        AutoBackupLastPref.key to "123",
+        extensionSettingPref(SAMPLE_ID, "region").key to "BR",
+        commentSortPref(SAMPLE_ID, null).key to CommentSort.NEWEST,
+        DeviceNamePref.key to "Desk",
+        "device.sync.refetch" to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
+        "device.sync.seen" to mapOf("peer" to 1_234L),
+        "device.sync.details" to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
+        relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
+        HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
+    )
 }
