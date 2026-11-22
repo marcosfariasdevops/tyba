@@ -33,4 +33,6 @@
     <string name="item_menu_later">Later</string>
     <string name="item_menu_save">Save</string>
     <string name="feed_frequency_help">Channels by the usual gap between their recent uploads: Daily (a day and a half or less), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows channels of any picked frequency.</string>
+    <string name="feed_view">View</string>
+    <string name="feed_view_actions">Actions</string>
 </resources>

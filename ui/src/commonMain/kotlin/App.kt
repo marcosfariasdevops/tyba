@@ -18,12 +18,16 @@ import io.gitlab.marcosfariasdev.tyba.core.library.appearance
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
@@ -322,9 +326,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     onSearch = { q -> search.submit(q); navigator.showSearch() },
                     onHome = { navigator.select(Destination.Feed) },
                     content = content,
-                ) else if (rail) Column(Modifier.fillMaxSize()) {
-                    WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
-                    Row(Modifier.weight(1f)) {
+                ) else if (rail) {
+                    val railNav: @Composable () -> Unit = {
                         WideNavigationRail(
                             Modifier.width(Sizes.rail).fillMaxHeight(),
                             colors = WideNavigationRailDefaults.colors(containerColor = chrome),
@@ -346,8 +349,17 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 )
                             }
                         }
-                        // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                        content(Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)))
+                    }
+                    // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+                    val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
+                    // why: the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
+                    Row(Modifier.fillMaxSize().background(chrome)) {
+                        railNav()
+                        Column(Modifier.weight(1f)) {
+                            if (window != null) WindowButtonStrip()
+                            else Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
+                            Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
+                        }
                     }
                 } else Column(Modifier.fillMaxSize()) {
                     WindowTitleBar(onHome = { navigator.select(Destination.Feed) })

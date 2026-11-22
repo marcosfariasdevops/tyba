@@ -7,5 +7,5 @@ shot feed-retro
 chip Podcast
 expect-card Episode 112
 shot feed-podcast
-desc Filter
-shot filter-sheet
+desc View
+shot view-overlay

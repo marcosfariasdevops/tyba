@@ -46,6 +46,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
@@ -202,11 +204,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             "feed-1" to FeedDensity(columns = 1), "feed-2" to FeedDensity(columns = 2), "feed-3" to FeedDensity(columns = 3),
             "feed-4" to FeedDensity(columns = 4), "feed-list" to FeedDensity.LIST,
         ).forEach { (name, d) -> shot(name, steps = density(d)) }
-        shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("Layout") }
-        shot("feed-layout-menu") { clickDesc("Layout") }
+        shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("View"); onNodeWithTag("feed-view-tab-LAYOUT").performClick() }
         shot("feed-archive-card", steps = prefs(setting(ArchiveCardPref, false)))
-        shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
+        shot("feed-view") { clickDesc("View") }
+        if (sizeName == "tablet") shot("feed-view-rail") { e -> prefs(setting(UiLayoutPref, UiLayout.TABLET))(this, e); clickDesc("View") }
+        if (sizeName == "tablet") shot("rail-layout", steps = prefs(setting(UiLayoutPref, UiLayout.TABLET)))
         if (sizeName == "desktop") shot("feed-hover-card") {
             val card = onAllNodes(hasContentDescription("Episode 112", substring = true) and hasClickAction()).onFirst()
             card.performMouseInput { moveTo(center); moveBy(Offset(3f, 3f)); moveBy(Offset(-2f, 1f)) }

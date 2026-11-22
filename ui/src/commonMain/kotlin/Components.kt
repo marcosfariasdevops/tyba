@@ -166,6 +166,7 @@ internal class Shell(val nav: Navigator, val layout: NavLayout, val wide: Boolea
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
+
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
     val reselected = LocalShell.current.nav.reselected
@@ -235,7 +236,8 @@ private fun BarRow(
         return
     }
     // why: under the desktop header a sub-screen's title sits on the content surface, or two chrome bands stack
-    val chrome = if (shell.topNav) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
+    val chrome = if (shell.topNav || shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail
     TopAppBar(
