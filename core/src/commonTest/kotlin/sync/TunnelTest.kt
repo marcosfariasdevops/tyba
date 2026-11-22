@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.core.network.readHead
+import okhttp3.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -128,6 +130,38 @@ class TunnelTest {
         soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "127.0.0.1", 443) }.reason)
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "localhost", 443) }.reason)
+    }
+
+    @Test fun `the relay proxy carries an app request and a CONNECT through the peer`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val web = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        var head = ""
+        thread(isDaemon = true) { web.accept().use { s -> head = readHead(s.getInputStream())!!; s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".toByteArray()) } }
+        val b = RelayNode("Desktop") { h, p -> dialed = h to p; Socket("127.0.0.1", web.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) } }.also { nodes += it }
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val relay = a.sync.relayProxy(bid)
+        assertEquals("Desktop", relay.deviceName)
+        val body = withContext(Dispatchers.IO) { relay.okHttp.newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
+        assertEquals("hi", body)
+        assertEquals("feeds.example" to 80, dialed)
+        assertTrue(head.startsWith("GET /a?b=1 HTTP/1.1"), head)
+        web.close()
+    }
+
+    @Test fun `the relay proxy fails closed when the peer does not relay`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid] }
+        val relay = a.sync.relayProxy(bid)
+        withContext(Dispatchers.IO) {
+            assertFailsWith<java.io.IOException> { relay.okHttp.newCall(Request.Builder().url("https://media.example/x").build()).execute() }
+        }
+        assertEquals(null, dialed)
     }
 
     @Test fun `a device outside the group gets no tunnel`() = runBlocking<Unit> {

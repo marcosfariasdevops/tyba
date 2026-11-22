@@ -36,10 +36,12 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import io.gitlab.marcosfariasdev.tyba.core.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.core.network.splice
 import java.net.ConnectException
@@ -217,6 +219,7 @@ public class SyncService(
     public val tunnels: StateFlow<Map<String, Int>> = _tunnels.asStateFlow()
     private val tunnelCount = AtomicInteger()
     private val tunnelSockets = ConcurrentHashMap.newKeySet<SSLSocket>()
+    private val relayProxies = ConcurrentHashMap<String, RelayProxy>()
     private val _pairing = MutableStateFlow<PairingState?>(null)
     public val pairing: StateFlow<PairingState?> = _pairing.asStateFlow()
     /** The peer whose code [pairing] shows, and where the user's answer goes. */
@@ -361,6 +364,7 @@ public class SyncService(
         dao.deleteDevice(deviceId)
         dao.deletePeer(deviceId)
         sessions.remove(deviceId)?.close()
+        relayProxies.remove(deviceId)?.close()
         seenLock.withLock { library.set(LastSeenPref, library.prefValue(LastSeenPref) - deviceId) }
         selection.forget(deviceId)
         _status.update { it - deviceId }
@@ -642,6 +646,12 @@ public class SyncService(
             c.close()
             throw e
         }
+    }
+
+    /** The loopback proxy into tunnels through [deviceId], made once per run. */
+    public suspend fun relayProxy(deviceId: String): RelayProxy {
+        val name = dao.device(deviceId)?.name ?: deviceId
+        return relayProxies.getOrPut(deviceId) { RelayProxy(deviceId, name, LoopbackProxy { h, p -> runBlocking { openTunnel(deviceId, h, p) } }) }
     }
 
     /** Keeps one connection per peer: the one dialed by the device with the smaller id, so both sides keep the same one. */
