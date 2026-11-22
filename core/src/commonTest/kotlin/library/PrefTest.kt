@@ -29,7 +29,11 @@ import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.core.player.KeyCombo
+import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -79,6 +83,7 @@ class PrefTest {
         rateLimitPref(SAMPLE_ID).key to RateLimit.Fixed(30),
         sourceStatsPref(SAMPLE_ID).key to SourceStats(heavy = true, failures = 2),
         ProxyPref.key to ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050),
+        ShortcutsPref.key to Keymap.Default.replace(Shortcut.Quit, 0, KeyCombo("x", ctrl = true)),
         DownloadLocationPref.key to "/tmp/d",
         AutoBackupFolderPref.key to "abc",
         AutoBackupLastPref.key to "123",
