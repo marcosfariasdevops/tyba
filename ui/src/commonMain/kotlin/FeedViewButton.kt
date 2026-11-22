@@ -1,14 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -16,10 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -29,7 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,14 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
@@ -114,38 +107,30 @@ private fun FeedViewTabs(spec: FeedViewSpec) {
     FeedViewBody(spec, tab)
 }
 
-/** The feed bar's one View button: filter, layout and actions behind it. On rail and desktop layouts the popover is anchored under the button. */
+/** The feed bar's one View button: opens or closes the View pane (ADR 0046), with a dot while the feed is narrowed. */
 @Composable
-internal fun FeedViewButton(spec: FeedViewSpec, open: Boolean, onOpen: (Boolean) -> Unit) {
-    val shell = LocalShell.current
+internal fun FeedViewButton(spec: FeedViewSpec, onToggle: () -> Unit) {
     Box(Modifier.testTag("feed-view")) {
-        BarAction(Icons.Default.Tune, stringResource(Res.string.feed_view), { onOpen(!open) }, active = spec.active)
+        BarAction(Icons.Default.Tune, stringResource(Res.string.feed_view), onToggle, active = spec.active)
         if (spec.active) Box(Modifier.align(Alignment.TopEnd).padding(Spacing.xs).size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape).testTag("feed-view-dot"))
-        if (open && (shell.rail || shell.topNav)) UnderPopover({ onOpen(false) }) { FeedViewTabs(spec) }
     }
 }
 
-// why: a DropdownMenu measures its content by intrinsic width, which a tab row does not support
+/**
+ * The feed's supporting pane: filter, layout and actions under one heading. Beside the feed it is a rounded container of its own;
+ * [levitated] over the feed on a one-pane window it is a bottom sheet, which the pane's own drag handle resizes.
+ */
 @Composable
-private fun UnderPopover(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    val position = remember {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                IntOffset((anchorBounds.right - popupContentSize.width).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), anchorBounds.bottom)
+internal fun FeedViewPane(spec: FeedViewSpec, levitated: Boolean, onClose: () -> Unit) {
+    val shape = if (levitated) MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)) else MaterialTheme.shapes.large
+    val color = if (levitated) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer
+    Surface(Modifier.fillMaxSize().testTag("feed-view-pane"), shape = shape, color = color, tonalElevation = if (levitated) 1.dp else 0.dp) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.xs, top = if (levitated) 0.dp else Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.feed_view), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                IconAction(Icons.Default.Close, stringResource(Res.string.feed_view_close), onClose, Modifier.testTag("feed-view-close"))
+            }
+            FeedViewTabs(spec)
         }
     }
-    Popup(position, onDismiss, PopupProperties(focusable = true)) {
-        Surface(Modifier.width(Sizes.layoutDialog).testTag("feed-view-popover"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) { content() }
-        }
-    }
-}
-
-/** The phone's bottom sheet; on rail and desktop layouts [FeedViewButton] hosts the popover instead. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun FeedViewSheet(spec: FeedViewSpec, open: Boolean, onDismiss: () -> Unit) {
-    val shell = LocalShell.current
-    if (!open || shell.rail || shell.topNav) return
-    ModalBottomSheet(onDismiss) { Column(Modifier.padding(bottom = Spacing.xxl)) { FeedViewTabs(spec) } }
 }
