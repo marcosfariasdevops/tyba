@@ -1,8 +1,9 @@
 # State
-- Browse search channels (#79): the channel strip lists only channels of the sources the search is scoped to, subscriptions included.
 
 ## Working
 
+- Peer address (#77): a connected peer's row in Your devices reads "Connected · address" on both sides; the side that was dialed shows the host the peer connected from.
+- Browse search channels (#79): the channel strip lists only channels of the sources the search is scoped to, subscriptions included.
 - Navigation (#9): three destinations (Feed, Library, Browse) on every layout; Subscriptions is a sub-screen of Feed opened from its top bar, with groups and the group editor under it.
 - Chip rows on pointer devices (#7): `OverflowChipRow` fits Feed, Subscriptions and Browse section chips on one line with a "+N" popup grouped by segment; picks stay inline; no sideways scrolling; the group editor's chips wrap.
 - Auto categories vs user groups (#6): categories are app-owned rows, never adopt a user group, show only as category chips, and sit in their own Manage groups section (By channel) with Hide/Show, Copy to a new group and Remove channels; Off hides them, Settings > Data > Subscriptions > Clear categories deletes them. A one-off split at the first app start keeps edited groups as the user's.
