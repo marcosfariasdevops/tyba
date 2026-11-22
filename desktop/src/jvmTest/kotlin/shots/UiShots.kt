@@ -286,6 +286,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-devices-paired") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices") }
         shot("settings-devices-page") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices"); click("Pixel 8") }
+        shot("settings-devices-help") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true)); settings("Devices"); clickDesc("Help: What this device syncs") }
+        if (sizeName != "desktop") shot("feed-frequency-help") { openMoreChips(); clickDesc("Help: Upload frequency") }
         shot("settings-devices-firewall") { settings("Devices"); click("Devices can't find each other?"); expectText("Other devices reach this one on:") }
         shot("settings-about") { settings("About") }
         shot("settings-about-changelog") { settings("About"); click("What's new") }
