@@ -30,6 +30,8 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.core.extension.addGrant
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
@@ -83,6 +85,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         }
         SectionHeader(stringResource(Res.string.ext_settings_title))
         RateLimitRow(library, ext.id)
+        RelayRouteRow(library, ext.id)
         CommentsRow(library, ext.id)
         m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
     }
@@ -106,6 +109,22 @@ private fun RateLimitRow(library: Library, extensionId: String) {
         RATE_PRESETS.map { RateLimit.Fixed(it) to stringResource(Res.string.ext_rate_per_minute, it) } +
         (RateLimit.Off to stringResource(Res.string.ext_rate_off))
     ChoiceRow(stringResource(Res.string.ext_rate_limit), stringResource(Res.string.ext_rate_limit_hint), options, limit.value) { limit.set(it) }
+}
+
+// why: a route needs a paired device, so the row shows only once this device has one
+@Composable
+private fun RelayRouteRow(library: Library, extensionId: String) {
+    val sync = library.deviceSync
+    val overview by remember(sync) { sync.overview() }.collectAsState(null)
+    val devices = overview?.peers.orEmpty().map { it.device }
+    if (devices.isEmpty()) return
+    val route = rememberPref(library, relayRoutePref(extensionId))
+    val moved by library.sourceRelay.moved.collectAsState()
+    val options = listOf<Pair<RelayRoute, String>>(RelayRoute.Auto to stringResource(Res.string.ext_relay_auto), RelayRoute.Off to stringResource(Res.string.ext_relay_off)) +
+        devices.map { RelayRoute.Through(it.id) to stringResource(Res.string.ext_relay_through, it.name) }
+    val now = moved[extensionId]?.let { id -> devices.firstOrNull { it.id == id }?.name }
+    val hint = now?.let { stringResource(Res.string.ext_relay_now, it) } ?: stringResource(Res.string.ext_relay_hint)
+    ChoiceRow(stringResource(Res.string.ext_relay), hint, options, route.value) { route.set(it) }
 }
 
 @Composable

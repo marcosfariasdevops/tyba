@@ -6,6 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -28,26 +29,36 @@ internal interface MessageChannel {
 
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
 internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
-    private val input = DataInputStream(BufferedInputStream(socket.inputStream))
+    // why: a tunnel reads raw bytes from here after its last frame, so bytes the buffer already took are not lost
+    val input = DataInputStream(BufferedInputStream(socket.inputStream))
     private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
     private val writeLock = Mutex()
+    /** The largest frame [receive] takes; small until the peer is admitted. */
+    @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
 
     override suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
-    override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage() }
+    override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage(maxFrameBytes) }
     override fun close() { runCatching { socket.close() } }
 }
 
-/** How the hellos went: [Ready] to pair or sync, or [Mismatch] when the versions differ, after which this side has said [Message.Bye]. */
+/**
+ * How the hellos went: [Ready] to pair or sync, or [Mismatch] when the versions differ, after which this side has said [Message.Bye].
+ * [Tunnel]: the peer asked for a tunnel instead of saying hello (ADR 0037).
+ */
 internal sealed interface Greeting {
-    val hello: Message.Hello
-    data class Ready(override val hello: Message.Hello) : Greeting
-    data class Mismatch(override val hello: Message.Hello, val problem: PeerProblem) : Greeting
+    data class Ready(val hello: Message.Hello) : Greeting
+    data class Mismatch(val hello: Message.Hello, val problem: PeerProblem) : Greeting
+    data class Tunnel(val request: Message.Tunnel) : Greeting
 }
 
-/** The first frames both ways: sends [mine], reads the peer's hello. Null when the peer sent something else or closed. */
+/** The first frames both ways: sends [mine], reads the peer's hello or tunnel request. Null when the peer sent something else or closed. */
 internal suspend fun greet(channel: MessageChannel, mine: Message.Hello): Greeting? {
     channel.send(mine)
-    val theirs = channel.receive() as? Message.Hello ?: return null
+    val theirs = when (val m = channel.receive()) {
+        is Message.Hello -> m
+        is Message.Tunnel -> return Greeting.Tunnel(m)
+        else -> return null
+    }
     if (theirs.protocol == mine.protocol && theirs.dbVersion == mine.dbVersion) return Greeting.Ready(theirs)
     channel.send(Message.Bye(BYE_VERSION))
     val theirsNewer = if (theirs.dbVersion != mine.dbVersion) theirs.dbVersion > mine.dbVersion else theirs.protocol > mine.protocol
@@ -73,6 +84,8 @@ internal class SyncSession(
     private val clock: () -> Long,
     /** What this device plays; every value goes to the peer. */
     private val playback: Flow<RemotePlayback?>,
+    /** What this device offers as a relay; every value goes to the peer. */
+    private val offer: Flow<Message.Offer> = emptyFlow(),
     private val pageSize: Int = PAGE,
     private val pingEveryMillis: Long = PING_EVERY_MILLIS,
 ) {
@@ -92,6 +105,7 @@ internal class SyncSession(
         onRemote: (RemotePlayback?) -> Unit = {},
         onIncoming: (received: Long, remaining: Long) -> Unit = { _, _ -> },
         onSent: (upTo: Long, tables: Set<String>) -> Unit = { _, _ -> },
+        onOffer: (Message.Offer) -> Unit = {},
     ): String? = try {
         coroutineScope {
             val asked = CompletableDeferred<Message.Pull>()
@@ -99,11 +113,12 @@ internal class SyncSession(
             val pinger = launch { while (isActive) { delay(pingEveryMillis); channel.send(Message.Ping) } }
             // why: a peer may still hold what this device played before handoff was turned off here
             val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it)) } else channel.send(Message.Now(null)) }
+            val offers = launch { offer.collect { channel.send(it) } }
             channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted()))
             try {
-                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming)
+                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer)
             } finally {
-                sender.cancel(); pinger.cancel(); live.cancel()
+                sender.cancel(); pinger.cancel(); live.cancel(); offers.cancel()
             }
         }
     } catch (_: IOException) {
@@ -112,7 +127,7 @@ internal class SyncSession(
 
     private suspend fun pull(
         channel: MessageChannel, peerId: String, asked: CompletableDeferred<Message.Pull>, selection: Selection,
-        onCaughtUp: suspend () -> Unit, onRemote: (RemotePlayback?) -> Unit, onIncoming: (Long, Long) -> Unit,
+        onCaughtUp: suspend () -> Unit, onRemote: (RemotePlayback?) -> Unit, onIncoming: (Long, Long) -> Unit, onOffer: (Message.Offer) -> Unit,
     ): String? {
         val pending = mutableListOf<Change>()
         while (true) {
@@ -130,6 +145,7 @@ internal class SyncSession(
                     onCaughtUp()
                 }
                 is Message.Now -> if (selection.handoff) onRemote(m.state)
+                is Message.Offer -> onOffer(m)
                 is Message.Bye -> return m.reason
                 else -> {}
             }

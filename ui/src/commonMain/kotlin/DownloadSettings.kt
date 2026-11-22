@@ -20,6 +20,10 @@ import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.core.download.restoreRemovedDownload
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -28,6 +32,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val CAPS_GB = listOf(1, 2, 5, 10, 20, 50, 100)
+private const val REMOVED_SHOWN = 5
 
 @Composable
 internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
@@ -36,6 +41,8 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     val cap = rememberPref(library, ArchiveCapPref)
     val wifi = rememberPref(library, ArchiveWifiOnlyPref)
     val quality = rememberPref(library, DownloadQualityPref)
+    val removed = rememberPref(library, RemovedDownloadsPref)
+    var allRemoved by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf<DownloadLocation?>(null) }
     var pending by remember { mutableStateOf<DownloadLocation?>(null) }
     var moving by remember { mutableStateOf(false) }
@@ -44,17 +51,30 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
     Section(SettingsSection.ARCHIVE, shown) {
-        SwitchRow(stringResource(Res.string.dlset_archive), stringResource(Res.string.dlset_archive_hint), archive.value) { archive.set(it) }
+        SwitchRow(Setting.dlsetArchive, archive.value) { archive.set(it) }
         ChoiceRow(
-            stringResource(Res.string.dlset_cap), stringResource(Res.string.dlset_cap_hint),
+            Setting.dlsetCap,
             CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap.value, enabled = archive.value,
         ) { cap.set(it) }
-        SwitchRow(stringResource(Res.string.dlset_wifi), checked = wifi.value, enabled = archive.value) { wifi.set(it) }
+        SwitchRow(Setting.dlsetWifi, checked = wifi.value, enabled = archive.value) { wifi.set(it) }
+        ArchiveRulesSettings(library, enabled = archive.value)
+        if (removed.value.isNotEmpty()) {
+            SettingRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size)) {
+                if (!allRemoved && removed.value.size > REMOVED_SHOWN) TextButton({ allRemoved = true }) { Text(stringResource(Res.string.dlset_removed_show_all)) }
+                TextButton({ removed.set(emptyList()) }) { Text(stringResource(Res.string.dlset_removed_clear)) }
+            }
+            removed.value.let { if (allRemoved) it else it.take(REMOVED_SHOWN) }.forEach { r ->
+                SettingRow(r.title.ifEmpty { r.itemId }, r.creatorName ?: r.source) {
+                    TextButton({ library.scope.launch { library.restoreRemovedDownload(r.key) } }) { Text(stringResource(Res.string.dlset_removed_restore)) }
+                }
+            }
+            SettingNote(stringResource(Res.string.dlset_removed_hint))
+        }
     }
 
     Section(SettingsSection.MANUAL, shown) {
         ChoiceRow(
-            stringResource(Res.string.dlset_quality), stringResource(Res.string.dlset_quality_hint),
+            Setting.dlsetQuality,
             listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(), quality.value,
         ) { quality.set(it) }
     }
@@ -89,12 +109,3 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         )
     }
 }
-
-/** Downloads settings, searched from Settings. */
-internal val DownloadsSearch = listOf(
-    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_archive, Res.string.dlset_archive_hint),
-    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_cap, Res.string.dlset_cap_hint),
-    SettingEntry(SettingsSection.ARCHIVE, Res.string.dlset_wifi),
-    SettingEntry(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint),
-    SettingEntry(SettingsSection.LOCATION, Res.string.dlset_location),
-)

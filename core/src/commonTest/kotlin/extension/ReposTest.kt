@@ -24,6 +24,8 @@ import kotlin.test.assertTrue
 private const val BUNDLE =
     """globalThis.extension = { async uploads(id) { store.set("seen", id); return { items: [] }; } };"""
 
+private val ALL = setOf("example.org", "new.org")
+
 class ReposTest {
     private val keys = Keys()
     private var bundle = BUNDLE
@@ -82,12 +84,12 @@ class ReposTest {
         l.trustRepo(l.previewRepo("repo.test"))
         assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.install(url, entry()))
         assertNull(l.db.extensions().installed("test.ext"))
-        assertEquals(InstallResult.Installed, l.install(url, entry(), approved = true))
+        assertEquals(InstallResult.Installed, l.install(url, entry(), approved = ALL))
         assertEquals(InstallResult.Installed, l.install(url, entry()))
         man = manifest(domains = listOf("example.org", "new.org"))
         assertEquals(InstallResult.NeedsApproval(setOf("new.org")), l.install(url, entry()))
         tampered = true
-        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = true) }
+        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = ALL) }
         tampered = false
         l.uninstall("test.ext")
         assertNull(l.db.extensions().installed("test.ext"))
@@ -96,10 +98,10 @@ class ReposTest {
     @Test fun grants() = runBlocking<Unit> {
         val l = lib()
         l.trustRepo(l.previewRepo("repo.test"))
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         assertFailsWith<ExtensionRejected> { l.addGrant("test.ext", "video.example.org") }
         man = manifest(userDomains = true)
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         l.addGrant("test.ext", "https://Video.Example.org/path")
         assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
         l.removeGrant("test.ext", "video.example.org")
@@ -110,10 +112,10 @@ class ReposTest {
         val l = lib()
         l.trustRepo(l.previewRepo("repo.test"))
         man = manifest(userDomains = true)
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         l.addGrant("test.ext", "video.example.org")
         man = manifest()
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
     }
 
@@ -121,7 +123,7 @@ class ReposTest {
         val l = lib()
         assertNull(l.openRuntime("test.ext"))
         l.trustRepo(l.previewRepo("repo.test"))
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
         repeat(100) { if (l.db.extensions().storeOf("test.ext").isEmpty()) delay(50) }
         assertEquals("x", l.db.extensions().storeOf("test.ext").single().value)
@@ -138,7 +140,7 @@ class ReposTest {
         man = manifest(userDomains = true)
         l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))
         l.trustRepo(l.previewRepo("repo.test"))
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
     }
 
@@ -147,12 +149,12 @@ class ReposTest {
         l.trustRepo(l.previewRepo("repo.test"))
         suspend fun seed() = l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org"), Grant("test.ext", "bad host")))
         seed()
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         assertTrue(l.db.extensions().grantsOf("test.ext").isEmpty())
         l.uninstall("test.ext")
         seed()
         man = manifest(userDomains = true)
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         assertEquals(listOf("video.example.org"), l.db.extensions().grantsOf("test.ext"))
     }
 
@@ -160,7 +162,7 @@ class ReposTest {
         suspend fun installed(): Library = lib().also {
             man = manifest(userDomains = true)
             it.trustRepo(it.previewRepo("repo.test"))
-            it.install(url, entry(), approved = true)
+            it.install(url, entry(), approved = ALL)
             it.addGrant("test.ext", "video.example.org")
         }
         fun backup(key: ByteArray) = testLibrary().let { s ->
@@ -179,15 +181,23 @@ class ReposTest {
         }
     }
 
+    @Test fun approvalCoversOnlyTheDomainsShown() = runBlocking<Unit> {
+        val l = lib()
+        l.trustRepo(l.previewRepo("repo.test"))
+        man = manifest(domains = listOf("example.org", "new.org"))
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "new.org")), l.install(url, entry(), approved = setOf("example.org")))
+        assertNull(l.db.extensions().installed("test.ext"))
+    }
+
     @Test fun refusesDowngrade() = runBlocking<Unit> {
         val l = lib()
         l.trustRepo(l.previewRepo("repo.test"))
-        l.install(url, entry(), approved = true)
+        l.install(url, entry(), approved = ALL)
         man = manifest().copy(version = "0.9.0")
-        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = true) }
+        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = ALL) }
         assertEquals("1.0.0", l.db.extensions().installed("test.ext")!!.version)
         man = manifest().copy(version = "1.1.0")
-        assertEquals(InstallResult.Installed, l.install(url, entry(), approved = true))
+        assertEquals(InstallResult.Installed, l.install(url, entry(), approved = ALL))
         assertTrue(isNewerVersion("1.10.0", "1.9.0"))
         assertTrue(!isNewerVersion("1.0.0", "1.0.0"))
         assertTrue(!isNewerVersion("0.9.0", "1.0.0"))

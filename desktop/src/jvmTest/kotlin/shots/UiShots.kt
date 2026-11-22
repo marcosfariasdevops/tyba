@@ -269,7 +269,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         ).forEach { (name, category, section) -> shot(name) { settings(category); scrollToText(section) } }
         shot("settings-data") { settings("Data & backup") }
         shot("settings-devices") { settings("Devices") }
-        shot("settings-devices-pair") { settings("Devices"); click("Pair a device"); expectText("Or its address") }
+        shot("settings-devices-on") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices") }
+        shot("settings-devices-pair") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices"); click("Pair a device"); expectText("Or its address or pairing link") }
+        shot("settings-devices-firewall") { settings("Devices"); click("Devices can't find each other?"); expectText("Other devices reach this one on:") }
         shot("settings-about") { settings("About") }
         shot("settings-about-changelog") { settings("About"); click("What's new") }
         shot("settings-about-libraries") { settings("About"); click("Open source projects") }

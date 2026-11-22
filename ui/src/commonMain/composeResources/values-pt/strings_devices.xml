@@ -6,7 +6,6 @@
     <string name="devices_sync">Sincronizar com meus dispositivos</string>
     <string name="devices_sync_hint">Configurações, biblioteca, histórico, fila e feeds ficam iguais em todos os dispositivos. Pela sua própria rede ou VPN, nunca por um servidor.</string>
     <string name="devices_name">Nome</string>
-    <string name="devices_name_hint">%1$s · como seus outros dispositivos mostram este</string>
     <string name="devices_addresses">Endereços</string>
     <string name="devices_addresses_hint">Digite um destes num dispositivo que não encontra este, por exemplo por VPN</string>
     <string name="devices_addresses_off">Aparecem com a sincronização ligada</string>
@@ -14,9 +13,6 @@
     <string name="devices_pair_hint">Celular, tablet ou computador com o tyba</string>
     <string name="devices_none">Nenhum dispositivo pareado ainda.</string>
     <string name="devices_connected">Conectado · %1$s</string>
-    <string name="devices_connected_plain">Conectado</string>
-    <string name="devices_seen">Sincronizado %1$s</string>
-    <string name="devices_never">Ainda não alcançado</string>
     <string name="devices_unreachable">Fora de alcance agora</string>
     <string name="devices_update_this">Atualize o tyba neste dispositivo para sincronizar com ele</string>
     <string name="devices_update_peer">Atualize o tyba naquele dispositivo para sincronizar com ele</string>
@@ -51,7 +47,6 @@
     <string name="handoff_playing_on">Tocando em %1$s</string>
     <string name="handoff_from">De %1$s</string>
     <string name="devices_section_data">O que este dispositivo sincroniza</string>
-    <string name="devices_section_status">Estado da sincronização</string>
     <string name="sync_pause">Pausar sincronização</string>
     <string name="sync_pause_hint">Não enviar nem receber nada por enquanto. Os dispositivos continuam conectados e as mudanças esperam.</string>
     <string name="sync_type_settings">Configurações</string>
@@ -79,17 +74,11 @@
     <string name="sync_to_send">%1$d a enviar</string>
     <string name="sync_to_receive">%1$d a receber</string>
     <string name="sync_up_to_date">Em dia</string>
-    <string name="sync_log">Registro de sincronização</string>
     <string name="sync_now">Sincronizar agora</string>
     <string name="sync_now_hint">Reconectar a todos os dispositivos e trocar o que mudou</string>
-    <string name="sync_status_off">Ligue a sincronização para ver o estado.</string>
     <plurals name="sync_rows">
         <item quantity="one">%1$d linha</item>
         <item quantity="other">%1$d linhas</item>
-    </plurals>
-    <plurals name="sync_log_entries">
-        <item quantity="one">%1$d entrada</item>
-        <item quantity="other">%1$d entradas</item>
     </plurals>
     <string name="devices_check">Verificar a conexão</string>
     <string name="devices_check_hint">O que funciona nesta rede e por que outro dispositivo não é alcançado</string>
@@ -137,4 +126,52 @@
     <string name="check_unknown_host">Nome não encontrado</string>
     <string name="check_not_tyba">Outra coisa que não o tyba responde nessa porta</string>
     <string name="check_invalid">Não é um endereço</string>
+    <string name="devices_section_connection">Conexão</string>
+    <string name="devices_rename">Renomear este dispositivo</string>
+    <string name="sync_pause_short">Pausar</string>
+    <string name="sync_resume">Retomar</string>
+    <string name="sync_starting">Iniciando…</string>
+    <string name="sync_card_on">Ligada · outros dispositivos alcançam este em %1$s</string>
+    <string name="sync_card_on_no_lan">Ligada · fora de uma rede local, então outros dispositivos precisam de um endereço de VPN</string>
+    <string name="sync_card_paused">Pausada · as mudanças esperam até você retomar</string>
+    <string name="firewall_title">Os dispositivos não se encontram?</string>
+    <string name="firewall_hint">Muitas vezes é o firewall. Cada computador precisa liberar TCP %1$s e UDP %2$s.</string>
+    <string name="firewall_search_hint">As portas a abrir no firewall, e os comandos para isso</string>
+    <string name="firewall_intro">Outros dispositivos alcançam este em:</string>
+    <string name="firewall_port_tcp">a conexão de sincronização: criptografada, só dispositivos pareados</string>
+    <string name="firewall_port_udp">encontrar dispositivos por perto (mDNS); sem ela, pareie pelo endereço</string>
+    <string name="firewall_port_moved">A porta %1$s estava ocupada, então o tyba escuta na %2$s até reiniciar, e uma regra para %2$s deixa de valer então. Feche o app que ocupa a %1$s.</string>
+    <string name="firewall_detected">%1$s · este dispositivo</string>
+    <string name="firewall_copy">Copiar os comandos</string>
+    <string name="firewall_os_firewalld">Fedora, openSUSE (firewalld)</string>
+    <string name="firewall_os_ufw">Ubuntu, Debian, Mint (ufw)</string>
+    <string name="firewall_os_windows">Windows</string>
+    <string name="firewall_os_macos">macOS</string>
+    <string name="firewall_os_android">Android</string>
+    <string name="firewall_os_other">Outro</string>
+    <string name="firewall_after_firewalld">Eles criam um serviço chamado tyba na sua zona padrão. Depois ele aparece pelo nome no app Firewall (firewall-config › Serviços), onde dá para desligá-lo ou pô-lo em outra zona. Se a sua rede estiver em outra zona, acrescente --zone=&lt;zona&gt; à linha do --add-service.</string>
+    <string name="firewall_after_ufw">Eles registram o tyba como app do ufw: ele aparece em sudo ufw app list e no Gufw em Regras › + › Pré-configurada.</string>
+    <string name="firewall_after_windows">Rode no PowerShell como administrador. O Windows também pergunta na primeira vez que o tyba escuta: permita em redes privadas e marque o seu Wi-Fi como Privado.</string>
+    <string name="firewall_after_macos">O macOS pergunta na primeira vez que o tyba escuta: permita. Se você negou, permita o tyba em Ajustes do Sistema › Rede › Firewall › Opções.</string>
+    <string name="firewall_after_android">O Android não precisa de regra de firewall. Se os dispositivos ainda não se veem, o Wi-Fi pode isolá-los, como fazem redes de convidados e alguns roteadores.</string>
+    <string name="firewall_after_other">Libere TCP %1$s e UDP 5353 da sua rede local nas configurações do firewall, por exemplo Configurações do Sistema › Firewall no KDE ou o app Firewall no GNOME.</string>
+    <string name="firewall_every">Faça o mesmo em cada computador que tenha firewall.</string>
+    <string name="devices_relay">Deixar meus dispositivos transmitirem por este</string>
+    <string name="devices_relay_hint">Uma fonte que bloqueia outro dispositivo seu carrega pela conexão deste. Só para a internet pública; usa os dados deste dispositivo.</string>
+    <string name="devices_relay_metered">Pausado em rede limitada</string>
+    <string name="devices_relay_proxy">Desligado enquanto este dispositivo usa um proxy: retransmitir consultaria os nomes das fontes por fora dele.</string>
+    <string name="devices_relays">retransmite para você</string>
+    <plurals name="sync_tunnels">
+        <item quantity="one">%1$d transmissão por este dispositivo</item>
+        <item quantity="other">%1$d transmissões por este dispositivo</item>
+    </plurals>
+    <string name="devices_reachable">Manter este dispositivo disponível</string>
+    <string name="devices_reachable_hint">Continua sincronizando, e repassando para seus outros dispositivos, com o app fechado. Gasta mais bateria; uma notificação aparece enquanto roda.</string>
+    <string name="devices_battery">Otimização de bateria</string>
+    <string name="devices_battery_hint">Sem a isenção, o Android corta a rede com a tela apagada</string>
+    <string name="devices_battery_ok">O tyba está isento da otimização de bateria</string>
+    <string name="devices_battery_off">O tyba não está isento: a rede pode ser cortada com a tela apagada</string>
+    <string name="devices_battery_ask">Permitir</string>
+    <string name="devices_battery_help">Ainda para em segundo plano?</string>
+    <string name="devices_battery_help_hint">Alguns fabricantes param apps em segundo plano de qualquer jeito. O dontkillmyapp.com explica como evitar isso em cada um.</string>
 </resources>

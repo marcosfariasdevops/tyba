@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,8 @@ public data class MediaSource(
     val title: String,
     val artist: String? = null,
     val artworkUrl: String? = null,
+    /** The paired device's loopback proxy this source loads through (ADR 0037); null: the app's network. */
+    val relay: RelayProxy? = null,
 )
 
 /** An audio or subtitle track the engine can select. [id] is engine-specific. */

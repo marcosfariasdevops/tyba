@@ -17,6 +17,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
     /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles picked for [language] (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
     suspend fun fetch(
         choice: DownloadChoice, streams: Streams, audioOnly: Boolean, dir: File, base: String, language: String,
+        http: HttpClient = this.http,
         onProgress: (done: Long, total: Long?) -> Unit,
     ): Artifact {
         val part = File(dir, "$base.part")
@@ -79,8 +80,23 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
     }
 }
 
+// why: file names are capped at 255 bytes and the base also carries a hash, language, ".video.part.total" and the like
+private const val MAX_TITLE_BYTES = 150
+
+private fun String.truncateUtf8(maxBytes: Int): String {
+    var bytes = 0
+    var end = 0
+    while (end < length) {
+        val cp = codePointAt(end)
+        bytes += when { cp < 0x80 -> 1; cp < 0x800 -> 2; cp < 0x10000 -> 3; else -> 4 }
+        if (bytes > maxBytes) break
+        end += Character.charCount(cp)
+    }
+    return substring(0, end)
+}
+
 internal fun fileBase(e: DownloadEntry): String {
-    val title = e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().take(80)
+    val title = e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().truncateUtf8(MAX_TITLE_BYTES)
     val hash = MessageDigest.getInstance("SHA-1").digest(e.key.encodeToByteArray()).joinToString("") { "%02x".format(it) }.take(8)
     return "$title [$hash]"
 }

@@ -1,4 +1,4 @@
-# 0024: JDK 25 (Temurin), and the desktop app stays on XWayland
+# 0035: JDK 25 (Temurin), and the desktop app stays on XWayland
 
 Status: accepted, 2026-11-20. Supersedes the JDK 21 of [0001](0001-stack.md).
 

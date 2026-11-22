@@ -91,9 +91,9 @@ private fun NotificationRows(library: Library) {
     val on = rememberPref(library, NewUploadsPref)
     val every = rememberPref(library, BackgroundCheckPref)
     val minimizes = rememberPref(library, CloseMinimizesPref)
-    SwitchRow(stringResource(Res.string.notify_uploads), stringResource(Res.string.notify_uploads_hint), on.value, onChange = on::set)
+    SwitchRow(Setting.notifyUploads, on.value, onChange = on::set)
     if (!on.value) return
-    ChoiceRow(stringResource(Res.string.notify_every), null, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
+    ChoiceRow(Setting.notifyEvery, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
     if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
 }
 
@@ -110,13 +110,13 @@ internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.UPDATES_SOURCES, shown) { SourceRows(library) }
 }
 
-private val AutoloadList.title: StringResource
+private val AutoloadList.setting: Setting
     get() = when (this) {
-        AutoloadList.FEED -> Res.string.autoload_feed
-        AutoloadList.COMMENTS -> Res.string.autoload_comments
-        AutoloadList.SEARCH -> Res.string.autoload_search
-        AutoloadList.CHANNEL -> Res.string.autoload_channel
-        AutoloadList.EXPLORE -> Res.string.autoload_explore
+        AutoloadList.FEED -> Setting.autoloadFeed
+        AutoloadList.COMMENTS -> Setting.autoloadComments
+        AutoloadList.SEARCH -> Setting.autoloadSearch
+        AutoloadList.CHANNEL -> Setting.autoloadChannel
+        AutoloadList.EXPLORE -> Setting.autoloadExplore
     }
 
 @Composable
@@ -124,7 +124,7 @@ private fun AutoloadRows(library: Library) {
     SettingNote(stringResource(Res.string.autoload_hint))
     AutoloadList.entries.forEach { list ->
         val on = rememberPref(library, autoloadPref(list))
-        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(stringResource(list.title), null, on.value) { on.set(it) } }
+        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, on.value) { on.set(it) } }
     }
 }
 
@@ -132,7 +132,7 @@ private fun AutoloadRows(library: Library) {
 private fun SmartRows(library: Library) {
     val smart = rememberPref(library, SmartUpdatesPref)
     Box(Modifier.testTag("smart-updates")) {
-        SwitchRow(stringResource(Res.string.updates_smart), stringResource(Res.string.updates_smart_hint), smart.value) { smart.set(it) }
+        SwitchRow(Setting.updatesSmart, smart.value) { smart.set(it) }
     }
     val options = CADENCES.map { it to cadenceLabel(it) }
     WatchTier.entries.forEach { tier ->
@@ -175,9 +175,9 @@ private fun SourceCard(library: Library, o: SourceOverview, name: String) {
         if (o.heavy) add(stringResource(Res.string.updates_heavy))
     }
     SettingRow(name, lines.joinToString("\n"), Modifier.testTag("source-stats-${o.source}"))
-    SettingRow(stringResource(Res.string.updates_channels), stringResource(Res.string.updates_channels_hint), onClick = { channels = true })
+    SettingRow(Setting.updatesChannels, onClick = { channels = true })
     if (o.source != RSS_SOURCE) SettingRow(
-        stringResource(Res.string.updates_rate_limit), stringResource(Res.string.updates_rate_limit_hint),
+        Setting.updatesRateLimit,
         onClick = { requestedExtensionPage.value = o.source; shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
     ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
     if (channels) ChannelsDialog(library, o.source, name) { channels = false }
@@ -221,17 +221,3 @@ private fun ChannelsDialog(library: Library, source: String, name: String, onDis
         confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
     )
 }
-
-/** Updates and notifications settings, searched from Settings. */
-internal val UpdatesSearch = listOf(
-    SettingEntry(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint),
-    SettingEntry(SettingsSection.NOTIFICATIONS, Res.string.notify_every),
-    SettingEntry(SettingsSection.UPDATES_SMART, Res.string.updates_smart, Res.string.updates_smart_hint),
-    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_feed, Res.string.autoload_hint),
-    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_comments, Res.string.autoload_hint),
-    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_search, Res.string.autoload_hint),
-    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_channel, Res.string.autoload_hint),
-    SettingEntry(SettingsSection.AUTOLOAD, Res.string.autoload_explore, Res.string.autoload_hint),
-    SettingEntry(SettingsSection.UPDATES_SOURCES, Res.string.updates_channels, Res.string.updates_channels_hint),
-    SettingEntry(SettingsSection.UPDATES_SOURCES, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint),
-)

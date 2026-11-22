@@ -58,9 +58,9 @@ internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
     val os = systemColorCorrection()
     val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
-        SwitchRow(stringResource(Res.string.a11y_high_contrast), stringResource(Res.string.a11y_high_contrast_hint), contrast.value) { contrast.set(it) }
+        SwitchRow(Setting.a11yHighContrast, contrast.value) { contrast.set(it) }
         ColorCorrectionRows(library, os, isMacOs(), contrast.value, openSystem)
-        ChoiceRow(stringResource(Res.string.a11y_animations), stringResource(Res.string.a11y_animations_hint), animationLabels(), animations.value) { animations.set(it) }
+        ChoiceRow(Setting.a11yAnimations, animationLabels(), animations.value) { animations.set(it) }
     }
 }
 
@@ -77,7 +77,7 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
     val scope = rememberPref(library, ColorCorrectionScopePref)
     var picking by remember { mutableStateOf(false) }
     Box(Modifier.testTag("cc-type")) {
-        SettingRow(stringResource(Res.string.a11y_cc_cc), correctionLabel(type.value), onClick = { picking = true })
+        SettingRow(Setting.a11yCcCc, correctionLabel(type.value), onClick = { picking = true })
     }
     if (picking) {
         CorrectionDialog(type.value, intensity.value, { picking = false }) { picking = false; type.set(it) }
@@ -85,7 +85,7 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
     if (type.value != CorrectionType.OFF) {
         Box(Modifier.testTag("cc-intensity")) {
             ChoiceRow(
-                stringResource(Res.string.a11y_cc_intensity), null,
+                Setting.a11yCcIntensity,
                 listOf(
                     CorrectionIntensity.LIGHT to stringResource(Res.string.a11y_cc_intensity_light),
                     CorrectionIntensity.MEDIUM to stringResource(Res.string.a11y_cc_intensity_medium),
@@ -98,7 +98,7 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
     if (os.wholeAppOffered()) {
         Box(Modifier.testTag("cc-scope")) {
             ChoiceRow(
-                stringResource(Res.string.a11y_cc_scope), stringResource(Res.string.a11y_cc_scope_hint),
+                Setting.a11yCcScope,
                 listOf(
                     CorrectionScope.APP_COLORS to stringResource(Res.string.a11y_cc_scope_app),
                     CorrectionScope.WHOLE_APP to stringResource(Res.string.a11y_cc_scope_whole),
@@ -149,12 +149,3 @@ private fun CorrectionDialog(selected: CorrectionType, intensity: CorrectionInte
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
-
-/** Accessibility settings, searched from Settings. */
-internal val AccessibilitySearch = listOf(
-    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_high_contrast, Res.string.a11y_high_contrast_hint),
-    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_animations, Res.string.a11y_animations_hint),
-    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_cc, Res.string.a11y_cc_cc_hint),
-    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_intensity),
-    SettingEntry(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_scope, Res.string.a11y_cc_scope_hint),
-)

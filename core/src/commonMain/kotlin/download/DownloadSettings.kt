@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
@@ -17,6 +18,9 @@ import io.gitlab.marcosfariasdev.tyba.core.player.encode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 /** Unset = follow the playback default ("player.quality"), grill §2. */
 public const val DOWNLOAD_QUALITY_SETTING: String = "downloads.quality"
@@ -38,6 +42,28 @@ public val ArchivePref: Pref<Boolean> = boolPref(ARCHIVE_SETTING, PrefScope.SYNC
 public val ArchiveCapPref: Pref<Long> =
     Pref(ARCHIVE_CAP_SETTING, PrefScope.SYNCED, DEFAULT_ARCHIVE_CAP_BYTES, Long::toString) { it.toLongOrNull()?.takeIf { v -> v > 0 } }
 public val ArchiveWifiOnlyPref: Pref<Boolean> = boolPref(ARCHIVE_WIFI_ONLY_SETTING, PrefScope.SYNCED, true)
+/** A download the user or the cap removed; archiving skips it until it is restored. */
+@Serializable
+public data class RemovedDownload(val source: String, val itemId: String, val title: String = "", val creatorName: String? = null, val removedAtMillis: Long = 0) {
+    val key: String get() = downloadKey(source, itemId)
+}
+
+private val removedCodec = ListSerializer(RemovedDownload.serializer())
+
+/** Newest first. Device-only, like the files. */
+public val RemovedDownloadsPref: Pref<List<RemovedDownload>> = Pref(
+    "device.downloads.removed", PrefScope.DEVICE, emptyList(), { Json.encodeToString(removedCodec, it) },
+) { v -> runCatching { Json.decodeFromString(removedCodec, v) }.getOrElse { legacyRemoved(v) } }
+
+// why: before #71 the value was one "source/itemId" key per line, with no title
+private fun legacyRemoved(v: String): List<RemovedDownload> = v.lines().mapNotNull { line ->
+    val slash = line.indexOf('/')
+    if (slash <= 0) null else RemovedDownload(line.substring(0, slash), line.substring(slash + 1))
+}
+
+/** Lets archiving save [key] again. */
+public suspend fun Library.restoreRemovedDownload(key: String): Unit =
+    set(RemovedDownloadsPref, prefValue(RemovedDownloadsPref).filterNot { it.key == key })
 public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefScope.SYNCED, false)
 
 public fun Library.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }

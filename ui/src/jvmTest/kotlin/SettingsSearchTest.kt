@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 class SettingsSearchTest {
     private fun text(title: String, hint: String? = null, section: SettingsSection = SettingsSection.QUALITY, sectionTitle: String? = "Quality") =
-        SettingText(SettingEntry(section, Res.string.nav_settings), title, hint, "Playback", sectionTitle)
+        SettingText(Setting.playbackQuality, title, hint, "Playback", sectionTitle)
 
     private val texts = listOf(
         text("Skip silence", "Cuts quiet stretches"),
@@ -50,32 +50,35 @@ class SettingsSearchTest {
         assertEquals("Theme — Playback", text("Theme", sectionTitle = null).label)
     }
 
-    @Test fun everySectionHasSearchableEntries() {
-        val covered = SettingsIndex.map { it.section }.toSet()
-        assertEquals(emptySet(), SettingsSection.entries.toSet() - covered)
+    @Test fun everySectionHasSettings() {
+        assertEquals(emptySet(), SettingsSection.entries.toSet() - Setting.all.map { it.section }.toSet())
     }
 
-    @Test fun everyEntryHasATitleInEveryLanguageFile() = runBlocking {
-        SettingsIndex.forEach { e ->
-            assertTrue(getString(e.title).isNotBlank(), e.title.key)
-            e.hint?.let { assertTrue(getString(it).isNotBlank(), it.key) }
+    @Test fun everySettingHasAUniqueId() {
+        val ids = Setting.all.map { it.id }
+        assertEquals(emptyList(), ids.groupBy { it }.filterValues { it.size > 1 }.keys.toList())
+    }
+
+    @Test fun everySettingHasItsStringsInEveryLanguageFile() = runBlocking {
+        Setting.all.forEach { s ->
+            assertTrue(getString(s.title).isNotBlank(), s.title.key)
+            s.hint?.let { assertTrue(getString(it).isNotBlank(), it.key) }
+            s.searchHint?.let { assertTrue(getString(it).isNotBlank(), it.key) }
         }
     }
 
-    // why: a row added to a settings file without an entry beside it would be missing from search; this reads the sources to catch that
-    @Test fun everyRowTitleWrittenInASettingsFileIsInTheIndex() {
-        val rows = Regex("""\b(?:SwitchRow|ChoiceRow|ActionRow|SettingRow|PrefSwitch)\(\s*(?:library, \w+, "[^"]+", )?(?:stringResource\()?Res\.string\.(\w+)""")
-        val written = File("src/commonMain/kotlin").listFiles().orEmpty()
-            .filter { it.name.endsWith("Settings.kt") || it.name == "Language.kt" }
-            .flatMap { f -> rows.findAll(f.readText()).map { f.name to it.groupValues[1] }.toList() }
-        assertTrue(written.size > 40, "found only ${written.size} rows: is the source path right?")
-        val indexed = SettingsIndex.flatMap { listOfNotNull(it.title.key) }.toSet()
-        val missing = written.filter { (_, key) -> key !in indexed && key !in NOT_SEARCHABLE }
-        assertEquals(emptyList(), missing)
+    @Test fun everySettingIsFoundByItsOwnTitle() = runBlocking {
+        val all = Setting.all.map { s ->
+            SettingText(s, getString(s.title), s.searchHint?.let { getString(it) }, getString(s.section.category.title), null)
+        }
+        all.forEach { t -> assertTrue(searchSettings(t.title, all).any { it.setting === t.setting }, t.setting.id) }
     }
 
-    private companion object {
-        // why: shown while something else is going on (a dialog's action, a status line), not as a setting of its own
-        val NOT_SEARCHABLE = emptySet<String>()
+    // why: a row written from a title string instead of a Setting would not be in the catalogue, so the search could not find it
+    @Test fun noSettingsFileWritesARowFromAResourceTitle() {
+        val rows = Regex("""\b(?:SwitchRow|ChoiceRow|ActionRow|SettingRow)\(\s*(?:stringResource\()?Res\.string\.\w+""")
+        val files = File("src/commonMain/kotlin").listFiles().orEmpty().filter { it.name.endsWith("Settings.kt") || it.name == "Language.kt" }
+        assertTrue(files.size > 10, "found only ${files.size} files: is the source path right?")
+        assertEquals(emptyList(), files.flatMap { f -> rows.findAll(f.readText()).map { f.name + ": " + it.value.lines().joinToString(" ") }.toList() })
     }
 }

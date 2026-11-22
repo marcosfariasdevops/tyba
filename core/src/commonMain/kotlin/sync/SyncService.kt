@@ -36,10 +36,15 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import io.gitlab.marcosfariasdev.tyba.core.network.LoopbackProxy
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.core.network.splice
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
@@ -48,6 +53,9 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.io.encoding.Base64
@@ -56,6 +64,12 @@ public const val SYNC_PORT: Int = 47110
 
 /** Whether this device syncs: it listens, announces itself and dials its group. Turned on by pairing. */
 public val SyncOnPref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<Boolean> = boolPref("device.sync.on", PrefScope.DEVICE, false)
+/** Android only (ADR 0038): keep sync running with the app off screen, in a foreground service. Off by default. */
+public val SyncReachablePref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<Boolean> = boolPref("device.sync.reachable", PrefScope.DEVICE, false)
+
+/** Whether device sync should run: it is on, and either the platform allows it now (the app is on screen) or this device is kept reachable. */
+public fun syncShouldRun(on: Boolean, allowed: Boolean, reachable: Boolean): Boolean = on && (allowed || reachable)
+
 /** The name the other devices show for this one; unset reads as the platform's name. */
 public val DeviceNamePref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<String?> = optionalStringPref("device.sync.name", PrefScope.DEVICE)
 internal val IdentityPref = optionalStringPref("device.sync.identity", PrefScope.DEVICE)
@@ -95,6 +109,10 @@ public data class PeerOverview(
     val lastSeenAtMillis: Long?,
     val lastSyncAtMillis: Long?,
     val toSend: Long?,
+    /** Tunnels this peer has open through this device now (ADR 0037). */
+    val tunnels: Int = 0,
+    /** The peer lets this device stream through it now. */
+    val relays: Boolean = false,
 )
 
 /** A data type's switch on this device and how many rows of it this device holds. */
@@ -113,6 +131,7 @@ private const val PAIRING_TIMEOUT_MILLIS = 180_000
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
 private const val CONNECT_TIMEOUT_MILLIS = 4_000
 private const val PRUNE_EVERY_MILLIS = 6 * 60 * 60 * 1000L
+private const val MAX_UNADMITTED = 4
 
 /** "host", "host:port", "[v6]:port" or "[v6]"; null when it is not one. */
 public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketAddress? {
@@ -131,13 +150,24 @@ public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketA
     return InetSocketAddress.createUnresolved(host, p)
 }
 
-private class Connection(val socket: SSLSocket, val dialed: Boolean) {
+/** [onAdmitted] runs once, when the peer is [admit]ted or the connection closes before. */
+private class Connection(val socket: SSLSocket, val dialed: Boolean, onAdmitted: () -> Unit = {}) {
     val channel = SocketChannel(socket)
     lateinit var peerCert: X509Certificate
     lateinit var peerId: String
     var peerName: String = ""
+    private val pending = AtomicReference<(() -> Unit)?>(onAdmitted)
 
-    fun close() = channel.close()
+    /** The peer is a group member: its frames may be as large as a sync page. */
+    fun admit() {
+        channel.maxFrameBytes = MAX_FRAME_BYTES
+        pending.getAndSet(null)?.invoke()
+    }
+
+    fun close() {
+        pending.getAndSet(null)?.invoke()
+        channel.close()
+    }
 }
 
 /**
@@ -150,9 +180,13 @@ public class SyncService(
     private val platformName: String = "tyba",
     private val port: Int = SYNC_PORT,
     private val dialEveryMillis: Long = 15_000,
+    /** How a tunnel's target is dialed on this device; tests point it at a local server. */
+    private val tunnelDial: (String, Int) -> Upstream = ::dialPublic,
 ) {
     public val store: SyncStore = SyncStore(library.db, library.clock)
     private val dao get() = library.db.sync()
+    /** This device's switches: what it syncs, and what it pulls again in full. */
+    public val selection: SyncSelection = SyncSelection(library, store) { val me = identity().id; dao.devices().map { it.id }.filter { it != me } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycle = Mutex()
     private var running: Job? = null
@@ -165,6 +199,7 @@ public class SyncService(
     private val restarting = ConcurrentHashMap.newKeySet<String>()
     private val _sent = MutableStateFlow<Map<String, Pair<Long, Set<String>>>>(emptyMap())
     private val seenLock = Mutex()
+    private val unadmitted = AtomicInteger()
 
     private val _port = MutableStateFlow<Int?>(null)
     /** The port this device listens on while it runs. */
@@ -175,10 +210,27 @@ public class SyncService(
     /** The last playback each peer told about this run, by device id. */
     public val remote: StateFlow<Map<String, RemotePlayback>> = _remote.asStateFlow()
     private val local = MutableStateFlow<RemotePlayback?>(null)
-    private val session = SyncSession(store, dao, library.clock, local)
+    private val relayAllowed get() = library.relayAllowed
+    private val offer: Flow<Message.Offer> =
+        combine(library.pref(RelayOnPref), relayAllowed, library.pref(ProxyPref), library.db.extensions().observeInstalled(), _port) { on, allowed, proxy, exts, p ->
+            Message.Offer(on && allowed && proxy == null, exts.map { it.id }.sorted(), p ?: 0)
+        }.distinctUntilChanged()
+    private val session = SyncSession(store, dao, library.clock, local, offer)
+    private val _offers = MutableStateFlow<Map<String, Message.Offer>>(emptyMap())
+    /** What each connected peer offers as a relay, by device id. */
+    public val offers: StateFlow<Map<String, Message.Offer>> = _offers.asStateFlow()
+    private val _tunnels = MutableStateFlow<Map<String, Int>>(emptyMap())
+    /** Tunnels open through this device now, by the peer that asked for them. */
+    public val tunnels: StateFlow<Map<String, Int>> = _tunnels.asStateFlow()
+    private val tunnelCount = AtomicInteger()
+    private val tunnelSockets = ConcurrentHashMap.newKeySet<SSLSocket>()
+    private val relayProxies = ConcurrentHashMap<String, RelayProxy>()
     private val _pairing = MutableStateFlow<PairingState?>(null)
     public val pairing: StateFlow<PairingState?> = _pairing.asStateFlow()
-    private var answer: CompletableDeferred<Boolean>? = null
+    /** The peer whose code [pairing] shows, and where the user's answer goes. */
+    private var answer: Pair<String, CompletableDeferred<Boolean>>? = null
+    /** One pairing exchange at a time, dialed or answered. */
+    private val pairingBusy = AtomicBoolean(false)
     private val _paused = MutableStateFlow(0L)
     /** Bumped when a peer starts playing, so this device pauses (handoff). */
     public val pauseRequests: StateFlow<Long> = _paused.asStateFlow()
@@ -218,7 +270,7 @@ public class SyncService(
                 launch { acceptLoop(s) }
                 launch { dialLoop() }
                 launch { while (isActive) { store.prune(); delay(PRUNE_EVERY_MILLIS) } }
-                launch { switches().distinctUntilChanged().drop(1).collect { syncNow() } }
+                launch { selection.switches.distinctUntilChanged().drop(1).collect { syncNow() } }
             }
         }
     }
@@ -231,6 +283,7 @@ public class SyncService(
             server = null
             _port.value = null
             sessions.values.forEach { it.close() }
+            tunnelSockets.forEach { runCatching { it.close() } }
             job.cancelAndJoin()
             runCatching { discovery.stop() }
             _discovering.value = false
@@ -264,7 +317,7 @@ public class SyncService(
     }
 
     public fun closePairing() {
-        answer?.complete(false)
+        answer?.second?.complete(false)
         _pairing.value = null
     }
 
@@ -283,35 +336,42 @@ public class SyncService(
 
     /**
      * Dials [addresses] in turn, until one answers, to pair; the outcome arrives in [pairing].
-     * With [expect], an address that leads to another device is skipped (a scanned [PairLink]).
+     * With [expect], an address that leads to another device is skipped (a scanned [PairLink]). Does nothing while a pairing runs.
      */
     public suspend fun pair(vararg addresses: String, expect: String? = null) {
         start()
+        if (!pairingBusy.compareAndSet(false, true)) return
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }
-        if (targets.isEmpty()) return run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
+        if (targets.isEmpty()) {
+            pairingBusy.set(false)
+            return run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
+        }
         _pairing.value = PairingState.Connecting(targets.first().first)
         scope.launch {
-            for ((address, target) in targets) {
-                val c = connect(target) ?: continue
-                if (expect != null && deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != expect) { c.close(); continue }
-                handle(c, pairing = true, expect = expect, address = address)
-                return@launch
+            try {
+                for ((address, target) in targets) {
+                    val c = connect(target) ?: continue
+                    if (expect != null && deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != expect) { c.close(); continue }
+                    handle(c, pairing = true, expect = expect, address = address)
+                    return@launch
+                }
+                _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE)
+            } finally {
+                pairingBusy.set(false)
             }
-            _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE)
         }
     }
 
-    /** The user's answer to "do the codes match?". */
-    public fun answer(accepted: Boolean) { answer?.complete(accepted) }
+    /** The user's answer to "do the codes match?" for [PairingState.Compare.peerId]; ignored when another peer's code is shown. */
+    public fun answer(peerId: String, accepted: Boolean) { answer?.takeIf { it.first == peerId }?.second?.complete(accepted) }
 
     public suspend fun remove(deviceId: String) {
         dao.deleteDevice(deviceId)
         dao.deletePeer(deviceId)
         sessions.remove(deviceId)?.close()
-        seenLock.withLock {
-            library.set(LastSeenPref, library.prefValue(LastSeenPref) - deviceId)
-            library.set(RefetchPref, library.prefValue(RefetchPref) - deviceId)
-        }
+        relayProxies.remove(deviceId)?.close()
+        seenLock.withLock { library.set(LastSeenPref, library.prefValue(LastSeenPref) - deviceId) }
+        selection.forget(deviceId)
         _status.update { it - deviceId }
         _remote.update { it - deviceId }
     }
@@ -334,38 +394,22 @@ public class SyncService(
         kick.trySend(Unit)
     }
 
-    /**
-     * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection
-     * and gives this device's log entries of them new numbers, so what changed here while it was off goes out too (ADR 0031).
-     */
-    public suspend fun setSyncs(type: SyncType, on: Boolean) {
-        if (on && !library.prefValue(type.onPref)) {
-            val me = identity().id
-            val members = dao.devices().map { it.id }.filter { it != me }
-            seenLock.withLock {
-                val m = library.prefValue(RefetchPref)
-                library.set(RefetchPref, m + members.associateWith { m[it].orEmpty() + type })
-            }
-            if (store.enabled()) store.renumber(type.tables.toSet())
-        }
-        library.set(type.onPref, on)
-    }
-
-    private fun switches(): Flow<List<Boolean>> =
-        combine(listOf(library.pref(SyncPausedPref)) + SyncType.entries.map { library.pref(it.onPref) }) { it.toList() }
-
     /** The status view's state, kept current. */
     public fun overview(): Flow<SyncOverview> = flow {
         val me = identity().id
         val toSend = combine(_sent, store.observeLastSeq().conflate()) { sent, _ -> sent }
             .map { sent -> sent.mapValues { (peer, s) -> store.count(s.first, peer, s.second) } }
         val rows = store.observeLastSeq().conflate().map { SyncType.entries.associateWith { t -> t.tables.sumOf { store.rows(it) } } }
-        val peers = combine(dao.observeDevices(), dao.observePeers(), _status, library.pref(LastSeenPref), toSend) { devices, peers, status, seen, pending ->
+        val live = combine(_status, _tunnels, _offers) { status, tunnels, offers -> Triple(status, tunnels, offers) }
+        val peers = combine(dao.observeDevices(), dao.observePeers(), live, library.pref(LastSeenPref), toSend) { devices, peers, (status, tunnels, offers), seen, pending ->
             devices.filter { it.id != me }.map { d ->
-                PeerOverview(d, status[d.id] ?: PeerStatus(false), seen[d.id], peers.firstOrNull { it.deviceId == d.id }?.lastSeenAtMillis, pending[d.id])
+                PeerOverview(
+                    d, status[d.id] ?: PeerStatus(false), seen[d.id], peers.firstOrNull { it.deviceId == d.id }?.lastSeenAtMillis, pending[d.id],
+                    tunnels[d.id] ?: 0, offers[d.id]?.relay == true,
+                )
             }
         }
-        emitAll(combine(peers, switches(), rows, store.observeSize()) { p, sw, r, size ->
+        emitAll(combine(peers, selection.switches, rows, store.observeSize()) { p, sw, r, size ->
             SyncOverview(sw[0], p, SyncType.entries.mapIndexed { i, t -> TypeOverview(t, sw[i + 1], r[t] ?: 0) }, size)
         })
     }
@@ -376,7 +420,12 @@ public class SyncService(
     private suspend fun acceptLoop(s: SSLServerSocket) {
         while (scope.isActive) {
             val socket = try { withContext(Dispatchers.IO) { s.accept() as SSLSocket } } catch (e: SocketException) { return }
-            scope.launch { handle(Connection(socket, dialed = false), pairing = false, expect = null, address = null) }
+            if (unadmitted.incrementAndGet() > MAX_UNADMITTED) {
+                unadmitted.decrementAndGet()
+                runCatching { socket.close() }
+                continue
+            }
+            scope.launch { handle(Connection(socket, dialed = false) { unadmitted.decrementAndGet() }, pairing = false, expect = null, address = null) }
         }
     }
 
@@ -478,9 +527,13 @@ public class SyncService(
             c.peerCert = c.socket.session.peerCertificates.single() as X509Certificate
             c.peerId = deviceIdOf(c.peerCert)
             if (c.peerId == me.id || (expect != null && c.peerId != expect)) return
-            val pairingOpen = _pairing.value == PairingState.Open
+            val pairingOpen = _pairing.value == PairingState.Open && !pairingBusy.get()
             val greeting = greet(c.channel, Message.Hello(name(), DB_VERSION, pairing = if (c.dialed) pairing else pairingOpen)) ?: return
-            val hello = greeting.hello
+            val hello = when (greeting) {
+                is Greeting.Tunnel -> return run { if (!c.dialed) serveTunnel(c, greeting.request) }
+                is Greeting.Ready -> greeting.hello
+                is Greeting.Mismatch -> greeting.hello
+            }
             c.peerName = hello.name
             val wantsPairing = if (c.dialed) pairing else hello.pairing
             if (greeting is Greeting.Mismatch) {
@@ -491,8 +544,9 @@ public class SyncService(
             if (wantsPairing) {
                 when {
                     c.dialed && !hello.pairing -> _pairing.value = PairingState.Failed(PairingFailure.CLOSED)
-                    !c.dialed && !pairingOpen -> c.channel.send(Message.Bye(BYE_PAIRING_CLOSED))
-                    else -> runPairing(c, me, address)
+                    c.dialed -> runPairing(c, me, address)
+                    !pairingOpen || !pairingBusy.compareAndSet(false, true) -> c.channel.send(Message.Bye(BYE_PAIRING_CLOSED))
+                    else -> try { runPairing(c, me, address) } finally { pairingBusy.set(false) }
                 }
                 return
             }
@@ -500,32 +554,28 @@ public class SyncService(
                 c.channel.send(Message.Bye(BYE_NOT_PAIRED))
                 return
             }
+            c.admit()
             if (!register(c, me.id)) return
             try {
                 connected(c, address)
-                val selection = library.selection(c.peerId)
-                var refetched = selection.refetchTypes.isEmpty()
+                val exchange = selection.exchange(c.peerId)
                 val bye = session.run(
-                    c.channel, c.peerId, selection,
+                    c.channel, c.peerId, exchange.selection,
                     onCaughtUp = {
                         _status.update { s -> s[c.peerId]?.let { s + (c.peerId to it.copy(caughtUp = true, received = 0, toReceive = 0)) } ?: s }
-                        if (!refetched) {
-                            refetched = true
-                            seenLock.withLock {
-                                val left = library.prefValue(RefetchPref).let { m -> m + (c.peerId to (m[c.peerId].orEmpty() - selection.refetchTypes)) }
-                                library.set(RefetchPref, left.filterValues { it.isNotEmpty() })
-                            }
-                        }
+                        exchange.caughtUp()
                     },
                     onRemote = { onRemote(c.peerId, it) },
                     onIncoming = { received, remaining ->
                         _status.update { s -> s[c.peerId]?.let { s + (c.peerId to it.copy(received = received, toReceive = remaining)) } ?: s }
                     },
                     onSent = { upTo, tables -> _sent.update { it + (c.peerId to (upTo to tables)) } },
+                    onOffer = { o -> if (sessions[c.peerId] === c) _offers.update { it + (c.peerId to o) } },
                 )
                 if (bye == BYE_NOT_PAIRED) _status.update { it + (c.peerId to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) }
             } finally {
                 if (sessions.remove(c.peerId, c)) {
+                    _offers.update { it - c.peerId }
                     runCatching { seen(c.peerId) }
                     if (restarting.remove(c.peerId)) kick.trySend(Unit)
                 }
@@ -540,6 +590,75 @@ public class SyncService(
         } finally {
             c.close()
         }
+    }
+
+    /** Answers a tunnel request (ADR 0037): only from a member, only with the relay on and no proxy set, at most [MAX_TUNNELS], only to a public target. */
+    private suspend fun serveTunnel(c: Connection, t: Message.Tunnel) {
+        if (dao.device(c.peerId) == null) return c.channel.send(Message.Bye(BYE_NOT_PAIRED))
+        c.admit()
+        if (!library.prefValue(RelayOnPref) || !relayAllowed.value) return c.channel.send(Message.Bye(BYE_RELAY_OFF))
+        // why: the relay resolves the target itself to check it is public, and that lookup would go around the proxy (ADR 0024)
+        if (library.prefValue(ProxyPref) != null) return c.channel.send(Message.Bye(BYE_PROXY_SET))
+        if (tunnelCount.incrementAndGet() > MAX_TUNNELS) {
+            tunnelCount.decrementAndGet()
+            return c.channel.send(Message.Bye(BYE_BUSY))
+        }
+        _tunnels.update { it + (c.peerId to (it[c.peerId] ?: 0) + 1) }
+        tunnelSockets += c.socket
+        try {
+            val up = withContext(Dispatchers.IO) {
+                try {
+                    tunnelDial(t.host, t.port)
+                } catch (e: TunnelException) {
+                    null.also { c.channel.send(Message.Bye(e.reason)) }
+                } catch (e: java.io.IOException) {
+                    null.also { c.channel.send(Message.Bye(BYE_UNREACHABLE)) }
+                }
+            } ?: return
+            up.socket.use {
+                c.channel.send(Message.TunnelOpen)
+                withContext(Dispatchers.IO) {
+                    c.socket.soTimeout = 0
+                    splice(c.socket, c.channel.input, up.socket, up.input)
+                }
+            }
+        } finally {
+            tunnelSockets -= c.socket
+            tunnelCount.decrementAndGet()
+            _tunnels.update { m -> val n = (m[c.peerId] ?: 1) - 1; if (n <= 0) m - c.peerId else m + (c.peerId to n) }
+        }
+    }
+
+    /**
+     * Opens a tunnel through [deviceId] to [host]:[port] (ADR 0037) on a new connection to the address the peer's session comes from.
+     * The peer must be connected and offer the relay. Throws [TunnelException] with the peer's reason, or another IOException.
+     */
+    public suspend fun openTunnel(deviceId: String, host: String, port: Int): Upstream {
+        val session = sessions[deviceId] ?: throw TunnelException(BYE_NOT_CONNECTED)
+        val offered = _offers.value[deviceId]?.takeIf { it.relay && it.port > 0 } ?: throw TunnelException(BYE_RELAY_OFF)
+        val c = connect(InetSocketAddress(session.socket.inetAddress, offered.port)) ?: throw TunnelException(BYE_UNREACHABLE)
+        try {
+            if (deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != deviceId) throw TunnelException(BYE_UNREACHABLE)
+            c.channel.send(Message.Tunnel(host, port))
+            val hello = c.channel.receive() as? Message.Hello ?: throw TunnelException(BYE_UNREACHABLE)
+            if (hello.protocol < SYNC_PROTOCOL) throw TunnelException(BYE_VERSION)
+            when (val m = c.channel.receive()) {
+                Message.TunnelOpen -> {}
+                is Message.Bye -> throw TunnelException(m.reason)
+                else -> throw TunnelException(BYE_UNREACHABLE)
+            }
+            c.socket.soTimeout = 0
+            return Upstream(c.socket, c.channel.input)
+        } catch (e: Exception) {
+            c.close()
+            throw e
+        }
+    }
+
+    /** The loopback proxy into tunnels through [deviceId], made once per run. */
+    public suspend fun relayProxy(deviceId: String): RelayProxy {
+        val name = dao.device(deviceId)?.name ?: deviceId
+        return relayProxies.getOrPut(deviceId) { RelayProxy(deviceId, name, LoopbackProxy { h, p -> runBlocking { openTunnel(deviceId, h, p) } }) }
     }
 
     /** Keeps one connection per peer: the one dialed by the device with the smaller id, so both sides keep the same one. */
@@ -584,7 +703,7 @@ public class SyncService(
             c.channel, c.dialed, me.certificate, c.peerCert,
             ask = { code ->
                 val asked = CompletableDeferred<Boolean>()
-                answer = asked
+                answer = c.peerId to asked
                 _pairing.value = PairingState.Compare(code, c.peerId, c.peerName)
                 withTimeoutOrNull(ANSWER_TIMEOUT_MILLIS) { asked.await() }
             },

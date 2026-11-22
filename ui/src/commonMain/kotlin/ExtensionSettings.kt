@@ -139,7 +139,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     // why: the extension was uninstalled while its page was open
     LaunchedEffect(open) { if (open == null) openId = null }
 
-    fun doInstall(repoUrl: String, entry: IndexEntry, approved: Boolean) = r.run {
+    fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
         when (val res = library.install(repoUrl, entry, approved)) {
             InstallResult.Installed -> approval = null
             is InstallResult.NeedsApproval -> approval = Triple(repoUrl, entry, res.domains)
@@ -177,7 +177,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         installed.forEach { ext ->
             val update = if (ext.isLocal) null else updateFor(ext, offered)
             SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
-                if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, false) }) {
+                if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
                     Text(stringResource(Res.string.ext_update))
                 }
                 IconAction(Icons.Default.Settings, stringResource(Res.string.ext_settings), { openId = ext.id }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -192,7 +192,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     if (alone || available.isNotEmpty()) Section(SettingsSection.AVAILABLE, shown) {
         available.forEach { a ->
             SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
-                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, false) }) { Text(stringResource(Res.string.ext_install)) }
+                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, emptySet()) }) { Text(stringResource(Res.string.ext_install)) }
             }
         }
         if (alone && !loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
@@ -224,7 +224,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
                     domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
                 }
             },
-            confirmButton = { ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, { approval = null; doInstall(url, entry, true) }) },
+            confirmButton = { ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, { approval = null; doInstall(url, entry, domains) }) },
             dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
@@ -272,13 +272,3 @@ internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
 
 @Composable
 internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)
-
-/** Extensions settings, searched from Settings. */
-internal val ExtensionsSearch = listOf(
-    SettingEntry(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos),
-    SettingEntry(SettingsSection.INSTALLED, Res.string.ext_installed_title),
-    SettingEntry(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint),
-    SettingEntry(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger),
-    SettingEntry(SettingsSection.AVAILABLE, Res.string.ext_available_title),
-    SettingEntry(SettingsSection.MANUAL_INSTALL, Res.string.ext_manual_title),
-)

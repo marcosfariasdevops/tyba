@@ -81,7 +81,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     SettingNote(stringResource(Res.string.integrations_privacy))
 
     Section(SettingsSection.SPONSORBLOCK, shown) {
-        SwitchRow(stringResource(Res.string.sponsorblock_enable), stringResource(Res.string.sponsorblock_enable_hint), sponsorBlock.value) { sponsorBlock.set(it) }
+        SwitchRow(Setting.sponsorblockEnable, sponsorBlock.value) { sponsorBlock.set(it) }
         ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
             library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
@@ -90,11 +90,11 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     }
 
     Section(SettingsSection.DEARROW, shown) {
-        SwitchRow(stringResource(Res.string.dearrow_enable), stringResource(Res.string.dearrow_enable_hint), deArrow.value) { deArrow.set(it) }
+        SwitchRow(Setting.dearrowEnable, deArrow.value) { deArrow.set(it) }
         val titles = rememberPref(library, IntegrationSwitch.DEARROW_TITLES.pref)
-        SwitchRow(stringResource(Res.string.dearrow_titles), checked = titles.value, enabled = deArrow.value) { titles.set(it) }
+        SwitchRow(Setting.dearrowTitles, checked = titles.value, enabled = deArrow.value) { titles.set(it) }
         val thumbnails = rememberPref(library, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
-        SwitchRow(stringResource(Res.string.dearrow_thumbnails), checked = thumbnails.value, enabled = deArrow.value) { thumbnails.set(it) }
+        SwitchRow(Setting.dearrowThumbnails, checked = thumbnails.value, enabled = deArrow.value) { thumbnails.set(it) }
         ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
             library.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
@@ -104,7 +104,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     }
 
     Section(SettingsSection.RYD, shown) {
-        SwitchRow(stringResource(Res.string.ryd_enable), stringResource(Res.string.ryd_enable_hint), ryd.value) { ryd.set(it) }
+        SwitchRow(Setting.rydEnable, ryd.value) { ryd.set(it) }
         SettingNote(stringResource(Res.string.ryd_privacy))
         ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
             library.setIntegrationServer(IntegrationServer.RYD, it)
@@ -188,13 +188,3 @@ private fun ServerField(label: String, current: String, default: String, enabled
         }
     }
 }
-
-/** Third-party integration settings, searched from Settings. */
-internal val IntegrationsSearch = listOf(
-    SettingEntry(SettingsSection.SPONSORBLOCK, Res.string.sponsorblock_enable, Res.string.sponsorblock_enable_hint),
-    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_enable, Res.string.dearrow_enable_hint),
-    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_titles),
-    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_thumbnails),
-    SettingEntry(SettingsSection.DEARROW, Res.string.dearrow_thumbnail_server),
-    SettingEntry(SettingsSection.RYD, Res.string.ryd_enable, Res.string.ryd_enable_hint),
-)

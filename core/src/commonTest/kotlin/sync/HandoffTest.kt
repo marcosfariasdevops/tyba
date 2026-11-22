@@ -53,10 +53,10 @@ class HandoffTest {
         val b = Player("Phone", scope).also { players += it }
         b.library.deviceSync.openPairing()
         a.library.deviceSync.pair(b.address())
-        soon { a.library.deviceSync.pairing.value as? PairingState.Compare }
-        soon { b.library.deviceSync.pairing.value as? PairingState.Compare }
-        a.library.deviceSync.answer(true)
-        b.library.deviceSync.answer(true)
+        val codeA = soon { a.library.deviceSync.pairing.value as? PairingState.Compare }
+        val codeB = soon { b.library.deviceSync.pairing.value as? PairingState.Compare }
+        a.library.deviceSync.answer(codeA.peerId, true)
+        b.library.deviceSync.answer(codeB.peerId, true)
         val bid = b.library.deviceSync.identity().id
         soon { a.library.deviceSync.status.value[bid]?.connected?.takeIf { it } }
         a.startHandoff()

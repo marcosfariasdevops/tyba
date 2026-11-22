@@ -47,9 +47,9 @@ private fun SearchPrivacyRows(library: Library) {
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
-    SwitchRow(stringResource(Res.string.privacy_search_history), stringResource(Res.string.privacy_search_history_hint), history.value, onChange = history::set)
-    SwitchRow(stringResource(Res.string.privacy_search_suggestions), stringResource(Res.string.privacy_search_suggestions_hint), suggestions.value, onChange = suggestions::set)
-    SettingRow(stringResource(Res.string.privacy_search_clear), onClick = { confirm = true })
+    SwitchRow(Setting.privacySearchHistory, history.value, onChange = history::set)
+    SwitchRow(Setting.privacySearchSuggestions, suggestions.value, onChange = suggestions::set)
+    SettingRow(Setting.privacySearchClear, onClick = { confirm = true })
     if (confirm) ConfirmDialog(
         stringResource(Res.string.privacy_search_clear_confirm), stringResource(Res.string.privacy_search_clear_action),
         onConfirm = { scope.launch { library.clearSearchHistory(); notices.show(getString(Res.string.privacy_search_cleared)) } },
@@ -84,7 +84,7 @@ private fun LockRows(library: Library) {
         else -> stringResource(Res.string.lock_hint_android)
     }
     Box(Modifier.testTag("lock-switch")) {
-        SwitchRow(stringResource(Res.string.lock_switch), hint, enabled, enabled = available || enabled) { on ->
+        SwitchRow(Setting.lockSwitch, enabled, enabled = available || enabled, hint = hint) { on ->
             when {
                 !on -> scope.launch { library.disableLock() }
                 os != null -> scope.launch { if (os.verify(reason)) library.set(AppLockPref, true) }
@@ -93,10 +93,10 @@ private fun LockRows(library: Library) {
         }
     }
     if (enabled) {
-        ChoiceRow(stringResource(Res.string.lock_timeout), stringResource(Res.string.lock_timeout_hint), timeoutOptions(), timeout.value) { timeout.set(it) }
+        ChoiceRow(Setting.lockTimeout, timeoutOptions(), timeout.value) { timeout.set(it) }
         if (os == null && ui != null) {
-            SettingRow(stringResource(Res.string.lock_change), onClick = { setup = SetupFor.CHANGE })
-            SettingRow(stringResource(Res.string.lock_now), stringResource(Res.string.lock_now_hint), onClick = ui.lock::lockNow)
+            SettingRow(Setting.lockChange, onClick = { setup = SetupFor.CHANGE })
+            SettingRow(Setting.lockNow, onClick = ui.lock::lockNow)
         }
     }
     setup?.let { why ->
@@ -118,14 +118,3 @@ private fun SetupDialog(library: Library, onCancel: () -> Unit, onDone: () -> Un
         }
     }
 }
-
-/** Privacy and security settings, searched from Settings. */
-internal val PrivacySearch = listOf(
-    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_switch, Res.string.lock_hint),
-    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_timeout, Res.string.lock_timeout_hint),
-    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_change),
-    SettingEntry(SettingsSection.APP_LOCK, Res.string.lock_now, Res.string.lock_now_hint),
-    SettingEntry(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_history, Res.string.privacy_search_history_hint),
-    SettingEntry(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_suggestions, Res.string.privacy_search_suggestions_hint),
-    SettingEntry(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_clear),
-)

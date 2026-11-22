@@ -64,7 +64,7 @@ public class Pacer(private val now: () -> Long) {
             return@withLock null
         }
         streak = 0
-        val asked = res.headers["retry-after"]?.trim()?.toLongOrNull()?.times(1000)
+        val asked = res.headers["retry-after"]?.trim()?.toLongOrNull()?.coerceIn(0, 86_400)?.times(1000)
         if (limit == RateLimit.Auto) autoGap = maxOf(autoGap * 2, MIN_BACKOFF_MILLIS, asked ?: 0).coerceAtMost(MAX_GAP_MILLIS)
         val wait = asked ?: autoGap
         nextAt = maxOf(nextAt, now() + wait)
@@ -77,11 +77,11 @@ public data class CallCount(val calls: Int = 0, val refusals: Int = 0) {
     public operator fun plus(o: CallCount): CallCount = CallCount(calls + o.calls, refusals + o.refusals)
 }
 
-// why: runtimes are opened per call, so the pace lives here, one pacer per (extension, host), for the app's lifetime
+// why: runtimes are opened per call, so the pace lives here, one pacer per (extension, host, route), for the app's lifetime
 public class Pacers(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
     private val map = ConcurrentHashMap<Pair<String, String>, Pacer>()
     private val counts = ConcurrentHashMap<String, CallCount>()
-    public fun of(extensionId: String, host: String): Pacer = map.getOrPut(extensionId to host) { Pacer(now) }
+    public fun of(extensionId: String, host: String, route: String? = null): Pacer = map.getOrPut(extensionId to (route?.let { "$host via $it" } ?: host)) { Pacer(now) }
 
     internal fun count(extensionId: String, refused: Boolean) {
         counts.merge(extensionId, CallCount(1, if (refused) 1 else 0), CallCount::plus)
@@ -104,11 +104,13 @@ public class RateLimitedHttp(
     private val extensionId: String,
     private val limit: RateLimit,
     private val pacers: Pacers,
+    // why: a server limits the address that asks, so a source relayed through a peer (ADR 0037) keeps a pace of its own, not the one its direct 429s set
+    private val route: suspend () -> String? = { null },
 ) : HttpFetcher {
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
         if (limit == RateLimit.Off) return inner.fetchWithoutRedirects(request).also { pacers.count(extensionId, it.refused()) }
         val host = Url(request.url).host.lowercase()
-        val pacer = pacers.of(extensionId, host)
+        val pacer = pacers.of(extensionId, host, route())
         var attempt = 0
         while (true) {
             pacer.acquire(limit, host)

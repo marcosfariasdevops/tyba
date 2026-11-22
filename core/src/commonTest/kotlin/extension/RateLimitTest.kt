@@ -72,6 +72,14 @@ class RateLimitTest {
         assertEquals(0L, currentTime)
     }
 
+    @Test fun hugeRetryAfterDoesNotOverflowIntoNoWait() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(429), starts, mapOf("retry-after" to "9223372036854775807"))
+        assertEquals(429, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertFailsWith<ExtensionRejected> { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
+        assertEquals(1, starts.size)
+    }
+
     @Test fun fixedRejectsACallThatWouldWaitPastTheTimeout() = runTest {
         val starts = mutableListOf<Long>()
         val h = http(RateLimit.Fixed(1), mutableListOf(), starts)
@@ -88,6 +96,18 @@ class RateLimitTest {
         assertEquals(CallCount(4, 2), pacers.drain("ext"))
         assertEquals(CallCount(), pacers.drain("ext"))
         assertEquals(CallCount(), pacers.drain("other"))
+    }
+
+    @Test fun aRelayedRouteKeepsItsOwnPace() = runTest {
+        val pacers = Pacers { currentTime }
+        var peer: String? = null
+        val starts = mutableListOf<Long>()
+        val h = RateLimitedHttp({ req -> starts += currentTime; HttpResponse(req.url, if (peer == null) 429 else 200, mapOf("retry-after" to "120"), "") }, "ext", RateLimit.Auto, pacers) { peer }
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        peer = "desktop"
+        assertEquals(200, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertEquals(listOf(0L, 0L), starts)
+        assertEquals(0L, pacers.of("ext", "a.example", "desktop").blockedFor())
     }
 
     @Test fun blockedForReportsALongServerWait() = runTest {

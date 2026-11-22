@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
@@ -253,6 +254,57 @@ class ManagerTest {
         val rows = t.dao.list()
         assertEquals(listOf("new"), rows.map { it.itemId })
         assertEquals(DownloadKind.ARCHIVE, rows.single().kind)
+    }
+
+    @Test fun alwaysArchiveSkipsRemovedItems() = runTest {
+        val t = Env()
+        t.lib.db.subscriptions().upsert(Subscription("ext", "c", "C", alwaysArchiveSinceMillis = 1000))
+        t.lib.db.feed().upsertAll(listOf(FeedItem("ext", "new", "c", "C", ContentType.VIDEO, "T", "u", publishedAtMillis = 2000)))
+        val feed = t.lib.db.feed().observe().first()
+        t.m.queueAlwaysArchive(feed)
+        t.m.delete("ext", "new")
+        t.m.queueAlwaysArchive(feed)
+        assertEquals(emptyList(), t.dao.list())
+        t.m.download(item("new"))
+        assertEquals(DownloadKind.MANUAL, t.row("new").kind)
+    }
+
+    @Test fun removedItemStaysOutOfTheArchiveUntilRestored() = runTest {
+        val t = Env()
+        t.lib.set(ArchivePref, true)
+        t.m.archiveWatched(item("1"), 480, false)
+        t.m.delete("ext", "1")
+        val removed = t.lib.prefValue(RemovedDownloadsPref).single()
+        assertEquals(RemovedDownload("ext", "1", "Title 1", null, removed.removedAtMillis), removed)
+        t.m.archiveWatched(item("1"), 480, false)
+        assertEquals(emptyList(), t.dao.list())
+        t.lib.restoreRemovedDownload(removed.key)
+        t.m.archiveWatched(item("1"), 480, false)
+        assertEquals(DownloadKind.ARCHIVE, t.row("1").kind)
+    }
+
+    @Test fun archiveRulesSkipAndShapeArchivesButNotManualDownloads() = runTest {
+        val t = Env()
+        t.lib.set(ArchivePref, true)
+        t.lib.set(ArchiveRulesPref, listOf(ArchiveRule(source = "ext", type = ContentType.PODCAST), ArchiveRule(action = ArchiveAction.AUDIO_ONLY)))
+        t.m.archiveWatched(item("p", ContentType.PODCAST), 480, false)
+        t.m.archiveWatched(item("v"), 480, false)
+        assertEquals(listOf("v"), t.dao.list().map { it.itemId })
+        assertTrue(t.row("v").audioOnly)
+        t.m.download(item("p", ContentType.PODCAST))
+        assertEquals(DownloadKind.MANUAL, t.row("p").kind)
+    }
+
+    @Test fun manualDownloadTakesTheItemOffTheRemovedList() = runTest {
+        val t = Env()
+        t.m.download(item("1"))
+        t.m.delete("ext", "1")
+        t.m.download(item("1"))
+        assertEquals(emptyList(), t.lib.prefValue(RemovedDownloadsPref))
+    }
+
+    @Test fun removedListReadsTheOldOneKeyPerLineValue() {
+        assertEquals(listOf(RemovedDownload("ext", "a/b"), RemovedDownload("rss", "x")), RemovedDownloadsPref.decode("ext/a/b\nrss/x\n"))
     }
 
     @Test fun alwaysArchiveIgnoredWithoutOptIn() = runTest {

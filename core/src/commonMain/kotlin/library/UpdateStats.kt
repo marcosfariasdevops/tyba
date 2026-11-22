@@ -44,7 +44,7 @@ private suspend fun Library.overviewOf(subs: List<Subscription>): List<SourceOve
             stats.last24h(now),
             if (rss) RateLimit.Off else rateLimitOf(source),
             if (rss) 0 else pacers.autoGap(source),
-            !rss && (stats.heavy || ofSource.size > HEAVY_SUBSCRIPTIONS),
+            heavyNow(source, { stats }, { ofSource.size }),
             stats,
         )
     }.sortedByDescending { it.subscriptions }

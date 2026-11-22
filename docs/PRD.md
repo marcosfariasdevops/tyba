@@ -45,7 +45,10 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. A device can also be paired by scanning its QR code with the phone camera. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
 - A connection check shows what works: listening, LAN and VPN addresses, discovery, and a test connection to each address of each device.
 - Handoff: a device with nothing playing takes up what another played in the last 6 hours, paused at its position; playing it there pauses the other device.
+- A source that blocks one device can load, play and download through another paired device that is not blocked ([ADR 0037](adr/0037-stream-relay.md)): the other device opts in to relay, each source on this device is automatic (retry once through a relaying device after a block), never, or always through one device, and only public addresses on 80 and 443 are relayed.
 - Each device picks what it syncs and can pause ([ADR 0031](adr/0031-selective-sync.md)): one switch per data type (settings, subscriptions and groups, playlists and bookmarks, history and progress, queue, extensions, feed cache, handoff); a type that is off is neither sent nor taken there, and turning it back on fetches it again in full. A status view shows each device's state, pending changes and catch-up progress, with Sync now.
+
+- Android can stay reachable in the background ([ADR 0038](adr/0038-android-reachable.md)): "Keep this device reachable" runs sync (and relaying) in a foreground service with an ongoing notification and a Stop action, asks for the battery-optimisation exemption when turned on, and starts again after a reboot. Off, Android syncs while the app is on screen and a minute after.
 
 ### Player
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
@@ -68,6 +71,8 @@ Casting comes later.
   - It saves an item after 30 s of watching, or every item from creators marked "always archive".
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.
   - Pinned items and manual downloads are never evicted.
+  - Ordered archive rules by source, type and length decide never, audio only or a quality cap ([ADR 0036](adr/0036-archive-rules.md)).
+  - An item the user or the cap removed is not archived again until it is restored from Settings › Downloads (or downloaded by hand).
 
 ### Privacy
 - An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0017](adr/0017-app-lock-gates-ui.md))

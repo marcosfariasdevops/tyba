@@ -31,7 +31,14 @@ public class Library(
     public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     public val clock: () -> Long = { System.currentTimeMillis() },
     public val chatConnector: ChatConnector = KtorChatConnector(),
+    public val pacers: Pacers = Pacers(),
+    /** Where [sourceRelay] finds peers; null: device sync. */
+    relayPeers: io.gitlab.marcosfariasdev.tyba.core.sync.RelayPeers? = null,
 ) {
+    /** Which sources go through a paired device now (ADR 0037). */
+    public val sourceRelay: io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay by lazy {
+        io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.core.sync.SyncRelayPeers { deviceSync })
+    }
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
@@ -44,15 +51,12 @@ public class Library(
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
     internal val categorizing: Mutex = Mutex()
-    internal val refreshLock: Mutex = Mutex()
-    internal val retries: java.util.concurrent.ConcurrentHashMap<String, Job> = java.util.concurrent.ConcurrentHashMap()
-    internal val updateState: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
+    internal val refreshing: Refresh by lazy { Refresh(this) }
     /** Whether a refresh round runs and its progress, for every screen. */
-    public val updates: StateFlow<UpdatesState> get() = updateState
+    public val updates: StateFlow<UpdatesState> get() = refreshing.state
     @Volatile internal var avatarJob: Job? = null
     internal val onScreenAvatars: Mutex = Mutex()
     internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-    public val pacers: Pacers = Pacers()
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
@@ -64,6 +68,8 @@ public class Library(
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName)
     }
+    // why: the platform sets it (Android: only on an unmetered network, ADR 0037); while false the device offers no relay and refuses tunnels
+    public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
     // why: Android turns this off a while after the app leaves the screen, since Doze would cut the connections anyway
     public val deviceSyncAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()

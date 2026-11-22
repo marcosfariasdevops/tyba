@@ -9,9 +9,11 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 
-/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). */
-public const val SYNC_PROTOCOL: Int = 2
-private const val MAX_FRAME_BYTES = 32 * 1024 * 1024
+/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). */
+public const val SYNC_PROTOCOL: Int = 3
+internal const val MAX_FRAME_BYTES: Int = 32 * 1024 * 1024
+/** The largest frame read before the peer is admitted (hellos, pairing): a stranger cannot make this device hold a big buffer. */
+internal const val MAX_GREETING_FRAME_BYTES: Int = 16 * 1024
 
 /** One frame of the sync protocol: a 4-byte length, then this as JSON. */
 @Serializable
@@ -50,6 +52,23 @@ public sealed interface Message {
     /** Keeps an idle connection's read timeout from firing; a peer silent for longer is gone. */
     @Serializable @SerialName("ping")
     public data object Ping : Message
+
+    /**
+     * Sent instead of the sender's hello on a new connection: open a byte tunnel to [host]:[port] (ADR 0037). The peer answers
+     * [TunnelOpen], after which the socket carries raw bytes, or [Bye].
+     */
+    @Serializable @SerialName("tunnel")
+    public data class Tunnel(val host: String, val port: Int) : Message
+
+    @Serializable @SerialName("tunnel-open")
+    public data object TunnelOpen : Message
+
+    /**
+     * What the sender offers as a relay, sent when a session starts and whenever it changes. [relay]: it accepts tunnels now;
+     * [extensions]: the ids installed there; [port]: where it listens, for the tunnel connection.
+     */
+    @Serializable @SerialName("offer")
+    public data class Offer(val relay: Boolean, val extensions: List<String> = emptyList(), val port: Int = 0) : Message
 
     /** Why the sender closes, for the other side's status line. */
     @Serializable @SerialName("bye")
@@ -94,10 +113,10 @@ internal fun DataOutputStream.writeMessage(m: Message) {
     flush()
 }
 
-/** Null at the end of the stream. */
-internal fun DataInputStream.readMessage(): Message? {
+/** Null at the end of the stream. Throws on a frame over [maxBytes] before reading it. */
+internal fun DataInputStream.readMessage(maxBytes: Int = MAX_FRAME_BYTES): Message? {
     val size = try { readInt() } catch (_: EOFException) { return null }
-    require(size in 0..MAX_FRAME_BYTES) { "Frame of $size bytes" }
+    require(size in 0..maxBytes) { "Frame of $size bytes" }
     val bytes = ByteArray(size).also { readFully(it) }
     return wireJson.decodeFromString(Message.serializer(), bytes.decodeToString())
 }

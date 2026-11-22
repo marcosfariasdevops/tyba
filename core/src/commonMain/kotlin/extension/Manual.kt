@@ -28,9 +28,12 @@ public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension {
         else -> throw ExtensionRejected("not a .zip, .jar, .tar or .tar.gz")
     }.filterKeys { "__MACOSX" !in it }
     fun depth(path: String) = path.count { it == '/' }
-    val manifest = files.keys.filter { it.substringAfterLast('/') == "manifest.json" }.minByOrNull(::depth)
-        ?: throw ExtensionRejected("no manifest.json in the archive")
-    val scripts = files.keys.filter { it.endsWith(".js") }
+    val manifests = files.keys.filter { it.substringAfterLast('/') == "manifest.json" }
+    val shallowest = manifests.minOfOrNull(::depth) ?: throw ExtensionRejected("no manifest.json in the archive")
+    val manifest = manifests.filter { depth(it) == shallowest }.singleOrNull() ?: throw ExtensionRejected("several manifest.json in the archive")
+    // why: the bundle must come from the manifest's own folder, or two extensions in one archive could pair up wrongly
+    val folder = manifest.removeSuffix("manifest.json")
+    val scripts = files.keys.filter { it.startsWith(folder) && it.endsWith(".js") }
     // why: a tyba-extensions folder ships dist/index.js beside its sources, so prefer the built bundle
     val bundle = scripts.singleOrNull()
         ?: scripts.filter { it.substringAfterLast('/') == "index.js" }.minByOrNull { (if ("dist/" in it) 0 else 100) + depth(it) }
@@ -71,7 +74,7 @@ private fun untar(bytes: ByteArray): Map<String, ByteArray> = buildMap {
         fun field(from: Int, len: Int) = header.copyOfRange(from, from + len).decodeToString().trimEnd('\u0000', ' ')
         val prefix = field(345, 155)
         val name = field(0, 100).let { if (prefix.isEmpty()) it else "$prefix/$it" }
-        val size = field(124, 12).trim().ifEmpty { "0" }.toLongOrNull(8) ?: throw ExtensionRejected("bad tar header")
+        val size = field(124, 12).trim().ifEmpty { "0" }.toLongOrNull(8)?.takeIf { it >= 0 } ?: throw ExtensionRejected("bad tar header")
         val type = header[156].toInt().toChar()
         at += 512
         if (size > MAX_BYTES || at + size > bytes.size) throw ExtensionRejected("bad tar entry: $name")

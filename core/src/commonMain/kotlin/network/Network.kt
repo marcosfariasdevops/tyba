@@ -185,7 +185,11 @@ public object AppNetwork {
     }
 
     /** [host]'s addresses through the chosen resolver. Local names always ask the system, a public resolver cannot know them. */
-    public fun lookup(host: String): List<InetAddress> = if (isLocalName(host)) Dns.SYSTEM.lookup(host) else resolver.lookup(host)
+    public fun lookup(host: String): List<InetAddress> = when {
+        isIpLiteral(host) -> listOf(InetAddress.getByName(host.removeSurrounding("[", "]")))
+        isLocalName(host) -> Dns.SYSTEM.lookup(host)
+        else -> resolver.lookup(host)
+    }
 
     public fun apply(next: NetworkSettings) {
         if (next == settings) return
@@ -204,6 +208,13 @@ public object AppNetwork {
             .build()
     }
 }
+
+private val IPV4 = Regex("""(\d{1,3})(\.\d{1,3}){3}""")
+private val IPV6 = Regex("""\[?[0-9a-fA-F:.]*:[0-9a-fA-F:.]*]?""")
+
+// why: only a literal is parsed here, so `InetAddress.getByName` never falls back to a DNS query
+internal fun isIpLiteral(host: String): Boolean =
+    IPV4.matches(host) && host.split('.').all { it.toInt() <= 255 } || IPV6.matches(host)
 
 private val LOCAL_SUFFIXES = listOf(".localhost", ".local", ".lan", ".internal", ".home.arpa")
 

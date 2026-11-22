@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.loadSvgPainter
 import androidx.compose.ui.unit.Density
@@ -33,9 +32,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
@@ -52,6 +48,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.ui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
@@ -66,14 +64,6 @@ import java.awt.SystemTray
 import java.io.File
 
 internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
-
-/** The first close to the tray says the app is still running, so it does not look like it quit; [send] posts the title and body. */
-private suspend fun announceTrayOnce(library: Library, send: (String, String) -> Unit) {
-    if (library.prefValue(TrayAnnouncedPref)) return
-    library.set(TrayAnnouncedPref, true)
-    val (title, body) = inTrayNotice()
-    send(title, body)
-}
 
 fun main() {
     val scope = MainScope()
@@ -98,19 +88,20 @@ fun main() {
     // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (ADR 0032)
     val nativeTray = SniTray.watcherPresent()
     val awtTray = runCatching { SystemTray.isSupported() }.getOrDefault(false)
-    // why: GNOME has no tray without an extension; there "minimize when closed" minimizes the window instead
-    val trayAvailable = nativeTray || awtTray
+    val visibility = WindowVisibility(
+        nativeTray, awtTray,
+        library.pref(CloseMinimizesPref).stateIn(scope, SharingStarted.Eagerly, false),
+        announced = { library.prefValue(TrayAnnouncedPref) },
+        markAnnounced = { library.set(TrayAnnouncedPref, true) },
+        notice = { inTrayNotice() },
+    )
     val trayIcon by lazy { trayPixmaps(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")).use { it.readBytes() }) }
     val tray = TrayState()
-    var visible by mutableStateOf(true)
-    var focused = true
-    var raise by mutableIntStateOf(0)
     val feedRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     // why: a click on a notification brings the window up from the tray or behind others, then opens the item, or the Feed for a summary
-    watchUploads(library, scope, tray, { visible && focused }) { items ->
+    watchUploads(library, scope, tray, { visibility.looking }) { items ->
         scope.launch {
-            visible = true
-            raise++
+            visibility.raise()
             if (items.size == 1) player.open(items[0].toPlayItem()) else feedRequests.tryEmit(Unit)
         }
     }
@@ -119,28 +110,27 @@ fun main() {
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
         val quit = { platform.engine.release(); exitApplication() }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
-        val minimizes by remember { library.pref(CloseMinimizesPref) }.collectAsState(false)
-        val closeToTray = trayAvailable && minimizes
+        val shown by visibility.state.collectAsState()
+        val visible = shown.visible
+        val native = shown.native
         val texts = trayTexts()
         // why: shrinking the window around nothing would leave an empty corner window
         val togglePip = {
             val mode = platform.windowMode
             if (mode.inPictureInPicture.value) mode.exitPictureInPicture() else if (controller.nowPlaying.value != null) mode.enterPictureInPicture()
         }
-        var native by remember { mutableStateOf(nativeTray) }
-        // why: the tray icon only stands in for a hidden window
-        val trayShown = trayAvailable && !visible
-        if (trayShown && !native) Tray(icon, tray, tooltip = "Tyba", onAction = { visible = true }) {
-            Item(texts.open) { visible = true }
+        val trayShown = shown.trayShown
+        if (trayShown && !native) Tray(icon, tray, tooltip = "Tyba", onAction = { visibility.show() }) {
+            Item(texts.open) { visibility.show() }
             Item(texts.refresh) { library.refreshLater(RefreshMode.ALL) }
             Separator()
             Item(texts.quit, onClick = quit)
         }
         // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits until the Tray collects; a delay, since frames may not tick with no window shown
-        LaunchedEffect(trayShown, native) { if (trayShown && !native) { delay(500); announceTrayOnce(library) { title, body -> tray.sendNotification(Notification(title, body)) } } }
+        LaunchedEffect(trayShown, native) { if (trayShown && !native) { delay(500); visibility.announceOnce { title, body -> tray.sendNotification(Notification(title, body)) } } }
         LaunchedEffect(trayShown, native, texts.open, texts.refresh, texts.quit) {
             if (!trayShown || !native) return@LaunchedEffect
-            val show = { scope.launch { visible = true }; Unit }
+            val show = { scope.launch { visibility.show() }; Unit }
             val menu = listOf(
                 MenuEntry(1, texts.open, show),
                 MenuEntry(2, texts.refresh) { library.refreshLater(RefreshMode.ALL) },
@@ -149,38 +139,33 @@ fun main() {
             )
             val item = withContext(Dispatchers.IO) { runCatching { SniTray.show("Tyba", trayIcon, menu, show) }.getOrNull() }
             if (item == null) {
-                // why: the watcher went away since start; the AWT tray takes over, or with none the window comes back rather than vanish
-                native = false
-                if (!awtTray) visible = true
+                visibility.nativeTrayLost()
                 return@LaunchedEffect
             }
             try {
-                withContext(Dispatchers.IO) { announceTrayOnce(library) { title, body -> runCatching { item.notify(title, body) } } }
+                withContext(Dispatchers.IO) { visibility.announceOnce { title, body -> runCatching { item.notify(title, body) } } }
                 awaitCancellation()
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { item.close() }
             }
         }
         val close: () -> Unit = {
-            if (!minimizes) quit()
-            else if (!closeToTray) state.isMinimized = true
-            else {
+            when (visibility.requestClose()) {
+                CloseAction.Quit -> quit()
+                CloseAction.Minimize -> state.isMinimized = true
                 // why: the video surface goes with the hidden window, so playback stops rather than play unseen
-                platform.engine.pause()
-                visible = false
+                CloseAction.Hide -> platform.engine.pause()
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
         Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
-            focused = LocalWindowInfo.current.isWindowFocused
-            LaunchedEffect(visible, raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
+            visibility.focused = LocalWindowInfo.current.isWindowFocused
+            LaunchedEffect(visible, shown.raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
-            // why: remember keeps the first controls, so they must call the latest close, not the one built before the pref loaded
-            val currentClose by rememberUpdatedState(close)
-            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, { currentClose() }, platform.windowMode) }
+            val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = true, window = controls, lock = lock, tray = trayAvailable, openFeed = feedRequests)
+                App(library, player, desktop = true, window = controls, lock = lock, tray = shown.trayAvailable, openFeed = feedRequests)
                 if (controls != null) ResizeEdges(state)
             }
         }

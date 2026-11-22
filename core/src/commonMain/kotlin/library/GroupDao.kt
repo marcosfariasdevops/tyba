@@ -14,7 +14,6 @@ public interface GroupDao {
     @Query("SELECT * FROM user_groups WHERE autoCategory IS NULL ORDER BY position, id") public fun observeUserGroups(): Flow<List<Group>>
     @Query("SELECT * FROM user_groups WHERE autoCategory IS NULL ORDER BY position, id") public suspend fun listUserGroups(): List<Group>
     @Query("SELECT * FROM user_groups WHERE id = :id") public suspend fun get(id: Long): Group?
-    @Query("SELECT * FROM user_groups WHERE name = :name AND autoCategory IS NULL LIMIT 1") public suspend fun byName(name: String): Group?
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM user_groups") public suspend fun nextPosition(): Int
     @Insert public suspend fun insert(group: Group): Long
     @Update public suspend fun update(groups: List<Group>)

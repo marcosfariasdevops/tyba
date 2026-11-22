@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
@@ -34,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -71,9 +74,10 @@ public class DownloadManager(
 
     private suspend fun defaultHeight(): Int? = (library.downloadQuality().first() as? Quality.Max)?.height
 
-    /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. */
+    /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
     public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
         if (item.type == ContentType.LIVE) return
+        library.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         val e = dao.get(item.source, item.itemId)
         when {
             e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly, defaultHeight(), library.clock()))
@@ -84,10 +88,13 @@ public class DownloadManager(
         kick()
     }
 
-    /** Archive download (30 s rule, always-archive): no-op for live or when a row exists. Works with the toggle off. */
+    /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0036). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
         if (item.type == ContentType.LIVE || dao.get(item.source, item.itemId) != null) return
-        dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, audioOnly, height, library.clock()))
+        val key = downloadKey(item.source, item.itemId)
+        if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
+        val plan = library.archivePlan(item, height, audioOnly) ?: return
+        dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, library.clock()))
         kick()
     }
 
@@ -121,6 +128,8 @@ public class DownloadManager(
         if (keepFinished && e.status == DownloadStatus.DONE) return
         store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
+        val removed = library.prefValue(RemovedDownloadsPref).filterNot { it.key == e.key }
+        library.set(RemovedDownloadsPref, listOf(RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())) + removed)
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -200,7 +209,7 @@ public class DownloadManager(
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
         val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
-        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first()).filter { it.key != skip }.forEach { delete(it.source, it.itemId) }
+        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first(), skip = skip).forEach { delete(it.source, it.itemId) }
     }
 
     private suspend fun process(e: DownloadEntry) {
@@ -223,7 +232,9 @@ public class DownloadManager(
                 lastReport = now
                 scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
             }
-            val art = fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), ::report)
+            val relay = library.sourceRelay.proxyFor(e.source)
+            // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
+            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
             val file = art.file
             val row = dao.get(e.source, e.itemId)
             if (row == null || row.status != DownloadStatus.RUNNING) {
@@ -252,7 +263,7 @@ public class DownloadManager(
         val subs = library.db.subscriptions().list()
         if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet())
+        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet() + library.prefValue(RemovedDownloadsPref).map { it.key })
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }

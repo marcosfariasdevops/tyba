@@ -141,9 +141,9 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
     BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
     THIS_DEVICE(SettingsCategory.DEVICES, Res.string.devices_section_this),
-    SYNC_DATA(SettingsCategory.DEVICES, Res.string.devices_section_data),
     PAIRED_DEVICES(SettingsCategory.DEVICES, Res.string.devices_section_paired),
-    SYNC_STATUS(SettingsCategory.DEVICES, Res.string.devices_section_status),
+    SYNC_DATA(SettingsCategory.DEVICES, Res.string.devices_section_data),
+    CONNECTION(SettingsCategory.DEVICES, Res.string.devices_section_connection),
     APP_LOCK(SettingsCategory.PRIVACY, Res.string.lock_section),
     SEARCH_PRIVACY(SettingsCategory.PRIVACY, Res.string.privacy_search_section),
     NETWORK(SettingsCategory.PRIVACY, Res.string.net_section),
@@ -156,7 +156,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
-internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) = CompositionLocalProvider(LocalSettingSection provides section) {
+internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
         // why: a category with one section would only repeat the page's title
         if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter)
@@ -210,8 +210,8 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     val focus = remember { SettingFocus() }
     val pick = { hit: SettingText ->
         search.close()
-        focus.target = SettingFocus.Target(hit.entry.section, hit.title)
-        onSection(hit.entry.section)
+        focus.target = hit.setting
+        onSection(hit.setting.section)
     }
     // why: a result whose row is not on the page (a section with no row of its own) would keep the target until the next page that has a row of that title
     focus.target?.let { target -> LaunchedEffect(target) { delay(4_000); if (focus.target === target) focus.target = null } }
@@ -315,6 +315,7 @@ internal fun SettingsPage(heading: String? = null, content: @Composable ColumnSc
     }
 }
 
+/** A row for something that is not a setting of its own (an item of a list, a status); a setting's row is written from its [Setting]. */
 @Composable
 internal fun SettingRow(
     title: String,
@@ -324,15 +325,41 @@ internal fun SettingRow(
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
+) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing)
+
+/** The row of [setting], titled and hinted from it; [hint] replaces its hint where the row shows a value instead. */
+@Composable
+internal fun SettingRow(
+    setting: Setting,
+    hint: String? = settingHint(setting),
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) = RowTile(stringResource(setting.title), hint, setting, modifier, onClick, enabled, leading, trailing)
+
+@Composable
+private fun settingHint(setting: Setting): String? = setting.hint?.let { stringResource(it) }
+
+@Composable
+private fun RowTile(
+    title: String,
+    hint: String?,
+    setting: Setting?,
+    modifier: Modifier,
+    onClick: (() -> Unit)?,
+    enabled: Boolean,
+    leading: (@Composable () -> Unit)?,
+    trailing: @Composable RowScope.() -> Unit,
 ) {
     val focus = LocalSettingFocus.current
-    val section = LocalSettingSection.current
     val target = focus.target
     val requester = remember { BringIntoViewRequester() }
     val flash = remember { Animatable(0f) }
     val flashColor = MaterialTheme.colorScheme.primary
     // why: a picked search result lands on its row: scrolled into view, then a tint that fades
-    if (target != null && target.section == section && target.title == title) LaunchedEffect(target) {
+    if (target != null && target.id == setting?.id) LaunchedEffect(target) {
         requester.bringIntoView()
         flash.snapTo(1f)
         delay(600)
@@ -361,15 +388,30 @@ internal val TrailingIcon = Modifier.offset(x = Spacing.md)
 internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
     Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
 
+/** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
 internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
     SettingRow(title, hint, Modifier.toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange), enabled = enabled) {
         Switch(checked, null, enabled = enabled)
     }
 
+@Composable
+internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) =
+    SettingRow(setting, hint, Modifier.toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange), enabled = enabled) {
+        Switch(checked, null, enabled = enabled)
+    }
+
 // why: Android's single-choice setting shows the current value as the row's status and offers the choices as radio buttons in a dialog; [hint] explains them there
 @Composable
-internal fun <T> ChoiceRow(title: String, hint: String? = null, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
+internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    SettingRow(setting, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
+    if (open) ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }) { open = false; onPick(it) }
+}
+
+/** A choice that is not a setting of its own, one of a list of rows whose titles are computed. */
+@Composable
+internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
     if (open) ChoiceDialog(title, hint, options, selected, { open = false }) { open = false; onPick(it) }
@@ -403,6 +445,7 @@ private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T,
     )
 }
 
+/** An action that is not a setting of its own, on an item of a list. */
 @Composable
 internal fun ActionRow(
     title: String,
@@ -413,6 +456,20 @@ internal fun ActionRow(
     onSecondary: () -> Unit = {},
     onClick: () -> Unit,
 ) = SettingRow(title, hint) {
+    if (secondary != null) TextButton(onSecondary, enabled = enabled) { Text(secondary) }
+    OutlinedButton(onClick, enabled = enabled) { Text(action) }
+}
+
+@Composable
+internal fun ActionRow(
+    setting: Setting,
+    action: String,
+    enabled: Boolean = true,
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
+    hint: String? = settingHint(setting),
+    onClick: () -> Unit,
+) = SettingRow(setting, hint) {
     if (secondary != null) TextButton(onSecondary, enabled = enabled) { Text(secondary) }
     OutlinedButton(onClick, enabled = enabled) { Text(action) }
 }

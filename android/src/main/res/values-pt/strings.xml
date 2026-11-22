@@ -6,4 +6,8 @@
     <string name="uploads_summary">%1$d novos envios</string>
     <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>
     <string name="scan_permission_denied">A permissão da câmera é necessária para escanear um QR code</string>
+    <string name="reachable_channel">Disponível para seus dispositivos</string>
+    <string name="reachable_title">Disponível para seus dispositivos</string>
+    <string name="reachable_text">O tyba continua sincronizado com seus outros dispositivos</string>
+    <string name="reachable_stop">Parar</string>
 </resources>

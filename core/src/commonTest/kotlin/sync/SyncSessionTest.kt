@@ -298,7 +298,7 @@ class SyncSessionTest {
         val pipe = Pipe()
         val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20)) }
         assertIs<Greeting.Ready>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
-        assertEquals("A", other.await()!!.hello.name)
+        assertEquals("A", assertIs<Greeting.Ready>(other.await()).hello.name)
     }
 
     @Test fun anotherDatabaseVersionSaysWhichDeviceToUpdate() = runBlocking<Unit> {

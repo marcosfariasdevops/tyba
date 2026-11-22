@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
@@ -35,6 +37,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.zip.GZIPInputStream
+import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownload
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveAction
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRule
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRulesPref
+import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -63,6 +70,8 @@ class PrefTest {
         QualityPref.key to Quality.Auto,
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
+        RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
+        ArchiveRulesPref.key to listOf(ArchiveRule("s", ContentType.MUSIC, 60, ArchiveAction.MAX_QUALITY, 480)),
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,
         DownloadQualityPref.key to Quality.Max(480),
@@ -81,6 +90,7 @@ class PrefTest {
         IdentityPref.key to "key.cert",
         RefetchPref.key to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
         LastSeenPref.key to mapOf("peer" to 1_234L),
+        relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
         HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
     )
 
