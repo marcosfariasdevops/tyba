@@ -1,0 +1,33 @@
+# Library
+
+Library holds what the user keeps: the play Queue, watch History with Stats, Bookmarks grouped by channel, Downloads, and Playlists (built-in Liked, Disliked and Watch later, plus their own and imported ones).
+
+## Sub-features
+
+- `lib-queue`: Queue lists queued items.
+- `lib-history`: History lists watched items, with search (`Search history`) and `Stats` (7 days, `30 days`, `1 year`).
+- `lib-bookmarks`: Bookmarks grouped by channel. A channel card opens its bookmarks, with `Play all`.
+- `lib-downloads`: Downloads, finished and in progress (the Library tab badge counts the ones in progress).
+- `lib-playlists`: Playlists, the playlist page (`Shuffle`, `Sync now` for synced ones), and `Add from link`.
+
+## How to get to it (user POV)
+
+- Choose `Library` in the top bar, then a section.
+
+## Driving it with journey.sh
+
+Preconditions:
+
+- `seed showcase`, which holds queue, history, bookmark, download and playlist rows.
+
+- **Queue.** Commands: `library Queue`, `shot queue`.
+- **History stats.** Commands: `library History`, `click Stats`, `click 30 days`, `shot history-stats-30d`.
+- **Bookmarks.** Commands: `library Bookmarks`, `expect-card Retro Bytes`, `card Retro Bytes`, `expect Play all`, `shot bookmarks-channel`.
+- **Playlists import dialog.** Commands: `library Playlists`, `expect-card Disliked`, `desc Add from link`, `expect Add a playlist from a link`, `shot playlist-import`.
+- **Proof.** `journeys/library-tour.journey` (PASS 2026-11-22).
+
+## Gotchas
+
+- Playlist cards are found by description: use `card Retro computing`, not `click`. A playlist far down the grid may need `scroll` first.
+- Downloads never run in a journey (the fake host neither fetches nor muxes). Seeded rows stay in their seeded state, so download progress is a live-path claim.
+- The `3` badge on Library is three seeded in-progress downloads, not a bug.

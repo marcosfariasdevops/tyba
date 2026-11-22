@@ -1,0 +1,11 @@
+# features/feed.md: the seeded Feed, narrowed by a group chip and a type chip.
+size desktop
+expect-card Episode 112
+shot feed
+chip Retro
+shot feed-retro
+chip Podcast
+expect-card Episode 112
+shot feed-podcast
+desc Filter
+shot filter-sheet

@@ -1,0 +1,18 @@
+# features/library.md: Queue, History stats, Bookmarks drill-down, Playlists import dialog.
+size desktop
+library Queue
+shot queue
+library History
+click Stats
+click 30 days
+shot history-stats-30d
+library Bookmarks
+expect-card Retro Bytes
+card Retro Bytes
+expect Play all
+shot bookmarks-channel
+library Playlists
+expect-card Disliked
+desc Add from link
+expect Add a playlist from a link
+shot playlist-import

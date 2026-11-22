@@ -1,0 +1,11 @@
+# features/settings-extensions.md: an extension's page, then switch the language to Simplified Chinese.
+size desktop
+settings Extensions
+click Fake Channel
+expect Can reach
+shot extension-page
+settings Language
+click System default
+click 简体中文
+expect 语言
+shot language-zh

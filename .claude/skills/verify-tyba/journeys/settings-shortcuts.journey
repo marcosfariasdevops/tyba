@@ -1,0 +1,8 @@
+# features/settings.md: the keyboard shortcuts page and starting a key recording (desktop only).
+size desktop
+settings Keyboard shortcuts
+expect Reset all shortcuts
+shot shortcuts
+tag key-add-ToggleMute
+expect Press keys…
+shot recording
