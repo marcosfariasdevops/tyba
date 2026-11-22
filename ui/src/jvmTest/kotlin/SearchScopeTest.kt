@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.ui.test.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.IntRect
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.core.library.SearchSuggestions
@@ -37,11 +36,11 @@ class SearchScopeTest {
     fun panelPicksASourceAndShowsKeys() = runComposeUiTest {
         val a = BrowseSource("a", null, "Alpha", null, setOf(Capability.SEARCH))
         val b = BrowseSource("b", null, "Beta", null, setOf(Capability.SEARCH))
-        val scope = SearchScope().apply { panelOpen = true }
+        val scope = SearchScope()
         var query by androidx.compose.runtime.mutableStateOf("")
         setContent {
             TestHost(testLibrary()) {
-                SearchScopePanel(scope, listOf(a, b), emptyMap(), mapOf("a" to "Alpha", "b" to "Beta"), IntRect(0, 0, 400, 48), query, "!", mapOf("a" to "al", "b" to "be"))
+                SearchScopePanel(scope, listOf(a, b), emptyMap(), mapOf("a" to "Alpha", "b" to "Beta"), query, "!", mapOf("a" to "al", "b" to "be"))
             }
         }
         onNodeWithText("All").assertExists()
@@ -54,13 +53,13 @@ class SearchScopeTest {
 
     @Test
     fun panelOffersPastSearchesAndSuggestions() = runComposeUiTest {
-        val scope = SearchScope().apply { panelOpen = true }
+        val scope = SearchScope()
         val picked = mutableListOf<String>()
         val forgot = mutableListOf<String>()
         setContent {
             TestHost(testLibrary()) {
                 SearchScopePanel(
-                    scope, emptyList(), emptyMap(), emptyMap(), IntRect(0, 0, 400, 48), "ca", "!", emptyMap(),
+                    scope, emptyList(), emptyMap(), emptyMap(), "ca", "!", emptyMap(),
                     SearchSuggestions(listOf("cats"), listOf("cat videos")), onPick = { picked += it }, onForget = { forgot += it },
                 )
             }
