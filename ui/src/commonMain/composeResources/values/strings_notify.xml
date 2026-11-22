@@ -16,6 +16,12 @@
     <string name="tray_open">Open Tyba</string>
     <string name="tray_refresh">Check for uploads now</string>
     <string name="tray_quit">Quit</string>
+    <string name="tray_devices">Devices</string>
+    <string name="tray_connect_device">Connect a device…</string>
+    <string name="tray_sync_now">Sync now</string>
+    <string name="tray_device_syncing">Syncing…</string>
+    <string name="tray_device_connected">Connected</string>
+    <string name="tray_device_paused">Paused</string>
     <string name="tray_still_running">Tyba is still running</string>
     <string name="tray_still_running_hint">Open or quit it from the tray icon.</string>
     <plurals name="notify_summary">
