@@ -88,7 +88,7 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
     }
     return ExtensionRuntime.load(
         verified,
-        RateLimitedHttp(extensionHttp, extensionId, rateLimitOf(extensionId), pacers),
+        RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers),
         DbExtensionStore(extensionId, dao.storeOf(extensionId), this),
         if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
         extensionSettings(verified.manifest),

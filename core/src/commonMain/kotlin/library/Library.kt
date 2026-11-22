@@ -32,7 +32,13 @@ public class Library(
     public val clock: () -> Long = { System.currentTimeMillis() },
     public val chatConnector: ChatConnector = KtorChatConnector(),
     public val pacers: Pacers = Pacers(),
+    /** Where [sourceRelay] finds peers; null: device sync. */
+    relayPeers: io.gitlab.marcosfariasdev.tyba.core.sync.RelayPeers? = null,
 ) {
+    /** Which sources go through a paired device now (ADR 0037). */
+    public val sourceRelay: io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay by lazy {
+        io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.core.sync.SyncRelayPeers { deviceSync })
+    }
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }

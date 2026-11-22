@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
@@ -92,6 +93,8 @@ public data class NowPlaying(
     val audioQuality: AudioQuality = AudioQuality.HIGH,
     /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
     val transcript: List<TranscriptCue> = emptyList(),
+    /** The paired device this item loads through (ADR 0037); null when it loads directly. */
+    val relay: RelayProxy? = null,
 ) {
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
@@ -237,11 +240,12 @@ public class PlayerController(
             subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
             preparedTranslation = translation
-            val source = if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation)
+            val relay = if (r.local != null || item.source == RSS_SOURCE) null else library.sourceRelay.proxyFor(item.source)
+            val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation)).copy(relay = relay)
             engine.load(source)
             engine.setSpeed(p.speed)
             if (autoplay) engine.play() else engine.pause()
-            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality, r.transcript)
+            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality, r.transcript, relay)
             updateNavigation()
             if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
@@ -349,7 +353,7 @@ public class PlayerController(
         val streams = np.streams ?: return
         val s = engine.state.value
         val translation = np.subtitleTranslation?.let { preparedTranslation }
-        runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation, np.audioQuality) }
+        runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation, np.audioQuality).copy(relay = np.relay) }
             .onSuccess {
                 subtitleApplied = false
                 engine.load(it)

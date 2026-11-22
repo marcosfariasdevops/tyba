@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
@@ -88,6 +90,7 @@ class PrefTest {
         IdentityPref.key to "key.cert",
         RefetchPref.key to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
         LastSeenPref.key to mapOf("peer" to 1_234L),
+        relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
         HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
     )
 

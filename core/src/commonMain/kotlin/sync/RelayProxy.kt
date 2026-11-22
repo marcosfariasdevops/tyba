@@ -32,5 +32,8 @@ public class RelayProxy internal constructor(public val deviceId: String, public
         block()
     }
 
+    /** A Ktor client on [okHttp] without a request timeout, for downloads. */
+    public val http: HttpClient by lazy { httpClient() }
+
     internal fun close() = proxy.close()
 }

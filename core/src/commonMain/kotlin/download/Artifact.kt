@@ -17,6 +17,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
     /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles picked for [language] (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
     suspend fun fetch(
         choice: DownloadChoice, streams: Streams, audioOnly: Boolean, dir: File, base: String, language: String,
+        http: HttpClient = this.http,
         onProgress: (done: Long, total: Long?) -> Unit,
     ): Artifact {
         val part = File(dir, "$base.part")
