@@ -16,4 +16,4 @@ A source that blocks one device loads, plays and downloads through another paire
 - [x] Core: per-source route, block detection, automatic retry through a connected relaying peer with the extension; extension fetcher, player and downloads of that source's items use the route. Tests.
 - [x] Desktop and Android: mpv/ffmpeg and Media3 use the route's proxy for that source's items; Android relays only on unmetered networks.
 - [x] UI: relay switch and tunnel counts in Settings › Devices; route per source; "Through <device>" in the player. Strings in every locale.
-- [ ] GLOSSARY, STATE.md, PRD, docs.
+- [x] GLOSSARY, STATE.md, PRD, docs.

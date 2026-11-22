@@ -88,6 +88,14 @@ _Avoid_: update job, poll
 Which kinds of data travel between the devices, whether sync is paused, and which kinds a device must pull in full again after being turned back on.
 _Avoid_: sync filter, sync settings
 
+**Stream relay**:
+A paired device carrying a source's traffic for another device the source blocks: the requests, the playback and the downloads go through it as byte tunnels.
+_Avoid_: exit node, VPN, proxy (the app's own proxy setting is another thing)
+
+**Relay route**:
+How one source's traffic travels on this device: Automatic (direct until a block, then through a relaying device), Never, or Always through one device.
+_Avoid_: relay mode, source proxy
+
 **Settings catalogue**:
 The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it.
 _Avoid_: settings index, search index

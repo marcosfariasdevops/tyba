@@ -32,6 +32,11 @@ Only looking up the stream on the other device is not enough: many sources sign 
 ### Protocol
 `Tunnel` and `TunnelOpen` are new messages; the protocol number goes to 3. A peer on an older protocol answers the tunnel with a version mismatch and is not offered as a relay.
 
+## Amendment (2026-11-22, implementation)
+- **How a device learns who relays.** A session carries a new `Message.Offer(relay, extensions, port)` both ways, sent at start and whenever it changes: whether the sender relays now (switch on and, on Android, an unmetered network), the extension ids installed there, and its listening port. The tunnel connection dials the address the peer's sync session comes from, on that port. The ADR named the extension check but not how the requester learns it; the installed list is per device, so it has to come from the peer.
+- **The relaying side resolves, then dials the address it checked**, also through its own proxy, so a name cannot resolve to a public address for the check and a private one for the dial.
+- **The retry wraps one extension call** (`callSource`): the route is read when the call starts, so a route through an absent device fails before any request. Batch calls over many items are not retried.
+
 ## Alternatives
 - **Look up on the peer, fetch directly.** Fails for sources that bind media URLs to the address that asked.
 - **Send the media through the sync session's frames.** Head-of-line blocking: a video would stall sync and handoff on the same connection, and the frames would have to be base64 JSON.
