@@ -39,6 +39,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.core.library.WatchTier
 import io.gitlab.marcosfariasdev.tyba.core.library.channelUpdates
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
+import io.gitlab.marcosfariasdev.tyba.core.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.core.library.updateOverview
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -112,6 +114,15 @@ private fun AutoloadRows(library: Library) {
 
 @Composable
 private fun SmartRows(library: Library) {
+    val updates by library.updates.collectAsState()
+    Box(Modifier.testTag("updates-refresh")) {
+        ActionRow(
+            stringResource(Res.string.updates_refresh_now),
+            updates.progress?.takeIf { updates.running && it.total > 0 }?.let { stringResource(Res.string.feed_progress, it.done, it.total) }
+                ?: stringResource(Res.string.updates_refresh_now_hint),
+            stringResource(if (updates.running) Res.string.feed_stop else Res.string.feed_refresh),
+        ) { if (updates.running) library.stopRefresh() else library.refreshLater() }
+    }
     val smart = rememberPref(library, SmartUpdatesPref)
     Box(Modifier.testTag("smart-updates")) {
         SwitchRow(Setting.updatesSmart, smart.value) { smart.set(it) }

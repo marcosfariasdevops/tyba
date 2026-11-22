@@ -31,6 +31,7 @@ import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.flow.filter
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Subscriptions
@@ -88,6 +89,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
+import io.gitlab.marcosfariasdev.tyba.core.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.core.library.notices
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -209,7 +211,9 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 LayoutAction(library, LayoutScreen.FEED, density, width)
                 // why: touch layouts refresh by pulling; a mouse cannot pull
-                if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh, enabled = !refreshing)
+                // why: a running round turns the action into Stop; touch layouts only show it while a round runs, they refresh by pulling
+                if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
+                else if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
                 if (hideWatched.value) BarAction(Icons.Default.VisibilityOff, stringResource(Res.string.feed_show_watched), { hideWatched.set(false) }, active = true)
                 Box {
                     BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { feedMenu = true })

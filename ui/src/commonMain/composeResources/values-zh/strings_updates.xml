@@ -3,6 +3,8 @@
     <string name="settings_updates_hint">通知、智能更新、频道的检查频率</string>
     <string name="updates_section_smart">智能更新</string>
     <string name="updates_section_sources">来源</string>
+    <string name="updates_refresh_now">立即刷新</string>
+    <string name="updates_refresh_now_hint">检查到期的频道。停止会保留已获取的内容。</string>
     <string name="updates_smart">智能更新</string>
     <string name="updates_smart_hint">先检查你最常看的频道，很少发布的频道会等到可能有新上传时再检查。关闭：每次刷新都检查所有频道。</string>
     <string name="updates_tier_frequent">常看</string>
