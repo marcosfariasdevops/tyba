@@ -19,7 +19,7 @@ class SettingsSearchScreenTest {
     private fun ComposeUiTest.search(wide: Boolean, narrow: Boolean, query: String = "SHORTS", onSection: (SettingsSection?) -> Unit = {}) {
         val library = testLibrary()
         setContent {
-            TestHost(library, shell = testShell(wide = wide)) {
+            TestHost(library, shell = testShell(expanded = wide)) {
                 Box(if (narrow) Modifier.width(360.dp) else Modifier) { SettingsScreen(library, null, onSection, null) }
             }
         }

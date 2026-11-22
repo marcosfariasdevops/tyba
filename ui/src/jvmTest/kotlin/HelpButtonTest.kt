@@ -14,7 +14,7 @@ class HelpButtonTest {
 
     private fun ComposeUiTest.devices(desktop: Boolean) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(wide = true), desktop = desktop) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
     }
 
     @Test fun theSyncSectionsHelpOpensAPopoverOnTheDesktop() = runComposeUiTest {

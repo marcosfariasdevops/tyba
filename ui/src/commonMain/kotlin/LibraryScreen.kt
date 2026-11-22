@@ -216,7 +216,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
     val removed = stringResource(Res.string.queue_removed)
     val undo = stringResource(Res.string.player_undo)
     var confirmClear by remember { mutableStateOf(false) }
-    val layout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
+    val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
@@ -271,7 +271,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                         )
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                        val l = GridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
+                        val l = gridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
                         MediaGrid(l, gridState) { played(l); upNext(l) }
                     }
                 } else MediaGrid(layout, gridState) {

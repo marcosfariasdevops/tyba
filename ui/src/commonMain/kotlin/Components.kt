@@ -5,6 +5,8 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.graphics.takeOrElse
@@ -161,7 +163,7 @@ internal val LocalDesktop = staticCompositionLocalOf { false }
 internal val LocalTray = staticCompositionLocalOf { false }
 
 /** What screens get from the app's frame: the [nav]igator, the [suite] of navigation it draws and the [window]'s Material size classes. */
-internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val wide: Boolean, val window: WindowAdaptiveInfo) {
+internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val window: WindowAdaptiveInfo) {
     val rail: Boolean get() = suite.isRail
 }
 
@@ -225,6 +227,7 @@ private fun BarRow(
     val chrome = if (shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail
+    val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(0.dp)
     TopAppBar(
         modifier = Modifier.semantics { isTraversalGroup = true },
         title = {
@@ -240,6 +243,8 @@ private fun BarRow(
                 actions()
             }
         },
+        // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
+        windowInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = extraMargin, right = extraMargin)),
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
     )
     if (!filtersBesideTitle) filters?.invoke()
@@ -327,7 +332,7 @@ private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: F
 internal fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false) {
     val type = MaterialTheme.typography
     Row(
-        Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
         ThumbnailSkeleton(Modifier.width(thumbnail), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium)
@@ -353,7 +358,7 @@ internal fun SkeletonCard(large: Boolean = false) {
 /** Measures like [FilterBar]'s [OverflowChipRow]; keep in step when it changes. */
 @Composable
 internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically,
+    modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically,
 ) {
     // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
     repeat(4) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }

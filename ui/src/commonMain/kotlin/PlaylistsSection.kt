@@ -169,7 +169,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val density by remember { library.density(LayoutScreen.PLAYLISTS) }.collectAsState(null)
     val d = density ?: LayoutScreen.PLAYLISTS.default
     val contentsDensity by remember { library.density(LayoutScreen.PLAYLIST) }.collectAsState(null)
-    val layout = GridLayout(contentsDensity ?: LayoutScreen.PLAYLIST.default, width)
+    val layout = gridLayout(contentsDensity ?: LayoutScreen.PLAYLIST.default, width)
 
     if (creatingSmart || editingSmart != null) {
         val done = { creatingSmart = false; editingSmart = null }

@@ -57,7 +57,7 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     Column(Modifier.fillMaxSize()) {
         AppBar(bar.title, bar.onBack) { LayoutAction(library, LayoutScreen.DOWNLOADS, density, width) }
         val rows = loaded
-        val layout = density?.let { GridLayout(it, width) }
+        val layout = density?.let { gridLayout(it, width) }
         when {
             layout == null -> {}
             rows == null -> MediaGrid(layout) { loadingSkeletons(layout) }

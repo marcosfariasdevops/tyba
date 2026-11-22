@@ -28,7 +28,7 @@ class HistorySettingsTest {
             db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "V", "u", lastWatchedAtMillis = 1))
             db.history().upsert(HistoryEntry("other", "w", ContentType.VIDEO, "W", "u", lastWatchedAtMillis = 1))
         }
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.HISTORY, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.HISTORY, {}, null) } }
     }
 
     @Test

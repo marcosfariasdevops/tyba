@@ -88,7 +88,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
         else -> Column(Modifier.fillMaxSize()) {
             AppBar(bar.title, bar.onBack)
             if (!groups.isNullOrEmpty()) ViewChips(byChannel) { byChannel = it }
-            val listLayout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
+            val listLayout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {
                 groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
                 groups.isEmpty() -> EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty))
@@ -127,7 +127,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
 
 @Composable
 private fun ViewChips(byChannel: Boolean, onByChannel: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     FilterChip(byChannel, { onByChannel(true) }, { Text(stringResource(Res.string.bookmarks_by_channel)) })

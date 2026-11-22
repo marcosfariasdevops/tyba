@@ -49,7 +49,7 @@ class InterfaceSettingsTest {
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
     private fun ComposeUiTest.show(library: Library, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) =
-        setContent { TestHost(library, shell = testShell(wide = true), desktop = desktop, levels = levels) { SettingsScreen(library, section, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(library, section, {}, null) } }
 
     private class SystemLevels : Levels {
         var asked = 0

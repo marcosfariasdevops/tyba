@@ -179,7 +179,6 @@ internal object Sizes {
     val chapterThumbnail = 112.dp // width; height follows 16:9
     val avatar = 40.dp
     val avatarLarge = 80.dp
-    val channelCell = 120.dp // minimum width of a cell in the channels grid
     val emptyIcon = 56.dp
     val progressBar = 3.dp
     val playlistCard = 300.dp // minimum width of a cell in the playlists grid
@@ -199,11 +198,9 @@ internal object Sizes {
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
     val settingsNav = 320.dp // the category list pane of two-pane Settings, where each hint gets two lines
-    val settingsTwoPane = 600.dp // why: a big phone unfolded or held sideways has room for categories beside their page
     val sideNav = 240.dp // a desktop screen's side list (Library sections)
-    val rail = 96.dp // why: wider than Material's 80dp so "Subscriptions" does not touch the edges
     val railWindow = 600.dp // from this window width the bottom bar becomes a rail
-    val wideWindow = 840.dp // from this window width the music player leaves its phone layout and the settings list widens
+    val wideWindow = 840.dp // from this window width the music player leaves its phone layout
     val musicRoomy = 1200.dp // from this window width the music player adds its About card and volume slider
     val textMax = 420.dp
     val header = 64.dp

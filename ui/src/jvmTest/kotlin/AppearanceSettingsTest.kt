@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 class AppearanceSettingsTest {
     private fun ComposeUiTest.click(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
     private fun ComposeUiTest.show(library: io.gitlab.marcosfariasdev.tyba.core.library.Library) =
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
 
     @Test
     fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT), SettingsCategory.APPEARANCE.sections)
@@ -41,7 +41,7 @@ class AppearanceSettingsTest {
     fun closeRowOnlyOnTheDesktopAndWritesTheSetting() = runComposeUiTest {
         val library = testLibrary()
         var desktop by androidx.compose.runtime.mutableStateOf(false)
-        setContent { TestHost(library, shell = testShell(wide = true), desktop = desktop) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
         onNodeWithTag("close-minimizes").assertDoesNotExist()
         desktop = true
         onNodeWithTag("close-minimizes").performScrollTo()
@@ -73,7 +73,7 @@ class AppearanceSettingsTest {
     }
 
     private fun ComposeUiTest.showTheme(library: io.gitlab.marcosfariasdev.tyba.core.library.Library) =
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THEME, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THEME, {}, null) } }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 

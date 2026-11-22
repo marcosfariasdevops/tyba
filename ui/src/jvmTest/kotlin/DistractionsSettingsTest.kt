@@ -20,7 +20,7 @@ class DistractionsSettingsTest {
     @Test
     fun eachSwitchWritesItsSetting() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.DISTRACTIONS, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.DISTRACTIONS, {}, null) } }
         onNode(hasAnyAncestor(hasTestTag("comments-below")) and isToggleable(), useUnmergedTree = true).assertIsOn()
         listOf("comments-below", "hide-shorts", "hide-lives", "hide-up-next", "hide-explore").forEach { toggle(it) }
         waitUntil { runBlocking { library.distractions().first() } == Distractions(true, true, true, true) }

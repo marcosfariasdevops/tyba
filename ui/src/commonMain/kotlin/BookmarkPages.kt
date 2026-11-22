@@ -93,7 +93,7 @@ internal fun BookmarkChannelPage(library: Library, c: BookmarkChannel, width: Dp
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     val name = channelName(c)
-    val layout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
+    val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     val play = { shuffle: Boolean ->

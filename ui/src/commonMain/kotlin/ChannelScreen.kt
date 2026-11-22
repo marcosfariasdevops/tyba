@@ -186,7 +186,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val compact = width < Sizes.railWindow
+        // why: the header's layout follows the window class, not the width this page happens to get
+        val compact = !shell.window.atLeastMedium
         Column(Modifier.fillMaxSize()) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) {
                 sub?.let { s -> NotifyBellAction(library, s) }
@@ -194,7 +195,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 LayoutAction(library, LayoutScreen.CHANNEL, density, width)
             }
             LoadingBar(state?.loading == true)
-            val layout = density?.let { GridLayout(it, width) } ?: return@Column
+            val layout = density?.let { gridLayout(it, width) } ?: return@Column
             // why: a list is capped per column, a card grid only loses its edge padding
             val gridWidth = if (layout.list) minOf(width, Sizes.listMax * layout.columns) else width - Spacing.sm * 2
             val postColumns = ((gridWidth - layout.inset * 2) / Sizes.postColumn).toInt().coerceIn(1, 3)
@@ -369,7 +370,7 @@ private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRe
     val semantics = Modifier.semantics(mergeDescendants = true) { contentDescription = description; role = Role.Button }
     if (layout.list) Row(
         Modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics)
-            .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+            .padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         art(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))

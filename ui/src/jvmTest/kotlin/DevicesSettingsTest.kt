@@ -25,7 +25,7 @@ class DevicesSettingsTest {
     )
 
     private fun ComposeUiTest.show(library: Library) =
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
 
     @Test
     fun aTypeChipTurnsThatTypeOffOnThisDevice() = runComposeUiTest {
@@ -81,11 +81,11 @@ class DevicesSettingsTest {
         val library = testLibrary()
         var scans = 0
         var scanner: QrScanner? = null
-        setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-dialog").assertExists()
         onNodeWithTag("pair-scan").assertDoesNotExist()
         scanner = object : QrScanner { override fun scan() { scans++ } }
-        setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-scan").performClick()
         assertEquals(1, scans)
     }
@@ -97,7 +97,7 @@ class DevicesSettingsTest {
     }
 
     private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) =
-        setContent { TestHost(library, shell = testShell(wide = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } } }
 
     @Test
     fun theReachableSwitchIsHiddenWithoutPlatformSupport() = runComposeUiTest {

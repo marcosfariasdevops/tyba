@@ -199,7 +199,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOffers = true) },
                     onSubmit = ::go,
                 ) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
-                if (exploreBar != null) ExploreBar(exploreBar, icons, Modifier.padding(horizontal = (margin - Spacing.gutter).coerceAtLeast(0.dp), vertical = Spacing.xs), searching, session::clear)
+                if (exploreBar != null) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             }
             if (installed == null) return@Column
             if (searchable.isEmpty()) {
@@ -213,7 +213,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             val all = st.results
             if (!searching) {
                 if (view == BrowseView.EXPLORE_HIDDEN) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
-                else ExplorePane(explore, session.exploreGrid, density?.let { GridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
+                else ExplorePane(explore, session.exploreGrid, density?.let { gridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
             }
             st.failed.forEach { (s, msg) ->
@@ -227,7 +227,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             val list = all
             val channels = list?.let { searchChannels(it, subs, st.searched, session.sources.effective(keys)) }.orEmpty()
             var channelsOnly by remember(st.searched) { mutableStateOf(false) }
-            val layout = density?.let { GridLayout(it, width) }
+            val layout = density?.let { gridLayout(it, width) }
             when {
                 layout == null -> {}
                 view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }

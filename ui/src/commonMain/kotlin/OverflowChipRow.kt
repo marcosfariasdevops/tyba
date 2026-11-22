@@ -89,7 +89,7 @@ internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = M
     var open by remember { mutableStateOf(false) }
     val flat = segments.flatMapIndexed { si, seg -> seg.chips.map { si to it } }
     val dividers = segments.indices.filter { segments[it].divider }.toSet()
-    SubcomposeLayout(modifier.fillMaxWidth().clipToBounds().semantics { isTraversalGroup = true }.padding(horizontal = Spacing.gutter)) { c ->
+    SubcomposeLayout(modifier.fillMaxWidth().clipToBounds().semantics { isTraversalGroup = true }.padding(horizontal = LocalGridMargin.current)) { c ->
         val loose = Constraints(maxHeight = c.maxHeight)
         val spacing = Spacing.sm.roundToPx()
         val collapsible = flat.count { (si, chip) -> segments[si].collapseRank != null && !chip.pinned && !chip.selected }
