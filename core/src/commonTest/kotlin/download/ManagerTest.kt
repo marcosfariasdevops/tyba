@@ -255,6 +255,19 @@ class ManagerTest {
         assertEquals(DownloadKind.ARCHIVE, rows.single().kind)
     }
 
+    @Test fun alwaysArchiveSkipsRemovedItems() = runTest {
+        val t = Env()
+        t.lib.db.subscriptions().upsert(Subscription("ext", "c", "C", alwaysArchiveSinceMillis = 1000))
+        t.lib.db.feed().upsertAll(listOf(FeedItem("ext", "new", "c", "C", ContentType.VIDEO, "T", "u", publishedAtMillis = 2000)))
+        val feed = t.lib.db.feed().observe().first()
+        t.m.queueAlwaysArchive(feed)
+        t.m.delete("ext", "new")
+        t.m.queueAlwaysArchive(feed)
+        assertEquals(emptyList(), t.dao.list())
+        t.m.download(item("new"))
+        assertEquals(DownloadKind.MANUAL, t.row("new").kind)
+    }
+
     @Test fun alwaysArchiveIgnoredWithoutOptIn() = runTest {
         val t = Env()
         t.lib.db.subscriptions().upsert(Subscription("ext", "c", "C"))

@@ -38,6 +38,12 @@ public val ArchivePref: Pref<Boolean> = boolPref(ARCHIVE_SETTING, PrefScope.SYNC
 public val ArchiveCapPref: Pref<Long> =
     Pref(ARCHIVE_CAP_SETTING, PrefScope.SYNCED, DEFAULT_ARCHIVE_CAP_BYTES, Long::toString) { it.toLongOrNull()?.takeIf { v -> v > 0 } }
 public val ArchiveWifiOnlyPref: Pref<Boolean> = boolPref(ARCHIVE_WIFI_ONLY_SETTING, PrefScope.SYNCED, true)
+/** Keys of downloads the user or the cap removed; always-archive never queues them again. Device-only, like the files. */
+internal val RemovedDownloadsPref: Pref<Set<String>> = Pref(
+    "device.downloads.removed", PrefScope.DEVICE, emptySet(),
+    { it.sorted().joinToString("\n") },
+    { v -> v.split("\n").filter { it.isNotEmpty() }.toSet() },
+)
 public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefScope.SYNCED, false)
 
 public fun Library.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }

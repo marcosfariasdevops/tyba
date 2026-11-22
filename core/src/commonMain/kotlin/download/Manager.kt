@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
@@ -121,6 +123,7 @@ public class DownloadManager(
         if (keepFinished && e.status == DownloadStatus.DONE) return
         store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
+        library.set(RemovedDownloadsPref, library.prefValue(RemovedDownloadsPref) + downloadKey(source, itemId))
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -200,7 +203,7 @@ public class DownloadManager(
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
         val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
-        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first()).filter { it.key != skip }.forEach { delete(it.source, it.itemId) }
+        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first(), skip = skip).forEach { delete(it.source, it.itemId) }
     }
 
     private suspend fun process(e: DownloadEntry) {
@@ -252,7 +255,7 @@ public class DownloadManager(
         val subs = library.db.subscriptions().list()
         if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet())
+        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet() + library.prefValue(RemovedDownloadsPref))
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }

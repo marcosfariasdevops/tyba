@@ -88,6 +88,12 @@ class RulesTest {
         assertEquals(listOf(b), evictionPlan(all, watched, 200, incomingBytes = 50))
     }
 
+    @Test fun evictionNeverPicksSkippedButCountsIt() {
+        val old = dl("old", size = 60, completed = 10)
+        val fresh = dl("fresh", size = 60, completed = 5)
+        assertEquals(listOf(old), evictionPlan(listOf(old, fresh), emptyMap(), 100, skip = "s/fresh"))
+    }
+
     @Test fun alwaysArchive() {
         val subs = listOf(
             Subscription("s", "on", "On", alwaysArchiveSinceMillis = 1000),
