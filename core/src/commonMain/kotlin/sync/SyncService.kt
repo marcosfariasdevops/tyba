@@ -48,6 +48,8 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.io.encoding.Base64
@@ -113,6 +115,7 @@ private const val PAIRING_TIMEOUT_MILLIS = 180_000
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
 private const val CONNECT_TIMEOUT_MILLIS = 4_000
 private const val PRUNE_EVERY_MILLIS = 6 * 60 * 60 * 1000L
+private const val MAX_UNADMITTED = 4
 
 /** "host", "host:port", "[v6]:port" or "[v6]"; null when it is not one. */
 public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketAddress? {
@@ -131,13 +134,24 @@ public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketA
     return InetSocketAddress.createUnresolved(host, p)
 }
 
-private class Connection(val socket: SSLSocket, val dialed: Boolean) {
+/** [onAdmitted] runs once, when the peer is [admit]ted or the connection closes before. */
+private class Connection(val socket: SSLSocket, val dialed: Boolean, onAdmitted: () -> Unit = {}) {
     val channel = SocketChannel(socket)
     lateinit var peerCert: X509Certificate
     lateinit var peerId: String
     var peerName: String = ""
+    private val pending = AtomicReference<(() -> Unit)?>(onAdmitted)
 
-    fun close() = channel.close()
+    /** The peer is a group member: its frames may be as large as a sync page. */
+    fun admit() {
+        channel.maxFrameBytes = MAX_FRAME_BYTES
+        pending.getAndSet(null)?.invoke()
+    }
+
+    fun close() {
+        pending.getAndSet(null)?.invoke()
+        channel.close()
+    }
 }
 
 /**
@@ -167,6 +181,7 @@ public class SyncService(
     private val restarting = ConcurrentHashMap.newKeySet<String>()
     private val _sent = MutableStateFlow<Map<String, Pair<Long, Set<String>>>>(emptyMap())
     private val seenLock = Mutex()
+    private val unadmitted = AtomicInteger()
 
     private val _port = MutableStateFlow<Int?>(null)
     /** The port this device listens on while it runs. */
@@ -356,7 +371,12 @@ public class SyncService(
     private suspend fun acceptLoop(s: SSLServerSocket) {
         while (scope.isActive) {
             val socket = try { withContext(Dispatchers.IO) { s.accept() as SSLSocket } } catch (e: SocketException) { return }
-            scope.launch { handle(Connection(socket, dialed = false), pairing = false, expect = null, address = null) }
+            if (unadmitted.incrementAndGet() > MAX_UNADMITTED) {
+                unadmitted.decrementAndGet()
+                runCatching { socket.close() }
+                continue
+            }
+            scope.launch { handle(Connection(socket, dialed = false) { unadmitted.decrementAndGet() }, pairing = false, expect = null, address = null) }
         }
     }
 
@@ -480,6 +500,7 @@ public class SyncService(
                 c.channel.send(Message.Bye(BYE_NOT_PAIRED))
                 return
             }
+            c.admit()
             if (!register(c, me.id)) return
             try {
                 connected(c, address)

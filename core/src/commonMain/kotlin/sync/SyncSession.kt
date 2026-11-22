@@ -31,9 +31,11 @@ internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
     private val input = DataInputStream(BufferedInputStream(socket.inputStream))
     private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
     private val writeLock = Mutex()
+    /** The largest frame [receive] takes; small until the peer is admitted. */
+    @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
 
     override suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
-    override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage() }
+    override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage(maxFrameBytes) }
     override fun close() { runCatching { socket.close() } }
 }
 

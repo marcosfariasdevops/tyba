@@ -7,12 +7,19 @@ import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.io.DataOutputStream
+import java.io.IOException
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLSocket
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -40,6 +47,12 @@ private suspend fun pair(a: Node, b: Node) {
     b.sync.answer(true)
     eventually { a.sync.pairing.value as? PairingState.Paired }
     eventually { b.sync.pairing.value as? PairingState.Paired }
+}
+
+/** A TLS connection to [to] from a device it has never seen. */
+private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = withContext(Dispatchers.IO) {
+    val port = to.sync.boundPort.first { it != null }!!
+    (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply { soTimeout = 5_000; startHandshake() }
 }
 
 class SyncServiceTest {
@@ -157,6 +170,26 @@ class SyncServiceTest {
         stranger.sync.setAddress(a.id(), a.address())
         eventually { stranger.sync.status.value[a.id()]?.problem }
         assertNull(stranger.library.db.subscriptions().get("yt", "secret"))
+    }
+
+    @Test fun aStrangersBigFrameIsRefusedBeforeItIsRead() = runBlocking<Unit> {
+        val b = node("B")
+        b.sync.start()
+        val socket = stranger(b)
+        withContext(Dispatchers.IO) {
+            assertIs<Message.Hello>(SocketChannel(socket).receive())
+            DataOutputStream(socket.outputStream).apply { writeInt(MAX_FRAME_BYTES); flush() }
+            val read = runCatching { socket.inputStream.read() }
+            assertTrue(read.getOrNull() == -1 || read.exceptionOrNull().let { it is IOException && it !is SocketTimeoutException }, "still reading: $read")
+        }
+    }
+
+    @Test fun connectionsBeyondTheUnadmittedLimitAreClosed() = runBlocking<Unit> {
+        val b = node("B")
+        b.sync.start()
+        val idle = List(4) { stranger(b) }
+        assertFails { stranger(b).inputStream.read().also { check(it != -1) } }
+        idle.forEach { it.close() }
     }
 
     @Test fun playbackTravelsAndPausesTheOtherDevice() = runBlocking<Unit> {
