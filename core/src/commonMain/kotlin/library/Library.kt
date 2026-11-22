@@ -68,6 +68,8 @@ public class Library(
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName)
     }
+    // why: the platform sets it (Android: only on an unmetered network, ADR 0037); while false the device offers no relay and refuses tunnels
+    public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
     // why: Android turns this off a while after the app leaves the screen, since Doze would cut the connections anyway
     public val deviceSyncAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()

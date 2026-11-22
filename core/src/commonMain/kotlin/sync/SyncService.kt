@@ -203,9 +203,7 @@ public class SyncService(
     /** The last playback each peer told about this run, by device id. */
     public val remote: StateFlow<Map<String, RemotePlayback>> = _remote.asStateFlow()
     private val local = MutableStateFlow<RemotePlayback?>(null)
-    // why: the platform sets it (Android: an unmetered network only); a device that may not relay offers nothing and refuses tunnels
-    /** Whether this platform lets the device relay now, besides [RelayOnPref]. */
-    public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
+    private val relayAllowed get() = library.relayAllowed
     private val offer: Flow<Message.Offer> =
         combine(library.pref(RelayOnPref), relayAllowed, library.db.extensions().observeInstalled(), _port) { on, allowed, exts, p ->
             Message.Offer(on && allowed, exts.map { it.id }.sorted(), p ?: 0)

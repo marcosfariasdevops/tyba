@@ -101,7 +101,7 @@ class MpvEngine internal constructor(
         hasVideo = !source.audioOnly
         applyFilters()
         val (ua, others) = headerArgs(source.headers)
-        set("http-proxy", proxy().orEmpty())
+        set("http-proxy", source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }
