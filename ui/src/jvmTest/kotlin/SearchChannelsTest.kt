@@ -22,12 +22,20 @@ class SearchChannelsTest {
     fun matchingSubsFirstThenResultCreatorsDeduplicated() {
         val subs = listOf(sub("x", "Cat Videos"), sub("y", "Dogs"), sub("b", "cat b"))
         val items = listOf(video("a"), video("b"), video("a"))
-        assertEquals(listOf("x", "b", "a"), ids(searchChannels(items, subs, "cat")))
+        assertEquals(listOf("x", "b", "a"), ids(searchChannels(items, subs, "cat", listOf("s"))))
     }
 
     @Test
     fun emptyQueryMatchesNoSubscription() {
-        assertEquals(listOf("a"), ids(searchChannels(listOf(video("a")), listOf(sub("x", "Cat")), "")))
+        assertEquals(listOf("a"), ids(searchChannels(listOf(video("a")), listOf(sub("x", "Cat")), "", listOf("s"))))
+    }
+
+    @Test
+    fun onlyChannelsOfTheScopedSourcesAreListed() {
+        val subs = listOf(Subscription("tw", "t1", "Cat Twitch"), Subscription("yt", "y1", "Cat YouTube"))
+        val items = listOf(SourcedItem("yt", video("a").item), video("b"))
+        assertEquals(listOf("t1", "b"), ids(searchChannels(items, subs, "cat", listOf("tw", "s"))))
+        assertEquals(listOf("y1", "a"), ids(searchChannels(items, subs, "cat", listOf("yt"))))
     }
 
     @Test

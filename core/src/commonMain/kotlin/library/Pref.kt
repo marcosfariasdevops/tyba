@@ -35,6 +35,12 @@ public class Pref<T>(
 /** Unset or undecodable reads as the default. */
 public fun <T> Library.pref(p: Pref<T>): Flow<T> = db.settings().observe(p.key).map { v -> v?.let(p.decode) ?: p.default }
 
+/** Whether [prefCached] reads the stored values; the first call starts loading them. */
+public val Library.prefsLoaded: Boolean get() = prefRows.value != null
+
+/** The stored value from memory, with no query; the default until [prefsLoaded]. Use it to seed a first frame, then follow [pref]. */
+public fun <T> Library.prefCached(p: Pref<T>): T = prefRows.value?.get(p.key)?.let(p.decode) ?: p.default
+
 public suspend fun <T> Library.prefValue(p: Pref<T>): T = db.settings().get(p.key)?.let(p.decode) ?: p.default
 
 /** The default deletes the key. */

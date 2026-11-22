@@ -45,6 +45,7 @@ public fun Library.start(
     writeBackup: suspend (fileName: String, bytes: ByteArray) -> Unit,
 ) {
     if (!started.compareAndSet(false, true)) return
+    prefsLoaded
     scope.launch {
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         // why: started before the first refresh, which then waits for what the other devices have
