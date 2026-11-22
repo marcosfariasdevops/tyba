@@ -21,7 +21,8 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class PlayerClickTest {
     private lateinit var ui: PlayerUi
-    private val center = Offset(500f, 250f)
+    // why: on the video (616 x 347 here, beside the side panel) and clear of the Retry button; a bare `center` inside performMouseInput is the root's, below the video
+    private val onVideo = Offset(100f, 300f)
 
     private fun SkikoComposeUiTest.player() {
         val library = testLibrary()
@@ -41,7 +42,7 @@ class PlayerClickTest {
     @Test fun aClickOnTheVideoPlaysOrPauses() = runDesktopComposeUiTest(1000, 800) {
         player()
         val before = playing
-        onRoot().performMouseInput { click(center) }
+        onRoot().performMouseInput { click(onVideo) }
         mainClock.advanceTimeBy(1000)
         waitForIdle()
         assertEquals(!before, playing)
@@ -51,7 +52,7 @@ class PlayerClickTest {
     @Test fun aDoubleClickTogglesFullscreenAndLeavesPlaybackAlone() = runDesktopComposeUiTest(1000, 800) {
         player()
         val before = playing
-        onRoot().performMouseInput { doubleClick(center) }
+        onRoot().performMouseInput { doubleClick(onVideo) }
         mainClock.advanceTimeBy(1000)
         waitForIdle()
         assertEquals(true, fullscreen)
@@ -63,10 +64,10 @@ class PlayerClickTest {
     @Test fun aDoubleTapOnTheRightHalfSkipsForwardAndOnTheLeftGoesBack() = runDesktopComposeUiTest(1000, 800) {
         player()
         ui.platform.engine.seekTo(60_000)
-        onRoot().performTouchInput { doubleClick(Offset(800f, 250f)) }
+        onRoot().performTouchInput { doubleClick(Offset(500f, 200f)) }
         waitForIdle()
         onNodeWithText("+10 s").assertExists()
-        onRoot().performTouchInput { doubleClick(Offset(200f, 250f)) }
+        onRoot().performTouchInput { doubleClick(Offset(100f, 200f)) }
         waitForIdle()
         assertEquals(listOf(60_000L, 70_000L, 60_000L), seeks)
         assertEquals(false, fullscreen)
@@ -74,7 +75,7 @@ class PlayerClickTest {
 
     @Test fun aMouseDoubleClickNeverSeeks() = runDesktopComposeUiTest(1000, 800) {
         player()
-        onRoot().performMouseInput { doubleClick(Offset(800f, 250f)) }
+        onRoot().performMouseInput { doubleClick(Offset(500f, 200f)) }
         waitForIdle()
         assertEquals(emptyList(), seeks)
     }
@@ -82,7 +83,7 @@ class PlayerClickTest {
     @Test fun aTapOnTouchLeavesPlaybackAlone() = runDesktopComposeUiTest(1000, 800) {
         player()
         val before = playing
-        onRoot().performTouchInput { click(center) }
+        onRoot().performTouchInput { click(onVideo) }
         mainClock.advanceTimeBy(1000)
         waitForIdle()
         assertEquals(before, playing)

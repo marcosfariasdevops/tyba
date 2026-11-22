@@ -338,7 +338,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
         supportingPane = {
             AnimatedPane(
                 if (multiPane) Modifier.preferredWidth(Sizes.sidePanel).padding(top = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm)
-                else Modifier.preferredWidth(1f).preferredHeight(0.6f).feedSheet(),
+                else Modifier.preferredWidth(1f).preferredHeight(0.6f).levitatedSheet(),
                 dragToResizeHandle = if (multiPane) null else ({ BottomSheetDefaults.DragHandle(Modifier.testTag("feed-view-sheet-handle")) }),
             ) { FeedViewPane(viewSpec, levitated = !multiPane, onClose = ::closeView) }
         },

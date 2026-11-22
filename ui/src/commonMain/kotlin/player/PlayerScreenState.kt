@@ -48,16 +48,14 @@ internal class PlayerScreenState(
     private val player: PlayerUi,
     private val scope: CoroutineScope,
     private val onCollapse: () -> Unit,
-    panelOpen: Boolean = true,
     private val now: () -> Long = TimeSource.Monotonic.markNow().let { mark -> { mark.elapsedNow().inWholeMilliseconds } },
 ) {
     private val controller get() = player.controller
     private val engine get() = player.platform.engine
     private val windowMode get() = player.platform.windowMode
 
+    /** Theater hides the side panel while on, and leaves the panel's own open state as it is. */
     var theater by mutableStateOf(false); private set
-    /** The side or stacked panel; theater leaves it as it is and only hides it while on. */
-    var panelOpen by mutableStateOf(panelOpen); private set
     var showStats by mutableStateOf(false); private set
     var menu by mutableStateOf<Menu?>(null)
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
@@ -104,13 +102,12 @@ internal class PlayerScreenState(
 
     fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
     fun toggleTheater() { theater = !theater }
-    fun togglePanel() { panelOpen = !panelOpen }
 
     /** The tab the panel should switch to, set by [showChapters] and cleared by the panel once it has switched. */
     var requestedTab by mutableStateOf<PanelTab?>(null); private set
 
-    /** A seek by chapter switches an open panel to its chapters; a closed panel stays closed. */
-    fun showChapters() { if (panelOpen) requestedTab = PanelTab.CHAPTERS }
+    /** A seek by chapter switches the panel to its chapters; the screen asks only while the panel is open, so a closed panel stays closed. */
+    fun showChapters() { requestedTab = PanelTab.CHAPTERS }
 
     fun tabShown() { requestedTab = null }
     fun toggleStats() { showStats = !showStats }

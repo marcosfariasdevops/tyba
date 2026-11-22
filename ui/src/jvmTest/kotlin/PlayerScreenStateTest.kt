@@ -246,17 +246,6 @@ class PlayerScreenStateTest {
         assertEquals("/tmp/frame.png", assertIs<PlayerSnack.Screenshot>(snack.await()).where)
     }
 
-    @Test fun theaterLeavesThePanelAsItIs() = runTest {
-        val t = screen()
-        assertTrue(t.s.panelOpen)
-        t.s.toggleTheater()
-        assertTrue(t.s.panelOpen)
-        t.s.toggleTheater()
-        t.s.togglePanel()
-        t.s.toggleTheater()
-        assertFalse(t.s.panelOpen)
-    }
-
     @Test fun doubleTapsOnOneSideAddUpAndTheOtherSideStartsOver() = runTest {
         val t = screen()
         t.s.pointer(touch = true)
