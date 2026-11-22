@@ -61,7 +61,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
     return PlayerUi(library, f.controller, FakePlatform(f.engine, levels), f.downloads)
 }
 
-/** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class). */
+/** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [wide] takes the expanded window with the bottom bar, for two-pane Settings). */
 internal fun testShell(
     rail: Boolean = false,
     wide: Boolean = false,
@@ -71,7 +71,7 @@ internal fun testShell(
 ): Shell {
     stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
     val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
-    val info = when { large -> windowInfo(1400, 900); rail -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
+    val info = when { large -> windowInfo(1400, 900); rail || wide -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
     return Shell(Navigator(stack, PlayerSheet()::expanded), suite, wide, info)
 }
 

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import org.jetbrains.compose.resources.StringResource
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -713,10 +714,13 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
     val inset = if (list && !cardRows) Spacing.gutter else Spacing.sm
 }
 
+/** Where a screen's grids land their artwork's edge; a pane scaffold's screen sets it from the window class. */
+internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
+
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 @Composable
-internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = Spacing.gutter, content: LazyGridScope.() -> Unit) {
+internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
     val edge = maxOf(0.dp, margin - Spacing.sm)
     val centred = maxOf(edge, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
     val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)

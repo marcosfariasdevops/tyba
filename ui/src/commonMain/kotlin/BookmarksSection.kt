@@ -54,7 +54,7 @@ private val BookmarkGroup.key get() = item.source + "\n" + item.itemId
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun BookmarksSection(library: Library, width: Dp, tabs: @Composable () -> Unit) {
+internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
     // why: null until the first query answers, so the first frame is a skeleton and not "no bookmarks"
     val all by remember(library) { library.bookmarks() }.collectAsState(null)
@@ -86,8 +86,7 @@ internal fun BookmarksSection(library: Library, width: Dp, tabs: @Composable () 
             BookmarkChannelPage(library, channel, width, { channelKey = null }, { itemKey = it.key })
         }
         else -> Column(Modifier.fillMaxSize()) {
-            AppBar(stringResource(Res.string.nav_library))
-            tabs()
+            AppBar(bar.title, bar.onBack)
             if (!groups.isNullOrEmpty()) ViewChips(byChannel) { byChannel = it }
             val listLayout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {

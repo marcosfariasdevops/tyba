@@ -31,7 +31,7 @@ class PlaylistOriginTest {
         val back = runBlocking { getString(Res.string.nav_back) }
         val local = runBlocking { getString(Res.string.origin_local) }
         val syncedPrefix = runBlocking { getString(Res.string.origin_synced, "", "").substringBefore(" · ") }
-        setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, {}) } }
+        setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) } }
         waitForIdle()
         onNode(hasContentDescription("S, ", substring = true)).performClick()
         waitForIdle()
