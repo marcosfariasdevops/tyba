@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
@@ -16,6 +17,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLSocket
+import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,8 +45,8 @@ private suspend fun pair(a: Node, b: Node) {
     val codeA = eventually { a.sync.pairing.value as? PairingState.Compare }
     val codeB = eventually { b.sync.pairing.value as? PairingState.Compare }
     assertEquals(codeA.code, codeB.code)
-    a.sync.answer(true)
-    b.sync.answer(true)
+    a.sync.answer(codeA.peerId, true)
+    b.sync.answer(codeB.peerId, true)
     eventually { a.sync.pairing.value as? PairingState.Paired }
     eventually { b.sync.pairing.value as? PairingState.Paired }
 }
@@ -190,6 +192,31 @@ class SyncServiceTest {
         val idle = List(4) { stranger(b) }
         assertFails { stranger(b).inputStream.read().also { check(it != -1) } }
         idle.forEach { it.close() }
+    }
+
+    @Test fun aSecondPairingDuringAnExchangeIsRefusedAndTheFirstCompletes() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        b.sync.openPairing()
+        val first = DeviceIdentity.generate()
+        val channel = SocketChannel(stranger(b, first))
+        val nonce = newNonce()
+        assertIs<Message.Hello>(channel.receive())
+        channel.send(Message.Hello("First", DB_VERSION, pairing = true))
+        channel.send(Message.Commit(commitment(nonce)))
+        assertIs<Message.Nonce>(channel.receive())
+
+        a.sync.pair(b.address())
+        assertEquals(PairingFailure.CLOSED, eventually { (a.sync.pairing.value as? PairingState.Failed)?.reason })
+
+        channel.send(Message.Reveal(Base64.encode(nonce)))
+        assertEquals(first.id, eventually { b.sync.pairing.value as? PairingState.Compare }.peerId)
+        b.sync.answer(a.id(), false)
+        b.sync.answer(first.id, true)
+        assertEquals(Message.Confirm(true), channel.receive())
+        channel.send(Message.Confirm(true))
+        assertEquals("First", eventually { b.sync.pairing.value as? PairingState.Paired }.peerName)
+        channel.close()
     }
 
     @Test fun playbackTravelsAndPausesTheOtherDevice() = runBlocking<Unit> {
