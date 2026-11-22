@@ -16,6 +16,10 @@
     <string name="playback_captions">Preferred language</string>
     <string name="playback_captions_hint">Turned on for videos spoken in another language, from the platform's own subtitles or its automatic translation. Off: the last subtitles you picked carry over.</string>
     <string name="playback_captions_app">App language (%1$s)</string>
+    <string name="lang_titles_section">Titles and descriptions</string>
+    <string name="lang_titles">Preferred language</string>
+    <string name="lang_titles_hint">Sources that translate titles and descriptions show them in this language; Original shows them as the creator wrote them. Applies to what loads next: refresh the feed to update it.</string>
+    <string name="lang_titles_original">Original</string>
     <string name="gestures_title">Gestures</string>
     <string name="gestures_enabled">Player gestures</string>
     <string name="gestures_enabled_hint">Touch gestures on the video. Off turns all of them off.</string>

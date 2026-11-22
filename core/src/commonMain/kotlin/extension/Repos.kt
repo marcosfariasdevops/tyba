@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+
 import io.gitlab.marcosfariasdev.tyba.core.library.currentImagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.library.isHeavyLoad
 import io.gitlab.marcosfariasdev.tyba.core.library.underHeavyLoad
@@ -93,5 +95,6 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         extensionSettings(verified.manifest),
         sourceId = sourceId,
         images = currentImagePrefs().let { if (isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
+        contentLanguage = contentLanguageFor(prefValue(TitlesLanguagePref), java.util.Locale.getDefault().toLanguageTag()),
     )
 }
