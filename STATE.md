@@ -1,4 +1,5 @@
 # State
+- Peer address (#77): a connected peer's row in Your devices reads "Connected · address" on both sides; the side that was dialed shows the host the peer connected from.
 
 ## Working
 
