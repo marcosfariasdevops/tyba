@@ -30,6 +30,7 @@
     <string name="queue_up_next">Up next</string>
     <string name="queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
     <string name="queue_remove">Remove from queue</string>
+    <string name="queue_removed">Removed from queue</string>
     <string name="player_downloading">Downloading</string>
     <string name="player_downloaded">Downloaded</string>
     <string name="player_download_unavailable">Download unavailable</string>

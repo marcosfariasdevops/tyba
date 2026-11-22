@@ -85,6 +85,15 @@ public suspend fun Library.removeFromQueue(id: Long) {
     edit { q -> detach(q, q.find { it.id == id }) }
 }
 
+/** Puts a removed [entry] back at index [to] (clamped); a removed pointer row takes the pointer back. */
+public suspend fun Library.restoreToQueue(entry: QueueEntry, to: Int) {
+    edit { q ->
+        if (q.any { it.source == entry.source && it.itemId == entry.itemId }) return@edit q
+        val base = if (entry.current) q.map { it.copy(current = false) } else q
+        base.toMutableList().apply { add(to.coerceIn(0, size), entry.copy(id = 0)) }
+    }
+}
+
 /** Moves entry [id] to index [to] (clamped); the pointer stays on its own row, so crossing it changes played or up next. */
 public suspend fun Library.moveInQueue(id: Long, to: Int) {
     edit { q ->

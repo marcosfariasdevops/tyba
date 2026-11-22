@@ -163,6 +163,35 @@ class QueueTest {
     }
 
     @Test
+    fun restoringARemovedRowPutsItBackWhereItWas() = runTest {
+        val l = filled()
+        val removed = l.queue().first()[1]
+        l.removeFromQueue(removed.id)
+        l.restoreToQueue(removed, 1)
+        assertEquals(listOf("a", "b", "c"), l.ids())
+        assertEquals(listOf(0, 1, 2), l.queue().first().map { it.position })
+    }
+
+    @Test
+    fun restoringTheCurrentRowTakesThePointerBack() = runTest {
+        val l = filled()
+        l.advanceQueue(); l.advanceQueue()
+        val removed = l.queue().first()[1]
+        l.removeFromQueue(removed.id)
+        l.restoreToQueue(removed, 1)
+        assertEquals(listOf("a", "b", "c"), l.ids())
+        assertEquals(1, l.queue().first().pointerIndex())
+        assertEquals(1, l.queue().first().count { it.current })
+    }
+
+    @Test
+    fun restoringAnAlreadyQueuedItemChangesNothing() = runTest {
+        val l = filled()
+        l.restoreToQueue(l.queue().first()[0], 2)
+        assertEquals(listOf("a", "b", "c"), l.ids())
+    }
+
+    @Test
     fun removeAndClear() = runTest {
         val l = filled()
         l.removeFromQueue(l.queue().first()[1].id)
