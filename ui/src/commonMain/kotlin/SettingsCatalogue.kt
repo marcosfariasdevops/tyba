@@ -39,8 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
-import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeChromePref
-import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeFeedViewPref
 import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.core.library.gesturePref
 import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagePref
@@ -192,9 +190,6 @@ internal class Setting private constructor(
         val appearanceScreenPlaylists = add(SettingsSection.LAYOUT, Res.string.appearance_screen_playlists, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenPlaylist = add(SettingsSection.LAYOUT, Res.string.appearance_screen_playlist, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenSubscriptions = add(SettingsSection.LAYOUT, Res.string.appearance_screen_subscriptions, searchOnly = Res.string.appearance_layout_hint)
-        // TODO(#103): the layout prototypes' two switches
-        val protoFeedView = add(SettingsSection.LAYOUT, Res.string.proto_feed_view, pref = PrototypeFeedViewPref)
-        val protoChrome = add(SettingsSection.LAYOUT, Res.string.proto_chrome, pref = PrototypeChromePref)
         val appearanceScreenGroups = add(SettingsSection.LAYOUT, Res.string.appearance_screen_groups, searchOnly = Res.string.appearance_layout_hint)
 
         val a11yHighContrast = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_high_contrast, Res.string.a11y_high_contrast_hint, pref = HighContrastPref)

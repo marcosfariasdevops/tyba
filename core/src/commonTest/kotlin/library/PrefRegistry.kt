@@ -75,7 +75,7 @@ internal val CoreFamilies: Set<String> = setOf(
 
 internal val AllPrefs: List<Pref<*>> by lazy {
     listOf(
-        ThemePalettePref, ThemeModePref, PrototypeFeedViewPref, PrototypeChromePref,
+        ThemePalettePref, ThemeModePref,
         HighContrastPref, AnimationsPref, ColorCorrectionPref, ColorCorrectionIntensityPref, ColorCorrectionScopePref,
         UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,

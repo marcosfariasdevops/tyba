@@ -41,7 +41,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,8 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.saved
 import io.gitlab.marcosfariasdev.tyba.core.library.scopeChoices
 import io.gitlab.marcosfariasdev.tyba.core.library.within
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeFeedViewPref
-import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeVariant
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
@@ -86,9 +83,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material.icons.filled.MoreVert
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
@@ -150,8 +144,6 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
     val updates by library.updates.collectAsState()
     val refreshing = updates.running
-    var feedMenu by remember { mutableStateOf(false) }
-    var sourceSheet by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
@@ -200,8 +192,6 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val sources = subs.orEmpty().map { it.source }.distinct()
 
     val hideWatched = rememberPref(library, HideWatchedPref)
-    // TODO(#103): prototype switch for the View button; the else branches below are today's bar
-    val proto = rememberPref(library, PrototypeFeedViewPref).value
     var viewOpen by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -221,42 +211,12 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
                 ),
             ) {
-                if (proto != PrototypeVariant.OFF) {
-                    BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
-                    if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
-                    else if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
-                    FeedViewButton(proto, viewSpec, viewOpen) { viewOpen = it }
-                    return@AppBar
-                }
-                if (sources.size > 1) BarAction(Icons.Default.FilterList, stringResource(Res.string.feed_filter), { sourceSheet = true }, active = filter.selection.sources.isNotEmpty())
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
-                LayoutAction(library, LayoutScreen.FEED, density, width)
-                // why: touch layouts refresh by pulling; a mouse cannot pull
-                // why: a running round turns the action into Stop; touch layouts only show it while a round runs, they refresh by pulling
+                // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
                 if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
                 else if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
-                if (hideWatched.value) BarAction(Icons.Default.VisibilityOff, stringResource(Res.string.feed_show_watched), { hideWatched.set(false) }, active = true)
-                Box {
-                    BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { feedMenu = true })
-                    DropdownMenu(feedMenu, { feedMenu = false }) {
-                        DropdownMenuItem(
-                            { Text(stringResource(Res.string.feed_refresh_all)) },
-                            { feedMenu = false; refresh(RefreshMode.ALL) },
-                            Modifier.testTag("feed-refresh-all"),
-                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
-                            enabled = !refreshing,
-                        )
-                        DropdownMenuItem(
-                            { Text(stringResource(Res.string.feed_hide_watched)) },
-                            { feedMenu = false; hideWatched.set(!hideWatched.value) },
-                            Modifier.testTag("feed-hide-watched"),
-                            leadingIcon = { Icon(Icons.Default.VisibilityOff, null) },
-                            trailingIcon = if (hideWatched.value) ({ Icon(Icons.Default.Check, null) }) else null,
-                        )
-                    }
-                }
+                FeedViewButton(viewSpec, viewOpen) { viewOpen = it }
             }
-            FeedViewInline(proto, viewSpec, viewOpen)
             HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
             progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
                 Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
@@ -318,17 +278,12 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                 }
             }
         }
-        if (proto != PrototypeVariant.OFF) FeedViewOverlay(proto, viewSpec, viewOpen) { viewOpen = false }
+        FeedViewSheet(viewSpec, viewOpen) { viewOpen = false }
     }
 
-    if (sourceSheet) ModalBottomSheet({ sourceSheet = false }) {
-        Column(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.xxl)) {
-            SourceChips(sources, installed, filter.selection.sources) { selection = filter.toggleSource(it) }
-        }
-    }
 }
 
-/** The source chips of the filter sheet, shared with the prototype View overlay. */
+/** The source chips of the View overlay's Filter tab. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SourceChips(sources: List<String>, installed: List<InstalledExtension>, picked: Set<String>, onToggle: (String) -> Unit) {

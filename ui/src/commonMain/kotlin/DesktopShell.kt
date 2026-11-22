@@ -169,6 +169,18 @@ internal fun WindowTitleBar(modifier: Modifier = Modifier, onHome: (() -> Unit)?
     }
 }
 
+/** The rail layout's top margin on desktop: only the window buttons and a drag area, on the chrome colour, so it reads as the card's frame. */
+@Composable
+internal fun WindowButtonStrip() {
+    val controls = LocalWindowControls.current ?: return
+    controls.DragArea(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            WindowButtons(controls)
+        }
+    }
+}
+
 private val TOP_EDGE = 6.dp
 private val TOP_BAR_LINGER = 700.milliseconds
 
