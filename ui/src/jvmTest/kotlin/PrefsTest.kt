@@ -4,9 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
-import io.gitlab.marcosfariasdev.tyba.core.library.prefsLoaded
+import io.gitlab.marcosfariasdev.tyba.core.library.prefState
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -16,11 +18,22 @@ class PrefsTest {
     fun theFirstCompositionReadsTheStoredValueNotTheDefault() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(CommentsBelowPref, !CommentsBelowPref.default) }
-        waitUntil(timeoutMillis = 5_000) { library.prefsLoaded }
+        // why: wait for the library's own copy of the rows, so the composition below can only start from the stored value
+        runBlocking { withTimeout(5_000) { library.prefState(CommentsBelowPref).first { it != CommentsBelowPref.default } } }
         val seen = mutableListOf<Boolean>()
         setContent { Recorder(seen) { rememberPref(library, CommentsBelowPref).value } }
         waitForIdle()
         assertEquals(!CommentsBelowPref.default, seen.first())
+    }
+
+    @Test
+    fun aLaterWriteIsObserved() = runComposeUiTest {
+        val library = testLibrary()
+        var value = CommentsBelowPref.default
+        setContent { value = rememberPref(library, CommentsBelowPref).value }
+        waitForIdle()
+        runBlocking { library.set(CommentsBelowPref, !CommentsBelowPref.default) }
+        waitUntil(timeoutMillis = 5_000) { value == !CommentsBelowPref.default }
     }
 }
 

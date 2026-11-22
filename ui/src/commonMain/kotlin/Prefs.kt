@@ -14,8 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.prefCached
+import io.gitlab.marcosfariasdev.tyba.core.library.prefState
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import kotlinx.coroutines.launch
 
@@ -28,9 +27,8 @@ internal class PrefState<T>(private val state: State<T>, private val write: (T) 
 /** Keyed on [Pref.key] because `rateLimitPref(id)` builds a new instance each call. */
 @Composable
 internal fun <T> rememberPref(library: Library, pref: Pref<T>): PrefState<T> {
-    // why: starting from the default and then collecting the stored value makes a Switch that is not at its default animate to its state when the page opens; the library's in-memory copy gives the stored value on the first frame without a query
-    val initial = remember(library, pref.key) { library.prefCached(pref) }
-    val state = remember(library, pref.key) { library.pref(pref) }.collectAsState(initial)
+    // why: starting from the default and then collecting the stored value makes a Switch that is not at its default animate to its state when the page opens; prefState already holds the stored value on the first frame
+    val state = remember(library, pref.key) { library.prefState(pref) }.collectAsState()
     val scope = rememberCoroutineScope()
     return remember(state, scope, pref.key) { PrefState(state) { v -> scope.launch { library.set(pref, v) } } }
 }

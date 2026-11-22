@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.library.prefCached
+import io.gitlab.marcosfariasdev.tyba.core.library.prefState
 import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -129,7 +129,7 @@ fun main() {
             val mode = platform.windowMode
             if (mode.inPictureInPicture.value) mode.exitPictureInPicture() else if (controller.nowPlaying.value != null) mode.enterPictureInPicture()
         }
-        val keymap by remember(library) { library.pref(ShortcutsPref) }.collectAsState(library.prefCached(ShortcutsPref))
+        val keymap by remember(library) { library.prefState(ShortcutsPref) }.collectAsState()
         val trayShown = shown.trayShown
         val devices = trayDevices(library)
         val show = { scope.launch { visibility.show() }; Unit }
