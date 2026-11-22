@@ -125,6 +125,18 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         }
     }
 
+    /** Bookmarks on the three items of Retro Bytes (the newest), two of Linus Tech Notes and three of other channels, some with notes. */
+    public val bookmarks: Scenario = Scenario { f ->
+        val notes = listOf("Best explanation of the idea", null, "Recipe starts here", "The bug shows up", null, "Quote for the essay", "Benchmark table", null)
+        val counts = listOf(2, 1, 2, 1, 3, 4, 2, 3)
+        listOf(3, 9, 7, 0, 24, 29, 17, 5).forEachIndexed { n, i ->
+            val p = items[i].toPlayItem()
+            val length = (p.durationSeconds ?: 3600L) * 1000
+            val count = counts[n]
+            repeat(count) { k -> f.at(now - (8 - n) * HOUR - k) { addBookmark(p, length * (k + 1) / (count + 1), notes[(i + k * 3) % notes.size]) } }
+        }
+    }
+
     public val queue: Scenario = Scenario { f -> items.drop(10).take(4).forEach { f.library.enqueue(it.toPlayItem()) } }
 
     /** One download per state, manual and archive, one pinned, one audio-only and one running with no known size. */
@@ -176,7 +188,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     }
 
     /** Every scenario above, in the order they build on each other. */
-    public fun all(fixtures: File): Scenario = subscriptions + feed + playlists + history + queue + downloads + extensions + fixtureExtensions(fixtures)
+    public fun all(fixtures: File): Scenario = subscriptions + feed + playlists + history + bookmarks + queue + downloads + extensions + fixtureExtensions(fixtures)
 
     public companion object {
         /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting. */

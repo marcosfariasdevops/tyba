@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.rematchAll
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import kotlinx.coroutines.CancellationException
@@ -228,7 +229,16 @@ public class SyncService(
         combine(library.pref(RelayOnPref), relayAllowed, library.pref(ProxyPref), library.db.extensions().observeInstalled(), _port) { on, allowed, proxy, exts, p ->
             Message.Offer(on && allowed && proxy == null, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
-    private val session = SyncSession(store, dao, library.clock, local, offer)
+    // why: match groups are derived on each device (ADR 0040), so a batch that changes their inputs rebuilds them
+    private val session = SyncSession(store, dao, library.clock, local, offer, onApplied = { tables ->
+        if (tables.any { it in io.gitlab.marcosfariasdev.tyba.core.library.MATCH_INPUTS }) try {
+            library.rematchAll()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // why: stale groups only show a copy twice until the next feed write rebuilds them
+        }
+    })
     private val _offers = MutableStateFlow<Map<String, Message.Offer>>(emptyMap())
     /** What each connected peer offers as a relay, by device id. */
     public val offers: StateFlow<Map<String, Message.Offer>> = _offers.asStateFlow()

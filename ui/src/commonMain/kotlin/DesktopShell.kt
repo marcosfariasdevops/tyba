@@ -241,7 +241,7 @@ internal fun TopNavShell(
     // why: the header outlives every screen, so changing tab drops the field's focus and with it the scope panel
     LaunchedEffect(entries.indexOfFirst { it.selected }) { search.closeSuggestions(); focusManager.clearFocus() }
     val ctrlKFocusesSearch = Modifier.onPreviewKeyEvent {
-        val shortcut = it.type == KeyEventType.KeyDown && it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed)
+        val shortcut = !KeyRecording.active && it.type == KeyEventType.KeyDown && it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed)
         if (shortcut) focus.requestFocus()
         shortcut
     }

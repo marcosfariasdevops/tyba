@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
+import io.gitlab.marcosfariasdev.tyba.core.library.prefCached
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
@@ -126,6 +128,7 @@ fun main() {
             val mode = platform.windowMode
             if (mode.inPictureInPicture.value) mode.exitPictureInPicture() else if (controller.nowPlaying.value != null) mode.enterPictureInPicture()
         }
+        val keymap by remember(library) { library.pref(ShortcutsPref) }.collectAsState(library.prefCached(ShortcutsPref))
         val trayShown = shown.trayShown
         val devices = trayDevices(library)
         val show = { scope.launch { visibility.show() }; Unit }
@@ -172,7 +175,7 @@ fun main() {
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(visible, shown.raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)

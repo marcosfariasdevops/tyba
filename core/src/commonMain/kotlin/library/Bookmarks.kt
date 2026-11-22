@@ -76,5 +76,26 @@ public fun groupBookmarks(all: List<Bookmark>): List<BookmarkGroup> =
         .sortedWith(compareByDescending<List<Bookmark>> { it.first().createdAtMillis }.thenByDescending { it.first().id })
         .map { rows -> BookmarkGroup(rows.first().toPlayItem(), rows.sortedWith(compareBy<Bookmark> { it.positionMillis }.thenBy { it.id })) }
 
+/** The bookmarks of one channel: its source and creator id (the name stands in when an item had no id), its items as [groupBookmarks] orders them. */
+public data class BookmarkChannel(val source: String, val creatorId: String?, val name: String?, val items: List<BookmarkGroup>) {
+    val count: Int get() = items.sumOf { it.bookmarks.size }
+
+    /** Names this channel among the others, for navigation state. */
+    val key: String get() = listOf(source, creatorId.orEmpty(), if (creatorId == null) name.orEmpty() else "").joinToString("\n")
+}
+
+/** Groups [all] by the channel stored with each bookmark: the channel with the newest bookmark first; its name is the one of that bookmark. */
+public fun groupBookmarksByChannel(all: List<Bookmark>): List<BookmarkChannel> =
+    groupBookmarks(all).groupBy { g -> Triple(g.item.source, g.item.creatorId, if (g.item.creatorId == null) g.item.creatorName else null) }.values
+        .map { items -> items.first().item.let { BookmarkChannel(it.source, it.creatorId, it.creatorName, items) } }
+
+/** How long the item's bookmark timeline runs: its duration, or a tenth past its last bookmark when the duration is unknown (live) or shorter. */
+public val BookmarkGroup.spanMillis: Long
+    get() {
+        val last = bookmarks.maxOf { it.positionMillis }
+        val duration = (item.durationSeconds ?: 0L) * 1000
+        return if (duration > 0 && duration >= last) duration else maxOf(last + last / 10, 60_000L)
+    }
+
 public fun Bookmark.toPlayItem(): PlayItem =
     PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)

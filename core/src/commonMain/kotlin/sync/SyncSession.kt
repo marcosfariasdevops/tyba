@@ -88,6 +88,8 @@ internal class SyncSession(
     private val offer: Flow<Message.Offer> = emptyFlow(),
     private val pageSize: Int = PAGE,
     private val pingEveryMillis: Long = PING_EVERY_MILLIS,
+    /** Runs after a batch of the peer's changes is applied, with the tables it touched. */
+    private val onApplied: suspend (Set<String>) -> Unit = {},
 ) {
     /**
      * Runs the session with [peerId] over [channel] until the connection ends, exchanging what [selection] allows.
@@ -142,8 +144,11 @@ internal class SyncSession(
                     if (m.more) continue
                     // why: a table this device does not take is never applied, whatever the peer sent
                     val taken = pending.filter { it.table in selection.tables }
-                    if (taken.isNotEmpty()) store.apply(taken)
-                    if (taken.isNotEmpty()) onCount(0, taken.size)
+                    if (taken.isNotEmpty()) {
+                        store.apply(taken)
+                        onApplied(taken.map { it.table }.toSet())
+                        onCount(0, taken.size)
+                    }
                     pending.clear()
                     peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = clock())) }
                     onCaughtUp()
