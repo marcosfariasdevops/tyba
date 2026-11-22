@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.LastSeenPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerDetailsPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.RefetchPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
@@ -47,6 +48,9 @@ import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchorPref
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.core.player.KeepAwakePref
+import io.gitlab.marcosfariasdev.tyba.core.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.SpeedPref
@@ -57,13 +61,18 @@ import io.gitlab.marcosfariasdev.tyba.core.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 
-/** The id standing in for an extension or source in [AllPrefs], for prefs whose key holds one. */
-internal const val SAMPLE_ID: String = "sample.ext"
-
 /**
  * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
- * an extension or source id appear once, with [SAMPLE_ID]. PrefTest checks this list against the sources.
+ * an extension or source id appear once, with [SAMPLE_ID]. checkModulePrefs checks this list against the compiled classes.
  */
+/** The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs]. */
+internal val CoreFamilies: Set<String> = setOf(
+    "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref",
+    "ImagesKt.imageQualityPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentSortPref", "SettingsKt.commentsPref",
+    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref",
+)
+
 internal val AllPrefs: List<Pref<*>> by lazy {
     listOf(
         ThemePalettePref, ThemeModePref,
@@ -75,15 +84,15 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         HistoryPausedPref, AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID),
         HideWatchedPref, SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
-        NewUploadsPref, BackgroundCheckPref, CloseMinimizesPref,
+        NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID), commentSortPref(SAMPLE_ID, null),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref,
-        QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref,
-        SyncOnPref, SyncReachablePref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, TitlesLanguagePref,
+        QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref, ShortcutsPref,
+        SyncOnPref, SyncReachablePref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
     ) +
         SyncType.entries.map { it.onPref } +
         Gesture.entries.map(::gesturePref) +

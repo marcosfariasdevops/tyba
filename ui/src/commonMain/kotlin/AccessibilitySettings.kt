@@ -54,13 +54,12 @@ private fun animationLabels() = listOf(
 @Composable
 internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
     val contrast = rememberPref(library, HighContrastPref)
-    val animations = rememberPref(library, AnimationsPref)
     val os = systemColorCorrection()
     val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
-        SwitchRow(Setting.a11yHighContrast, contrast.value) { contrast.set(it) }
+        SwitchRow(Setting.a11yHighContrast, library)
         ColorCorrectionRows(library, os, isMacOs(), contrast.value, openSystem)
-        ChoiceRow(Setting.a11yAnimations, animationLabels(), animations.value) { animations.set(it) }
+        ChoiceRow(Setting.a11yAnimations, library, animationLabels())
     }
 }
 
@@ -74,7 +73,6 @@ private fun OsCorrectionType.asCorrection(): CorrectionType = when (this) {
 internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolean, highContrast: Boolean, openSystem: () -> Boolean) {
     val type = rememberPref(library, ColorCorrectionPref)
     val intensity = rememberPref(library, ColorCorrectionIntensityPref)
-    val scope = rememberPref(library, ColorCorrectionScopePref)
     var picking by remember { mutableStateOf(false) }
     Box(Modifier.testTag("cc-type")) {
         SettingRow(Setting.a11yCcCc, correctionLabel(type.value), onClick = { picking = true })
@@ -85,26 +83,24 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
     if (type.value != CorrectionType.OFF) {
         Box(Modifier.testTag("cc-intensity")) {
             ChoiceRow(
-                Setting.a11yCcIntensity,
+                Setting.a11yCcIntensity, library,
                 listOf(
                     CorrectionIntensity.LIGHT to stringResource(Res.string.a11y_cc_intensity_light),
                     CorrectionIntensity.MEDIUM to stringResource(Res.string.a11y_cc_intensity_medium),
                     CorrectionIntensity.STRONG to stringResource(Res.string.a11y_cc_intensity_strong),
                 ),
-                intensity.value,
-            ) { intensity.set(it) }
+            )
         }
     }
     if (os.wholeAppOffered()) {
         Box(Modifier.testTag("cc-scope")) {
             ChoiceRow(
-                Setting.a11yCcScope,
+                Setting.a11yCcScope, library,
                 listOf(
                     CorrectionScope.APP_COLORS to stringResource(Res.string.a11y_cc_scope_app),
                     CorrectionScope.WHOLE_APP to stringResource(Res.string.a11y_cc_scope_whole),
                 ),
-                scope.value,
-            ) { scope.set(it) }
+            )
         }
     }
     if (mac && os != OsCorrection.Loading) Box(Modifier.testTag("cc-mac-note")) { SettingNote(stringResource(Res.string.a11y_cc_mac_note)) }

@@ -16,6 +16,10 @@
     <string name="playback_captions">Idioma preferido</string>
     <string name="playback_captions_hint">Ligadas em vídeos falados em outro idioma, com as legendas da plataforma ou a tradução automática dela. Desligado: as últimas legendas escolhidas continuam.</string>
     <string name="playback_captions_app">Idioma do app (%1$s)</string>
+    <string name="lang_titles_section">Títulos e descrições</string>
+    <string name="lang_titles">Idioma preferido</string>
+    <string name="lang_titles_hint">Fontes que traduzem títulos e descrições os mostram neste idioma; Original mostra como o criador escreveu. Vale para o que carregar depois: atualize o feed para aplicar.</string>
+    <string name="lang_titles_original">Original</string>
     <string name="gestures_title">Gestos</string>
     <string name="gestures_enabled">Gestos no player</string>
     <string name="gestures_enabled_hint">Gestos de toque no vídeo. Desligado desativa todos.</string>
@@ -33,6 +37,8 @@
     <string name="gestures_double_tap_hint">Toque duas vezes na metade esquerda ou direita do vídeo para voltar ou avançar 10 s</string>
     <string name="playback_skip_silence">Pular silêncio</string>
     <string name="playback_skip_silence_hint">Corta trechos silenciosos. No desktop vale só para áudio sem vídeo.</string>
+    <string name="playback_keep_awake">Manter ativo durante a reprodução</string>
+    <string name="playback_keep_awake_hint">Mantém a tela ligada durante vídeos no Android e impede que o computador entre em suspensão durante a reprodução no desktop.</string>
     <string name="playback_normalize_volume">Normalizar volume</string>
     <string name="playback_normalize_volume_hint">Equilibra o volume entre vídeos e dentro deles. Também no menu do player.</string>
 </resources>

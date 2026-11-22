@@ -42,13 +42,11 @@ internal fun PrivacySettings(library: Library, shown: SettingsSection?) {
 
 @Composable
 private fun SearchPrivacyRows(library: Library) {
-    val history = rememberPref(library, SearchHistoryPref)
-    val suggestions = rememberPref(library, SourceSuggestionsPref)
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
-    SwitchRow(Setting.privacySearchHistory, history.value, onChange = history::set)
-    SwitchRow(Setting.privacySearchSuggestions, suggestions.value, onChange = suggestions::set)
+    SwitchRow(Setting.privacySearchHistory, library)
+    SwitchRow(Setting.privacySearchSuggestions, library)
     SettingRow(Setting.privacySearchClear, onClick = { confirm = true })
     if (confirm) ConfirmDialog(
         stringResource(Res.string.privacy_search_clear_confirm), stringResource(Res.string.privacy_search_clear_action),
@@ -73,7 +71,6 @@ private fun LockRows(library: Library) {
     val os = ui?.osAuth
     val scope = rememberCoroutineScope()
     val enabled = rememberPref(library, AppLockPref).value
-    val timeout = rememberPref(library, LockTimeoutPref)
     var setup by remember { mutableStateOf<SetupFor?>(null) }
     val available = ui != null && (os?.available() ?: true)
     val reason = stringResource(Res.string.lock_reason)
@@ -93,7 +90,7 @@ private fun LockRows(library: Library) {
         }
     }
     if (enabled) {
-        ChoiceRow(Setting.lockTimeout, timeoutOptions(), timeout.value) { timeout.set(it) }
+        ChoiceRow(Setting.lockTimeout, library, timeoutOptions())
         if (os == null && ui != null) {
             SettingRow(Setting.lockChange, onClick = { setup = SetupFor.CHANGE })
             SettingRow(Setting.lockNow, onClick = ui.lock::lockNow)

@@ -172,3 +172,12 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 ```ts
 // Creator gains: tags?: string[]
 ```
+
+## API 1.23.0 (additive)
+- Global `contentLanguage`: `"original"` or a BCP 47 tag, the language the user wants titles and descriptions in (Settings › Language › Titles and descriptions; the app language by default). A source that translates its text asks for this language; for `"original"` it returns the text as the creator wrote it. Details in [ADR 0041](0041-content-language.md).
+- No capability and no `minApi` bump: an extension that checks `typeof contentLanguage !== "undefined"` runs on older hosts.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// API 1.23.0: "original" or a BCP 47 tag; undefined on older hosts
+const contentLanguage: string;
+```

@@ -1,7 +1,7 @@
 <resources>
     <string name="notify_section">Notificações</string>
     <string name="notify_uploads">Novos envios</string>
-    <string name="notify_uploads_hint">Verifica suas inscrições em segundo plano e avisa sobre novos vídeos, lives e episódios. Silencie um canal pelo menu dele em Inscrições.</string>
+        <string name="notify_uploads_hint">Verifica suas inscrições em segundo plano e avisa sobre novos vídeos, lives e episódios. Ajuste o sino de um canal pelo menu dele em Inscrições ou na página dele.</string>
     <string name="notify_every">Verificar a cada</string>
     <plurals name="notify_every_minutes">
         <item quantity="one">%1$d minuto</item>
@@ -16,6 +16,12 @@
     <string name="tray_open">Abrir o Tyba</string>
     <string name="tray_refresh">Verificar envios agora</string>
     <string name="tray_quit">Sair</string>
+    <string name="tray_devices">Dispositivos</string>
+    <string name="tray_connect_device">Conectar um dispositivo…</string>
+    <string name="tray_sync_now">Sincronizar agora</string>
+    <string name="tray_device_syncing">Sincronizando…</string>
+    <string name="tray_device_connected">Conectado</string>
+    <string name="tray_device_paused">Pausado</string>
     <string name="tray_still_running">O Tyba continua aberto</string>
     <string name="tray_still_running_hint">Abra ou saia pelo ícone da bandeja.</string>
     <plurals name="notify_summary">
@@ -23,4 +29,22 @@
         <item quantity="other">%1$d novos envios</item>
     </plurals>
     <string name="out_of_memory_notice">O Tyba ficou sem memória e pode parar de funcionar direito. Reinicie o app. Os detalhes estão em %1$s</string>
+    <string name="notify_for">Avisar sobre</string>
+    <string name="notify_for_hint">Quais canais avisam, a menos que o sino do canal diga outra coisa. O sino fica no menu do canal em Inscrições e na página dele.</string>
+    <string name="notify_for_all">Todos os canais</string>
+    <string name="notify_for_often">Canais que assisto com frequência</string>
+    <string name="notify_for_chosen">Só os canais que eu ativar</string>
+    <string name="notify_often_empty">Nenhum canal está na faixa Frequente ainda, então não virão avisos até haver histórico. A escolha é mantida.</string>
+    <string name="notify_mode_default">Padrão</string>
+    <string name="notify_mode_always">Sempre</string>
+    <string name="notify_mode_never">Nunca</string>
+    <string name="notify_channel_mode">Avisar: %1$s</string>
+    <string name="updates_tab">Novidades</string>
+    <string name="updates_empty">Nenhuma novidade ainda. Os novos envios das suas inscrições aparecem aqui, mesmo com as notificações desligadas.</string>
+    <string name="updates_new">Novo</string>
+    <string name="updates_mark_all_read">Marcar tudo como lido</string>
+    <plurals name="updates_unread">
+        <item quantity="one">%1$d novidade não lida</item>
+        <item quantity="other">%1$d novidades não lidas</item>
+    </plurals>
 </resources>

@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.core.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.history
+import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
@@ -27,9 +32,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class Node(name: String) {
+private class Node(name: String, greetingTimeoutMillis: Int = 15_000) {
     val library: Library = testLibrary(clock = { System.currentTimeMillis() })
-    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100)
+    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
@@ -59,9 +64,23 @@ private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity
 
 class SyncServiceTest {
     private val nodes = mutableListOf<Node>()
-    private fun node(name: String) = Node(name).also { nodes += it }
+    private fun node(name: String, greetingTimeoutMillis: Int = 15_000) = Node(name, greetingTimeoutMillis).also { nodes += it }
 
     @AfterTest fun stop() = runBlocking { nodes.forEach { it.sync.stop() } }
+
+    @Test fun idleConnectionsDoNotHoldOffPairing() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone", greetingTimeoutMillis = 300)
+        b.sync.start()
+        val port = b.sync.boundPort.first { it != null }!!
+        val idle = withContext(Dispatchers.IO) { List(4) { java.net.Socket("127.0.0.1", port) } }
+        try {
+            kotlinx.coroutines.delay(1_000)
+            pair(a, b)
+        } finally {
+            idle.forEach { runCatching { it.close() } }
+        }
+    }
 
     @Test fun pairedDevicesSyncBothWays() = runBlocking<Unit> {
         val a = node("Desktop")
@@ -75,6 +94,33 @@ class SyncServiceTest {
         b.library.db.subscriptions().upsert(Subscription("yt", "after", "From the phone"))
         eventually { a.library.db.subscriptions().get("yt", "after") }
         assertTrue(a.sync.status.value.getValue(b.id()).connected)
+    }
+
+    @Test fun historyCarriesTheDeviceItWasWatchedOn() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        pair(a, b)
+        a.library.platformDeviceName = "Desktop"
+        val item = PlayItem("yt", "v", ContentType.VIDEO, "V", "u")
+        // why: the library's own service reads the identity the node's service stored, so both name the same device
+        assertEquals(a.id(), a.library.deviceSync.identity().id)
+        a.library.recordProgress(item, 30_000, 100_000, live = false)
+        a.library.recordWatch(item, 1, 30_000)
+        val row = eventually { b.library.db.history().get("yt", "v") }
+        assertEquals(a.id() to "Desktop", row.deviceId to row.deviceName)
+        val session = eventually { b.library.db.watchSessions().list().singleOrNull() }
+        assertEquals(a.id(), session.deviceId)
+        assertEquals(listOf("v"), b.library.history(device = DeviceFilter.On(a.id())).first().map { it.itemId })
+    }
+
+    @Test fun bothSidesShowThePeersAddress() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        pair(a, b)
+        val dialer = eventually { a.sync.status.value[b.id()]?.takeIf { it.connected } }
+        val listener = eventually { b.sync.status.value[a.id()]?.takeIf { it.connected } }
+        assertEquals(b.address(), dialer.address)
+        assertEquals("127.0.0.1", listener.address)
     }
 
     @Test fun aTypeSwitchedBackOnArrivesInFullBothWays() = runBlocking<Unit> {
@@ -278,6 +324,33 @@ class SyncServiceTest {
         }
         assertNull(PairLink.parse("192.168.1.2"))
         assertNull(PairLink.parse("tyba://pair?id=x"))
+    }
+
+    @Test fun aPeersDetailsArriveWithItsConnectionAndStayAfter() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        b.library.platformDescription = "Android 16 · Google Pixel 8"
+        b.library.appVersion = "0.14.2"
+        b.sync.selection.setSyncs(SyncType.QUEUE, false)
+        pair(a, b)
+        b.library.db.subscriptions().upsert(Subscription("yt", "s", "From the phone"))
+        eventually { a.library.db.subscriptions().get("yt", "s") }
+        val live = eventually { a.sync.overview().first().peers.singleOrNull()?.takeIf { it.details.takes != null && it.details.received > 0 } }
+        assertEquals("Android 16 · Google Pixel 8", live.details.platform)
+        assertEquals("0.14.2", live.details.app)
+        assertEquals(SYNC_PROTOCOL, live.details.protocol)
+        assertNotNull(live.details.connectedAtMillis)
+        val syncs = assertNotNull(live.details.syncs)
+        assertTrue(SyncType.SUBSCRIPTIONS in syncs && SyncType.HANDOFF in syncs)
+        assertTrue(SyncType.QUEUE !in syncs)
+
+        b.sync.stop()
+        val after = eventually { a.sync.overview().first().peers.single().takeIf { !it.status.connected } }
+        assertTrue(after.details.received >= live.details.received)
+        assertEquals("0.14.2", after.details.app)
+
+        a.sync.remove(b.id())
+        assertTrue(a.library.prefValue(PeerDetailsPref).isEmpty())
     }
 
     @Test fun knownAddressesKeepTheDialOrder() = runBlocking<Unit> {

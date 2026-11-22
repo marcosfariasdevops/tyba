@@ -18,18 +18,17 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun DistractionsSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.DISTRACTIONS, shown) {
-        PrefSwitch(library, HideShortsPref, "hide-shorts", Setting.distractionsShorts)
-        PrefSwitch(library, HideLivesPref, "hide-lives", Setting.distractionsLives)
-        PrefSwitch(library, HideUpNextPref, "hide-up-next", Setting.distractionsUpNext)
-        PrefSwitch(library, HideExploreFeedsPref, "hide-explore", Setting.distractionsExplore)
-        PrefSwitch(library, HideMembersOnlyPref, "hide-members-only", Setting.distractionsMembersOnly)
-        PrefSwitch(library, CommentsBelowPref, "comments-below", Setting.distractionsComments)
+        PrefSwitch(library, "hide-shorts", Setting.distractionsShorts)
+        PrefSwitch(library, "hide-lives", Setting.distractionsLives)
+        PrefSwitch(library, "hide-up-next", Setting.distractionsUpNext)
+        PrefSwitch(library, "hide-explore", Setting.distractionsExplore)
+        PrefSwitch(library, "hide-members-only", Setting.distractionsMembersOnly)
+        PrefSwitch(library, "comments-below", Setting.distractionsComments)
         HiddenWordsSettings(library)
     }
 }
 
 @Composable
-private fun PrefSwitch(library: Library, pref: Pref<Boolean>, tag: String, setting: Setting) {
-    val on = rememberPref(library, pref)
-    Box(Modifier.testTag(tag)) { SwitchRow(setting, on.value) { on.set(it) } }
+private fun PrefSwitch(library: Library, tag: String, setting: Setting) {
+    Box(Modifier.testTag(tag)) { SwitchRow(setting, library) }
 }

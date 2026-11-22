@@ -1,11 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -50,16 +49,15 @@ class ItemStatusTest {
 
     @Test fun updatesOnChange() = runTest {
         val lib = testLibrary()
-        val seen = mutableListOf<ItemStatus>()
-        val job = backgroundScope.launch { lib.itemStatus("s", "i").toList(seen) }
-        suspend fun await(n: Int) { while (seen.size < n) yield() }
+        val seen = Channel<ItemStatus>(Channel.UNLIMITED)
+        backgroundScope.launch { lib.itemStatus("s", "i").collect { seen.send(it) } }
+        // why: the lookup is a StateFlow, which skips values a slow collector missed, so the first write waits until NONE was seen
+        assertEquals(ItemStatus.NONE, seen.receive())
         lib.db.history().upsert(history(30_000, 60_000))
-        await(2)
+        assertEquals(ItemStatus(false, 0.5f), seen.receive())
         lib.db.history().upsert(history(30_000, 60_000).copy(lastWatchedAtMillis = 2))
         lib.db.history().delete("s", "i")
-        await(3)
-        job.cancel()
-        assertEquals(listOf(ItemStatus.NONE, ItemStatus(false, 0.5f), ItemStatus.NONE), seen)
+        assertEquals(ItemStatus.NONE, seen.receive())
     }
 
     @Test fun watchProgressTable() {

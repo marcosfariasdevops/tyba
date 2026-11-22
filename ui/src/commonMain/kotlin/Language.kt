@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.ORIGINAL_TEXT
+import io.gitlab.marcosfariasdev.tyba.core.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
 import androidx.compose.runtime.Composable
@@ -96,5 +98,12 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
         val options = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app))) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
         ChoiceRow(Setting.playbackCaptions, options, captions.value) { captions.set(it) }
+    }
+    Section(SettingsSection.TITLES, shown) {
+        val titles = rememberPref(library, TitlesLanguagePref)
+        val app = java.util.Locale.getDefault().language
+        val options = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original)) +
+            CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
+        ChoiceRow(Setting.titlesLanguage, options, titles.value.ifEmpty { APP_LANGUAGE }) { titles.set(it) }
     }
 }

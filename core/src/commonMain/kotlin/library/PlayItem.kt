@@ -21,6 +21,9 @@ public data class PlayItem(
 public fun FeedItem.toPlayItem(): PlayItem =
     PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly)
 
+public fun UpdateEntry.toPlayItem(): PlayItem =
+    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+
 public fun HistoryEntry.toPlayItem(): PlayItem =
     PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationMillis?.let { it / 1000 })
 

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
+import io.gitlab.marcosfariasdev.tyba.core.library.prefState
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
@@ -53,7 +55,12 @@ import kotlinx.coroutines.flow.stateIn
 import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.ui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
-import io.gitlab.marcosfariasdev.tyba.desktop.tray.MenuEntry
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
+import io.gitlab.marcosfariasdev.tyba.ui.DevicesRequest
+import io.gitlab.marcosfariasdev.tyba.ui.trayDevices
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.SniTray
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +81,7 @@ fun main() {
     }
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
     val library = openLibrary(desktopDataDir())
+    scope.launch { library.appVersion = appVersion() }
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }
@@ -81,6 +89,7 @@ fun main() {
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
     val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply { start(); watchPlayback(controller, scope, library.clock) }
     val player = PlayerUi(library, controller, platform, downloads)
+    inhibitWhilePlaying(controller, library, scope)
     // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0017)
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
@@ -98,6 +107,7 @@ fun main() {
     val trayIcon by lazy { trayPixmaps(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")).use { it.readBytes() }) }
     val tray = TrayState()
     val feedRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val devicesRequests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
     // why: a click on a notification brings the window up from the tray or behind others, then opens the item, or the Feed for a summary
     watchUploads(library, scope, tray, { visibility.looking }) { items ->
         scope.launch {
@@ -119,32 +129,40 @@ fun main() {
             val mode = platform.windowMode
             if (mode.inPictureInPicture.value) mode.exitPictureInPicture() else if (controller.nowPlaying.value != null) mode.enterPictureInPicture()
         }
+        val keymap by remember(library) { library.prefState(ShortcutsPref) }.collectAsState()
         val trayShown = shown.trayShown
+        val devices = trayDevices(library)
+        val show = { scope.launch { visibility.show() }; Unit }
+        // why: a click on a device or on Connect brings the window up first, then asks it for Settings > Devices
+        val toDevices = { request: DevicesRequest -> scope.launch { visibility.raise(); devicesRequests.emit(request) }; Unit }
+        val entries = trayMenu(
+            texts, devices,
+            TrayActions(
+                open = show,
+                refresh = { library.refreshLater(RefreshMode.ALL) },
+                openDevices = { id -> toDevices(DevicesRequest(deviceId = id)) },
+                pairDevice = { toDevices(DevicesRequest(pair = true)) },
+                syncNow = { library.deviceSync.syncNow() },
+                quit = { scope.launch { quit() } },
+            ),
+        )
         if (trayShown && !native) Tray(icon, tray, tooltip = "Tyba", onAction = { visibility.show() }) {
-            Item(texts.open) { visibility.show() }
-            Item(texts.refresh) { library.refreshLater(RefreshMode.ALL) }
-            Separator()
-            Item(texts.quit, onClick = quit)
+            entries.forEach { e -> if (e.label == null) Separator() else Item(e.label, enabled = e.enabled, onClick = e.onClick) }
         }
         // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits until the Tray collects; a delay, since frames may not tick with no window shown
         LaunchedEffect(trayShown, native) { if (trayShown && !native) { delay(500); visibility.announceOnce { title, body -> tray.sendNotification(Notification(title, body)) } } }
-        LaunchedEffect(trayShown, native, texts.open, texts.refresh, texts.quit) {
+        val latestEntries by rememberUpdatedState(entries)
+        LaunchedEffect(trayShown, native) {
             if (!trayShown || !native) return@LaunchedEffect
-            val show = { scope.launch { visibility.show() }; Unit }
-            val menu = listOf(
-                MenuEntry(1, texts.open, show),
-                MenuEntry(2, texts.refresh) { library.refreshLater(RefreshMode.ALL) },
-                MenuEntry(3, null),
-                MenuEntry(4, texts.quit) { scope.launch { quit() } },
-            )
-            val item = withContext(Dispatchers.IO) { runCatching { SniTray.show("Tyba", trayIcon, menu, show) }.getOrNull() }
+            val item = withContext(Dispatchers.IO) { runCatching { SniTray.show("Tyba", trayIcon, latestEntries, show) }.getOrNull() }
             if (item == null) {
                 visibility.nativeTrayLost()
                 return@LaunchedEffect
             }
             try {
                 withContext(Dispatchers.IO) { visibility.announceOnce { title, body -> runCatching { item.notify(title, body) } } }
-                awaitCancellation()
+                // why: device states and texts change while the tray lives; each change goes out as LayoutUpdated so the host redraws
+                snapshotFlow { latestEntries }.collect { next -> withContext(Dispatchers.IO) { runCatching { item.update(next) } } }
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { item.close() }
             }
@@ -158,14 +176,14 @@ fun main() {
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(visible, shown.raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = true, window = controls, lock = lock, tray = shown.trayAvailable, openFeed = feedRequests)
+                App(library, player, desktop = true, window = controls, lock = lock, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests)
                 if (controls != null) ResizeEdges(state)
             }
         }

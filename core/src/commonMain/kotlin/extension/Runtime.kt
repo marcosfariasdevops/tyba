@@ -79,6 +79,7 @@ private val PRELUDE = """
   const settings = Object.freeze({ get: (k) => picked[String(k)] ?? null });
   Object.defineProperties(globalThis, {
     http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
+    contentLanguage: { value: String(h.contentLanguage()) },
   });
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
@@ -203,6 +204,7 @@ public class ExtensionRuntime private constructor(
             callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
             sourceId: String? = null,
             images: ImagePrefs = ImagePrefs(),
+            contentLanguage: String = "en",
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -229,6 +231,7 @@ public class ExtensionRuntime private constructor(
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
+                    function("contentLanguage") { contentLanguage }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
                 }

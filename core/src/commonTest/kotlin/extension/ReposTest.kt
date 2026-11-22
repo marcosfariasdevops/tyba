@@ -10,7 +10,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -125,7 +124,7 @@ class ReposTest {
         l.trustRepo(l.previewRepo("repo.test"))
         l.install(url, entry(), approved = ALL)
         l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
-        repeat(100) { if (l.db.extensions().storeOf("test.ext").isEmpty()) delay(50) }
+        l.awaitStoreWrites()
         assertEquals("x", l.db.extensions().storeOf("test.ext").single().value)
         assertNotNull(l.openRuntime("test.ext")).close()
         l.db.extensions().addGrants(listOf(Grant("test.ext", "video.example.org")))

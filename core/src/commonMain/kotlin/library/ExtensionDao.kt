@@ -16,6 +16,7 @@ public interface ExtensionDao {
     @Query("DELETE FROM repos WHERE url = :url") public suspend fun deleteRepo(url: String)
     @Query("SELECT * FROM extensions ORDER BY name") public fun observeInstalled(): Flow<List<InstalledExtension>>
     @Query("SELECT * FROM extensions WHERE id = :id") public suspend fun installed(id: String): InstalledExtension?
+    @Query("SELECT id FROM extensions ORDER BY installedAtMillis, id") public suspend fun idsByInstall(): List<String>
     @Query("SELECT * FROM extensions WHERE repoUrl = :repoUrl") public suspend fun installedFrom(repoUrl: String): List<InstalledExtension>
     @Upsert public suspend fun upsertInstalled(ext: InstalledExtension)
     @Query("DELETE FROM extensions WHERE id = :id") public suspend fun deleteInstalled(id: String)

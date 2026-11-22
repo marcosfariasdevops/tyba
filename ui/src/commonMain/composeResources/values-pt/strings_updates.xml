@@ -3,6 +3,8 @@
     <string name="settings_updates_hint">Notificações, atualizações inteligentes, com que frequência os canais são verificados</string>
     <string name="updates_section_smart">Atualizações inteligentes</string>
     <string name="updates_section_sources">Fontes</string>
+    <string name="updates_refresh_now">Atualizar agora</string>
+    <string name="updates_refresh_now_hint">Verifica os canais que estão na vez. Parar mantém o que já foi buscado.</string>
     <string name="updates_smart">Atualizações inteligentes</string>
     <string name="updates_smart_hint">Verifica primeiro os canais que você mais assiste e espera nos canais que postam pouco até um novo envio ser provável. Desligado: todos os canais a cada atualização.</string>
     <string name="updates_tier_frequent">Frequentes</string>

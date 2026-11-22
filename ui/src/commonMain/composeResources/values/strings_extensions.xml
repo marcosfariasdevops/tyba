@@ -33,7 +33,6 @@
     <string name="ext_page_domains_title">Can reach</string>
     <string name="ext_page_no_domains">Only the servers you add below</string>
     <string name="ext_title">Extensions</string>
-    <string name="ext_settings">Extension settings</string>
     <string name="ext_manual_section">Install manually</string>
     <string name="ext_manual_hint">For an extension you have as files rather than in a repo. It is not signed and does not update: install it again to update.</string>
     <string name="ext_manual_title">Install from files</string>

@@ -1,20 +1,77 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
+import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionIntensityPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.core.library.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HideExploreFeedsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HideShortsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HideUpNextPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredAudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredImagesOffPref
+import io.gitlab.marcosfariasdev.tyba.core.library.MeteredQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.core.library.gesturePref
+import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagePref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.KeepAwakePref
+import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
+import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 
 /**
  * A setting on the settings pages: the section it sits in and the string resources of its title and hint.
  * why: a row is written from a [Setting] and the search reads the same list, so a row cannot exist without being searchable; [id] is what a picked search result targets, so renaming a title keeps the link.
- * A hint that the page does not show but the search still reads is [searchOnly].
+ * [pref]: the stored setting of a row that edits exactly one, so the row reads and writes it from the entry. A hint that the page does not show but the search still reads is [searchOnly]. [help]: the longer explanation behind a ? after the title,
+ * which the search reads too. An entry titled as its section is that section's header, and its help goes after the header.
  */
 internal class Setting private constructor(
     val section: SettingsSection,
     val title: StringResource,
     val hint: StringResource?,
     private val searchOnly: StringResource?,
+    val help: StringResource?,
+    /** The one [Pref] this row edits; null for an action, a navigation row or a row of several prefs. */
+    val pref: Pref<*>?,
 ) {
     val id: String = "${section.name}/${title.key}"
+
+    /** The [pref] as the type its row reads: a boolean for a switch, the choice's type for a choice. */
+    @Suppress("UNCHECKED_CAST")
+    fun <T> prefOf(): Pref<T> = checkNotNull(pref as Pref<T>?) { "$id carries no Pref" }
 
     /** The hint the search reads. */
     val searchHint: StringResource? get() = hint ?: searchOnly
@@ -22,44 +79,49 @@ internal class Setting private constructor(
     companion object {
         private val registry = mutableListOf<Setting>()
 
-        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null) =
-            Setting(section, title, hint, searchOnly).also { registry += it }
+        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null, pref: Pref<*>? = null) =
+            Setting(section, title, hint, searchOnly, help, pref).also { registry += it }
 
         /** Every setting, in the order of the categories. */
         val all: List<Setting> get() = registry
 
-        val playbackQuality = add(SettingsSection.QUALITY, Res.string.playback_quality, Res.string.playback_quality_hint)
-        val playbackAudioQuality = add(SettingsSection.QUALITY, Res.string.playback_audio_quality, Res.string.playback_audio_quality_hint)
-        val playbackMusicAudioOnly = add(SettingsSection.QUALITY, Res.string.playback_music_audio_only, Res.string.playback_music_audio_only_hint)
-        val playbackSkipSilence = add(SettingsSection.QUALITY, Res.string.playback_skip_silence, Res.string.playback_skip_silence_hint)
-        val playbackNormalizeVolume = add(SettingsSection.QUALITY, Res.string.playback_normalize_volume, Res.string.playback_normalize_volume_hint)
-        val playbackPauseHistory = add(SettingsSection.HISTORY, Res.string.playback_pause_history, Res.string.playback_pause_history_hint)
-        val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint)
-        val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up)
-        val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down)
-        val gesturesVolume = add(SettingsSection.GESTURES, Res.string.gestures_volume, Res.string.gestures_volume_hint)
-        val gesturesDoubleTap = add(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint)
+        /** The entry for [section]'s own header, when the catalogue has one. */
+        fun header(section: SettingsSection): Setting? = registry.firstOrNull { it.section == section && it.title == section.title }
+
+        val playbackQuality = add(SettingsSection.QUALITY, Res.string.playback_quality, Res.string.playback_quality_hint, pref = QualityPref)
+        val playbackAudioQuality = add(SettingsSection.QUALITY, Res.string.playback_audio_quality, Res.string.playback_audio_quality_hint, pref = AudioQualityPref)
+        val playbackMusicAudioOnly = add(SettingsSection.QUALITY, Res.string.playback_music_audio_only, Res.string.playback_music_audio_only_hint, pref = MusicAudioOnlyPref)
+        val playbackSkipSilence = add(SettingsSection.QUALITY, Res.string.playback_skip_silence, Res.string.playback_skip_silence_hint, pref = SkipSilencePref)
+        val playbackKeepAwake = add(SettingsSection.QUALITY, Res.string.playback_keep_awake, Res.string.playback_keep_awake_hint, pref = KeepAwakePref)
+        val playbackNormalizeVolume = add(SettingsSection.QUALITY, Res.string.playback_normalize_volume, Res.string.playback_normalize_volume_hint, pref = NormalizeVolumePref)
+        val playbackPauseHistory = add(SettingsSection.HISTORY, Res.string.playback_pause_history, Res.string.playback_pause_history_hint, pref = HistoryPausedPref)
+        val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
+        val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
+        val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
+        val gesturesVolume = add(SettingsSection.GESTURES, Res.string.gestures_volume, Res.string.gestures_volume_hint, pref = gesturePref(Gesture.DRAG_VOLUME))
+        val gesturesDoubleTap = add(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint, pref = gesturePref(Gesture.DOUBLE_TAP_SEEK))
         val linksTitle = add(SettingsSection.LINKS, Res.string.links_title, Res.string.links_trusted)
 
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)
         val playbackCaptions = add(SettingsSection.CAPTIONS, Res.string.playback_captions, Res.string.playback_captions_hint)
+        val titlesLanguage = add(SettingsSection.TITLES, Res.string.lang_titles, Res.string.lang_titles_hint)
 
-        val distractionsShorts = add(SettingsSection.DISTRACTIONS, Res.string.distractions_shorts, Res.string.distractions_shorts_hint)
-        val distractionsLives = add(SettingsSection.DISTRACTIONS, Res.string.distractions_lives, Res.string.distractions_lives_hint)
-        val distractionsUpNext = add(SettingsSection.DISTRACTIONS, Res.string.distractions_up_next, Res.string.distractions_up_next_hint)
-        val distractionsExplore = add(SettingsSection.DISTRACTIONS, Res.string.distractions_explore, Res.string.distractions_explore_hint)
-        val distractionsMembersOnly = add(SettingsSection.DISTRACTIONS, Res.string.distractions_members_only, Res.string.distractions_members_only_hint)
-        val distractionsComments = add(SettingsSection.DISTRACTIONS, Res.string.distractions_comments, Res.string.distractions_comments_hint)
+        val distractionsShorts = add(SettingsSection.DISTRACTIONS, Res.string.distractions_shorts, Res.string.distractions_shorts_hint, pref = HideShortsPref)
+        val distractionsLives = add(SettingsSection.DISTRACTIONS, Res.string.distractions_lives, Res.string.distractions_lives_hint, pref = HideLivesPref)
+        val distractionsUpNext = add(SettingsSection.DISTRACTIONS, Res.string.distractions_up_next, Res.string.distractions_up_next_hint, pref = HideUpNextPref)
+        val distractionsExplore = add(SettingsSection.DISTRACTIONS, Res.string.distractions_explore, Res.string.distractions_explore_hint, pref = HideExploreFeedsPref)
+        val distractionsMembersOnly = add(SettingsSection.DISTRACTIONS, Res.string.distractions_members_only, Res.string.distractions_members_only_hint, pref = HideMembersOnlyPref)
+        val distractionsComments = add(SettingsSection.DISTRACTIONS, Res.string.distractions_comments, Res.string.distractions_comments_hint, pref = CommentsBelowPref)
         val hiddenWordsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_words_title, Res.string.hidden_words_hint)
         val hiddenChannelsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_channels_title, Res.string.hidden_channels_hint)
 
-        val sponsorblockEnable = add(SettingsSection.SPONSORBLOCK, Res.string.sponsorblock_enable, Res.string.sponsorblock_enable_hint)
-        val dearrowEnable = add(SettingsSection.DEARROW, Res.string.dearrow_enable, Res.string.dearrow_enable_hint)
-        val dearrowTitles = add(SettingsSection.DEARROW, Res.string.dearrow_titles)
-        val dearrowThumbnails = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnails)
+        val sponsorblockEnable = add(SettingsSection.SPONSORBLOCK, Res.string.sponsorblock_enable, Res.string.sponsorblock_enable_hint, pref = IntegrationSwitch.SPONSORBLOCK.pref)
+        val dearrowEnable = add(SettingsSection.DEARROW, Res.string.dearrow_enable, Res.string.dearrow_enable_hint, pref = IntegrationSwitch.DEARROW.pref)
+        val dearrowTitles = add(SettingsSection.DEARROW, Res.string.dearrow_titles, pref = IntegrationSwitch.DEARROW_TITLES.pref)
+        val dearrowThumbnails = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnails, pref = IntegrationSwitch.DEARROW_THUMBNAILS.pref)
         val dearrowThumbnailServer = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnail_server)
-        val rydEnable = add(SettingsSection.RYD, Res.string.ryd_enable, Res.string.ryd_enable_hint)
+        val rydEnable = add(SettingsSection.RYD, Res.string.ryd_enable, Res.string.ryd_enable_hint, pref = IntegrationSwitch.RYD.pref)
 
         val failedTitle = add(SettingsSection.SUBSCRIPTIONS, Res.string.failed_title)
         val dataAddFeed = add(SettingsSection.SUBSCRIPTIONS, Res.string.data_add_feed, Res.string.data_add_feed_hint)
@@ -71,37 +133,40 @@ internal class Setting private constructor(
         val dataRestore = add(SettingsSection.BACKUP, Res.string.data_restore, Res.string.data_restore_body)
         val dataAuto = add(SettingsSection.BACKUP, Res.string.data_auto, searchOnly = Res.string.data_auto_hint)
 
-        val dlsetArchive = add(SettingsSection.ARCHIVE, Res.string.dlset_archive, Res.string.dlset_archive_hint)
-        val dlsetCap = add(SettingsSection.ARCHIVE, Res.string.dlset_cap, Res.string.dlset_cap_hint)
-        val dlsetWifi = add(SettingsSection.ARCHIVE, Res.string.dlset_wifi)
+        val dlsetArchive = add(SettingsSection.ARCHIVE, Res.string.dlset_archive, Res.string.dlset_archive_hint, pref = ArchivePref)
+        val dlsetCap = add(SettingsSection.ARCHIVE, Res.string.dlset_cap, Res.string.dlset_cap_hint, pref = ArchiveCapPref)
+        val dlsetWifi = add(SettingsSection.ARCHIVE, Res.string.dlset_wifi, pref = ArchiveWifiOnlyPref)
         val dlsetRules = add(SettingsSection.ARCHIVE, Res.string.dlset_rules, Res.string.dlset_rules_hint)
         val dlsetRemoved = add(SettingsSection.ARCHIVE, Res.string.dlset_removed_title, searchOnly = Res.string.dlset_removed_hint)
-        val dlsetQuality = add(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint)
+        val dlsetQuality = add(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint, pref = DownloadQualityPref)
         val dlsetLocation = add(SettingsSection.LOCATION, Res.string.dlset_location)
 
-        val notifyUploads = add(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint)
-        val notifyEvery = add(SettingsSection.NOTIFICATIONS, Res.string.notify_every)
-        val updatesSmart = add(SettingsSection.UPDATES_SMART, Res.string.updates_smart, Res.string.updates_smart_hint)
-        val autoloadFeed = add(SettingsSection.AUTOLOAD, Res.string.autoload_feed, searchOnly = Res.string.autoload_hint)
-        val autoloadComments = add(SettingsSection.AUTOLOAD, Res.string.autoload_comments, searchOnly = Res.string.autoload_hint)
-        val autoloadSearch = add(SettingsSection.AUTOLOAD, Res.string.autoload_search, searchOnly = Res.string.autoload_hint)
-        val autoloadChannel = add(SettingsSection.AUTOLOAD, Res.string.autoload_channel, searchOnly = Res.string.autoload_hint)
-        val autoloadExplore = add(SettingsSection.AUTOLOAD, Res.string.autoload_explore, searchOnly = Res.string.autoload_hint)
+        val notifyUploads = add(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint, pref = NewUploadsPref)
+        val notifyFor = add(SettingsSection.NOTIFICATIONS, Res.string.notify_for, Res.string.notify_for_hint, pref = NotifyForPref)
+        val notifyEvery = add(SettingsSection.NOTIFICATIONS, Res.string.notify_every, pref = BackgroundCheckPref)
+        val updatesRefreshNow = add(SettingsSection.UPDATES_SMART, Res.string.updates_refresh_now, Res.string.updates_refresh_now_hint)
+        val updatesSmart = add(SettingsSection.UPDATES_SMART, Res.string.updates_smart, Res.string.updates_smart_hint, pref = SmartUpdatesPref)
+        val autoloadFeed = add(SettingsSection.AUTOLOAD, Res.string.autoload_feed, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.FEED))
+        val autoloadComments = add(SettingsSection.AUTOLOAD, Res.string.autoload_comments, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.COMMENTS))
+        val autoloadSearch = add(SettingsSection.AUTOLOAD, Res.string.autoload_search, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.SEARCH))
+        val autoloadChannel = add(SettingsSection.AUTOLOAD, Res.string.autoload_channel, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.CHANNEL))
+        val autoloadExplore = add(SettingsSection.AUTOLOAD, Res.string.autoload_explore, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.EXPLORE))
         val updatesChannels = add(SettingsSection.UPDATES_SOURCES, Res.string.updates_channels, Res.string.updates_channels_hint)
         val updatesRateLimit = add(SettingsSection.UPDATES_SOURCES, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint)
 
         val extReposTitle = add(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos)
         val extInstalledTitle = add(SettingsSection.INSTALLED, Res.string.ext_installed_title)
+        val sourceOrderTitle = add(SettingsSection.SOURCE_ORDER, Res.string.source_order_title, searchOnly = Res.string.source_order_hint)
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
-        val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger)
+        val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger, pref = SearchTriggerPref)
         val extAvailableTitle = add(SettingsSection.AVAILABLE, Res.string.ext_available_title)
         val extManualTitle = add(SettingsSection.MANUAL_INSTALL, Res.string.ext_manual_title)
 
-        val appearancePalette = add(SettingsSection.THEME, Res.string.appearance_palette, Res.string.appearance_palette_hint)
-        val appearanceMode = add(SettingsSection.THEME, Res.string.appearance_mode)
-        val appearanceInterface = add(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint)
-        val libraryStart = add(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint)
-        val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint)
+        val appearancePalette = add(SettingsSection.THEME, Res.string.appearance_palette, Res.string.appearance_palette_hint, pref = ThemePalettePref)
+        val appearanceMode = add(SettingsSection.THEME, Res.string.appearance_mode, pref = ThemeModePref)
+        val appearanceInterface = add(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint, pref = UiLayoutPref)
+        val libraryStart = add(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint, pref = StartSectionPref)
+        val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref)
         val appearanceScreenFeed = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenHistory = add(SettingsSection.LAYOUT, Res.string.appearance_screen_history, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenDownloads = add(SettingsSection.LAYOUT, Res.string.appearance_screen_downloads, searchOnly = Res.string.appearance_layout_hint)
@@ -113,28 +178,28 @@ internal class Setting private constructor(
         val appearanceScreenSubscriptions = add(SettingsSection.LAYOUT, Res.string.appearance_screen_subscriptions, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenGroups = add(SettingsSection.LAYOUT, Res.string.appearance_screen_groups, searchOnly = Res.string.appearance_layout_hint)
 
-        val a11yHighContrast = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_high_contrast, Res.string.a11y_high_contrast_hint)
-        val a11yAnimations = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_animations, Res.string.a11y_animations_hint)
+        val a11yHighContrast = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_high_contrast, Res.string.a11y_high_contrast_hint, pref = HighContrastPref)
+        val a11yAnimations = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_animations, Res.string.a11y_animations_hint, pref = AnimationsPref)
         val a11yCcCc = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_cc, searchOnly = Res.string.a11y_cc_cc_hint)
-        val a11yCcIntensity = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_intensity)
-        val a11yCcScope = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_scope, Res.string.a11y_cc_scope_hint)
+        val a11yCcIntensity = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_intensity, pref = ColorCorrectionIntensityPref)
+        val a11yCcScope = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_cc_scope, Res.string.a11y_cc_scope_hint, pref = ColorCorrectionScopePref)
 
-        val appearanceImagesThumbnails = add(SettingsSection.IMAGES, Res.string.appearance_images_thumbnails, searchOnly = Res.string.appearance_images_hint)
-        val appearanceImagesAvatars = add(SettingsSection.IMAGES, Res.string.appearance_images_avatars, searchOnly = Res.string.appearance_images_hint)
-        val appearanceImagesBanners = add(SettingsSection.IMAGES, Res.string.appearance_images_banners, searchOnly = Res.string.appearance_images_hint)
-        val datasaverVideo = add(SettingsSection.METERED, Res.string.datasaver_video, Res.string.playback_quality_hint)
-        val datasaverAudio = add(SettingsSection.METERED, Res.string.datasaver_audio, Res.string.playback_audio_quality_hint)
-        val datasaverImagesOff = add(SettingsSection.METERED, Res.string.datasaver_images_off, Res.string.datasaver_images_off_hint)
-        val appearanceImagesThumbnailsMetered = add(SettingsSection.METERED, Res.string.appearance_images_thumbnails, Res.string.appearance_images_hint)
-        val appearanceImagesAvatarsMetered = add(SettingsSection.METERED, Res.string.appearance_images_avatars, Res.string.appearance_images_hint)
-        val appearanceImagesBannersMetered = add(SettingsSection.METERED, Res.string.appearance_images_banners, Res.string.appearance_images_hint)
+        val appearanceImagesThumbnails = add(SettingsSection.IMAGES, Res.string.appearance_images_thumbnails, searchOnly = Res.string.appearance_images_hint, pref = imageQualityPref(ImageKind.THUMBNAIL))
+        val appearanceImagesAvatars = add(SettingsSection.IMAGES, Res.string.appearance_images_avatars, searchOnly = Res.string.appearance_images_hint, pref = imageQualityPref(ImageKind.AVATAR))
+        val appearanceImagesBanners = add(SettingsSection.IMAGES, Res.string.appearance_images_banners, searchOnly = Res.string.appearance_images_hint, pref = imageQualityPref(ImageKind.BANNER))
+        val datasaverVideo = add(SettingsSection.METERED, Res.string.datasaver_video, Res.string.playback_quality_hint, pref = MeteredQualityPref)
+        val datasaverAudio = add(SettingsSection.METERED, Res.string.datasaver_audio, Res.string.playback_audio_quality_hint, pref = MeteredAudioQualityPref)
+        val datasaverImagesOff = add(SettingsSection.METERED, Res.string.datasaver_images_off, Res.string.datasaver_images_off_hint, pref = MeteredImagesOffPref)
+        val appearanceImagesThumbnailsMetered = add(SettingsSection.METERED, Res.string.appearance_images_thumbnails, Res.string.appearance_images_hint, pref = meteredImagePref(ImageKind.THUMBNAIL))
+        val appearanceImagesAvatarsMetered = add(SettingsSection.METERED, Res.string.appearance_images_avatars, Res.string.appearance_images_hint, pref = meteredImagePref(ImageKind.AVATAR))
+        val appearanceImagesBannersMetered = add(SettingsSection.METERED, Res.string.appearance_images_banners, Res.string.appearance_images_hint, pref = meteredImagePref(ImageKind.BANNER))
 
         val lockSwitch = add(SettingsSection.APP_LOCK, Res.string.lock_switch, searchOnly = Res.string.lock_hint)
-        val lockTimeout = add(SettingsSection.APP_LOCK, Res.string.lock_timeout, Res.string.lock_timeout_hint)
+        val lockTimeout = add(SettingsSection.APP_LOCK, Res.string.lock_timeout, Res.string.lock_timeout_hint, pref = LockTimeoutPref)
         val lockChange = add(SettingsSection.APP_LOCK, Res.string.lock_change)
         val lockNow = add(SettingsSection.APP_LOCK, Res.string.lock_now, Res.string.lock_now_hint)
-        val privacySearchHistory = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_history, Res.string.privacy_search_history_hint)
-        val privacySearchSuggestions = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_suggestions, Res.string.privacy_search_suggestions_hint)
+        val privacySearchHistory = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_history, Res.string.privacy_search_history_hint, pref = SearchHistoryPref)
+        val privacySearchSuggestions = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_suggestions, Res.string.privacy_search_suggestions_hint, pref = SourceSuggestionsPref)
         val privacySearchClear = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_clear)
 
         val netProxy = add(SettingsSection.NETWORK, Res.string.net_proxy, searchOnly = Res.string.net_proxy_hint)
@@ -150,8 +215,11 @@ internal class Setting private constructor(
         val devicesPair = add(SettingsSection.THIS_DEVICE, Res.string.devices_pair, Res.string.devices_pair_hint)
         val syncNow = add(SettingsSection.THIS_DEVICE, Res.string.sync_now, Res.string.sync_now_hint)
         val syncPause = add(SettingsSection.THIS_DEVICE, Res.string.sync_pause, Res.string.sync_pause_hint)
-        val devicesRelay = add(SettingsSection.THIS_DEVICE, Res.string.devices_relay, Res.string.devices_relay_hint)
+        val devicesRelay = add(SettingsSection.THIS_DEVICE, Res.string.devices_relay, Res.string.devices_relay_hint, pref = RelayOnPref)
+        val devicesAddresses = add(SettingsSection.THIS_DEVICE, Res.string.devices_addresses, searchOnly = Res.string.devices_addresses_hint)
+        val devicesCheck = add(SettingsSection.THIS_DEVICE, Res.string.devices_check, searchOnly = Res.string.devices_check_hint)
         val devicesSectionPaired = add(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired)
+        val devicesSectionData = add(SettingsSection.SYNC_DATA, Res.string.devices_section_data, help = Res.string.sync_help)
         val syncTypeSettings = add(SettingsSection.SYNC_DATA, Res.string.sync_type_settings, Res.string.sync_type_settings_hint)
         val syncTypeSubscriptions = add(SettingsSection.SYNC_DATA, Res.string.sync_type_subscriptions, Res.string.sync_type_subscriptions_hint)
         val syncTypePlaylists = add(SettingsSection.SYNC_DATA, Res.string.sync_type_playlists, Res.string.sync_type_playlists_hint)
@@ -161,8 +229,10 @@ internal class Setting private constructor(
         val syncTypeFeed = add(SettingsSection.SYNC_DATA, Res.string.sync_type_feed, Res.string.sync_type_feed_hint)
         val syncTypeHandoff = add(SettingsSection.SYNC_DATA, Res.string.sync_type_handoff, Res.string.sync_type_handoff_hint)
         val firewallTitle = add(SettingsSection.CONNECTION, Res.string.firewall_title, searchOnly = Res.string.firewall_search_hint)
-        val devicesAddresses = add(SettingsSection.CONNECTION, Res.string.devices_addresses, searchOnly = Res.string.devices_addresses_hint)
-        val devicesCheck = add(SettingsSection.CONNECTION, Res.string.devices_check, Res.string.devices_check_hint)
+
+        val shortcuts: Map<Shortcut, Setting> = Shortcut.entries.associateWith { add(SettingsSection.SHORTCUTS, it.label) }
+
+        val shortcutsResetAll = add(SettingsSection.SHORTCUTS, Res.string.shortcuts_reset_all, Res.string.shortcuts_reset_all_hint)
 
         val aboutChangelog = add(SettingsSection.ABOUT, Res.string.about_changelog, Res.string.about_changelog_hint)
         val aboutLicense = add(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint)

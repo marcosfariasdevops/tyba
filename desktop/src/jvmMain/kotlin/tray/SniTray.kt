@@ -91,7 +91,13 @@ internal class StatusNotifierItem(private val id: String, private val title: Str
  * A native tray icon: a StatusNotifierItem with a dbusmenu, on its own session-bus connection. It shows while open and goes away on
  * [close], since the watcher drops an item whose bus name vanishes.
  */
-class SniTray private constructor(private val connection: DBusConnection) : AutoCloseable {
+class SniTray private constructor(private val connection: DBusConnection, private val menu: DbusMenu) : AutoCloseable {
+    /** Replaces the menu's rows and tells the host to redraw, with LayoutUpdated; nothing is sent when the rows look the same. */
+    internal fun update(entries: List<MenuEntry>) {
+        val revision = menu.update(entries) ?: return
+        connection.sendMessage(DbusMenuInterface.LayoutUpdated(MENU_PATH, revision, 0))
+    }
+
     /** Posts a desktop notification over this tray's connection. */
     fun notify(summary: String, body: String) {
         connection.getRemoteObject("org.freedesktop.Notifications", "/org/freedesktop/Notifications", Notifications::class.java)
@@ -108,14 +114,15 @@ class SniTray private constructor(private val connection: DBusConnection) : Auto
         /** Exports the item and its [menu] on a new connection without registering it, so nothing shows yet. */
         internal fun export(title: String, pixmaps: List<IconPixmap>, menu: List<MenuEntry>, onActivate: () -> Unit): Pair<SniTray, String> {
             val connection = session()
+            val dbusMenu = DbusMenu(menu)
             try {
                 connection.exportObject(ITEM_PATH, StatusNotifierItem("tyba", title, pixmaps, onActivate))
-                connection.exportObject(MENU_PATH, DbusMenu(menu))
+                connection.exportObject(MENU_PATH, dbusMenu)
             } catch (e: Exception) {
                 connection.close()
                 throw e
             }
-            return SniTray(connection) to connection.uniqueName
+            return SniTray(connection, dbusMenu) to connection.uniqueName
         }
 
         /**

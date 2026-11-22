@@ -75,63 +75,54 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
 
 @Composable
 private fun ThemeRows(library: Library) {
-    val palette = rememberPref(library, ThemePalettePref)
-    val mode = rememberPref(library, ThemeModePref)
     val highContrast = rememberPref(library, HighContrastPref).value
     if (highContrast) SettingNote(stringResource(Res.string.appearance_high_contrast_on))
     Box(Modifier.testTag("theme-palette")) {
         ChoiceRow(
-            Setting.appearancePalette,
+            Setting.appearancePalette, library,
             listOf(ThemePalette.DYNAMIC to stringResource(Res.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(Res.string.appearance_palette_tyba)),
-            palette.value,
-        ) { palette.set(it) }
+        )
     }
     Box(Modifier.testTag("theme-mode")) {
         ChoiceRow(
-            Setting.appearanceMode,
+            Setting.appearanceMode, library,
             listOf(
                 ThemeMode.SYSTEM to stringResource(Res.string.appearance_mode_system),
                 ThemeMode.LIGHT to stringResource(Res.string.appearance_mode_light),
                 ThemeMode.DARK to stringResource(Res.string.appearance_mode_dark),
             ),
-            mode.value,
-        ) { mode.set(it) }
+        )
     }
 }
 
 @Composable
 private fun CloseRow(library: Library) {
-    val minimizes = rememberPref(library, CloseMinimizesPref)
     val hint = if (LocalTray.current) Res.string.close_minimizes_tray_hint else Res.string.close_minimizes_hint
-    Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, minimizes.value, hint = stringResource(hint), onChange = minimizes::set) }
+    Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, library, hint = stringResource(hint)) }
 }
 
 @Composable
 private fun LibraryStartRow(library: Library) {
-    val start = rememberPref(library, StartSectionPref)
     Box(Modifier.testTag("library-start")) {
         ChoiceRow(
-            Setting.libraryStart,
+            Setting.libraryStart, library,
             LibrarySection.entries.map { it to stringResource(it.label) },
-            start.value,
-        ) { start.set(it) }
+        )
     }
 }
 
 @Composable
 private fun InterfaceRow(library: Library) {
-    val layout = rememberPref(library, UiLayoutPref)
     Box(Modifier.testTag("ui-layout")) {
         ChoiceRow(
-            Setting.appearanceInterface,
+            Setting.appearanceInterface, library,
             listOf(
                 UiLayout.AUTO to stringResource(Res.string.appearance_interface_auto),
                 UiLayout.DESKTOP to stringResource(Res.string.appearance_interface_desktop),
                 UiLayout.TABLET to stringResource(Res.string.appearance_interface_tablet),
                 UiLayout.PHONE to stringResource(Res.string.appearance_interface_phone),
             ),
-            layout.value,
-        ) { layout.set(it) }
+        )
     }
 }
 

@@ -64,6 +64,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var merged = false
     private var endedSent = false
     private var started = false
+    private var rendered = false
     private var muted = false
     private var volume = 1f
     private var hasPrev = false
@@ -85,6 +86,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = publish()
             override fun onAudioSessionIdChanged(audioSessionId: Int) = applyNormalize()
+            // why: the TextureView keeps the previous item's last frame until the new one draws its first
+            override fun onRenderedFirstFrame() { rendered = true; publish() }
         })
         main.post(ticker)
     }
@@ -134,6 +137,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         merged = source.audioUrl != null
         endedSent = false
         started = false
+        rendered = false
         val http = OkHttpDataSource.Factory(source.relay?.okHttp ?: AppNetwork.client).setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val factory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
@@ -199,6 +203,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     override fun pause() = exo.pause()
 
     override fun stop() {
+        rendered = false
         exo.stop()
         exo.clearMediaItems()
         publish()
@@ -332,6 +337,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         _state.value = EngineState(
             loaded = loaded,
             started = started,
+            rendered = rendered,
             positionMillis = exo.currentPosition,
             durationMillis = dur,
             bufferedMillis = exo.bufferedPosition,

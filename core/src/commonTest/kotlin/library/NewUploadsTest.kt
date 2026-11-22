@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -58,12 +59,42 @@ class NewUploadsTest {
         f.entries += "a" to NOW - HOUR
         assertEquals(emptyList(), f.round())
         f.lib.set(NewUploadsPref, true)
-        f.lib.setNotify(f.lib.db.subscriptions().list().single(), false)
+        f.lib.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.NEVER)
         f.entries += "b" to NOW - HOUR
         assertEquals(emptyList(), f.round())
-        f.lib.setNotify(f.lib.db.subscriptions().list().single(), true)
+        f.lib.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.DEFAULT)
         f.entries += "c" to NOW - HOUR
         assertEquals(listOf(listOf("c")), f.round())
+    }
+
+    @Test fun theGlobalChoiceAndTheChannelsBellDecide() = runBlocking {
+        val f = UploadsFx()
+        f.setUp()
+        suspend fun sub() = f.lib.db.subscriptions().list().single()
+        f.lib.set(NotifyForPref, NotifyFor.CHOSEN)
+        f.entries += "a" to NOW - HOUR
+        assertEquals(emptyList(), f.round())
+        f.lib.setNotify(sub(), NotifyMode.ALWAYS)
+        f.entries += "b" to NOW - HOUR
+        assertEquals(listOf(listOf("b")), f.round())
+        f.lib.setNotify(sub(), NotifyMode.DEFAULT)
+        f.lib.set(NotifyForPref, NotifyFor.OFTEN)
+        f.entries += "c" to NOW - HOUR
+        assertEquals(emptyList(), f.round())
+        f.lib.db.history().upsert(HistoryEntry(source = RSS_SOURCE, itemId = "w", type = ContentType.VIDEO, title = "w", url = "https://x/w", creatorId = FEED, lastWatchedAtMillis = NOW - HOUR))
+        f.entries += "d" to NOW - HOUR
+        assertEquals(listOf(listOf("d")), f.round())
+    }
+
+    @Test fun anOldBackupsMuteBecomesNever() = runBlocking {
+        val f = UploadsFx()
+        f.setUp()
+        f.lib.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.ALWAYS)
+        val wire = f.lib.db.subscriptions().list().single().toWire()
+        assertEquals(true, wire.notify)
+        assertEquals(NotifyMode.ALWAYS, wire.toEntity().notify)
+        assertEquals(NotifyMode.NEVER, wire.copy(notify = false, notifyMode = null).toEntity().notify)
+        assertEquals(NotifyMode.DEFAULT, wire.copy(notify = true, notifyMode = null).toEntity().notify)
     }
 
     @Test fun aFailingPosterDoesNotFailTheRound() = runBlocking {

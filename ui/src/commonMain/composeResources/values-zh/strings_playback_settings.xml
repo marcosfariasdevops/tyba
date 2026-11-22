@@ -16,6 +16,10 @@
     <string name="playback_captions">首选语言</string>
     <string name="playback_captions_hint">视频使用其他语言时自动开启，使用平台自带字幕或其自动翻译。关闭：沿用上次选择的字幕。</string>
     <string name="playback_captions_app">应用语言（%1$s）</string>
+    <string name="lang_titles_section">标题和简介</string>
+    <string name="lang_titles">首选语言</string>
+    <string name="lang_titles_hint">会翻译标题和简介的来源将以此语言显示；“原文”按创作者所写显示。对之后加载的内容生效：刷新动态即可更新。</string>
+    <string name="lang_titles_original">原文</string>
     <string name="gestures_title">手势</string>
     <string name="gestures_enabled">播放器手势</string>
     <string name="gestures_enabled_hint">视频上的触摸手势。关闭后全部停用。</string>
@@ -33,6 +37,8 @@
     <string name="gestures_double_tap_hint">双击视频左半或右半部分后退或前进 10 秒</string>
     <string name="playback_skip_silence">跳过静音</string>
     <string name="playback_skip_silence_hint">裁掉安静的片段。桌面版仅对无视频的音频生效。</string>
+    <string name="playback_keep_awake">播放时保持唤醒</string>
+    <string name="playback_keep_awake_hint">在 Android 上播放视频时保持屏幕常亮，在桌面版播放时阻止电脑休眠。</string>
     <string name="playback_normalize_volume">音量标准化</string>
     <string name="playback_normalize_volume_hint">平衡不同视频之间及视频内部的响度。播放器菜单中也可设置。</string>
 </resources>

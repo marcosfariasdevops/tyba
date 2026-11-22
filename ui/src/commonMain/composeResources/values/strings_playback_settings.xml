@@ -16,6 +16,10 @@
     <string name="playback_captions">Preferred language</string>
     <string name="playback_captions_hint">Turned on for videos spoken in another language, from the platform's own subtitles or its automatic translation. Off: the last subtitles you picked carry over.</string>
     <string name="playback_captions_app">App language (%1$s)</string>
+    <string name="lang_titles_section">Titles and descriptions</string>
+    <string name="lang_titles">Preferred language</string>
+    <string name="lang_titles_hint">Sources that translate titles and descriptions show them in this language; Original shows them as the creator wrote them. Applies to what loads next: refresh the feed to update it.</string>
+    <string name="lang_titles_original">Original</string>
     <string name="gestures_title">Gestures</string>
     <string name="gestures_enabled">Player gestures</string>
     <string name="gestures_enabled_hint">Touch gestures on the video. Off turns all of them off.</string>
@@ -33,6 +37,8 @@
     <string name="gestures_double_tap_hint">Double-tap the left or right half of the video to go back or forward 10 s</string>
     <string name="playback_skip_silence">Skip silence</string>
     <string name="playback_skip_silence_hint">Cuts quiet stretches. On desktop it applies to audio without video.</string>
+    <string name="playback_keep_awake">Keep awake while playing</string>
+    <string name="playback_keep_awake_hint">Keeps the screen on during video on Android, and stops the computer from sleeping during playback on desktop.</string>
     <string name="playback_normalize_volume">Normalize volume</string>
     <string name="playback_normalize_volume_hint">Evens out loudness between videos and within them. Also in the player menu.</string>
 </resources>

@@ -1,7 +1,7 @@
 <resources>
     <string name="notify_section">Notifications</string>
     <string name="notify_uploads">New uploads</string>
-    <string name="notify_uploads_hint">Check your subscriptions in the background and notify you about new videos, lives and episodes. Mute a channel from its menu in Subscriptions.</string>
+        <string name="notify_uploads_hint">Check your subscriptions in the background and notify you about new videos, lives and episodes. Set a channel's bell from its menu in Subscriptions or on its page.</string>
     <string name="notify_every">Check every</string>
     <plurals name="notify_every_minutes">
         <item quantity="one">%1$d minute</item>
@@ -16,6 +16,12 @@
     <string name="tray_open">Open Tyba</string>
     <string name="tray_refresh">Check for uploads now</string>
     <string name="tray_quit">Quit</string>
+    <string name="tray_devices">Devices</string>
+    <string name="tray_connect_device">Connect a device…</string>
+    <string name="tray_sync_now">Sync now</string>
+    <string name="tray_device_syncing">Syncing…</string>
+    <string name="tray_device_connected">Connected</string>
+    <string name="tray_device_paused">Paused</string>
     <string name="tray_still_running">Tyba is still running</string>
     <string name="tray_still_running_hint">Open or quit it from the tray icon.</string>
     <plurals name="notify_summary">
@@ -23,4 +29,22 @@
         <item quantity="other">%1$d new uploads</item>
     </plurals>
     <string name="out_of_memory_notice">Tyba ran out of memory and may stop working properly. Please restart it. Details are in %1$s</string>
+    <string name="notify_for">Notify for</string>
+    <string name="notify_for_hint">Which channels notify unless their own bell says otherwise. A channel's bell is in its menu in Subscriptions and on its page.</string>
+    <string name="notify_for_all">All channels</string>
+    <string name="notify_for_often">Channels I watch often</string>
+    <string name="notify_for_chosen">Only channels I turn on</string>
+    <string name="notify_often_empty">No channel is in the Frequent watch tier yet, so no notifications will come until there is watch history. The choice is kept.</string>
+    <string name="notify_mode_default">Default</string>
+    <string name="notify_mode_always">Always</string>
+    <string name="notify_mode_never">Never</string>
+    <string name="notify_channel_mode">Notify: %1$s</string>
+    <string name="updates_tab">Updates</string>
+    <string name="updates_empty">No updates yet. New uploads from your subscriptions show up here, also when notifications are off.</string>
+    <string name="updates_new">New</string>
+    <string name="updates_mark_all_read">Mark all read</string>
+    <plurals name="updates_unread">
+        <item quantity="one">%1$d unread update</item>
+        <item quantity="other">%1$d unread updates</item>
+    </plurals>
 </resources>

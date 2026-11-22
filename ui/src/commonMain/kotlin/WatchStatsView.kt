@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.BucketLabel
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelStats
+import io.gitlab.marcosfariasdev.tyba.core.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.core.library.StatsReport
@@ -99,10 +100,10 @@ private data class Slice(val name: String?, val millis: Long, val percent: Int, 
 private data class Bar(val label: String, val description: String, val millis: Long)
 
 @Composable
-internal fun WatchStatsView(library: Library, period: StatsPeriod) {
+internal fun WatchStatsView(library: Library, period: StatsPeriod, device: DeviceFilter) {
     val zone = remember { ZoneId.systemDefault() }
     // why: null until the first query answers, so the first frame is blank and not "nothing watched"
-    val stats by remember(period) { library.watchStats(period, zone) }.collectAsState(null)
+    val stats by remember(period, device) { library.watchStats(period, zone, device) }.collectAsState(null)
     val current = stats ?: return
     if (current.watchedMillis == 0L) {
         EmptyState(Icons.Default.QueryStats, stringResource(Res.string.stats_empty))

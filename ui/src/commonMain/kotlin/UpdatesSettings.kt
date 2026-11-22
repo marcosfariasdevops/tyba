@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.material.icons.filled.Check
 import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.core.library.NotifyFor
+import io.gitlab.marcosfariasdev.tyba.core.library.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.core.library.hasFrequentChannels
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +42,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.core.library.WatchTier
 import io.gitlab.marcosfariasdev.tyba.core.library.channelUpdates
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
+import io.gitlab.marcosfariasdev.tyba.core.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.core.library.updateOverview
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -71,13 +76,25 @@ private fun dateTime(millis: Long): String =
 @Composable
 private fun NotificationRows(library: Library) {
     val on = rememberPref(library, NewUploadsPref)
-    val every = rememberPref(library, BackgroundCheckPref)
     val minimizes = rememberPref(library, CloseMinimizesPref)
-    SwitchRow(Setting.notifyUploads, on.value, onChange = on::set)
+    val notifyFor = rememberPref(library, NotifyForPref)
+    val frequent by remember { library.hasFrequentChannels() }.collectAsState(true)
+    SwitchRow(Setting.notifyUploads, library)
     if (!on.value) return
-    ChoiceRow(Setting.notifyEvery, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
+    ChoiceRow(Setting.notifyFor, library, NotifyFor.entries.map { it to notifyForLabel(it) })
+    if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
+    ChoiceRow(Setting.notifyEvery, library, BackgroundCheck.entries.map { it to checkLabel(it) })
     if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
 }
+
+@Composable
+private fun notifyForLabel(f: NotifyFor): String = stringResource(
+    when (f) {
+        NotifyFor.ALL -> Res.string.notify_for_all
+        NotifyFor.OFTEN -> Res.string.notify_for_often
+        NotifyFor.CHOSEN -> Res.string.notify_for_chosen
+    },
+)
 
 @Composable
 private fun checkLabel(c: BackgroundCheck): String =
@@ -105,16 +122,23 @@ private val AutoloadList.setting: Setting
 private fun AutoloadRows(library: Library) {
     SettingNote(stringResource(Res.string.autoload_hint))
     AutoloadList.entries.forEach { list ->
-        val on = rememberPref(library, autoloadPref(list))
-        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, on.value) { on.set(it) } }
+        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, library) }
     }
 }
 
 @Composable
 private fun SmartRows(library: Library) {
-    val smart = rememberPref(library, SmartUpdatesPref)
+    val updates by library.updates.collectAsState()
+    Box(Modifier.testTag("updates-refresh")) {
+        ActionRow(
+            Setting.updatesRefreshNow,
+            stringResource(if (updates.running) Res.string.feed_stop else Res.string.feed_refresh),
+            hint = updates.progress?.takeIf { updates.running && it.total > 0 }?.let { stringResource(Res.string.feed_progress, it.done, it.total) }
+                ?: stringResource(Res.string.updates_refresh_now_hint),
+        ) { if (updates.running) library.stopRefresh() else library.refreshLater() }
+    }
     Box(Modifier.testTag("smart-updates")) {
-        SwitchRow(Setting.updatesSmart, smart.value) { smart.set(it) }
+        SwitchRow(Setting.updatesSmart, library)
     }
 }
 

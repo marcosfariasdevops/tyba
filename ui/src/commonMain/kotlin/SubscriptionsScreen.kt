@@ -85,8 +85,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.setNotify
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.NotificationsOff
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
@@ -108,6 +106,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionRow
 import io.gitlab.marcosfariasdev.tyba.core.library.CreatorView
 import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionRows
+import io.gitlab.marcosfariasdev.tyba.core.library.linkSuggestions
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Person
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -134,6 +134,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }
     var linkFor by remember { mutableStateOf<Subscription?>(null) }
     val links by remember { library.creatorLinks() }.collectAsState(null)
+    val suggestions by remember { library.linkSuggestions() }.collectAsState(emptyList())
+    var suggesting by remember { mutableStateOf(false) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
     val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
     val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
@@ -185,6 +187,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 gridState,
                 contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
             ) {
+                if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
                 items(rows, key = { it.key }) { row ->
                     var menu by remember { mutableStateOf(false) }
                     when (row) {
@@ -223,6 +226,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     }
 
     linkFor?.let { sub -> LinkCreatorDialog(library, sub) { linkFor = null } }
+    if (suggesting) SuggestedLinksDialog(library, suggestions) { suggesting = false }
 
     groupsFor?.let { keys ->
         val model = grouped
@@ -304,12 +308,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
         )
-        if (rememberPref(library, NewUploadsPref).value) DropdownMenuItem(
-            { Text(stringResource(Res.string.notify_channel)) },
-            { dismiss(); scope.launch { library.setNotify(sub, !sub.notify) } },
-            leadingIcon = { Icon(if (sub.notify) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff, null) },
-            trailingIcon = { Checkbox(sub.notify, null) },
-        )
+        if (rememberPref(library, NewUploadsPref).value) NotifyMenuItems(library, sub, dismiss)
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_unsubscribe)) },
             { dismiss(); onUnsub() },

@@ -27,10 +27,10 @@ public class FakeEngine(
         endedSent = false
         val old = state.value
         state.value = (loadedState?.invoke(source) ?: EngineState(loaded = true, positionMillis = source.startMillis, live = source.live))
-            .copy(started = autoStart, volume = old.volume, muted = old.muted)
+            .copy(started = autoStart, rendered = autoStart, volume = old.volume, muted = old.muted)
     }
     /** Playback really begins: frames advance. */
-    public fun begin() = state.update { it.copy(started = true, playing = true) }
+    public fun begin() = state.update { it.copy(started = true, rendered = true, playing = true) }
     /** The source reaches its end; [EngineEvent.Ended] fires once per load. */
     public fun finish() {
         state.update { it.copy(ended = true, playing = false) }

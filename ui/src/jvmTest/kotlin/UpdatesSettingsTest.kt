@@ -42,6 +42,14 @@ class UpdatesSettingsTest {
     }
 
     @Test
+    fun refreshNowRowOffersRefreshWhileIdle() = runComposeUiTest {
+        show(testLibrary(), SettingsSection.UPDATES_SMART)
+        onNodeWithTag("updates-refresh").performScrollTo()
+        onNode(hasAnyAncestor(hasTestTag("updates-refresh")) and hasText(str(Res.string.feed_refresh))).assertExists()
+        onNode(hasAnyAncestor(hasTestTag("updates-refresh")) and hasText(str(Res.string.feed_stop))).assertDoesNotExist()
+    }
+
+    @Test
     fun sourceStatsShowTiersCallsAndTheSourceLimit() = runComposeUiTest {
         val library = testLibrary()
         val now = System.currentTimeMillis()

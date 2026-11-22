@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
@@ -22,6 +24,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,6 +96,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
+import io.gitlab.marcosfariasdev.tyba.core.library.unreadUpdates
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val Destination.icon: ImageVector get() = when (this) {
@@ -163,7 +170,7 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, openDevices: Flow<DevicesRequest>? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) { AppLanguage(library) {
     DataSaverImageLoader(library)
     val look by remember(library) { library.appearance() }.collectAsState(Appearance())
@@ -197,6 +204,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val nowPlaying by player.controller.nowPlaying.collectAsState()
         val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
         val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
+        val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
         val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
         // why: recomposes on every back-stack change, which the navigator hears about below
         nav.currentBackStackEntryAsState().value
@@ -208,9 +216,16 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val inSettings = navigator.inSettings
         var showHelp by remember { mutableStateOf(false) }
         var typing by remember { mutableStateOf(false) }
-        if (showHelp) ShortcutsDialog { showHelp = false }
+        val keymap = rememberPref(library, ShortcutsPref).value
+        if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
         if (openFeed != null) LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } }
+        // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+        var pairFromTray by remember { mutableStateOf(false) }
+        if (openDevices != null) LaunchedEffect(openDevices) {
+            openDevices.collect { requestedDevicePage.value = it.deviceId; navigator.openSettings(SettingsCategory.DEVICES); if (it.pair) pairFromTray = true }
+        }
+        if (pairFromTray) PairDialog(library) { pairFromTray = false }
         // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
         val scanned = pairLink?.collectAsState()?.value
         if (pairLink != null && scanned != null) {
@@ -223,7 +238,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         BoxWithConstraints(
             Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                 // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
-                val action = e.appShortcut(typing || player.expanded) ?: return@onPreviewKeyEvent false
+                if (KeyRecording.active) return@onPreviewKeyEvent false
+                val action = e.appShortcut(typing || player.expanded, keymap) ?: return@onPreviewKeyEvent false
                 val go = { d: Destination -> player.expanded = false; navigator.select(d) }
                 when (action) {
                     AppShortcut.OpenSettings -> { player.expanded = false; navigator.openSettings() }
@@ -259,7 +275,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; navigator.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
                 val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
-                if (d == Destination.Library) LibraryIcon(navIcon, activeDownloads, queueFeedback)
+                if (d == Destination.Library) LibraryIcon(navIcon, activeDownloads, unreadUpdates, queueFeedback)
                 else navIcon()
             }
             val content: @Composable (Modifier) -> Unit = { modifier ->
@@ -297,7 +313,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
+            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, navigator.highlighted(d)) { navigator.select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings, navigator::selectSettings),
@@ -364,15 +380,19 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
 @Composable
 internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
     val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
+    // why: edge to edge, the status and navigation bars draw over the page (#98); fullscreen hides them and the video takes the whole screen
+    val bars = if (fullscreen) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Surface(Modifier.fillMaxSize()) {
         // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
-        PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen)
+        Box(Modifier.fillMaxSize().windowInsetsPadding(bars)) {
+            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen)
+        }
     }
 }
 
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
-private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feedback: QueueFeedback) {
+private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unread: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {
         if (feedback.plusOnes > 0) { plusOne = true; delay(1500); plusOne = false }
@@ -381,6 +401,7 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feed
         when {
             plusOne -> BadgedBox({ Badge { Text("+1") } }) { icon() }
             activeDownloads > 0 -> BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { icon() }
+            unread > 0 -> BadgedBox({ val label = pluralStringResource(Res.plurals.updates_unread, unread, unread); Badge(Modifier.semantics { contentDescription = label }) { Text(if (unread > 99) "99+" else "$unread") } }) { icon() }
             else -> icon()
         }
     }

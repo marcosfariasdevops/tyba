@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -35,12 +36,13 @@ public data class RefreshProgress(val done: Int, val total: Int)
 /** The refresh as the whole app sees it: whether a round runs, how far it got and, per source under heavy load, its channels done of due. */
 public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
 
-private class RefreshWrites(private val lib: Library) {
+private class RefreshWrites(private val lib: Library, private val roundAt: Long = lib.clock()) {
     private val lock = Mutex()
     private val items = ArrayList<FeedItem>()
     private val results = ArrayList<Triple<SubKey, Long, String?>>()
     private val rule = FlushRule()
-    private var notifying: Set<SubKey>? = null
+    private var news: Set<SubKey>? = null
+    private var posting: Set<SubKey>? = null
 
     suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = lock.withLock {
         items += fetched
@@ -52,12 +54,15 @@ private class RefreshWrites(private val lib: Library) {
 
     private suspend fun write() {
         if (results.isEmpty()) return
-        val channels = notifying ?: lib.notifyingChannels(lib.db.subscriptions().list()).also { notifying = it }
-        val news = if (channels.isEmpty()) emptyList() else lib.newUploadsAmong(items, channels)
+        val subs = if (news == null || posting == null) lib.db.subscriptions().list() else emptyList()
+        val channels = news ?: lib.newsChannels(subs).also { news = it }
+        val notifying = posting ?: lib.notifyingChannels(subs).also { posting = it }
+        val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(lib.newUploadsAmong(items, channels))
         lib.storeFeed(items) {
             for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
         }
-        lib.announce(news)
+        lib.recordUpdates(fresh, roundAt)
+        lib.announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
         items.clear()
         results.clear()
         rule.flushed()
@@ -75,6 +80,9 @@ public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, onProg
 /** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
 public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART): Job? = refreshing.later(mode)
 
+/** Stops the running [refresh] round: what it already fetched stays written, the channels it had not checked keep their schedule. No round: nothing happens. */
+public fun Library.stopRefresh(): Unit = refreshing.stop()
+
 /** Refreshes one subscription like [refresh] does; returns the error message or null on success (which clears lastError). */
 public suspend fun Library.refreshSubscription(source: String, creatorId: String): String? = refreshing.one(source, creatorId)
 
@@ -86,17 +94,45 @@ internal class Refresh(private val lib: Library) {
     private val retries = ConcurrentHashMap<String, Job>()
     val state: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
 
+    // why: the round runs under its own job so a stop cancels the round and not the caller (a screen's scope, a retry job)
+    @Volatile private var running: Job? = null
+    @Volatile private var stopRequested = false
+
+    fun stop() {
+        val job = running ?: return
+        stopRequested = true
+        job.cancel()
+    }
+
     suspend fun round(mode: RefreshMode, onProgress: (RefreshProgress) -> Unit): RefreshResult = lock.withLock {
+        val own = Job(currentCoroutineContext()[Job])
+        stopRequested = false
+        running = own
+        var round: Round? = null
         try {
             state.value = UpdatesState(running = true)
-            // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
-            if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) runCatching { lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS) }
-            val all = lib.db.subscriptions().list()
-            val plan = planRound(all, lib.channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
-            val heavy = plan.due.map { it.source }.distinct().filter { lib.isHeavyLoad(it) }.toSet()
-            val round = Round(lib, state, plan, all, heavy, onProgress, ::retryAt)
-            round.run().also { round.finish() }
+            var stopped = false
+            val result = try {
+                withContext(own) {
+                    // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
+                    if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) runCatching { lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS) }
+                    val all = lib.db.subscriptions().list()
+                    val plan = planRound(all, lib.channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
+                    val heavy = plan.due.map { it.source }.distinct().filter { lib.isHeavyLoad(it) }.toSet()
+                    Round(lib, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
+                }
+            } catch (e: CancellationException) {
+                // why: only our own stop is swallowed; a cancelled caller still cancels the round without its finish, as before
+                if (!stopRequested || !currentCoroutineContext().isActive) throw e
+                stopped = true
+                round?.result() ?: RefreshResult(0, emptyMap(), 0)
+            }
+            // why: a stopped round still stores its stats and schedules its retries, but never counts as a full refresh
+            round?.finish(complete = !stopped)
+            result
         } finally {
+            running = null
+            own.cancel()
             state.value = UpdatesState()
         }
     }
@@ -231,8 +267,10 @@ private class Round(
             } + ext.groupBy { it.source }.map { (source, group) -> async { refreshSource(source, group) } }
             try { jobs.awaitAll() } finally { withContext(NonCancellable) { writes.flush() } }
         }
-        return RefreshResult(refreshed, failed, noExtension, plan.skipped)
+        return result()
     }
+
+    fun result(): RefreshResult = synchronized(lock) { RefreshResult(refreshed, HashMap(failed), noExtension, plan.skipped) }
 
     private suspend fun refreshSource(source: String, group: List<Subscription>) {
         var fetched = emptyList<FeedItem>()
@@ -266,15 +304,16 @@ private class Round(
     }
 
     /** Stores each source's stats and heavy load, schedules source-limit retries, then starts the deferred work. */
-    suspend fun finish() {
+    suspend fun finish(complete: Boolean = true) {
         val now = lib.clock()
         val skippedByCadence = plan.skippedByCadence.groupingBy { it.source }.eachCount()
         val subsOf = all.groupingBy { it.source }.eachCount()
         for (source in all.map { it.source }.distinct()) {
-            val t = tallies[source]
+            // why: a source a stop left unchecked keeps its stats; one that was limited keeps its retry
+            val t = tallies[source]?.takeIf { complete || it.attempted > 0 || it.retryAt != null }
             val count = lib.pacers.drain(source)
             val before = lib.prefValue(sourceStatsPref(source))
-            val checkedAll = t != null && t.retryAt == null && t.total == subsOf.getValue(source)
+            val checkedAll = complete && t != null && t.retryAt == null && t.total == subsOf.getValue(source)
             lib.set(
                 sourceStatsPref(source),
                 before.withCalls(count, now).copy(
@@ -290,6 +329,7 @@ private class Round(
             t?.retryAt?.let { retryAt(source, it) }
         }
         lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
+        lib.rematchAll()
         lib.storeAllUploadGaps()
         lib.categorizeLater()
         if (heavy.isNotEmpty()) lib.fetchMissingAvatarsLater()

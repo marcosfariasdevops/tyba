@@ -1,0 +1,132 @@
+package io.gitlab.marcosfariasdev.tyba.core.sync
+
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Whether a tunnel request is served; [Deny.reason] is the [Message.Bye] reason sent back. */
+internal sealed interface RelayDecision {
+    data object Allow : RelayDecision
+    data class Deny(val reason: String) : RelayDecision
+}
+
+/**
+ * The relay's admission rules (ADR 0037), in the order they are checked: only a group member, only with the relay on and allowed by the
+ * platform, only with no proxy set, at most [MAX_TUNNELS] at once. That the target is public is checked when it is dialed ([relayTarget]).
+ */
+internal fun relayDecision(member: Boolean, relayOn: Boolean, relayAllowed: Boolean, proxySet: Boolean, open: Int): RelayDecision = when {
+    !member -> RelayDecision.Deny(BYE_NOT_PAIRED)
+    !relayOn || !relayAllowed -> RelayDecision.Deny(BYE_RELAY_OFF)
+    // why: the relay resolves the target itself to check it is public, and that lookup would go around the proxy (ADR 0024)
+    proxySet -> RelayDecision.Deny(BYE_PROXY_SET)
+    open >= MAX_TUNNELS -> RelayDecision.Deny(BYE_BUSY)
+    else -> RelayDecision.Allow
+}
+
+/**
+ * What runs for a peer once it is admitted: the sync session, tunnels it asks for under the relay rules, and the playback handoff
+ * messages. It works on a [MessageChannel] that is already authenticated, so the service keeps the connection's lifecycle and this can run over a [Pipe].
+ */
+internal class AdmittedPeers(
+    private val library: Library,
+    store: SyncStore,
+    private val selection: SyncSelection,
+    private val records: PeerRecords,
+    port: Flow<Int?>,
+    /** How a tunnel's target is dialed on this device. */
+    private val tunnelDial: (String, Int) -> Upstream,
+    /** Runs after a batch of a peer's changes is applied, with the tables it touched. */
+    onApplied: suspend (Set<String>) -> Unit = {},
+) {
+    private val dao get() = library.db.sync()
+    private val local = MutableStateFlow<RemotePlayback?>(null)
+    private val paused = MutableStateFlow(0L)
+    /** Bumped when a peer starts playing while this device does, so this device pauses (handoff). */
+    val pauseRequests: StateFlow<Long> = paused.asStateFlow()
+    private val open = AtomicInteger()
+    private val offer: Flow<Message.Offer> =
+        combine(library.pref(RelayOnPref), library.relayAllowed, library.pref(ProxyPref), library.db.extensions().observeInstalled(), port) { on, allowed, proxy, exts, p ->
+            Message.Offer(on && allowed && proxy == null, exts.map { it.id }.sorted(), p ?: 0)
+        }.distinctUntilChanged()
+    private val session = SyncSession(store, dao, library.clock, local, offer, onApplied = onApplied)
+
+    /** What this device plays now; null when nothing does. Sent to every admitted peer. */
+    fun publish(p: RemotePlayback?) { local.value = p }
+
+    /** Runs the sync session with [peerId] over [channel] until it ends; [current]: this is still the connection registered for the peer. */
+    suspend fun sync(channel: MessageChannel, peerId: String, hello: Message.Hello, current: () -> Boolean) {
+        dao.device(peerId)?.takeIf { it.name != hello.name && hello.name.isNotBlank() }?.let { dao.putDevice(it.copy(name = hello.name)) }
+        val exchange = selection.exchange(peerId)
+        val bye = session.run(
+            channel, peerId, exchange.selection,
+            onCaughtUp = {
+                records.caughtUp(peerId)
+                exchange.caughtUp()
+            },
+            onRemote = { heard(peerId, it) },
+            onIncoming = { received, remaining -> records.incoming(peerId, received, remaining) },
+            onSent = { upTo, tables -> records.sentUpTo(peerId, upTo, tables) },
+            onOffer = { o -> if (current()) records.offered(peerId, o) },
+            onPull = { p -> records.pulled(peerId, p) },
+            onCount = { sent, received -> records.counted(peerId, sent, received) },
+        )
+        if (bye == BYE_NOT_PAIRED) records.notPaired(peerId)
+    }
+
+    /**
+     * Answers [request] from [peerId] over [channel] (ADR 0037). [admit] runs once the peer is known to be a member. When the rules allow it,
+     * the target is dialed and [bridge] moves bytes between it and the peer until either ends.
+     */
+    suspend fun serveTunnel(peerId: String, request: Message.Tunnel, channel: MessageChannel, admit: () -> Unit, bridge: suspend (Upstream) -> Unit) {
+        val member = dao.device(peerId) != null
+        if (member) admit()
+        val on = library.prefValue(RelayOnPref)
+        val allowed = library.relayAllowed.value
+        val proxySet = library.prefValue(ProxyPref) != null
+        // why: the slot is taken only if the rules still allow it at that moment, so two requests cannot both take the last one
+        while (true) {
+            val n = open.get()
+            when (val d = relayDecision(member, on, allowed, proxySet, n)) {
+                is RelayDecision.Deny -> return channel.send(Message.Bye(d.reason))
+                RelayDecision.Allow -> if (open.compareAndSet(n, n + 1)) break
+            }
+        }
+        records.tunnelOpened(peerId)
+        try {
+            val up = withContext(Dispatchers.IO) {
+                try {
+                    tunnelDial(request.host, request.port)
+                } catch (e: TunnelException) {
+                    null.also { channel.send(Message.Bye(e.reason)) }
+                } catch (e: java.io.IOException) {
+                    null.also { channel.send(Message.Bye(BYE_UNREACHABLE)) }
+                }
+            } ?: return
+            up.socket.use {
+                channel.send(Message.TunnelOpen)
+                bridge(up)
+            }
+        } finally {
+            open.decrementAndGet()
+            records.tunnelClosed(peerId)
+        }
+    }
+
+    // why: [RemotePlayback.atMillis] is read on the sender's clock; on arrival it becomes this device's, so a position can be carried forward here
+    private fun heard(peer: String, received: RemotePlayback?) {
+        val before = records.heard(peer, received)
+        if (received != null && received.playing && before?.playing != true && local.value?.playing == true) paused.update { it + 1 }
+    }
+}

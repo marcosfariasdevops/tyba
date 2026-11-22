@@ -25,8 +25,20 @@ The ready-to-draw result of a Watch stats period: bar buckets (days or months), 
 _Avoid_: stats model
 
 **Linked creator**:
-One person or channel followed on several sources: two or more subscriptions the user linked by hand, shown as one row and one page. Each member stays a subscription.
+One person or channel followed on several sources: two or more subscriptions the user linked (by hand or from a Suggested link), shown as one row and one page. Each member stays a subscription.
 _Avoid_: merged subscription, channel group
+
+**Copy**:
+One of a Linked creator's uploads of the same video on different sources (similar title, duration within 2 s, published within 3 days). The Feed shows one copy, from the Preferred source.
+_Avoid_: duplicate, mirror
+
+**Preferred source**:
+The source a Linked creator's copies play from: the creator's own pick, else the first in the Source order.
+_Avoid_: main source, default source
+
+**Suggested link**:
+Two subscriptions on different sources with similar names and 3 or more matching videos, offered for the user to link or dismiss; never linked by itself.
+_Avoid_: auto-link, match
 
 **Upload cadence**:
 A channel's typical gap between uploads; the only thing that decides when a smart refresh checks the channel again, skipping it until a new upload is likely.
@@ -72,6 +84,10 @@ _Avoid_: auto playlist, generated playlist, filter
 Keeping the user's own devices in step over the local network or a VPN, with no server: each device holds all the data and exchanges changed rows with the others.
 _Avoid_: cloud sync, account sync; "synced" alone, which already means a synced playlist or a setting that travels in backups
 
+**Peer record**:
+Everything this device knows about one paired device: what its connections told (app, platform, what it takes), when it was last seen, and what is live while connected. One place keeps it and forgets it.
+_Avoid_: peer state, peer info
+
 **Sync group**:
 The devices the user paired. Pairing a device with any member adds it to all of them.
 _Avoid_: cluster, mesh, account
@@ -101,5 +117,5 @@ An Android device with "Keep this device reachable" on: a foreground service kee
 _Avoid_: always-on mode, background sync
 
 **Settings catalogue**:
-The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it.
+The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it. An entry that edits exactly one Pref carries it, so a switch or choice row renders from the entry alone.
 _Avoid_: settings index, search index
