@@ -73,9 +73,10 @@ public class DownloadManager(
 
     private suspend fun defaultHeight(): Int? = (library.downloadQuality().first() as? Quality.Max)?.height
 
-    /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. */
+    /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
     public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
         if (item.type == ContentType.LIVE) return
+        library.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         val e = dao.get(item.source, item.itemId)
         when {
             e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly, defaultHeight(), library.clock()))
@@ -86,9 +87,11 @@ public class DownloadManager(
         kick()
     }
 
-    /** Archive download (30 s rule, always-archive): no-op for live or when a row exists. Works with the toggle off. */
+    /** Archive download (30 s rule, always-archive): no-op for live, when a row exists or when the item was removed. Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
         if (item.type == ContentType.LIVE || dao.get(item.source, item.itemId) != null) return
+        val key = downloadKey(item.source, item.itemId)
+        if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
         dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, audioOnly, height, library.clock()))
         kick()
     }
@@ -123,7 +126,8 @@ public class DownloadManager(
         if (keepFinished && e.status == DownloadStatus.DONE) return
         store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
-        library.set(RemovedDownloadsPref, library.prefValue(RemovedDownloadsPref) + downloadKey(source, itemId))
+        val removed = library.prefValue(RemovedDownloadsPref).filterNot { it.key == e.key }
+        library.set(RemovedDownloadsPref, listOf(RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())) + removed)
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -255,7 +259,7 @@ public class DownloadManager(
         val subs = library.db.subscriptions().list()
         if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet() + library.prefValue(RemovedDownloadsPref))
+        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet() + library.prefValue(RemovedDownloadsPref).map { it.key })
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }

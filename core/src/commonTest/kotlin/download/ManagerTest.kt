@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
@@ -266,6 +267,32 @@ class ManagerTest {
         assertEquals(emptyList(), t.dao.list())
         t.m.download(item("new"))
         assertEquals(DownloadKind.MANUAL, t.row("new").kind)
+    }
+
+    @Test fun removedItemStaysOutOfTheArchiveUntilRestored() = runTest {
+        val t = Env()
+        t.lib.set(ArchivePref, true)
+        t.m.archiveWatched(item("1"), 480, false)
+        t.m.delete("ext", "1")
+        val removed = t.lib.prefValue(RemovedDownloadsPref).single()
+        assertEquals(RemovedDownload("ext", "1", "Title 1", null, removed.removedAtMillis), removed)
+        t.m.archiveWatched(item("1"), 480, false)
+        assertEquals(emptyList(), t.dao.list())
+        t.lib.restoreRemovedDownload(removed.key)
+        t.m.archiveWatched(item("1"), 480, false)
+        assertEquals(DownloadKind.ARCHIVE, t.row("1").kind)
+    }
+
+    @Test fun manualDownloadTakesTheItemOffTheRemovedList() = runTest {
+        val t = Env()
+        t.m.download(item("1"))
+        t.m.delete("ext", "1")
+        t.m.download(item("1"))
+        assertEquals(emptyList(), t.lib.prefValue(RemovedDownloadsPref))
+    }
+
+    @Test fun removedListReadsTheOldOneKeyPerLineValue() {
+        assertEquals(listOf(RemovedDownload("ext", "a/b"), RemovedDownload("rss", "x")), RemovedDownloadsPref.decode("ext/a/b\nrss/x\n"))
     }
 
     @Test fun alwaysArchiveIgnoredWithoutOptIn() = runTest {

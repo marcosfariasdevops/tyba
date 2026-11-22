@@ -35,6 +35,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.zip.GZIPInputStream
+import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownload
+import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -63,6 +65,7 @@ class PrefTest {
         QualityPref.key to Quality.Auto,
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
+        RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,
         DownloadQualityPref.key to Quality.Max(480),
