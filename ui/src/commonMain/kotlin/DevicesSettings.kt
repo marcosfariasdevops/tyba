@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingFailure
@@ -196,7 +197,14 @@ private fun RelaySwitch(library: Library) {
     val on = rememberPref(library, SyncOnPref)
     val relay = rememberPref(library, RelayOnPref)
     val allowed by library.relayAllowed.collectAsState()
-    val hint = stringResource(if (relay.value && !allowed) Res.string.devices_relay_metered else Res.string.devices_relay_hint)
+    val proxy = rememberPref(library, ProxyPref).value
+    val hint = stringResource(
+        when {
+            proxy != null -> Res.string.devices_relay_proxy
+            relay.value && !allowed -> Res.string.devices_relay_metered
+            else -> Res.string.devices_relay_hint
+        },
+    )
     SwitchRow(Setting.devicesRelay, relay.value, enabled = on.value, hint = hint) { relay.set(it) }
 }
 

@@ -98,6 +98,18 @@ class RateLimitTest {
         assertEquals(CallCount(), pacers.drain("other"))
     }
 
+    @Test fun aRelayedRouteKeepsItsOwnPace() = runTest {
+        val pacers = Pacers { currentTime }
+        var peer: String? = null
+        val starts = mutableListOf<Long>()
+        val h = RateLimitedHttp({ req -> starts += currentTime; HttpResponse(req.url, if (peer == null) 429 else 200, mapOf("retry-after" to "120"), "") }, "ext", RateLimit.Auto, pacers) { peer }
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        peer = "desktop"
+        assertEquals(200, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertEquals(listOf(0L, 0L), starts)
+        assertEquals(0L, pacers.of("ext", "a.example", "desktop").blockedFor())
+    }
+
     @Test fun blockedForReportsALongServerWait() = runTest {
         val pacers = Pacers { currentTime }
         val h = RateLimitedHttp({ req -> HttpResponse(req.url, 429, mapOf("retry-after" to "120"), "") }, "ext", RateLimit.Auto, pacers)

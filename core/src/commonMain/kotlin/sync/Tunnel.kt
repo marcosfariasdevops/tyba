@@ -20,6 +20,7 @@ public const val MAX_TUNNELS: Int = 16
 public val RELAY_PORTS: Set<Int> = setOf(80, 443)
 
 internal const val BYE_RELAY_OFF = "relay off"
+internal const val BYE_PROXY_SET = "proxy set"
 internal const val BYE_BUSY = "busy"
 internal const val BYE_REFUSED = "refused"
 internal const val BYE_UNREACHABLE = "unreachable"
@@ -56,5 +57,5 @@ public fun relayTarget(host: String, port: Int, lookup: (String) -> List<InetAdd
     return all.first()
 }
 
-/** How a relaying device dials a tunnel's target: checked by [relayTarget], then dialed like the app, through this device's own proxy. */
+/** How a relaying device dials a tunnel's target: checked by [relayTarget], then dialed like the app. A device with a proxy set does not relay. */
 internal fun dialPublic(host: String, port: Int): Upstream = dialLikeApp(relayTarget(host, port, AppNetwork::lookup).hostAddress, port)
