@@ -38,6 +38,16 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun rowsAreTitledWithTheScreenNameNotThePrefKey() = runComposeUiTest {
+        show(testLibrary())
+        onAllNodes(hasText("device.", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        listOf(Res.string.appearance_screen_feed, Res.string.appearance_screen_history, Res.string.appearance_screen_downloads, Res.string.appearance_screen_groups).forEach {
+            val name = runBlocking { getString(it) }
+            onNode(hasText(name) and hasAnyAncestor(hasTestTag("layout-row-${LayoutScreen.entries.first { s -> s.name.equals(it.key.removePrefix("appearance_screen_"), true) }.name}")), useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test
     fun closeRowOnlyOnTheDesktopAndWritesTheSetting() = runComposeUiTest {
         val library = testLibrary()
         var desktop by androidx.compose.runtime.mutableStateOf(false)

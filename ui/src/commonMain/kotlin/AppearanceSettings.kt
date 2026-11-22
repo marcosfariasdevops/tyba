@@ -47,7 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-private val LayoutScreen.setting: Setting
+// why: named apart from LayoutScreen.setting, the pref key: a member beats an extension of the same name, so a `setting` here was never called and each row took the key as its title
+private val LayoutScreen.catalogueEntry: Setting
     get() = when (this) {
         LayoutScreen.FEED -> Setting.appearanceScreenFeed
         LayoutScreen.HISTORY -> Setting.appearanceScreenHistory
@@ -133,7 +134,7 @@ private fun LayoutRow(library: Library, screen: LayoutScreen) {
     val set: (FeedDensity) -> Unit = { n -> scope.launch { library.setDensity(screen, n) } }
     // why: no window-width cap here (grill assumption); columnsFor already clamps a stored count that does not fit
     val counts = listOf<Int?>(null) + (1..(if (d.list) FEED_MAX_LIST else FEED_MAX_GRID))
-    SettingRow(screen.setting, modifier = Modifier.testTag("layout-row-${screen.name}")) {
+    SettingRow(screen.catalogueEntry, modifier = Modifier.testTag("layout-row-${screen.name}")) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             InlinePicker(
                 "layout-mode-${screen.name}",
