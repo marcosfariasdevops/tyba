@@ -11,6 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.network.LoopbackProxy
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +104,25 @@ class SourceRelayTest {
         l.set(relayRoutePref(EXT), RelayRoute.Off)
         assertFailsWith<Exception> { l.uploads("a") }
         assertTrue(peers.fetched.isEmpty())
+    }
+
+    @Test fun `with a proxy set here a block is not moved to a peer`() = runBlocking<Unit> {
+        val peers = FakePeers()
+        val l = library(peers)
+        l.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+        assertTrue(assertFailsWith<Exception> { l.uploads("a") }.message.orEmpty().contains("403"))
+        assertTrue(peers.fetched.isEmpty())
+        assertTrue(l.sourceRelay.moved.value.isEmpty())
+        assertNull(l.sourceRelay.proxyFor(EXT))
+    }
+
+    @Test fun `a source moved to a peer comes back once a proxy is set here`() = runBlocking<Unit> {
+        val peers = FakePeers()
+        val l = library(peers)
+        l.uploads("a")
+        l.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+        assertNull(l.sourceRelay.proxyFor(EXT))
+        assertTrue(l.sourceRelay.moved.value.isEmpty())
     }
 
     @Test fun `a route through a device that is away fails closed`() = runBlocking<Unit> {

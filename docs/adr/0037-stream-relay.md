@@ -39,6 +39,7 @@ Only looking up the stream on the other device is not enough: many sources sign 
 
 ## Amendment (2026-11-22, proxy and pace)
 - **A device with a proxy set does not relay.** To check that a target is public, the relaying device has to resolve the name itself, and that lookup would leave the device outside its proxy, against [0024](0024-proxy-and-dns-over-https.md) (a proxy covers every request). So while a proxy is set the device offers no relay and answers a tunnel with `Bye("proxy set")`; the relay row in Settings says why. This replaces "dials like itself, through its own proxy".
+- **A device with a proxy set does not ask for the relay on its own either.** A peer's requests leave from the peer's address, around this device's proxy, so the automatic route never moves a source while a proxy is set here, and a source it moved before comes back to direct. A route the user set to always go through one device still does.
 - **The relayed route keeps its own request pace.** A server limits the address that asks, so the pacer of a source is per host and per route: the 429s that slowed a source's direct requests do not slow its retry through a peer.
 
 ## Alternatives
