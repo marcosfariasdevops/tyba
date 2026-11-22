@@ -2,6 +2,7 @@
 
 ## Working
 
+- Tray devices (#88): the tray menu has a Devices section, one line per paired device ("Phone · Syncing…", "· Connected", "· Last seen 2 h ago", "· Paused", or the Devices list's problem text); a click opens Settings › Devices (the request carries the device id for a per-device page, #83); with none paired, Connect a device… opens Devices with the Pair dialog; Sync now reconnects to every device (off while paused or with none). The native menu redraws on device changes through dbusmenu LayoutUpdated; the AWT fallback tray rebuilds the same rows.
 - Peer address (#77): a connected peer's row in Your devices reads "Connected · address" on both sides; the side that was dialed shows the host the peer connected from.
 - Browse search channels (#79): the channel strip lists only channels of the sources the search is scoped to, subscriptions included.
 - Navigation (#9): three destinations (Feed, Library, Browse) on every layout; Subscriptions is a sub-screen of Feed opened from its top bar, with groups and the group editor under it.
@@ -34,8 +35,6 @@
 ## Not yet
 
 - Sleep timer and audio switches (#37): the player's Settings menu (both platforms) has a Sleep timer (Off, 5/10/15/30/45/60 min, End of current item, Add 5 min while counting); the remaining time shows in the menu and on the control bar; at zero the volume fades over 10 s, playback pauses and the volume is restored. End of current item pauses instead of advancing the queue (also with loop on). The timer lives in core (`SleepTimer`, virtual-clock tests). Skip silence and Normalize volume are off by default, in Settings > Playback and the player menu, backed up (`player.skipSilence`, `player.normalizeVolume`) and applied live to the engine: Media3 uses ExoPlayer skip-silence and a LoudnessEnhancer (+6 dB), mpv an `af` chain (`silenceremove`, `dynaudnorm`).
-
-- Tray devices (#88): the tray menu has a Devices section, one line per paired device ("Phone · Syncing…", "· Connected", "· Last seen 2 h ago", "· Paused", or the Devices list's problem text); a click opens Settings › Devices (the request carries the device id for a per-device page, #83); with none paired, Connect a device… opens Devices with the Pair dialog; Sync now reconnects to every device (off while paused or with none). The native menu redraws on device changes through dbusmenu LayoutUpdated; the AWT fallback tray rebuilds the same rows.
 
 ## Known limits
 
