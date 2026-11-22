@@ -141,6 +141,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
+    val icons = rememberSourceIcons(library)
     val player = LocalPlayerUi.current
     val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
     val updates by library.updates.collectAsState()
@@ -283,6 +284,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        source = SourceBadge(sourceLabel(item.source, installed), icons[item.source]),
                                         creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
                                     )
                                 }
