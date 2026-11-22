@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -378,9 +381,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
 @Composable
 internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
     val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
+    // why: edge to edge, the status and navigation bars draw over the page (#98); fullscreen hides them and the video takes the whole screen
+    val bars = if (fullscreen) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Surface(Modifier.fillMaxSize()) {
         // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
-        PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen)
+        Box(Modifier.fillMaxSize().windowInsetsPadding(bars)) {
+            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen)
+        }
     }
 }
 
