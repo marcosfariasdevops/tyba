@@ -79,3 +79,15 @@ _Avoid_: cluster, mesh, account
 **Handoff**:
 Picking up on one device what another was playing: the same item and queue, paused at the same position.
 _Avoid_: cast, remote play
+
+**Refresh round**:
+One pass that fetches new uploads for the subscriptions due, applying Smart updates; retries a source asked to wait at its time, and first catches up from the Sync group.
+_Avoid_: update job, poll
+
+**Sync selection**:
+Which kinds of data travel between the devices, whether sync is paused, and which kinds a device must pull in full again after being turned back on.
+_Avoid_: sync filter, sync settings
+
+**Settings catalogue**:
+The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it.
+_Avoid_: settings index, search index
