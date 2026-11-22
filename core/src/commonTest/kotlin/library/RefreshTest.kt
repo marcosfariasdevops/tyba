@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,23 @@ class RefreshTest {
         }
         assertEquals(2, calls.get())
         assertEquals(START + 120_000, runBlocking { l.sub("ch1").lastRefreshMillis })
+        scope.cancel()
+    }
+
+    @Test fun aRetryRoundThatIsLimitedAgainStillFinishes() {
+        val scheduler = TestCoroutineScheduler()
+        val scope = CoroutineScope(StandardTestDispatcher(scheduler))
+        val clock = { START + scheduler.currentTime }
+        val l = sourceLibrary(scope, clock, Pacers(clock)) { 429 }
+        runBlocking {
+            l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One")))
+            l.refresh()
+            val day = 24 * 60 * 60 * 1000L
+            l.db.feed().upsertAll((1..4).map { FeedItem(SOURCE, "i$it", "ch1", "One", ContentType.VIDEO, "T", "u", publishedAtMillis = it * day, fetchedAtMillis = START) })
+            assertNull(l.sub("ch1").uploadGapMillis)
+        }
+        scheduler.advanceTimeBy(120_000)
+        scheduler.runUntil { runBlocking { l.sub("ch1").uploadGapMillis != null } }
         scope.cancel()
     }
 

@@ -294,6 +294,68 @@ class ControllerTest {
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
     }
 
+    @Test fun failedItemDoesNotLeaveThePreviousOnePlaying() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        assertTrue(e.state.value.playing)
+        c.play(PlayItem("ext.none", "v1", ContentType.VIDEO, "T", "https://e/v1"))
+        assertNotNull(c.nowPlaying.value!!.error)
+        assertFalse(e.state.value.playing)
+    }
+
+    private suspend fun Library.install(id: String, bundle: String, capabilities: Set<Capability>, segmentSources: List<String> = emptyList()) {
+        val keys = Keys()
+        db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        val mb = lenientJson.encodeToString(manifest().copy(id = id, capabilities = capabilities, segmentSources = segmentSources))
+        db.extensions().upsertInstalled(InstalledExtension(id, "https://repo.test/index.json", "X", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())))
+    }
+
+    @Test fun loopingAsksSegmentsAgainOnEveryPass() = runTest {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
+            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            c.setLoop(true)
+            val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
+            c.onState(playing)
+            assertEquals(20_000, e.seeks.last())
+            c.onEvent(EngineEvent.Ended)
+            assertEquals(0, e.seeks.last())
+            c.onState(playing)
+            assertEquals(20_000, e.seeks.last())
+            assertEquals(3, e.seeks.size)
+        } finally { realScope.cancel() }
+    }
+
+    @Test fun captionsTranslatedForAnItemTheUserLeftAreDropped() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val served = CompletableDeferred<Unit>()
+        val http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { req ->
+            if (req.url.toString().contains("tlang")) { gate.await(); served.complete(Unit) }
+            respond("")
+        })
+        val l = testLibrary(http = http)
+        val fake = FakeEngine()
+        val e = object : PlayerEngine by fake { override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat>() }
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile())
+        try {
+            l.install("lang.ext", LANG_BUNDLE, setOf(Capability.STREAMS))
+            withContext(Dispatchers.Default) { c.play(PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            c.translateSubtitles("ja")
+            withContext(Dispatchers.Default) { c.play(rss("b")) }
+            val loads = fake.loaded.size
+            gate.complete(Unit)
+            withContext(Dispatchers.Default) { withTimeout(5_000) { served.await() }; delay(200) }
+            assertEquals("b", c.nowPlaying.value!!.item.itemId)
+            assertNull(c.nowPlaying.value!!.subtitleTranslation)
+            assertEquals(loads, fake.loaded.size)
+        } finally { realScope.cancel() }
+    }
+
     @Test fun captionLanguageCarriesToNextItem() = runTest {
         val (l, e, c) = setup()
         val tracks = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de-DE"))
