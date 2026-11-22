@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchorPref
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.SpeedPref
@@ -82,7 +83,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref,
-        QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref,
+        QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref, ShortcutsPref,
         SyncOnPref, SyncReachablePref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
     ) +
         SyncType.entries.map { it.onPref } +
