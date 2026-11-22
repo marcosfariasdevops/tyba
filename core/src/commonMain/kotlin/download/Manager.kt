@@ -203,7 +203,7 @@ public class DownloadManager(
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
         val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
-        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first()).filter { it.key != skip }.forEach { delete(it.source, it.itemId) }
+        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first(), skip = skip).forEach { delete(it.source, it.itemId) }
     }
 
     private suspend fun process(e: DownloadEntry) {

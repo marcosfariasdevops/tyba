@@ -96,14 +96,14 @@ public fun rowActions(e: DownloadEntry): RowActions {
 }
 
 /**
- * Which archive files to delete so used + [incomingBytes] <= [capBytes], oldest first.
+ * Which archive files to delete so used + [incomingBytes] <= [capBytes], oldest first. [skip] (a download key) counts as used but is never picked.
  * Age = lastWatched[key] (history's lastWatchedAtMillis); never-watched items use completedAtMillis ?: createdAtMillis.
  */
-public fun evictionPlan(entries: List<DownloadEntry>, lastWatched: Map<String, Long>, capBytes: Long, incomingBytes: Long = 0): List<DownloadEntry> {
+public fun evictionPlan(entries: List<DownloadEntry>, lastWatched: Map<String, Long>, capBytes: Long, incomingBytes: Long = 0, skip: String? = null): List<DownloadEntry> {
     var over = archiveUsedBytes(entries) + incomingBytes - capBytes
     if (over <= 0) return emptyList()
     val plan = ArrayList<DownloadEntry>()
-    for (e in entries.filter(::isEvictable).sortedBy { lastWatched[it.key] ?: it.completedAtMillis ?: it.createdAtMillis }) {
+    for (e in entries.filter { isEvictable(it) && it.key != skip }.sortedBy { lastWatched[it.key] ?: it.completedAtMillis ?: it.createdAtMillis }) {
         if (over <= 0) break
         plan += e
         over -= e.sizeBytes
