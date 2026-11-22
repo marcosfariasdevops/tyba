@@ -92,7 +92,7 @@ internal class Refresh(private val lib: Library) {
             // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
             if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) runCatching { lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS) }
             val all = lib.db.subscriptions().list()
-            val plan = planRound(all, lib.channelSignals(), lib.tierCadencesNow(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
+            val plan = planRound(all, lib.channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
             val heavy = plan.due.map { it.source }.distinct().filter { lib.isHeavyLoad(it) }.toSet()
             val round = Round(lib, state, plan, all, heavy, onProgress, ::retryAt)
             round.run().also { round.finish() }

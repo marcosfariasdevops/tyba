@@ -90,7 +90,6 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         ImageKind.entries.flatMap { listOf(imageQualityPref(it), meteredImagePref(it)) } +
         LayoutScreen.entries.map { it.pref } +
         AutoloadList.entries.map(::autoloadPref) +
-        WatchTier.entries.map(::tierCadencePref) +
         IntegrationSwitch.entries.map { it.pref } +
         IntegrationServer.entries.map { it.pref } +
         SegmentCategory.entries.flatMap { listOf(segmentActionPref(it), segmentColorPref(it)) }

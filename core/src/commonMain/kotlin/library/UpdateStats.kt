@@ -53,11 +53,10 @@ private suspend fun Library.overviewOf(subs: List<Subscription>): List<SourceOve
 /** [source]'s channels with their tier, cadence and next check, in the order a round walks them. */
 public suspend fun Library.channelUpdates(source: String): List<ChannelUpdate> {
     val signals = channelSignals()
-    val cadences = tierCadencesNow()
     val subs = db.subscriptions().list().filter { it.source == source }
-    val order = planRound(subs, signals, cadences, clock(), RefreshMode.ALL, smart = true).due
+    val order = planRound(subs, signals, clock(), RefreshMode.ALL, smart = true).due
     return order.map { sub ->
         val s = signals[sub.key] ?: ChannelSignals()
-        ChannelUpdate(sub, s.watch, s.cadence, nextCheckAt(sub.lastRefreshMillis, s.watch.tier, s.cadence, cadences))
+        ChannelUpdate(sub, s.watch, s.cadence, nextCheckAt(sub.lastRefreshMillis, s.cadence))
     }
 }

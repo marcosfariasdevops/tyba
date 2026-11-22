@@ -5,17 +5,9 @@
     <string name="updates_section_sources">来源</string>
     <string name="updates_smart">智能更新</string>
     <string name="updates_smart_hint">先检查你最常看的频道，很少发布的频道会等到可能有新上传时再检查。关闭：每次刷新都检查所有频道。</string>
-    <string name="updates_cadence_hint">这些频道两次检查之间的最长等待。下拉刷新遵循此设置；动态菜单中的“全部刷新”会检查所有频道。</string>
     <string name="updates_tier_frequent">常看</string>
     <string name="updates_tier_occasional">偶尔看</string>
     <string name="updates_tier_rare">很少看</string>
-    <string name="updates_tier_frequent_hint">最近 30 天看过的频道</string>
-    <string name="updates_tier_occasional_hint">最近 6 个月看过的频道</string>
-    <string name="updates_tier_rare_hint">其余频道，包括新导入的</string>
-    <string name="updates_every_refresh">每次刷新</string>
-    <string name="updates_at_most_hours">最多每 %1$d 小时</string>
-    <string name="updates_at_most_days">最多每 %1$d 天</string>
-    <string name="updates_at_most_daily">最多每天一次</string>
     <string name="updates_no_sources">还没有订阅。</string>
     <string name="updates_source_tiers">%1$s 个订阅：%2$s 个常看，%3$s 个偶尔看，%4$s 个很少看</string>
     <string name="updates_calls">最近 24 小时 %1$s 次请求，%2$s 次被拒绝</string>
