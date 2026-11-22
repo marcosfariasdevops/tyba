@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.itemMotion
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.Delete
@@ -22,6 +21,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.LaunchedEffect
@@ -69,8 +71,16 @@ internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit
         val background = if (reduce) target else animateColorAsState(target).value
         val onBackground = if (past) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onErrorContainer
         val side = if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart
-        Box(Modifier.fillMaxSize().background(background).padding(horizontal = 20.dp), side) {
-            Icon(Icons.Default.Delete, null, tint = onBackground)
+        // why: the row on top is transparent, so painting the whole box showed red under every row at rest; only the strip the swipe uncovers is painted
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val o = state.requireOffset()
+                if (o > 0f) drawRect(background, size = Size(o, size.height))
+                else if (o < 0f) drawRect(background, Offset(size.width + o, 0f), Size(-o, size.height))
+            }.padding(horizontal = 20.dp),
+            side,
+        ) {
+            if (state.dismissDirection != SwipeToDismissBoxValue.Settled) Icon(Icons.Default.Delete, null, tint = onBackground)
         }
     }) { content() }
 }
