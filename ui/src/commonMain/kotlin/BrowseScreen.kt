@@ -231,7 +231,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             }
             st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
             val list = all
-            val channels = list?.let { searchChannels(it, subs, st.searched) }.orEmpty()
+            val channels = list?.let { searchChannels(it, subs, st.searched, session.sources.effective(keys)) }.orEmpty()
             var channelsOnly by remember(st.searched) { mutableStateOf(false) }
             val layout = density?.let { GridLayout(it, width) }
             when {
