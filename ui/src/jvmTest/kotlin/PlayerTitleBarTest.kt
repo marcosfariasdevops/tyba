@@ -45,17 +45,17 @@ class PlayerTitleBarTest {
     @Test fun wideWindowPutsTheWindowButtonsOverTheSidePanel() = runDesktopComposeUiTest(1600, 900) {
         player()
         val close = onNodeWithContentDescription("Close").fetchSemanticsNode().boundsInRoot
-        // why: the panel takes the window's right 30% (480dp here); the video column holds the rest
-        assertTrue(close.left >= 1600 - 480, "close button at ${close.left}, expected over the side panel")
+        // why: the side panel is the supporting pane at its preferred width (360dp); the video's pane holds the rest
+        assertTrue(close.left >= 1600 - Sizes.sidePanel.value, "close button at ${close.left}, expected over the side panel")
     }
 
-    @Test fun narrowWindowShowsTheTitleBarOnlyAtTheTopEdge() = runDesktopComposeUiTest(1000, 800) {
+    @Test fun onePaneWindowShowsTheTitleBarOnlyAtTheTopEdge() = runDesktopComposeUiTest(800, 800) {
         player()
         onNodeWithContentDescription("Close").assertDoesNotExist()
-        onRoot().performMouseInput { moveTo(Offset(500f, 2f)) }
+        onRoot().performMouseInput { moveTo(Offset(400f, 2f)) }
         waitForIdle()
         onNodeWithContentDescription("Close").assertExists()
-        onRoot().performMouseInput { moveTo(Offset(500f, 500f)) }
+        onRoot().performMouseInput { moveTo(Offset(400f, 500f)) }
         mainClock.advanceTimeBy(1500)
         waitForIdle()
         onNodeWithContentDescription("Close").assertDoesNotExist()

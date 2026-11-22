@@ -124,7 +124,7 @@ internal fun FeedViewButton(spec: FeedViewSpec, onToggle: () -> Unit) {
  */
 @Composable
 internal fun FeedViewPane(spec: FeedViewSpec, levitated: Boolean, onClose: () -> Unit) {
-    // why: a levitated pane draws its drag handle above this content, so the sheet's shape and colour are on the pane itself ([feedSheet])
+    // why: a levitated pane draws its drag handle above this content, so the sheet's shape and colour are on the pane itself ([levitatedSheet])
     val color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
     Surface(Modifier.fillMaxSize().testTag("feed-view-pane"), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = color) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -137,7 +137,7 @@ internal fun FeedViewPane(spec: FeedViewSpec, levitated: Boolean, onClose: () ->
     }
 }
 
-/** The View pane lifted as a bottom sheet: the sheet's top-rounded shape and colour, under the pane's drag handle too. */
+/** A pane lifted as a bottom sheet (the View pane, the player panel): the sheet's top-rounded shape and colour, under the pane's drag handle too. */
 @Composable
-internal fun Modifier.feedSheet(): Modifier = clip(MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)))
+internal fun Modifier.levitatedSheet(): Modifier = clip(MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)))
     .background(MaterialTheme.colorScheme.surfaceContainerLow)
