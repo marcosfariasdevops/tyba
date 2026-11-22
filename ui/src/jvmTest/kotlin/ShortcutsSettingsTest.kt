@@ -1,0 +1,131 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.player.KeyCombo
+import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
+import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class ShortcutsSettingsTest {
+    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) =
+        setContent { TestHost(library, desktop = true, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.SHORTCUTS, {}, null) } }
+
+    private fun Library.keymap() = runBlocking { pref(ShortcutsPref).first() }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.pressInRecorder(key: Key, ctrl: Boolean = false) {
+        onNodeWithTag("key-recorder").performKeyInput {
+            if (ctrl) keyDown(Key.CtrlLeft)
+            pressKey(key)
+            if (ctrl) keyUp(Key.CtrlLeft)
+        }
+        waitForIdle()
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.record(tag: String) {
+        onNodeWithTag(tag).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("key-recorder").assertExists()
+    }
+
+    @Test fun onlyTheDesktopListsTheCategory() {
+        assertTrue(SettingsCategory.SHORTCUTS.desktopOnly)
+        assertFalse(SettingsCategory.ABOUT.desktopOnly)
+    }
+
+    @Test fun listsEveryActionUnderItsGroupWithItsKeys() = runDesktopComposeUiTest(1100, 900) {
+        show(testLibrary())
+        // why: "App" and "Playback" are also category names in the side list, so a heading is found by being among the matches
+        for (name in listOf("App", "Navigation", "Windows", "Playback", "Seeking", "View")) check(onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()) { name }
+        onNodeWithText("Quit").assertExists()
+        onNodeWithTag("key-Quit-0").assertExists()
+        onNodeWithText("Reset all shortcuts").assertExists()
+    }
+
+    @Test fun recordingAKeyReplacesItAndTheRowCanBeReset() = runDesktopComposeUiTest(1100, 900) {
+        val library = testLibrary()
+        show(library)
+        record("key-Quit-0")
+        pressInRecorder(Key.X, ctrl = true)
+        waitUntil { library.keymap().keys(Shortcut.Quit) == listOf(KeyCombo("x", ctrl = true)) }
+        onNodeWithText("Default: Ctrl+Q").assertExists()
+        onNodeWithText("Reset all shortcuts").performScrollTo().performClick()
+        waitUntil { library.keymap() == Keymap.Default }
+    }
+
+    @Test fun escCancelsAndBackspaceRemovesTheKey() = runDesktopComposeUiTest(1100, 900) {
+        val library = testLibrary()
+        show(library)
+        record("key-ToggleMute-0")
+        pressInRecorder(Key.Escape)
+        onNodeWithTag("key-recorder").assertDoesNotExist()
+        assertEquals(Keymap.Default, library.keymap())
+        record("key-ToggleMute-0")
+        pressInRecorder(Key.Backspace)
+        waitUntil { library.keymap().keys(Shortcut.ToggleMute).isEmpty() }
+    }
+
+    @Test fun plusAddsASecondKey() = runDesktopComposeUiTest(1100, 900) {
+        val library = testLibrary()
+        show(library)
+        record("key-add-ToggleMute")
+        pressInRecorder(Key.N)
+        waitUntil { library.keymap().keys(Shortcut.ToggleMute) == listOf(KeyCombo("m"), KeyCombo("n")) }
+    }
+
+    @Test fun aKeyInUseNamesItsOwnerAndReplaceMovesIt() = runDesktopComposeUiTest(1100, 900) {
+        val library = testLibrary()
+        show(library)
+        record("key-add-GoFeed")
+        pressInRecorder(Key.Q, ctrl = true)
+        onNodeWithTag("shortcut-refusal").assertExists()
+        onNodeWithText("Ctrl+Q already does “Quit”.").assertExists()
+        assertEquals(Keymap.Default, library.keymap())
+        onNodeWithText("Replace").performClick()
+        waitUntil { library.keymap().keys(Shortcut.Quit).isEmpty() }
+        assertEquals(listOf(KeyCombo("1", ctrl = true), KeyCombo("q", ctrl = true)), library.keymap().keys(Shortcut.GoFeed))
+    }
+
+    @Test fun aFixedKeyCannotBeTakenAndAnAppActionNeedsAModifier() = runDesktopComposeUiTest(1100, 900) {
+        val library = testLibrary()
+        show(library)
+        record("key-add-ToggleMute")
+        pressInRecorder(Key.K, ctrl = true)
+        onNodeWithText("Ctrl+K belongs to “Search” and cannot be changed.").assertExists()
+        onAllNodesWithText("Replace").assertCountEquals(0)
+        onNodeWithText("Cancel").performClick()
+        record("key-add-Quit")
+        pressInRecorder(Key.X)
+        onNodeWithText("App shortcuts need Ctrl or Alt, or a function key.").assertExists()
+        assertEquals(Keymap.Default, library.keymap())
+    }
+
+    @Test fun theHelpDialogShowsTheKeysInEffect() = runDesktopComposeUiTest(1000, 900) {
+        val moved = Keymap.Default.replace(Shortcut.Quit, 0, KeyCombo("x", ctrl = true))
+        setContent { TestHost(testLibrary(), desktop = true) { ShortcutsDialog(moved) {} } }
+        waitForIdle()
+        onNodeWithText("Ctrl+X").assertExists()
+        onAllNodesWithText("Ctrl+Q").assertCountEquals(0)
+    }
+}

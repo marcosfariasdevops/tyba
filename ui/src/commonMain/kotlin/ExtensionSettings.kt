@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -180,13 +181,15 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
                 if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
                     Text(stringResource(Res.string.ext_update))
                 }
-                IconAction(Icons.Default.Settings, stringResource(Res.string.ext_settings), { openId = ext.id }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                IconAction(Icons.Default.Delete, stringResource(Res.string.ext_uninstall), { uninstallId = ext.id }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconAction(Icons.Default.Delete, stringResource(Res.string.ext_uninstall), { uninstallId = ext.id }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                // why: the whole row opens the page; the chevron only says so
+                Icon(Icons.Default.ChevronRight, null, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
     }
 
+    SourceOrderSection(library, shown)
     SearchKeysSection(library, shown)
 
     if (alone || available.isNotEmpty()) Section(SettingsSection.AVAILABLE, shown) {

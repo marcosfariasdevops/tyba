@@ -312,6 +312,33 @@ class SyncServiceTest {
         assertNull(PairLink.parse("tyba://pair?id=x"))
     }
 
+    @Test fun aPeersDetailsArriveWithItsConnectionAndStayAfter() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        b.library.platformDescription = "Android 16 · Google Pixel 8"
+        b.library.appVersion = "0.14.2"
+        b.sync.selection.setSyncs(SyncType.QUEUE, false)
+        pair(a, b)
+        b.library.db.subscriptions().upsert(Subscription("yt", "s", "From the phone"))
+        eventually { a.library.db.subscriptions().get("yt", "s") }
+        val live = eventually { a.sync.overview().first().peers.singleOrNull()?.takeIf { it.details.takes != null && it.details.received > 0 } }
+        assertEquals("Android 16 · Google Pixel 8", live.details.platform)
+        assertEquals("0.14.2", live.details.app)
+        assertEquals(SYNC_PROTOCOL, live.details.protocol)
+        assertNotNull(live.details.connectedAtMillis)
+        val syncs = assertNotNull(live.details.syncs)
+        assertTrue(SyncType.SUBSCRIPTIONS in syncs && SyncType.HANDOFF in syncs)
+        assertTrue(SyncType.QUEUE !in syncs)
+
+        b.sync.stop()
+        val after = eventually { a.sync.overview().first().peers.single().takeIf { !it.status.connected } }
+        assertTrue(after.details.received >= live.details.received)
+        assertEquals("0.14.2", after.details.app)
+
+        a.sync.remove(b.id())
+        assertTrue(a.library.prefValue(PeerDetailsPref).isEmpty())
+    }
+
     @Test fun knownAddressesKeepTheDialOrder() = runBlocking<Unit> {
         val a = node("A")
         val b = node("B")

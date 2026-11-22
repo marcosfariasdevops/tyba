@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
@@ -204,7 +205,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             s.poke()
             if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { s.collapse(); true } else false
         }
-        .playerShortcuts(s::perform)
+        .playerShortcuts(LocalKeymap.current, s::perform)
 
 
     if (inPip) {

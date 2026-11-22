@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.shots
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.toAwtImage
@@ -236,6 +240,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-history-stats") { library("History"); click("Stats") }
         shot("library-history-stats-month") { library("History"); click("Stats"); click("30 days") }
         shot("library-history-stats-year") { library("History"); click("Stats"); click("1 year") }
+        shot("library-bookmarks") { library("Bookmarks"); expectCard("Retro Bytes") }
+        shot("library-bookmarks-all") { library("Bookmarks"); click("All"); expectText("Best explanation of the idea") }
+        shot("library-bookmarks-channel") { library("Bookmarks"); card("Retro Bytes"); expectText("Play all") }
+        shot("library-bookmarks-item") { library("Bookmarks"); card("Retro Bytes"); click("Episode 112: the cost of abstractions"); expectText("Go to channel") }
         shot("library-downloads") { library("Downloads") }
         shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
@@ -271,7 +279,34 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-devices") { settings("Devices") }
         shot("settings-devices-on") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices") }
         shot("settings-devices-pair") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices"); click("Pair a device"); expectText("Or its address or pairing link") }
+        val pairedPhone = Scenario { f ->
+            val now = System.currentTimeMillis()
+            f.db.sync().putDevice(io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice("pixel", "Pixel 8", "cert", now - 41L * 86_400_000))
+            f.db.sync().putPeer(io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer("pixel", address = "100.101.7.3", lastAddress = "192.168.1.42:47110", lastSeenAtMillis = now - 120_000))
+            f.db.settings().put(Setting("device.sync.seen", """{"pixel":${now - 3_600_000}}"""))
+            f.db.settings().put(
+                Setting(
+                    "device.sync.details",
+                    """{"pixel":{"app":"0.14.2","platform":"Android 16 · Google Pixel 8","protocol":3,"connectedAtMillis":${now - 3_600_000},""" +
+                        """"sent":14,"received":231,"takes":["SETTINGS","SUBSCRIPTIONS","PLAYLISTS","HISTORY","QUEUE","FEED"],"handoff":true,"relays":true}}""",
+                ),
+            )
+        }
+        shot("settings-devices-paired") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices") }
+        shot("settings-devices-page") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices"); click("Pixel 8") }
+        shot("settings-devices-help") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true)); settings("Devices"); clickDesc("Help: What this device syncs") }
+        if (sizeName != "desktop") shot("feed-frequency-help") { openMoreChips(); clickDesc("Help: Upload frequency") }
         shot("settings-devices-firewall") { settings("Devices"); click("Devices can't find each other?"); expectText("Other devices reach this one on:") }
+        if (sizeName == "desktop") {
+            shot("settings-shortcuts") { settings("Keyboard shortcuts"); expectText("Reset all shortcuts") }
+            shot("settings-shortcuts-recording") { settings("Keyboard shortcuts"); onNodeWithTag("key-add-ToggleMute").performScrollTo().performClick(); settle(); expectText("Press keys…") }
+            shot("settings-shortcuts-conflict") {
+                settings("Keyboard shortcuts")
+                onNodeWithTag("key-add-GoFeed").performScrollTo().performClick(); settle()
+                onNodeWithTag("key-recorder").performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.Q); keyUp(Key.CtrlLeft) }
+                settle(); expectText("Replace")
+            }
+        }
         shot("settings-about") { settings("About") }
         shot("settings-about-changelog") { settings("About"); click("What's new") }
         shot("settings-about-libraries") { settings("About"); click("Open source projects") }

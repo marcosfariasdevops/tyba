@@ -1,18 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 
 /**
  * A setting on the settings pages: the section it sits in and the string resources of its title and hint.
  * why: a row is written from a [Setting] and the search reads the same list, so a row cannot exist without being searchable; [id] is what a picked search result targets, so renaming a title keeps the link.
- * A hint that the page does not show but the search still reads is [searchOnly].
+ * A hint that the page does not show but the search still reads is [searchOnly]. [help]: the longer explanation behind a ? after the title,
+ * which the search reads too. An entry titled as its section is that section's header, and its help goes after the header.
  */
 internal class Setting private constructor(
     val section: SettingsSection,
     val title: StringResource,
     val hint: StringResource?,
     private val searchOnly: StringResource?,
+    val help: StringResource?,
 ) {
     val id: String = "${section.name}/${title.key}"
 
@@ -22,11 +25,14 @@ internal class Setting private constructor(
     companion object {
         private val registry = mutableListOf<Setting>()
 
-        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null) =
-            Setting(section, title, hint, searchOnly).also { registry += it }
+        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null) =
+            Setting(section, title, hint, searchOnly, help).also { registry += it }
 
         /** Every setting, in the order of the categories. */
         val all: List<Setting> get() = registry
+
+        /** The entry for [section]'s own header, when the catalogue has one. */
+        fun header(section: SettingsSection): Setting? = registry.firstOrNull { it.section == section && it.title == section.title }
 
         val playbackQuality = add(SettingsSection.QUALITY, Res.string.playback_quality, Res.string.playback_quality_hint)
         val playbackAudioQuality = add(SettingsSection.QUALITY, Res.string.playback_audio_quality, Res.string.playback_audio_quality_hint)
@@ -94,6 +100,7 @@ internal class Setting private constructor(
 
         val extReposTitle = add(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos)
         val extInstalledTitle = add(SettingsSection.INSTALLED, Res.string.ext_installed_title)
+        val sourceOrderTitle = add(SettingsSection.SOURCE_ORDER, Res.string.source_order_title, searchOnly = Res.string.source_order_hint)
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger)
         val extAvailableTitle = add(SettingsSection.AVAILABLE, Res.string.ext_available_title)
@@ -153,7 +160,10 @@ internal class Setting private constructor(
         val syncNow = add(SettingsSection.THIS_DEVICE, Res.string.sync_now, Res.string.sync_now_hint)
         val syncPause = add(SettingsSection.THIS_DEVICE, Res.string.sync_pause, Res.string.sync_pause_hint)
         val devicesRelay = add(SettingsSection.THIS_DEVICE, Res.string.devices_relay, Res.string.devices_relay_hint)
+        val devicesAddresses = add(SettingsSection.THIS_DEVICE, Res.string.devices_addresses, searchOnly = Res.string.devices_addresses_hint)
+        val devicesCheck = add(SettingsSection.THIS_DEVICE, Res.string.devices_check, searchOnly = Res.string.devices_check_hint)
         val devicesSectionPaired = add(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired)
+        val devicesSectionData = add(SettingsSection.SYNC_DATA, Res.string.devices_section_data, help = Res.string.sync_help)
         val syncTypeSettings = add(SettingsSection.SYNC_DATA, Res.string.sync_type_settings, Res.string.sync_type_settings_hint)
         val syncTypeSubscriptions = add(SettingsSection.SYNC_DATA, Res.string.sync_type_subscriptions, Res.string.sync_type_subscriptions_hint)
         val syncTypePlaylists = add(SettingsSection.SYNC_DATA, Res.string.sync_type_playlists, Res.string.sync_type_playlists_hint)
@@ -163,8 +173,10 @@ internal class Setting private constructor(
         val syncTypeFeed = add(SettingsSection.SYNC_DATA, Res.string.sync_type_feed, Res.string.sync_type_feed_hint)
         val syncTypeHandoff = add(SettingsSection.SYNC_DATA, Res.string.sync_type_handoff, Res.string.sync_type_handoff_hint)
         val firewallTitle = add(SettingsSection.CONNECTION, Res.string.firewall_title, searchOnly = Res.string.firewall_search_hint)
-        val devicesAddresses = add(SettingsSection.CONNECTION, Res.string.devices_addresses, searchOnly = Res.string.devices_addresses_hint)
-        val devicesCheck = add(SettingsSection.CONNECTION, Res.string.devices_check, Res.string.devices_check_hint)
+
+        val shortcuts: Map<Shortcut, Setting> = Shortcut.entries.associateWith { add(SettingsSection.SHORTCUTS, it.label) }
+
+        val shortcutsResetAll = add(SettingsSection.SHORTCUTS, Res.string.shortcuts_reset_all, Res.string.shortcuts_reset_all_hint)
 
         val aboutChangelog = add(SettingsSection.ABOUT, Res.string.about_changelog, Res.string.about_changelog_hint)
         val aboutLicense = add(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint)

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Palette
@@ -94,7 +95,7 @@ internal enum class CategoryGroup(val title: StringResource?) {
 }
 
 // why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
-internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup) {
+internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup, val desktopOnly: Boolean = false) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, CategoryGroup.WATCHING),
     LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.WATCHING),
     DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, CategoryGroup.WATCHING),
@@ -108,6 +109,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, CategoryGroup.APP),
     PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, CategoryGroup.APP),
     DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.APP),
+    SHORTCUTS(Icons.Default.Keyboard, Res.string.shortcuts_title, Res.string.settings_shortcuts_hint, CategoryGroup.APP, desktopOnly = true),
     ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT);
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
@@ -135,6 +137,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
     REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
     INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
+    SOURCE_ORDER(SettingsCategory.EXTENSIONS, Res.string.source_order_title),
     SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
     AVAILABLE(SettingsCategory.EXTENSIONS, Res.string.ext_available_title),
     MANUAL_INSTALL(SettingsCategory.EXTENSIONS, Res.string.ext_manual_section),
@@ -151,6 +154,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     AUDIO(SettingsCategory.LANGUAGE, Res.string.player_audio_language),
     CAPTIONS(SettingsCategory.LANGUAGE, Res.string.player_subtitles),
     ACCESSIBILITY(SettingsCategory.ACCESSIBILITY, Res.string.a11y_title),
+    SHORTCUTS(SettingsCategory.SHORTCUTS, Res.string.shortcuts_title),
     ABOUT(SettingsCategory.ABOUT, Res.string.about_title),
 }
 
@@ -159,7 +163,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
         // why: a category with one section would only repeat the page's title
-        if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter)
+        if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
         SettingsGroup { content() }
     } else if (shown == section) SettingsGroup { content() }
 }
@@ -193,6 +197,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)
     SettingsCategory.DATA -> DataSettings(library, shown)
     SettingsCategory.DEVICES -> DevicesSettings(library, shown)
+    SettingsCategory.SHORTCUTS -> ShortcutsSettings(library, shown)
     SettingsCategory.PRIVACY -> PrivacySettings(library, shown)
     SettingsCategory.LANGUAGE -> LanguageSettings(library, shown)
     SettingsCategory.ACCESSIBILITY -> AccessibilitySettings(library, shown)
@@ -208,6 +213,9 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     val query = search.query
     val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"))
     val focus = remember { SettingFocus() }
+    // why: remapping keys is a desktop feature, so a phone neither lists the category nor finds its rows
+    val desktop = LocalDesktop.current
+    val categories = SettingsCategory.entries.filter { desktop || !it.desktopOnly }
     val pick = { hit: SettingText ->
         search.close()
         focus.target = hit.setting
@@ -235,7 +243,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                SettingsCategory.entries.filter { it.group == group }.forEach { c ->
+                                categories.filter { it.group == group }.forEach { c ->
                                     CategoryItem(c, c == category && query.isBlank(), hintLines = if (roomy) 2 else 1) {
                                         search.close(); if (c != category) onSection(c.sections.first())
                                     }
@@ -259,7 +267,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                     if (query.isNotBlank()) SettingsSearchResults(query, pick) else CategoryGroup.entries.forEach { group ->
                         group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
                         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                            SettingsCategory.entries.filter { it.group == group }.forEach { c ->
+                            categories.filter { it.group == group }.forEach { c ->
                                 SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
                             }
                         }
@@ -374,7 +382,12 @@ private fun RowTile(
         if (leading != null) Box(Modifier.padding(end = Spacing.lg)) { leading() }
         // why: Material draws disabled content at 38% of its colour
         Column(Modifier.weight(1f).padding(end = Spacing.lg).then(if (enabled) Modifier else Modifier.alpha(0.38f))) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            val help = setting?.help
+            if (help == null) Text(title, style = MaterialTheme.typography.bodyLarge)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+                HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
+            }
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         trailing()

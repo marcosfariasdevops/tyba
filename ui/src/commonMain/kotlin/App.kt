@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefCached
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
@@ -211,13 +214,14 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val inSettings = navigator.inSettings
         var showHelp by remember { mutableStateOf(false) }
         var typing by remember { mutableStateOf(false) }
-        if (showHelp) ShortcutsDialog { showHelp = false }
+        val keymap by remember(library) { library.pref(ShortcutsPref) }.collectAsState(library.prefCached(ShortcutsPref))
+        if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
         if (openFeed != null) LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } }
         // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
         var pairFromTray by remember { mutableStateOf(false) }
         if (openDevices != null) LaunchedEffect(openDevices) {
-            openDevices.collect { navigator.openSettings(SettingsCategory.DEVICES); if (it.pair) pairFromTray = true }
+            openDevices.collect { requestedDevicePage.value = it.deviceId; navigator.openSettings(SettingsCategory.DEVICES); if (it.pair) pairFromTray = true }
         }
         if (pairFromTray) PairDialog(library) { pairFromTray = false }
         // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
@@ -232,7 +236,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         BoxWithConstraints(
             Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                 // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
-                val action = e.appShortcut(typing || player.expanded) ?: return@onPreviewKeyEvent false
+                if (KeyRecording.active) return@onPreviewKeyEvent false
+                val action = e.appShortcut(typing || player.expanded, keymap) ?: return@onPreviewKeyEvent false
                 val go = { d: Destination -> player.expanded = false; navigator.select(d) }
                 when (action) {
                     AppShortcut.OpenSettings -> { player.expanded = false; navigator.openSettings() }
@@ -306,7 +311,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
+            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
                 if (topNav) TopNavShell(
                     Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, navigator.highlighted(d)) { navigator.select(d) } },
                     NavEntry(stringResource(Res.string.nav_settings), {}, inSettings, navigator::selectSettings),

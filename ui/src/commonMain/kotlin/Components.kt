@@ -452,13 +452,13 @@ internal fun ConfirmDialog(
 }
 
 @Composable
-internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter) {
-    Text(
-        text,
-        Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs).semantics { heading() },
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
+internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null) {
+    val padding = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs)
+    if (help == null) return Text(text, padding.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Row(padding, verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        HelpButton(text, help, Modifier.padding(start = Spacing.xs))
+    }
 }
 
 /** The image when there is one that loads, otherwise the name's initial. */

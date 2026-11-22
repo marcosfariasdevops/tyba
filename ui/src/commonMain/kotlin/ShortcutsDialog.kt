@@ -18,63 +18,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.player.FixedShortcut
+import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
+import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutGroup
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val AppKeys: List<Pair<String, StringResource>> = listOf(
-    "Ctrl+Q" to Res.string.shortcuts_quit,
-    "Ctrl+W" to Res.string.shortcuts_close_window,
-    "Ctrl+," to Res.string.shortcuts_settings,
-    "Ctrl+1" to Res.string.shortcuts_feed,
-    "Ctrl+2" to Res.string.shortcuts_library,
-    "Ctrl+3" to Res.string.shortcuts_browse,
-    "Ctrl+K" to Res.string.shortcuts_search,
-    "Ctrl+L" to Res.string.shortcuts_lock,
-    "Ctrl+R, F5" to Res.string.shortcuts_refresh,
-    "Ctrl+Shift+P" to Res.string.shortcuts_pip,
-    "Ctrl+Shift+M" to Res.string.shortcuts_miniplayer,
-    "?, Ctrl+/" to Res.string.shortcuts_help,
-)
-
-private val PlayerKeys: List<Pair<String, StringResource>> = listOf(
-    "Space, K" to Res.string.shortcuts_play,
-    "J, L" to Res.string.shortcuts_seek10,
-    "←, →" to Res.string.shortcuts_seek5,
-    "↑, ↓" to Res.string.shortcuts_volume,
-    "F" to Res.string.shortcuts_fullscreen,
-    "T" to Res.string.shortcuts_theater,
-    "M" to Res.string.shortcuts_mute,
-    "C" to Res.string.shortcuts_subtitles,
-    ", ." to Res.string.shortcuts_frame,
-    "Shift+, Shift+." to Res.string.shortcuts_speed,
-    "Shift+N, Shift+P" to Res.string.shortcuts_skip,
-    "I" to Res.string.shortcuts_stats,
-    "B" to Res.string.shortcuts_bookmark,
-    "0-9" to Res.string.shortcuts_fraction,
-    "Ctrl+S" to Res.string.shortcuts_screenshot,
-    "Esc" to Res.string.shortcuts_leave,
-)
-
-/** Every app and player shortcut, grouped; keep it in step with [io.gitlab.marcosfariasdev.tyba.core.player.appShortcutFor] and `shortcutFor`. */
+/** Every app and player shortcut, grouped, with the keys in effect under [keymap]. */
 @Composable
-internal fun ShortcutsDialog(onDismiss: () -> Unit) = AlertDialog(
+internal fun ShortcutsDialog(keymap: Keymap = Keymap.Default, onDismiss: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
     confirmButton = { ConfirmButton(stringResource(Res.string.shortcuts_close), Icons.Default.Close, onDismiss) },
     title = { Text(stringResource(Res.string.shortcuts_title)) },
     text = {
         Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            ShortcutGroup(stringResource(Res.string.shortcuts_group_app), AppKeys)
-            ShortcutGroup(stringResource(Res.string.shortcuts_group_player), PlayerKeys)
+            ShortcutGroup.entries.forEach { group ->
+                Text(stringResource(group.title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Shortcut.entries.filter { it.group == group }.forEach { s ->
+                    ShortcutLine(keymap.keys(s).joinToString(", ") { it.text() }.ifEmpty { stringResource(Res.string.shortcuts_none) }, stringResource(s.label))
+                }
+                FixedShortcut.entries.filter { it.group == group }.forEach { ShortcutLine(it.text(), stringResource(it.label)) }
+            }
         }
     },
 )
 
 @Composable
-private fun ShortcutGroup(title: String, entries: List<Pair<String, StringResource>>) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    for ((keys, label) in entries) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Text(keys, Modifier.width(150.dp), style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
-        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
-    }
+private fun ShortcutLine(keys: String, label: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Text(keys, Modifier.width(170.dp), style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
+    Text(label, style = MaterialTheme.typography.bodyMedium)
 }

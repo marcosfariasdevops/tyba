@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
 public class Library(
@@ -56,6 +57,12 @@ public class Library(
         db.settings().observeAll().map { rows -> rows.associate { it.key to it.value } }.stateIn(scope, SharingStarted.Eagerly, null)
     }
     internal val categorizing: Mutex = Mutex()
+    // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
+    internal val storeWrites: Channel<suspend () -> Unit> by lazy {
+        Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
+            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() } }.invokeOnCompletion { ch.close() }
+        }
+    }
     internal val refreshing: Refresh by lazy { Refresh(this) }
     /** Whether a refresh round runs and its progress, for every screen. */
     public val updates: StateFlow<UpdatesState> get() = refreshing.state
@@ -69,6 +76,10 @@ public class Library(
     /** How this platform finds other devices and what they call this one; set before [deviceSync] is first used. */
     @Volatile public var syncDiscovery: io.gitlab.marcosfariasdev.tyba.core.sync.Discovery = io.gitlab.marcosfariasdev.tyba.core.sync.NoDiscovery
     @Volatile public var platformDeviceName: String = "tyba"
+    /** This device's system as its peers show it, "Android 16 · Google Pixel 8"; the platform sets it. */
+    @Volatile public var platformDescription: String? = null
+    /** This build's version as its peers show it; the platform sets it. */
+    @Volatile public var appVersion: String? = null
     /** Device sync (ADR 0028). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName)

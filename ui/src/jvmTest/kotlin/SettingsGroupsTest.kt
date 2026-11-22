@@ -8,7 +8,7 @@ class SettingsGroupsTest {
         mapOf(
             CategoryGroup.WATCHING to listOf(SettingsCategory.PLAYBACK, SettingsCategory.LANGUAGE, SettingsCategory.DISTRACTIONS, SettingsCategory.INTEGRATIONS),
             CategoryGroup.LIBRARY to listOf(SettingsCategory.DATA, SettingsCategory.DOWNLOADS, SettingsCategory.UPDATES, SettingsCategory.EXTENSIONS),
-            CategoryGroup.APP to listOf(SettingsCategory.APPEARANCE, SettingsCategory.ACCESSIBILITY, SettingsCategory.DATA_SAVER, SettingsCategory.PRIVACY, SettingsCategory.DEVICES),
+            CategoryGroup.APP to listOf(SettingsCategory.APPEARANCE, SettingsCategory.ACCESSIBILITY, SettingsCategory.DATA_SAVER, SettingsCategory.PRIVACY, SettingsCategory.DEVICES, SettingsCategory.SHORTCUTS),
             CategoryGroup.ABOUT to listOf(SettingsCategory.ABOUT),
         ),
         SettingsCategory.entries.groupBy { it.group },

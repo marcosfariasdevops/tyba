@@ -34,11 +34,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -75,14 +72,16 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.localAddresses
+import io.gitlab.marcosfariasdev.tyba.core.sync.localNetwork
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOverview
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.saveable.rememberSaveable
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -90,12 +89,20 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
+    val sync = library.deviceSync
+    val overview by remember(sync) { sync.overview() }.collectAsState(null)
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(requestedDevicePage.value) { requestedDevicePage.value?.let { openId = it; requestedDevicePage.value = null } }
+    val open = overview?.peers?.firstOrNull { it.device.id == openId }
+    if (open != null) return DevicePage(library, open) { openId = null }
+    // why: the device was removed while its page was open
+    LaunchedEffect(overview, openId) { if (overview != null && openId != null && open == null) openId = null }
     Section(SettingsSection.THIS_DEVICE, shown) {
         ThisDeviceCard(library)
         LocalBackgroundReach.current?.let { ReachableRows(library, it) }
         RelaySwitch(library)
     }
-    Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(library) }
+    Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview) { openId = it } }
     Section(SettingsSection.SYNC_DATA, shown) { SyncDataChips(library) }
     Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
 }
@@ -123,6 +130,8 @@ private fun ThisDeviceCard(library: Library) {
     val port by sync.boundPort.collectAsState()
     var renaming by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    val addresses = remember(port) { port?.let { p -> localNetwork().filter { ':' !in it.address } .map { it to if (p == SYNC_PORT) it.address else "${it.address}:$p" } }.orEmpty() }
     val scope = rememberCoroutineScope()
     val shownName = name.value ?: library.platformDeviceName
     val syncLabel = stringResource(Setting.devicesSync.title)
@@ -159,8 +168,16 @@ private fun ThisDeviceCard(library: Library) {
                     Text(stringResource(if (paused.value) Res.string.sync_resume else Res.string.sync_pause_short))
                 }
             }
+            if (on.value && addresses.isNotEmpty()) {
+                Text(stringResource(Res.string.devices_this_addresses), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    addresses.forEach { (a, text) -> CopyChip(stringResource(if (a.vpn) Res.string.devices_address_vpn else Res.string.devices_address_lan), text, onContainer = true) }
+                }
+            }
+            if (on.value) CheckButton(running = false, onContainer = true, modifier = Modifier.testTag("check-connection")) { checking = true }
         }
     }
+    if (checking) NetworkCheckDialog(library) { checking = false }
     if (renaming) PlaylistNameDialog(
         stringResource(Setting.devicesName.title), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
         onConfirm = { n -> scope.launch { sync.rename(n) }; renaming = false }, onDismiss = { renaming = false },
@@ -221,23 +238,18 @@ private fun reachLine(on: Boolean, port: Int?, paused: Boolean): String {
 }
 
 @Composable
-private fun PairedDeviceRows(library: Library) {
-    val sync = library.deviceSync
-    val overview by remember(sync) { sync.overview() }.collectAsState(null)
-    val peers by remember(sync) { sync.peers() }.collectAsState(emptyList())
-    var open by remember { mutableStateOf<SyncDevice?>(null) }
+private fun PairedDeviceRows(overview: SyncOverview?, onOpen: (String) -> Unit) {
     val list = overview?.peers.orEmpty()
     if (overview != null && list.isEmpty()) SettingNote(stringResource(Res.string.devices_none))
     list.forEach { p ->
         Column(Modifier.testTag("device-${p.device.id}")) {
             SettingRow(
-                p.device.name, peerLine(p), onClick = { open = p.device },
-                leading = { Icon(if (looksLikePhone(p.device.name)) Icons.Default.Smartphone else Icons.Default.Computer, null) },
-            )
+                p.device.name, peerLine(p), onClick = { onOpen(p.device.id) },
+                leading = { Icon(deviceIcon(p), null) },
+            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             p.status.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter)) }
         }
     }
-    open?.let { d -> DeviceDialog(library, d, peers.firstOrNull { it.deviceId == d.id }) { open = null } }
 }
 
 // why: one line per device says whether it is there, when it last synced and what still waits, so the list needs no separate status section
@@ -302,7 +314,6 @@ private fun SyncDataChips(library: Library) {
             )
         }
     }
-    SettingNote(stringResource(Res.string.sync_types_note))
 }
 
 // why: plural rules pick by an Int; counts past it read as "many" all the same
@@ -312,53 +323,11 @@ private fun Long.toQuantity(): Int = coerceAtMost(Int.MAX_VALUE.toLong()).toInt(
 private fun ConnectionRows(library: Library) {
     val port by library.deviceSync.boundPort.collectAsState()
     var guide by remember { mutableStateOf(false) }
-    var checking by remember { mutableStateOf(false) }
     SettingRow(
         Setting.firewallTitle, stringResource(Res.string.firewall_hint, (port ?: SYNC_PORT).toString(), MDNS_PORT.toString()),
         Modifier.testTag("firewall"), onClick = { guide = !guide }, leading = { Icon(Icons.Default.Security, null) },
     ) { Icon(if (guide) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
     if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
-    val addresses = remember(port) { port?.let { p -> localAddresses().map { if (p == SYNC_PORT) it else "$it:$p" } }.orEmpty() }
-    SettingRow(
-        Setting.devicesAddresses,
-        if (addresses.isEmpty()) stringResource(Res.string.devices_addresses_off) else stringResource(Res.string.devices_addresses_hint),
-    ) {}
-    if (addresses.isNotEmpty()) SelectionContainer { SettingNote(addresses.joinToString("\n")) }
-    SettingRow(
-        Setting.devicesCheck, modifier = Modifier.testTag("check-connection"),
-        onClick = { checking = true }, leading = { Icon(Icons.Default.NetworkCheck, null) },
-    )
-    if (checking) NetworkCheckDialog(library) { checking = false }
-}
-
-// why: the group stores no device kind, and a guess only picks the icon; Android names carry the model, desktops a host name
-private fun looksLikePhone(name: String): Boolean =
-    listOf("pixel", "galaxy", "phone", "moto", "xiaomi", "redmi", "oneplus", "tablet", "tab ", "pad", "sm-").any { name.lowercase().contains(it) }
-
-@Composable
-private fun DeviceDialog(library: Library, device: SyncDevice, peer: SyncPeer?, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var address by remember(device.id) { mutableStateOf(peer?.address.orEmpty()) }
-    var confirmRemove by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(device.name, Modifier.semantics { heading() }) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth().testTag("device-address"), label = { Text(stringResource(Res.string.devices_vpn_address)) }, singleLine = true)
-                Text(stringResource(Res.string.devices_vpn_address_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = { ConfirmButton(stringResource(Res.string.devices_save), Icons.Default.Check, { scope.launch { library.deviceSync.setAddress(device.id, address) }; onDismiss() }) },
-        dismissButton = {
-            TextButton({ confirmRemove = true }) { Text(stringResource(Res.string.devices_remove), color = MaterialTheme.colorScheme.error) }
-        },
-    )
-    if (confirmRemove) ConfirmDialog(
-        stringResource(Res.string.devices_remove_title, device.name), stringResource(Res.string.devices_remove),
-        onConfirm = { scope.launch { library.deviceSync.remove(device.id) }; onDismiss() },
-        onDismiss = { confirmRemove = false }, text = stringResource(Res.string.devices_remove_body), destructive = true,
-    )
 }
 
 /** [link]: a scanned [PairLink] to pair with at once (Android opens tyba with it, ADR 0030). */

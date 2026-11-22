@@ -25,7 +25,8 @@ internal class FlushRule(private val size: Int = WRITE_BATCH, private val every:
  * The one write path for fetched feed items. In a single transaction it has three effects, in order:
  * 1. upserts [items] into the feed;
  * 2. appends the matching ones to every smart playlist ([collectSmart], ADR 0023);
- * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]).
+ * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
+ * 4. rebuilds the match groups of the linked creators in [items] ([rematchFor], ADR 0040).
  * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
  */
 internal suspend fun Library.storeFeed(items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {
@@ -35,6 +36,7 @@ internal suspend fun Library.storeFeed(items: List<FeedItem>, alongside: (suspen
             upsert(items)
             collectIntoSmartPlaylists(items)
             storeUploadGapsOf(items)
+            rematchFor(items)
             alongside?.invoke()
         }
     }

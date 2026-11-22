@@ -3,7 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -13,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val CODE = """globalThis.extension = { async uploads(id) { return { items: [] }; } };"""
@@ -66,6 +74,25 @@ class ManualTest {
         val code = """globalThis.extension = { async uploads(id) { if (id !== "0" && store.get("seen") !== String(Number(id) - 1)) throw new Error("lost " + id); store.set("seen", id); return { items: [] }; } };"""
         l.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
         repeat(40) { i -> l.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
+    }
+
+    @Test fun awaitingStoreWritesWaitsForAWriteStuckInTheDatabase() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        launch(Dispatchers.IO) { l.db.useWriterConnection { tx -> tx.immediateTransaction { held.complete(Unit); release.await() } } }
+        held.await()
+        DbExtensionStore("test.ext", emptyList(), l).set("seen", "1")
+        val flushed = async { l.awaitStoreWrites() }
+        try {
+            // why: the write cannot finish while the transaction holds the writer, so the wait must not either
+            assertNull(withTimeoutOrNull(300) { flushed.await() })
+        } finally {
+            release.complete(Unit)
+        }
+        flushed.await()
+        assertEquals("1", l.db.extensions().storeOf("test.ext").single().value)
     }
 
     @Test fun readsArchives() {
