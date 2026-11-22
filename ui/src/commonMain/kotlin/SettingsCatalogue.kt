@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 
@@ -165,6 +166,8 @@ internal class Setting private constructor(
         val firewallTitle = add(SettingsSection.CONNECTION, Res.string.firewall_title, searchOnly = Res.string.firewall_search_hint)
         val devicesAddresses = add(SettingsSection.CONNECTION, Res.string.devices_addresses, searchOnly = Res.string.devices_addresses_hint)
         val devicesCheck = add(SettingsSection.CONNECTION, Res.string.devices_check, Res.string.devices_check_hint)
+
+        val shortcuts: Map<Shortcut, Setting> = Shortcut.entries.associateWith { add(SettingsSection.SHORTCUTS, it.label) }
 
         val aboutChangelog = add(SettingsSection.ABOUT, Res.string.about_changelog, Res.string.about_changelog_hint)
         val aboutLicense = add(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint)
