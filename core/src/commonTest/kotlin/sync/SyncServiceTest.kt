@@ -77,6 +77,16 @@ class SyncServiceTest {
         assertTrue(a.sync.status.value.getValue(b.id()).connected)
     }
 
+    @Test fun bothSidesShowThePeersAddress() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        pair(a, b)
+        val dialer = eventually { a.sync.status.value[b.id()]?.takeIf { it.connected } }
+        val listener = eventually { b.sync.status.value[a.id()]?.takeIf { it.connected } }
+        assertEquals(b.address(), dialer.address)
+        assertEquals("127.0.0.1", listener.address)
+    }
+
     @Test fun aTypeSwitchedBackOnArrivesInFullBothWays() = runBlocking<Unit> {
         val a = node("A")
         val b = node("B")
