@@ -112,6 +112,8 @@ public data class SyncOverview(
 }
 
 private const val READ_TIMEOUT_MILLIS = 90_000
+// why: until a peer is admitted it holds one of MAX_UNADMITTED slots, so a silent stranger must lose it quickly
+private const val GREETING_TIMEOUT_MILLIS = 15_000
 private const val PAIRING_TIMEOUT_MILLIS = 180_000
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
 private const val CONNECT_TIMEOUT_MILLIS = 4_000
@@ -144,9 +146,10 @@ private class Connection(val socket: SSLSocket, val dialed: Boolean, onAdmitted:
     var peerHello: Message.Hello? = null
     private val pending = AtomicReference<(() -> Unit)?>(onAdmitted)
 
-    /** The peer is a group member: its frames may be as large as a sync page. */
+    /** The peer is a group member: its frames may be as large as a sync page, and it may stay quiet as long as a session allows. */
     fun admit() {
         channel.maxFrameBytes = MAX_FRAME_BYTES
+        if (!dialed) runCatching { socket.soTimeout = READ_TIMEOUT_MILLIS }
         pending.getAndSet(null)?.invoke()
     }
 
@@ -166,6 +169,8 @@ public class SyncService(
     private val platformName: String = "tyba",
     private val port: Int = SYNC_PORT,
     private val dialEveryMillis: Long = 15_000,
+    /** How long an accepted connection may take for the handshake and its first frame, before the peer is admitted. */
+    private val greetingTimeoutMillis: Int = GREETING_TIMEOUT_MILLIS,
     /** How a tunnel's target is dialed on this device; tests point it at a local server. */
     private val tunnelDial: (String, Int) -> Upstream = ::dialPublic,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched; the library decides what that means for what it derives. */
@@ -482,7 +487,7 @@ public class SyncService(
         try {
             val me = identity()
             if (!c.dialed) withContext(Dispatchers.IO) {
-                c.socket.soTimeout = READ_TIMEOUT_MILLIS
+                c.socket.soTimeout = greetingTimeoutMillis
                 c.socket.startHandshake()
             }
             c.peerCert = c.socket.session.peerCertificates.single() as X509Certificate

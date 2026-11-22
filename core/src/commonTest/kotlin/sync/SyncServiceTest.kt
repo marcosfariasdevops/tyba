@@ -32,9 +32,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class Node(name: String) {
+private class Node(name: String, greetingTimeoutMillis: Int = 15_000) {
     val library: Library = testLibrary(clock = { System.currentTimeMillis() })
-    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100)
+    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
@@ -64,9 +64,23 @@ private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity
 
 class SyncServiceTest {
     private val nodes = mutableListOf<Node>()
-    private fun node(name: String) = Node(name).also { nodes += it }
+    private fun node(name: String, greetingTimeoutMillis: Int = 15_000) = Node(name, greetingTimeoutMillis).also { nodes += it }
 
     @AfterTest fun stop() = runBlocking { nodes.forEach { it.sync.stop() } }
+
+    @Test fun idleConnectionsDoNotHoldOffPairing() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone", greetingTimeoutMillis = 300)
+        b.sync.start()
+        val port = b.sync.boundPort.first { it != null }!!
+        val idle = withContext(Dispatchers.IO) { List(4) { java.net.Socket("127.0.0.1", port) } }
+        try {
+            kotlinx.coroutines.delay(1_000)
+            pair(a, b)
+        } finally {
+            idle.forEach { runCatching { it.close() } }
+        }
+    }
 
     @Test fun pairedDevicesSyncBothWays() = runBlocking<Unit> {
         val a = node("Desktop")
