@@ -95,6 +95,7 @@ internal class Setting private constructor(
 
         val extReposTitle = add(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos)
         val extInstalledTitle = add(SettingsSection.INSTALLED, Res.string.ext_installed_title)
+        val sourceOrderTitle = add(SettingsSection.SOURCE_ORDER, Res.string.source_order_title, searchOnly = Res.string.source_order_hint)
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger)
         val extAvailableTitle = add(SettingsSection.AVAILABLE, Res.string.ext_available_title)

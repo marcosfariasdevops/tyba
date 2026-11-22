@@ -81,7 +81,7 @@ internal object Tables {
         Table("group_bans", BackupRole.Mapped(setOf("source", "creatorId"),
             mapOf("groupId" to "travels inside BGroup.banned; re-linked to the restored group's id, bans without a backed-up subscription are dropped")),
             SyncRole.Synced(), refs = listOf(Ref("user_groups", "groupId"))),
-        Table("linked_creators", BackupRole.Mapped(setOf("name", "avatarSource", "avatarCreatorId", "createdAtMillis"), mapOf("id" to NEW_IDS)),
+        Table("linked_creators", BackupRole.Mapped(setOf("name", "avatarSource", "avatarCreatorId", "createdAtMillis", "preferredSource"), mapOf("id" to NEW_IDS)),
             SyncRole.Synced(), IdPolicy.Random),
         Table("linked_members", BackupRole.Mapped(setOf("source", "creatorId"),
             mapOf("linkId" to "travels inside BCreator.members; re-linked to the restored creator", "position" to "the order of BCreator.members")),
@@ -112,6 +112,8 @@ internal object Tables {
         Table("feed_items", BackupRole.Left("cache; the next refresh refetches"), SyncRole.Synced()),
         Table("channel_cache", BackupRole.Left("cache"), SyncRole.Synced()),
         Table("item_categories", BackupRole.Left("cache; refetched by categorizing"), SyncRole.Synced()),
+        Table("feed_matches", BackupRole.Left("derived from the feed and the links (ADR 0040)"), SyncRole.Local("derived on each device from its feed, links and source order"),
+            refs = listOf(Ref("linked_creators", "linkId"))),
 
         Table("downloads", BackupRole.Mapped(
             setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis"),

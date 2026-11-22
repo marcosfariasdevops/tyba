@@ -11,4 +11,17 @@
     <string name="bookmarks_saved">Bookmark saved at %1$s</string>
     <string name="bookmarks_go">Go to bookmark</string>
     <string name="bookmarks_no_note">No note</string>
+    <string name="bookmarks_by_channel">By channel</string>
+    <string name="bookmarks_all">All</string>
+    <string name="bookmarks_unknown_channel">Unknown channel</string>
+    <string name="bookmarks_play_from">Play from %1$s</string>
+    <string name="bookmarks_show">Show bookmarks</string>
+    <plurals name="bookmarks_count">
+        <item quantity="one">%1$d bookmark</item>
+        <item quantity="other">%1$d bookmarks</item>
+    </plurals>
+    <plurals name="bookmarks_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>
