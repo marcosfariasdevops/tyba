@@ -38,6 +38,10 @@ Feed, History, Settings and Browse search the same way: a pill field in the scre
 
 The Feed is Material's supporting-pane layout (ADR 0046). The grid is the main pane and the View options (Filter, Layout, Actions) are its supporting pane. On a two-pane window (840dp and up) the pane sits beside the feed and can be dragged wider or narrower; the View button and the pane's close button hide or show it, remembered per device. On a one-pane window the View button lifts the pane over the feed as a bottom sheet, which drags taller and closes with back, a tap on the scrim or its close button. The feed's margins follow the window class (16dp compact, 24dp from medium).
 
+## Player panel
+
+The expanded player is Material's supporting-pane layout too. The video with its controls, details and comments is the main pane; the side panel (Comments or Chat, Parts, Chapters, Transcript, Bookmarks, Up next, Queue) is the supporting pane, opened and closed by the panel button. On a two-pane window (840dp and up) it sits beside the video, starts open and drags between 360, 480 and 640dp; theater and fullscreen hide it. On a one-pane window the panel button lifts it as a bottom sheet under the video, without a scrim so the video stays usable; it starts closed, drags taller, and back or Esc close it before they leave the player.
+
 ## Desktop window
 
 The desktop window is undecorated. In the rail layouts a strip of chrome above the content card holds minimize, maximize/restore and close and is the drag area; in the bottom-bar layout, and over the expanded player, a slim title bar with the wordmark takes its place. Drag it to move the window, double-click it to maximize or restore. The player floats as a card over the content from medium width. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.
