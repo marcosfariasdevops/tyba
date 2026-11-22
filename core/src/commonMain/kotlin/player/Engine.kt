@@ -54,6 +54,8 @@ public data class EngineState(
     val loaded: Boolean = false,
     // why: an engine reports a position while it still opens the source (0, the requested start, or the previous source's); only after this does it follow the picture
     val started: Boolean = false,
+    /** The loaded source's first video frame is on screen; false from [PlayerEngine.load] until then, so the surface can stay black instead of showing the previous item's last frame. */
+    val rendered: Boolean = false,
     val positionMillis: Long = 0,
     /** For live: the end of the seekable window. */
     val durationMillis: Long? = null,
@@ -90,7 +92,7 @@ public sealed interface EngineEvent {
 /**
  * The platform player: Media3 on Android, libmpv on desktop. All calls are made from the main thread.
  * Every engine follows the same rules (checked by EngineContract): [setVolume] unmutes; mute and volume carry over
- * to the next [load]; [EngineEvent.Ended] fires once per source; [EngineState.started] stays false until frames advance.
+ * to the next [load]; [EngineEvent.Ended] fires once per source; [EngineState.started] stays false until frames advance; [EngineState.rendered] is false after each [load] until the first frame is drawn.
  */
 public interface PlayerEngine {
     public val state: StateFlow<EngineState>
