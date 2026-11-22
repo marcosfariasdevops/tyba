@@ -48,6 +48,9 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.io.encoding.Base64
@@ -113,6 +116,7 @@ private const val PAIRING_TIMEOUT_MILLIS = 180_000
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
 private const val CONNECT_TIMEOUT_MILLIS = 4_000
 private const val PRUNE_EVERY_MILLIS = 6 * 60 * 60 * 1000L
+private const val MAX_UNADMITTED = 4
 
 /** "host", "host:port", "[v6]:port" or "[v6]"; null when it is not one. */
 public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketAddress? {
@@ -131,13 +135,24 @@ public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketA
     return InetSocketAddress.createUnresolved(host, p)
 }
 
-private class Connection(val socket: SSLSocket, val dialed: Boolean) {
+/** [onAdmitted] runs once, when the peer is [admit]ted or the connection closes before. */
+private class Connection(val socket: SSLSocket, val dialed: Boolean, onAdmitted: () -> Unit = {}) {
     val channel = SocketChannel(socket)
     lateinit var peerCert: X509Certificate
     lateinit var peerId: String
     var peerName: String = ""
+    private val pending = AtomicReference<(() -> Unit)?>(onAdmitted)
 
-    fun close() = channel.close()
+    /** The peer is a group member: its frames may be as large as a sync page. */
+    fun admit() {
+        channel.maxFrameBytes = MAX_FRAME_BYTES
+        pending.getAndSet(null)?.invoke()
+    }
+
+    fun close() {
+        pending.getAndSet(null)?.invoke()
+        channel.close()
+    }
 }
 
 /**
@@ -167,6 +182,7 @@ public class SyncService(
     private val restarting = ConcurrentHashMap.newKeySet<String>()
     private val _sent = MutableStateFlow<Map<String, Pair<Long, Set<String>>>>(emptyMap())
     private val seenLock = Mutex()
+    private val unadmitted = AtomicInteger()
 
     private val _port = MutableStateFlow<Int?>(null)
     /** The port this device listens on while it runs. */
@@ -180,7 +196,10 @@ public class SyncService(
     private val session = SyncSession(store, dao, library.clock, local)
     private val _pairing = MutableStateFlow<PairingState?>(null)
     public val pairing: StateFlow<PairingState?> = _pairing.asStateFlow()
-    private var answer: CompletableDeferred<Boolean>? = null
+    /** The peer whose code [pairing] shows, and where the user's answer goes. */
+    private var answer: Pair<String, CompletableDeferred<Boolean>>? = null
+    /** One pairing exchange at a time, dialed or answered. */
+    private val pairingBusy = AtomicBoolean(false)
     private val _paused = MutableStateFlow(0L)
     /** Bumped when a peer starts playing, so this device pauses (handoff). */
     public val pauseRequests: StateFlow<Long> = _paused.asStateFlow()
@@ -266,7 +285,7 @@ public class SyncService(
     }
 
     public fun closePairing() {
-        answer?.complete(false)
+        answer?.second?.complete(false)
         _pairing.value = null
     }
 
@@ -285,26 +304,34 @@ public class SyncService(
 
     /**
      * Dials [addresses] in turn, until one answers, to pair; the outcome arrives in [pairing].
-     * With [expect], an address that leads to another device is skipped (a scanned [PairLink]).
+     * With [expect], an address that leads to another device is skipped (a scanned [PairLink]). Does nothing while a pairing runs.
      */
     public suspend fun pair(vararg addresses: String, expect: String? = null) {
         start()
+        if (!pairingBusy.compareAndSet(false, true)) return
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }
-        if (targets.isEmpty()) return run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
+        if (targets.isEmpty()) {
+            pairingBusy.set(false)
+            return run { _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE) }
+        }
         _pairing.value = PairingState.Connecting(targets.first().first)
         scope.launch {
-            for ((address, target) in targets) {
-                val c = connect(target) ?: continue
-                if (expect != null && deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != expect) { c.close(); continue }
-                handle(c, pairing = true, expect = expect, address = address)
-                return@launch
+            try {
+                for ((address, target) in targets) {
+                    val c = connect(target) ?: continue
+                    if (expect != null && deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != expect) { c.close(); continue }
+                    handle(c, pairing = true, expect = expect, address = address)
+                    return@launch
+                }
+                _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE)
+            } finally {
+                pairingBusy.set(false)
             }
-            _pairing.value = PairingState.Failed(PairingFailure.UNREACHABLE)
         }
     }
 
-    /** The user's answer to "do the codes match?". */
-    public fun answer(accepted: Boolean) { answer?.complete(accepted) }
+    /** The user's answer to "do the codes match?" for [PairingState.Compare.peerId]; ignored when another peer's code is shown. */
+    public fun answer(peerId: String, accepted: Boolean) { answer?.takeIf { it.first == peerId }?.second?.complete(accepted) }
 
     public suspend fun remove(deviceId: String) {
         dao.deleteDevice(deviceId)
@@ -356,7 +383,12 @@ public class SyncService(
     private suspend fun acceptLoop(s: SSLServerSocket) {
         while (scope.isActive) {
             val socket = try { withContext(Dispatchers.IO) { s.accept() as SSLSocket } } catch (e: SocketException) { return }
-            scope.launch { handle(Connection(socket, dialed = false), pairing = false, expect = null, address = null) }
+            if (unadmitted.incrementAndGet() > MAX_UNADMITTED) {
+                unadmitted.decrementAndGet()
+                runCatching { socket.close() }
+                continue
+            }
+            scope.launch { handle(Connection(socket, dialed = false) { unadmitted.decrementAndGet() }, pairing = false, expect = null, address = null) }
         }
     }
 
@@ -458,7 +490,7 @@ public class SyncService(
             c.peerCert = c.socket.session.peerCertificates.single() as X509Certificate
             c.peerId = deviceIdOf(c.peerCert)
             if (c.peerId == me.id || (expect != null && c.peerId != expect)) return
-            val pairingOpen = _pairing.value == PairingState.Open
+            val pairingOpen = _pairing.value == PairingState.Open && !pairingBusy.get()
             val greeting = greet(c.channel, Message.Hello(name(), DB_VERSION, pairing = if (c.dialed) pairing else pairingOpen)) ?: return
             val hello = greeting.hello
             c.peerName = hello.name
@@ -471,8 +503,9 @@ public class SyncService(
             if (wantsPairing) {
                 when {
                     c.dialed && !hello.pairing -> _pairing.value = PairingState.Failed(PairingFailure.CLOSED)
-                    !c.dialed && !pairingOpen -> c.channel.send(Message.Bye(BYE_PAIRING_CLOSED))
-                    else -> runPairing(c, me, address)
+                    c.dialed -> runPairing(c, me, address)
+                    !pairingOpen || !pairingBusy.compareAndSet(false, true) -> c.channel.send(Message.Bye(BYE_PAIRING_CLOSED))
+                    else -> try { runPairing(c, me, address) } finally { pairingBusy.set(false) }
                 }
                 return
             }
@@ -480,6 +513,7 @@ public class SyncService(
                 c.channel.send(Message.Bye(BYE_NOT_PAIRED))
                 return
             }
+            c.admit()
             if (!register(c, me.id)) return
             try {
                 connected(c, address)
@@ -557,7 +591,7 @@ public class SyncService(
             c.channel, c.dialed, me.certificate, c.peerCert,
             ask = { code ->
                 val asked = CompletableDeferred<Boolean>()
-                answer = asked
+                answer = c.peerId to asked
                 _pairing.value = PairingState.Compare(code, c.peerId, c.peerName)
                 withTimeoutOrNull(ANSWER_TIMEOUT_MILLIS) { asked.await() }
             },

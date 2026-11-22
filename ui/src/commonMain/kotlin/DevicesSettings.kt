@@ -371,15 +371,15 @@ internal fun PairDialog(library: Library, link: String? = null, onDismiss: () ->
             }
         },
         confirmButton = {
-            when (state) {
-                is PairingState.Compare -> ConfirmButton(stringResource(Res.string.pair_match), Icons.Default.Check, { sync.answer(true) }, Modifier.testTag("pair-match"))
+            when (val s = state) {
+                is PairingState.Compare -> ConfirmButton(stringResource(Res.string.pair_match), Icons.Default.Check, { sync.answer(s.peerId, true) }, Modifier.testTag("pair-match"))
                 is PairingState.Failed -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { scope.launch { sync.openPairing() } })
                 else -> ConfirmButton(stringResource(Res.string.pair_close), Icons.Default.Close, onDismiss)
             }
         },
         dismissButton = {
-            when (state) {
-                is PairingState.Compare -> TextButton({ sync.answer(false) }) { Text(stringResource(Res.string.pair_no_match)) }
+            when (val s = state) {
+                is PairingState.Compare -> TextButton({ sync.answer(s.peerId, false) }) { Text(stringResource(Res.string.pair_no_match)) }
                 is PairingState.Failed -> TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
                 is PairingState.Paired, null, PairingState.Open -> {}
                 else -> TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
