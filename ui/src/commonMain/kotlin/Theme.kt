@@ -183,6 +183,7 @@ internal object Sizes {
     val emptyIcon = 56.dp
     val progressBar = 3.dp
     val playlistCard = 300.dp // minimum width of a cell in the playlists grid
+    val bookmarkItemCard = 340.dp // minimum width of a cell in a channel's bookmarks grid
     val compactCard = 170.dp // below this a card drops its meta extras
     val largeCard = 600.dp // from this width a single-column card uses the larger type
     val singleCardMax = 960.dp
