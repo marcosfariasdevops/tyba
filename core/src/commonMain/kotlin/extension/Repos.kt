@@ -13,11 +13,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 public fun normalizeRepoUrl(input: String): String {
     val s = input.trim()
@@ -56,29 +53,31 @@ public sealed interface InstallResult {
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
 
 
-private val writes = Dispatchers.IO.limitedParallelism(1)
-
 internal class DbExtensionStore(
     private val extensionId: String,
     initial: List<StoredValue>,
     private val library: Library,
 ) : ExtensionStore {
     private val map = initial.associate { it.key to it.value }.toMutableMap()
-    private val scope: CoroutineScope get() = library.scope
 
     override fun get(key: String): String? = map[key]
 
     override fun set(key: String, value: String?) {
         if (value == null) map.remove(key) else map[key] = value
         val dao = library.db.extensions()
-        scope.launch(writes) { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
+        library.storeWrites.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
     }
+}
+
+/** Returns once every store write queued before the call is in the database. */
+internal suspend fun Library.awaitStoreWrites() {
+    CompletableDeferred<Unit>().also { done -> storeWrites.send { done.complete(Unit) } }.await()
 }
 
 public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = null): ExtensionRuntime? {
     val dao = db.extensions()
-    // why: a store's writes are queued fire-and-forget, so wait for them or a new runtime reads stale values
-    withContext(writes) {}
+    // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
+    awaitStoreWrites()
     val ext = dao.installed(extensionId) ?: return null
     val verified = if (ext.isLocal) {
         parseUnsignedExtension(ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray()).let { VerifiedExtension(it.manifest, ext.code) }
