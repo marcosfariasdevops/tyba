@@ -25,4 +25,7 @@
     <plurals name="stats_over_days">
         <item quantity="other">共 %1$d 天</item>
     </plurals>
+    <string name="history_device_all">全部</string>
+    <string name="history_device_this">本设备</string>
+    <string name="history_device_unknown">更早（未知设备）</string>
 </resources>

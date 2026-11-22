@@ -31,7 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.core.library.DeviceChoice
+import io.gitlab.marcosfariasdev.tyba.core.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryDay
+import io.gitlab.marcosfariasdev.tyba.core.library.deviceChoices
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -66,7 +69,11 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     var showStats by rememberSaveable { mutableStateOf(false) }
     var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing watched"
-    val entries by remember(query) { library.history(query) }.collectAsState(null)
+    var device by remember { mutableStateOf<DeviceFilter>(DeviceFilter.All) }
+    val devices by remember { library.deviceChoices() }.collectAsState(emptyList())
+    // why: a chip that went away (a removed device with no entries left) falls back to All
+    val filter = device.takeIf { d -> d == DeviceFilter.All || devices.any { it.filter == d } } ?: DeviceFilter.All
+    val entries by remember(query, filter) { library.history(query, filter) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
     val paused = rememberPref(library, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
@@ -86,8 +93,9 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         HistoryViewChips(showStats, { showStats = it }, period, { period = it })
+        if (devices.isNotEmpty()) DeviceChips(devices, filter) { device = it }
         if (showStats) {
-            WatchStatsView(library, period)
+            WatchStatsView(library, period, filter)
             return@Column
         }
         val current = entries
@@ -136,6 +144,25 @@ private fun HistoryViewChips(showStats: Boolean, onShowStats: (Boolean) -> Unit,
         if (showStats) {
             VerticalDivider(Modifier.height(24.dp))
             StatsPeriod.entries.forEach { p -> FilterChip(p == period, { onPeriod(p) }, { Text(stringResource(p.label)) }) }
+        }
+    }
+}
+
+/** All, then one chip per device (ADR 0039). */
+@Composable
+private fun DeviceChips(devices: List<DeviceChoice>, selected: DeviceFilter, onSelect: (DeviceFilter) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(selected == DeviceFilter.All, { onSelect(DeviceFilter.All) }, { Text(stringResource(Res.string.history_device_all)) })
+        devices.forEach { d ->
+            val label = when {
+                d.thisDevice -> stringResource(Res.string.history_device_this)
+                d.filter == DeviceFilter.Unknown -> stringResource(Res.string.history_device_unknown)
+                else -> d.name.orEmpty()
+            }
+            FilterChip(selected == d.filter, { onSelect(d.filter) }, { Text(label) })
         }
     }
 }
