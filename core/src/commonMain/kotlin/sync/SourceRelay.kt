@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -117,7 +118,7 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
         RelayRoute.Off -> null
         is RelayRoute.Through -> r.deviceId.takeIf(peers::relays) ?: throw RelayUnavailable(peers.name(r.deviceId))
         RelayRoute.Auto -> active[source]?.let { d ->
-            if (peers.relays(d)) d else null.also { forget(source, d) }
+            if (peers.relays(d) && !proxySet()) d else null.also { forget(source, d) }
         }
     }
 
@@ -140,13 +141,15 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
 
     /**
      * After [w]'s operation failed with [e]: true when it should run again, now through a peer. Only on the automatic route, only
-     * when it looked blocked (a 403 or 429, or a block message), only once, and only with a connected peer that relays and has the source.
+     * when it looked blocked (a 403 or 429, or a block message), only once, only with no proxy set on this device, and only with a connected peer
+ * that relays and has the source.
      * A second failure puts the source back on direct.
      */
     public suspend fun reroute(w: RelayWatch, e: Throwable): Boolean {
         w.peer?.let { forget(w.source, it); return false }
         if (library.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
         if ((blocks[w.source]?.get() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
+        if (proxySet()) return false
         val candidates = peers.relaying(w.source)
         val peer = lastWorked[w.source]?.takeIf { it in candidates } ?: candidates.firstOrNull() ?: return false
         active[w.source] = peer
@@ -159,6 +162,9 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
     public fun succeeded(w: RelayWatch) {
         w.peer?.let { lastWorked[w.source] = it }
     }
+
+    // why: a peer's requests leave from its own address, around the proxy set here (ADR 0024); only a route the user picked goes through one then
+    private suspend fun proxySet(): Boolean = library.prefValue(ProxyPref) != null
 
     private fun forget(source: String, peer: String) {
         if (active.remove(source, peer)) _moved.update { it - source }
