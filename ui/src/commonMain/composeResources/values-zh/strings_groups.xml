@@ -19,6 +19,7 @@
     <string name="groups_channels">频道</string>
     <string name="groups_also_in">同时属于：%1$s</string>
     <string name="groups_all_channels_hint">所有符合上述类型和来源的订阅</string>
+    <string name="groups_pick">选择要编辑的分组，或新建一个</string>
     <string name="groups_discard_title">放弃更改？</string>
     <string name="groups_discard_confirm">放弃</string>
     <string name="groups_yours">你的分组</string>

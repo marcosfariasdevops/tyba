@@ -12,7 +12,6 @@ internal object Routes {
     // why: under the feed's route, so the nav keeps Feed selected and reselecting Feed returns to its root (#9)
     const val SUBSCRIPTIONS = "feed/subscriptions"
     const val GROUPS = "feed/subscriptions/groups"
-    const val GROUP_EDITOR = "feed/subscriptions/groups/edit"
     const val LIBRARY = "library"
     const val BROWSE = "browse"
     const val SETTINGS = "settings"
@@ -46,15 +45,11 @@ internal class Navigator(
     private val playerExpanded: KMutableProperty0<Boolean>,
     lastDestination: Destination = Destination.Feed,
     settingsSection: SettingsSection? = null,
-    editedGroup: Long? = null,
 ) {
     /** The destination the user is in, or was in before Settings. */
     var lastDestination by mutableStateOf(lastDestination)
         private set
     var settingsSection by mutableStateOf(settingsSection)
-    /** The group the group editor shows; null for a new one. */
-    var editedGroup by mutableStateOf(editedGroup)
-        private set
     private var here by mutableStateOf(stack.top)
 
     private val reselectedRoutes = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -103,7 +98,6 @@ internal class Navigator(
 
     fun openSubscriptions() = open(Routes.SUBSCRIPTIONS, singleTop = true)
     fun openGroups() = open(Routes.GROUPS)
-    fun editGroup(id: Long?) { editedGroup = id; open(Routes.GROUP_EDITOR) }
     fun openFailedSubscriptions() = open(Routes.FAILED_SUBSCRIPTIONS, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openCreator(r: CreatorRoute) = open(r)

@@ -219,8 +219,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         // why: recomposes on every back-stack change, which the navigator hears about below
         nav.currentBackStackEntryAsState().value
         val navigator = rememberSaveable(nav, player, saver = listSaver(
-            save = { listOf(it.lastDestination.name, it.settingsSection?.name, it.editedGroup) },
-            restore = { Navigator(NavControllerStack(nav), player::expanded, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf), it[2] as Long?) },
+            save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
+            restore = { Navigator(NavControllerStack(nav), player::expanded, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf)) },
         )) { Navigator(NavControllerStack(nav), player::expanded) }
         navigator.onStackChanged()
         val inSettings = navigator.inSettings
@@ -313,8 +313,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                     )
                                 }
                                 composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
-                                composable(Routes.GROUPS) { GroupsScreen(library, onEdit = navigator::editGroup, onBack = back) }
-                                composable(Routes.GROUP_EDITOR) { GroupEditorScreen(library, navigator.editedGroup, onBack = back) }
+                                composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
                                 composable(Routes.BROWSE) { BrowseScreen(library, search) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }

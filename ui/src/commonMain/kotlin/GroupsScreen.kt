@@ -35,12 +35,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -121,12 +119,103 @@ import io.gitlab.marcosfariasdev.tyba.core.library.moveGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.semantics.selected
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
-fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) {
+fun GroupsScreen(library: Library, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var deleting by remember { mutableStateOf<Group?>(null) }
+    // why: ADR 0046, Material's list-detail layout: the groups are the list pane, the group being edited is the detail pane (its content key is the group id, [NEW_GROUP] for a new one); beside each other where the window has room for two panes, one at a time otherwise
+    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    val panes = rememberListDetailPaneScaffoldNavigator<Long>(scaffoldDirective = directive)
+    val selected = panes.currentDestination?.contentKey
+    var dirty by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // why: on two panes the history can hold several groups, and closing the editor means back to the list, not to the group opened before
+    suspend fun closeEditor() { while (panes.currentDestination?.contentKey != null && panes.navigateBack(BackNavigationBehavior.PopLatest)) Unit }
+    fun discardingDraft(go: () -> Unit) { if (dirty) pending = go else go() }
+    fun edit(id: Long) { if (id != selected) discardingDraft { scope.launch { panes.navigateTo(ListDetailPaneScaffoldRole.Detail, id) } } }
+    fun leaveEditor() = discardingDraft { scope.launch { closeEditor() } }
+    BackHandler(enabled = selected != null) { leaveEditor() }
+
+    ListDetailPaneScaffold(
+        directive = directive,
+        scaffoldState = panes.scaffoldState,
+        listPane = {
+            AnimatedPane(Modifier.testTag("groups-list-pane").preferredWidth(GROUPS_LIST_WIDTH)) {
+                GroupsList(library, selected, onBack, onEdit = { edit(it ?: NEW_GROUP) }, onDelete = { deleting = it })
+            }
+        },
+        detailPane = {
+            AnimatedPane(Modifier.testTag("group-detail-pane")) {
+                if (selected == null) EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_pick), Modifier.testTag("group-detail-empty"))
+                else key(selected) {
+                    GroupEditorScreen(library, selected.takeIf { it != NEW_GROUP }, onDone = { scope.launch { closeEditor() } }, onLeave = ::leaveEditor, onDirty = { dirty = it })
+                }
+            }
+        },
+        paneExpansionState = rememberPaneExpansionState(keyProvider = panes.scaffoldValue, anchors = GroupsPaneAnchors),
+        paneExpansionDragHandle = { state ->
+            val interaction = remember { MutableInteractionSource() }
+            VerticalDragHandle(
+                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("groups-pane-handle"),
+                interactionSource = interaction,
+            )
+        },
+    )
+
+    deleting?.let { g ->
+        ConfirmDialog(
+            title = stringResource(Res.string.groups_delete_title),
+            text = stringResource(Res.string.groups_delete_body, g.name),
+            confirmLabel = stringResource(Res.string.common_delete),
+            destructive = true,
+            onConfirm = { scope.launch { library.deleteGroup(g.id); if (selected == g.id) { dirty = false; closeEditor() } } },
+            onDismiss = { deleting = null },
+        )
+    }
+    pending?.let { go ->
+        ConfirmDialog(
+            title = stringResource(Res.string.groups_discard_title),
+            confirmLabel = stringResource(Res.string.groups_discard_confirm),
+            destructive = true,
+            onConfirm = { pending = null; dirty = false; go() },
+            onDismiss = { pending = null },
+        )
+    }
+}
+
+private const val NEW_GROUP = -1L
+private val GROUPS_LIST_WIDTH = 360.dp
+
+// why: the list pane's width snaps to narrow, the usual list width, or wide
+private val GroupsPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromStart(280.dp),
+    PaneExpansionAnchor.Offset.fromStart(GROUPS_LIST_WIDTH),
+    PaneExpansionAnchor.Offset.fromStart(520.dp),
+)
+
+@Composable
+private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, onEdit: (Long?) -> Unit, onDelete: (Group) -> Unit) {
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val mode by remember { library.categoryMode() }.collectAsState(null)
@@ -134,12 +223,13 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    var deleting by remember { mutableStateOf<Group?>(null) }
     var channelsOf by remember { mutableStateOf<Group?>(null) }
     val density by remember { library.density(LayoutScreen.GROUPS) }.collectAsState(null)
     val d = density ?: LayoutScreen.GROUPS.default
+    val margin = LocalShell.current.window.windowMargin
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
+    // why: the grid's column count follows the list pane's own width, not the window's
     val width = maxWidth
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(Res.string.groups_title), onBack) {
@@ -155,13 +245,13 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
             groups.isEmpty() && categories.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
             else -> LazyVerticalGrid(
                 GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt())), Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
+                contentPadding = PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = Spacing.lg),
             ) {
                 if (categories.isNotEmpty()) {
-                    item(key = "h/groups", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(Res.string.groups_yours), Spacing.sm) }
+                    item(key = "h/groups", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(Res.string.groups_yours), 0.dp) }
                     if (groups.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
                         Text(
-                            stringResource(Res.string.groups_yours_none), Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                            stringResource(Res.string.groups_yours_none), Modifier.padding(vertical = Spacing.xs),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -177,19 +267,19 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
                     ).joinToString(" · ")
                     val trailing: @Composable () -> Unit = {
                         ReorderButtons(i > 0, i < groups.lastIndex, { scope.launch { library.moveGroup(g.id, i - 1) } }, { scope.launch { library.moveGroup(g.id, i + 1) } })
-                        GroupMenu(onEdit = { onEdit(g.id) }, onDelete = { deleting = g })
+                        GroupMenu(onEdit = { onEdit(g.id) }, onDelete = { onDelete(g) })
                     }
                     GroupEntry(
                         d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
-                        stringResource(Res.string.groups_edit), { onEdit(g.id) }, trailing = trailing,
+                        stringResource(Res.string.groups_edit), { onEdit(g.id) }, selected = g.id == selected, trailing = trailing,
                     )
                 }
                 if (categories.isNotEmpty()) {
                     item(key = "h/categories", span = { GridItemSpan(maxLineSpan) }) {
                         Column {
-                            SectionHeader(stringResource(Res.string.groups_categories), Spacing.sm)
+                            SectionHeader(stringResource(Res.string.groups_categories), 0.dp)
                             Text(
-                                stringResource(Res.string.groups_categories_hint), Modifier.padding(horizontal = Spacing.sm),
+                                stringResource(Res.string.groups_categories_hint),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -223,16 +313,6 @@ fun GroupsScreen(library: Library, onEdit: (Long?) -> Unit, onBack: () -> Unit) 
     }
     }
 
-    deleting?.let { g ->
-        ConfirmDialog(
-            title = stringResource(Res.string.groups_delete_title),
-            text = stringResource(Res.string.groups_delete_body, g.name),
-            confirmLabel = stringResource(Res.string.common_delete),
-            destructive = true,
-            onConfirm = { scope.launch { library.deleteGroup(g.id) } },
-            onDismiss = { deleting = null },
-        )
-    }
     channelsOf?.let { c ->
         CategoryChannelsDialog(
             categoryLabelOrSourceName(c.name), grouped?.membersOf(c.id).orEmpty(),
@@ -256,9 +336,11 @@ private const val SHOWN_AVATARS = 4
 private fun GroupEntry(
     list: Boolean, name: String, channels: String, summary: String, avatars: List<Subscription>, total: Int,
     clickLabel: String, onClick: () -> Unit, dimmed: Boolean = false, icon: ImageVector = Icons.AutoMirrored.Outlined.Label,
-    trailing: @Composable () -> Unit,
+    selected: Boolean = false, trailing: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // why: beside the editor the list says which group it shows
+    val tone = if (selected) MaterialTheme.colorScheme.secondaryContainer else hoverTone(interaction)
     val fade = if (dimmed) Modifier.alpha(DIMMED) else Modifier
     val text: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
@@ -268,8 +350,8 @@ private fun GroupEntry(
         }
     }
     if (list) Row(
-        Modifier.testTag("group-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
-            .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
+        Modifier.testTag("group-row").fillMaxWidth().semantics { this.selected = selected }.background(tone).clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+            .padding(vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(fade) {
@@ -280,7 +362,7 @@ private fun GroupEntry(
         trailing()
     }
     else Column(
-        Modifier.testTag("group-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+        Modifier.testTag("group-card").semantics { this.selected = selected }.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(tone)
             .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick).padding(Spacing.sm),
     ) {
         val ring = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -381,16 +463,19 @@ private enum class ChannelFilter(val label: StringResource) {
     MATCHED(Res.string.groups_filter_matched), ADDED(Res.string.groups_filter_added), BANNED(Res.string.groups_filter_banned),
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+/**
+ * The detail pane of the Groups list-detail layout: edits the group [groupId] (a new one when null).
+ * [onDone] is after saving, [onLeave] the back arrow, and [onDirty] says whether there are unsaved changes, so the screen can ask before dropping them.
+ */
 @Composable
-fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
+fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLeave: () -> Unit = onDone, onDirty: (Boolean) -> Unit = {}) {
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     // why: the preview needs item categories even before a saved rule asks for them
     val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
     val title = stringResource(if (groupId == null) Res.string.groups_new else Res.string.groups_edit)
     val model = grouped
     if (model == null) {
-        Column(Modifier.fillMaxSize()) { AppBar(title, onBack) }
+        Column(Modifier.fillMaxSize()) { AppBar(title, onLeave) }
         return
     }
     val allSubs = model.subscriptions
@@ -417,11 +502,11 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     var filters by rememberSaveable(stateSaver = FiltersSaver) { mutableStateOf(setOf(ChannelFilter.MATCHED, ChannelFilter.ADDED)) }
     var query by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var confirmDiscard by remember { mutableStateOf(false) }
     val rule = GroupRule(fields, ruleText, regex).takeIf { it.isActive }
     val dirty = name != start.name || types != start.types || sources != start.sources || all != start.allChannels ||
         rule != start.rule || added != startAdded || banned != startBanned || excluded != startExcluded
-    val leave = { if (dirty) confirmDiscard = true else onBack() }
+    LaunchedEffect(dirty) { onDirty(dirty) }
+    DisposableEffect(Unit) { onDispose { onDirty(false) } }
     val withCategories = remember(model, categories) { model.copy(channelCategories = categories) }
     val ruleMatched = remember(withCategories, rule) { rule?.let(withCategories::matching).orEmpty() }
     fun siblings(key: SubKey) = links.siblings(key)
@@ -461,25 +546,25 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     val rows = remember(shown, members, query) { val picked = members.mapTo(HashSet()) { it.key }; pickerRows(shown, { it in picked }, query) }
     val bannedRows = remember(bannedSubs, query) { pickerRows(bannedSubs, { false }, query) }
     val shell = LocalShell.current
+    val margin = shell.window.windowMargin
     val open = { sub: Subscription -> shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
-    BackHandler(enabled = dirty) { confirmDiscard = true }
 
     Column(Modifier.fillMaxSize()) {
-        AppBar(title, leave) {
+        AppBar(title, onLeave) {
             ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
                 scope.launch {
                     try {
                         if (groupId == null) library.createGroup(name, types, sources, all, added, if (all) null else rule, banned, excluded)
                         else library.updateGroup(start.copy(name = name, types = types, sources = sources, allChannels = all).withRule(if (all) null else rule), added, banned, excluded)
-                        onBack()
+                        onDone()
                     } catch (e: IllegalArgumentException) {
                         error = e.errorText()
                     }
                 }
             })
         }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= Sizes.twoPane
+        // why: the editor is one column on every window; the pane scaffold gives it its width, and the list pane its neighbour
+        Box(Modifier.fillMaxSize()) {
             val formItems: LazyListScope.() -> Unit = {
                 item {
                     OutlinedTextField(
@@ -568,25 +653,16 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                     }
                 } else item { Hint(stringResource(Res.string.groups_all_channels_hint)) }
             }
-            if (!wide) LazyColumn(Modifier.testTag("group-editor-list").align(Alignment.TopCenter).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
+            LazyColumn(
+                Modifier.testTag("group-editor-list").align(Alignment.TopCenter).widthIn(max = Sizes.formMax).fillMaxSize(),
+                // why: the items keep the 16dp gutter; what the window margin adds beyond it goes here (16dp compact, 24dp from medium)
+                contentPadding = PaddingValues(start = margin - Spacing.gutter, end = margin - Spacing.gutter, bottom = Spacing.lg),
+            ) {
                 formItems()
                 channelItems()
             }
-            else Row(Modifier.fillMaxSize()) {
-                LazyColumn(Modifier.width(Sizes.formMax.coerceAtMost(this@BoxWithConstraints.maxWidth * 0.45f)).fillMaxHeight(), contentPadding = PaddingValues(bottom = Spacing.lg)) { formItems() }
-                VerticalDivider()
-                LazyColumn(Modifier.testTag("group-editor-list").weight(1f).fillMaxHeight(), contentPadding = PaddingValues(bottom = Spacing.lg)) { channelItems() }
-            }
         }
     }
-
-    if (confirmDiscard) ConfirmDialog(
-        title = stringResource(Res.string.groups_discard_title),
-        confirmLabel = stringResource(Res.string.groups_discard_confirm),
-        destructive = true,
-        onConfirm = onBack,
-        onDismiss = { confirmDiscard = false },
-    )
 }
 
 private val ChannelFilter.icon: ImageVector get() = when (this) {
