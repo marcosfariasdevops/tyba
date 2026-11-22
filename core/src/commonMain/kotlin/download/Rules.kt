@@ -113,7 +113,7 @@ public fun evictionPlan(entries: List<DownloadEntry>, lastWatched: Map<String, L
 
 /**
  * Feed items to archive for "always archive" subscriptions: published after the flag was set (nothing retroactive),
- * not live, not already in [existing] (download keys). Items without a publish date are skipped.
+ * not live, not in [existing] (download keys of current and removed downloads). Items without a publish date are skipped.
  */
 public fun alwaysArchiveCandidates(subs: List<Subscription>, items: List<FeedItem>, existing: Set<String>): List<FeedItem> {
     val since = subs.mapNotNull { s -> s.alwaysArchiveSinceMillis?.let { (s.source to s.creatorId) to it } }.toMap()

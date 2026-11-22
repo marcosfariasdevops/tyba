@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
@@ -121,6 +123,7 @@ public class DownloadManager(
         if (keepFinished && e.status == DownloadStatus.DONE) return
         store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
+        library.set(RemovedDownloadsPref, library.prefValue(RemovedDownloadsPref) + downloadKey(source, itemId))
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -252,7 +255,7 @@ public class DownloadManager(
         val subs = library.db.subscriptions().list()
         if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet())
+        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet() + library.prefValue(RemovedDownloadsPref))
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }
