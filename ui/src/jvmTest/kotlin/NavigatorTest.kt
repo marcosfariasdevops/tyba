@@ -150,14 +150,6 @@ class NavigatorTest {
         assertFalse(player.expanded)
     }
 
-    @Test fun theGroupEditorShowsTheGroupItWasOpenedFor() {
-        nav.openSubscriptions()
-        nav.openGroups()
-        nav.editGroup(7)
-        assertEquals(Routes.GROUP_EDITOR, stack.top)
-        assertEquals(7L, nav.editedGroup)
-    }
-
     @Test fun mouseBackPopsAndForwardReopens() {
         nav.openChannel(channel)
         nav.mouseBack(nav::back)

@@ -72,7 +72,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha, cafe))
             library.createGroup("Pick", members = listOf(lofi.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, id) {} } }
+        setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("group-editor-list").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("channel-row"))
         waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isNotEmpty() }
@@ -98,7 +98,7 @@ class GroupRulesUiTest {
             val sg = library.createGroup("Study", members = listOf(study.key))
             sg to library.createGroup("Chill", rule = GroupRule(name, "lofi"), banned = listOf(alpha.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, chill) {} } }
+        setContent { TestHost(library) { GroupEditorScreen(library, chill, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-exclude").fetchSemanticsNodes().isNotEmpty() }
         val studyChip = hasText("Study") and hasAnyAncestor(hasTestTag("rule-exclude"))
         onNodeWithTag("group-editor-list").performScrollToNode(studyChip)
@@ -165,7 +165,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.createGroup("Lofi", rule = GroupRule(name, "nothing yet"), banned = listOf(alpha.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, id) {} } }
+        setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("rule-text").performTextReplacement("lofi")
         onNodeWithText(s(Res.string.groups_rule_matching, 1)).assertExists()
