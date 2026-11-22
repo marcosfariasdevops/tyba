@@ -199,8 +199,7 @@ internal object Sizes {
     val playerColumnMax = 1000.dp // the stacked details, panel and comments under the video on a narrower window
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
-    val settingsNav = 260.dp // the category list of two-pane Settings
-    val settingsNavRoomy = 320.dp // the same list from wideWindow, where each hint gets two lines
+    val settingsNav = 320.dp // the category list pane of two-pane Settings, where each hint gets two lines
     val settingsTwoPane = 600.dp // why: a big phone unfolded or held sideways has room for categories beside their page
     val sideNav = 240.dp // a desktop screen's side list (Library sections)
     val rail = 96.dp // why: wider than Material's 80dp so "Subscriptions" does not touch the edges

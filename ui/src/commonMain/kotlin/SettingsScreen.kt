@@ -12,7 +12,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,6 +64,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -205,7 +216,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.ABOUT -> AboutSettings(shown)
 }
 
-// why: Android's settings pattern is an overview of categories, each opening its whole page; a wide window shows both as list-detail, the first category when [section] is null
+// why: ADR 0046, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
@@ -224,64 +235,111 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     }
     // why: a result whose row is not on the page (a section with no row of its own) would keep the target until the next page that has a row of that title
     focus.target?.let { target -> LaunchedEffect(target) { delay(4_000); if (focus.target === target) focus.target = null } }
+
+    val window = LocalShell.current.window
+    val directive = calculatePaneScaffoldDirective(window)
+    val multiPane = directive.maxHorizontalPartitions > 1
+    val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(scaffoldDirective = directive)
+    val scope = rememberCoroutineScope()
+    val pageBack: () -> Unit = { scope.launch { navigator.navigateBack() } }
+    // why: the page being left stays on screen while its pane animates out, instead of flashing the first category
+    val lastSection = remember { mutableStateOf(SettingsSection.entries.first()) }
+    if (section != null) lastSection.value = section
+    // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
+    val category = (section ?: if (multiPane) SettingsSection.entries.first() else lastSection.value).category
+    // why: the app owns which category is open (deep links, restore), so the navigator follows it, and a Back that Material handles is passed on to it
+    LaunchedEffect(section != null) {
+        val onPage = navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail
+        if (section != null && !onPage) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
+        else if (section == null && onPage) navigator.navigateBack()
+    }
+    LaunchedEffect(navigator) {
+        var was = navigator.currentDestination?.pane
+        snapshotFlow { navigator.currentDestination?.pane }.collect { now ->
+            if (was == ListDetailPaneScaffoldRole.Detail && now == ListDetailPaneScaffoldRole.List) onSection(null)
+            was = now
+        }
+    }
+    BackHandler(enabled = navigator.canNavigateBack()) { pageBack() }
+
+    val margin = window.windowMargin
     CompositionLocalProvider(LocalSettingFocus provides focus) { Column(Modifier.fillMaxSize()) {
-        when {
-            LocalShell.current.wide -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                val category = (section ?: SettingsSection.entries.first()).category
-                val roomy = maxWidth >= Sizes.wideWindow
-                Column(Modifier.fillMaxSize()) {
-                    AppBar(title, onBack, search = searchSpec)
-                    Row(Modifier.fillMaxSize()) {
-                        Column(
-                            Modifier.width(if (roomy) Sizes.settingsNavRoomy else Sizes.settingsNav).fillMaxHeight().verticalScroll(rememberScrollState())
-                                .padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg).selectableGroup(),
-                        ) {
-                            CategoryGroup.entries.forEach { group ->
-                                // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
-                                group.title?.let {
-                                    Text(
-                                        stringResource(it), Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.xs),
-                                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                categories.filter { it.group == group }.forEach { c ->
-                                    CategoryItem(c, c == category && query.isBlank(), hintLines = if (roomy) 2 else 1) {
-                                        search.close(); if (c != category) onSection(c.sections.first())
+        // why: on two panes the bar spans both, holding the search whose results fill the page; on one pane each pane has its own bar
+        if (multiPane) AppBar(title, onBack, search = searchSpec)
+        ListDetailPaneScaffold(
+            directive = directive,
+            scaffoldState = navigator.scaffoldState,
+            listPane = {
+                AnimatedPane(
+                    Modifier.testTag("settings-list-pane").then(if (multiPane) Modifier.preferredWidth(Sizes.settingsNav) else Modifier),
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (!multiPane) AppBar(title, onBack, search = searchSpec)
+                        if (multiPane) CategoryList(categories, category, query.isBlank(), Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
+                            search.close(); if (c != category) onSection(c.sections.first())
+                        } else SettingsPage {
+                            if (query.isNotBlank()) SettingsSearchResults(query, pick) else CategoryGroup.entries.forEach { group ->
+                                group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
+                                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                                    categories.filter { it.group == group }.forEach { c ->
+                                        SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
                                     }
                                 }
                             }
                         }
-                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do, so the list needs no divider
+                    }
+                }
+            },
+            detailPane = {
+                AnimatedPane(Modifier.testTag("settings-detail-pane")) {
+                    if (multiPane) {
+                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
                         Box(
-                            Modifier.weight(1f).fillMaxHeight().padding(end = Spacing.md, bottom = Spacing.md)
+                            Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
                             if (query.isBlank()) SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
                             else SettingsPage { SettingsSearchResults(query, pick) }
                         }
+                    } else Column(Modifier.fillMaxSize()) {
+                        AppBar(stringResource(category.title), pageBack)
+                        SettingsPage { CategoryContent(library, category, null) }
                     }
                 }
-            }
-            section == null -> {
-                AppBar(title, onBack, search = searchSpec)
-                SettingsPage {
-                    if (query.isNotBlank()) SettingsSearchResults(query, pick) else CategoryGroup.entries.forEach { group ->
-                        group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
-                        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                            categories.filter { it.group == group }.forEach { c ->
-                                SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
-                            }
-                        }
-                    }
-                }
-            }
-            else -> {
-                BackHandler { onSection(null) }
-                AppBar(stringResource(section.category.title), { onSection(null) })
-                SettingsPage { CategoryContent(library, section.category, null) }
-            }
-        }
+            },
+            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = SettingsPaneAnchors),
+            paneExpansionDragHandle = { state ->
+                val interaction = remember { MutableInteractionSource() }
+                VerticalDragHandle(
+                    Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("settings-pane-handle"),
+                    interactionSource = interaction,
+                )
+            },
+        )
     } }
+}
+
+// why: the list pane's width snaps to narrow, its default, or wide
+private val SettingsPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav - 60.dp),
+    PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav),
+    PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav + 80.dp),
+)
+
+@Composable
+private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCategory, markPicked: Boolean, modifier: Modifier, onPick: (SettingsCategory) -> Unit) = Column(
+    modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Spacing.lg).selectableGroup(),
+) {
+    CategoryGroup.entries.forEach { group ->
+        // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
+        group.title?.let {
+            Text(
+                stringResource(it), Modifier.padding(start = Spacing.md, top = Spacing.lg, bottom = Spacing.xs),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked && markPicked, hintLines = 2) { onPick(c) } }
+    }
 }
 
 // why: Android 16's settings overview sets each category's icon in a tonal circle; the picked one in the side list fills it with the primary colour
@@ -314,7 +372,9 @@ private fun CategoryItem(category: SettingsCategory, selected: Boolean, hintLine
 @Composable
 internal fun SettingsPage(heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xl)) {
+        // why: the window's margin (16dp compact, 24dp from medium) is where a group's edge sits; a group already insets itself by GroupInset
+        val inset = (LocalShell.current.window.windowMargin - GroupInset).coerceAtLeast(0.dp)
+        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(start = inset, end = inset, top = Spacing.sm, bottom = Spacing.xl)) {
             if (heading != null) Text(
                 heading, Modifier.semantics { heading() }.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
                 style = MaterialTheme.typography.titleLarge,
