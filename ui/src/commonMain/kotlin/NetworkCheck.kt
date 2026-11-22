@@ -146,9 +146,10 @@ private fun NetworkLines(network: List<LocalAddress>) {
     )
 }
 
+/** What the check found for [device]: each of its [known] addresses with its probe from [probes], under its name when [heading]. */
 @Composable
-private fun DeviceLines(device: SyncDevice, known: List<KnownAddress>?, probes: Map<String, Probe?>) {
-    CheckHeading(device.name)
+internal fun DeviceLines(device: SyncDevice, known: List<KnownAddress>?, probes: Map<String, Probe?>, heading: Boolean = true) {
+    if (heading) CheckHeading(device.name)
     when {
         known == null -> CheckLine(Mark.PENDING, stringResource(Res.string.check_looking))
         known.isEmpty() -> CheckLine(Mark.FAIL, stringResource(Res.string.check_no_address), stringResource(Res.string.check_no_address_hint))

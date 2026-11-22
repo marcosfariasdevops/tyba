@@ -11,10 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
-/** One paired device in the tray menu: [line] reads "name · state". [id] lets a later per-device page open straight on it. */
+/** One paired device in the tray menu: [line] reads "name · state"; [id] opens that device's page. */
 class TrayDevice(val id: String, val line: String)
 
-/** What the tray asks the window to show: Settings › Devices, with the pair dialog open for [pair]. [deviceId] is for the per-device page (#83). */
+/** What the tray asks the window to show: Settings › Devices, on [deviceId]'s page when set, with the pair dialog open for [pair]. */
 data class DevicesRequest(val deviceId: String? = null, val pair: Boolean = false)
 
 /** Which of the tray's states a peer is in; [PRESENCE] defers to the Devices list's own presence text. */
