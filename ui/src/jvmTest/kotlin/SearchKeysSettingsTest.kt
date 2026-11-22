@@ -24,7 +24,7 @@ class SearchKeysSettingsTest {
     @Test
     fun triggerAndKeyAreStored() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(wide = true)) { SearchKeysSection(library, SettingsSection.SEARCH_KEYS, sources) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SearchKeysSection(library, SettingsSection.SEARCH_KEYS, sources) } }
         onNode(hasClickAction() and hasText(runBlocking { getString(Res.string.search_keys_trigger) }).not() and hasAnyDescendant(hasText("!")), useUnmergedTree = true).performClick()
         onAllNodesWithText(":").onLast().performClick()
         waitUntil { runBlocking { library.pref(SearchTriggerPref).first() } == ":" }

@@ -181,11 +181,14 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             loaded == null || rows == null -> {}
             subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
             shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
-            else -> LazyVerticalGrid(
+            else -> {
+            // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
+            val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
+            LazyVerticalGrid(
                 GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
                 Modifier.fillMaxSize(),
                 gridState,
-                contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
+                contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
             ) {
                 if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
                 items(rows, key = { it.key }) { row ->
@@ -220,6 +223,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -351,7 +355,7 @@ private fun ChannelCell(sub: Subscription, label: String, categories: Set<String
 @Composable
 private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) {
     Row(
-        Modifier.testTag("channel-row").fillMaxWidth().then(gestures).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        Modifier.testTag("channel-row").fillMaxWidth().then(gestures).padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ChannelAvatar(sub, Sizes.avatar)
@@ -373,7 +377,7 @@ private fun CreatorEntry(library: Library, c: CreatorView, list: Boolean, gestur
         }
     }
     if (list) Row(
-        Modifier.testTag("creator-row").fillMaxWidth().then(gestures).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        Modifier.testTag("creator-row").fillMaxWidth().then(gestures).padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) }

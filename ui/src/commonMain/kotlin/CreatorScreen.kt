@@ -177,7 +177,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                 return@Column
             }
             val c = creator ?: return@Column
-            val layout = density?.let { GridLayout(it, width) } ?: return@Column
+            val layout = density?.let { gridLayout(it, width) } ?: return@Column
             val sources = c.sources
             val shown = uploads?.let { list -> oneCopyEach(if (picked.isEmpty()) list else list.filter { it.source in picked }, index, picked.toSet()) }
             MediaGrid(layout) {

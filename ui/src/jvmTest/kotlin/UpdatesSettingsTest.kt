@@ -25,7 +25,7 @@ class UpdatesSettingsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
     private fun ComposeUiTest.show(library: Library, section: SettingsSection) =
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, section, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, section, {}, null) } }
 
     @Test
     fun categoryHoldsNotificationsSmartUpdatesAutoloadAndSources() =

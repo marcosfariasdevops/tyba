@@ -105,7 +105,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
         Column(Modifier.fillMaxSize()) {
             AppBar(route.title, onBack = onBack) { LayoutAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
             if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            val layout = density?.let { GridLayout(it, width) } ?: return@Column
+            val layout = density?.let { gridLayout(it, width) } ?: return@Column
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                     val loaded = items.orEmpty()

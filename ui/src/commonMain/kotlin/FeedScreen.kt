@@ -293,10 +293,10 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                             indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
                         ) {
                             val current = items
-                            val layout = density?.let { GridLayout(it, width) }
+                            val layout = density?.let { gridLayout(it, width) }
                             when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
                                 FeedView.LOADING ->
-                                    (layout ?: GridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l, margin = margin) { loadingSkeletons(l) } }
+                                    (layout ?: gridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l, margin = margin) { loadingSkeletons(l) } }
                                 FeedView.NO_SUBSCRIPTIONS ->
                                     EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
                                 FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty())

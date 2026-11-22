@@ -48,7 +48,7 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
             BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.markAllUpdatesRead() } }, enabled = unread > 0)
         }
         val current = rounds
-        val layout = density?.let { GridLayout(it, width) }
+        val layout = density?.let { gridLayout(it, width) }
         when {
             layout == null -> {}
             current == null -> MediaGrid(layout) { loadingSkeletons(layout) }

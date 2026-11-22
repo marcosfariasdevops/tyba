@@ -670,7 +670,7 @@ internal fun MediaRow(
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
         // why: the overflow button's own 12dp inset completes the end gutter; a large row sits in the grid's 8dp edge padding, like a card
         Row(
-            Modifier.padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+            Modifier.padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
             verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
         ) {
             Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
@@ -700,7 +700,7 @@ internal fun MediaRow(
 private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) =
     Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
 
-internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true) {
+internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter) {
     val list = density.list
     val columns = if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
@@ -710,12 +710,16 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
     val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
     val large = !list && columns == 1 && width >= Sizes.largeCard
-    // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the gutter to line up with the artwork
-    val inset = if (list && !cardRows) Spacing.gutter else Spacing.sm
+    // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the window margin to line up with the artwork
+    val inset = if (list && !cardRows) margin else Spacing.sm
 }
 
-/** Where a screen's grids land their artwork's edge; a pane scaffold's screen sets it from the window class. */
+/** Where a screen's grids, chip rows and list rows land their edge; the app sets it from the window class. */
 internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
+
+/** A [GridLayout] whose full-width text sits on the window's margin. */
+@Composable
+internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current)
 
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest

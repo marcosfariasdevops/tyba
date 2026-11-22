@@ -277,8 +277,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             val rail = suite.isRail
             // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
             val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
-            val wide = maxWidth >= Sizes.settingsTwoPane
-            val shell = remember(navigator, suite, wide, adaptive) { Shell(navigator, suite, wide, adaptive) }
+            val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
             LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, navigator) } }
             LaunchedEffect(player) {
                 Handoff(library, player.controller).run { e ->
@@ -330,7 +329,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     if (!floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
+            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides window, LocalLock provides lockUi) {
                 val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                 NavigationSuiteScaffold(
                     navigationItems = {

@@ -61,18 +61,18 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
     return PlayerUi(library, f.controller, FakePlatform(f.engine, levels), f.downloads)
 }
 
-/** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [wide] takes the expanded window with the bottom bar, for two-pane Settings). */
+/** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */
 internal fun testShell(
     rail: Boolean = false,
-    wide: Boolean = false,
+    expanded: Boolean = false,
     large: Boolean = false,
     stack: ListStack = ListStack(),
     openChannel: (ChannelRoute) -> Unit = {},
 ): Shell {
     stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
     val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
-    val info = when { large -> windowInfo(1400, 900); rail || wide -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
-    return Shell(Navigator(stack, PlayerSheet()::expanded), suite, wide, info)
+    val info = when { large -> windowInfo(1400, 900); rail || expanded -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
+    return Shell(Navigator(stack, PlayerSheet()::expanded), suite, info)
 }
 
 /** Material's V2 window classes for a window of [widthDp] by [heightDp], as `currentWindowAdaptiveInfoV2` computes them. */
@@ -97,5 +97,6 @@ internal fun TestHost(
         LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
         LocalDesktop provides desktop,
         LocalShell provides shell,
+        LocalGridMargin provides shell.window.windowMargin,
     ) { Surface { content() } }
 }

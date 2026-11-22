@@ -16,7 +16,7 @@ class DevicesCheckTest {
     @Test
     fun theCheckSitsOnThisDevicesCardOnlyWhileSyncIsOn() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
         onNodeWithTag("check-connection").assertDoesNotExist()
         runBlocking { library.set(SyncOnPref, true) }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("check-connection").fetchSemanticsNodes().isNotEmpty() }
@@ -27,7 +27,7 @@ class DevicesCheckTest {
         val library = testLibrary()
         try {
             runBlocking { library.set(SyncOnPref, true) }
-            setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+            setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
             onNodeWithTag("pair-device").performClick()
             waitUntil(timeoutMillis = 10_000) { library.deviceSync.boundPort.value != null }
             val port = library.deviceSync.boundPort.value!!

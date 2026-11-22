@@ -39,7 +39,7 @@ class LinkedCreatorMatchingTest {
     fun sourceOrderMovesASourceUp() = runComposeUiTest {
         val lib = testLibrary()
         runBlocking { lib.setSourceOrder(listOf("peertube", "youtube")) }
-        setContent { TestHost(lib, shell = testShell(wide = true)) { SettingsScreen(lib, SettingsSection.SOURCE_ORDER, {}, null) } }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(lib, SettingsSection.SOURCE_ORDER, {}, null) } }
         onNodeWithContentDescription(s(Res.string.source_order_up, "youtube")).performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { lib.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
     }
