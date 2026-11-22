@@ -51,6 +51,7 @@ internal class Setting private constructor(
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)
         val playbackCaptions = add(SettingsSection.CAPTIONS, Res.string.playback_captions, Res.string.playback_captions_hint)
+        val titlesLanguage = add(SettingsSection.TITLES, Res.string.lang_titles, Res.string.lang_titles_hint)
 
         val distractionsShorts = add(SettingsSection.DISTRACTIONS, Res.string.distractions_shorts, Res.string.distractions_shorts_hint)
         val distractionsLives = add(SettingsSection.DISTRACTIONS, Res.string.distractions_lives, Res.string.distractions_lives_hint)
