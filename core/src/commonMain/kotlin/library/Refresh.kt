@@ -36,12 +36,13 @@ public data class RefreshProgress(val done: Int, val total: Int)
 /** The refresh as the whole app sees it: whether a round runs, how far it got and, per source under heavy load, its channels done of due. */
 public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
 
-private class RefreshWrites(private val lib: Library) {
+private class RefreshWrites(private val lib: Library, private val roundAt: Long = lib.clock()) {
     private val lock = Mutex()
     private val items = ArrayList<FeedItem>()
     private val results = ArrayList<Triple<SubKey, Long, String?>>()
     private val rule = FlushRule()
-    private var notifying: Set<SubKey>? = null
+    private var news: Set<SubKey>? = null
+    private var posting: Set<SubKey>? = null
 
     suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = lock.withLock {
         items += fetched
@@ -53,12 +54,15 @@ private class RefreshWrites(private val lib: Library) {
 
     private suspend fun write() {
         if (results.isEmpty()) return
-        val channels = notifying ?: lib.notifyingChannels(lib.db.subscriptions().list()).also { notifying = it }
-        val news = if (channels.isEmpty()) emptyList() else lib.newUploadsAmong(items, channels)
+        val subs = if (news == null || posting == null) lib.db.subscriptions().list() else emptyList()
+        val channels = news ?: lib.newsChannels(subs).also { news = it }
+        val notifying = posting ?: lib.notifyingChannels(subs).also { posting = it }
+        val fresh = if (channels.isEmpty()) emptyList() else lib.newUploadsAmong(items, channels)
         lib.storeFeed(items) {
             for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
         }
-        lib.announce(news)
+        lib.recordUpdates(fresh, roundAt)
+        lib.announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
         items.clear()
         results.clear()
         rule.flushed()

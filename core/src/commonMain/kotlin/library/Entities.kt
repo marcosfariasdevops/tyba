@@ -114,6 +114,26 @@ public data class FeedItem(
     val transcripts: String? = null,
 )
 
+/**
+ * One upload in Settings-independent "Updates" (Library): it notified, or would have under the notification rules.
+ * A snapshot of the item, so it stays after the feed forgets it; [roundAtMillis] is when the refresh round saw it, [readAtMillis] null while unread.
+ */
+@Entity(tableName = "updates", primaryKeys = ["source", "itemId"], indices = [Index("roundAtMillis")])
+public data class UpdateEntry(
+    val source: String,
+    val itemId: String,
+    val creatorId: String,
+    val creatorName: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val publishedAtMillis: Long? = null,
+    val roundAtMillis: Long,
+    val readAtMillis: Long? = null,
+)
+
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
 public data class ChannelCacheEntry(val source: String, val creatorId: String, val key: String, val json: String, val fetchedAtMillis: Long)
