@@ -82,7 +82,7 @@ public class Library(
     @Volatile public var appVersion: String? = null
     /** Device sync (ADR 0028). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
-        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName)
+        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName, onApplied = { rematchAfterSync(it) })
     }
     // why: the platform sets it (Android: only on an unmetered network, ADR 0037); while false the device offers no relay and refuses tunnels
     public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
