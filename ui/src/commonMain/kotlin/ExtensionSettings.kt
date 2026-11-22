@@ -189,6 +189,7 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
     }
 
+    SourceOrderSection(library, shown)
     SearchKeysSection(library, shown)
 
     if (alone || available.isNotEmpty()) Section(SettingsSection.AVAILABLE, shown) {

@@ -358,57 +358,74 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
 
 // why: unlike media lists the grid is not capped, so on a wide window playlists fill the width instead of a centred strip
 @Composable
-private fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
+internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
     GridCells.Fixed(columns), Modifier.fillMaxSize(), state,
     contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg), content = content,
 )
 
 @Composable
-private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) {
+private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = CollectionCard(
+    playlistLabel(s.playlist), PlaylistLine(s), playlistDescription(s), onClick, Modifier.testTag("playlist-card"),
+    art = { PlaylistArt(library, s, it) }, trailing = { PlaylistMenu(s.playlist, menu, it) },
+)
+
+@Composable
+private fun PlaylistRow(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = CollectionRow(
+    playlistLabel(s.playlist), PlaylistLine(s), playlistDescription(s), onClick, Modifier.testTag("playlist-row"),
+    art = { PlaylistArt(library, s, it) }, trailing = { PlaylistMenu(s.playlist, menu, it) },
+)
+
+/** A card of the playlists grid: [art] at 16:9, a title, one line and an optional [trailing] button; [description] is what a screen reader says. */
+@Composable
+internal fun CollectionCard(
+    title: String, line: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    art: @Composable (Modifier) -> Unit, trailing: (@Composable (Modifier) -> Unit)? = null,
+) {
     val interaction = remember { MutableInteractionSource() }
     Column(
-        Modifier.testTag("playlist-card").clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
-            .clickable(interaction, LocalIndication.current, onClick = onClick).playlistSemantics(s).padding(Spacing.sm),
+        modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+            .clickable(interaction, LocalIndication.current, onClick = onClick).collectionSemantics(description).padding(Spacing.sm),
     ) {
-        PlaylistArt(library, s, Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+        art(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f).clearAndSetSemantics {}) {
-                Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    PlaylistLine(s),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card, as in MediaCard
-            Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 24.dp), contentAlignment = Alignment.Center) {
-                PlaylistMenu(s.playlist, menu, Modifier.requiredSize(40.dp))
+            if (trailing != null) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 24.dp), contentAlignment = Alignment.Center) {
+                trailing(Modifier.requiredSize(40.dp))
             }
         }
     }
 }
 
+/** The list form of [CollectionCard]. */
 @Composable
-private fun PlaylistRow(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) {
+internal fun CollectionRow(
+    title: String, line: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    art: @Composable (Modifier) -> Unit, trailing: (@Composable (Modifier) -> Unit)? = null,
+) {
     val interaction = remember { MutableInteractionSource() }
     Row(
-        Modifier.testTag("playlist-row").fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).playlistSemantics(s)
-            .padding(start = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm),
+        modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClick = onClick).collectionSemantics(description)
+            .padding(start = Spacing.gutter, end = if (trailing == null) Spacing.gutter else 0.dp, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlaylistArt(library, s, Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+        art(Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
         Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
-            Text(playlistLabel(s.playlist), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(PlaylistLine(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        PlaylistMenu(s.playlist, menu)
+        trailing?.invoke(Modifier)
     }
 }
 
+private fun Modifier.collectionSemantics(description: String): Modifier =
+    semantics(mergeDescendants = true) { contentDescription = description; role = Role.Button }
+
 @Composable
-private fun Modifier.playlistSemantics(s: PlaylistSummary): Modifier {
-    val description = "${playlistLabel(s.playlist)}, ${stringResource(Res.string.playlists_count, s.count)}"
-    return semantics(mergeDescendants = true) { contentDescription = description; role = Role.Button }
-}
+private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(Res.string.playlists_count, s.count)}"
 
 @Composable
 private fun PlaylistLine(s: PlaylistSummary): String {

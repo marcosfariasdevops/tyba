@@ -20,7 +20,11 @@ private const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
     "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
     "AND (:showWatched OR NOT EXISTS (SELECT 1 FROM history h WHERE h.source = f.source AND h.itemId = f.itemId AND h.finished = 1)) " +
-    "AND (:anyText OR f.title LIKE :text ESCAPE '\\' OR f.creatorName LIKE :text ESCAPE '\\')"
+    "AND (:anyText OR f.title LIKE :text ESCAPE '\\' OR f.creatorName LIKE :text ESCAPE '\\') " +
+    // why: one copy per matched video (ADR 0040): a copy steps aside while its shown copy exists and is on a source the filters keep
+    "AND NOT EXISTS (SELECT 1 FROM feed_matches m WHERE m.source = f.source AND m.itemId = f.itemId AND m.preferred = 0 " +
+    "AND (:anySource OR m.preferredSource IN (:sources)) AND (:anyGroupSource OR m.preferredSource IN (:groupSources)) " +
+    "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))"
 
 /** One known upload's publish time, for the upload cadence. */
 public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
@@ -75,5 +79,7 @@ public interface FeedDao {
     @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId") public suspend fun get(source: String, itemId: String): FeedItem?
     @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)") public suspend fun known(source: String, ids: List<String>): List<String>
     @Upsert public suspend fun upsertAll(items: List<FeedItem>)
+    // why: a cheap query that emits on every feed write, for readers that recompute from the feed
+    @Query("SELECT COUNT(*) FROM feed_items") public fun observeCount(): Flow<Int>
     @Query("SELECT * FROM feed_items") public suspend fun list(): List<FeedItem>
 }

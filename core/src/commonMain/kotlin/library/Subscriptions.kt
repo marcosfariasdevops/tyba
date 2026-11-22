@@ -51,8 +51,10 @@ public class Subscriptions internal constructor(private val library: Library) {
     public suspend fun remove(source: String, creatorId: String) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
+                val link = db.creators().listMembers().firstOrNull { it.source == source && it.creatorId == creatorId }?.linkId
                 db.subscriptions().delete(source, creatorId)
                 db.creators().prune()
+                link?.let { library.rematchCreators(listOf(it)) }
             }
         }
     }

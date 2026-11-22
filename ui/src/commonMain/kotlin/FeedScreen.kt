@@ -142,6 +142,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
     val icons = rememberSourceIcons(library)
+    val matches = rememberMatchIndex(library)
     val player = LocalPlayerUi.current
     val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
     val updates by library.updates.collectAsState()
@@ -281,10 +282,12 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
+                                    val extras = copyExtras(item, matches, installed, icons)
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
-                                        source = SourceBadge(sourceLabel(item.source, installed), icons[item.source]),
+                                        actions = extras.actions,
+                                        source = extras.source,
                                         creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
                                     )
                                 }
