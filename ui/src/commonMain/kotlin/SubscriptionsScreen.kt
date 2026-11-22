@@ -85,8 +85,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.setNotify
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.NotificationsOff
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
@@ -304,12 +302,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
         )
-        if (rememberPref(library, NewUploadsPref).value) DropdownMenuItem(
-            { Text(stringResource(Res.string.notify_channel)) },
-            { dismiss(); scope.launch { library.setNotify(sub, !sub.notify) } },
-            leadingIcon = { Icon(if (sub.notify) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff, null) },
-            trailingIcon = { Checkbox(sub.notify, null) },
-        )
+        if (rememberPref(library, NewUploadsPref).value) NotifyMenuItems(library, sub, dismiss)
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_unsubscribe)) },
             { dismiss(); onUnsub() },

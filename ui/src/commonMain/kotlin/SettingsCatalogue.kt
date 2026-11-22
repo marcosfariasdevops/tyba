@@ -80,6 +80,7 @@ internal class Setting private constructor(
         val dlsetLocation = add(SettingsSection.LOCATION, Res.string.dlset_location)
 
         val notifyUploads = add(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint)
+        val notifyFor = add(SettingsSection.NOTIFICATIONS, Res.string.notify_for, Res.string.notify_for_hint)
         val notifyEvery = add(SettingsSection.NOTIFICATIONS, Res.string.notify_every)
         val updatesRefreshNow = add(SettingsSection.UPDATES_SMART, Res.string.updates_refresh_now, Res.string.updates_refresh_now_hint)
         val updatesSmart = add(SettingsSection.UPDATES_SMART, Res.string.updates_smart, Res.string.updates_smart_hint)
