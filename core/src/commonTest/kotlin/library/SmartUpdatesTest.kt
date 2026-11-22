@@ -43,25 +43,36 @@ class SmartUpdatesTest {
         assertNull(uploadCadence(listOf(5L, 5L, 5L)))
     }
 
-    @Test fun monthlyChannelWaitsTwoThirdsOfItsGap() {
+    @Test fun monthlyChannelWaitsTwoThirdsOfItsGapThenDaily() {
         val monthly = UploadCadence(30 * DAY_MILLIS, lastUploadMillis = NOW)
-        val c = TierCadences()
-        assertEquals(NOW + 20 * DAY_MILLIS, nextCheckAt(NOW, WatchTier.FREQUENT, monthly, c))
-        assertEquals(NOW + 20 * DAY_MILLIS, nextCheckAt(NOW + 19 * DAY_MILLIS, WatchTier.FREQUENT, monthly, c))
-        assertEquals(NOW + 21 * DAY_MILLIS, nextCheckAt(NOW + 20 * DAY_MILLIS, WatchTier.RARE, monthly, c))
+        assertEquals(NOW + 20 * DAY_MILLIS, nextCheckAt(NOW, monthly))
+        assertEquals(NOW + 20 * DAY_MILLIS, nextCheckAt(NOW + 19 * DAY_MILLIS, monthly))
+        assertEquals(NOW + 21 * DAY_MILLIS, nextCheckAt(NOW + 20 * DAY_MILLIS, monthly))
+    }
+
+    @Test fun busyChannelIsCheckedOftenWhateverItsWatchTier() {
+        val hourly = UploadCadence(4 * HOUR_MILLIS, lastUploadMillis = NOW - 3 * HOUR_MILLIS)
+        assertEquals(NOW + HOUR_MILLIS, nextCheckAt(NOW, hourly))
+        val signals = mapOf(SubKey("a", "busy") to ChannelSignals(UNWATCHED, hourly))
+        val plan = planRound(listOf(sub("busy", NOW - 2 * HOUR_MILLIS)), signals, NOW, RefreshMode.SMART, smart = true)
+        assertEquals(listOf("busy"), plan.due.map { it.creatorId })
+    }
+
+    @Test fun watchedChannelWaitsForItsUploadCadence() {
+        val weekly = UploadCadence(7 * DAY_MILLIS, lastUploadMillis = NOW - DAY_MILLIS)
+        val signals = mapOf(SubKey("a", "fav") to ChannelSignals(Watch(WatchTier.FREQUENT, 9.0), weekly))
+        val plan = planRound(listOf(sub("fav", NOW - HOUR_MILLIS)), signals, NOW, RefreshMode.SMART, smart = true)
+        assertEquals(listOf(SubKey("a", "fav")), plan.skippedByCadence)
     }
 
     @Test fun neverMoreThanThirtyDaysUnchecked() {
         val yearly = UploadCadence(365 * DAY_MILLIS, lastUploadMillis = NOW)
-        assertEquals(NOW + MAX_UNCHECKED_MILLIS, nextCheckAt(NOW, WatchTier.RARE, yearly, TierCadences()))
+        assertEquals(NOW + MAX_UNCHECKED_MILLIS, nextCheckAt(NOW, yearly))
     }
 
-    @Test fun withoutCadenceTheTierDecides() {
-        val c = TierCadences()
-        assertEquals(0L, nextCheckAt(null, WatchTier.RARE, null, c))
-        assertEquals(NOW, nextCheckAt(NOW, WatchTier.FREQUENT, null, c))
-        assertEquals(NOW + 6 * HOUR_MILLIS, nextCheckAt(NOW, WatchTier.OCCASIONAL, null, c))
-        assertEquals(NOW + DAY_MILLIS, nextCheckAt(NOW, WatchTier.RARE, null, c))
+    @Test fun withoutCadenceItIsCheckedDaily() {
+        assertEquals(0L, nextCheckAt(null, null))
+        assertEquals(NOW + DAY_MILLIS, nextCheckAt(NOW, null))
     }
 
     @Test fun roundWalksTiersMostWatchedFirstAndKeepsImportOrder() {
@@ -71,7 +82,7 @@ class SmartUpdatesTest {
             SubKey("a", "freqMore") to ChannelSignals(Watch(WatchTier.FREQUENT, 3.0)),
             SubKey("a", "occ") to ChannelSignals(Watch(WatchTier.OCCASIONAL, 0.1)),
         )
-        val plan = planRound(subs, signals, TierCadences(), NOW, RefreshMode.SMART, smart = true)
+        val plan = planRound(subs, signals, NOW, RefreshMode.SMART, smart = true)
         assertEquals(listOf("freqMore", "freq", "occ", "rare1", "rare2"), plan.due.map { it.creatorId })
     }
 
@@ -86,16 +97,15 @@ class SmartUpdatesTest {
             SubKey("a", "freq") to ChannelSignals(Watch(WatchTier.FREQUENT, 1.0)),
             SubKey("a", "monthly") to ChannelSignals(Watch(WatchTier.FREQUENT, 1.0), UploadCadence(30 * DAY_MILLIS, NOW - DAY_MILLIS)),
         )
-        val plan = planRound(subs, signals, TierCadences(), NOW, RefreshMode.SMART, smart = true)
-        assertEquals(setOf("freq", "failed", "limited"), plan.due.map { it.creatorId }.toSet())
-        assertEquals(listOf(SubKey("a", "monthly")), plan.skippedByCadence)
-        assertEquals(listOf(SubKey("a", "rare")), plan.skippedByTier)
+        val plan = planRound(subs, signals, NOW, RefreshMode.SMART, smart = true)
+        assertEquals(setOf("failed", "limited"), plan.due.map { it.creatorId }.toSet())
+        assertEquals(setOf("freq", "rare", "monthly"), plan.skippedByCadence.map { it.creatorId }.toSet())
     }
 
     @Test fun refreshAllAndSmartOffTakeEverything() {
         val subs = listOf(sub("b", NOW), sub("a", NOW))
-        assertEquals(2, planRound(subs, emptyMap(), TierCadences(), NOW, RefreshMode.ALL, smart = true).due.size)
-        assertEquals(subs, planRound(subs, emptyMap(), TierCadences(), NOW, RefreshMode.SMART, smart = false).due)
+        assertEquals(2, planRound(subs, emptyMap(), NOW, RefreshMode.ALL, smart = true).due.size)
+        assertEquals(subs, planRound(subs, emptyMap(), NOW, RefreshMode.SMART, smart = false).due)
     }
 
     @Test fun sourceLimitIsNotAFailure() {

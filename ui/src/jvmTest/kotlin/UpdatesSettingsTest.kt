@@ -6,13 +6,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceStats
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.WatchTier
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceStats
 import kotlinx.coroutines.withTimeout
-import io.gitlab.marcosfariasdev.tyba.core.library.tierCadencePref
 import io.gitlab.marcosfariasdev.tyba.core.library.withCalls
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
@@ -34,14 +32,10 @@ class UpdatesSettingsTest {
         assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD, SettingsSection.UPDATES_SOURCES), SettingsCategory.UPDATES.sections)
 
     @Test
-    fun toggleAndTierCadenceWriteTheSettings() = runComposeUiTest {
+    fun toggleWritesTheSetting() = runComposeUiTest {
         val library = testLibrary()
         show(library, SettingsSection.UPDATES_SMART)
-        WatchTier.entries.forEach { onNodeWithTag("tier-cadence-${it.name}").assertExists() }
-        onNodeWithTag("tier-cadence-RARE").performScrollTo()
-        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("tier-cadence-RARE")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.updates_every_refresh)).onLast().performClick()
-        waitUntil { runBlocking { library.pref(tierCadencePref(WatchTier.RARE)).first() } == 0L }
+        onAllNodesWithTag("tier-cadence-RARE").assertCountEquals(0)
         onNodeWithTag("smart-updates").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("smart-updates")) and isToggleable(), useUnmergedTree = true).performClick()
         waitUntil { !runBlocking { library.pref(SmartUpdatesPref).first() } }

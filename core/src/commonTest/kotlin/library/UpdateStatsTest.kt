@@ -49,12 +49,5 @@ class UpdateStatsTest {
         assertEquals(0L, lines.last().nextCheckAt)
     }
 
-    @Test fun tierCadencesAreEditable() = runBlocking<Unit> {
-        val l = testLibrary()
-        assertEquals(TierCadences(), l.tierCadences().first())
-        l.set(tierCadencePref(WatchTier.RARE), 3 * DAY_MILLIS)
-        assertEquals(3 * DAY_MILLIS, l.tierCadences().first().rare)
-        assertFalse(tierCadencePref(WatchTier.RARE).deviceOnly)
-        assertFalse(SmartUpdatesPref.deviceOnly)
-    }
+    @Test fun smartUpdatesIsSynced() = assertFalse(SmartUpdatesPref.deviceOnly)
 }

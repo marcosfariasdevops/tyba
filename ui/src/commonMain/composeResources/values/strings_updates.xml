@@ -5,17 +5,9 @@
     <string name="updates_section_sources">Sources</string>
     <string name="updates_smart">Smart updates</string>
     <string name="updates_smart_hint">Checks the channels you watch most first and waits on channels that rarely post until a new upload is likely. Off: every channel on every refresh.</string>
-    <string name="updates_cadence_hint">The longest wait between checks of these channels. Pull to refresh follows it; Refresh all in the feed menu checks every channel.</string>
     <string name="updates_tier_frequent">Frequent</string>
     <string name="updates_tier_occasional">Occasional</string>
     <string name="updates_tier_rare">Rare</string>
-    <string name="updates_tier_frequent_hint">Channels watched in the last 30 days</string>
-    <string name="updates_tier_occasional_hint">Channels watched in the last 6 months</string>
-    <string name="updates_tier_rare_hint">The rest, including new imports</string>
-    <string name="updates_every_refresh">Every refresh</string>
-    <string name="updates_at_most_hours">At most every %1$d h</string>
-    <string name="updates_at_most_days">At most every %1$d days</string>
-    <string name="updates_at_most_daily">At most daily</string>
     <string name="updates_no_sources">No subscriptions yet.</string>
     <string name="updates_source_tiers">%1$s subscriptions: %2$s frequent, %3$s occasional, %4$s rare</string>
     <string name="updates_calls">%1$s calls in the last 24 h, %2$s refused</string>
