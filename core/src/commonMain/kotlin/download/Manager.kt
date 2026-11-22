@@ -87,12 +87,13 @@ public class DownloadManager(
         kick()
     }
 
-    /** Archive download (30 s rule, always-archive): no-op for live, when a row exists or when the item was removed. Works with the toggle off. */
+    /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0036). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
         if (item.type == ContentType.LIVE || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
         if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
-        dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, audioOnly, height, library.clock()))
+        val plan = library.archivePlan(item, height, audioOnly) ?: return
+        dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, library.clock()))
         kick()
     }
 
