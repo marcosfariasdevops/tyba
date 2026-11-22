@@ -17,6 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
@@ -33,7 +35,7 @@ internal fun testFixture(db: TybaDatabase = testDatabase()): AppFixture = AppFix
 
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
-private class FakePlatform(override val engine: PlayerEngine) : PlayerPlatform {
+private class FakePlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
     override val windowMode: WindowMode = FakeWindowMode()
     override val screenshots = Screenshots { null }
@@ -49,9 +51,9 @@ internal class FakeWindowMode : WindowMode {
     override fun exitPictureInPicture() { _pip.value = false }
 }
 
-internal fun testPlayerUi(library: Library): PlayerUi {
+internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
     val f = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
-    return PlayerUi(library, f.controller, FakePlatform(f.engine), f.downloads)
+    return PlayerUi(library, f.controller, FakePlatform(f.engine, levels), f.downloads)
 }
 
 internal fun testShell(
@@ -72,9 +74,10 @@ internal fun TestHost(
     accessibility: Accessibility = Accessibility(),
     shell: Shell = testShell(),
     desktop: Boolean = false,
+    levels: Levels = VideoDim(),
     content: @Composable () -> Unit,
 ) = TybaTheme(accessibility) {
-    val player = remember(library) { testPlayerUi(library) }
+    val player = remember(library) { testPlayerUi(library, levels) }
     CompositionLocalProvider(
         LocalPlayerUi provides player,
         LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),

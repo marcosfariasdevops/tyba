@@ -42,6 +42,7 @@
     <string name="queue_already_next">Já será reproduzido a seguir</string>
     <string name="queue_clear_title">Limpar a fila?</string>
     <string name="player_volume">Volume</string>
+    <string name="player_brightness">Brilho</string>
     <string name="player_mute">Silenciar</string>
     <string name="player_unmute">Ativar som</string>
     <string name="player_settings">Configurações</string>

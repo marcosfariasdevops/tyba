@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,7 @@ import kotlin.test.assertEquals
 class VideoSurfaceIdentityTest {
     private class CountingPlatform : PlayerPlatform {
         override val engine = FakeEngine()
+        override val levels = VideoDim()
         var enters = 0
         var disposals = 0
         var active = 0

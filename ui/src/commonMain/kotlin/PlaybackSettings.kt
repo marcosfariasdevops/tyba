@@ -19,6 +19,8 @@ import androidx.compose.material3.IconButton
 import io.gitlab.marcosfariasdev.tyba.core.library.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.gesturePref
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
@@ -61,11 +63,27 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
             val setting = when (gesture) {
                 Gesture.SWIPE_UP_FULLSCREEN -> Setting.gesturesSwipeUp
                 Gesture.SWIPE_DOWN_EXIT_FULLSCREEN -> Setting.gesturesSwipeDown
+                Gesture.SWIPE_DOWN_MINIMIZE -> Setting.gesturesMinimize
+                Gesture.DRAG_BRIGHTNESS -> Setting.gesturesBrightness
                 Gesture.DRAG_VOLUME -> Setting.gesturesVolume
                 Gesture.DOUBLE_TAP_SEEK -> Setting.gesturesDoubleTap
             }
             Box(Modifier.testTag("gesture-${gesture.name}")) {
                 SwitchRow(setting, library, enabled = all.value)
+            }
+        }
+        val levels = LocalPlayerUi.current.platform.levels
+        if (levels.offersSystem) {
+            val scopes = listOf(false to stringResource(Res.string.gestures_scope_app), true to stringResource(Res.string.gestures_scope_system))
+            Box(Modifier.testTag("gestures-volume-scope")) {
+                ChoiceRow(Setting.gesturesVolumeScope, library, scopes, enabled = all.value)
+            }
+            val brightness = rememberPref(library, SystemBrightnessPref)
+            Box(Modifier.testTag("gestures-brightness-scope")) {
+                ChoiceRow(Setting.gesturesBrightnessScope, scopes, brightness.value, enabled = all.value) { system ->
+                    brightness.set(system)
+                    if (system) levels.requestSystemBrightness()
+                }
             }
         }
     }

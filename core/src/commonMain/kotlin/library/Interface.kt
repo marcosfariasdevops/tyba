@@ -13,6 +13,8 @@ public enum class UiLayout { AUTO, DESKTOP, TABLET, PHONE }
 public enum class Gesture {
     SWIPE_UP_FULLSCREEN,
     SWIPE_DOWN_EXIT_FULLSCREEN,
+    SWIPE_DOWN_MINIMIZE,
+    DRAG_BRIGHTNESS,
     DRAG_VOLUME,
     DOUBLE_TAP_SEEK,
 }
@@ -31,6 +33,12 @@ public val UiLayoutPref: Pref<UiLayout> = Pref(UI_LAYOUT_SETTING, PrefScope.DEVI
 public val GesturesPref: Pref<Boolean> = boolPref(GESTURES_SETTING, PrefScope.DEVICE, true)
 
 public fun gesturePref(g: Gesture): Pref<Boolean> = boolPref(GESTURE_SETTING_PREFIX + g.name, PrefScope.DEVICE, true)
+
+/** On: the volume drag moves the system's media volume and the player stays at 100%. Off (the default): the player's own volume. */
+public val SystemVolumePref: Pref<Boolean> = boolPref("device.player.systemVolume", PrefScope.DEVICE, false)
+
+/** On: the brightness drag writes the system's brightness, where the app may. Off (the default): the player's window only. */
+public val SystemBrightnessPref: Pref<Boolean> = boolPref("device.player.systemBrightness", PrefScope.DEVICE, false)
 
 public fun Library.gestures(): Flow<GestureSettings> =
     combine(listOf(pref(GesturesPref)) + Gesture.entries.map { pref(gesturePref(it)) }) { v ->

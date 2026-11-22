@@ -14,13 +14,19 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 
-internal enum class DragKind { ENTER_FULLSCREEN, EXIT_FULLSCREEN, VOLUME }
+internal enum class DragKind { ENTER_FULLSCREEN, EXIT_FULLSCREEN, MINIMIZE, BRIGHTNESS, VOLUME }
 
-// why: null leaves the drag unconsumed, so outside fullscreen a downward drag still scrolls the page under the video
-internal fun dragKind(g: GestureSettings, fullscreen: Boolean, startX: Float, width: Float, upwardDy: Float): DragKind? = when {
-    !fullscreen -> if (upwardDy < 0 && g.on(Gesture.SWIPE_UP_FULLSCREEN)) DragKind.ENTER_FULLSCREEN else null
-    startX > width / 2 && g.on(Gesture.DRAG_VOLUME) -> DragKind.VOLUME
-    upwardDy > 0 && g.on(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN) -> DragKind.EXIT_FULLSCREEN
+// why: in fullscreen each third of the width has one drag, so a third whose gesture is off does nothing rather than turning into its neighbour's
+// why: null leaves the drag unconsumed, so with minimize off a downward drag still scrolls the page under the video
+internal fun dragKind(g: GestureSettings, fullscreen: Boolean, startX: Float, width: Float, dy: Float): DragKind? = when {
+    !fullscreen -> when {
+        dy < 0 && g.on(Gesture.SWIPE_UP_FULLSCREEN) -> DragKind.ENTER_FULLSCREEN
+        dy > 0 && g.on(Gesture.SWIPE_DOWN_MINIMIZE) -> DragKind.MINIMIZE
+        else -> null
+    }
+    startX < width / 3 -> if (g.on(Gesture.DRAG_BRIGHTNESS)) DragKind.BRIGHTNESS else null
+    startX > width * 2 / 3 -> if (g.on(Gesture.DRAG_VOLUME)) DragKind.VOLUME else null
+    dy > 0 && g.on(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN) -> DragKind.EXIT_FULLSCREEN
     else -> null
 }
 
@@ -32,14 +38,18 @@ internal fun Modifier.playerGestures(
     settings: GestureSettings,
     fullscreen: Boolean,
     setFullscreen: (Boolean) -> Unit,
+    onMinimize: () -> Unit,
     onVolumeByHeightFraction: (Float) -> Unit,
-    onVolumeEnd: () -> Unit,
+    onBrightnessByHeightFraction: (Float) -> Unit,
+    onLevelEnd: () -> Unit,
 ): Modifier {
     val s by rememberUpdatedState(settings)
     val full by rememberUpdatedState(fullscreen)
     val toggle by rememberUpdatedState(setFullscreen)
+    val minimize by rememberUpdatedState(onMinimize)
     val volume by rememberUpdatedState(onVolumeByHeightFraction)
-    val volumeEnd by rememberUpdatedState(onVolumeEnd)
+    val brightness by rememberUpdatedState(onBrightnessByHeightFraction)
+    val levelEnd by rememberUpdatedState(onLevelEnd)
     if (!settings.enabled) return this
     return pointerInput(Unit) {
         val swipe = SWIPE_DISTANCE.toPx()
@@ -51,18 +61,20 @@ internal fun Modifier.playerGestures(
                 kind = dragKind(s, full, down.position.x, size.width.toFloat(), over)
                 if (kind != null) change.consume()
             } ?: return@awaitEachGesture
+            val level = when (kind) { DragKind.VOLUME -> volume; DragKind.BRIGHTNESS -> brightness; else -> null }
             var total = start.position.y - down.position.y
-            if (kind == DragKind.VOLUME) volume(-total / size.height)
+            level?.invoke(-total / size.height)
             verticalDrag(start.id) { c ->
                 val dy = c.position.y - c.previousPosition.y
                 total += dy
-                if (kind == DragKind.VOLUME) volume(-dy / size.height)
+                level?.invoke(-dy / size.height)
                 c.consume()
             }
             when (kind) {
                 DragKind.ENTER_FULLSCREEN -> if (total < -swipe) toggle(true)
                 DragKind.EXIT_FULLSCREEN -> if (total > swipe) toggle(false)
-                DragKind.VOLUME -> volumeEnd()
+                DragKind.MINIMIZE -> if (total > swipe) minimize()
+                DragKind.VOLUME, DragKind.BRIGHTNESS -> levelEnd()
                 null -> {}
             }
         }

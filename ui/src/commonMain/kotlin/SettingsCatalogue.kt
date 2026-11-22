@@ -17,6 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionScopePref
 import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.core.library.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideMembersOnlyPref
@@ -66,6 +68,8 @@ internal class Setting private constructor(
     val help: StringResource?,
     /** The one [Pref] this row edits; null for an action, a navigation row or a row of several prefs. */
     val pref: Pref<*>?,
+    /** Shown on Android only, so the desktop's search leaves it out. */
+    val androidOnly: Boolean,
 ) {
     val id: String = "${section.name}/${title.key}"
 
@@ -79,8 +83,8 @@ internal class Setting private constructor(
     companion object {
         private val registry = mutableListOf<Setting>()
 
-        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null, pref: Pref<*>? = null) =
-            Setting(section, title, hint, searchOnly, help, pref).also { registry += it }
+        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null, pref: Pref<*>? = null, androidOnly: Boolean = false) =
+            Setting(section, title, hint, searchOnly, help, pref, androidOnly).also { registry += it }
 
         /** Every setting, in the order of the categories. */
         val all: List<Setting> get() = registry
@@ -98,7 +102,11 @@ internal class Setting private constructor(
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
+        val gesturesMinimize = add(SettingsSection.GESTURES, Res.string.gestures_minimize, Res.string.gestures_minimize_hint, pref = gesturePref(Gesture.SWIPE_DOWN_MINIMIZE))
+        val gesturesBrightness = add(SettingsSection.GESTURES, Res.string.gestures_brightness, Res.string.gestures_brightness_hint, help = Res.string.gestures_brightness_help, pref = gesturePref(Gesture.DRAG_BRIGHTNESS))
         val gesturesVolume = add(SettingsSection.GESTURES, Res.string.gestures_volume, Res.string.gestures_volume_hint, pref = gesturePref(Gesture.DRAG_VOLUME))
+        val gesturesVolumeScope = add(SettingsSection.GESTURES, Res.string.gestures_volume_scope, Res.string.gestures_volume_scope_hint, pref = SystemVolumePref, androidOnly = true)
+        val gesturesBrightnessScope = add(SettingsSection.GESTURES, Res.string.gestures_brightness_scope, Res.string.gestures_brightness_scope_hint, pref = SystemBrightnessPref, androidOnly = true)
         val gesturesDoubleTap = add(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint, pref = gesturePref(Gesture.DOUBLE_TAP_SEEK))
         val linksTitle = add(SettingsSection.LINKS, Res.string.links_title, Res.string.links_trusted)
 

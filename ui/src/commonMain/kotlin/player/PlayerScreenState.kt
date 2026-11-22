@@ -66,6 +66,9 @@ internal class PlayerScreenState(
     var touch by mutableStateOf(false); private set
     /** The volume a drag on the video is setting, while one is in progress. */
     var dragVolume by mutableStateOf<Float?>(null); private set
+
+    /** The brightness a drag on the video is setting, while one is in progress. */
+    var dragBrightness by mutableStateOf<Float?>(null); private set
     /** The play or pause badge after a click: true for play. */
     var flash by mutableStateOf<Boolean?>(null); private set
     /** The double-tap seek total in ms, shown on its side while taps keep coming. */
@@ -170,14 +173,28 @@ internal class PlayerScreenState(
         }
     }
 
-    /** A volume drag by [fraction] of the video's height. */
-    fun dragVolume(fraction: Float) {
-        val v = ((dragVolume ?: shownVolume(engine.state.value)) + fraction).coerceIn(0f, 1f)
+    /** A volume drag by [fraction] of the video's height; [system] moves the system's volume, where there is one, with the player at 100%. */
+    fun dragVolume(fraction: Float, system: Boolean = false) {
+        val levels = player.platform.levels
+        val systemLevel = if (system) levels.systemVolume() else null
+        val v = dragLevel(dragVolume ?: systemLevel ?: shownVolume(engine.state.value), fraction)
         dragVolume = v
-        controller.setVolume(v)
+        if (systemLevel == null) controller.setVolume(v)
+        else {
+            if (shownVolume(engine.state.value) != 1f) controller.setVolume(1f)
+            levels.setSystemVolume(v)
+        }
     }
 
-    fun endVolumeDrag() { dragVolume = null }
+    /** A brightness drag by [fraction] of the video's height; [system] writes the system's brightness where the app may. */
+    fun dragBrightness(fraction: Float, system: Boolean = false) {
+        val levels = player.platform.levels
+        val v = dragLevel(dragBrightness ?: levels.brightness(system), fraction)
+        dragBrightness = v
+        levels.setBrightness(v, system)
+    }
+
+    fun endLevelDrag() { dragVolume = null; dragBrightness = null }
 
     private fun updateAutoHide(next: ControlsAutoHide) {
         val before = autoHide.hideAt
