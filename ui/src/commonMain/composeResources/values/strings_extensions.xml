@@ -60,4 +60,10 @@
     <string name="ext_comments">Comments below the video</string>
     <string name="ext_comments_hint">Turn off to hide this source's comments in the player.</string>
     <string name="ext_comments_all_off">Off for every source under Distractions.</string>
+    <string name="ext_relay">Load through another device</string>
+    <string name="ext_relay_hint">When this source blocks this device, its requests, playback and downloads go through another of your devices</string>
+    <string name="ext_relay_auto">Automatic</string>
+    <string name="ext_relay_off">Never</string>
+    <string name="ext_relay_through">Always through %1$s</string>
+    <string name="ext_relay_now">Through %1$s now</string>
 </resources>

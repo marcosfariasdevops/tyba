@@ -69,4 +69,5 @@
     <string name="player_stat_views">观看</string>
     <string name="player_stat_likes">点赞</string>
     <string name="player_stat_published">发布时间</string>
+    <string name="player_through">通过 %1$s</string>
 </resources>

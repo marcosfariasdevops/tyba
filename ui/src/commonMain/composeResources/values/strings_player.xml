@@ -69,4 +69,5 @@
     <string name="player_stat_views">Views</string>
     <string name="player_stat_likes">Likes</string>
     <string name="player_stat_published">Published</string>
+    <string name="player_through">Through %1$s</string>
 </resources>

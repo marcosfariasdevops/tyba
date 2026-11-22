@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.PairingFailure
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
@@ -86,7 +87,10 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.THIS_DEVICE, shown) { ThisDeviceCard(library) }
+    Section(SettingsSection.THIS_DEVICE, shown) {
+        ThisDeviceCard(library)
+        RelaySwitch(library)
+    }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(library) }
     Section(SettingsSection.SYNC_DATA, shown) { SyncDataChips(library) }
     Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
@@ -161,6 +165,15 @@ private fun ThisDeviceCard(library: Library) {
 }
 
 @Composable
+private fun RelaySwitch(library: Library) {
+    val on = rememberPref(library, SyncOnPref)
+    val relay = rememberPref(library, RelayOnPref)
+    val allowed by library.relayAllowed.collectAsState()
+    val hint = stringResource(if (relay.value && !allowed) Res.string.devices_relay_metered else Res.string.devices_relay_hint)
+    SwitchRow(Setting.devicesRelay, relay.value, enabled = on.value, hint = hint) { relay.set(it) }
+}
+
+@Composable
 private fun reachLine(on: Boolean, port: Int?, paused: Boolean): String {
     val address = remember(port) { port?.let { p -> localAddresses().firstOrNull()?.let { if (p == SYNC_PORT) it else "$it:$p" } } }
     return when {
@@ -210,7 +223,11 @@ private fun peerLine(p: PeerOverview): String {
         p.toSend?.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_send, it) },
         s.toReceive.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_receive, it) },
     ).ifEmpty { listOfNotNull(stringResource(Res.string.sync_up_to_date).takeIf { s.connected && s.caughtUp }) }
-    return (listOf("$presence · $synced") + pending).joinToString(" · ")
+    val relay = listOfNotNull(
+        p.tunnels.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.sync_tunnels, it, it) },
+        stringResource(Res.string.devices_relays).takeIf { p.relays },
+    )
+    return (listOf("$presence · $synced") + pending + relay).joinToString(" · ")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
