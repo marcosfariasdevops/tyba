@@ -97,7 +97,9 @@ class GroupsPanesTest {
         onAllNodes(rows)[1].performClick()
         waitUntilAtLeastOneExists(hasSetTextAction() and hasText("Chill"))
         onAllNodes(rows)[1].assertIsSelected()
-        onAllNodesWithContentDescription(s(Res.string.nav_back)).onLast().performClick()
+        // why: with the list beside it the editor has no Back arrow of its own; only the list's arrow (out of Groups) is left
+        onAllNodesWithContentDescription(s(Res.string.nav_back)).assertCountEquals(1)
+        runOnIdle { systemBack() }
         waitUntilAtLeastOneExists(hasTestTag("group-detail-empty"))
         waitUntilDoesNotExist(hasTestTag("group-editor-list"))
         assertEquals(2, onAllNodes(rows).fetchSemanticsNodes().size)

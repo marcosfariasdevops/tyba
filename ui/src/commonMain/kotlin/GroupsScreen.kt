@@ -169,7 +169,7 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
             AnimatedPane(Modifier.testTag("group-detail-pane")) {
                 if (selected == null) EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_pick), Modifier.testTag("group-detail-empty"))
                 else key(selected) {
-                    GroupEditorScreen(library, selected.takeIf { it != NEW_GROUP }, onDone = { scope.launch { closeEditor() } }, onLeave = ::leaveEditor, onDirty = { dirty = it })
+                    GroupEditorScreen(library, selected.takeIf { it != NEW_GROUP }, onDone = { scope.launch { closeEditor() } }, onLeave = if (directive.maxHorizontalPartitions > 1) null else ::leaveEditor, onDirty = { dirty = it })
                 }
             }
         },
@@ -465,10 +465,10 @@ private enum class ChannelFilter(val label: StringResource) {
 
 /**
  * The detail pane of the Groups list-detail layout: edits the group [groupId] (a new one when null).
- * [onDone] is after saving, [onLeave] the back arrow, and [onDirty] says whether there are unsaved changes, so the screen can ask before dropping them.
+ * [onDone] is after saving, [onLeave] the back arrow (none when the list is beside it), and [onDirty] says whether there are unsaved changes, so the screen can ask before dropping them.
  */
 @Composable
-fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLeave: () -> Unit = onDone, onDirty: (Boolean) -> Unit = {}) {
+fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone, onDirty: (Boolean) -> Unit = {}) {
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     // why: the preview needs item categories even before a saved rule asks for them
     val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
