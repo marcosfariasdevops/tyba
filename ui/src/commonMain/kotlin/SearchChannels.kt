@@ -32,12 +32,16 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val CHANNEL_STRIP_MAX = 20
 
-/** Subscriptions whose name contains [query] (ignoring case), then the results' creators; de-duplicated by (source, creator id), in that order. */
-internal fun searchChannels(items: List<SourcedItem>, subs: List<Subscription>, query: String): List<ChannelRoute> {
+/**
+ * Subscriptions whose name contains [query] (ignoring case), then the results' creators; de-duplicated by (source, creator id), in that order.
+ * Only channels of [sources] count, so a search scoped to one source lists no other source's channels.
+ */
+// why: the results are already scoped, but the subscriptions are every source's
+internal fun searchChannels(items: List<SourcedItem>, subs: List<Subscription>, query: String, sources: Collection<String>): List<ChannelRoute> {
     val matchingSubs = if (query.isEmpty()) emptyList() else subs
-        .filter { it.name.contains(query, ignoreCase = true) }
+        .filter { it.source in sources && it.name.contains(query, ignoreCase = true) }
         .map { ChannelRoute(it.source, it.creatorId, it.name, it.avatar) }
-    val resultCreators = items.mapNotNull { (s, item, _) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
+    val resultCreators = items.filter { it.source in sources }.mapNotNull { (s, item, _) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
     return (matchingSubs + resultCreators).distinctBy { it.source to it.creatorId }
 }
 
