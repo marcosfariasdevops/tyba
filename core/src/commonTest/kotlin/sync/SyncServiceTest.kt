@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.core.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.history
+import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
@@ -75,6 +80,23 @@ class SyncServiceTest {
         b.library.db.subscriptions().upsert(Subscription("yt", "after", "From the phone"))
         eventually { a.library.db.subscriptions().get("yt", "after") }
         assertTrue(a.sync.status.value.getValue(b.id()).connected)
+    }
+
+    @Test fun historyCarriesTheDeviceItWasWatchedOn() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        pair(a, b)
+        a.library.platformDeviceName = "Desktop"
+        val item = PlayItem("yt", "v", ContentType.VIDEO, "V", "u")
+        // why: the library's own service reads the identity the node's service stored, so both name the same device
+        assertEquals(a.id(), a.library.deviceSync.identity().id)
+        a.library.recordProgress(item, 30_000, 100_000, live = false)
+        a.library.recordWatch(item, 1, 30_000)
+        val row = eventually { b.library.db.history().get("yt", "v") }
+        assertEquals(a.id() to "Desktop", row.deviceId to row.deviceName)
+        val session = eventually { b.library.db.watchSessions().list().singleOrNull() }
+        assertEquals(a.id(), session.deviceId)
+        assertEquals(listOf("v"), b.library.history(device = DeviceFilter.On(a.id())).first().map { it.itemId })
     }
 
     @Test fun bothSidesShowThePeersAddress() = runBlocking<Unit> {

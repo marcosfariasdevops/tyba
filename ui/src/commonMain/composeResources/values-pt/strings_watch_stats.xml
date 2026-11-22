@@ -27,4 +27,7 @@
         <item quantity="one">em %1$d dia</item>
         <item quantity="other">em %1$d dias</item>
     </plurals>
+    <string name="history_device_all">Todos</string>
+    <string name="history_device_this">Este dispositivo</string>
+    <string name="history_device_unknown">Antes (dispositivo desconhecido)</string>
 </resources>

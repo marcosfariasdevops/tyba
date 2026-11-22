@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
@@ -23,10 +24,11 @@ public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
     if (prefValue(HistoryPausedPref)) return
     val pos = if (live) 0 else positionMillis
+    val (id, name) = thisDevice()
     db.history().upsert(
         HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-            pos, durationMillis, clock(), !live && isFinished(pos, durationMillis),
+            pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name,
         ),
     )
 }
@@ -40,12 +42,13 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
     if (prefValue(HistoryPausedPref)) return
     val done = isFinished(positionMillis, durationMillis)
     val now = clock()
+    val (id, name) = thisDevice()
     db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))
     db.history().upsert(
         HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, now, done && part.index == part.count,
-            part.id, part.index, part.count, part.kind,
+            part.id, part.index, part.count, part.kind, id, name,
         ),
     )
 }
@@ -75,9 +78,12 @@ public suspend fun Library.resumePosition(item: PlayItem): Long =
     if (item.type == ContentType.LIVE) 0 else resumePositionOf(db.history().get(item.source, item.itemId))
 
 // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
-/** Newest first; [query] matches the title case-insensitively (blank = all). */
-public fun Library.history(query: String = ""): Flow<List<HistoryEntry>> =
-    db.history().observe().map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+/** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (ADR 0039). */
+public fun Library.history(query: String = "", device: DeviceFilter = DeviceFilter.All): Flow<List<HistoryEntry>> {
+    val rows = db.history().observe().map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+    if (device == DeviceFilter.All) return rows
+    return combine(rows, db.watchSessions().observeItemDevices()) { all, sessions -> filterHistory(all, sessions, device) }
+}
 
 public sealed interface HistoryDay {
     public data object Today : HistoryDay
@@ -103,9 +109,10 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
 public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
     val duration = row?.durationMillis ?: item.durationSeconds?.let { it * 1000 }
+    val (id, name) = thisDevice()
     db.history().upsert(
         (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock()))
-            .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true),
+            .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name),
     )
 }
 

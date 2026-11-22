@@ -64,6 +64,8 @@ public class BackupRejected(message: String) : Exception(message)
     val partIndex: Int? = null,
     val partCount: Int? = null,
     val partsKind: String? = null,
+    val deviceId: String? = null,
+    val deviceName: String? = null,
 )
 @Serializable internal data class BPartProgress(
     val source: String,
@@ -98,6 +100,8 @@ public class BackupRejected(message: String) : Exception(message)
     val startedAtMillis: Long,
     val endedAtMillis: Long,
     val watchedMillis: Long,
+    val deviceId: String? = null,
+    val deviceName: String? = null,
 )
 @Serializable internal data class BDownload(
     val source: String,
@@ -209,22 +213,22 @@ internal fun BBookmark.toEntity() = Bookmark(
 
 internal fun WatchSession.toWire() = BWatchSession(
     source = source, itemId = itemId, type = type, title = title, creatorId = creatorId, creatorName = creatorName,
-    startedAtMillis = startedAtMillis, endedAtMillis = endedAtMillis, watchedMillis = watchedMillis,
+    startedAtMillis = startedAtMillis, endedAtMillis = endedAtMillis, watchedMillis = watchedMillis, deviceId = deviceId, deviceName = deviceName,
 )
 internal fun BWatchSession.toEntity() = WatchSession(
     source = source, itemId = itemId, type = type, title = title, creatorId = creatorId, creatorName = creatorName,
-    startedAtMillis = startedAtMillis, endedAtMillis = endedAtMillis, watchedMillis = watchedMillis,
+    startedAtMillis = startedAtMillis, endedAtMillis = endedAtMillis, watchedMillis = watchedMillis, deviceId = deviceId, deviceName = deviceName,
 )
 
 internal fun HistoryEntry.toWire() = BHistory(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName,
 )
 internal fun BHistory.toEntity() = HistoryEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName,
 )
 
 internal fun PartProgress.toWire() = BPartProgress(source = source, itemId = itemId, partId = partId, positionMillis = positionMillis, durationMillis = durationMillis, finished = finished, updatedAtMillis = updatedAtMillis)

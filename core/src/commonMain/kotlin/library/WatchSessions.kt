@@ -26,6 +26,9 @@ public data class WatchSession(
     val startedAtMillis: Long,
     val endedAtMillis: Long,
     val watchedMillis: Long,
+    /** The device it played on (ADR 0039): its sync id and its name then; null for sessions from before database 24. */
+    val deviceId: String? = null,
+    val deviceName: String? = null,
 )
 
 @Dao
@@ -34,6 +37,7 @@ public interface WatchSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<WatchSession>)
     @Query("SELECT * FROM watch_sessions WHERE startedAtMillis >= :since ORDER BY startedAtMillis") public fun observeSince(since: Long): Flow<List<WatchSession>>
     @Query("SELECT * FROM watch_sessions") public suspend fun list(): List<WatchSession>
+    @Query("SELECT DISTINCT source, itemId, deviceId FROM watch_sessions WHERE deviceId IS NOT NULL") public fun observeItemDevices(): Flow<List<ItemDevice>>
     @Query("DELETE FROM watch_sessions WHERE source = :source AND itemId = :itemId") public suspend fun deleteForItem(source: String, itemId: String)
     @Query("DELETE FROM watch_sessions") public suspend fun deleteAll()
 }
@@ -62,8 +66,9 @@ public class WatchMeter(private val maxStepMillis: Long = 5_000) {
 /** Upserts the session of [item] started at [startedAtMillis]; no-op while history is paused or under [WATCH_MIN_MILLIS]. */
 public suspend fun Library.recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long) {
     if (watchedMillis < WATCH_MIN_MILLIS || prefValue(HistoryPausedPref)) return
+    val (id, name) = thisDevice()
     db.watchSessions().upsert(
-        WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, clock(), watchedMillis),
+        WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, clock(), watchedMillis, id, name),
     )
 }
 
@@ -108,7 +113,8 @@ public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: Creator
     return WatchStats(sessions.sumOf { it.watchedMillis }, sessions.distinctBy { it.source to it.itemId }.size, channels, days)
 }
 
-public fun Library.watchStats(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault()): Flow<WatchStats> {
+/** Stats of [period], of the sessions [device] played (ADR 0039). */
+public fun Library.watchStats(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return combine(db.watchSessions().observeSince(since), creatorLinks()) { rows, links -> watchStats(rows, zone, links) }
+    return combine(db.watchSessions().observeSince(since), creatorLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
 }

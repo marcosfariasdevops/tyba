@@ -27,7 +27,8 @@ class BackupMappingTest {
         src.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         src.db.settings().put(Setting("theme", "dark"))
         src.db.settings().put(Setting("device.x", "1"))
-        src.db.history().upsert(HistoryEntry("rss", "h", ContentType.MUSIC, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes"))
+        src.db.history().upsert(HistoryEntry("rss", "h", ContentType.MUSIC, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk"))
+        src.db.watchSessions().upsert(WatchSession("rss", "h", ContentType.MUSIC, "H", "hc", "hn", 24, 25, 26, "dev", "Desk"))
         src.db.partProgress().upsert(PartProgress("rss", "h", "p", 31, 32, true, 33))
         src.db.downloads().upsert(DownloadEntry(
             "rss", "d", ContentType.MUSIC, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, file.path, 42,
@@ -67,6 +68,7 @@ class BackupMappingTest {
         assertNull(dst.db.settings().get("device.x"))
         assertEquals(src.db.history().list(), dst.db.history().list())
         assertEquals(src.db.partProgress().list(), dst.db.partProgress().list())
+        assertEquals(src.db.watchSessions().list(), dst.db.watchSessions().list())
         assertEquals(src.db.downloads().list().map { it.copy(downloadedBytes = 0, totalBytes = null, attempts = 0, retryAtMillis = 0, error = null) }, dst.db.downloads().list())
         assertEquals(src.db.playlists().list().map { it.copy(id = 0) }, dst.db.playlists().list().map { it.copy(id = 0) })
         suspend fun entries(l: Library) = l.db.playlists().listEntries().map { e ->
