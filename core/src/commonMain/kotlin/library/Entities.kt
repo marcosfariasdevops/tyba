@@ -174,6 +174,9 @@ public data class HistoryEntry(
     val partCount: Int? = null,
     /** "parts" or "episodes". */
     val partsKind: String? = null,
+    /** The device that wrote this row last (ADR 0039): its sync id and its name then; null for rows from before database 23. */
+    val deviceId: String? = null,
+    val deviceName: String? = null,
 )
 
 @Entity(tableName = "part_progress", primaryKeys = ["source", "itemId", "partId"])

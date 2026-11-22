@@ -189,6 +189,19 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v22To23KeepsHistoryWithNoDevice() = runBlocking<Unit> {
+        val file = fileAt(22) {
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 5, 2, 0)")
+            execSQL("INSERT INTO watch_sessions (source, itemId, type, title, startedAtMillis, endedAtMillis, watchedMillis) VALUES ('rss', 'i', 'VIDEO', 't', 1, 2, 20000)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(null to null, db.history().get("rss", "i")!!.let { it.deviceId to it.deviceName })
+        assertEquals(null to null, db.watchSessions().list().single().let { it.deviceId to it.deviceName })
+        assertEquals(listOf(SeenDevice(null, null, 2)), db.history().observeDevices().first())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v19To20GivesIdsUniqueAcrossDevices() = runBlocking<Unit> {
         val file = fileAt(19) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c', 'C', 1)")
