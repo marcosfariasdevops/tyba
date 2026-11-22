@@ -65,6 +65,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.linkCandidates
 import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.oneCopyEach
+import io.gitlab.marcosfariasdev.tyba.core.library.setCreatorPreference
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.library.renameCreator
 import io.gitlab.marcosfariasdev.tyba.core.library.setCreatorAvatar
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
@@ -150,8 +154,11 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
     val uploads by remember(route.id) { library.creatorUploads(route.id) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val index = rememberMatchIndex(library)
+    val icons = rememberExtensionIcons(library)
     val player = LocalPlayerUi.current
     val shell = LocalShell.current
+    var preferring by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var picked by rememberSaveable(route.id) { mutableStateOf(listOf<String>()) }
     var renaming by remember { mutableStateOf(false) }
@@ -172,7 +179,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
             val c = creator ?: return@Column
             val layout = density?.let { GridLayout(it, width) } ?: return@Column
             val sources = c.sources
-            val shown = uploads?.let { list -> if (picked.isEmpty()) list else list.filter { it.source in picked } }
+            val shown = uploads?.let { list -> oneCopyEach(if (picked.isEmpty()) list else list.filter { it.source in picked }, index, picked.toSet()) }
             MediaGrid(layout) {
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                     Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
@@ -183,6 +190,15 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                     SourceIcons(library, sources)
                                     Text(stringResource(Res.string.creator_sources, sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Box {
+                                    TextButton({ preferring = true }, Modifier.testTag("creator-preference")) {
+                                        Text(preferenceLabel(c.creator.preferredSource, extensions), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Icon(Icons.Default.ArrowDropDown, null)
+                                    }
+                                    DropdownMenu(preferring, { preferring = false }) {
+                                        PreferenceChoices(sources, c.creator.preferredSource, extensions) { s -> preferring = false; scope.launch { library.setCreatorPreference(c.id, s) } }
+                                    }
                                 }
                             }
                         }
@@ -212,7 +228,8 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                     else -> items(list, key = { it.source + "\u0000" + it.itemId }, contentType = { "item" }) { item ->
                         val play = item.toPlayItem()
                         val meta = listOfNotNull(sourceLabel(item.source, extensions), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
-                        MediaEntry(play, { player.open(play) }, layout, meta = meta, creatorLink = false)
+                        val extras = copyExtras(item, index, extensions, icons)
+                        MediaEntry(play, { player.open(play) }, layout, meta = meta, actions = extras.actions, creatorLink = false, source = extras.source)
                     }
                 }
             }
