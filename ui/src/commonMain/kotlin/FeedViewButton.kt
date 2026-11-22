@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -101,7 +103,7 @@ private fun FeedViewBody(spec: FeedViewSpec, tab: FeedViewTab) {
 @Composable
 private fun FeedViewTabs(spec: FeedViewSpec) {
     var tab by rememberSaveable { mutableStateOf(FeedViewTab.FILTER) }
-    PrimaryTabRow(tab.ordinal) {
+    PrimaryTabRow(tab.ordinal, containerColor = Color.Transparent) {
         FeedViewTab.entries.forEach { t -> Tab(t == tab, { tab = t }, Modifier.testTag("feed-view-tab-${t.name}"), text = { Text(t.label()) }) }
     }
     FeedViewBody(spec, tab)
@@ -122,9 +124,9 @@ internal fun FeedViewButton(spec: FeedViewSpec, onToggle: () -> Unit) {
  */
 @Composable
 internal fun FeedViewPane(spec: FeedViewSpec, levitated: Boolean, onClose: () -> Unit) {
-    val shape = if (levitated) MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)) else MaterialTheme.shapes.large
-    val color = if (levitated) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer
-    Surface(Modifier.fillMaxSize().testTag("feed-view-pane"), shape = shape, color = color, tonalElevation = if (levitated) 1.dp else 0.dp) {
+    // why: a levitated pane draws its drag handle above this content, so the sheet's shape and colour are on the pane itself ([feedSheet])
+    val color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
+    Surface(Modifier.fillMaxSize().testTag("feed-view-pane"), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = color) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.xs, top = if (levitated) 0.dp else Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.feed_view), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -134,3 +136,8 @@ internal fun FeedViewPane(spec: FeedViewSpec, levitated: Boolean, onClose: () ->
         }
     }
 }
+
+/** The View pane lifted as a bottom sheet: the sheet's top-rounded shape and colour, under the pane's drag handle too. */
+@Composable
+internal fun Modifier.feedSheet(): Modifier = clip(MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)))
+    .background(MaterialTheme.colorScheme.surfaceContainerLow)
