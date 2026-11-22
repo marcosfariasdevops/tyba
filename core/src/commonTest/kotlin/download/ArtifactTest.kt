@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -74,5 +77,14 @@ class ArtifactTest {
         go(DownloadChoice.Single(v("http://m/v.mp4")))
         go(DownloadChoice.Separate(Stream("http://m/v.mp4", StreamKind.VIDEO_ONLY), Stream("http://m/a.m4a", StreamKind.AUDIO_ONLY)))
         assertTrue(dir.list()!!.none { it.endsWith(".total") })
+    }
+
+    @Test fun fileBaseFitsFileNameLimitAndKeepsCodePoints() {
+        fun base(title: String) = fileBase(DownloadEntry("s", "i", ContentType.VIDEO, title, "u", kind = DownloadKind.MANUAL, createdAtMillis = 1))
+        val cjk = base("漢".repeat(80))
+        assertTrue((cjk + ".video.part.total").encodeToByteArray().size <= 255)
+        val emoji = base("a".repeat(148) + String(Character.toChars(0x1D49C)))
+        assertEquals(emoji, emoji.encodeToByteArray().decodeToString())
+        assertTrue(emoji.startsWith("a".repeat(148) + " ["))
     }
 }
