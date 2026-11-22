@@ -72,6 +72,14 @@ class RateLimitTest {
         assertEquals(0L, currentTime)
     }
 
+    @Test fun hugeRetryAfterDoesNotOverflowIntoNoWait() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(429), starts, mapOf("retry-after" to "9223372036854775807"))
+        assertEquals(429, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)
+        assertFailsWith<ExtensionRejected> { h.fetchWithoutRedirects(HttpRequest("https://a.example/")) }
+        assertEquals(1, starts.size)
+    }
+
     @Test fun fixedRejectsACallThatWouldWaitPastTheTimeout() = runTest {
         val starts = mutableListOf<Long>()
         val h = http(RateLimit.Fixed(1), mutableListOf(), starts)

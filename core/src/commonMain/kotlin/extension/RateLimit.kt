@@ -64,7 +64,7 @@ public class Pacer(private val now: () -> Long) {
             return@withLock null
         }
         streak = 0
-        val asked = res.headers["retry-after"]?.trim()?.toLongOrNull()?.times(1000)
+        val asked = res.headers["retry-after"]?.trim()?.toLongOrNull()?.coerceIn(0, 86_400)?.times(1000)
         if (limit == RateLimit.Auto) autoGap = maxOf(autoGap * 2, MIN_BACKOFF_MILLIS, asked ?: 0).coerceAtMost(MAX_GAP_MILLIS)
         val wait = asked ?: autoGap
         nextAt = maxOf(nextAt, now() + wait)

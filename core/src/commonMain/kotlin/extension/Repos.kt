@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 public fun normalizeRepoUrl(input: String): String {
     val s = input.trim()
@@ -76,6 +77,8 @@ internal class DbExtensionStore(
 
 public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = null): ExtensionRuntime? {
     val dao = db.extensions()
+    // why: a store's writes are queued fire-and-forget, so wait for them or a new runtime reads stale values
+    withContext(writes) {}
     val ext = dao.installed(extensionId) ?: return null
     val verified = if (ext.isLocal) {
         parseUnsignedExtension(ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray()).let { VerifiedExtension(it.manifest, ext.code) }

@@ -31,15 +31,17 @@ public val Repo.isLocal: Boolean get() = url == LOCAL_REPO
 public val InstalledExtension.isLocal: Boolean get() = repoUrl == LOCAL_REPO
 
 // why: no repo vouches for the code, so even a first install asks to approve every domain; updates are a reinstall
-public suspend fun Library.installUnsigned(ext: UnsignedExtension, approved: Boolean = false): InstallResult {
-    val dao = db.extensions()
-    val m = ext.manifest
-    val existing = dao.installed(m.id)
-    checkInstall(existing, m, LOCAL_REPO, approved)?.let { return it }
-    if (existing == null) dao.deleteGrantsOf(m.id)
-    dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
-    dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
-    return InstallResult.Installed
+public suspend fun Library.installUnsigned(ext: UnsignedExtension, approved: Set<String> = emptySet()): InstallResult = db.useWriterConnection { tx ->
+    tx.immediateTransaction {
+        val dao = db.extensions()
+        val m = ext.manifest
+        val existing = dao.installed(m.id)
+        checkInstall(existing, m, LOCAL_REPO, approved)?.let { return@immediateTransaction it }
+        if (existing == null) dao.deleteGrantsOf(m.id)
+        dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
+        dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
+        InstallResult.Installed
+    }
 }
 
 public suspend fun Library.trustRepo(preview: RepoPreview) {
@@ -50,7 +52,8 @@ public suspend fun Library.trustRepo(preview: RepoPreview) {
     }
 }
 
-public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved: Boolean = false): InstallResult {
+/** [approved] is the set of new domains the user agreed to; a manifest that needs any other domain asks again. */
+public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved: Set<String> = emptySet()): InstallResult {
     val dao = db.extensions()
     val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
     fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
@@ -59,10 +62,9 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
     val bundleBytes = http.get(resolve(entry.bundle)).readRawBytes()
     val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
     val m = verified.manifest
-    val existing = dao.installed(m.id)
-    checkInstall(existing, m, repoUrl, approved)?.let { return it }
-    db.useWriterConnection { tx ->
+    return db.useWriterConnection { tx ->
         tx.immediateTransaction {
+            checkInstall(dao.installed(m.id), m, repoUrl, approved)?.let { return@immediateTransaction it }
             dao.upsertInstalled(
                 InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
             )
@@ -72,9 +74,9 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
                 if (kept != g) dao.removeGrant(m.id, g)
                 if (kept != null && kept != g) dao.addGrants(listOf(Grant(m.id, kept)))
             }
+            InstallResult.Installed
         }
     }
-    return InstallResult.Installed
 }
 
 /**
@@ -82,7 +84,7 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
  * Throws [ExtensionRejected] when the id belongs to another repo (or to a repo, for a manual install) or when a repo install
  * is older than the installed version; returns the domains that still need approval, or null to go ahead.
  */
-internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, repoUrl: String, approved: Boolean): InstallResult.NeedsApproval? {
+internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, repoUrl: String, approved: Set<String>): InstallResult.NeedsApproval? {
     if (existing != null && existing.repoUrl != repoUrl) {
         throw ExtensionRejected(if (repoUrl == LOCAL_REPO) "${incoming.id} is installed from a repo; uninstall it first" else "${incoming.id} is installed from another repo")
     }
@@ -91,7 +93,7 @@ internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, rep
         throw ExtensionRejected("${incoming.id} ${incoming.version} is older than the installed ${existing.version}")
     }
     val newDomains = domainsNeedingApproval(existing?.parsedManifest(), incoming)
-    return if (newDomains.isNotEmpty() && !approved) InstallResult.NeedsApproval(newDomains) else null
+    return if (!approved.containsAll(newDomains)) InstallResult.NeedsApproval(newDomains) else null
 }
 
 // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them

@@ -43,6 +43,31 @@ class ManualTest {
 
     private val m = manifestBytes.decodeToString()
 
+    private fun tarWithSize(size: String): ByteArray = ByteArray(512).also {
+        "a.txt".encodeToByteArray().copyInto(it)
+        size.encodeToByteArray().copyInto(it, 124)
+        it[156] = '5'.code.toByte()
+    } + ByteArray(1024)
+
+    @Test fun negativeTarSizeIsRejected() {
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(gzip(tarWithSize("-2000"))) }
+    }
+
+    @Test fun bundleComesFromTheManifestsFolder() {
+        assertFailsWith<ExtensionRejected> {
+            readExtensionArchive(zip("a/manifest.json" to m, "b/manifest.json" to m, "a/dist/index.js" to CODE, "b/dist/index.js" to CODE))
+        }
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(zip("ext/manifest.json" to m, "other/index.js" to CODE)) }
+        assertEquals(CODE, readExtensionArchive(zip("manifest.json" to m, "dist/index.js" to CODE, "docs/a/index.js" to "x")).bundleBytes.decodeToString())
+    }
+
+    @Test fun storeWritesAreVisibleToTheNextRuntime() = runBlocking<Unit> {
+        val l = testLibrary()
+        val code = """globalThis.extension = { async uploads(id) { if (id !== "0" && store.get("seen") !== String(Number(id) - 1)) throw new Error("lost " + id); store.set("seen", id); return { items: [] }; } };"""
+        l.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
+        repeat(40) { i -> l.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
+    }
+
     @Test fun readsArchives() {
         assertEquals(CODE, readExtensionArchive(zip("manifest.json" to m, "index.js" to CODE)).bundleBytes.decodeToString())
         val folder = arrayOf("ext/manifest.json" to m, "ext/src/index.js" to "src", "ext/dist/index.js" to CODE)
@@ -59,7 +84,7 @@ class ManualTest {
         val l = testLibrary()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
         assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.installUnsigned(ext))
-        assertEquals(InstallResult.Installed, l.installUnsigned(ext, approved = true))
+        assertEquals(InstallResult.Installed, l.installUnsigned(ext, approved = setOf("example.org")))
         assertTrue(l.db.extensions().installed("test.ext")!!.isLocal)
         l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
         assertEquals(InstallResult.Installed, l.installUnsigned(ext))
@@ -68,16 +93,24 @@ class ManualTest {
         assertEquals(null, l.openRuntime("test.ext"))
     }
 
+    @Test fun unsignedApprovalCoversOnlyTheDomainsShown() = runBlocking<Unit> {
+        val l = testLibrary()
+        val two = lenientJson.encodeToString(manifest(domains = listOf("example.org", "b.org"))).encodeToByteArray()
+        val ext = parseUnsignedExtension(two, CODE.encodeToByteArray())
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "b.org")), l.installUnsigned(ext, approved = setOf("example.org")))
+        assertEquals(null, l.db.extensions().installed("test.ext"))
+    }
+
     @Test fun grantsDoNotOutliveUninstall() = runBlocking<Unit> {
         val l = testLibrary()
         val dao = l.db.extensions()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
-        l.installUnsigned(ext, approved = true)
+        l.installUnsigned(ext, approved = setOf("example.org"))
         dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
         l.uninstall("test.ext")
         assertTrue(dao.grantsOf("test.ext").isEmpty())
         dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
-        l.installUnsigned(ext, approved = true)
+        l.installUnsigned(ext, approved = setOf("example.org"))
         assertTrue(dao.grantsOf("test.ext").isEmpty())
     }
 

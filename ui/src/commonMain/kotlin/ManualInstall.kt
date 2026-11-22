@@ -85,7 +85,7 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
                 }
             },
             confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, { pending = pending.drop(1); r.run { library.installUnsigned(ext, approved = true); done = done + m.name } })
+                ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, { pending = pending.drop(1); r.run { library.installUnsigned(ext, approved = m.domains.toSet()); done = done + m.name } })
             },
             dismissButton = { TextButton({ pending = pending.drop(1) }) { Text(stringResource(Res.string.common_cancel)) } },
         )
