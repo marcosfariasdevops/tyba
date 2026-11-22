@@ -164,4 +164,13 @@
         <item quantity="one">%1$d transmissão por este dispositivo</item>
         <item quantity="other">%1$d transmissões por este dispositivo</item>
     </plurals>
+    <string name="devices_reachable">Manter este dispositivo disponível</string>
+    <string name="devices_reachable_hint">Continua sincronizando, e repassando para seus outros dispositivos, com o app fechado. Gasta mais bateria; uma notificação aparece enquanto roda.</string>
+    <string name="devices_battery">Otimização de bateria</string>
+    <string name="devices_battery_hint">Sem a isenção, o Android corta a rede com a tela apagada</string>
+    <string name="devices_battery_ok">O tyba está isento da otimização de bateria</string>
+    <string name="devices_battery_off">O tyba não está isento: a rede pode ser cortada com a tela apagada</string>
+    <string name="devices_battery_ask">Permitir</string>
+    <string name="devices_battery_help">Ainda para em segundo plano?</string>
+    <string name="devices_battery_help_hint">Alguns fabricantes param apps em segundo plano de qualquer jeito. O dontkillmyapp.com explica como evitar isso em cada um.</string>
 </resources>

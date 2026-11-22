@@ -96,6 +96,10 @@ _Avoid_: exit node, VPN, proxy (the app's own proxy setting is another thing)
 How one source's traffic travels on this device: Automatic (direct until a block, then through a relaying device), Never, or Always through one device.
 _Avoid_: relay mode, source proxy
 
+**Reachable device**:
+An Android device with "Keep this device reachable" on: a foreground service keeps sync and relaying running with the app off screen (ADR 0038).
+_Avoid_: always-on mode, background sync
+
 **Settings catalogue**:
 The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it.
 _Avoid_: settings index, search index

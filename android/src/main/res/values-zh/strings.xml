@@ -6,4 +6,8 @@
     <string name="uploads_summary">%1$d 个新上传</string>
     <string name="scan_hint">将相机对准配对二维码</string>
     <string name="scan_permission_denied">扫描二维码需要相机权限</string>
+    <string name="reachable_channel">可供你的设备连接</string>
+    <string name="reachable_title">可供你的设备连接</string>
+    <string name="reachable_text">tyba 与你的其他设备保持同步</string>
+    <string name="reachable_stop">停止</string>
 </resources>

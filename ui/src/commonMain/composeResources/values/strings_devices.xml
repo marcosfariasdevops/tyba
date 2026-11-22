@@ -164,4 +164,13 @@
         <item quantity="one">%1$d stream through this device</item>
         <item quantity="other">%1$d streams through this device</item>
     </plurals>
+    <string name="devices_reachable">Keep this device reachable</string>
+    <string name="devices_reachable_hint">Stay in sync, and relay for your other devices, with the app closed. Uses more battery; a notification shows while it runs.</string>
+    <string name="devices_battery">Battery optimisation</string>
+    <string name="devices_battery_hint">Without the exemption Android cuts the network while the screen is off</string>
+    <string name="devices_battery_ok">tyba is exempt from battery optimisation</string>
+    <string name="devices_battery_off">tyba is not exempt: the network may be cut while the screen is off</string>
+    <string name="devices_battery_ask">Allow</string>
+    <string name="devices_battery_help">Still stops in the background?</string>
+    <string name="devices_battery_help_hint">Some makers stop background apps regardless. dontkillmyapp.com explains how to stop that on each.</string>
 </resources>

@@ -164,4 +164,13 @@
         <item quantity="one">%1$d 个串流经过这台设备</item>
         <item quantity="other">%1$d 个串流经过这台设备</item>
     </plurals>
+    <string name="devices_reachable">让此设备保持可连接</string>
+    <string name="devices_reachable_hint">应用关闭时仍保持同步，并为你的其他设备中继。更耗电；运行时会显示通知。</string>
+    <string name="devices_battery">电池优化</string>
+    <string name="devices_battery_hint">没有豁免时，屏幕关闭后 Android 会切断网络</string>
+    <string name="devices_battery_ok">tyba 已豁免电池优化</string>
+    <string name="devices_battery_off">tyba 未豁免：屏幕关闭时网络可能被切断</string>
+    <string name="devices_battery_ask">允许</string>
+    <string name="devices_battery_help">仍会在后台被停止？</string>
+    <string name="devices_battery_help_hint">部分厂商无论如何都会停止后台应用。dontkillmyapp.com 说明了各品牌的解决方法。</string>
 </resources>
