@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.verify
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -179,6 +182,10 @@ class Journey {
             "expect" -> expectText(need())
             "expect-card", "expect-desc" -> expectCard(need())
             "absent" -> absent(need())
+            "ctrl-k" -> {
+                onAllNodes(isRoot()).onFirst().performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.K); keyUp(Key.CtrlLeft) }
+                settle()
+            }
             "wait" -> settle(need().toLong())
             "shot" -> capture(need())
             else -> error("unknown command \"$cmd\"")

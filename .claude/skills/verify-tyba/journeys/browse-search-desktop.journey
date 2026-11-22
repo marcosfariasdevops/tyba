@@ -1,0 +1,10 @@
+# Browse search on Material 3 Adaptive: full-screen search view on a phone, docked dropdown on a desktop window; results in the grid.
+size desktop
+seed showcase
+click Browse
+shot explore
+desc Search
+shot expanded
+submit cats
+expect-card cats 1
+shot results

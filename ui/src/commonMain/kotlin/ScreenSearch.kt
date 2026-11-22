@@ -38,10 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -76,8 +74,8 @@ internal class BarSearch(query: String = "", open: Boolean = false) {
 internal fun rememberBarSearch(): BarSearch = rememberSaveable(saver = BarSearch.Saver) { BarSearch() }
 
 /**
- * What an [AppBar] needs for its search field. [onClose] ends the search (the back arrow of the narrow bar);
- * [onEscape] is Escape in the field, [onClear] its clear button. Browse fills in the rest for its suggestions and scope.
+ * What an [AppBar] needs for its search field. [onClose] ends the search (the back arrow of the narrow bar and Escape in the field).
+ * Browse has its own Material search bar ([BrowseSearchBar]).
  */
 internal class SearchSpec(
     val hint: String,
@@ -86,14 +84,8 @@ internal class SearchSpec(
     val open: Boolean,
     val onOpen: () -> Unit,
     val onClose: () -> Unit,
-    val onSubmit: (String) -> Unit = {},
-    val onEscape: () -> Unit = onClose,
-    val onClear: () -> Unit = { onQuery("") },
-    val leading: (@Composable () -> Unit)? = null,
     val trailing: (@Composable () -> Unit)? = null,
     val fieldModifier: Modifier = Modifier,
-    val onFocus: (Boolean) -> Unit = {},
-    val onKey: (KeyEvent) -> Boolean = { false },
 )
 
 /** The search field of every screen: a pill like the desktop header's. [autoFocus] focuses it and opens the keyboard once. */
@@ -107,30 +99,29 @@ internal fun SearchPill(spec: SearchSpec, modifier: Modifier = Modifier, height:
     BasicTextField(
         spec.query, spec.onQuery,
         modifier.height(height).then(spec.fieldModifier).semantics { contentDescription = spec.hint }.focusRequester(focus)
-            .onFocusChanged { spec.onFocus(it.isFocused) }
             .onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-                if (escape) { spec.onEscape(); focusManager.clearFocus() }
-                escape || spec.onKey(e)
+                if (escape) { spec.onClose(); focusManager.clearFocus() }
+                escape
             },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
         cursorBrush = SolidColor(c.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { if (spec.query.isNotBlank()) spec.onSubmit(spec.query.trim()); keyboard?.hide() }),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
         decorationBox = { field ->
             Row(
                 Modifier.fillMaxSize().background(c.surfaceContainerHigh, CircleShape).padding(start = Spacing.lg, end = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                spec.leading?.invoke() ?: Icon(Icons.Default.Search, null, tint = c.onSurfaceVariant)
+                Icon(Icons.Default.Search, null, tint = c.onSurfaceVariant)
                 Spacer(Modifier.width(Spacing.md))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (spec.query.isEmpty()) Text(spec.hint, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                     field()
                 }
                 spec.trailing?.invoke()
-                if (spec.query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), spec.onClear, tint = c.onSurfaceVariant)
+                if (spec.query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { spec.onQuery("") }, tint = c.onSurfaceVariant)
             }
         },
     )
