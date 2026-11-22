@@ -9,6 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.LastSeenPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerDetails
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerDetailsPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.RefetchPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
@@ -95,6 +97,7 @@ class PrefTest {
         IdentityPref.key to "key.cert",
         RefetchPref.key to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
         LastSeenPref.key to mapOf("peer" to 1_234L),
+        PeerDetailsPref.key to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
         relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
         HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
     )

@@ -9,7 +9,18 @@ public fun openLibrary(dataDir: File): Library {
     return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba()).withNetwork().apply {
         syncDiscovery = MdnsDiscovery()
         platformDeviceName = hostName()
+        platformDescription = desktopPlatform()
     }
+}
+
+/** "Fedora Linux 45 · Flatpak", "Windows 11": the system's own name, and how tyba runs on it. */
+private fun desktopPlatform(): String {
+    // why: inside a Flatpak /etc/os-release names the runtime, and the host's file is at /run/host
+    val release = listOf("/run/host/os-release", "/etc/os-release").firstNotNullOfOrNull { p ->
+        runCatching { File(p).readLines() }.getOrNull()?.firstOrNull { it.startsWith("PRETTY_NAME=") }?.substringAfter('=')?.trim('"')?.takeIf { it.isNotBlank() }
+    }
+    val system = release ?: "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
+    return if (System.getenv("FLATPAK_ID") != null) "$system · Flatpak" else system
 }
 
 private fun hostName(): String =

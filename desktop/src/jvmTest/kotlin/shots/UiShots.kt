@@ -279,6 +279,21 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-devices") { settings("Devices") }
         shot("settings-devices-on") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices") }
         shot("settings-devices-pair") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices"); click("Pair a device"); expectText("Or its address or pairing link") }
+        val pairedPhone = Scenario { f ->
+            val now = System.currentTimeMillis()
+            f.db.sync().putDevice(io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice("pixel", "Pixel 8", "cert", now - 41L * 86_400_000))
+            f.db.sync().putPeer(io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer("pixel", address = "100.101.7.3", lastAddress = "192.168.1.42:47110", lastSeenAtMillis = now - 120_000))
+            f.db.settings().put(Setting("device.sync.seen", """{"pixel":${now - 3_600_000}}"""))
+            f.db.settings().put(
+                Setting(
+                    "device.sync.details",
+                    """{"pixel":{"app":"0.14.2","platform":"Android 16 · Google Pixel 8","protocol":3,"connectedAtMillis":${now - 3_600_000},""" +
+                        """"sent":14,"received":231,"takes":["SETTINGS","SUBSCRIPTIONS","PLAYLISTS","HISTORY","QUEUE","FEED"],"handoff":true,"relays":true}}""",
+                ),
+            )
+        }
+        shot("settings-devices-paired") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices") }
+        shot("settings-devices-page") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices"); click("Pixel 8") }
         shot("settings-devices-firewall") { settings("Devices"); click("Devices can't find each other?"); expectText("Other devices reach this one on:") }
         if (sizeName == "desktop") {
             shot("settings-shortcuts") { settings("Keyboard shortcuts"); expectText("Reset all shortcuts") }

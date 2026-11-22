@@ -16,6 +16,8 @@ public fun openLibrary(context: Context): Library {
         trackMetered(app, it)
         it.syncDiscovery = androidDiscovery(app)
         it.platformDeviceName = Settings.Global.getString(app.contentResolver, "device_name")?.takeIf { n -> n.isNotBlank() } ?: Build.MODEL
+        it.platformDescription = "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}"
+        it.appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
     }
 }
 

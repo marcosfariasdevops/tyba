@@ -155,6 +155,8 @@ internal class Setting private constructor(
         val syncNow = add(SettingsSection.THIS_DEVICE, Res.string.sync_now, Res.string.sync_now_hint)
         val syncPause = add(SettingsSection.THIS_DEVICE, Res.string.sync_pause, Res.string.sync_pause_hint)
         val devicesRelay = add(SettingsSection.THIS_DEVICE, Res.string.devices_relay, Res.string.devices_relay_hint)
+        val devicesAddresses = add(SettingsSection.THIS_DEVICE, Res.string.devices_addresses, searchOnly = Res.string.devices_addresses_hint)
+        val devicesCheck = add(SettingsSection.THIS_DEVICE, Res.string.devices_check, searchOnly = Res.string.devices_check_hint)
         val devicesSectionPaired = add(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired)
         val syncTypeSettings = add(SettingsSection.SYNC_DATA, Res.string.sync_type_settings, Res.string.sync_type_settings_hint)
         val syncTypeSubscriptions = add(SettingsSection.SYNC_DATA, Res.string.sync_type_subscriptions, Res.string.sync_type_subscriptions_hint)
@@ -165,8 +167,6 @@ internal class Setting private constructor(
         val syncTypeFeed = add(SettingsSection.SYNC_DATA, Res.string.sync_type_feed, Res.string.sync_type_feed_hint)
         val syncTypeHandoff = add(SettingsSection.SYNC_DATA, Res.string.sync_type_handoff, Res.string.sync_type_handoff_hint)
         val firewallTitle = add(SettingsSection.CONNECTION, Res.string.firewall_title, searchOnly = Res.string.firewall_search_hint)
-        val devicesAddresses = add(SettingsSection.CONNECTION, Res.string.devices_addresses, searchOnly = Res.string.devices_addresses_hint)
-        val devicesCheck = add(SettingsSection.CONNECTION, Res.string.devices_check, Res.string.devices_check_hint)
 
         val shortcuts: Map<Shortcut, Setting> = Shortcut.entries.associateWith { add(SettingsSection.SHORTCUTS, it.label) }
 

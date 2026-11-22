@@ -221,7 +221,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
         var pairFromTray by remember { mutableStateOf(false) }
         if (openDevices != null) LaunchedEffect(openDevices) {
-            openDevices.collect { navigator.openSettings(SettingsCategory.DEVICES); if (it.pair) pairFromTray = true }
+            openDevices.collect { requestedDevicePage.value = it.deviceId; navigator.openSettings(SettingsCategory.DEVICES); if (it.pair) pairFromTray = true }
         }
         if (pairFromTray) PairDialog(library) { pairFromTray = false }
         // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
