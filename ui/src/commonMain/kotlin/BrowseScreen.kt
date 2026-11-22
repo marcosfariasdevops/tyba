@@ -29,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +73,9 @@ import org.jetbrains.compose.resources.stringResource
 /** Browse's UI state, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
 internal class BrowseSession(private val library: Library, val scope: CoroutineScope) {
     var query by mutableStateOf("")
+    /** The query the results on screen are for. Closing the search without submitting puts the field back to it. */
+    var submitted by mutableStateOf("")
+        private set
     val sources = SearchScope()
     val grid = LazyGridState()
     val exploreGrid = LazyGridState()
@@ -101,20 +106,18 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     /** The field gained focus or its text changed: offer past searches and the sources' suggestions for [query]. */
     fun offer(searchable: List<String>) {
         highlighted = -1
-        sources.panelOpen = true
         suggestions.onQuery(query, sources.effective(searchable))
     }
 
-    /** Back to Explore: an empty query shows the feeds, not stale results. The scope stays. [keepOpen]: the field still has focus, so past searches stay offered. */
-    fun clear(keepOpen: Boolean = false) {
-        sources.panelOpen = keepOpen
+    /** Back to Explore: an empty query shows the feeds, not stale results. The scope stays. [keepOffers]: the search is still open, so past searches stay offered. */
+    fun clear(keepOffers: Boolean = false) {
         query = ""
+        submitted = ""
         search.clear()
-        if (!keepOpen) closeSuggestions()
+        if (!keepOffers) closeSuggestions()
     }
 
     fun closeSuggestions() {
-        sources.panelOpen = false
         highlighted = -1
         suggestions.clear()
     }
@@ -122,6 +125,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     /** A search for [q] from either field. */
     fun submit(q: String) {
         query = q
+        submitted = q
         scope.launch { grid.scrollToItem(0) }
         search.submit(q)
         closeSuggestions()
@@ -133,7 +137,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
 
     /** Up and Down move through the offered rows, Enter on one searches it with [pick]; true when the key was used. */
     fun suggestionKey(e: KeyEvent, pick: (String) -> Unit): Boolean {
-        if (e.type != KeyEventType.KeyDown || !sources.panelOpen) return false
+        if (e.type != KeyEventType.KeyDown) return false
         val rows = suggestions.state.value.let { it.history + it.sources }
         if (rows.isEmpty()) return false
         return when (e.key) {
@@ -145,6 +149,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowseScreen(library: Library, session: BrowseSession) {
     // why: null until loaded, so the first frame is not "install an extension"
@@ -158,7 +163,6 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val names = installed.orEmpty().associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
     val subs by remember { library.subscriptions.all() }.collectAsState(emptyList())
     val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
-    val query = session.query
     val st by session.search.state.collectAsState()
     val searchEnd by session.search.end.collectAsState()
     var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
@@ -178,48 +182,24 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val exploreBar = explore?.takeIf { it.hasBar && searchable.isNotEmpty() }
     val view = st.view(exploreHidden)
     val searching = view.searching
-    var fieldBounds by remember { mutableStateOf<IntRect?>(null) }
-    var focused by remember { mutableStateOf(false) }
-    var opened by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }
-    // why: on a phone the bar sits under the search field; from rail width it shares the app bar's row
-    val barInAppBar = shell.rail
-    val focus = remember { FocusRequester() }
+    val bar = rememberSearchBarState()
     LaunchedEffect(session.focusRequests) {
-        if (session.focusRequests == 0) return@LaunchedEffect
-        opened = true
-        // why: the field only exists once the bar has recomposed open
-        withFrameNanos {}
-        runCatching { focus.requestFocus() }
+        if (session.focusRequests > 0) bar.animateToExpanded()
     }
+    val margin = shell.window.windowMargin
+    CompositionLocalProvider(LocalGridMargin provides margin) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            val fieldSearch = if (installed == null || searchable.isEmpty()) null else SearchSpec(
-                hint = stringResource(Res.string.browse_hint_all),
-                query = query,
-                onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOpen = true) },
-                open = opened || query.isNotEmpty(),
-                onOpen = { opened = true },
-                onClose = { opened = false; session.clear() },
-                onSubmit = ::go,
-                onEscape = session::closeSuggestions,
-                onClear = { session.clear(keepOpen = focused) },
-                leading = {
-                    SearchScopeLead(session.sources, ss.sources, ss.icons, ss.names, query.isNotEmpty()) {
-                        Icon(Icons.Default.Search, stringResource(Res.string.browse_search), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                fieldModifier = Modifier.trackBounds { fieldBounds = it }.focusRequester(focus),
-                onFocus = { if (it && !focused) session.offer(keys); focused = it },
-                onKey = { session.suggestionKey(it, ::go) },
-            )
-            AppBar(
-                stringResource(Res.string.nav_browse),
-                filters = if (exploreBar != null && barInAppBar) ({ ExploreBar(exploreBar, icons, searching = searching, onLeaveSearch = session::clear) }) else null,
-                search = fieldSearch,
-            ) {
-                if (searchable.isNotEmpty()) LayoutAction(library, LayoutScreen.BROWSE, density, width)
+            if (installed == null || searchable.isEmpty()) AppBar(stringResource(Res.string.nav_browse))
+            else {
+                BrowseSearchBar(
+                    session, ss, bar,
+                    onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOffers = true) },
+                    onSubmit = ::go,
+                ) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+                if (exploreBar != null) ExploreBar(exploreBar, icons, Modifier.padding(horizontal = (margin - Spacing.gutter).coerceAtLeast(0.dp), vertical = Spacing.xs), searching, session::clear)
             }
             if (installed == null) return@Column
             if (searchable.isEmpty()) {
@@ -229,9 +209,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 )
                 return@Column
             }
-            SearchScopePanel(session, ss, fieldBounds, ::go)
             LoadingBar(st.loading)
-            if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results
             if (!searching) {
                 if (view == BrowseView.EXPLORE_HIDDEN) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
@@ -241,11 +219,11 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             st.failed.forEach { (s, msg) ->
                 Text(
                     stringResource(Res.string.browse_source_failed, names[s] ?: s, msg),
-                    Modifier.padding(horizontal = Spacing.gutter),
+                    Modifier.padding(horizontal = margin),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                 )
             }
-            st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error) }
+            st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(margin), color = MaterialTheme.colorScheme.error) }
             val list = all
             val channels = list?.let { searchChannels(it, subs, st.searched, session.sources.effective(keys)) }.orEmpty()
             var channelsOnly by remember(st.searched) { mutableStateOf(false) }
@@ -257,7 +235,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 list == null -> {}
                 channelsOnly -> MediaGrid(layout) {
                     item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
-                        Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(Res.string.search_channels_count, channels.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             TextButton({ channelsOnly = false }) { Text(stringResource(Res.string.search_channels_back)) }
                         }
@@ -274,6 +252,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 }
             }
         }
+    }
     }
     subscribeTo?.let { (source, creator) ->
         SubscribeDialog(library, source, creator, { subscribeTo = null }) {

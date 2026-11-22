@@ -58,6 +58,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `scroll <text>` | Scrolls the list that holds `<text>` until it shows |
 | `expect <text>` / `expect-card <title part>` | Fails unless the text or card shows within 5 s |
 | `absent <text>` | Fails if any text or description still contains it |
+| `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `wait <ms>` | Advances the UI clock |
 | `shot <label>` | Writes `NN-<label>.png` and `NN-<label>.tree.txt` (the semantics tree with every text, description, role and action) |
 
