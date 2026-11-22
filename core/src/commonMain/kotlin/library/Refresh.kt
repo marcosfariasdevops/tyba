@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -130,7 +131,9 @@ internal class Refresh(private val lib: Library) {
     }
 
     // why: one retry per source: a later limit on the same source replaces the earlier one
-    private fun retryAt(source: String, at: Long) {
+    // why: a retry round runs inside the stored job, and cancelling it would skip the rest of that round's finish()
+    private suspend fun retryAt(source: String, at: Long) {
+        val self = currentCoroutineContext()[Job]
         retries.put(source, lib.scope.launch {
             delay((at - lib.clock()).coerceAtLeast(0))
             try {
@@ -140,7 +143,7 @@ internal class Refresh(private val lib: Library) {
             } catch (e: Exception) {
                 // why: a failed retry waits for the next round
             }
-        })?.cancel()
+        })?.takeIf { it !== self }?.cancel()
     }
 }
 
@@ -166,7 +169,7 @@ private class Round(
     private val all: List<Subscription>,
     private val heavy: Set<String>,
     private val onProgress: (RefreshProgress) -> Unit,
-    private val retryAt: (source: String, at: Long) -> Unit,
+    private val retryAt: suspend (source: String, at: Long) -> Unit,
 ) {
     private val lock = Any()
     private val failed = HashMap<SubKey, String>()
