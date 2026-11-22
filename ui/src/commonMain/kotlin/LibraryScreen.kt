@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.ui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.core.library.moveInQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import androidx.compose.material.icons.filled.Notifications
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -77,6 +78,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
+    UPDATES(Res.string.updates_tab, Icons.Default.Notifications),
     HISTORY(Res.string.history_title, Icons.Default.History),
     QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
     BOOKMARKS(Res.string.bookmarks_title, Icons.Default.Flag),
@@ -114,6 +116,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             val tabs = @Composable { if (!side) SectionTabs(section, select) }
             sectionState.SaveableStateProvider(section.name) {
                 when (section) {
+                    LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, tabs)
                     LibrarySection.QUEUE -> QueueSection(library, width, tabs)
                     LibrarySection.HISTORY -> HistorySection(library, onPlay, width, tabs)
                     LibrarySection.BOOKMARKS -> BookmarksSection(library, width, tabs)
@@ -155,7 +158,7 @@ private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> 
                     last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                // why: five segments at 360dp leave no room for the default 16dp side padding around "Downloads"
+                // why: six segments at 360dp leave no room for the default 16dp side padding around "Downloads"
                 contentPadding = PaddingValues(horizontal = Spacing.xs),
             ) { Text(stringResource(s.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }

@@ -39,4 +39,12 @@
     <string name="notify_mode_always">Sempre</string>
     <string name="notify_mode_never">Nunca</string>
     <string name="notify_channel_mode">Avisar: %1$s</string>
+    <string name="updates_tab">Novidades</string>
+    <string name="updates_empty">Nenhuma novidade ainda. Os novos envios das suas inscrições aparecem aqui, mesmo com as notificações desligadas.</string>
+    <string name="updates_new">Novo</string>
+    <string name="updates_mark_all_read">Marcar tudo como lido</string>
+    <plurals name="updates_unread">
+        <item quantity="one">%1$d novidade não lida</item>
+        <item quantity="other">%1$d novidades não lidas</item>
+    </plurals>
 </resources>
