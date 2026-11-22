@@ -11,4 +11,17 @@
     <string name="bookmarks_saved">Marcador salvo em %1$s</string>
     <string name="bookmarks_go">Ir para o marcador</string>
     <string name="bookmarks_no_note">Sem nota</string>
+    <string name="bookmarks_by_channel">Por canal</string>
+    <string name="bookmarks_all">Todos</string>
+    <string name="bookmarks_unknown_channel">Canal desconhecido</string>
+    <string name="bookmarks_play_from">Reproduzir de %1$s</string>
+    <string name="bookmarks_show">Ver marcadores</string>
+    <plurals name="bookmarks_count">
+        <item quantity="one">%1$d marcador</item>
+        <item quantity="other">%1$d marcadores</item>
+    </plurals>
+    <plurals name="bookmarks_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
 </resources>

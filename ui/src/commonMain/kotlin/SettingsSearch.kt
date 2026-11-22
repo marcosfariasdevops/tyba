@@ -39,8 +39,9 @@ internal fun searchSettings(query: String, texts: List<SettingText>): List<Setti
 @Composable
 internal fun rememberSettingTexts(): List<SettingText> {
     val language = stringResource(Res.string.nav_settings)
-    return produceState(emptyList(), language) {
-        value = Setting.all.map { e ->
+    val desktop = LocalDesktop.current
+    return produceState(emptyList(), language, desktop) {
+        value = Setting.all.filter { desktop || !it.section.category.desktopOnly }.map { e ->
             SettingText(
                 e, getString(e.title), e.searchHint?.let { getString(it) }, getString(e.section.category.title),
                 if (e.section.category.sections.size > 1) getString(e.section.title) else null,

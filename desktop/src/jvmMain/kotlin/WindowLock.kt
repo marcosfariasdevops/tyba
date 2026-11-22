@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
+import io.gitlab.marcosfariasdev.tyba.ui.KeyRecording
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.input.key.Key
@@ -28,7 +29,7 @@ internal fun LockOnLeave(window: Window, lock: AppLock) = DisposableEffect(windo
 
 // why: while the lock is off Ctrl+L passes on to the focused field
 internal fun lockShortcut(lock: AppLock, e: KeyEvent): Boolean {
-    if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || e.key != Key.L || !lock.enabled.value) return false
+    if (KeyRecording.active || e.type != KeyEventType.KeyDown || !e.isCtrlPressed || e.key != Key.L || !lock.enabled.value) return false
     lock.lockNow()
     return true
 }

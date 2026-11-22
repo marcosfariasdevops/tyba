@@ -57,7 +57,7 @@ private class RefreshWrites(private val lib: Library, private val roundAt: Long 
         val subs = if (news == null || posting == null) lib.db.subscriptions().list() else emptyList()
         val channels = news ?: lib.newsChannels(subs).also { news = it }
         val notifying = posting ?: lib.notifyingChannels(subs).also { posting = it }
-        val fresh = if (channels.isEmpty()) emptyList() else lib.newUploadsAmong(items, channels)
+        val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(lib.newUploadsAmong(items, channels))
         lib.storeFeed(items) {
             for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
         }
@@ -329,6 +329,7 @@ private class Round(
             t?.retryAt?.let { retryAt(source, it) }
         }
         lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
+        lib.rematchAll()
         lib.storeAllUploadGaps()
         lib.categorizeLater()
         if (heavy.isNotEmpty()) lib.fetchMissingAvatarsLater()
