@@ -4,13 +4,14 @@ import org.freedesktop.dbus.Struct
 import org.freedesktop.dbus.Tuple
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.annotations.Position
+import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
 
-/** One row of the tray menu; a [label] of null is a separator. */
-internal class MenuEntry(val id: Int, val label: String?, val onClick: () -> Unit = {})
+/** One row of the tray menu; a [label] of null is a separator, and a disabled row is greyed out and ignores clicks. */
+internal class MenuEntry(val id: Int, val label: String?, val enabled: Boolean = true, val onClick: () -> Unit = {})
 
 /** A dbusmenu layout node, D-Bus `(ia{sv}av)`: id, properties, children wrapped in variants of the same type. */
 @JvmSuppressWildcards
@@ -48,6 +49,9 @@ interface DbusMenuInterface : DBusInterface {
     fun AboutToShow(id: Int): Boolean
     /** The ids to update and the ids not found. */
     fun AboutToShowGroup(ids: List<Int>): Reply<List<Int>, List<Int>>
+
+    /** Sent when the layout changed: the host asks for [parent]'s children again. */
+    class LayoutUpdated(path: String, val revision: UInt32, val parent: Int) : DBusSignal(path, revision, parent)
 }
 
 internal const val MENU_PATH = "/MenuBar"
@@ -57,21 +61,39 @@ private const val NODE_SIGNATURE = "(ia{sv}av)"
 /** The properties dbusmenu reads for [entry]; an underscore is doubled, since a single one marks a mnemonic. */
 internal fun menuProperties(entry: MenuEntry): Map<String, Variant<*>> = when (entry.label) {
     null -> mapOf("type" to Variant("separator"))
-    else -> mapOf("label" to Variant(entry.label.replace("_", "__")), "enabled" to Variant(true), "visible" to Variant(true))
+    else -> mapOf("label" to Variant(entry.label.replace("_", "__")), "enabled" to Variant(entry.enabled), "visible" to Variant(true))
 }
 
 /** The whole menu as one dbusmenu tree: root 0 with [entries] as its children. */
 internal fun menuLayout(entries: List<MenuEntry>): MenuNode =
     MenuNode(0, mapOf("children-display" to Variant("submenu")), entries.map { Variant(MenuNode(it.id, menuProperties(it), emptyList()), NODE_SIGNATURE) })
 
-/** The tray menu over D-Bus: a fixed list of [entries], so the layout never changes and revision stays 1. */
-internal class DbusMenu(private val entries: List<MenuEntry>) : DbusMenuInterface, Properties {
+/** The tray menu over D-Bus: [entries] and a layout revision that [update] bumps whenever the rows change. */
+internal class DbusMenu(entries: List<MenuEntry>) : DbusMenuInterface, Properties {
+    private class Layout(val entries: List<MenuEntry>, val revision: Int)
+
+    @Volatile private var layout = Layout(entries, 1)
+    private val entries get() = layout.entries
+
     override fun getObjectPath() = MENU_PATH
 
+    /** Replaces the rows; the new revision, or null when nothing a host would draw changed (then no LayoutUpdated is due). */
+    @Synchronized
+    fun update(next: List<MenuEntry>): UInt32? {
+        val now = layout
+        if (next.map { it.id to menuProperties(it) } == now.entries.map { it.id to menuProperties(it) }) {
+            layout = Layout(next, now.revision)
+            return null
+        }
+        layout = Layout(next, now.revision + 1)
+        return UInt32(now.revision + 1L)
+    }
+
     override fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply<UInt32, MenuNode> {
-        val root = menuLayout(entries)
-        val node = if (parentId == 0) root else entries.firstOrNull { it.id == parentId }?.let { MenuNode(it.id, menuProperties(it), emptyList()) } ?: root
-        return Reply(UInt32(1), node)
+        val current = layout
+        val root = menuLayout(current.entries)
+        val node = if (parentId == 0) root else current.entries.firstOrNull { it.id == parentId }?.let { MenuNode(it.id, menuProperties(it), emptyList()) } ?: root
+        return Reply(UInt32(current.revision.toLong()), node)
     }
 
     override fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProperties> =
@@ -81,7 +103,7 @@ internal class DbusMenu(private val entries: List<MenuEntry>) : DbusMenuInterfac
         entries.firstOrNull { it.id == id }?.let { menuProperties(it)[name] } ?: Variant("")
 
     override fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32) {
-        if (eventId == "clicked") entries.firstOrNull { it.id == id }?.onClick?.invoke()
+        if (eventId == "clicked") entries.firstOrNull { it.id == id }?.takeIf { it.enabled }?.onClick?.invoke()
     }
 
     override fun EventGroup(events: List<MenuEvent>): List<Int> {

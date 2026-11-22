@@ -14,6 +14,12 @@
     <string name="tray_open">打开 Tyba</string>
     <string name="tray_refresh">立即检查上传</string>
     <string name="tray_quit">退出</string>
+    <string name="tray_devices">设备</string>
+    <string name="tray_connect_device">连接设备…</string>
+    <string name="tray_sync_now">立即同步</string>
+    <string name="tray_device_syncing">正在同步…</string>
+    <string name="tray_device_connected">已连接</string>
+    <string name="tray_device_paused">已暂停</string>
     <string name="tray_still_running">Tyba 仍在运行</string>
     <string name="tray_still_running_hint">可通过托盘图标打开或退出。</string>
     <plurals name="notify_summary">

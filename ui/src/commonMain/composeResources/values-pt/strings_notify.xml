@@ -16,6 +16,12 @@
     <string name="tray_open">Abrir o Tyba</string>
     <string name="tray_refresh">Verificar envios agora</string>
     <string name="tray_quit">Sair</string>
+    <string name="tray_devices">Dispositivos</string>
+    <string name="tray_connect_device">Conectar um dispositivo…</string>
+    <string name="tray_sync_now">Sincronizar agora</string>
+    <string name="tray_device_syncing">Sincronizando…</string>
+    <string name="tray_device_connected">Conectado</string>
+    <string name="tray_device_paused">Pausado</string>
     <string name="tray_still_running">O Tyba continua aberto</string>
     <string name="tray_still_running_hint">Abra ou saia pelo ícone da bandeja.</string>
     <plurals name="notify_summary">
