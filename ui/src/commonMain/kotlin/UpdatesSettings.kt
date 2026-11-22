@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.material.icons.filled.Check
 import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.core.library.NotifyFor
+import io.gitlab.marcosfariasdev.tyba.core.library.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.core.library.hasFrequentChannels
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -75,11 +78,24 @@ private fun NotificationRows(library: Library) {
     val on = rememberPref(library, NewUploadsPref)
     val every = rememberPref(library, BackgroundCheckPref)
     val minimizes = rememberPref(library, CloseMinimizesPref)
+    val notifyFor = rememberPref(library, NotifyForPref)
+    val frequent by remember { library.hasFrequentChannels() }.collectAsState(true)
     SwitchRow(Setting.notifyUploads, on.value, onChange = on::set)
     if (!on.value) return
+    ChoiceRow(Setting.notifyFor, NotifyFor.entries.map { it to notifyForLabel(it) }, notifyFor.value, onPick = notifyFor::set)
+    if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
     ChoiceRow(Setting.notifyEvery, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
     if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
 }
+
+@Composable
+private fun notifyForLabel(f: NotifyFor): String = stringResource(
+    when (f) {
+        NotifyFor.ALL -> Res.string.notify_for_all
+        NotifyFor.OFTEN -> Res.string.notify_for_often
+        NotifyFor.CHOSEN -> Res.string.notify_for_chosen
+    },
+)
 
 @Composable
 private fun checkLabel(c: BackgroundCheck): String =

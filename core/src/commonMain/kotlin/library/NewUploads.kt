@@ -1,9 +1,32 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /** Settings › Updates › Notifications: tell the user about new uploads from subscriptions; the app also checks for them in the background. */
 public val NewUploadsPref: Pref<Boolean> = boolPref("notify.newUploads", PrefScope.SYNCED, false)
+
+/** Which channels notify unless their own bell says otherwise (Settings › Updates › Notifications). */
+public enum class NotifyFor { ALL, OFTEN, CHOSEN }
+
+public val NotifyForPref: Pref<NotifyFor> = enumPref("notify.for", PrefScope.SYNCED, NotifyFor.ALL)
+
+/**
+ * A channel's bell. [code] is what the database stores: 0 and 1 are what the old mute switch wrote (off, on), so an upgrade needs no migration.
+ */
+public enum class NotifyMode(public val code: Int) { NEVER(0), DEFAULT(1), ALWAYS(2) }
+
+/** Whether a new upload from a channel in [tier] (null: not watched in the last 6 months) is news under [global] and the channel's own [mode]. */
+public fun notifies(global: NotifyFor, mode: NotifyMode, tier: WatchTier?): Boolean = when (mode) {
+    NotifyMode.NEVER -> false
+    NotifyMode.ALWAYS -> true
+    NotifyMode.DEFAULT -> when (global) {
+        NotifyFor.ALL -> true
+        NotifyFor.OFTEN -> tier == WatchTier.FREQUENT
+        NotifyFor.CHOSEN -> false
+    }
+}
 
 /** How often the app checks in the background while [NewUploadsPref] is on. */
 public enum class BackgroundCheck(public val minutes: Long) { MIN_30(30), HOUR_1(60), HOURS_3(180), HOURS_6(360), HOURS_12(720) }
@@ -36,11 +59,25 @@ internal suspend fun Library.newUploadsAmong(items: List<FeedItem>, seasoned: Se
     }.distinctBy { it.source to it.itemId }.sortedByDescending { it.publishedAtMillis }
 }
 
-/** The channels of [subs] whose new uploads may notify: refreshed at least once and not muted; empty while [NewUploadsPref] is off or nothing posts them. */
+/** The channels of [subs] whose new uploads are news by [notifies]: refreshed at least once; says nothing of the notifications switch. */
+internal suspend fun Library.newsChannels(subs: List<Subscription>): Set<SubKey> {
+    val global = prefValue(NotifyForPref)
+    val tiers = if (global == NotifyFor.OFTEN) watchTiers(db.history().list(), clock()) else emptyMap()
+    return subs.filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
+}
+
+/** The channels of [subs] that may post a notification: [newsChannels], empty while [NewUploadsPref] is off or nothing posts them. */
 internal suspend fun Library.notifyingChannels(subs: List<Subscription>): Set<SubKey> {
     if (onNewUploads == null || !prefValue(NewUploadsPref)) return emptySet()
-    return subs.filter { it.notify && it.lastRefreshMillis != null }.map { it.key }.toSet()
+    return newsChannels(subs)
 }
+
+/** Whether any subscription is in the Frequent watch tier now. */
+public fun Library.hasFrequentChannels(): Flow<Boolean> =
+    combine(db.subscriptions().observe(), db.history().observe()) { subs, history ->
+        val tiers = watchTiers(history, clock())
+        subs.any { tiers[it.key]?.tier == WatchTier.FREQUENT }
+    }
 
 /** Hands [items] to the platform; a failure to post never fails the refresh. */
 internal suspend fun Library.announce(items: List<FeedItem>) {
@@ -57,4 +94,4 @@ internal suspend fun Library.announce(items: List<FeedItem>) {
 /** A feed item by its key, for a notification that opens it. */
 public suspend fun Library.feedItem(source: String, itemId: String): FeedItem? = db.feed().get(source, itemId)
 
-public suspend fun Library.setNotify(sub: Subscription, on: Boolean): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, on)
+public suspend fun Library.setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)

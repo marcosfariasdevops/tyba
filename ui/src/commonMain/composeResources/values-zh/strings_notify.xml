@@ -1,7 +1,7 @@
 <resources>
     <string name="notify_section">通知</string>
     <string name="notify_uploads">新上传</string>
-    <string name="notify_uploads_hint">在后台检查你的订阅，并在有新视频、直播和单集时通知你。可在“订阅”中通过频道菜单将其静音。</string>
+        <string name="notify_uploads_hint">在后台检查你的订阅，并在有新视频、直播和单集时通知你。可在“订阅”中的频道菜单或频道页面设置其铃铛。</string>
     <string name="notify_every">检查间隔</string>
     <plurals name="notify_every_minutes">
         <item quantity="other">%1$d 分钟</item>
@@ -26,4 +26,14 @@
         <item quantity="other">%1$d 个新上传</item>
     </plurals>
     <string name="out_of_memory_notice">Tyba 内存不足，可能无法正常工作。请重新启动。详情见 %1$s</string>
+    <string name="notify_for">通知范围</string>
+    <string name="notify_for_hint">除非频道自己的铃铛另有设置，哪些频道会通知。铃铛在“订阅”中的频道菜单和频道页面里。</string>
+    <string name="notify_for_all">所有频道</string>
+    <string name="notify_for_often">我常看的频道</string>
+    <string name="notify_for_chosen">仅我开启的频道</string>
+    <string name="notify_often_empty">还没有频道属于“常看”层级，因此在有观看记录之前不会有通知。此选择会保留。</string>
+    <string name="notify_mode_default">默认</string>
+    <string name="notify_mode_always">始终</string>
+    <string name="notify_mode_never">从不</string>
+    <string name="notify_channel_mode">通知：%1$s</string>
 </resources>
