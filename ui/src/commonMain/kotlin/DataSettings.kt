@@ -186,27 +186,27 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         }
         val failed by remember { library.subscriptions.failed() }.collectAsState(emptyList())
         SettingRow(
-            stringResource(Res.string.failed_title),
+            Setting.failedTitle,
             hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),
             modifier = Modifier.testTag("failed-entry"),
             onClick = LocalShell.current.nav::openFailedSubscriptions,
         ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
         var adding by remember { mutableStateOf(false) }
-        ActionRow(stringResource(Res.string.data_add_feed), stringResource(Res.string.data_add_feed_hint), stringResource(Res.string.data_add_feed_action), !busy) { adding = true }
+        ActionRow(Setting.dataAddFeed, stringResource(Res.string.data_add_feed_action), !busy) { adding = true }
         if (adding) AddFeedDialog(library) { adding = false }
-        ActionRow(stringResource(Res.string.data_import), stringResource(Res.string.data_import_hint), stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
-        ActionRow(stringResource(Res.string.data_export), stringResource(Res.string.data_export_hint), stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
+        ActionRow(Setting.dataImport, stringResource(Res.string.data_choose_file), !busy) { importer.launch() }
+        ActionRow(Setting.dataExport, stringResource(Res.string.data_export_action), !busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
         ChoiceRow(
-            stringResource(Res.string.data_category_mode), stringResource(modeHint),
+            Setting.dataCategoryMode,
             listOf(
                 CategoryMode.OFF to stringResource(Res.string.data_category_off),
                 CategoryMode.CHANNEL to stringResource(Res.string.data_category_channel),
                 CategoryMode.VIDEO to stringResource(Res.string.data_category_video),
             ),
-            mode,
+            mode, hint = stringResource(modeHint),
         ) { scope.launch { library.setCategoryMode(it) } }
         var confirmClear by remember { mutableStateOf(false) }
-        ActionRow(stringResource(Res.string.data_clear_categories), stringResource(Res.string.data_clear_categories_hint), stringResource(Res.string.data_clear_categories_action), !busy) { confirmClear = true }
+        ActionRow(Setting.dataClearCategories, stringResource(Res.string.data_clear_categories_action), !busy) { confirmClear = true }
         if (confirmClear) ConfirmDialog(
             title = stringResource(Res.string.data_clear_categories_title),
             text = stringResource(Res.string.data_clear_categories_body),
@@ -218,14 +218,15 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     }
 
     Section(SettingsSection.BACKUP, shown) {
-        ActionRow(stringResource(Res.string.data_backup), stringResource(Res.string.data_backup_hint), stringResource(Res.string.data_backup_action), !busy) {
+        ActionRow(Setting.dataBackup, stringResource(Res.string.data_backup_action), !busy) {
             backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
         }
-        ActionRow(stringResource(Res.string.data_restore), stringResource(Res.string.data_restore_body), stringResource(Res.string.data_choose_file), !busy) { restorePicker.launch() }
+        ActionRow(Setting.dataRestore, stringResource(Res.string.data_choose_file), !busy) { restorePicker.launch() }
         val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
         ActionRow(
-            stringResource(Res.string.data_auto), listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
+            Setting.dataAuto,
             stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder), !busy,
+            hint = listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
             secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
             onSecondary = { launchOp { library.set(AutoBackupFolderPref, null); getString(Res.string.data_auto_off) } },
         ) { folderPicker.launch() }
@@ -284,16 +285,3 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
 internal suspend fun writeAutoBackup(library: Library, name: String, bytes: ByteArray) {
     folder(library)?.let { (it / name).write(bytes) } ?: error("no folder")
 }
-
-/** Data and backup settings, searched from Settings. */
-internal val DataSearch = listOf(
-    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.failed_title),
-    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_add_feed, Res.string.data_add_feed_hint),
-    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_import, Res.string.data_import_hint),
-    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_export, Res.string.data_export_hint),
-    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_category_mode, Res.string.data_category_off_hint),
-    SettingEntry(SettingsSection.SUBSCRIPTIONS, Res.string.data_clear_categories, Res.string.data_clear_categories_hint),
-    SettingEntry(SettingsSection.BACKUP, Res.string.data_backup, Res.string.data_backup_hint),
-    SettingEntry(SettingsSection.BACKUP, Res.string.data_restore, Res.string.data_restore_body),
-    SettingEntry(SettingsSection.BACKUP, Res.string.data_auto, Res.string.data_auto_hint),
-)

@@ -92,16 +92,16 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
 }
 
-internal val SyncType.title
+internal val SyncType.setting: Setting
     get() = when (this) {
-        SyncType.SETTINGS -> Res.string.sync_type_settings to Res.string.sync_type_settings_hint
-        SyncType.SUBSCRIPTIONS -> Res.string.sync_type_subscriptions to Res.string.sync_type_subscriptions_hint
-        SyncType.PLAYLISTS -> Res.string.sync_type_playlists to Res.string.sync_type_playlists_hint
-        SyncType.HISTORY -> Res.string.sync_type_history to Res.string.sync_type_history_hint
-        SyncType.QUEUE -> Res.string.sync_type_queue to Res.string.sync_type_queue_hint
-        SyncType.EXTENSIONS -> Res.string.sync_type_extensions to Res.string.sync_type_extensions_hint
-        SyncType.FEED -> Res.string.sync_type_feed to Res.string.sync_type_feed_hint
-        SyncType.HANDOFF -> Res.string.sync_type_handoff to Res.string.sync_type_handoff_hint
+        SyncType.SETTINGS -> Setting.syncTypeSettings
+        SyncType.SUBSCRIPTIONS -> Setting.syncTypeSubscriptions
+        SyncType.PLAYLISTS -> Setting.syncTypePlaylists
+        SyncType.HISTORY -> Setting.syncTypeHistory
+        SyncType.QUEUE -> Setting.syncTypeQueue
+        SyncType.EXTENSIONS -> Setting.syncTypeExtensions
+        SyncType.FEED -> Setting.syncTypeFeed
+        SyncType.HANDOFF -> Setting.syncTypeHandoff
     }
 
 // why: one card holds what this device is and what it can do now, so turning sync on, pairing and pausing sit together, out of a list of rows
@@ -117,7 +117,7 @@ private fun ThisDeviceCard(library: Library) {
     var pairing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val shownName = name.value ?: library.platformDeviceName
-    val syncLabel = stringResource(Res.string.devices_sync)
+    val syncLabel = stringResource(Setting.devicesSync.title)
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(Spacing.lg).testTag("this-device"),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -138,12 +138,12 @@ private fun ThisDeviceCard(library: Library) {
                 FilledTonalButton({ pairing = true }, Modifier.testTag("pair-device")) {
                     Icon(Icons.Default.Add, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(Res.string.devices_pair))
+                    Text(stringResource(Setting.devicesPair.title))
                 }
                 OutlinedButton({ sync.syncNow() }, Modifier.testTag("sync-now"), enabled = !paused.value) {
                     Icon(Icons.Default.Sync, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(Res.string.sync_now))
+                    Text(stringResource(Setting.syncNow.title))
                 }
                 TextButton({ paused.set(!paused.value) }, Modifier.testTag("sync-pause")) {
                     Icon(if (paused.value) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(ButtonDefaults.IconSize))
@@ -154,7 +154,7 @@ private fun ThisDeviceCard(library: Library) {
         }
     }
     if (renaming) PlaylistNameDialog(
-        stringResource(Res.string.devices_name), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
+        stringResource(Setting.devicesName.title), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
         onConfirm = { n -> scope.launch { sync.rename(n) }; renaming = false }, onDismiss = { renaming = false },
     )
     if (pairing) PairDialog(library) { pairing = false }
@@ -227,7 +227,7 @@ private fun SyncDataChips(library: Library) {
         SyncType.entries.forEach { type ->
             val on = rememberPref(library, type.onPref)
             val rows = overview?.types?.firstOrNull { it.type == type }?.rows?.takeIf { type != SyncType.HANDOFF }
-            val title = stringResource(type.title.first)
+            val title = stringResource(type.setting.title)
             val label = rows?.let { "$title · " + pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) } ?: title
             FilterChip(
                 on.value, { scope.launch { sync.selection.setSyncs(type, !on.value) } }, { Text(label) },
@@ -248,18 +248,18 @@ private fun ConnectionRows(library: Library) {
     var guide by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     SettingRow(
-        stringResource(Res.string.firewall_title), stringResource(Res.string.firewall_hint, (port ?: SYNC_PORT).toString(), MDNS_PORT.toString()),
+        Setting.firewallTitle, stringResource(Res.string.firewall_hint, (port ?: SYNC_PORT).toString(), MDNS_PORT.toString()),
         Modifier.testTag("firewall"), onClick = { guide = !guide }, leading = { Icon(Icons.Default.Security, null) },
     ) { Icon(if (guide) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
     if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
     val addresses = remember(port) { port?.let { p -> localAddresses().map { if (p == SYNC_PORT) it else "$it:$p" } }.orEmpty() }
     SettingRow(
-        stringResource(Res.string.devices_addresses),
+        Setting.devicesAddresses,
         if (addresses.isEmpty()) stringResource(Res.string.devices_addresses_off) else stringResource(Res.string.devices_addresses_hint),
     ) {}
     if (addresses.isNotEmpty()) SelectionContainer { SettingNote(addresses.joinToString("\n")) }
     SettingRow(
-        stringResource(Res.string.devices_check), stringResource(Res.string.devices_check_hint), Modifier.testTag("check-connection"),
+        Setting.devicesCheck, modifier = Modifier.testTag("check-connection"),
         onClick = { checking = true }, leading = { Icon(Icons.Default.NetworkCheck, null) },
     )
     if (checking) NetworkCheckDialog(library) { checking = false }
@@ -399,24 +399,3 @@ private val PairingFailure.text
         PairingFailure.PROTOCOL -> Res.string.pair_failed_protocol
         PairingFailure.VERSION -> Res.string.pair_failed_version
     }
-
-/** Devices settings, searched from Settings. */
-internal val DevicesSearch = listOf(
-    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint),
-    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_name),
-    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.devices_pair, Res.string.devices_pair_hint),
-    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.sync_now, Res.string.sync_now_hint),
-    SettingEntry(SettingsSection.THIS_DEVICE, Res.string.sync_pause, Res.string.sync_pause_hint),
-    SettingEntry(SettingsSection.PAIRED_DEVICES, Res.string.devices_section_paired),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_settings, Res.string.sync_type_settings_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_subscriptions, Res.string.sync_type_subscriptions_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_playlists, Res.string.sync_type_playlists_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_history, Res.string.sync_type_history_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_queue, Res.string.sync_type_queue_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_extensions, Res.string.sync_type_extensions_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_feed, Res.string.sync_type_feed_hint),
-    SettingEntry(SettingsSection.SYNC_DATA, Res.string.sync_type_handoff, Res.string.sync_type_handoff_hint),
-    SettingEntry(SettingsSection.CONNECTION, Res.string.firewall_title, Res.string.firewall_search_hint),
-    SettingEntry(SettingsSection.CONNECTION, Res.string.devices_addresses, Res.string.devices_addresses_hint),
-    SettingEntry(SettingsSection.CONNECTION, Res.string.devices_check, Res.string.devices_check_hint),
-)

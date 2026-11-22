@@ -45,21 +45,20 @@ import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal val LayoutScreen.label: StringResource
+private val LayoutScreen.setting: Setting
     get() = when (this) {
-        LayoutScreen.FEED -> Res.string.appearance_screen_feed
-        LayoutScreen.HISTORY -> Res.string.appearance_screen_history
-        LayoutScreen.DOWNLOADS -> Res.string.appearance_screen_downloads
-        LayoutScreen.BROWSE -> Res.string.appearance_screen_browse
-        LayoutScreen.CHANNEL -> Res.string.appearance_screen_channel
-        LayoutScreen.REMOTE_PLAYLIST -> Res.string.appearance_screen_remote_playlist
-        LayoutScreen.PLAYLISTS -> Res.string.appearance_screen_playlists
-        LayoutScreen.PLAYLIST -> Res.string.appearance_screen_playlist
-        LayoutScreen.SUBSCRIPTIONS -> Res.string.appearance_screen_subscriptions
-        LayoutScreen.GROUPS -> Res.string.appearance_screen_groups
+        LayoutScreen.FEED -> Setting.appearanceScreenFeed
+        LayoutScreen.HISTORY -> Setting.appearanceScreenHistory
+        LayoutScreen.DOWNLOADS -> Setting.appearanceScreenDownloads
+        LayoutScreen.BROWSE -> Setting.appearanceScreenBrowse
+        LayoutScreen.CHANNEL -> Setting.appearanceScreenChannel
+        LayoutScreen.REMOTE_PLAYLIST -> Setting.appearanceScreenRemotePlaylist
+        LayoutScreen.PLAYLISTS -> Setting.appearanceScreenPlaylists
+        LayoutScreen.PLAYLIST -> Setting.appearanceScreenPlaylist
+        LayoutScreen.SUBSCRIPTIONS -> Setting.appearanceScreenSubscriptions
+        LayoutScreen.GROUPS -> Setting.appearanceScreenGroups
     }
 
 @Composable
@@ -82,14 +81,14 @@ private fun ThemeRows(library: Library) {
     if (highContrast) SettingNote(stringResource(Res.string.appearance_high_contrast_on))
     Box(Modifier.testTag("theme-palette")) {
         ChoiceRow(
-            stringResource(Res.string.appearance_palette), stringResource(Res.string.appearance_palette_hint),
+            Setting.appearancePalette,
             listOf(ThemePalette.DYNAMIC to stringResource(Res.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(Res.string.appearance_palette_tyba)),
             palette.value,
         ) { palette.set(it) }
     }
     Box(Modifier.testTag("theme-mode")) {
         ChoiceRow(
-            stringResource(Res.string.appearance_mode), null,
+            Setting.appearanceMode,
             listOf(
                 ThemeMode.SYSTEM to stringResource(Res.string.appearance_mode_system),
                 ThemeMode.LIGHT to stringResource(Res.string.appearance_mode_light),
@@ -104,7 +103,7 @@ private fun ThemeRows(library: Library) {
 private fun CloseRow(library: Library) {
     val minimizes = rememberPref(library, CloseMinimizesPref)
     val hint = if (LocalTray.current) Res.string.close_minimizes_tray_hint else Res.string.close_minimizes_hint
-    Box(Modifier.testTag("close-minimizes")) { SwitchRow(stringResource(Res.string.close_minimizes), stringResource(hint), minimizes.value, onChange = minimizes::set) }
+    Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, minimizes.value, hint = stringResource(hint), onChange = minimizes::set) }
 }
 
 @Composable
@@ -112,7 +111,7 @@ private fun LibraryStartRow(library: Library) {
     val start = rememberPref(library, StartSectionPref)
     Box(Modifier.testTag("library-start")) {
         ChoiceRow(
-            stringResource(Res.string.library_start), stringResource(Res.string.library_start_hint),
+            Setting.libraryStart,
             LibrarySection.entries.map { it to stringResource(it.label) },
             start.value,
         ) { start.set(it) }
@@ -124,7 +123,7 @@ private fun InterfaceRow(library: Library) {
     val layout = rememberPref(library, UiLayoutPref)
     Box(Modifier.testTag("ui-layout")) {
         ChoiceRow(
-            stringResource(Res.string.appearance_interface), stringResource(Res.string.appearance_interface_hint),
+            Setting.appearanceInterface,
             listOf(
                 UiLayout.AUTO to stringResource(Res.string.appearance_interface_auto),
                 UiLayout.DESKTOP to stringResource(Res.string.appearance_interface_desktop),
@@ -143,7 +142,7 @@ private fun LayoutRow(library: Library, screen: LayoutScreen) {
     val set: (FeedDensity) -> Unit = { n -> scope.launch { library.setDensity(screen, n) } }
     // why: no window-width cap here (grill assumption); columnsFor already clamps a stored count that does not fit
     val counts = listOf<Int?>(null) + (1..(if (d.list) FEED_MAX_LIST else FEED_MAX_GRID))
-    SettingRow(stringResource(screen.label), modifier = Modifier.testTag("layout-row-${screen.name}")) {
+    SettingRow(screen.setting, modifier = Modifier.testTag("layout-row-${screen.name}")) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             InlinePicker(
                 "layout-mode-${screen.name}",
@@ -181,22 +180,3 @@ private fun <T> InlinePicker(tag: String, options: List<Pair<T, String>>, select
         }
     }
 }
-
-/** Appearance settings, searched from Settings. */
-internal val AppearanceSearch = listOf(
-    SettingEntry(SettingsSection.THEME, Res.string.appearance_palette, Res.string.appearance_palette_hint),
-    SettingEntry(SettingsSection.THEME, Res.string.appearance_mode),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.close_minimizes, Res.string.close_minimizes_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_history, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_downloads, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_browse, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_channel, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_remote_playlist, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_playlists, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_playlist, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_subscriptions, Res.string.appearance_layout_hint),
-    SettingEntry(SettingsSection.LAYOUT, Res.string.appearance_screen_groups, Res.string.appearance_layout_hint),
-)
