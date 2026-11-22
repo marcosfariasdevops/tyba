@@ -206,6 +206,8 @@ public class PlayerController(
         val current = _nowPlaying.value
         saveProgress()
         saveSession()
+        // why: the previous item must not keep playing under this item's loading state or error
+        engine.pause()
         meter.reset()
         sessionStartMillis = library.clock()
         if (push && current != null) {
@@ -381,8 +383,10 @@ public class PlayerController(
         if (np.subtitleTranslation == language) { own?.let { engine.selectSubtitle(it.id) }; return }
         scope.launch {
             val sub = translatedSubtitle(streams, language, translatedLabel(language))?.let { prepared(listOf(it), streams.playerHeaders).single() }
+            // why: the user may have moved to another item while the captions were prepared
+            if (_nowPlaying.value?.item != np.item) return@launch
             preparedTranslation = sub
-            _nowPlaying.value = np.copy(subtitleTranslation = language)
+            _nowPlaying.update { it?.copy(subtitleTranslation = language) }
             reload()
         }
     }
@@ -470,7 +474,7 @@ public class PlayerController(
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
                 if (sleepTimer.itemEnded()) { saveSession(); return }
-                if (_loop.value && !np.live) { engine.seekTo(0); engine.play(); return }
+                if (_loop.value && !np.live) { handled.clear(); engine.seekTo(0); engine.play(); return }
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
                 record(np, d, d)
