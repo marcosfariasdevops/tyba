@@ -59,8 +59,6 @@ class NavigatorTest {
 
     private val listeners = mutableListOf<Job>()
 
-    private fun on(layout: NavLayout) { nav.layout = layout }
-
     private fun reselections() = mutableListOf<String>().also { heard ->
         listeners += GlobalScope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { nav.reselected.collect { heard += it } }
     }
@@ -102,27 +100,14 @@ class NavigatorTest {
         assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY), stack.routes)
     }
 
-    @Test fun underTheDesktopHeaderSettingsIsPushedOverTheDestination() {
-        on(NavLayout.TOP)
-        nav.select(Destination.Library)
-        nav.openSettings()
-        assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY, Routes.SETTINGS), stack.routes)
-        assertTrue(nav.inSettings)
-        assertTrue(nav.settingsHasBack)
-        assertFalse(Destination.entries.any(nav::highlighted))
-    }
-
-    @Test fun onAPhoneSettingsIsABottomBarDestination() {
-        on(NavLayout.BOTTOM)
+    @Test fun settingsIsANavigationDestination() {
         nav.select(Destination.Library)
         nav.openSettings()
         assertEquals(listOf<Any>(Routes.FEED, Routes.SETTINGS), stack.routes)
-        assertFalse(nav.settingsHasBack)
         assertFalse(Destination.entries.any(nav::highlighted))
     }
 
     @Test fun leavingSettingsThroughTheNavBarDropsIt() {
-        on(NavLayout.TOP)
         nav.select(Destination.Library)
         nav.openSettings()
         nav.select(Destination.Library)
@@ -130,12 +115,10 @@ class NavigatorTest {
         assertFalse(nav.inSettings)
     }
 
-    @Test fun onTheRailSettingsIsADestinationOfItsOwn() {
-        on(NavLayout.RAIL)
+    @Test fun settingsKeepsTheDestinationItWasOpenedFrom() {
         nav.select(Destination.Library)
         nav.openSettings()
         assertEquals(listOf<Any>(Routes.FEED, Routes.SETTINGS), stack.routes)
-        assertFalse(nav.settingsHasBack)
         assertFalse(Destination.entries.any(nav::highlighted))
         assertEquals(Destination.Library, nav.lastDestination)
         nav.selectSettings()
@@ -150,7 +133,6 @@ class NavigatorTest {
         assertEquals(SettingsSection.QUALITY, nav.settingsSection)
         nav.settingsSection = SettingsSection.GESTURES
         nav.back()
-        on(NavLayout.RAIL)
         nav.selectSettings()
         assertEquals(SettingsSection.GESTURES, nav.settingsSection)
         nav.openSettings(SettingsCategory.UPDATES)

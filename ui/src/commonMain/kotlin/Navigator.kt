@@ -19,10 +19,8 @@ internal object Routes {
     const val FAILED_SUBSCRIPTIONS = "settings/failed"
 }
 
-/** A top-level place in the nav bar, rail or header. */
+/** A top-level place in the navigation bar or rail. */
 internal enum class Destination(val route: String) { Feed(Routes.FEED), Library(Routes.LIBRARY), Browse(Routes.BROWSE) }
-
-internal enum class NavLayout { BOTTOM, RAIL, TOP }
 
 /** The back stack the [Navigator] drives: `NavController` in the app, a list in tests. A route is a [String] or a typed route object. */
 internal interface NavStack {
@@ -40,7 +38,7 @@ internal interface NavStack {
 
 /**
  * Where the app is and how it moves: the selected destination, the back-stack rules for the pages pushed over it,
- * where Settings goes per [layout], and collapsing the expanded player whenever a page opens.
+ * Settings as the last item of the navigation, and collapsing the expanded player whenever a page opens.
  * Screens call it through [Shell]; whatever moves the stack without it (system back) is reported with [onStackChanged].
  */
 internal class Navigator(
@@ -50,8 +48,6 @@ internal class Navigator(
     settingsSection: SettingsSection? = null,
     editedGroup: Long? = null,
 ) {
-    var layout: NavLayout = NavLayout.BOTTOM
-
     /** The destination the user is in, or was in before Settings. */
     var lastDestination by mutableStateOf(lastDestination)
         private set
@@ -67,9 +63,6 @@ internal class Navigator(
 
     val inSettings: Boolean get() = here == Routes.SETTINGS || here == Routes.FAILED_SUBSCRIPTIONS
     val atBrowse: Boolean get() = here == Routes.BROWSE
-    /** Settings pages show a back button only under the desktop header, where Settings is pushed over a destination; the bar and rail hold it as a destination of its own. */
-    val settingsHasBack: Boolean get() = layout == NavLayout.TOP
-
     fun highlighted(d: Destination): Boolean = d == lastDestination && !inSettings
 
     fun onStackChanged() {
@@ -101,11 +94,11 @@ internal class Navigator(
 
     fun openSettings(category: SettingsCategory? = null) {
         if (category != settingsSection?.category) settingsSection = category?.sections?.first()
-        if (layout == NavLayout.TOP) stack.navigate(Routes.SETTINGS, singleTop = true) else stack.switchTo(Routes.SETTINGS)
+        stack.switchTo(Routes.SETTINGS)
         onStackChanged()
     }
 
-    /** The Settings entry of the bar, rail or header: opens Settings where it was left. */
+    /** The Settings entry of the bar or rail: opens Settings where it was left. */
     fun selectSettings() { if (!inSettings) openSettings(settingsSection?.category) }
 
     fun openSubscriptions() = open(Routes.SUBSCRIPTIONS, singleTop = true)
