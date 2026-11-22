@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.WindowPlacement
@@ -24,7 +25,12 @@ class DesktopPlayerPlatform(scope: CoroutineScope, window: () -> WindowState?) :
 
     @Composable
     override fun VideoSurface(modifier: Modifier) {
-        Box(modifier.background(Color.Black)) { MpvVideo(mpv.renderer, Modifier.fillMaxSize()) }
+        val rendered = mpv.state.collectAsState().value.rendered
+        Box(modifier.background(Color.Black)) {
+            MpvVideo(mpv.renderer, Modifier.fillMaxSize())
+            // why: the renderer keeps drawing the previous item's last frame until mpv decodes the new item's first
+            if (!rendered) Box(Modifier.matchParentSize().background(Color.Black))
+        }
     }
 
     override val windowMode: WindowMode = DesktopWindowMode(window)

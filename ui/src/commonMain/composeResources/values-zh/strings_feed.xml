@@ -1,4 +1,5 @@
 <resources>
+    <string name="feed_stop">停止</string>
     <string name="feed_refresh">刷新</string>
     <string name="feed_failed">%1$d 个订阅源失败</string>
     <string name="feed_no_extension">%1$d 个订阅需要扩展</string>

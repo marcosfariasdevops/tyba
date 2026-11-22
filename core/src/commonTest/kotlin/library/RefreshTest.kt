@@ -11,7 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -40,7 +43,7 @@ class RefreshTest {
         scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
         clock: () -> Long = { START },
         pacers: Pacers = Pacers(),
-        status: () -> Int,
+        status: suspend () -> Int,
     ): Library {
         val l = Library(testDatabase(), extensionHttp = HttpFetcher { HttpResponse(it.url, status(), mapOf("retry-after" to "120"), "") }, scope = scope, clock = clock, pacers = pacers)
         val mb = lenientJson.encodeToString(manifest())
@@ -108,6 +111,40 @@ class RefreshTest {
         scheduler.advanceTimeBy(120_000)
         scheduler.runUntil { runBlocking { l.sub("ch1").uploadGapMillis != null } }
         scope.cancel()
+    }
+
+    @Test fun stoppingARoundKeepsWhatItFetchedAndTheRestKeepsItsSchedule() = runBlocking<Unit> {
+        val calls = AtomicInteger()
+        val reached = CompletableDeferred<Unit>()
+        var hang = true
+        val l = sourceLibrary { if (hang && calls.incrementAndGet() == 2) { reached.complete(Unit); awaitCancellation() } else 200 }
+        l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1), Subscription(SOURCE, "ch2", "Two", addedAtMillis = 2), Subscription(SOURCE, "ch3", "Three", addedAtMillis = 3)))
+        val round = async { l.refresh(RefreshMode.ALL) }
+        reached.await()
+        assertTrue(l.updates.value.running)
+        l.stopRefresh()
+        val r = round.await()
+        assertEquals(1, r.refreshed)
+        assertTrue(r.failed.isEmpty(), "a stop is not a failure: ${r.failed}")
+        assertEquals(START, l.sub("ch1").lastRefreshMillis, "what was fetched stays written")
+        assertNull(l.sub("ch2").lastRefreshMillis)
+        assertNull(l.sub("ch3").lastRefreshMillis)
+        assertNull(l.sub("ch2").lastError)
+        assertTrue(!l.updates.value.running)
+        assertNull(l.sourceStats(SOURCE).first().lastFullRefreshMillis, "a stopped round is not a full refresh")
+        hang = false
+        val again = l.refresh(RefreshMode.ALL)
+        assertEquals(3, again.refreshed)
+        assertNotNull(l.sourceStats(SOURCE).first().lastFullRefreshMillis)
+        l.scope.cancel()
+    }
+
+    @Test fun stoppingWithoutARoundDoesNothing() = runBlocking<Unit> {
+        val l = sourceLibrary { 200 }
+        l.stopRefresh()
+        l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1)))
+        assertEquals(1, l.refresh(RefreshMode.ALL).refreshed)
+        l.scope.cancel()
     }
 
     // why: the round's database calls resume on the test dispatcher from Room's threads, so the test keeps running what they queue
