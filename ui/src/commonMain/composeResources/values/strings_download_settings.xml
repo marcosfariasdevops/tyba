@@ -16,4 +16,10 @@
     <string name="dlset_move_failed">Move failed: %1$s</string>
     <string name="pickers_auto">Auto</string>
     <string name="dlset_cap_value">%1$d GB</string>
+    <string name="dlset_removed_title">Removed from archive</string>
+    <string name="dlset_removed_hint">Archiving skips these until you restore them. Downloading one yourself restores it too.</string>
+    <string name="dlset_removed_restore">Restore</string>
+    <string name="dlset_removed_count">%1$d removed</string>
+    <string name="dlset_removed_show_all">Show all</string>
+    <string name="dlset_removed_clear">Restore all</string>
 </resources>

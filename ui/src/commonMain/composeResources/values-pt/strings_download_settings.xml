@@ -16,4 +16,10 @@
     <string name="dlset_move_failed">Falha ao mover: %1$s</string>
     <string name="pickers_auto">Auto</string>
     <string name="dlset_cap_value">%1$d GB</string>
+    <string name="dlset_removed_title">Removidos do arquivo</string>
+    <string name="dlset_removed_hint">O arquivo ignora estes itens até você restaurá-los. Baixar um manualmente também o restaura.</string>
+    <string name="dlset_removed_restore">Restaurar</string>
+    <string name="dlset_removed_count">%1$d removidos</string>
+    <string name="dlset_removed_show_all">Mostrar todos</string>
+    <string name="dlset_removed_clear">Restaurar todos</string>
 </resources>

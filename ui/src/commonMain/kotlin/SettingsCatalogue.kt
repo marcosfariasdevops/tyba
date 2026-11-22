@@ -74,6 +74,7 @@ internal class Setting private constructor(
         val dlsetArchive = add(SettingsSection.ARCHIVE, Res.string.dlset_archive, Res.string.dlset_archive_hint)
         val dlsetCap = add(SettingsSection.ARCHIVE, Res.string.dlset_cap, Res.string.dlset_cap_hint)
         val dlsetWifi = add(SettingsSection.ARCHIVE, Res.string.dlset_wifi)
+        val dlsetRemoved = add(SettingsSection.ARCHIVE, Res.string.dlset_removed_title, searchOnly = Res.string.dlset_removed_hint)
         val dlsetQuality = add(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint)
         val dlsetLocation = add(SettingsSection.LOCATION, Res.string.dlset_location)
 
