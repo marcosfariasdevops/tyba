@@ -8,7 +8,7 @@ Sync (ADR 0028) merges every device's history and watch sessions into one list, 
 ## Decision
 - **Every watch session and history row records its device**: `deviceId` (this device's sync id, the fingerprint of its key) and `deviceName` (its name at the time). The id exists with sync off too: the key is made on first use. Marking an item watched by hand also records this device.
 - **The columns travel with the rows**, under the existing "History and progress" type (ADR 0031). No new table, no new type.
-- **Database 23** adds both columns as nullable (an auto-migration); existing rows get none. **Backups** carry them as optional fields, so an older backup restores with no device and a newer one restores on an older-format reader without them.
+- **Database 24** adds both columns as nullable (an auto-migration); existing rows get none. **Backups** carry them as optional fields, so an older backup restores with no device and a newer one restores on an older-format reader without them.
 - **Filters.** History and Stats get one chip row: All, This device, then each paired device by name, then removed devices that still have entries, then "Earlier (unknown device)" when some rows have no device. The row shows only when there is more than one device to show; the unknown chip is not a device.
 - **An item is under every device that watched it.** A history row is one per item and keeps the device that wrote it last, so an item also counts for each device that has a watch session of it. Stats count each session under its own device.
 - **Rows without a device** count in All and under "Earlier (unknown device)", never under a device.

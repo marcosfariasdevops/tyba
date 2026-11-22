@@ -189,6 +189,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val compact = width < Sizes.railWindow
         Column(Modifier.fillMaxSize()) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) {
+                sub?.let { s -> NotifyBellAction(library, s) }
                 sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.creator_link_menu), { linking = s }) }
                 LayoutAction(library, LayoutScreen.CHANNEL, density, width)
             }

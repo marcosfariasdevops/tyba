@@ -29,8 +29,8 @@ public data class Subscription(
     val category: String? = null,
     /** The median gap between the channel's known uploads ([uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
     val uploadGapMillis: Long? = null,
-    /** Whether a new upload from this channel notifies, while new-upload notifications are on. */
-    @ColumnInfo(defaultValue = "1") val notify: Boolean = true,
+    /** Whether this channel's new uploads notify: follow [NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
+    @ColumnInfo(defaultValue = "1") val notify: NotifyMode = NotifyMode.DEFAULT,
     /** The channel's description on its source, for group rules (ADR 0033); null = not fetched yet, "" = it has none. */
     val description: String? = null,
     /** The source's tags for the channel (Creator.tags), for group rules, one per line ([tagList]). */
@@ -114,6 +114,26 @@ public data class FeedItem(
     val transcripts: String? = null,
 )
 
+/**
+ * One upload in Settings-independent "Updates" (Library): it notified, or would have under the notification rules.
+ * A snapshot of the item, so it stays after the feed forgets it; [roundAtMillis] is when the refresh round saw it, [readAtMillis] null while unread.
+ */
+@Entity(tableName = "updates", primaryKeys = ["source", "itemId"], indices = [Index("roundAtMillis")])
+public data class UpdateEntry(
+    val source: String,
+    val itemId: String,
+    val creatorId: String,
+    val creatorName: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val publishedAtMillis: Long? = null,
+    val roundAtMillis: Long,
+    val readAtMillis: Long? = null,
+)
+
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
 public data class ChannelCacheEntry(val source: String, val creatorId: String, val key: String, val json: String, val fetchedAtMillis: Long)
@@ -174,7 +194,7 @@ public data class HistoryEntry(
     val partCount: Int? = null,
     /** "parts" or "episodes". */
     val partsKind: String? = null,
-    /** The device that wrote this row last (ADR 0039): its sync id and its name then; null for rows from before database 23. */
+    /** The device that wrote this row last (ADR 0039): its sync id and its name then; null for rows from before database 24. */
     val deviceId: String? = null,
     val deviceName: String? = null,
 )
@@ -316,6 +336,9 @@ public data class DownloadEntry(
 )
 
 public class Converters {
+    @TypeConverter public fun fromNotify(v: NotifyMode): Int = v.code
+    // why: a code from a newer version reads as the default, not a crash
+    @TypeConverter public fun toNotify(v: Int): NotifyMode = NotifyMode.entries.firstOrNull { it.code == v } ?: NotifyMode.DEFAULT
     @TypeConverter public fun fromTypes(v: Set<ContentType>): String = v.joinToString(",") { it.name }
     @TypeConverter public fun toTypes(v: String): Set<ContentType> = v.split(',').filter { it.isNotEmpty() }.map { ContentType.valueOf(it) }.toSet()
     @TypeConverter public fun fromStrings(v: Set<String>): String = v.joinToString(",")

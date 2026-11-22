@@ -26,7 +26,7 @@ public data class WatchSession(
     val startedAtMillis: Long,
     val endedAtMillis: Long,
     val watchedMillis: Long,
-    /** The device it played on (ADR 0039): its sync id and its name then; null for sessions from before database 23. */
+    /** The device it played on (ADR 0039): its sync id and its name then; null for sessions from before database 24. */
     val deviceId: String? = null,
     val deviceName: String? = null,
 )

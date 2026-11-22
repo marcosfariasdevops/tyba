@@ -91,6 +91,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
+import io.gitlab.marcosfariasdev.tyba.core.library.unreadUpdates
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val Destination.icon: ImageVector get() = when (this) {
@@ -197,6 +199,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val nowPlaying by player.controller.nowPlaying.collectAsState()
         val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
         val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
+        val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
         val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
         // why: recomposes on every back-stack change, which the navigator hears about below
         nav.currentBackStackEntryAsState().value
@@ -265,7 +268,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             LaunchedEffect(Unit) { if (reopenLanguageSettings) { reopenLanguageSettings = false; navigator.openSettings(SettingsCategory.LANGUAGE) } }
             val icon: @Composable (Destination) -> Unit = { d ->
                 val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
-                if (d == Destination.Library) LibraryIcon(navIcon, activeDownloads, queueFeedback)
+                if (d == Destination.Library) LibraryIcon(navIcon, activeDownloads, unreadUpdates, queueFeedback)
                 else navIcon()
             }
             val content: @Composable (Modifier) -> Unit = { modifier ->
@@ -378,7 +381,7 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
 
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
-private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feedback: QueueFeedback) {
+private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unread: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {
         if (feedback.plusOnes > 0) { plusOne = true; delay(1500); plusOne = false }
@@ -387,6 +390,7 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feed
         when {
             plusOne -> BadgedBox({ Badge { Text("+1") } }) { icon() }
             activeDownloads > 0 -> BadgedBox({ val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads); Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") } }) { icon() }
+            unread > 0 -> BadgedBox({ val label = pluralStringResource(Res.plurals.updates_unread, unread, unread); Badge(Modifier.semantics { contentDescription = label }) { Text(if (unread > 99) "99+" else "$unread") } }) { icon() }
             else -> icon()
         }
     }
