@@ -1,5 +1,5 @@
 #!/bin/sh
-# why: the JDK 25 AOT cache halves the time to the first window (ADR 0024). jpackage strips bin/java, which the one-step
+# why: the JDK 25 AOT cache halves the time to the first window (ADR 0035). jpackage strips bin/java, which the one-step
 # -XX:AOTCacheOutput needs, so the first session records, this launcher then assembles the cache with the app launcher
 # itself (same classpath), and later sessions use it. The key changes with every build, so an update trains a new cache.
 set -u
