@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** One creator over subscriptions on different sources, linked by hand (ADR 0027). [avatarSource]/[avatarCreatorId] name the member whose avatar it shows; null = the first member's. */
+/** One creator over subscriptions on different sources, linked by the user (ADR 0027, 0040). [avatarSource]/[avatarCreatorId] name the member whose avatar it shows; null = the first member's. */
 @Entity(tableName = "linked_creators")
 public data class LinkedCreator(
     @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
@@ -23,6 +23,8 @@ public data class LinkedCreator(
     val avatarSource: String? = null,
     val avatarCreatorId: String? = null,
     val createdAtMillis: Long = 0,
+    /** The source this creator plays its copies of a video from (ADR 0040); null follows [SourceOrderPref]. */
+    val preferredSource: String? = null,
 )
 
 /** A subscription's place in a [LinkedCreator]; the primary key keeps a subscription in at most one creator. */
@@ -47,6 +49,7 @@ public interface CreatorDao {
     @Insert public suspend fun insert(creator: LinkedCreator): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun putMembers(members: List<LinkedMember>)
     @Query("UPDATE linked_creators SET name = :name WHERE id = :id") public suspend fun rename(id: Long, name: String)
+    @Query("UPDATE linked_creators SET preferredSource = :source WHERE id = :id") public suspend fun setPreferredSource(id: Long, source: String?)
     @Query("UPDATE linked_creators SET avatarSource = :source, avatarCreatorId = :creatorId WHERE id = :id") public suspend fun setAvatar(id: Long, source: String?, creatorId: String?)
     @Query("DELETE FROM linked_members WHERE source = :source AND creatorId = :creatorId") public suspend fun removeMember(source: String, creatorId: String)
     @Query("DELETE FROM linked_creators WHERE id = :id") public suspend fun delete(id: Long)
@@ -56,6 +59,8 @@ public interface CreatorDao {
             "ORDER BY f.publishedAtMillis IS NULL, f.publishedAtMillis DESC, f.fetchedAtMillis DESC",
     )
     public fun observeUploads(id: Long): Flow<List<FeedItem>>
+    @Query("SELECT f.* FROM feed_items f JOIN linked_members l ON l.source = f.source AND l.creatorId = f.creatorId WHERE l.linkId = :id")
+    public suspend fun uploads(id: Long): List<FeedItem>
     /** A creator needs two members: drops the ones an unlink or an unsubscribe left with fewer. */
     @Query("DELETE FROM linked_creators WHERE id NOT IN (SELECT linkId FROM linked_members GROUP BY linkId HAVING COUNT(*) >= 2)") public suspend fun prune()
 }
@@ -143,6 +148,7 @@ public suspend fun Library.linkCreators(a: SubKey, b: SubKey): Long = db.useWrit
         val ordered = if (la == null && lb != null) groupB + groupA else groupA + groupB
         db.creators().putMembers(ordered.mapIndexed { i, k -> LinkedMember(target, k.source, k.creatorId, i) })
         if (la != null && lb != null) db.creators().delete(lb)
+        rematchCreators(listOf(target))
         target
     }
 }
@@ -151,8 +157,10 @@ public suspend fun Library.linkCreators(a: SubKey, b: SubKey): Long = db.useWrit
 public suspend fun Library.unlinkCreator(key: SubKey) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
+            val link = db.creators().listMembers().firstOrNull { it.source == key.source && it.creatorId == key.creatorId }?.linkId
             db.creators().removeMember(key.source, key.creatorId)
             db.creators().prune()
+            link?.let { rematchCreators(listOf(it)) }
         }
     }
 }
