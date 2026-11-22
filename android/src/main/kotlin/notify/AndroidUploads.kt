@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.notify
 
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -106,7 +107,7 @@ class UploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
         if (lib.prefValue(SyncOnPref)) runCatching { lib.deviceSync.start() }
         lib.refresh(RefreshMode.SMART)
-        if (!lib.deviceSyncAllowed.value || !AndroidUploads.inForeground) runCatching { lib.deviceSync.stop() }
+        if ((!lib.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
         return Result.success()
     }
 }
