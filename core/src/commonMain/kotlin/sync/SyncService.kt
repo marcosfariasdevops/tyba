@@ -676,7 +676,9 @@ public class SyncService(
         val reached = if (c.dialed) address ?: p.lastAddress else p.lastAddress
         dao.putPeer(p.copy(lastAddress = reached, dbVersion = DB_VERSION))
         seen(c.peerId)
-        _status.update { it + (c.peerId to PeerStatus(true, reached)) }
+        // why: an inbound connection comes from an ephemeral port, so only its host says where the peer is; it is shown, not stored as an address to dial
+        val shown = if (c.dialed) reached else c.socket.inetAddress?.hostAddress?.substringBefore('%') ?: reached
+        _status.update { it + (c.peerId to PeerStatus(true, shown)) }
         dao.device(c.peerId)?.takeIf { it.name != c.peerName && c.peerName.isNotBlank() }?.let { dao.putDevice(it.copy(name = c.peerName)) }
     }
 
