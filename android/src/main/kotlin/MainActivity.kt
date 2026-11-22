@@ -20,7 +20,9 @@ import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import io.gitlab.marcosfariasdev.tyba.core.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.core.player.Awake
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.core.player.awake
 import io.gitlab.marcosfariasdev.tyba.core.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.core.lock.appLock
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
@@ -79,6 +81,7 @@ class MainActivity : FragmentActivity() {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         lifecycleScope.launch { l.enabled.collect(::hideFromRecents) }
+        lifecycleScope.launch { p.controller.awake(lib).collect { keepScreenOn(it == Awake.SCREEN) } }
         // why: Android 13+ shows new-upload notifications only with the permission, asked when the user turns them on
         lifecycleScope.launch {
             lib.pref(NewUploadsPref).first { it }
@@ -130,6 +133,12 @@ class MainActivity : FragmentActivity() {
 
     private var syncOff: Job? = null
     private var backgroundReach: AndroidBackgroundReach? = null
+
+    // why: Media3's network wake mode already keeps the CPU up for audio; only video needs the screen
+    private fun keepScreenOn(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
 
     // why: API 33+ can skip only the Overview snapshot; below, FLAG_SECURE is the one way, and it also blocks screenshots of the app
     private fun hideFromRecents(hide: Boolean) {
