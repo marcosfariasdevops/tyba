@@ -5,17 +5,9 @@
     <string name="updates_section_sources">Fontes</string>
     <string name="updates_smart">Atualizações inteligentes</string>
     <string name="updates_smart_hint">Verifica primeiro os canais que você mais assiste e espera nos canais que postam pouco até um novo envio ser provável. Desligado: todos os canais a cada atualização.</string>
-    <string name="updates_cadence_hint">A maior espera entre verificações desses canais. Puxar para atualizar segue isso; Atualizar tudo no menu do feed verifica todos os canais.</string>
     <string name="updates_tier_frequent">Frequentes</string>
     <string name="updates_tier_occasional">Ocasionais</string>
     <string name="updates_tier_rare">Raros</string>
-    <string name="updates_tier_frequent_hint">Canais assistidos nos últimos 30 dias</string>
-    <string name="updates_tier_occasional_hint">Canais assistidos nos últimos 6 meses</string>
-    <string name="updates_tier_rare_hint">O resto, incluindo novas importações</string>
-    <string name="updates_every_refresh">A cada atualização</string>
-    <string name="updates_at_most_hours">No máximo a cada %1$d h</string>
-    <string name="updates_at_most_days">No máximo a cada %1$d dias</string>
-    <string name="updates_at_most_daily">No máximo uma vez por dia</string>
     <string name="updates_no_sources">Nenhuma inscrição ainda.</string>
     <string name="updates_source_tiers">%1$s inscrições: %2$s frequentes, %3$s ocasionais, %4$s raras</string>
     <string name="updates_calls">%1$s chamadas nas últimas 24 h, %2$s recusadas</string>

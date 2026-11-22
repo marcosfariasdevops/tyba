@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlin.math.pow
 
 /** How much the user watches a subscription's channel; refresh walks the tiers in this order. */
@@ -46,36 +44,25 @@ public fun uploadCadence(publishedAt: Collection<Long>): UploadCadence? {
     return UploadCadence(median, times.last())
 }
 
-/** The longest wait between checks per tier; 0 = every refresh. */
-public data class TierCadences(
-    val frequent: Long = 0,
-    val occasional: Long = 6 * HOUR_MILLIS,
-    val rare: Long = DAY_MILLIS,
-) {
-    public operator fun get(tier: WatchTier): Long = when (tier) {
-        WatchTier.FREQUENT -> frequent
-        WatchTier.OCCASIONAL -> occasional
-        WatchTier.RARE -> rare
-    }
-}
-
 /**
- * When a channel last checked at [lastCheck] is next due: by its tier cadence, but not before 2/3 of its typical upload gap
- * has passed since its last upload, and never later than [MAX_UNCHECKED_MILLIS] after the check. Never checked = due now (0).
+ * When a channel last checked at [lastCheck] is next due, from its own upload cadence only: not before 2/3 of its typical
+ * upload gap has passed since its last upload, then at most every quarter gap (a day at most) while the upload is late, and
+ * never later than [MAX_UNCHECKED_MILLIS] after the check. Too few uploads to tell = daily. Never checked = due now (0).
  */
-public fun nextCheckAt(lastCheck: Long?, tier: WatchTier, cadence: UploadCadence?, cadences: TierCadences): Long {
+public fun nextCheckAt(lastCheck: Long?, cadence: UploadCadence?): Long {
     if (lastCheck == null) return 0
-    val byTier = lastCheck + cadences[tier]
-    val byUploads = cadence?.let { it.lastUploadMillis + it.typicalGapMillis * 2 / 3 } ?: byTier
-    return minOf(maxOf(byTier, byUploads), lastCheck + MAX_UNCHECKED_MILLIS)
+    if (cadence == null) return lastCheck + DAY_MILLIS
+    val byUploads = cadence.lastUploadMillis + cadence.typicalGapMillis * 2 / 3
+    val recheck = lastCheck + minOf(cadence.typicalGapMillis / 4, DAY_MILLIS)
+    return minOf(maxOf(byUploads, recheck), lastCheck + MAX_UNCHECKED_MILLIS)
 }
 
-/** SMART follows tiers and upload cadence; ALL ("Refresh all") checks every subscription, still paced. */
+/** SMART checks each channel by its upload cadence; ALL ("Refresh all") checks every subscription, still paced. */
 public enum class RefreshMode { SMART, ALL }
 
-/** The subscriptions a round refreshes, in order, and how many it left for later: by tier cadence or by upload cadence. */
-public data class RoundPlan(val due: List<Subscription>, val skippedByTier: List<SubKey> = emptyList(), val skippedByCadence: List<SubKey> = emptyList()) {
-    val skipped: Int get() = skippedByTier.size + skippedByCadence.size
+/** The subscriptions a round refreshes, in order, and the ones it left for later by their upload cadence. */
+public data class RoundPlan(val due: List<Subscription>, val skippedByCadence: List<SubKey> = emptyList()) {
+    val skipped: Int get() = skippedByCadence.size
 }
 
 /** What a round needs to know about one subscription besides its row. */
@@ -83,13 +70,12 @@ public data class ChannelSignals(val watch: Watch = UNWATCHED, val cadence: Uplo
 
 /**
  * Orders [subs] Frequent, Occasional, Rare (most watched first, then oldest added, so an import keeps its file order) and,
- * in [RefreshMode.SMART] with [smart] on, leaves out the ones not due at [now]. A failed channel is always due; a channel
+ * in [RefreshMode.SMART] with [smart] on, leaves out the ones whose upload cadence says they are not due at [now]. A failed channel is always due; a channel
  * stopped by a source limit is due once its retry time has passed. Smart updates off: every subscription, in the given order.
  */
 public fun planRound(
     subs: List<Subscription>,
     signals: Map<SubKey, ChannelSignals>,
-    cadences: TierCadences,
     now: Long,
     mode: RefreshMode,
     smart: Boolean,
@@ -100,33 +86,20 @@ public fun planRound(
         compareBy<Subscription> { signalOf(it).watch.tier.ordinal }.thenByDescending { signalOf(it).watch.score }.thenBy { it.addedAtMillis },
     )
     if (mode == RefreshMode.ALL) return RoundPlan(ordered)
-    val byTier = ArrayList<SubKey>()
     val byCadence = ArrayList<SubKey>()
     val due = ordered.filter { sub ->
         val retryAt = sub.sourceLimitRetryAt()
         if (retryAt != null) return@filter retryAt <= now
         if (sub.lastError != null) return@filter true
-        val s = signalOf(sub)
-        if (nextCheckAt(sub.lastRefreshMillis, s.watch.tier, s.cadence, cadences) <= now) return@filter true
-        if (nextCheckAt(sub.lastRefreshMillis, s.watch.tier, null, cadences) <= now) byCadence += sub.key else byTier += sub.key
+        if (nextCheckAt(sub.lastRefreshMillis, signalOf(sub).cadence) <= now) return@filter true
+        byCadence += sub.key
         false
     }
-    return RoundPlan(due, byTier, byCadence)
+    return RoundPlan(due, byCadence)
 }
 
 /** On by default; off = every subscription every refresh, paced by the Pacer. */
 public val SmartUpdatesPref: Pref<Boolean> = boolPref("updates.smart", PrefScope.SYNCED, true)
-
-private fun cadencePref(tier: WatchTier, default: Long): Pref<Long> =
-    Pref("updates.cadence.${tier.name.lowercase()}", PrefScope.SYNCED, default, Long::toString) { it.toLongOrNull()?.takeIf { v -> v >= 0 } }
-
-public fun tierCadencePref(tier: WatchTier): Pref<Long> = cadencePref(tier, TierCadences()[tier])
-
-public fun Library.tierCadences(): Flow<TierCadences> =
-    combine(WatchTier.entries.map { pref(tierCadencePref(it)) }) { (f, o, r) -> TierCadences(f, o, r) }
-
-internal suspend fun Library.tierCadencesNow(): TierCadences =
-    TierCadences(prefValue(tierCadencePref(WatchTier.FREQUENT)), prefValue(tierCadencePref(WatchTier.OCCASIONAL)), prefValue(tierCadencePref(WatchTier.RARE)))
 
 // why: tiers come from history, cadence from the known uploads already in the feed, so planning a round costs no calls
 internal suspend fun Library.channelSignals(): Map<SubKey, ChannelSignals> {

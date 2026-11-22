@@ -17,7 +17,7 @@ A dot pattern with a number, shown for each color correction type so users pick 
 _Avoid_: Ishihara plate, test card
 
 **Watch tier**:
-How much the user watches a subscription's channel: Frequent, Occasional or Rare. It sets refresh order and cadence.
+How much the user watches a subscription's channel: Frequent, Occasional or Rare. It sets refresh order only; the Upload cadence decides when a channel is checked.
 _Avoid_: priority, channel rank
 
 **Stats report**:
@@ -29,7 +29,7 @@ One person or channel followed on several sources: two or more subscriptions the
 _Avoid_: merged subscription, channel group
 
 **Upload cadence**:
-A channel's typical gap between uploads, used to skip refreshing it until a new upload is likely.
+A channel's typical gap between uploads; the only thing that decides when a smart refresh checks the channel again, skipping it until a new upload is likely.
 _Avoid_: posting frequency, schedule
 
 **Heavy load**:

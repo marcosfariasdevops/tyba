@@ -39,7 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.core.library.WatchTier
 import io.gitlab.marcosfariasdev.tyba.core.library.channelUpdates
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.core.library.tierCadencePref
 import io.gitlab.marcosfariasdev.tyba.core.library.updateOverview
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -60,23 +59,6 @@ internal val WatchTier.title: StringResource
         WatchTier.OCCASIONAL -> Res.string.updates_tier_occasional
         WatchTier.RARE -> Res.string.updates_tier_rare
     }
-
-private val WatchTier.hint: StringResource
-    get() = when (this) {
-        WatchTier.FREQUENT -> Res.string.updates_tier_frequent_hint
-        WatchTier.OCCASIONAL -> Res.string.updates_tier_occasional_hint
-        WatchTier.RARE -> Res.string.updates_tier_rare_hint
-    }
-
-private val CADENCES = listOf(0L, HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 3 * DAY, 7 * DAY)
-
-@Composable
-private fun cadenceLabel(millis: Long): String = when {
-    millis == 0L -> stringResource(Res.string.updates_every_refresh)
-    millis == DAY -> stringResource(Res.string.updates_at_most_daily)
-    millis % DAY == 0L -> stringResource(Res.string.updates_at_most_days, (millis / DAY).toInt())
-    else -> stringResource(Res.string.updates_at_most_hours, (millis / HOUR).toInt().coerceAtLeast(1))
-}
 
 internal fun count(n: Int): String = NumberFormat.getIntegerInstance().format(n)
 
@@ -133,17 +115,6 @@ private fun SmartRows(library: Library) {
     val smart = rememberPref(library, SmartUpdatesPref)
     Box(Modifier.testTag("smart-updates")) {
         SwitchRow(Setting.updatesSmart, smart.value) { smart.set(it) }
-    }
-    val options = CADENCES.map { it to cadenceLabel(it) }
-    WatchTier.entries.forEach { tier ->
-        val cadence = rememberPref(library, tierCadencePref(tier))
-        val choices = if (options.any { it.first == cadence.value }) options else options + (cadence.value to cadenceLabel(cadence.value))
-        Box(Modifier.testTag("tier-cadence-${tier.name}")) {
-            ChoiceRow(
-                "${stringResource(tier.title)} · ${stringResource(tier.hint)}", stringResource(Res.string.updates_cadence_hint),
-                choices, cadence.value, enabled = smart.value,
-            ) { cadence.set(it) }
-        }
     }
 }
 
