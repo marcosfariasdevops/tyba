@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.prefCached
 import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -217,7 +216,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val inSettings = navigator.inSettings
         var showHelp by remember { mutableStateOf(false) }
         var typing by remember { mutableStateOf(false) }
-        val keymap by remember(library) { library.pref(ShortcutsPref) }.collectAsState(library.prefCached(ShortcutsPref))
+        val keymap = rememberPref(library, ShortcutsPref).value
         if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
         if (openFeed != null) LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } }

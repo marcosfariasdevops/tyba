@@ -27,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.prefCached
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.player.Bind
 import io.gitlab.marcosfariasdev.tyba.core.player.FixedShortcut
@@ -83,7 +81,7 @@ private class Editor {
 @Composable
 internal fun ShortcutsSettings(library: Library, shown: SettingsSection?) {
     if (shown != null && shown != SettingsSection.SHORTCUTS) return
-    val keymap by remember(library) { library.pref(ShortcutsPref) }.collectAsState(library.prefCached(ShortcutsPref))
+    val keymap = rememberPref(library, ShortcutsPref).value
     val scope = rememberCoroutineScope()
     val editor = remember { Editor() }
     val save: (Keymap) -> Unit = { scope.launch { library.set(ShortcutsPref, it) } }
