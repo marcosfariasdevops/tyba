@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -65,6 +66,17 @@ class TableRegistryTest {
             for (c in cols - m.mapped - m.excluded.keys) fail("${t.name}.$c is neither mapped nor excluded")
             for (c in m.mapped + m.excluded.keys - cols) fail("${t.name}.$c is in Tables but not in the schema")
         }
+    }
+
+    @Test fun everySyncedTableHasOneTypeOrIsAlwaysSynced() {
+        val typed = SyncType.entries.flatMap { Tables.byType.getValue(it) }
+        assertEquals(typed.size, typed.toSet().size, "a table is in two types")
+        val synced = Tables.all.filter { it.sync is SyncRole.Synced }.map { it.name }
+        assertEquals(synced.toSet(), typed.toSet() + Tables.alwaysSynced)
+        assertEquals(setOf("sync_devices"), Tables.alwaysSynced, "only the group travels without a type")
+        for (type in SyncType.entries - SyncType.HANDOFF) assertTrue(Tables.byType.getValue(type).isNotEmpty(), "$type has no table")
+        assertEquals(emptyList(), Tables.byType.getValue(SyncType.HANDOFF))
+        assertEquals(Tables.synced.map { it.name }, synced, "Tables.synced lists every synced table")
     }
 
     @Test fun syncedParentsComeFirst() {
