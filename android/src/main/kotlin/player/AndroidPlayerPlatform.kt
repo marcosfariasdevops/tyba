@@ -7,12 +7,9 @@ import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.provider.MediaStore
 import android.util.Rational
-import android.view.PixelCopy
-import android.view.SurfaceView
+import android.view.TextureView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -39,12 +36,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.ref.WeakReference
-import kotlin.coroutines.resume
 
 class AndroidPlayerPlatform private constructor(private val context: Context) : PlayerPlatform {
     val media3 = Media3Engine(context)
@@ -53,7 +48,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
     private val androidWindow = AndroidWindowMode()
     override val windowMode: WindowMode = androidWindow
 
-    private var surface: SurfaceView? = null
+    private var surface: TextureView? = null
 
     init {
         media3.connect(context)
@@ -65,10 +60,11 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         val w = stats.width
         val h = stats.height
         Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            // why: a SurfaceView's picture is a separate window layer that can keep its old bounds when fullscreen rotates and moves the view (#75); a TextureView draws in the view tree, so the video always fills the view's current bounds
             AndroidView(
-                factory = { SurfaceView(it).also { v -> media3.exo.setVideoSurfaceView(v); surface = v } },
+                factory = { TextureView(it).also { v -> media3.exo.setVideoTextureView(v); surface = v } },
                 modifier = if (w != null && h != null) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize(),
-                onRelease = { v -> media3.exo.clearVideoSurfaceView(v); if (surface === v) surface = null },
+                onRelease = { v -> media3.exo.clearVideoTextureView(v); if (surface === v) surface = null },
             )
         }
     }
@@ -78,13 +74,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
     override val screenshots = Screenshots { saveFrame() }
 
     private suspend fun saveFrame(): String? {
-        val v = surface ?: return null
-        if (v.width == 0 || v.height == 0) return null
-        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        val ok = suspendCancellableCoroutine { k ->
-            PixelCopy.request(v, bmp, { k.resume(it == PixelCopy.SUCCESS) }, Handler(Looper.getMainLooper()))
-        }
-        if (!ok) return null
+        val bmp = withContext(Dispatchers.Main) { surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.bitmap } ?: return null
         return withContext(Dispatchers.IO) {
             runCatching {
                 val name = screenshotName(System.currentTimeMillis())
