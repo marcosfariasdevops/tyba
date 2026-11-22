@@ -51,6 +51,8 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     }
     Section(SettingsSection.HISTORY, shown) {
         SwitchRow(Setting.playbackPauseHistory, library)
+        HistoryKeepRow(library)
+        HistorySourceRows(library)
     }
     Section(SettingsSection.GESTURES, shown) {
         val all = rememberPref(library, GesturesPref)

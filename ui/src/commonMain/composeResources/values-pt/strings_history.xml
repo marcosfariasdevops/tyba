@@ -13,4 +13,19 @@
     <string name="history_no_matches">Nenhum resultado.</string>
     <string name="history_mark_watched">Marcar como assistido</string>
     <string name="history_mark_unwatched">Marcar como não assistido</string>
+    <string name="history_keep">Manter o histórico por</string>
+    <string name="history_keep_forever">Para sempre</string>
+    <string name="history_keep_7">7 dias</string>
+    <string name="history_keep_30">30 dias</string>
+    <string name="history_keep_90">90 dias</string>
+    <string name="history_keep_year">1 ano</string>
+    <string name="history_keep_default">Padrão</string>
+    <string name="history_keep_hint">As entradas mais antigas são apagadas ao abrir o app e uma vez por dia. O tempo assistido nas Estatísticas permanece.</string>
+    <string name="history_per_source">Por fonte</string>
+    <string name="history_no_sources">Nenhuma fonte instalada.</string>
+    <string name="history_source_record">Gravar histórico</string>
+    <string name="history_source_record_hint">Desligado, não há novas entradas desta fonte. As existentes permanecem.</string>
+    <string name="history_source_keep">Manter por</string>
+    <string name="history_source_clear">Limpar o histórico desta fonte</string>
+    <string name="history_source_clear_title">Limpar o histórico de %1$s?</string>
 </resources>
