@@ -22,4 +22,26 @@
     <string name="dlset_removed_count">已移除 %1$d 项</string>
     <string name="dlset_removed_show_all">显示全部</string>
     <string name="dlset_removed_clear">全部恢复</string>
+    <string name="dlset_rules">归档规则</string>
+    <string name="dlset_rules_hint">按顺序检查，第一条匹配的规则生效。手动下载不受影响。</string>
+    <string name="dlset_rules_add">添加规则</string>
+    <string name="dlset_rules_up">上移</string>
+    <string name="dlset_rules_down">下移</string>
+    <string name="dlset_rules_edit">编辑规则</string>
+    <string name="dlset_rules_delete">删除规则</string>
+    <string name="dlset_rules_any_length">任意时长</string>
+    <string name="dlset_rules_longer_min">超过 %1$d 分钟</string>
+    <string name="dlset_rules_longer_h">超过 %1$d 小时</string>
+    <string name="dlset_rules_action_archive">归档</string>
+    <string name="dlset_rules_action_never">从不归档</string>
+    <string name="dlset_rules_action_audio">仅音频</string>
+    <string name="dlset_rules_action_max">最高 %1$dp</string>
+    <string name="dlset_rules_action_max_pick">最高</string>
+    <string name="dlset_rules_everything">全部</string>
+    <string name="dlset_rules_dialog">归档规则</string>
+    <string name="dlset_rules_source">来源</string>
+    <string name="dlset_rules_any">任意</string>
+    <string name="dlset_rules_type">类型</string>
+    <string name="dlset_rules_length">时长</string>
+    <string name="dlset_rules_then">然后</string>
 </resources>

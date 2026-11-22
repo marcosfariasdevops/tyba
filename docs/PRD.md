@@ -68,6 +68,7 @@ Casting comes later.
   - It saves an item after 30 s of watching, or every item from creators marked "always archive".
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.
   - Pinned items and manual downloads are never evicted.
+  - Ordered archive rules by source, type and length decide never, audio only or a quality cap ([ADR 0036](adr/0036-archive-rules.md)).
   - An item the user or the cap removed is not archived again until it is restored from Settings › Downloads (or downloaded by hand).
 
 ### Privacy

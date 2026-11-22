@@ -57,6 +57,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
             CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap.value, enabled = archive.value,
         ) { cap.set(it) }
         SwitchRow(Setting.dlsetWifi, checked = wifi.value, enabled = archive.value) { wifi.set(it) }
+        ArchiveRulesSettings(library, enabled = archive.value)
         if (removed.value.isNotEmpty()) {
             SettingRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size)) {
                 if (!allRemoved && removed.value.size > REMOVED_SHOWN) TextButton({ allRemoved = true }) { Text(stringResource(Res.string.dlset_removed_show_all)) }
