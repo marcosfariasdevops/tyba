@@ -156,6 +156,14 @@
     <string name="firewall_after_android">O Android não precisa de regra de firewall. Se os dispositivos ainda não se veem, o Wi-Fi pode isolá-los, como fazem redes de convidados e alguns roteadores.</string>
     <string name="firewall_after_other">Libere TCP %1$s e UDP 5353 da sua rede local nas configurações do firewall, por exemplo Configurações do Sistema › Firewall no KDE ou o app Firewall no GNOME.</string>
     <string name="firewall_every">Faça o mesmo em cada computador que tenha firewall.</string>
+    <string name="devices_relay">Deixar meus dispositivos transmitirem por este</string>
+    <string name="devices_relay_hint">Uma fonte que bloqueia outro dispositivo seu carrega pela conexão deste. Só para a internet pública; usa os dados deste dispositivo.</string>
+    <string name="devices_relay_metered">Pausado em rede limitada</string>
+    <string name="devices_relays">retransmite para você</string>
+    <plurals name="sync_tunnels">
+        <item quantity="one">%1$d transmissão por este dispositivo</item>
+        <item quantity="other">%1$d transmissões por este dispositivo</item>
+    </plurals>
     <string name="devices_reachable">Manter este dispositivo disponível</string>
     <string name="devices_reachable_hint">Continua sincronizando, e repassando para seus outros dispositivos, com o app fechado. Gasta mais bateria; uma notificação aparece enquanto roda.</string>
     <string name="devices_battery">Otimização de bateria</string>

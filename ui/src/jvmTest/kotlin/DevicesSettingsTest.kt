@@ -5,6 +5,7 @@ import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
@@ -48,6 +49,19 @@ class DevicesSettingsTest {
         onNodeWithTag("sync-pause").performClick()
         waitUntil { runBlocking { library.pref(SyncPausedPref).first() } }
         onNodeWithTag("sync-now").assertIsNotEnabled()
+        runBlocking { library.set(SyncOnPref, false) }
+    }
+
+    @Test
+    fun theRelaySwitchWaitsForSyncThenTurnsTheRelayOn() = runComposeUiTest {
+        val library = testLibrary()
+        show(library)
+        val relay = onNodeWithText("Let my devices stream through this one")
+        relay.performScrollTo().assertIsNotEnabled()
+        runBlocking { library.set(SyncOnPref, true) }
+        waitUntil { runCatching { relay.assertIsEnabled() }.isSuccess }
+        relay.performClick()
+        waitUntil { runBlocking { library.pref(RelayOnPref).first() } }
         runBlocking { library.set(SyncOnPref, false) }
     }
 

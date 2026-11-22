@@ -69,4 +69,5 @@
     <string name="player_stat_views">Visualizações</string>
     <string name="player_stat_likes">Curtidas</string>
     <string name="player_stat_published">Publicado</string>
+    <string name="player_through">Por %1$s</string>
 </resources>

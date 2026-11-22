@@ -156,6 +156,14 @@
     <string name="firewall_after_android">Android 不需要防火墙规则。如果设备仍然互相看不到，可能是 Wi-Fi 隔离了它们，访客网络和部分路由器会这样做。</string>
     <string name="firewall_after_other">在防火墙设置中放行来自局域网的 TCP %1$s 和 UDP 5353，例如 KDE 的 系统设置 › 防火墙，或 GNOME 的防火墙应用。</string>
     <string name="firewall_every">在每台装有防火墙的电脑上都这样做。</string>
+    <string name="devices_relay">让我的其他设备通过这台设备串流</string>
+    <string name="devices_relay_hint">屏蔽了你另一台设备的来源，会通过这台设备的网络加载。仅限公共互联网；使用这台设备的流量。</string>
+    <string name="devices_relay_metered">在按流量计费的网络上已暂停</string>
+    <string name="devices_relays">可为你中转</string>
+    <plurals name="sync_tunnels">
+        <item quantity="one">%1$d 个串流经过这台设备</item>
+        <item quantity="other">%1$d 个串流经过这台设备</item>
+    </plurals>
     <string name="devices_reachable">让此设备保持可连接</string>
     <string name="devices_reachable_hint">应用关闭时仍保持同步，并为你的其他设备中继。更耗电；运行时会显示通知。</string>
     <string name="devices_battery">电池优化</string>

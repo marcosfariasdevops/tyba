@@ -134,7 +134,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         merged = source.audioUrl != null
         endedSent = false
         started = false
-        val http = OkHttpDataSource.Factory(AppNetwork.client).setDefaultRequestProperties(source.headers)
+        val http = OkHttpDataSource.Factory(source.relay?.okHttp ?: AppNetwork.client).setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val factory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
         val item = MediaItem.Builder()

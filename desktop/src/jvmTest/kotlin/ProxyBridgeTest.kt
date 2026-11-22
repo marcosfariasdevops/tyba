@@ -4,6 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.core.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.core.network.hostPort
+import io.gitlab.marcosfariasdev.tyba.core.network.readHead
 import java.io.BufferedInputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -21,7 +24,7 @@ class ProxyBridgeTest {
     private var dialed: Pair<String, Int>? = null
     private val bridge = ProxyBridge { host, port ->
         dialed = host to port
-        Socket("127.0.0.1", origin.localPort).let { ProxyBridge.Upstream(it, BufferedInputStream(it.getInputStream())) }
+        Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
     }
     private val uri = URI(bridge.address())
     private val auth = "Proxy-Authorization: Basic " + Base64.getEncoder().encodeToString(uri.userInfo.toByteArray())

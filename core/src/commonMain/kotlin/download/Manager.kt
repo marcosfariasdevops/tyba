@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -231,7 +232,9 @@ public class DownloadManager(
                 lastReport = now
                 scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
             }
-            val art = fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), ::report)
+            val relay = library.sourceRelay.proxyFor(e.source)
+            // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
+            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
             val file = art.file
             val row = dao.get(e.source, e.itemId)
             if (row == null || row.status != DownloadStatus.RUNNING) {

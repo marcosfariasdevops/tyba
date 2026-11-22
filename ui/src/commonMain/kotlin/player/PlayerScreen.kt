@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
+import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.ui.TopEdgeTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
@@ -692,6 +693,7 @@ private fun Details(
     Column(Modifier.padding(16.dp)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
         val openChannel = creatorLink(n.item)
         n.item.creatorName?.let {

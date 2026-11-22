@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayContext
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.io.IOException
@@ -44,8 +45,9 @@ class DesktopDownloadHost(
     /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
     private suspend fun run(cmd: String, args: List<String>, onLine: (String) -> Unit = {}): String {
         val job = currentCoroutineContext().job
+        val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: ProxyBridge.shared.url()
         return withContext(Dispatchers.IO) {
-            val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughBridge() }.start()
+            val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
             job.invokeOnCompletion { if (p.isAlive) p.destroyForcibly() }
             coroutineScope {
                 val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
@@ -60,9 +62,9 @@ class DesktopDownloadHost(
     }
 }
 
-// why: ffmpeg reads http_proxy for http and https alike; the environment keeps the bridge's password out of the process list
-private fun MutableMap<String, String>.throughBridge() {
-    val url = ProxyBridge.shared.url() ?: return
+// why: ffmpeg reads http_proxy for http and https alike; the environment keeps the proxy's password out of the process list
+private fun MutableMap<String, String>.throughProxy(url: String?) {
+    url ?: return
     listOf("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY").forEach { put(it, url) }
     listOf("no_proxy", "NO_PROXY").forEach { remove(it) }
 }

@@ -24,6 +24,19 @@ object AndroidDownloads {
         library = it
         AndroidUploads.attach(context, it)
         Reachable.attach(context, it)
+        relayOnlyUnmetered(context.applicationContext, it)
+    }
+
+    // why: relaying spends this device's data for another one, so a phone relays only on an unmetered network (ADR 0037)
+    private fun relayOnlyUnmetered(context: Context, library: Library) {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        fun check() { library.relayAllowed.value = cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true }
+        check()
+        cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = check()
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = check()
+            override fun onLost(network: Network) = check()
+        })
     }
 
     @Synchronized fun get(context: Context): DownloadManager = manager ?: DownloadManager(library(context), AndroidDownloadHost(context.applicationContext)).also {

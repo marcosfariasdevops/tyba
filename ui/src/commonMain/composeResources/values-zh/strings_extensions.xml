@@ -60,4 +60,10 @@
     <string name="ext_comments">视频下方的评论</string>
     <string name="ext_comments_hint">关闭后播放器不显示此来源的评论。</string>
     <string name="ext_comments_all_off">已在“干扰项”中对所有来源关闭。</string>
+    <string name="ext_relay">通过另一台设备加载</string>
+    <string name="ext_relay_hint">当此来源屏蔽这台设备时，它的请求、播放和下载会经过你的另一台设备</string>
+    <string name="ext_relay_auto">自动</string>
+    <string name="ext_relay_off">从不</string>
+    <string name="ext_relay_through">始终通过 %1$s</string>
+    <string name="ext_relay_now">当前通过 %1$s</string>
 </resources>
