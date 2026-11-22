@@ -159,6 +159,7 @@
     <string name="devices_relay">Deixar meus dispositivos transmitirem por este</string>
     <string name="devices_relay_hint">Uma fonte que bloqueia outro dispositivo seu carrega pela conexão deste. Só para a internet pública; usa os dados deste dispositivo.</string>
     <string name="devices_relay_metered">Pausado em rede limitada</string>
+    <string name="devices_relay_proxy">Desligado enquanto este dispositivo usa um proxy: retransmitir consultaria os nomes das fontes por fora dele.</string>
     <string name="devices_relays">retransmite para você</string>
     <plurals name="sync_tunnels">
         <item quantity="one">%1$d transmissão por este dispositivo</item>

@@ -159,6 +159,7 @@
     <string name="devices_relay">Let my devices stream through this one</string>
     <string name="devices_relay_hint">A source that blocks another of your devices loads through this one's connection. Only to the public internet; uses this device's data.</string>
     <string name="devices_relay_metered">Paused on a metered network</string>
+    <string name="devices_relay_proxy">Off while this device uses a proxy: relaying would look up the sources\' names outside it.</string>
     <string name="devices_relays">relays for you</string>
     <plurals name="sync_tunnels">
         <item quantity="one">%1$d stream through this device</item>

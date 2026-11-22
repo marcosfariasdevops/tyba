@@ -3,6 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.core.network.readHead
 import okhttp3.Request
@@ -116,6 +119,19 @@ class TunnelTest {
         val bid = b.id()
         soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
         b.library.relayAllowed.value = false
+        soon { a.sync.offers.value[bid]?.takeIf { !it.relay } }
+        assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
+        assertEquals(null, dialed)
+    }
+
+    @Test fun `a device with a proxy set does not relay`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        b.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
         soon { a.sync.offers.value[bid]?.takeIf { !it.relay } }
         assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
         assertEquals(null, dialed)

@@ -42,6 +42,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import io.gitlab.marcosfariasdev.tyba.core.network.LoopbackProxy
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.core.network.splice
 import java.net.ConnectException
@@ -211,8 +212,8 @@ public class SyncService(
     private val local = MutableStateFlow<RemotePlayback?>(null)
     private val relayAllowed get() = library.relayAllowed
     private val offer: Flow<Message.Offer> =
-        combine(library.pref(RelayOnPref), relayAllowed, library.db.extensions().observeInstalled(), _port) { on, allowed, exts, p ->
-            Message.Offer(on && allowed, exts.map { it.id }.sorted(), p ?: 0)
+        combine(library.pref(RelayOnPref), relayAllowed, library.pref(ProxyPref), library.db.extensions().observeInstalled(), _port) { on, allowed, proxy, exts, p ->
+            Message.Offer(on && allowed && proxy == null, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
     private val session = SyncSession(store, dao, library.clock, local, offer)
     private val _offers = MutableStateFlow<Map<String, Message.Offer>>(emptyMap())
@@ -591,11 +592,13 @@ public class SyncService(
         }
     }
 
-    /** Answers a tunnel request (ADR 0037): only from a member, only with the relay on, at most [MAX_TUNNELS], only to a public target. */
+    /** Answers a tunnel request (ADR 0037): only from a member, only with the relay on and no proxy set, at most [MAX_TUNNELS], only to a public target. */
     private suspend fun serveTunnel(c: Connection, t: Message.Tunnel) {
         if (dao.device(c.peerId) == null) return c.channel.send(Message.Bye(BYE_NOT_PAIRED))
         c.admit()
         if (!library.prefValue(RelayOnPref) || !relayAllowed.value) return c.channel.send(Message.Bye(BYE_RELAY_OFF))
+        // why: the relay resolves the target itself to check it is public, and that lookup would go around the proxy (ADR 0024)
+        if (library.prefValue(ProxyPref) != null) return c.channel.send(Message.Bye(BYE_PROXY_SET))
         if (tunnelCount.incrementAndGet() > MAX_TUNNELS) {
             tunnelCount.decrementAndGet()
             return c.channel.send(Message.Bye(BYE_BUSY))
