@@ -63,7 +63,7 @@ internal fun dayLabel(day: HistoryDay): String = when (day) {
 }
 
 @Composable
-internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, tabs: @Composable () -> Unit) {
+internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     val search = rememberBarSearch()
     val query = search.query
     var showStats by rememberSaveable { mutableStateOf(false) }
@@ -83,11 +83,10 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
     Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.nav_library), search = if (showStats) null else search.spec(stringResource(Res.string.history_search))) {
+        AppBar(bar.title, bar.onBack, search = if (showStats) null else search.spec(stringResource(Res.string.history_search))) {
             if (!showStats) LayoutAction(library, LayoutScreen.HISTORY, density, width)
             BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear), { confirmClear = true }, enabled = !entries.isNullOrEmpty())
         }
-        tabs()
         if (paused) Text(
             stringResource(Res.string.history_paused_notice), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

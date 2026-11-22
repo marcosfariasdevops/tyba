@@ -44,14 +44,14 @@ class LayoutSectionsTest {
         }
     }
 
-    @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsSection(it, {}, 800.dp, {}) }
+    @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsSection(it, {}, 800.dp, SectionBar("Library", null)) }
     @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}) }
     @Test fun groups() = check(LayoutScreen.GROUPS, "group-card", "group-row") { GroupsScreen(it, onEdit = {}, onBack = {}) }
 
     @Test fun openPlaylistHasLayoutButton() = runComposeUiTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)
         val title = runBlocking { getString(Res.string.layout_title) }
-        setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, {}) } }
+        setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) } }
         waitForIdle()
         onNode(hasContentDescription("Road trip", substring = true)).performClick()
         waitForIdle()
