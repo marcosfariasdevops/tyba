@@ -147,7 +147,7 @@ internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: St
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, tabs: @Composable () -> Unit) {
+internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     var open by rememberSaveable { mutableStateOf<Long?>(null) }
     // why: null until the first query answers, so the first frame is a skeleton
     val summaries by remember { library.playlists() }.collectAsState(null)
@@ -180,7 +180,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     if (id == null) Column(Modifier.fillMaxSize()) {
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
-        AppBar(stringResource(Res.string.nav_library)) {
+        AppBar(bar.title, bar.onBack) {
             LayoutAction(library, LayoutScreen.PLAYLISTS, density, width)
             BarAction(Icons.Default.Link, stringResource(Res.string.playlists_import), { importing = true })
             Box {
@@ -193,7 +193,6 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 }
             }
         }
-        tabs()
         val picked = folders.firstOrNull { it.folder.id == folder }
         if (folders.isNotEmpty()) FolderChips(folders, picked, { folder = it }, { renamingFolder = it }, { deletingFolder = it })
         val list = summaries?.let { all -> picked?.let { f -> all.filter { it.playlist.id in f.playlistIds } } ?: all }
@@ -358,10 +357,13 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
 
 // why: unlike media lists the grid is not capped, so on a wide window playlists fill the width instead of a centred strip
 @Composable
-internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
-    GridCells.Fixed(columns), Modifier.fillMaxSize(), state,
-    contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg), content = content,
-)
+internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridScope.() -> Unit) {
+    val edge = maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
+    LazyVerticalGrid(
+        GridCells.Fixed(columns), Modifier.fillMaxSize(), state,
+        contentPadding = PaddingValues(start = edge, end = edge, bottom = Spacing.lg), content = content,
+    )
+}
 
 @Composable
 private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = CollectionCard(

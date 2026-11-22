@@ -34,7 +34,7 @@ private val roundFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDI
 
 /** The uploads that notified, or would have, grouped by the refresh round that saw them; opening one marks it read. */
 @Composable
-internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, tabs: @Composable () -> Unit) {
+internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     // why: null until the first query answers, so the first frame is a skeleton and not "no updates"
     val rounds by remember { library.updateRounds() }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
@@ -44,10 +44,9 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
     val unread = rounds?.sumOf { it.unread } ?: 0
 
     Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.nav_library)) {
+        AppBar(bar.title, bar.onBack) {
             BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.markAllUpdatesRead() } }, enabled = unread > 0)
         }
-        tabs()
         val current = rounds
         val layout = density?.let { GridLayout(it, width) }
         when {
