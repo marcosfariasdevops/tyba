@@ -11,7 +11,7 @@ An Android device can stay a live member of the sync group (and a relay, ADR 003
 
 ## Steps
 - [x] ADR 0038, plan.
-- [ ] Core: `device.sync.reachable` pref; the Android sync lifecycle keeps sync running while it is on.
+- [x] Core: `device.sync.reachable` pref; the Android sync lifecycle keeps sync running while it is on.
 - [ ] Android: `SyncKeepAliveService` (connectedDevice, notification with Stop, multicast and Wi-Fi locks), manifest permissions, boot receiver, battery exemption request and status.
 - [ ] UI: switch in Settings › Devices (Android only), exemption status, ask again, dontkillmyapp link. Strings in every locale.
 - [ ] STATE.md, PRD, docs.

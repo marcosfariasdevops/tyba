@@ -59,6 +59,12 @@ public const val SYNC_PORT: Int = 47110
 
 /** Whether this device syncs: it listens, announces itself and dials its group. Turned on by pairing. */
 public val SyncOnPref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<Boolean> = boolPref("device.sync.on", PrefScope.DEVICE, false)
+/** Android only (ADR 0038): keep sync running with the app off screen, in a foreground service. Off by default. */
+public val SyncReachablePref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<Boolean> = boolPref("device.sync.reachable", PrefScope.DEVICE, false)
+
+/** Whether device sync should run: it is on, and either the platform allows it now (the app is on screen) or this device is kept reachable. */
+public fun syncShouldRun(on: Boolean, allowed: Boolean, reachable: Boolean): Boolean = on && (allowed || reachable)
+
 /** The name the other devices show for this one; unset reads as the platform's name. */
 public val DeviceNamePref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<String?> = optionalStringPref("device.sync.name", PrefScope.DEVICE)
 internal val IdentityPref = optionalStringPref("device.sync.identity", PrefScope.DEVICE)
