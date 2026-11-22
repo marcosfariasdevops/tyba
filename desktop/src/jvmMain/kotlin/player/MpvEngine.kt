@@ -53,6 +53,8 @@ class MpvEngine internal constructor(
     private val stateLock = Any()
     @Volatile private var loadGeneration = 0
     @Volatile private var started = false
+    // why: a load keeps the previous picture on screen until mpv decodes the new file's first frame; its video parameters appear with that frame
+    @Volatile private var rendered = false
     @Volatile private var loadedAtNanos = 0L
     // why: mpv handles loadfile on its own thread, so for a moment after load() it still reports the previous file
     @Volatile private var loadedPath: String? = null
@@ -84,6 +86,7 @@ class MpvEngine internal constructor(
         synchronized(stateLock) {
             loadGeneration++
             started = false
+            rendered = false
             loadedAtNanos = System.nanoTime()
             loadedPath = null
             pendingMillis = if (source.live) 0 else source.startMillis
@@ -197,9 +200,11 @@ class MpvEngine internal constructor(
             started = true
             trace("started after ${(System.nanoTime() - loadedAtNanos) / 1_000_000}ms at ${posMs}ms")
         }
+        if (!rendered && stats.width != null) rendered = true
         _state.value = EngineState(
             loaded = true,
             started = started,
+            rendered = rendered,
             positionMillis = if (started) posMs else pendingMillis,
             durationMillis = duration,
             // why: demuxer-cache-duration is seconds cached ahead of the playhead, not an absolute position
@@ -245,6 +250,7 @@ class MpvEngine internal constructor(
         synchronized(stateLock) {
             loadGeneration++
             started = false
+            rendered = false
             source = null
             loadedPath = null
             _state.value = EngineState()

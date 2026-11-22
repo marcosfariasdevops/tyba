@@ -56,7 +56,8 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
 
     @Composable
     override fun VideoSurface(modifier: Modifier) {
-        val stats = engine.state.collectAsState().value.stats
+        val state = engine.state.collectAsState().value
+        val stats = state.stats
         val w = stats.width
         val h = stats.height
         Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
@@ -66,6 +67,8 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
                 modifier = if (w != null && h != null) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize(),
                 onRelease = { v -> media3.exo.clearVideoTextureView(v); if (surface === v) surface = null },
             )
+            // why: the TextureView keeps the previous item's last frame until the new item draws its first
+            if (!state.rendered) Box(Modifier.matchParentSize().background(Color.Black))
         }
     }
 

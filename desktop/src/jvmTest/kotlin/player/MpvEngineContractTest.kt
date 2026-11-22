@@ -14,6 +14,7 @@ private class FakeMpv : MpvPort {
     override fun load(path: String) {
         props["path"] = path
         props.remove("time-pos")
+        props.remove("video-params/w")
         props["core-idle"] = "yes"
         props["eof-reached"] = "no"
     }
@@ -25,7 +26,7 @@ class MpvEngineContractTest : EngineContract() {
     private val mpv = FakeMpv()
     override fun engine(): PlayerEngine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false)
     override suspend fun startPlayback(e: PlayerEngine) {
-        mpv.props["time-pos"] = "1.0"; mpv.props["core-idle"] = "no"; mpv.props["pause"] = "no"
+        mpv.props["time-pos"] = "1.0"; mpv.props["core-idle"] = "no"; mpv.props["pause"] = "no"; mpv.props["video-params/w"] = "1920"
         (e as MpvEngine).poll()
     }
     override suspend fun reachEnd(e: PlayerEngine) {

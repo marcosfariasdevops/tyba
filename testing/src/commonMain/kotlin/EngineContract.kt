@@ -63,6 +63,17 @@ public abstract class EngineContract {
         e.release()
     }
 
+    @Test fun renderedOnlyOnceTheFirstFrameIsDrawn() = runTest {
+        val e = engine()
+        e.load(source(1))
+        assertFalse(e.state.value.rendered)
+        startPlayback(e)
+        assertTrue(e.state.value.rendered)
+        e.load(source(2))
+        assertFalse(e.state.value.rendered)
+        e.release()
+    }
+
     @Test fun endedFiresOncePerSource() = runTest {
         val e = engine()
         val got = mutableListOf<EngineEvent>()

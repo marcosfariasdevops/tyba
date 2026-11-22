@@ -2,6 +2,7 @@
 
 ## Working
 
+- Black until the first frame (#80): opening an item keeps the video surface black until the engine draws that item's first frame (`EngineState.rendered`: Media3 `onRenderedFirstFrame`, mpv once video parameters appear), instead of the previous item's last frame.
 - Tray devices (#88): the tray menu has a Devices section, one line per paired device ("Phone · Syncing…", "· Connected", "· Last seen 2 h ago", "· Paused", or the Devices list's problem text); a click opens Settings › Devices (the request carries the device id for a per-device page, #83); with none paired, Connect a device… opens Devices with the Pair dialog; Sync now reconnects to every device (off while paused or with none). The native menu redraws on device changes through dbusmenu LayoutUpdated; the AWT fallback tray rebuilds the same rows.
 - Peer address (#77): a connected peer's row in Your devices reads "Connected · address" on both sides; the side that was dialed shows the host the peer connected from.
 - Browse search channels (#79): the channel strip lists only channels of the sources the search is scoped to, subscriptions included.
