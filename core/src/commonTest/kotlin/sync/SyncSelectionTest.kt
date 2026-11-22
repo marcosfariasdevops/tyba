@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Tables
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import kotlinx.coroutines.flow.first
@@ -29,7 +30,7 @@ class SyncSelectionTest {
         sw.selection.setSyncs(SyncType.HISTORY, false)
         val s = sw.of()
         assertTrue(SyncType.HISTORY.tables.none { it in s.tables })
-        assertTrue(GROUP_TABLE in s.tables)
+        assertTrue(Tables.alwaysSynced.all { it in s.tables })
         assertTrue(s.refetch.isEmpty())
     }
 

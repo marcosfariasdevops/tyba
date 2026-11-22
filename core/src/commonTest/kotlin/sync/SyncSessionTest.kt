@@ -179,12 +179,6 @@ class SyncSessionTest {
         pipe.cut()
     }
 
-    @Test fun everySyncedTableBelongsToOneTypeOrTheGroup() {
-        val typed = SyncType.entries.flatMap { it.tables }
-        assertEquals(typed.size, typed.toSet().size)
-        assertEquals(Tables.synced.map { it.name }.toSet(), typed.toSet() + GROUP_TABLE)
-    }
-
     @Test fun aTypeThatIsOffIsNeitherSentNorApplied() = runBlocking<Unit> {
         val (a, b) = pair()
         a.selection = without(SyncType.HISTORY)

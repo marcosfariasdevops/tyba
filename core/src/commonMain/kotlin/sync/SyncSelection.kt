@@ -85,7 +85,7 @@ public class SyncSelection internal constructor(
         if (library.prefValue(SyncPausedPref)) return Selection.PAUSED
         val on = SyncType.entries.filter { library.prefValue(it.onPref) }.toSet()
         val refetch = library.prefValue(RefetchPref)[peer].orEmpty() intersect on
-        return Selection(on.flatMap { it.tables }.toSet() + GROUP_TABLE, SyncType.HANDOFF in on, refetch.flatMap { it.tables }.toSet(), refetch)
+        return Selection(on.flatMap { it.tables }.toSet() + Tables.alwaysSynced, SyncType.HANDOFF in on, refetch.flatMap { it.tables }.toSet(), refetch)
     }
 
     /** Drops what [peer] still owed, when it leaves the group. */
