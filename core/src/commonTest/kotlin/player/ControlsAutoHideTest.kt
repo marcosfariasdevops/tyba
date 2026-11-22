@@ -62,6 +62,18 @@ class ControlsAutoHideTest {
         assertTrue(playing.tap(playingNow = false, now = 2000).shown)
     }
 
+    @Test fun touchPressLeavesHiddenControlsForTheTapToShow() {
+        val hidden = playing.tick(10_000)
+        val pressed = hidden.press(11_000)
+        assertFalse(pressed.shown)
+        assertTrue(pressed.tap(playingNow = true, now = 11_300).shown)
+    }
+
+    @Test fun touchPressKeepsShownControlsAlive() {
+        val pressed = playing.press(3000)
+        assertEquals(3000 + CONTROLS_HIDE_AFTER_MS, pressed.hideAt)
+    }
+
     @Test fun timeoutIsInjected() {
         val quick = ControlsAutoHide(hideAfterMillis = 100).inputs(playing = true, menuOpen = false, focused = false, now = 0)
         assertFalse(quick.tick(100).shown)
