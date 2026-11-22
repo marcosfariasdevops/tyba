@@ -40,6 +40,7 @@ public interface WatchSessionDao {
     @Query("SELECT DISTINCT source, itemId, deviceId FROM watch_sessions WHERE deviceId IS NOT NULL") public fun observeItemDevices(): Flow<List<ItemDevice>>
     @Query("DELETE FROM watch_sessions WHERE source = :source AND itemId = :itemId") public suspend fun deleteForItem(source: String, itemId: String)
     @Query("DELETE FROM watch_sessions") public suspend fun deleteAll()
+    @Query("DELETE FROM watch_sessions WHERE source = :source") public suspend fun deleteForSource(source: String)
 }
 
 /** Sessions shorter than this are not stored: opening an item and leaving it is not watching it. */
@@ -63,9 +64,9 @@ public class WatchMeter(private val maxStepMillis: Long = 5_000) {
     }
 }
 
-/** Upserts the session of [item] started at [startedAtMillis]; no-op while history is paused or under [WATCH_MIN_MILLIS]. */
+/** Upserts the session of [item] started at [startedAtMillis]; no-op while history is paused, off for the source, or under [WATCH_MIN_MILLIS]. */
 public suspend fun Library.recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long) {
-    if (watchedMillis < WATCH_MIN_MILLIS || prefValue(HistoryPausedPref)) return
+    if (watchedMillis < WATCH_MIN_MILLIS || !recordsHistory(item.source)) return
     val (id, name) = thisDevice()
     db.watchSessions().upsert(
         WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, clock(), watchedMillis, id, name),

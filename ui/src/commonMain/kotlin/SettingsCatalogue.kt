@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.HideMembersOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredImagesOffPref
@@ -95,6 +96,11 @@ internal class Setting private constructor(
         val playbackKeepAwake = add(SettingsSection.QUALITY, Res.string.playback_keep_awake, Res.string.playback_keep_awake_hint, pref = KeepAwakePref)
         val playbackNormalizeVolume = add(SettingsSection.QUALITY, Res.string.playback_normalize_volume, Res.string.playback_normalize_volume_hint, pref = NormalizeVolumePref)
         val playbackPauseHistory = add(SettingsSection.HISTORY, Res.string.playback_pause_history, Res.string.playback_pause_history_hint, pref = HistoryPausedPref)
+        val historyKeep = add(SettingsSection.HISTORY, Res.string.history_keep, Res.string.history_keep_hint, pref = HistoryKeepPref)
+        val historyPerSource = add(SettingsSection.HISTORY, Res.string.history_per_source)
+        val historySourceRecord = add(SettingsSection.HISTORY, Res.string.history_source_record, Res.string.history_source_record_hint)
+        val historySourceKeep = add(SettingsSection.HISTORY, Res.string.history_source_keep, Res.string.history_keep_hint)
+        val historySourceClear = add(SettingsSection.HISTORY, Res.string.history_source_clear)
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
