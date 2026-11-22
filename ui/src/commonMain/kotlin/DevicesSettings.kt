@@ -314,7 +314,6 @@ private fun SyncDataChips(library: Library) {
             )
         }
     }
-    SettingNote(stringResource(Res.string.sync_types_note))
 }
 
 // why: plural rules pick by an Int; counts past it read as "many" all the same

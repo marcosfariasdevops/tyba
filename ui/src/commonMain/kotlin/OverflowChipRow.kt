@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,9 +41,9 @@ internal class RowChip(val key: Any, val selected: Boolean, val pinned: Boolean 
 
 /**
  * A run of chips. Chips of a segment with a [collapseRank] go into the popup when the row is too narrow, the lowest rank
- * first, from its end; null never collapses. [title] heads the segment in the popup; [divider] draws a line before it.
+ * first, from its end; null never collapses. [title] heads the segment in the popup, with a ? for [help] after it; [divider] draws a line before it.
  */
-internal class ChipSegment(val chips: List<RowChip>, val collapseRank: Int? = null, val title: String? = null, val divider: Boolean = false)
+internal class ChipSegment(val chips: List<RowChip>, val collapseRank: Int? = null, val title: String? = null, val divider: Boolean = false, val help: String? = null)
 
 /** What [hiddenChips] needs of each chip: its segment, measured width, and whether it may collapse. */
 internal data class ChipSlot(val segment: Int, val width: Int, val collapsible: Boolean, val rank: Int)
@@ -148,7 +150,12 @@ private fun HiddenChips(segments: List<ChipSegment>, hidden: Set<Pair<Int, Any>>
     segments.forEachIndexed { si, seg ->
         val chips = seg.chips.filter { (si to it.key) in hidden }
         if (chips.isEmpty()) return@forEachIndexed
-        seg.title?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+        seg.title?.let { t ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                seg.help?.let { HelpButton(t, it, Modifier.padding(start = Spacing.xs)) }
+            }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips.forEach { it.content() } }
     }
 }

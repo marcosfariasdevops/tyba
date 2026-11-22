@@ -159,7 +159,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
         // why: a category with one section would only repeat the page's title
-        if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter)
+        if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
         SettingsGroup { content() }
     } else if (shown == section) SettingsGroup { content() }
 }
@@ -374,7 +374,12 @@ private fun RowTile(
         if (leading != null) Box(Modifier.padding(end = Spacing.lg)) { leading() }
         // why: Material draws disabled content at 38% of its colour
         Column(Modifier.weight(1f).padding(end = Spacing.lg).then(if (enabled) Modifier else Modifier.alpha(0.38f))) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            val help = setting?.help
+            if (help == null) Text(title, style = MaterialTheme.typography.bodyLarge)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+                HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
+            }
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         trailing()

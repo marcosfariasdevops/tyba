@@ -64,7 +64,6 @@
     <string name="sync_type_feed_hint">Uma atualização em um dispositivo aparece nos outros</string>
     <string name="sync_type_handoff">Continuidade</string>
     <string name="sync_type_handoff_hint">Retomar o que outro dispositivo toca e pausá-lo quando este tocar</string>
-    <string name="sync_types_note">Desligado: este dispositivo não envia nem recebe. Ao religar, ele é buscado de novo por inteiro nos seus dispositivos.</string>
     <string name="sync_online">Online</string>
     <string name="sync_last_seen">Visto %1$s</string>
     <string name="sync_never_seen">Ainda não visto</string>
@@ -200,4 +199,5 @@
     <string name="devices_checking">Verificando…</string>
     <string name="devices_check_none">Nenhum endereço para tentar: pareie de novo ou defina um endereço de VPN</string>
     <string name="devices_remove_this">Remover este dispositivo</string>
+    <string name="sync_help">Cada tipo de dado sincroniza por conta própria, nos dois sentidos, com cada dispositivo pareado: este dispositivo envia as alterações dele e recebe as dos outros.\n\nDesligado: este dispositivo não envia nem recebe. A cópia dele fica como está, e seus outros dispositivos continuam sincronizando entre si.\n\nAo religar, ele é buscado de novo por inteiro nos seus dispositivos, e o que mudou aqui nesse meio-tempo é enviado.</string>
 </resources>
