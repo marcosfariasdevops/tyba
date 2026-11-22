@@ -359,7 +359,7 @@ private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFreq
             )
         }
     },
-    collapseRank = 0, title = stringResource(Res.string.feed_frequency), divider = true,
+    collapseRank = 0, title = stringResource(Res.string.feed_frequency), divider = true, help = stringResource(Res.string.feed_frequency_help),
 )
 
 // why: a quiet line, not a banner: heavy load is the app pacing itself, nothing for the user to fix

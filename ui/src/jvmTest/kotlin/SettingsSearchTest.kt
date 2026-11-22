@@ -31,6 +31,16 @@ class SettingsSearchTest {
 
     @Test fun matchingReadsTheHintToo() = assertEquals(listOf("Skip silence"), titles("quiet"))
 
+    @Test fun matchingReadsTheHelpToo() {
+        val withHelp = SettingText(Setting.devicesSectionData, "What this device syncs", null, "Devices", null, help = "Off: this device neither sends nor takes it")
+        assertEquals(listOf(withHelp), searchSettings("neither sends", texts + withHelp))
+    }
+
+    @Test fun aHeaderEntryCarriesItsSectionsHelp() {
+        assertEquals(Res.string.sync_help, Setting.header(SettingsSection.SYNC_DATA)?.help)
+        assertEquals(null, Setting.header(SettingsSection.THIS_DEVICE))
+    }
+
     @Test fun everyWordMustMatchInTheTitleOrTheHint() {
         assertEquals(listOf("Default quality"), titles("quality height"))
         assertEquals(emptyList(), titles("quality silence"))
@@ -64,6 +74,7 @@ class SettingsSearchTest {
             assertTrue(getString(s.title).isNotBlank(), s.title.key)
             s.hint?.let { assertTrue(getString(it).isNotBlank(), it.key) }
             s.searchHint?.let { assertTrue(getString(it).isNotBlank(), it.key) }
+            s.help?.let { assertTrue(getString(it).isNotBlank(), it.key) }
         }
     }
 

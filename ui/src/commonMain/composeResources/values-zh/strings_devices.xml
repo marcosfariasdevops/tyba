@@ -64,7 +64,6 @@
     <string name="sync_type_feed_hint">一台设备上的刷新会显示在其他设备上</string>
     <string name="sync_type_handoff">接力</string>
     <string name="sync_type_handoff_hint">接续另一台设备正在播放的内容，并在本设备播放时暂停它</string>
-    <string name="sync_types_note">关闭：本设备既不发送也不接收。重新开启时会从你的设备完整地重新获取。</string>
     <string name="sync_online">在线</string>
     <string name="sync_last_seen">上次在线 %1$s</string>
     <string name="sync_never_seen">尚未见到</string>
@@ -200,4 +199,5 @@
     <string name="devices_checking">正在检查…</string>
     <string name="devices_check_none">没有可尝试的地址：请重新配对，或设置 VPN 地址</string>
     <string name="devices_remove_this">移除此设备</string>
+    <string name="sync_help">每种数据各自同步，与每台已配对设备双向同步：本设备发送自己的更改，也接收它们的更改。\n\n关闭：本设备既不发送也不接收。它的副本保持原样，你的其他设备之间仍会继续同步。\n\n重新开启时，会从你的设备完整地重新获取，并发送这段时间里本设备上的更改。</string>
 </resources>

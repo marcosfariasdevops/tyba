@@ -64,7 +64,6 @@
     <string name="sync_type_feed_hint">A refresh on one device shows on the others</string>
     <string name="sync_type_handoff">Handoff</string>
     <string name="sync_type_handoff_hint">Take up what another device plays, and pause it when this one plays</string>
-    <string name="sync_types_note">Off: this device neither sends nor takes it. Turning one back on fetches it again in full from your devices.</string>
     <string name="sync_online">Online</string>
     <string name="sync_last_seen">Last seen %1$s</string>
     <string name="sync_never_seen">Not seen yet</string>
@@ -200,4 +199,5 @@
     <string name="devices_checking">Checking…</string>
     <string name="devices_check_none">No address to try: pair again, or set a VPN address</string>
     <string name="devices_remove_this">Remove this device</string>
+    <string name="sync_help">Each kind of data syncs on its own, both ways, with every paired device: this device sends its changes and takes theirs.\n\nOff: this device neither sends nor takes it. Its copy stays as it is, and your other devices keep syncing it among themselves.\n\nTurning one back on fetches it again in full from your devices and sends what changed here meanwhile.</string>
 </resources>
