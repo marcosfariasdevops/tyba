@@ -42,6 +42,14 @@ class NetworkTest {
         assertTrue(!isLocalName("example.com"))
     }
 
+    @Test fun `IP literals resolve to themselves without any resolver`() {
+        AppNetwork.apply(NetworkSettings(doh = DohProvider.CUSTOM, dohUrl = ""))
+        assertEquals("192.168.1.5", AppNetwork.lookup("192.168.1.5").single().hostAddress)
+        assertEquals("2001:db8:0:0:0:0:0:1", AppNetwork.lookup("2001:db8::1").single().hostAddress)
+        assertEquals("0:0:0:0:0:0:0:1", AppNetwork.lookup("[::1]").single().hostAddress)
+        assertFailsWith<UnknownHostException> { AppNetwork.lookup("999.1.1.1") }
+    }
+
     @Test fun `requests go through the proxy and never around it`() {
         val proxy = ServerSocket(0)
         var requestLine = ""
