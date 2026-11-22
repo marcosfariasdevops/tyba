@@ -79,6 +79,7 @@ fun main() {
     }
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
     val library = openLibrary(desktopDataDir())
+    scope.launch { library.appVersion = appVersion() }
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }

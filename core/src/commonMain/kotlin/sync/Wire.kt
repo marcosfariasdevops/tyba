@@ -18,13 +18,23 @@ internal const val MAX_GREETING_FRAME_BYTES: Int = 16 * 1024
 /** One frame of the sync protocol: a 4-byte length, then this as JSON. */
 @Serializable
 public sealed interface Message {
-    /** First frame both ways. [pairing]: the sender wants to pair, not sync. */
+    /**
+     * First frame both ways. [pairing]: the sender wants to pair, not sync. [app]: the sender's tyba version; [platform]: its system,
+     * as "Android 16 · Google Pixel 8"; both null from a version before they were sent, which also ignores them.
+     */
     @Serializable @SerialName("hello")
-    public data class Hello(val name: String, val dbVersion: Int, val protocol: Int = SYNC_PROTOCOL, val pairing: Boolean = false) : Message
+    public data class Hello(
+        val name: String,
+        val dbVersion: Int,
+        val protocol: Int = SYNC_PROTOCOL,
+        val pairing: Boolean = false,
+        val app: String? = null,
+        val platform: String? = null,
+    ) : Message
 
-    /** Send me your changes of [tables] after [after], and those of [full] from the start. */
+    /** Send me your changes of [tables] after [after], and those of [full] from the start. [handoff]: whether the sender takes now-playing; null from an older version. */
     @Serializable @SerialName("pull")
-    public data class Pull(val after: Long, val tables: List<String>, val full: List<String> = emptyList()) : Message
+    public data class Pull(val after: Long, val tables: List<String>, val full: List<String> = emptyList(), val handoff: Boolean? = null) : Message
 
     /**
      * A page of changes; [more]: further pages follow right away, so the receiver applies them together.

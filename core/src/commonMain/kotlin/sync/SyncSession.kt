@@ -94,7 +94,7 @@ internal class SyncSession(
      * [onCaughtUp]: a batch of the peer's changes is applied and stored; the first one means this side has what the peer had when it
      * connected (and the tables it asked in full). [onRemote]: the peer told what it plays. [onIncoming]: a page arrived, with how many
      * changes of the batch came so far and how many still follow. [onSent]: this side sent the peer everything of [Selection.tables]
-     * the peer takes, up to that `seq`.
+     * the peer takes, up to that `seq`. [onPull]: the peer said what it takes. [onCount]: changes sent to and applied from the peer, as they go.
      * Returns the reason of the peer's [Message.Bye], or null when the connection ended without one.
      */
     suspend fun run(
@@ -106,17 +106,19 @@ internal class SyncSession(
         onIncoming: (received: Long, remaining: Long) -> Unit = { _, _ -> },
         onSent: (upTo: Long, tables: Set<String>) -> Unit = { _, _ -> },
         onOffer: (Message.Offer) -> Unit = {},
+        onPull: (Message.Pull) -> Unit = {},
+        onCount: (sent: Int, received: Int) -> Unit = { _, _ -> },
     ): String? = try {
         coroutineScope {
             val asked = CompletableDeferred<Message.Pull>()
-            val sender = launch { push(channel, peerId, asked.await(), selection.tables, onSent) }
+            val sender = launch { push(channel, peerId, asked.await(), selection.tables, onSent, onCount) }
             val pinger = launch { while (isActive) { delay(pingEveryMillis); channel.send(Message.Ping) } }
             // why: a peer may still hold what this device played before handoff was turned off here
             val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it)) } else channel.send(Message.Now(null)) }
             val offers = launch { offer.collect { channel.send(it) } }
-            channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted()))
+            channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff))
             try {
-                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer)
+                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount)
             } finally {
                 sender.cancel(); pinger.cancel(); live.cancel(); offers.cancel()
             }
@@ -128,11 +130,12 @@ internal class SyncSession(
     private suspend fun pull(
         channel: MessageChannel, peerId: String, asked: CompletableDeferred<Message.Pull>, selection: Selection,
         onCaughtUp: suspend () -> Unit, onRemote: (RemotePlayback?) -> Unit, onIncoming: (Long, Long) -> Unit, onOffer: (Message.Offer) -> Unit,
+        onPull: (Message.Pull) -> Unit, onCount: (Int, Int) -> Unit,
     ): String? {
         val pending = mutableListOf<Change>()
         while (true) {
             when (val m = channel.receive() ?: return null) {
-                is Message.Pull -> asked.complete(m)
+                is Message.Pull -> { asked.complete(m); onPull(m) }
                 is Message.Changes -> {
                     pending += m.changes
                     onIncoming(pending.size.toLong(), m.remaining)
@@ -140,6 +143,7 @@ internal class SyncSession(
                     // why: a table this device does not take is never applied, whatever the peer sent
                     val taken = pending.filter { it.table in selection.tables }
                     if (taken.isNotEmpty()) store.apply(taken)
+                    if (taken.isNotEmpty()) onCount(0, taken.size)
                     pending.clear()
                     peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = clock())) }
                     onCaughtUp()
@@ -152,7 +156,7 @@ internal class SyncSession(
         }
     }
 
-    private suspend fun push(channel: MessageChannel, peerId: String, asked: Message.Pull, mine: Set<String>, onSent: (Long, Set<String>) -> Unit) {
+    private suspend fun push(channel: MessageChannel, peerId: String, asked: Message.Pull, mine: Set<String>, onSent: (Long, Set<String>) -> Unit, onCount: (Int, Int) -> Unit) {
         val tables = mine intersect asked.tables.toSet()
         val full = tables intersect asked.full.toSet()
         var after = asked.after
@@ -167,6 +171,7 @@ internal class SyncSession(
                     if (page.isEmpty()) break
                     from = page.last().seq
                     channel.send(Message.Changes(page, more = true, upTo = after, remaining = store.count(from, peerId, full) + store.count(after, peerId, tables)))
+                    onCount(page.size, 0)
                 }
             }
             var open = first
@@ -180,6 +185,7 @@ internal class SyncSession(
                 after = page.last().seq
                 open = page.size == pageSize
                 channel.send(Message.Changes(page, more = open, upTo = after, remaining = if (open) store.count(after, peerId, tables) else 0))
+                onCount(page.size, 0)
                 if (!open) break
             }
             onSent(after, tables)
