@@ -150,6 +150,18 @@ public suspend fun Library.rematchAll() {
 /** The tables whose rows decide match groups; a sync batch that touches one rebuilds them. */
 internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "linked_creators", "linked_members", "subscriptions", "settings", "extensions")
 
+/** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (ADR 0040). */
+internal suspend fun Library.rematchAfterSync(tables: Set<String>) {
+    if (tables.none { it in MATCH_INPUTS }) return
+    try {
+        rematchAll()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // why: stale groups only show a copy twice until the next feed write rebuilds them
+    }
+}
+
 /** Rebuilds the groups of the creators [items] belong to; runs inside the caller's transaction. */
 internal suspend fun Library.rematchFor(items: List<FeedItem>) {
     if (items.isEmpty()) return
