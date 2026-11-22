@@ -1,4 +1,5 @@
 # State
+- Browse search channels (#79): the channel strip lists only channels of the sources the search is scoped to, subscriptions included.
 
 ## Working
 
