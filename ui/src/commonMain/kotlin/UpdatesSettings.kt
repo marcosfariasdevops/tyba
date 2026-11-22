@@ -117,10 +117,10 @@ private fun SmartRows(library: Library) {
     val updates by library.updates.collectAsState()
     Box(Modifier.testTag("updates-refresh")) {
         ActionRow(
-            stringResource(Res.string.updates_refresh_now),
-            updates.progress?.takeIf { updates.running && it.total > 0 }?.let { stringResource(Res.string.feed_progress, it.done, it.total) }
-                ?: stringResource(Res.string.updates_refresh_now_hint),
+            Setting.updatesRefreshNow,
             stringResource(if (updates.running) Res.string.feed_stop else Res.string.feed_refresh),
+            hint = updates.progress?.takeIf { updates.running && it.total > 0 }?.let { stringResource(Res.string.feed_progress, it.done, it.total) }
+                ?: stringResource(Res.string.updates_refresh_now_hint),
         ) { if (updates.running) library.stopRefresh() else library.refreshLater() }
     }
     val smart = rememberPref(library, SmartUpdatesPref)
