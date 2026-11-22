@@ -38,6 +38,7 @@ internal class Setting private constructor(
         val playbackAudioQuality = add(SettingsSection.QUALITY, Res.string.playback_audio_quality, Res.string.playback_audio_quality_hint)
         val playbackMusicAudioOnly = add(SettingsSection.QUALITY, Res.string.playback_music_audio_only, Res.string.playback_music_audio_only_hint)
         val playbackSkipSilence = add(SettingsSection.QUALITY, Res.string.playback_skip_silence, Res.string.playback_skip_silence_hint)
+        val playbackKeepAwake = add(SettingsSection.QUALITY, Res.string.playback_keep_awake, Res.string.playback_keep_awake_hint)
         val playbackNormalizeVolume = add(SettingsSection.QUALITY, Res.string.playback_normalize_volume, Res.string.playback_normalize_volume_hint)
         val playbackPauseHistory = add(SettingsSection.HISTORY, Res.string.playback_pause_history, Res.string.playback_pause_history_hint)
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint)

@@ -89,6 +89,7 @@ fun main() {
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
     val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply { start(); watchPlayback(controller, scope, library.clock) }
     val player = PlayerUi(library, controller, platform, downloads)
+    inhibitWhilePlaying(controller, library, scope)
     // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0017)
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves

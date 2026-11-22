@@ -33,6 +33,8 @@
     <string name="gestures_double_tap_hint">双击视频左半或右半部分后退或前进 10 秒</string>
     <string name="playback_skip_silence">跳过静音</string>
     <string name="playback_skip_silence_hint">裁掉安静的片段。桌面版仅对无视频的音频生效。</string>
+    <string name="playback_keep_awake">播放时保持唤醒</string>
+    <string name="playback_keep_awake_hint">在 Android 上播放视频时保持屏幕常亮，在桌面版播放时阻止电脑休眠。</string>
     <string name="playback_normalize_volume">音量标准化</string>
     <string name="playback_normalize_volume_hint">平衡不同视频之间及视频内部的响度。播放器菜单中也可设置。</string>
 </resources>
