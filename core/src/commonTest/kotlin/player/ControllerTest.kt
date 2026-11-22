@@ -341,7 +341,7 @@ class ControllerTest {
         val fake = FakeEngine()
         val e = object : PlayerEngine by fake { override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat>() }
         val realScope = CoroutineScope(Dispatchers.Default + Job())
-        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile())
         try {
             l.install("lang.ext", LANG_BUNDLE, setOf(Capability.STREAMS))
             withContext(Dispatchers.Default) { c.play(PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
