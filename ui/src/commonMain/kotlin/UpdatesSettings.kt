@@ -76,15 +76,14 @@ private fun dateTime(millis: Long): String =
 @Composable
 private fun NotificationRows(library: Library) {
     val on = rememberPref(library, NewUploadsPref)
-    val every = rememberPref(library, BackgroundCheckPref)
     val minimizes = rememberPref(library, CloseMinimizesPref)
     val notifyFor = rememberPref(library, NotifyForPref)
     val frequent by remember { library.hasFrequentChannels() }.collectAsState(true)
-    SwitchRow(Setting.notifyUploads, on.value, onChange = on::set)
+    SwitchRow(Setting.notifyUploads, library)
     if (!on.value) return
-    ChoiceRow(Setting.notifyFor, NotifyFor.entries.map { it to notifyForLabel(it) }, notifyFor.value, onPick = notifyFor::set)
+    ChoiceRow(Setting.notifyFor, library, NotifyFor.entries.map { it to notifyForLabel(it) })
     if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
-    ChoiceRow(Setting.notifyEvery, BackgroundCheck.entries.map { it to checkLabel(it) }, every.value, onPick = every::set)
+    ChoiceRow(Setting.notifyEvery, library, BackgroundCheck.entries.map { it to checkLabel(it) })
     if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
 }
 
@@ -123,8 +122,7 @@ private val AutoloadList.setting: Setting
 private fun AutoloadRows(library: Library) {
     SettingNote(stringResource(Res.string.autoload_hint))
     AutoloadList.entries.forEach { list ->
-        val on = rememberPref(library, autoloadPref(list))
-        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, on.value) { on.set(it) } }
+        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, library) }
     }
 }
 
@@ -139,9 +137,8 @@ private fun SmartRows(library: Library) {
                 ?: stringResource(Res.string.updates_refresh_now_hint),
         ) { if (updates.running) library.stopRefresh() else library.refreshLater() }
     }
-    val smart = rememberPref(library, SmartUpdatesPref)
     Box(Modifier.testTag("smart-updates")) {
-        SwitchRow(Setting.updatesSmart, smart.value) { smart.set(it) }
+        SwitchRow(Setting.updatesSmart, library)
     }
 }
 
