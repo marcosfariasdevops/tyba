@@ -56,4 +56,34 @@ class BookmarksTest {
         assertEquals(listOf("a", "b"), groups.map { it.item.itemId })
         assertEquals(listOf(10_000L, 50_000L), groups[0].bookmarks.map { it.positionMillis })
     }
+
+    private fun on(source: String, id: String, creatorId: String?, creatorName: String?, duration: Long? = 90) =
+        PlayItem(source, id, ContentType.VIDEO, "T$id", "http://$id", creatorId, creatorName, null, duration)
+
+    @Test fun groupsByChannelNewestFirstAndKeepsSourcesApart() = runTest {
+        var now = 0L
+        val lib = testLibrary(clock = { now })
+        now = 1; lib.addBookmark(on("yt", "a", "c1", "Chan"), 1_000)
+        now = 2; lib.addBookmark(on("pt", "b", "c1", "Chan"), 1_000)
+        now = 3; lib.addBookmark(on("yt", "c", "c2", "Other"), 1_000)
+        now = 4; lib.addBookmark(on("yt", "d", "c1", "Chan renamed"), 1_000)
+        now = 5; lib.addBookmark(on("rss", "e", null, "Feed"), 1_000)
+        now = 6; lib.addBookmark(on("rss", "f", null, "Another feed"), 1_000)
+        now = 7; lib.addBookmark(on("rss", "g", null, "Feed"), 2_000)
+        val channels = groupBookmarksByChannel(lib.bookmarks().first())
+        assertEquals(listOf("Feed", "Another feed", "Chan renamed", "Other", "Chan"), channels.map { it.name })
+        assertEquals(listOf("g", "e"), channels[0].items.map { it.item.itemId })
+        assertEquals(listOf("d", "a"), channels[2].items.map { it.item.itemId })
+        assertEquals("pt", channels[4].source)
+        assertEquals(2, channels[0].count)
+        assertEquals(channels.size, channels.map { it.key }.toSet().size)
+    }
+
+    @Test fun spanIsTheDurationOrPastTheLastBookmark() {
+        fun span(duration: Long?, vararg at: Long) = BookmarkGroup(on("yt", "a", "c", "C", duration), at.map { Bookmark(source = "yt", itemId = "a", type = ContentType.VIDEO, title = "", url = "", positionMillis = it, createdAtMillis = 0) }).spanMillis
+        assertEquals(90_000L, span(90, 30_000))
+        assertEquals(220_000L, span(null, 200_000))
+        assertEquals(220_000L, span(100, 200_000))
+        assertEquals(60_000L, span(null, 0))
+    }
 }
