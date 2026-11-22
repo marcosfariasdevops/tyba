@@ -244,15 +244,7 @@ private fun PairedDeviceRows(library: Library) {
 @Composable
 private fun peerLine(p: PeerOverview): String {
     val s = p.status
-    val presence = when {
-        s.problem == PeerProblem.UPDATE_THIS -> return stringResource(Res.string.devices_update_this)
-        s.problem == PeerProblem.UPDATE_PEER -> return stringResource(Res.string.devices_update_peer)
-        s.problem == PeerProblem.NOT_PAIRED_THERE -> return stringResource(Res.string.devices_not_paired_there)
-        s.connected -> s.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
-        p.lastSeenAtMillis != null -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
-        s.unreachable -> stringResource(Res.string.devices_unreachable)
-        else -> stringResource(Res.string.sync_never_seen)
-    }
+    val presence = peerPresence(p) ?: return peerProblem(p)
     val synced = p.lastSyncAtMillis?.let { stringResource(Res.string.sync_last_sync, relativeTime(it)) } ?: stringResource(Res.string.sync_never_synced)
     val pending = listOfNotNull(
         p.toSend?.takeIf { it > 0 }?.let { stringResource(Res.string.sync_to_send, it) },
@@ -263,6 +255,28 @@ private fun peerLine(p: PeerOverview): String {
         stringResource(Res.string.devices_relays).takeIf { p.relays },
     )
     return (listOf("$presence · $synced") + pending + relay).joinToString(" · ")
+}
+
+/** The text of a peer's problem, or "" with none. */
+@Composable
+internal fun peerProblem(p: PeerOverview): String = when (p.status.problem) {
+    PeerProblem.UPDATE_THIS -> stringResource(Res.string.devices_update_this)
+    PeerProblem.UPDATE_PEER -> stringResource(Res.string.devices_update_peer)
+    PeerProblem.NOT_PAIRED_THERE -> stringResource(Res.string.devices_not_paired_there)
+    null -> ""
+}
+
+/** Whether a peer is there, or when it was last seen; null when it has a problem, which [peerProblem] says instead. Shared by the Devices list and the tray. */
+@Composable
+internal fun peerPresence(p: PeerOverview): String? {
+    val s = p.status
+    return when {
+        s.problem != null -> null
+        s.connected -> s.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
+        p.lastSeenAtMillis != null -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
+        s.unreachable -> stringResource(Res.string.devices_unreachable)
+        else -> stringResource(Res.string.sync_never_seen)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

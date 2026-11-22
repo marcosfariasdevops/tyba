@@ -1,6 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.tray
 
+import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
+import org.freedesktop.dbus.interfaces.DBusSigHandler
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Exports the item on the real session bus (without registering it, so no icon appears) and reads it back with busctl; skips with no bus or busctl. */
@@ -10,6 +16,28 @@ class SniTrayBusTest {
         val out = p.inputStream.bufferedReader().readText()
         if (p.waitFor() == 0) out else "error: $out"
     }.getOrNull()
+
+    @Test fun updatingTheMenuBumpsTheRevisionAndSendsLayoutUpdated() {
+        if (System.getenv("DBUS_SESSION_BUS_ADDRESS").isNullOrEmpty() || busctl("--version")?.startsWith("error") != false) return println("skipped: no session bus or busctl")
+        val svg = checkNotNull(javaClass.getResourceAsStream("/tyba.svg")).readBytes()
+        val (tray, name) = SniTray.export("Tyba", trayPixmaps(svg), listOf(MenuEntry(1, "Open"), MenuEntry(4, "Quit"))) {}
+        val listener = DBusConnectionBuilder.forSessionBus().withShared(false).build()
+        val revisions = LinkedBlockingQueue<Long>()
+        listener.addSigHandler(DbusMenuInterface.LayoutUpdated::class.java, DBusSigHandler<DbusMenuInterface.LayoutUpdated> { revisions.add(it.revision.toLong()) })
+        try {
+            tray.use {
+                it.update(listOf(MenuEntry(1, "Open"), MenuEntry(10, "Devices", enabled = false), MenuEntry(100, "Phone Syncing"), MenuEntry(4, "Quit")))
+                assertEquals(2L, revisions.poll(5, TimeUnit.SECONDS), "LayoutUpdated carries the new revision")
+                val layout = busctl("call", "--", name, MENU_PATH, "com.canonical.dbusmenu", "GetLayout", "iias", "0", "-1", "0").orEmpty()
+                assertTrue(layout.startsWith("u(ia{sv}av) 2 0 "), "GetLayout: $layout")
+                assertTrue("\"Phone Syncing\"" in layout, "GetLayout: $layout")
+                it.update(listOf(MenuEntry(1, "Open"), MenuEntry(10, "Devices", enabled = false), MenuEntry(100, "Phone Syncing"), MenuEntry(4, "Quit")))
+                assertNull(revisions.poll(500, TimeUnit.MILLISECONDS), "no change, no signal")
+            }
+        } finally {
+            listener.close()
+        }
+    }
 
     @Test fun itemAndMenuAnswerOverTheBus() {
         if (System.getenv("DBUS_SESSION_BUS_ADDRESS").isNullOrEmpty() || busctl("--version")?.startsWith("error") != false) return println("skipped: no session bus or busctl")

@@ -163,7 +163,7 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, openDevices: Flow<DevicesRequest>? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) { AppLanguage(library) {
     DataSaverImageLoader(library)
     val look by remember(library) { library.appearance() }.collectAsState(Appearance())
@@ -211,6 +211,12 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         if (showHelp) ShortcutsDialog { showHelp = false }
 
         if (openFeed != null) LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } }
+        // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+        var pairFromTray by remember { mutableStateOf(false) }
+        if (openDevices != null) LaunchedEffect(openDevices) {
+            openDevices.collect { navigator.openSettings(SettingsCategory.DEVICES); if (it.pair) pairFromTray = true }
+        }
+        if (pairFromTray) PairDialog(library) { pairFromTray = false }
         // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
         val scanned = pairLink?.collectAsState()?.value
         if (pairLink != null && scanned != null) {
