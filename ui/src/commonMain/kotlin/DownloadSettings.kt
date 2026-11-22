@@ -58,16 +58,16 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         ) { cap.set(it) }
         SwitchRow(Setting.dlsetWifi, checked = wifi.value, enabled = archive.value) { wifi.set(it) }
         if (removed.value.isNotEmpty()) {
-            SettingNote(stringResource(Res.string.dlset_removed_title) + ": " + stringResource(Res.string.dlset_removed_hint))
+            SettingRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size)) {
+                if (!allRemoved && removed.value.size > REMOVED_SHOWN) TextButton({ allRemoved = true }) { Text(stringResource(Res.string.dlset_removed_show_all)) }
+                TextButton({ removed.set(emptyList()) }) { Text(stringResource(Res.string.dlset_removed_clear)) }
+            }
             removed.value.let { if (allRemoved) it else it.take(REMOVED_SHOWN) }.forEach { r ->
                 SettingRow(r.title.ifEmpty { r.itemId }, r.creatorName ?: r.source) {
                     TextButton({ library.scope.launch { library.restoreRemovedDownload(r.key) } }) { Text(stringResource(Res.string.dlset_removed_restore)) }
                 }
             }
-            SettingRow(stringResource(Res.string.dlset_removed_count, removed.value.size)) {
-                if (!allRemoved && removed.value.size > REMOVED_SHOWN) TextButton({ allRemoved = true }) { Text(stringResource(Res.string.dlset_removed_show_all)) }
-                TextButton({ removed.set(emptyList()) }) { Text(stringResource(Res.string.dlset_removed_clear)) }
-            }
+            SettingNote(stringResource(Res.string.dlset_removed_hint))
         }
     }
 
