@@ -14,8 +14,8 @@ public enum class SyncType(internal val tables: List<String>) {
     SUBSCRIPTIONS(listOf("subscriptions", "user_groups", "group_members", "group_bans", "linked_creators", "linked_members")),
     /** Playlists with their folders, entries and exclusions, and bookmarks. */
     PLAYLISTS(listOf("playlists", "playlist_folders", "playlist_folder_members", "playlist_items", "smart_exclusions", "bookmarks")),
-    /** History, part progress and watch sessions. */
-    HISTORY(listOf("history", "part_progress", "watch_sessions")),
+    /** History, part progress, watch sessions and the Updates list with its read marks. */
+    HISTORY(listOf("history", "part_progress", "watch_sessions", "updates")),
     QUEUE(listOf("queue")),
     /** Repos, extensions and grants. */
     EXTENSIONS(listOf("repos", "extensions", "grants")),

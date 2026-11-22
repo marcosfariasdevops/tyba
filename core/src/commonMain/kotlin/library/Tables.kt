@@ -107,6 +107,7 @@ internal object Tables {
             SyncRole.Synced()),
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced()),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis")), SyncRole.Synced()),
+        Table("updates", BackupRole.Left("a log of recent uploads, kept 90 days; read marks sync with history and progress, the list is not backed up"), SyncRole.Synced()),
         Table("queue", BackupRole.Left("the play queue belongs to this device's session"), SyncRole.Synced(), IdPolicy.Random),
         Table("feed_items", BackupRole.Left("cache; the next refresh refetches"), SyncRole.Synced()),
         Table("channel_cache", BackupRole.Left("cache"), SyncRole.Synced()),
