@@ -104,6 +104,16 @@ class GroupExclusionsTest {
         assertEquals(setOf(lofi.key), dst.members(ids.getValue("Chill")))
     }
 
+    @Test fun aNewChannelIsTakenByARuleUnlessAGroupItLeavesOutTakesItToo() = runTest {
+        val lib = testLibrary()
+        val beatsGroup = lib.createGroup("Beats", rule = GroupRule(name, "beats"))
+        val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(beatsGroup))
+        val m = lib.groupedSubscriptions().first()
+        val group = m.groups.single { it.id == chill }
+        assertTrue(m.ruleTakesNew(group, YOUTUBE_SOURCE, ChannelFacts(listOf("Lofi"))))
+        assertTrue(!m.ruleTakesNew(group, YOUTUBE_SOURCE, ChannelFacts(listOf("Lofi Beats"))))
+    }
+
     private suspend fun Library.feedScopeKeys(id: Long): Set<SubKey> =
         feed(FeedFilter(groupId = id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
 }

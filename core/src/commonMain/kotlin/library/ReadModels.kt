@@ -40,6 +40,15 @@ public data class GroupedSubscriptions(
     /** The subscriptions [rule] matches, with the ones linked with them (ADR 0027), before any source narrowing. */
     public fun matching(rule: GroupRule): Set<SubKey> = expand(subscriptions.filter { rule.matches(factsOf(it)) }.map { it.key })
 
+    /**
+     * Whether [group]'s rule takes a channel not subscribed yet, on [source] with [facts]: it matches, within the group's sources, and the rule
+     * of no group it leaves out (ADR 0042) takes it too.
+     */
+    public fun ruleTakesNew(group: Group, source: String, facts: ChannelFacts): Boolean {
+        fun takes(g: Group) = g.includes(source, g.rule?.matches(facts) == true)
+        return takes(group) && excludesOf(group.id).none { id -> groups.firstOrNull { it.id == id }?.takeIf { !it.allChannels }?.let(::takes) == true }
+    }
+
     /** The channels the group's rule takes: its matches, with their linked ones, less the ones it leaves out ([leftOutOf]); empty without a rule. */
     public fun matchedOf(groupId: Long): Set<SubKey> = ruled[groupId].orEmpty() - leftOutOf(groupId)
 

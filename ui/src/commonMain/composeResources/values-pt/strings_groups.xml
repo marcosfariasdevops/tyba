@@ -55,7 +55,10 @@
     <string name="groups_filter_added">Adicionados</string>
     <string name="groups_reason_matched">combinado</string>
     <string name="groups_reason_added">adicionado</string>
-    <string name="groups_banned">Banidos (%1$d)</string>
+    <string name="groups_filter_banned">Banidos</string>
+    <string name="groups_rule_exclude">Deixar de fora os canais em</string>
+    <string name="groups_left_out_in">Em %1$s</string>
+    <string name="groups_open_channel">Ir para %1$s</string>
     <string name="groups_unban">Desbanir</string>
     <string name="groups_unban_a11y">Desbanir %1$s</string>
     <string name="groups_has_rule">Tem uma regra</string>

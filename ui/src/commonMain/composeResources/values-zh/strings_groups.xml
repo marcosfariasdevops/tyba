@@ -55,7 +55,10 @@
     <string name="groups_filter_added">已添加</string>
     <string name="groups_reason_matched">已匹配</string>
     <string name="groups_reason_added">已添加</string>
-    <string name="groups_banned">已排除（%1$d）</string>
+    <string name="groups_filter_banned">已排除</string>
+    <string name="groups_rule_exclude">排除这些分组中的频道</string>
+    <string name="groups_left_out_in">属于：%1$s</string>
+    <string name="groups_open_channel">前往 %1$s</string>
     <string name="groups_unban">取消排除</string>
     <string name="groups_unban_a11y">取消排除 %1$s</string>
     <string name="groups_has_rule">有规则</string>
