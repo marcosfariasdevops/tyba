@@ -55,7 +55,10 @@
     <string name="groups_filter_added">Added</string>
     <string name="groups_reason_matched">matched</string>
     <string name="groups_reason_added">added</string>
-    <string name="groups_banned">Banned (%1$d)</string>
+    <string name="groups_filter_banned">Banned</string>
+    <string name="groups_rule_exclude">Leave out channels in</string>
+    <string name="groups_left_out_in">In %1$s</string>
+    <string name="groups_open_channel">Go to %1$s</string>
     <string name="groups_unban">Unban</string>
     <string name="groups_unban_a11y">Unban %1$s</string>
     <string name="groups_has_rule">Has a rule</string>

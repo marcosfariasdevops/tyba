@@ -110,8 +110,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.rule
 import io.gitlab.marcosfariasdev.tyba.core.library.withRule
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.contentDescription
@@ -373,9 +373,13 @@ private val StringsSaver = listSaver<Set<String>, String>({ it.toList() }, { it.
 private val KeysSaver = listSaver<Set<SubKey>, String>({ it.flatMap { k -> listOf(k.source, k.creatorId) } }, { it.chunked(2).map { (s, c) -> SubKey(s, c) }.toSet() })
 
 private val FieldsSaver = listSaver<Set<RuleField>, String>({ it.map(RuleField::name) }, { it.map(RuleField::valueOf).toSet() })
+private val IdsSaver = listSaver<Set<Long>, Long>({ it.toList() }, { it.toSet() })
+private val FiltersSaver = listSaver<Set<ChannelFilter>, String>({ it.map(ChannelFilter::name) }, { it.map(ChannelFilter::valueOf).toSet() })
 
-/** Which channels the editor's list shows; none picked: every subscription. */
-private enum class ChannelFilter(val label: StringResource) { MATCHED(Res.string.groups_filter_matched), ADDED(Res.string.groups_filter_added) }
+/** Which kinds of channel the editor's list shows, combined; channels in none of them (the ones to add from) always show. */
+private enum class ChannelFilter(val label: StringResource) {
+    MATCHED(Res.string.groups_filter_matched), ADDED(Res.string.groups_filter_added), BANNED(Res.string.groups_filter_banned),
+}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -397,6 +401,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     val start = remember { model.groups.firstOrNull { it.id == groupId } ?: Group(name = "", position = model.groups.size) }
     val startAdded = remember { model.members.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet() }
     val startBanned = remember { model.bans.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet() }
+    val startExcluded = remember { groupId?.let(model::excludesOf).orEmpty() }
     val startFields = start.ruleFields.ifEmpty { setOf(RuleField.NAME) }
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf(start.name) }
@@ -408,18 +413,25 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
     var regex by rememberSaveable { mutableStateOf(start.ruleRegex) }
     var added by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startAdded) }
     var banned by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startBanned) }
-    var filter by remember { mutableStateOf<ChannelFilter?>(null) }
+    var excluded by rememberSaveable(stateSaver = IdsSaver) { mutableStateOf(startExcluded) }
+    var filters by rememberSaveable(stateSaver = FiltersSaver) { mutableStateOf(setOf(ChannelFilter.MATCHED, ChannelFilter.ADDED)) }
     var query by rememberSaveable { mutableStateOf("") }
-    var showBanned by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
     val rule = GroupRule(fields, ruleText, regex).takeIf { it.isActive }
     val dirty = name != start.name || types != start.types || sources != start.sources || all != start.allChannels ||
-        rule != start.rule || added != startAdded || banned != startBanned
+        rule != start.rule || added != startAdded || banned != startBanned || excluded != startExcluded
     val leave = { if (dirty) confirmDiscard = true else onBack() }
     val withCategories = remember(model, categories) { model.copy(channelCategories = categories) }
-    val matched = remember(withCategories, rule) { rule?.let(withCategories::matching).orEmpty() }
+    val ruleMatched = remember(withCategories, rule) { rule?.let(withCategories::matching).orEmpty() }
     fun siblings(key: SubKey) = links.siblings(key)
+    // why: the groups a rule can leave out (ADR 0042); each left-out match names the groups that hold it
+    val others = model.userGroups.filter { !it.allChannels && it.id != groupId }
+    val leftOutIn = remember(model, excluded, rule != null) {
+        if (rule == null) emptyMap()
+        else others.filter { it.id in excluded }.flatMap { g -> model.baseOf(g.id).flatMap { links.siblings(it) }.distinct().map { it to g.name } }.groupBy({ it.first }, { it.second })
+    }
+    val matched = ruleMatched - leftOutIn.keys
     val addedAll = added.flatMap(::siblings).toSet()
     val bannedAll = banned.flatMap(::siblings).toSet()
     fun inSources(key: SubKey) = sources.isEmpty() || key.source in sources
@@ -436,14 +448,20 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
         }
     }
     val members = allSubs.filter { isMember(it.key) }
-    val shown = when (filter) {
-        null -> allSubs.filter { it.key !in bannedAll }
-        ChannelFilter.MATCHED -> members.filter { it.key in matched }
-        ChannelFilter.ADDED -> members.filter { it.key in addedAll }
+    fun leftOut(key: SubKey) = key in ruleMatched && key in leftOutIn && inSources(key)
+    fun listed(key: SubKey) = when {
+        key in bannedAll -> false
+        isMember(key) -> (ChannelFilter.MATCHED in filters && key in matched) || (ChannelFilter.ADDED in filters && key in addedAll)
+        leftOut(key) -> ChannelFilter.MATCHED in filters
+        else -> true
     }
-    val bannedSubs = allSubs.filter { it.key in bannedAll }
+    val shown = allSubs.filter { listed(it.key) }
+    val bannedSubs = if (ChannelFilter.BANNED in filters) allSubs.filter { it.key in bannedAll } else emptyList()
     // why: sorting 1000+ channels on every keystroke elsewhere in the form would stutter; only these inputs change the list
     val rows = remember(shown, members, query) { val picked = members.mapTo(HashSet()) { it.key }; pickerRows(shown, { it in picked }, query) }
+    val bannedRows = remember(bannedSubs, query) { pickerRows(bannedSubs, { false }, query) }
+    val shell = LocalShell.current
+    val open = { sub: Subscription -> shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
     Column(Modifier.fillMaxSize()) {
@@ -451,8 +469,8 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
             ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
                 scope.launch {
                     try {
-                        if (groupId == null) library.createGroup(name, types, sources, all, added, if (all) null else rule, banned)
-                        else library.updateGroup(start.copy(name = name, types = types, sources = sources, allChannels = all).withRule(if (all) null else rule), added, banned)
+                        if (groupId == null) library.createGroup(name, types, sources, all, added, if (all) null else rule, banned, excluded)
+                        else library.updateGroup(start.copy(name = name, types = types, sources = sources, allChannels = all).withRule(if (all) null else rule), added, banned, excluded)
                         onBack()
                     } catch (e: IllegalArgumentException) {
                         error = e.errorText()
@@ -498,6 +516,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                 item { ModeRow(all) { all = it } }
                 if (!all) item {
                     RuleSection(fields, { fields = it }, ruleText, { ruleText = it }, regex, { regex = it }, GroupRule(fields, ruleText, regex).error, matched.count { inSources(it) })
+                    if (rule != null && others.isNotEmpty()) ExclusionChips(others, excluded) { excluded = it }
                 }
             }
             val channelItems: LazyListScope.() -> Unit = {
@@ -519,35 +538,32 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
                         )
                         FormChips {
                             ChannelFilter.entries.forEach { f ->
-                                FilterChip(filter == f, { filter = if (filter == f) null else f }, { Text(stringResource(f.label)) }, leadingIcon = { Icon(f.icon, null, Modifier.size(18.dp)) })
+                                FilterChip(
+                                    f in filters, { filters = if (f in filters) filters - f else filters + f }, { Text(stringResource(f.label)) },
+                                    Modifier.testTag("filter-${f.name.lowercase()}"), leadingIcon = { Icon(f.icon, null, Modifier.size(18.dp)) },
+                                )
                             }
                         }
                     }
-                    if (rows.isEmpty()) item { Hint(stringResource(Res.string.groups_channels_none)) }
+                    if (rows.isEmpty() && bannedRows.isEmpty()) item { Hint(stringResource(Res.string.groups_channels_none)) }
                     items(rows, key = { "${it.source}/${it.creatorId}" }) { sub ->
                         val key = sub.key
-                        ChannelRow(sub, sourceLabel(sub.source, installed), isMember(key), key in matched && isMember(key), key in addedAll && isMember(key), model.alsoIn(key, groupId)) { toggle(key) }
+                        val member = isMember(key)
+                        ChannelRow(
+                            sub, sourceLabel(sub.source, installed), member, key in ruleMatched && (member || leftOut(key)), key in addedAll && member,
+                            model.alsoIn(key, groupId) - leftOutIn[key].orEmpty().toSet(), if (member) emptyList() else leftOutIn[key].orEmpty(), { open(sub) },
+                        ) { toggle(key) }
                     }
-                    if (bannedSubs.isNotEmpty()) {
-                        item {
-                            Row(
-                                Modifier.fillMaxWidth().toggleable(showBanned, role = Role.Switch) { showBanned = it }.padding(end = Spacing.gutter),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.weight(1f)) { SectionHeader(stringResource(Res.string.groups_banned, bannedSubs.size)) }
-                                Icon(if (showBanned) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-                            }
-                        }
-                        if (showBanned) items(bannedSubs, key = { "banned/${it.source}/${it.creatorId}" }) { sub ->
-                            Row(
-                                Modifier.testTag("banned-row").fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
-                                Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val label = stringResource(Res.string.groups_unban_a11y, sub.name)
-                                TextButton({ banned = banned - siblings(sub.key) }, Modifier.semantics { contentDescription = label }) { Text(stringResource(Res.string.groups_unban)) }
-                            }
+                    items(bannedRows, key = { "banned/${it.source}/${it.creatorId}" }) { sub ->
+                        Row(
+                            Modifier.testTag("banned-row").fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
+                            Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val label = stringResource(Res.string.groups_unban_a11y, sub.name)
+                            TextButton({ banned = banned - siblings(sub.key) }, Modifier.semantics { contentDescription = label }) { Text(stringResource(Res.string.groups_unban)) }
+                            OpenChannelButton(sub) { open(sub) }
                         }
                     }
                 } else item { Hint(stringResource(Res.string.groups_all_channels_hint)) }
@@ -576,6 +592,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onBack: () -> Unit) {
 private val ChannelFilter.icon: ImageVector get() = when (this) {
     ChannelFilter.MATCHED -> Icons.Default.AutoAwesome
     ChannelFilter.ADDED -> Icons.Default.PushPin
+    ChannelFilter.BANNED -> Icons.Default.Block
 }
 
 @Composable
@@ -646,24 +663,54 @@ private fun RuleSection(
     }
 }
 
-/** A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (ADR 0033). */
+/** The groups whose channels the rule leaves out (ADR 0042), one chip each. */
 @Composable
-private fun ChannelRow(sub: Subscription, sourceName: String, checked: Boolean, matched: Boolean, added: Boolean, also: List<String>, onToggle: () -> Unit) {
+private fun ExclusionChips(others: List<Group>, excluded: Set<Long>, onChange: (Set<Long>) -> Unit) {
+    Column(Modifier.testTag("rule-exclude")) {
+        Text(
+            stringResource(Res.string.groups_rule_exclude), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+            style = MaterialTheme.typography.labelLarge,
+        )
+        FormChips {
+            others.forEach { g -> FilterChip(g.id in excluded, { onChange(if (g.id in excluded) excluded - g.id else excluded + g.id) }, { Text(g.name) }) }
+        }
+    }
+}
+
+@Composable
+private fun OpenChannelButton(sub: Subscription, onOpen: () -> Unit) =
+    IconAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.groups_open_channel, sub.name), onOpen, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/**
+ * A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (ADR 0033). A match the rule leaves out is dimmed and
+ * names the groups that hold it ([leftOutIn], ADR 0042). [onOpen] opens the channel page.
+ */
+@Composable
+private fun ChannelRow(
+    sub: Subscription, sourceName: String, checked: Boolean, matched: Boolean, added: Boolean, also: List<String>, leftOutIn: List<String>,
+    onOpen: () -> Unit, onToggle: () -> Unit,
+) {
+    val fade = if (leftOutIn.isEmpty()) Modifier else Modifier.alpha(DIMMED)
     Row(
         Modifier.testTag("channel-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() }
             .padding(end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.padding(start = Spacing.gutter).clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+        Box(Modifier.padding(start = Spacing.gutter).clearAndSetSemantics {}.then(fade)) { Avatar(sub.name, sub.avatar) }
+        Column(Modifier.weight(1f).padding(start = Spacing.md).then(fade)) {
             Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (also.isNotEmpty()) Text(
                 stringResource(Res.string.groups_also_in, also.joinToString()),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            if (leftOutIn.isNotEmpty()) Text(
+                stringResource(Res.string.groups_left_out_in, leftOutIn.joinToString()), Modifier.testTag("left-out"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
-        ReasonIcons(matched, added)
+        Box(fade) { Row(verticalAlignment = Alignment.CenterVertically) { ReasonIcons(matched, added) } }
+        OpenChannelButton(sub, onOpen)
         Checkbox(checked, null)
     }
 }

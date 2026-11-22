@@ -17,10 +17,19 @@ public data class GroupedSubscriptions(
     val links: CreatorLinks = CreatorLinks.EMPTY,
     val bans: List<GroupBan> = emptyList(),
     val channelCategories: Map<SubKey, Set<String>> = emptyMap(),
+    val exclusions: List<GroupExclusion> = emptyList(),
 ) {
     private val added: Map<Long, Set<SubKey>> by lazy { members.groupBy({ it.groupId }, { SubKey(it.source, it.creatorId) }).mapValues { (_, ks) -> expand(ks) } }
     private val banned: Map<Long, Set<SubKey>> by lazy { bans.groupBy({ it.groupId }, { SubKey(it.source, it.creatorId) }).mapValues { (_, ks) -> expand(ks) } }
-    private val matched: Map<Long, Set<SubKey>> by lazy { groups.associate { g -> g.id to (g.rule?.let(::matching) ?: emptySet()) } }
+    private val ruled: Map<Long, Set<SubKey>> by lazy { groups.associate { g -> g.id to (g.rule?.let(::matching) ?: emptySet()) } }
+    private val excludes: Map<Long, Set<Long>> by lazy { exclusions.groupBy({ it.groupId }, { it.excludedGroupId }).mapValues { (_, ids) -> ids.toSet() } }
+    private val base: Map<Long, Set<SubKey>> by lazy {
+        groups.filter { !it.allChannels }.associate { g ->
+            val keys = (ruled[g.id].orEmpty() + addedOf(g.id)) - bannedOf(g.id)
+            g.id to subscriptions.filter { g.includes(it.source, it.key in keys) }.mapTo(HashSet()) { it.key }
+        }
+    }
+    private val leftOut: Map<Long, Set<SubKey>> by lazy { excludes.mapValues { (_, ids) -> expand(ids.flatMap { baseOf(it) }) } }
 
     private fun expand(keys: Collection<SubKey>): Set<SubKey> = keys.flatMap { links.siblings(it) }.toSet()
 
@@ -31,8 +40,29 @@ public data class GroupedSubscriptions(
     /** The subscriptions [rule] matches, with the ones linked with them (ADR 0027), before any source narrowing. */
     public fun matching(rule: GroupRule): Set<SubKey> = expand(subscriptions.filter { rule.matches(factsOf(it)) }.map { it.key })
 
-    /** The channels the group's rule matches, with their linked ones; empty without a rule. */
-    public fun matchedOf(groupId: Long): Set<SubKey> = matched[groupId].orEmpty()
+    /**
+     * Whether [group]'s rule takes a channel not subscribed yet, on [source] with [facts]: it matches, within the group's sources, and the rule
+     * of no group it leaves out (ADR 0042) takes it too.
+     */
+    public fun ruleTakesNew(group: Group, source: String, facts: ChannelFacts): Boolean {
+        fun takes(g: Group) = g.includes(source, g.rule?.matches(facts) == true)
+        return takes(group) && excludesOf(group.id).none { id -> groups.firstOrNull { it.id == id }?.takeIf { !it.allChannels }?.let(::takes) == true }
+    }
+
+    /** The channels the group's rule takes: its matches, with their linked ones, less the ones it leaves out ([leftOutOf]); empty without a rule. */
+    public fun matchedOf(groupId: Long): Set<SubKey> = ruled[groupId].orEmpty() - leftOutOf(groupId)
+
+    /**
+     * The group's channels before its own exclusions (ADR 0042): (matches + added) - banned, narrowed by its sources. Empty for an all-channels
+     * group, which no group can leave out.
+     */
+    public fun baseOf(groupId: Long): Set<SubKey> = base[groupId].orEmpty()
+
+    /** The ids of the groups whose channels [groupId]'s rule leaves out (ADR 0042). */
+    public fun excludesOf(groupId: Long): Set<Long> = excludes[groupId].orEmpty()
+
+    /** The channels [groupId]'s rule leaves out: the [baseOf] of each group it excludes, with their linked ones. */
+    public fun leftOutOf(groupId: Long): Set<SubKey> = leftOut[groupId].orEmpty()
 
     /** The channels added to the group by hand (for a category, the ones it holds), with their linked ones. */
     public fun addedOf(groupId: Long): Set<SubKey> = added[groupId].orEmpty()
@@ -42,7 +72,7 @@ public data class GroupedSubscriptions(
 
     /**
      * Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, else (matched + added) - banned
-     * (ADR 0033), with linked subscriptions going together; both narrowed by the group's sources ([Group.includes]).
+     * (ADR 0033), the matches less the ones it leaves out (ADR 0042), with linked subscriptions going together; both narrowed by the group's sources ([Group.includes]).
      */
     public val membersByGroup: Map<Long, List<Subscription>> by lazy {
         groups.associate { g ->
@@ -87,16 +117,16 @@ public fun sourceName(source: String, extensions: List<InstalledExtension>, rssL
 /** Why a channel is in a group. */
 public enum class GroupReason { MATCHED, ADDED }
 
-private class GroupRows(val groups: List<Group>, val members: List<GroupMember>, val bans: List<GroupBan>)
+private class GroupRows(val groups: List<Group>, val members: List<GroupMember>, val bans: List<GroupBan>, val exclusions: List<GroupExclusion>)
 
 // why: the categories query reads the whole feed on every feed write, so it runs only while some rule looks at categories
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> {
-    val rows = combine(db.groups().observe(), db.groups().observeMembers(), db.groups().observeBans(), ::GroupRows)
+    val rows = combine(db.groups().observe(), db.groups().observeMembers(), db.groups().observeBans(), db.groups().observeExclusions(), ::GroupRows)
     val categories = db.groups().observe().map { gs -> gs.any { RuleField.CATEGORIES in it.rule?.fields.orEmpty() } }.distinctUntilChanged()
         .flatMapLatest { needed -> if (needed) channelCategories() else flowOf(emptyMap()) }
     return combine(rows, db.subscriptions().observe(), db.extensions().observeInstalled(), linkRows(), categories) { r, s, e, (c, l), k ->
-        GroupedSubscriptions(r.groups, r.members, s, e, creatorLinks(c, l, s), r.bans, k)
+        GroupedSubscriptions(r.groups, r.members, s, e, creatorLinks(c, l, s), r.bans, k, r.exclusions)
     }
 }
 
@@ -111,7 +141,7 @@ internal suspend fun Library.groupModel(): GroupedSubscriptions {
     val subs = db.subscriptions().list()
     return GroupedSubscriptions(
         db.groups().list(), db.groups().listMembers(), subs, emptyList(), creatorLinks(db.creators().list(), db.creators().listMembers(), subs),
-        db.groups().listBans(), categoriesByChannel(db.itemCategories().listByCreator()),
+        db.groups().listBans(), categoriesByChannel(db.itemCategories().listByCreator()), db.groups().listExclusions(),
     )
 }
 

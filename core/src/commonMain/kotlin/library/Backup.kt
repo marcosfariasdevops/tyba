@@ -44,6 +44,8 @@ public class BackupRejected(message: String) : Exception(message)
     val ruleText: String = "",
     val ruleRegex: Boolean = false,
     val banned: List<BKey> = emptyList(),
+    // why: names, since ids are new on restore and user group names are unique (ADR 0042)
+    val excludes: List<String> = emptyList(),
 )
 @Serializable internal data class BRepo(val url: String, val publicKey: String)
 @Serializable internal data class BGrant(val extensionId: String, val domain: String)
@@ -182,9 +184,10 @@ public class BackupRejected(message: String) : Exception(message)
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name)
 internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER)
 
-internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList()) = BGroup(
+internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList()) = BGroup(
     name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) },
     autoCategory = autoCategory, ruleFields = ruleFields.map { it.name }.toSet(), ruleText = ruleText, ruleRegex = ruleRegex, banned = bans.map { BKey(source = it.source, creatorId = it.creatorId) },
+    excludes = excludes,
 )
 internal fun BGroup.toEntity(): Group {
     val legacy = ruleText.isEmpty() && nameTerms.isNotEmpty()
@@ -284,6 +287,9 @@ private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 public suspend fun Library.exportBackup(): ByteArray {
     val members = db.groups().listMembers().groupBy { it.groupId }
     val bans = db.groups().listBans().groupBy { it.groupId }
+    val groups = db.groups().list()
+    val groupNames = groups.associate { it.id to it.name }
+    val excludes = db.groups().listExclusions().groupBy({ it.groupId }, { groupNames.getValue(it.excludedGroupId) })
     val entries = db.playlists().listEntries().groupBy { it.playlistId }
     val folders = db.playlists().listFolders()
     val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
@@ -293,7 +299,7 @@ public suspend fun Library.exportBackup(): ByteArray {
         version = BACKUP_VERSION,
         createdAtMillis = clock(),
         subscriptions = db.subscriptions().list().map { it.toWire() },
-        groups = db.groups().list().map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty()) },
+        groups = groups.map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty(), excludes[it.id].orEmpty()) },
         repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
         grants = db.extensions().listGrants().map { it.toWire() },
         settings = db.settings().list().filter { PrefScope.of(it.key) == PrefScope.SYNCED }.associate { it.key to it.value },
@@ -357,10 +363,16 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             db.groups().deleteAll()
             db.subscriptions().insertIgnore(b.subscriptions.map { it.toEntity() })
             val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
+            val restored = mutableListOf<Pair<Long, BGroup>>()
             for (g in b.groups) {
                 val id = db.groups().insert(g.toEntity())
+                restored += id to g
                 db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
                 db.groups().addBans(g.banned.filter { SubKey(it.source, it.creatorId) in present }.map { GroupBan(groupId = id, source = it.source, creatorId = it.creatorId) })
+            }
+            val byName = restored.filter { (_, g) -> g.autoCategory == null }.associate { (id, g) -> g.name.lowercase() to id }
+            for ((id, g) in restored) {
+                db.groups().addExclusions(g.excludes.mapNotNull { byName[it.lowercase()] }.filter { it != id }.distinct().map { GroupExclusion(id, it) })
             }
             db.creators().deleteAll()
             val linked = mutableSetOf<SubKey>()

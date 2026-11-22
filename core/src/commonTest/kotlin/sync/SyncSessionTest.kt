@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.library.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.core.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Tables
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -80,6 +85,24 @@ class SyncSessionTest {
         assertEquals(ids(8).sorted(), b.subscriptions())
         assertEquals(a.store.lastSeq(), b.cursor())
         pipe.cut()
+    }
+
+    @Test fun groupExclusionsTravelAndLeaveWithTheExcludedGroup() = runBlocking<Unit> {
+        val (a, b) = pair()
+        val study = a.library.createGroup("Study")
+        val chill = a.library.createGroup("Chill", rule = GroupRule(setOf(RuleField.NAME), "lofi"), excluded = listOf(study))
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        assertEquals(listOf(GroupExclusion(chill, study)), b.library.db.groups().listExclusions())
+        first.cut()
+
+        a.library.deleteGroup(study)
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(emptyList(), b.library.db.groups().listExclusions())
+        again.cut()
     }
 
     @Test fun aPeerWithNothingNewStillSaysCaughtUp() = runBlocking<Unit> {
