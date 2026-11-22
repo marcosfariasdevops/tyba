@@ -76,6 +76,10 @@ public class Library(
     /** How this platform finds other devices and what they call this one; set before [deviceSync] is first used. */
     @Volatile public var syncDiscovery: io.gitlab.marcosfariasdev.tyba.core.sync.Discovery = io.gitlab.marcosfariasdev.tyba.core.sync.NoDiscovery
     @Volatile public var platformDeviceName: String = "tyba"
+    /** This device's system as its peers show it, "Android 16 · Google Pixel 8"; the platform sets it. */
+    @Volatile public var platformDescription: String? = null
+    /** This build's version as its peers show it; the platform sets it. */
+    @Volatile public var appVersion: String? = null
     /** Device sync (ADR 0028). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName)

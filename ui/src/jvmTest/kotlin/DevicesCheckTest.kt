@@ -14,11 +14,12 @@ class DevicesCheckTest {
     private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
     @Test
-    fun theCheckSaysWhenSyncIsOff() = runComposeUiTest {
+    fun theCheckSitsOnThisDevicesCardOnlyWhileSyncIsOn() = runComposeUiTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
-        onNodeWithTag("check-connection").performScrollTo().performClick()
-        onNodeWithText(str(Res.string.check_not_listening)).assertExists()
+        onNodeWithTag("check-connection").assertDoesNotExist()
+        runBlocking { library.set(SyncOnPref, true) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("check-connection").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
