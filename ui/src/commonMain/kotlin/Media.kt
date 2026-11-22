@@ -197,7 +197,8 @@ internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier =
 @Composable
 internal fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(Res.string.members_only)) }
 
-internal class SourceBadge(val name: String, val icon: ByteArray?)
+/** A source icon on a thumbnail; [alsoOn] are the sources of the item's other copies (ADR 0040), drawn smaller beside it. */
+internal class SourceBadge(val name: String, val icon: ByteArray?, val alsoOn: List<SourceBadge> = emptyList())
 
 @Composable
 internal fun Thumbnail(
@@ -240,7 +241,10 @@ internal fun Thumbnail(
         }
         if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (source != null) ExtensionIcon(source.name, source.icon, 20.dp, label = true)
+            if (source != null) {
+                ExtensionIcon(source.name, source.icon, 20.dp, label = true)
+                source.alsoOn.forEach { ExtensionIcon(stringResource(Res.string.match_also_on, it.name), it.icon, 14.dp, label = true) }
+            }
             if (membersOnly) MembersOnlyBadge()
             if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
             if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
