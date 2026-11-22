@@ -1,5 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.runtime.getValue
@@ -52,11 +61,12 @@ import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -125,6 +135,15 @@ private val Destination.motion: NavMotion get() = when (this) {
 @Composable
 private fun SettingsNavIcon(selected: Boolean) = NavIcon(Icons.Outlined.Settings, Icons.Default.Settings, selected, NavMotion.SPIN)
 
+/** The expressive rail's header button: widens the rail to show labels beside the icons, or narrows it back. */
+@Composable
+private fun RailMenuButton(expanded: Boolean, onToggle: () -> Unit) = IconAction(
+    if (expanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Default.Menu,
+    stringResource(if (expanded) Res.string.nav_rail_collapse else Res.string.nav_rail_expand),
+    onToggle,
+    Modifier.padding(start = Spacing.xl).testTag("rail-menu"),
+)
+
 private val Destination.label: StringResource get() = when (this) {
     Destination.Feed -> Res.string.nav_feed
     Destination.Library -> Res.string.nav_library
@@ -156,19 +175,6 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
-    }
-}
-
-// why: a portrait tablet is wide enough for the rail but holds like a phone, so it gets the bottom bar
-internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp): NavLayout = when (mode) {
-    UiLayout.PHONE -> NavLayout.BOTTOM
-    UiLayout.TABLET -> NavLayout.RAIL
-    UiLayout.DESKTOP -> NavLayout.TOP
-    UiLayout.AUTO -> when {
-        desktop && width >= Sizes.topNavWindow -> NavLayout.TOP
-        width < Sizes.railWindow -> NavLayout.BOTTOM
-        !desktop && height > width -> NavLayout.BOTTOM
-        else -> NavLayout.RAIL
     }
 }
 
@@ -243,6 +249,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                 // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
                 if (KeyRecording.active) return@onPreviewKeyEvent false
+                // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
+                if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
+                    player.expanded = false
+                    navigator.select(Destination.Browse)
+                    search.requestFocus()
+                    return@onPreviewKeyEvent true
+                }
                 val action = e.appShortcut(typing || player.expanded, keymap) ?: return@onPreviewKeyEvent false
                 val go = { d: Destination -> player.expanded = false; navigator.select(d) }
                 when (action) {
@@ -257,14 +270,15 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 true
             },
         ) {
-            val layout = navLayout(uiLayout, desktop, maxWidth, maxHeight)
-            val topNav = layout == NavLayout.TOP
-            val rail = layout == NavLayout.RAIL
-            // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card (the top bar draws its own); an explicit mode picks it regardless of width
-            val floatingPlayer = if (uiLayout == UiLayout.AUTO) !topNav && maxWidth >= Sizes.railWindow else rail
-            navigator.layout = layout
+            val adaptive = currentWindowAdaptiveInfoV2()
+            // why: Material's default never expands the rail; on a large desktop window it starts expanded, and the rail's menu button toggles it for the session
+            var railExpanded by rememberSaveable(desktop && adaptive.atLeastLarge) { mutableStateOf(desktop && adaptive.atLeastLarge) }
+            val suite = navigationSuiteType(uiLayout, adaptive, railExpanded)
+            val rail = suite.isRail
+            // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
+            val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
             val wide = maxWidth >= Sizes.settingsTwoPane
-            val shell = remember(navigator, layout, wide) { Shell(navigator, layout, wide) }
+            val shell = remember(navigator, suite, wide, adaptive) { Shell(navigator, suite, wide, adaptive) }
             LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, navigator) } }
             LaunchedEffect(player) {
                 Handoff(library, player.controller).run { e ->
@@ -307,76 +321,57 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable<CreatorRoute> { entry -> CreatorScreen(library, entry.toRoute(), onBack = back) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
                                 composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
-                                composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = if (navigator.settingsHasBack) back else null) }
+                                composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
                             }
                         }
                         // why: the app's one snackbar sits above the mini-player and the bottom bar
                         ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
-                        if (floatingPlayer || topNav) FloatingPlayer(player, Modifier)
+                        if (floatingPlayer) FloatingPlayer(player, Modifier)
                     }
-                    if (!topNav && !floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
+                    if (!floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
                 }
             }
             CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalWindowControls provides window, LocalLock provides lockUi) {
-                if (topNav) TopNavShell(
-                    Destination.entries.map { d -> NavEntry(stringResource(d.label), { icon(d) }, navigator.highlighted(d)) { navigator.select(d) } },
-                    NavEntry(stringResource(Res.string.nav_settings), {}, inSettings, navigator::selectSettings),
-                    library = library,
-                    search = search,
-                    onSearch = { q -> search.submit(q); navigator.showSearch() },
-                    onHome = { navigator.select(Destination.Feed) },
-                    content = content,
-                ) else if (rail) {
-                    val railNav: @Composable () -> Unit = {
-                        WideNavigationRail(
-                            Modifier.width(Sizes.rail).fillMaxHeight(),
-                            colors = WideNavigationRailDefaults.colors(containerColor = chrome),
-                        ) {
-                            Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                                for (d in Destination.entries) WideNavigationRailItem(
-                                    selected = navigator.highlighted(d),
-                                    onClick = { navigator.select(d) },
-                                    icon = { icon(d) },
-                                    label = { Text(stringResource(d.label), maxLines = 1) },
-                                    railExpanded = false,
-                                )
-                                WideNavigationRailItem(
-                                    selected = inSettings,
-                                    onClick = navigator::selectSettings,
-                                    icon = { SettingsNavIcon(inSettings) },
-                                    label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
-                                    railExpanded = false,
-                                )
-                            }
-                        }
-                    }
-                    // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                    val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
-                    // why: the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
-                    Row(Modifier.fillMaxSize().background(chrome)) {
-                        railNav()
-                        Column(Modifier.weight(1f)) {
+                val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
+                NavigationSuiteScaffold(
+                    navigationItems = {
+                        for (d in Destination.entries) NavigationSuiteItem(
+                            selected = navigator.highlighted(d),
+                            onClick = { navigator.select(d) },
+                            icon = { icon(d) },
+                            label = { label(stringResource(d.label)) },
+                            navigationSuiteType = suite,
+                        )
+                        NavigationSuiteItem(
+                            selected = inSettings,
+                            onClick = navigator::selectSettings,
+                            icon = { SettingsNavIcon(inSettings) },
+                            label = { label(stringResource(Res.string.nav_settings)) },
+                            navigationSuiteType = suite,
+                        )
+                    },
+                    navigationSuiteType = suite,
+                    navigationSuiteColors = NavigationSuiteDefaults.colors(
+                        shortNavigationBarContainerColor = chrome,
+                        wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = chrome),
+                    ),
+                    containerColor = chrome,
+                    // why: the destinations and Settings sit as one group in the middle of the rail
+                    navigationItemVerticalArrangement = Arrangement.Center,
+                    primaryActionContent = { if (rail && uiLayout != UiLayout.DESKTOP) RailMenuButton(suite == NavigationSuiteType.WideNavigationRailExpanded) { railExpanded = !railExpanded } },
+                ) {
+                    if (rail) {
+                        // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+                        val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
+                        // why: ADR 0045, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
+                        Column(Modifier.fillMaxSize()) {
                             if (window != null) WindowButtonStrip()
                             else Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
                             Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
                         }
-                    }
-                } else Column(Modifier.fillMaxSize()) {
-                    WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
-                    content(Modifier.weight(1f))
-                    ShortNavigationBar(containerColor = chrome) {
-                        for (d in Destination.entries) ShortNavigationBarItem(
-                            selected = navigator.highlighted(d),
-                            onClick = { navigator.select(d) },
-                            icon = { icon(d) },
-                            label = { Text(stringResource(d.label), maxLines = 1) },
-                        )
-                        ShortNavigationBarItem(
-                            selected = inSettings,
-                            onClick = navigator::selectSettings,
-                            icon = { SettingsNavIcon(inSettings) },
-                            label = { Text(stringResource(Res.string.nav_settings), maxLines = 1) },
-                        )
+                    } else Column(Modifier.fillMaxSize()) {
+                        WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                        content(Modifier.weight(1f))
                     }
                 }
                 if (player.expanded && nowPlaying != null) {

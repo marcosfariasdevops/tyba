@@ -175,7 +175,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             },
         ) {
             LayoutAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
-            BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups, text = stringResource(Res.string.subs_groups_short))
+            BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
         }
         when {
             loaded == null || rows == null -> {}

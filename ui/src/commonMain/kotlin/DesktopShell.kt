@@ -152,7 +152,7 @@ private fun WindowButtons(controls: WindowControls) {
     IconAction(Icons.Default.Close, stringResource(Res.string.shell_close), controls::close, tint = tint)
 }
 
-/** The title bar where there is no header: the rail and bottom-bar layouts, and over the expanded player's side panel. */
+/** The desktop window's title bar over the bottom-bar layout and over the expanded player's side panel. */
 @Composable
 internal fun WindowTitleBar(modifier: Modifier = Modifier, onHome: (() -> Unit)? = null) {
     val controls = LocalWindowControls.current ?: return
@@ -235,132 +235,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     )
 }
 
-internal class NavEntry(val label: String, val icon: @Composable () -> Unit, val selected: Boolean, val onClick: () -> Unit)
-
-@Composable
-internal fun TopNavShell(
-    entries: List<NavEntry>,
-    settings: NavEntry,
-    library: Library,
-    search: BrowseSession,
-    onSearch: (String) -> Unit,
-    onHome: () -> Unit,
-    content: @Composable (Modifier) -> Unit,
-) {
-    val focus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    // why: the header outlives every screen, so changing tab drops the field's focus and with it the scope panel
-    LaunchedEffect(entries.indexOfFirst { it.selected }) { search.closeSuggestions(); focusManager.clearFocus() }
-    val ctrlKFocusesSearch = Modifier.onPreviewKeyEvent {
-        val shortcut = !KeyRecording.active && it.type == KeyEventType.KeyDown && it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed)
-        if (shortcut) focus.requestFocus()
-        shortcut
-    }
-    Box(Modifier.fillMaxSize().then(ctrlKFocusesSearch)) {
-        Column(Modifier.fillMaxSize()) {
-            Header(entries, settings, library, search, onSearch, onHome, focus)
-            content(Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Header(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester) {
-    val controls = LocalWindowControls.current
-    if (controls == null) HeaderRow(entries, settings, library, search, onSearch, onHome, focus, null)
-    else controls.DragArea(Modifier.fillMaxWidth()) { HeaderRow(entries, settings, library, search, onSearch, onHome, focus, controls) }
-}
-
-@Composable
-private fun HeaderRow(entries: List<NavEntry>, settings: NavEntry, library: Library, search: BrowseSession, onSearch: (String) -> Unit, onHome: () -> Unit, focus: FocusRequester, controls: WindowControls?) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.semantics { isTraversalGroup = true }.fillMaxWidth().background(c.surfaceContainer).height(Sizes.header).padding(horizontal = Spacing.xl),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Wordmark(MaterialTheme.typography.headlineSmall, onHome)
-        Spacer(Modifier.width(Spacing.xxl))
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            entries.forEachIndexed { i, e ->
-                ToggleButton(
-                    e.selected, { e.onClick() }, Modifier.semantics { role = Role.Tab },
-                    shapes = when (i) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                ) {
-                    e.icon()
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(e.label, maxLines = 1)
-                }
-            }
-        }
-        Box(Modifier.weight(1f).padding(start = Spacing.xl), Alignment.CenterEnd) {
-            SearchField(library, search, onSearch, focus, Modifier.widthIn(max = Sizes.headerSearch).fillMaxWidth())
-        }
-        Spacer(Modifier.width(Spacing.sm))
-        IconAction(Icons.Default.Settings, settings.label, settings.onClick, tint = if (settings.selected) c.primary else c.onSurfaceVariant)
-        if (controls != null) {
-            Spacer(Modifier.width(Spacing.sm))
-            WindowButtons(controls)
-        }
-    }
-}
-
-@Composable
-private fun SearchField(library: Library, search: BrowseSession, onSearch: (String) -> Unit, focus: FocusRequester, modifier: Modifier) {
-    val c = MaterialTheme.colorScheme
-    val ss = rememberSearchSources(library)
-    val keys = ss.sources.map { it.key }
-    val query = search.query
-    var bounds by remember { mutableStateOf<IntRect?>(null) }
-    var focused by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
-    fun pick(q: String) {
-        search.closeSuggestions()
-        onSearch(q)
-    }
-    fun submit() {
-        if (query.isNotBlank()) pick(query.trim())
-    }
-    val hint = stringResource(Res.string.shell_search_hint)
-    BasicTextField(
-        query, { search.onType(it, ss.trigger, ss.keys, keys) },
-        modifier.height(48.dp).trackBounds { bounds = it }.semantics { contentDescription = hint }.focusRequester(focus).onFocusChanged { if (it.isFocused && !focused) search.offer(keys); focused = it.isFocused }.onPreviewKeyEvent {
-            val escape = it.type == KeyEventType.KeyDown && it.key == Key.Escape && focused
-            if (escape) { search.closeSuggestions(); focusManager.clearFocus() }
-            escape || search.suggestionKey(it, ::pick)
-        },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
-        cursorBrush = SolidColor(c.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { submit() }),
-        decorationBox = { field ->
-            Row(
-                Modifier.fillMaxSize().background(c.surfaceContainerHigh, CircleShape).padding(horizontal = Spacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SearchScopeLead(search.sources, ss.sources, ss.icons, ss.names, query.isNotEmpty()) { Icon(Icons.Default.Search, null, tint = c.onSurfaceVariant) }
-                Spacer(Modifier.width(Spacing.md))
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(stringResource(Res.string.shell_search_hint), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                    field()
-                }
-                if (query.isNotEmpty()) IconAction(Icons.Default.Delete, stringResource(Res.string.search_clear), { search.clear(keepOpen = focused) }, tint = c.onSurfaceVariant)
-                else Text(
-                    stringResource(Res.string.shell_search_shortcut),
-                    Modifier.border(1.dp, c.outlineVariant, MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
-                    color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
-                )
-                SearchScopePanel(search, ss, bounds, ::pick)
-            }
-        },
-    )
-}
-
-/** The mini-player as a card over the content: the top-bar and rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions. */
+/** The mini-player as a card over the content: the rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions. */
 @Composable
 internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     if (player.expanded) return

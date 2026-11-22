@@ -4,6 +4,8 @@ compose = "1.12.2"
 # why: Material 3 Expressive (MotionScheme.expressive, ButtonGroup, LoadingIndicator) is public only from this line; 1.9.0 is the last stable and keeps it internal
 material3 = "1.12.0-alpha03"
 materialkolor = "5.0.1"
+# why: ADR 0046, the window size classes and pane scaffolds; the navigation suite on the material3 version only brings 1.2.0
+adaptive = "1.3.0"
 agp = "9.5.1"
 activity = "1.13.0"
 navigation = "2.10.0"
@@ -39,6 +41,10 @@ camerax = "1.4.2"
 
 [libraries]
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
+material3-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version.ref = "material3" }
+adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "adaptive" }
+adaptive-layout = { module = "org.jetbrains.compose.material3.adaptive:adaptive-layout", version.ref = "adaptive" }
+adaptive-navigation = { module = "org.jetbrains.compose.material3.adaptive:adaptive-navigation", version.ref = "adaptive" }
 materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }

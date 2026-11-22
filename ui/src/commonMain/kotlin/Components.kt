@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -158,10 +160,9 @@ internal val LocalDesktop = staticCompositionLocalOf { false }
 /** The desktop has a system tray the app can stay in. */
 internal val LocalTray = staticCompositionLocalOf { false }
 
-/** What screens get from the app's frame: the [nav]igator and how the frame is laid out. */
-internal class Shell(val nav: Navigator, val layout: NavLayout, val wide: Boolean) {
-    val rail: Boolean get() = layout == NavLayout.RAIL
-    val topNav: Boolean get() = layout == NavLayout.TOP
+/** What screens get from the app's frame: the [nav]igator, the [suite] of navigation it draws and the [window]'s Material size classes. */
+internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val wide: Boolean, val window: WindowAdaptiveInfo) {
+    val rail: Boolean get() = suite.isRail
 }
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
@@ -175,9 +176,6 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
         reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
     }
 }
-
-/** True inside the desktop toolbar row, where a [BarAction] shows its label. */
-internal val LocalToolbar = staticCompositionLocalOf { false }
 
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
@@ -219,43 +217,27 @@ private fun BarRow(
     val shell = LocalShell.current
     val searchSlot: @Composable () -> Unit = {
         if (search != null) {
-            if (fieldWidth != null) SearchPill(search, Modifier.width(fieldWidth), height = if (LocalToolbar.current) Sizes.toolbarSearch else Sizes.searchPill)
-            else BarAction(Icons.Default.Search, search.hint, search.onOpen, text = stringResource(Res.string.common_search))
+            if (fieldWidth != null) SearchPill(search, Modifier.width(fieldWidth), height = Sizes.searchPill)
+            else BarAction(Icons.Default.Search, search.hint, search.onOpen)
         }
     }
-    if (shell.topNav && onBack == null) {
-        CompositionLocalProvider(LocalToolbar provides true) {
-            Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { filters?.invoke() }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    searchSlot()
-                    actions()
-                }
-            }
-        }
-        return
-    }
-    // why: under the desktop header a sub-screen's title sits on the content surface, or two chrome bands stack
     // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
-    val chrome = if (shell.topNav || shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    val chrome = if (shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail
     TopAppBar(
         modifier = Modifier.semantics { isTraversalGroup = true },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.semantics { heading() }, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current)
+                Text(title, Modifier.semantics { heading() })
                 if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
             }
         },
         navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
         actions = {
-            // why: a sub-screen under the desktop header gets the same labelled toolbar buttons as a top-level screen
-            CompositionLocalProvider(LocalToolbar provides shell.topNav) {
-                Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically) {
-                    searchSlot()
-                    actions()
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                searchSlot()
+                actions()
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
@@ -263,37 +245,10 @@ private fun BarRow(
     if (!filtersBesideTitle) filters?.invoke()
 }
 
-/**
- * A screen action in an [AppBar]: an icon button with a tooltip, or a labelled button in the desktop toolbar.
- * [text] replaces [label] on the button (the layout menu shows the current layout); [active] marks a filter in use; [primary] is the screen's main action.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** A screen action in an [AppBar]: an icon button with a tooltip; [active] marks a filter in use. */
 @Composable
-internal fun BarAction(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    active: Boolean = false,
-    primary: Boolean = false,
-    text: String = label,
-    trailingIcon: ImageVector? = null,
-) {
-    if (!LocalToolbar.current) return IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
-    // why: chip height, so the actions line up with the filter chips on the same row
-    val h = ButtonDefaults.ExtraSmallContainerHeight
-    val iconSize = ButtonDefaults.iconSizeFor(h)
-    val content: @Composable RowScope.() -> Unit = {
-        Icon(icon, null, Modifier.size(iconSize))
-        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(h)))
-        Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge)
-        if (trailingIcon != null) Icon(trailingIcon, null, Modifier.padding(start = Spacing.xs).size(iconSize))
-    }
-    val m = Modifier.height(h).semantics { contentDescription = label }
-    val padding = ButtonDefaults.contentPaddingFor(h)
-    if (primary || active) FilledTonalButton(onClick, m, enabled, contentPadding = padding, content = content)
-    else OutlinedButton(onClick, m, enabled, contentPadding = padding, content = content)
-}
+internal fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false) =
+    IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
 
 /** An icon button whose label is both its content description and its tooltip. */
 @OptIn(ExperimentalMaterial3Api::class)

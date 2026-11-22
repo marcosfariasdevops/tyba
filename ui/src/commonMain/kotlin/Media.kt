@@ -403,7 +403,7 @@ internal fun ItemMenu(
     val perform = rememberItemPerform(actions, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
     val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
-    val touch = LocalShell.current.layout == NavLayout.BOTTOM || !LocalDesktop.current
+    val touch = !LocalShell.current.rail || !LocalDesktop.current
     val run: (ItemOffer) -> Unit = { onDismiss(); perform(it) }
     if (expanded) {
         if (touch) ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl)) }
@@ -714,14 +714,16 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
 }
 
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
+// why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 @Composable
-internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
-    val centred = maxOf(Spacing.sm, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
+internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = Spacing.gutter, content: LazyGridScope.() -> Unit) {
+    val edge = maxOf(0.dp, margin - Spacing.sm)
+    val centred = maxOf(edge, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
     val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
     val padding = when {
-        layout.list -> maxOf(listSide, if (layout.cardRows) Spacing.sm else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
+        layout.list -> maxOf(listSide, if (layout.cardRows) edge else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
-        else -> PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg)
+        else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
     LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
 }
@@ -809,8 +811,6 @@ internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedD
     val w = width.value.toInt()
     BarAction(
         if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
-        text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else columnCount(screen.columnsFor(d, w)),
-        trailingIcon = Icons.Default.ArrowDropDown,
     )
     if (open) BasicAlertDialog({ open = false }) {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {

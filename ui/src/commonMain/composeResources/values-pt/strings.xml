@@ -4,6 +4,9 @@
     <string name="nav_library">Biblioteca</string>
     <string name="nav_settings">Configurações</string>
     <string name="nav_back">Voltar</string>
+    <string name="nav_rail_expand">Expandir navegação</string>
+    <string name="nav_rail_collapse">Recolher navegação</string>
+    <string name="feed_view_close">Fechar opções de visualização</string>
     <string name="common_all">Tudo</string>
     <string name="settings_data_hint">Adicionar feeds, importar, exportar, backups</string>
     <string name="settings_playback_hint">Qualidade, histórico, gestos</string>

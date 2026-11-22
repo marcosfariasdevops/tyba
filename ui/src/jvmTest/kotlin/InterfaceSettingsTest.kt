@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.unit.dp
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
@@ -24,28 +24,26 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class InterfaceSettingsTest {
     @Test
-    fun autoFollowsOrientationOnAndroid() {
-        assertEquals(NavLayout.BOTTOM, navLayout(UiLayout.AUTO, desktop = false, 400.dp, 800.dp))
-        assertEquals(NavLayout.BOTTOM, navLayout(UiLayout.AUTO, desktop = false, 800.dp, 1280.dp))
-        assertEquals(NavLayout.RAIL, navLayout(UiLayout.AUTO, desktop = false, 1280.dp, 800.dp))
-        assertEquals(NavLayout.RAIL, navLayout(UiLayout.AUTO, desktop = false, 1400.dp, 900.dp))
+    fun autoTakesMaterialsPickForTheWindow() {
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.AUTO, windowInfo(400, 800), railExpanded = false))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 1280), railExpanded = false))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(1400, 900), railExpanded = false))
+        // why: a phone held sideways is wide but short, so Material keeps a bar, with the icons beside the labels
+        assertEquals(NavigationSuiteType.ShortNavigationBarMedium, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 400), railExpanded = false))
     }
 
     @Test
-    fun autoOnDesktopIsByWidth() {
-        assertEquals(NavLayout.TOP, navLayout(UiLayout.AUTO, desktop = true, 1200.dp, 1400.dp))
-        assertEquals(NavLayout.RAIL, navLayout(UiLayout.AUTO, desktop = true, 700.dp, 1000.dp))
-        assertEquals(NavLayout.BOTTOM, navLayout(UiLayout.AUTO, desktop = true, 500.dp, 800.dp))
+    fun theRailMenuExpandsOnlyARail() {
+        assertEquals(NavigationSuiteType.WideNavigationRailExpanded, navigationSuiteType(UiLayout.AUTO, windowInfo(1400, 900), railExpanded = true))
+        assertEquals(NavigationSuiteType.WideNavigationRailExpanded, navigationSuiteType(UiLayout.TABLET, windowInfo(1400, 900), railExpanded = true))
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.AUTO, windowInfo(400, 800), railExpanded = true))
     }
 
     @Test
     fun forcedLayoutsIgnoreTheWindow() {
-        assertEquals(NavLayout.TOP, navLayout(UiLayout.DESKTOP, desktop = false, 800.dp, 1280.dp))
-        assertEquals(NavLayout.TOP, navLayout(UiLayout.DESKTOP, desktop = true, 700.dp, 900.dp))
-        assertEquals(NavLayout.TOP, navLayout(UiLayout.DESKTOP, desktop = false, 1280.dp, 800.dp))
-        assertEquals(NavLayout.BOTTOM, navLayout(UiLayout.PHONE, desktop = true, 1600.dp, 900.dp))
-        assertEquals(NavLayout.RAIL, navLayout(UiLayout.TABLET, desktop = true, 1600.dp, 900.dp))
-        assertEquals(NavLayout.RAIL, navLayout(UiLayout.TABLET, desktop = false, 800.dp, 1280.dp))
+        assertEquals(NavigationSuiteType.WideNavigationRailExpanded, navigationSuiteType(UiLayout.DESKTOP, windowInfo(400, 800), railExpanded = false))
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.PHONE, windowInfo(1600, 900), railExpanded = false))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.TABLET, windowInfo(400, 800), railExpanded = false))
     }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }

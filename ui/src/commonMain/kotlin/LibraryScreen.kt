@@ -105,8 +105,8 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     }
     val sectionState = rememberSaveableStateHolder()
     val select = { s: LibrarySection -> picked = s }
-    // why: under the desktop header the sections are a side list, so each section's filters and actions get the full row
-    val side = LocalShell.current.topNav
+    // why: on a large window the sections are a side list, so each section's filters and actions get the full row
+    val side = LocalShell.current.window.atLeastLarge
     Row(Modifier.fillMaxSize()) {
         if (side) {
             SectionList(section, select)

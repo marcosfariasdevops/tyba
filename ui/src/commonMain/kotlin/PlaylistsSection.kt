@@ -185,7 +185,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             BarAction(Icons.Default.Link, stringResource(Res.string.playlists_import), { importing = true })
             Box {
                 var newMenu by remember { mutableStateOf(false) }
-                BarAction(Icons.Default.Add, stringResource(Res.string.playlists_new_menu), { newMenu = true }, primary = true)
+                BarAction(Icons.Default.Add, stringResource(Res.string.playlists_new_menu), { newMenu = true })
                 DropdownMenu(newMenu, { newMenu = false }) {
                     DropdownMenuItem({ Text(stringResource(Res.string.playlists_new)) }, { newMenu = false; creating = true }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, null) })
                     DropdownMenuItem({ Text(stringResource(Res.string.smart_new)) }, { newMenu = false; creatingSmart = true }, leadingIcon = { Icon(Icons.Default.AutoAwesome, null) })

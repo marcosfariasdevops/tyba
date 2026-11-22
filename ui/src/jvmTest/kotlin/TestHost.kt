@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material3.adaptive.Posture
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SnackbarHostState
@@ -56,16 +61,25 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
     return PlayerUi(library, f.controller, FakePlatform(f.engine, levels), f.downloads)
 }
 
+/** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class). */
 internal fun testShell(
     rail: Boolean = false,
     wide: Boolean = false,
-    topNav: Boolean = false,
+    large: Boolean = false,
     stack: ListStack = ListStack(),
     openChannel: (ChannelRoute) -> Unit = {},
 ): Shell {
     stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
-    val layout = when { rail -> NavLayout.RAIL; topNav -> NavLayout.TOP; else -> NavLayout.BOTTOM }
-    return Shell(Navigator(stack, PlayerSheet()::expanded).also { it.layout = layout }, layout, wide)
+    val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
+    val info = when { large -> windowInfo(1400, 900); rail -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
+    return Shell(Navigator(stack, PlayerSheet()::expanded), suite, wide, info)
+}
+
+/** Material's V2 window classes for a window of [widthDp] by [heightDp], as `currentWindowAdaptiveInfoV2` computes them. */
+internal fun windowInfo(widthDp: Int, heightDp: Int): WindowAdaptiveInfo {
+    val minWidth = listOf(0, 600, 840, 1200, 1600).last { widthDp >= it }
+    val minHeight = listOf(0, 480, 900).last { heightDp >= it }
+    return WindowAdaptiveInfo(WindowSizeClass(minWidth.toFloat(), minHeight.toFloat()), Posture())
 }
 
 @Composable

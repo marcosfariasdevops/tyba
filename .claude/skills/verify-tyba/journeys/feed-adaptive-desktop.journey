@@ -1,0 +1,9 @@
+size desktop
+# Feed on a large desktop window: expanded rail, side pane
+expect Feed
+shot feed-expanded-rail
+tag rail-menu
+shot feed-collapsed-rail
+tag rail-menu
+click Layout
+shot feed-pane-layout-tab

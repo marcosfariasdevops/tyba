@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,6 +77,12 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     val search = library.searchSession(scope)
     val explore = library.exploreSession(scope)
     val suggestions = library.suggestionsSession(scope)
+    /** Counts Ctrl+K presses; each one opens Browse's field and focuses it. */
+    var focusRequests by mutableStateOf(0)
+        private set
+
+    fun requestFocus() { focusRequests++ }
+
     /** The suggestion row the arrow keys moved to (past searches, then the sources'); -1: none, Enter searches the typed text. */
     var highlighted by mutableStateOf(-1)
 
@@ -174,12 +183,19 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     var opened by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }
     // why: on a phone the bar sits under the search field; from rail width it shares the app bar's row
-    val barInAppBar = shell.topNav || shell.rail
+    val barInAppBar = shell.rail
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(session.focusRequests) {
+        if (session.focusRequests == 0) return@LaunchedEffect
+        opened = true
+        // why: the field only exists once the bar has recomposed open
+        withFrameNanos {}
+        runCatching { focus.requestFocus() }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         Column(Modifier.fillMaxSize()) {
-            // why: under the desktop header its search field is Browse's, so the screen shows none of its own
-            val fieldSearch = if (shell.topNav || installed == null || searchable.isEmpty()) null else SearchSpec(
+            val fieldSearch = if (installed == null || searchable.isEmpty()) null else SearchSpec(
                 hint = stringResource(Res.string.browse_hint_all),
                 query = query,
                 onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOpen = true) },
@@ -194,7 +210,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                         Icon(Icons.Default.Search, stringResource(Res.string.browse_search), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
-                fieldModifier = Modifier.trackBounds { fieldBounds = it },
+                fieldModifier = Modifier.trackBounds { fieldBounds = it }.focusRequester(focus),
                 onFocus = { if (it && !focused) session.offer(keys); focused = it },
                 onKey = { session.suggestionKey(it, ::go) },
             )
@@ -213,7 +229,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 )
                 return@Column
             }
-            if (!shell.topNav) SearchScopePanel(session, ss, fieldBounds, ::go)
+            SearchScopePanel(session, ss, fieldBounds, ::go)
             LoadingBar(st.loading)
             if (exploreBar != null && !barInAppBar) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             val all = st.results
