@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.ui.player.Menu
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreenState
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerSnack
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
@@ -58,7 +60,18 @@ class PlayerScreenStateTest {
         override fun enterPictureInPicture() {}
     }
 
-    private class Platform(shot: String?) : PlayerPlatform {
+    private class SystemLevels : Levels {
+        var screen = 0.5f
+        var volume = 0.2f
+        var wroteSystem: Boolean? = null
+        override val offersSystem = true
+        override fun brightness(system: Boolean) = screen
+        override fun setBrightness(level: Float, system: Boolean) { screen = level; wroteSystem = system }
+        override fun systemVolume() = volume
+        override fun setSystemVolume(level: Float) { volume = level }
+    }
+
+    private class Platform(shot: String?, override val levels: Levels = VideoDim()) : PlayerPlatform {
         override val engine = FakeEngine()
         @Composable override fun VideoSurface(modifier: Modifier) {}
         override val windowMode = Window()
@@ -71,8 +84,8 @@ class PlayerScreenStateTest {
         val fullscreen get() = platform.windowMode.fullscreen.value
     }
 
-    private fun TestScope.screen(library: Library = testLibrary(), shot: String? = null): Screen {
-        val platform = Platform(shot)
+    private fun TestScope.screen(library: Library = testLibrary(), shot: String? = null, levels: Levels = VideoDim()): Screen {
+        val platform = Platform(shot, levels)
         val controller = PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined))
         val ui = PlayerUi(library, controller, platform, DownloadManager(library, FakeHost()))
         lateinit var screen: Screen
@@ -86,6 +99,39 @@ class PlayerScreenStateTest {
     private suspend fun until(check: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!check()) delay(10) } }
 
     private val sponsor = Segment(10.0, 20.0, SegmentCategory.SPONSOR)
+
+    @Test fun aSystemVolumeDragMovesTheSystemAndKeepsThePlayerFull() = runTest {
+        val levels = SystemLevels()
+        val t = screen(levels = levels)
+        t.engine.setVolume(0.4f)
+        t.s.dragVolume(0.3f, system = true)
+        assertEquals(0.5f, levels.volume, 0.001f)
+        assertEquals(0.5f, t.s.dragVolume!!, 0.001f)
+        assertEquals(1f, t.engine.state.value.volume)
+        t.s.endLevelDrag()
+        assertNull(t.s.dragVolume)
+    }
+
+    @Test fun anAppOnlyVolumeDragMovesThePlayer() = runTest {
+        val levels = SystemLevels()
+        val t = screen(levels = levels)
+        t.engine.setVolume(0.4f)
+        t.s.dragVolume(0.3f, system = false)
+        assertEquals(0.7f, t.engine.state.value.volume, 0.001f)
+        assertEquals(0.2f, levels.volume)
+    }
+
+    @Test fun aBrightnessDragStartsFromTheScreenAndAddsUp() = runTest {
+        val levels = SystemLevels()
+        val t = screen(levels = levels)
+        t.s.dragBrightness(0.25f, system = true)
+        t.s.dragBrightness(0.1f, system = true)
+        assertEquals(0.85f, levels.screen, 0.001f)
+        assertEquals(true, levels.wroteSystem)
+        assertEquals(0.85f, t.s.dragBrightness!!, 0.001f)
+        t.s.endLevelDrag()
+        assertNull(t.s.dragBrightness)
+    }
 
     @Test fun escapeInFullscreenLeavesFullscreenFirstThenCollapses() = runTest {
         val t = screen()

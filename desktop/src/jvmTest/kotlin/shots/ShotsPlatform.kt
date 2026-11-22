@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.Track
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,4 +34,5 @@ internal class ShotsPlatform : PlayerPlatform {
         override fun enterPictureInPicture() {}
     }
     override val screenshots = Screenshots { null }
+    override val levels = VideoDim()
 }

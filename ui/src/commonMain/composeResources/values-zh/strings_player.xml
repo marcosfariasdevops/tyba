@@ -43,6 +43,7 @@
     <string name="queue_already_next">已是下一个播放</string>
     <string name="queue_clear_title">清空队列？</string>
     <string name="player_volume">音量</string>
+    <string name="player_brightness">亮度</string>
     <string name="player_mute">静音</string>
     <string name="player_unmute">取消静音</string>
     <string name="player_settings">设置</string>

@@ -77,7 +77,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
     listOf(
         ThemePalettePref, ThemeModePref,
         HighContrastPref, AnimationsPref, ColorCorrectionPref, ColorCorrectionIntensityPref, ColorCorrectionScopePref,
-        UiLayoutPref, GesturesPref,
+        UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
         SearchTriggerPref, searchKeyPref(SAMPLE_ID),
         AutoBackupFolderPref, AutoBackupLastPref,

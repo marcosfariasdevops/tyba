@@ -7,6 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.first
@@ -46,8 +50,16 @@ class InterfaceSettingsTest {
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection) =
-        setContent { TestHost(library, shell = testShell(wide = true)) { SettingsScreen(library, section, {}, null) } }
+    private fun ComposeUiTest.show(library: Library, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) =
+        setContent { TestHost(library, shell = testShell(wide = true), desktop = desktop, levels = levels) { SettingsScreen(library, section, {}, null) } }
+
+    private class SystemLevels : Levels {
+        var asked = 0
+        override val offersSystem = true
+        override fun brightness(system: Boolean) = 1f
+        override fun setBrightness(level: Float, system: Boolean) {}
+        override fun requestSystemBrightness(): Boolean { asked++; return false }
+    }
 
     @Test
     fun interfaceRowWritesTheSetting() = runComposeUiTest {
@@ -72,5 +84,27 @@ class InterfaceSettingsTest {
         waitForIdle()
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-SWIPE_UP_FULLSCREEN")), useUnmergedTree = true).assertIsNotEnabled()
         assertFalse(runBlocking { library.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
+    }
+
+    @Test
+    fun desktopHidesTheSystemTogglesAndExplainsBrightness() = runComposeUiTest {
+        show(testLibrary(), SettingsSection.GESTURES, desktop = true)
+        onNodeWithTag("gestures-volume-scope").assertDoesNotExist()
+        onNodeWithTag("gestures-brightness-scope").assertDoesNotExist()
+        onNode(hasTestTag("help") and hasAnyAncestor(hasTestTag("gesture-DRAG_BRIGHTNESS")), useUnmergedTree = true).performScrollTo().performClick()
+        onNodeWithText(str(Res.string.gestures_brightness_help)).assertExists()
+    }
+
+    @Test
+    fun systemBrightnessAsksForThePermission() = runComposeUiTest {
+        val library = testLibrary()
+        val levels = SystemLevels()
+        show(library, SettingsSection.GESTURES, levels = levels)
+        onNodeWithTag("gestures-volume-scope").assertExists()
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-brightness-scope")), useUnmergedTree = true).performScrollTo().performClick()
+        onAllNodesWithText(str(Res.string.gestures_scope_system)).onLast().performClick()
+        waitUntil { runBlocking { library.pref(SystemBrightnessPref).first() } }
+        assertEquals(1, levels.asked)
+        assertFalse(runBlocking { library.pref(SystemVolumePref).first() })
     }
 }
