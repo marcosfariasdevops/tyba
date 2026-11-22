@@ -46,6 +46,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeChromePref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeFeedViewPref
+import io.gitlab.marcosfariasdev.tyba.core.library.PrototypeVariant
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
@@ -207,6 +212,16 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-archive-card", steps = prefs(setting(ArchiveCardPref, false)))
         shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
+        // TODO(#103): shots of the layout prototypes, deleted with them
+        val rail = setting(UiLayoutPref, UiLayout.TABLET)
+        PrototypeVariant.entries.filter { it != PrototypeVariant.OFF }.forEach { v ->
+            shot("proto-feedview-$v") { e -> prefs(setting(PrototypeFeedViewPref, v))(this, e); clickDesc("View") }
+            if (sizeName == "tablet") {
+                shot("proto-feedview-$v-rail") { e -> prefs(rail + setting(PrototypeFeedViewPref, v))(this, e); clickDesc("View") }
+                shot("proto-chrome-$v") { e -> prefs(rail + setting(PrototypeChromePref, v))(this, e) }
+            }
+        }
+        if (sizeName == "tablet") shot("proto-chrome-OFF", steps = prefs(rail))
         if (sizeName == "desktop") shot("feed-hover-card") {
             val card = onAllNodes(hasContentDescription("Episode 112", substring = true) and hasClickAction()).onFirst()
             card.performMouseInput { moveTo(center); moveBy(Offset(3f, 3f)); moveBy(Offset(-2f, 1f)) }
