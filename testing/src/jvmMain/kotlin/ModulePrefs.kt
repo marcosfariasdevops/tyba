@@ -157,6 +157,7 @@ private val samples: Map<String, Any> by lazy {
         DownloadQualityPref.key to Quality.Max(480),
         SearchTriggerPref.key to ":",
         rateLimitPref(SAMPLE_ID).key to RateLimit.Fixed(30),
+        historyKeepPref(SAMPLE_ID).key to Retention.DAYS_30,
         sourceStatsPref(SAMPLE_ID).key to SourceStats(heavy = true, failures = 2),
         ProxyPref.key to ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050),
         ShortcutsPref.key to Keymap.Default.replace(Shortcut.Quit, 0, KeyCombo("x", ctrl = true)),
