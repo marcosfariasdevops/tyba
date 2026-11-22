@@ -139,7 +139,11 @@ internal class PlayerScreenState(
     fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, menu != null, controlsFocused, now()))
 
     /** A pointer event on the video; [touch] says whether it came from a touchscreen, null when it carries no pointer. */
-    fun pointer(touch: Boolean?) { touch?.let { this.touch = it }; poke() }
+    fun pointer(touch: Boolean?) {
+        touch?.let { this.touch = it }
+        // why: a touch-down that showed the controls made the tap right after it hide them again (#96)
+        if (touch == true) updateAutoHide(autoHide.press(now())) else poke()
+    }
 
     // why: the convention of YouTube and most web players: a click plays or pauses and a double-click toggles fullscreen; a tap on touch shows or hides the controls
     fun tap() {

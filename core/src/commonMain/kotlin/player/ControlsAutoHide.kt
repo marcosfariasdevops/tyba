@@ -24,6 +24,9 @@ public data class ControlsAutoHide(
     /** A key press or pointer move: shows the controls and restarts the timer. */
     public fun interact(now: Long): ControlsAutoHide = copy(shown = true, since = now)
 
+    /** A touch landing on the video: keeps controls that are up alive and leaves hidden ones hidden, so the tap that follows decides. */
+    public fun press(now: Long): ControlsAutoHide = if (shown) interact(now) else this
+
     /** Call when playback, the menu or focus changes: shows the controls and restarts the timer, as an interaction does. */
     public fun inputs(playing: Boolean, menuOpen: Boolean, focused: Boolean, now: Long): ControlsAutoHide =
         copy(playing = playing, menuOpen = menuOpen, focused = focused).interact(now)
