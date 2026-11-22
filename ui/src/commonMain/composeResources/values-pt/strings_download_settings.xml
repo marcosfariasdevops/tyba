@@ -22,4 +22,26 @@
     <string name="dlset_removed_count">%1$d removidos</string>
     <string name="dlset_removed_show_all">Mostrar todos</string>
     <string name="dlset_removed_clear">Restaurar todos</string>
+    <string name="dlset_rules">Regras de arquivo</string>
+    <string name="dlset_rules_hint">Verificadas em ordem; a primeira que corresponder decide. Downloads manuais as ignoram.</string>
+    <string name="dlset_rules_add">Adicionar regra</string>
+    <string name="dlset_rules_up">Mover para cima</string>
+    <string name="dlset_rules_down">Mover para baixo</string>
+    <string name="dlset_rules_edit">Editar regra</string>
+    <string name="dlset_rules_delete">Excluir regra</string>
+    <string name="dlset_rules_any_length">Qualquer duração</string>
+    <string name="dlset_rules_longer_min">Mais de %1$d min</string>
+    <string name="dlset_rules_longer_h">Mais de %1$d h</string>
+    <string name="dlset_rules_action_archive">Arquivar</string>
+    <string name="dlset_rules_action_never">Nunca arquivar</string>
+    <string name="dlset_rules_action_audio">Só áudio</string>
+    <string name="dlset_rules_action_max">No máximo %1$dp</string>
+    <string name="dlset_rules_action_max_pick">No máximo</string>
+    <string name="dlset_rules_everything">Tudo</string>
+    <string name="dlset_rules_dialog">Regra de arquivo</string>
+    <string name="dlset_rules_source">Fonte</string>
+    <string name="dlset_rules_any">Qualquer</string>
+    <string name="dlset_rules_type">Tipo</string>
+    <string name="dlset_rules_length">Duração</string>
+    <string name="dlset_rules_then">Então</string>
 </resources>

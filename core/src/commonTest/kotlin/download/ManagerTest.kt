@@ -283,6 +283,18 @@ class ManagerTest {
         assertEquals(DownloadKind.ARCHIVE, t.row("1").kind)
     }
 
+    @Test fun archiveRulesSkipAndShapeArchivesButNotManualDownloads() = runTest {
+        val t = Env()
+        t.lib.set(ArchivePref, true)
+        t.lib.set(ArchiveRulesPref, listOf(ArchiveRule(source = "ext", type = ContentType.PODCAST), ArchiveRule(action = ArchiveAction.AUDIO_ONLY)))
+        t.m.archiveWatched(item("p", ContentType.PODCAST), 480, false)
+        t.m.archiveWatched(item("v"), 480, false)
+        assertEquals(listOf("v"), t.dao.list().map { it.itemId })
+        assertTrue(t.row("v").audioOnly)
+        t.m.download(item("p", ContentType.PODCAST))
+        assertEquals(DownloadKind.MANUAL, t.row("p").kind)
+    }
+
     @Test fun manualDownloadTakesTheItemOffTheRemovedList() = runTest {
         val t = Env()
         t.m.download(item("1"))
