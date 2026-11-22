@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.ui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ import kotlin.test.assertTrue
 class PipOverlayTest {
     private class Platform : PlayerPlatform {
         override val engine = FakeEngine()
+        override val levels = VideoDim()
         var surfaces = 0
         @Composable override fun VideoSurface(modifier: Modifier) {
             DisposableEffect(Unit) { surfaces++; onDispose { surfaces-- } }

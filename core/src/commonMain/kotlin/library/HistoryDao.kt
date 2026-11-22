@@ -22,4 +22,7 @@ public interface HistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(entries: List<HistoryEntry>)
     @Query("DELETE FROM history WHERE source = :source AND itemId = :itemId") public suspend fun delete(source: String, itemId: String)
     @Query("DELETE FROM history") public suspend fun deleteAll()
+    @Query("SELECT DISTINCT source FROM history") public suspend fun sources(): List<String>
+    @Query("SELECT * FROM history WHERE source = :source AND lastWatchedAtMillis < :before") public suspend fun olderThan(source: String, before: Long): List<HistoryEntry>
+    @Query("DELETE FROM history WHERE source = :source") public suspend fun deleteForSource(source: String)
 }

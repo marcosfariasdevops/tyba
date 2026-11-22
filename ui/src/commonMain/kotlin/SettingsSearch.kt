@@ -41,7 +41,7 @@ internal fun rememberSettingTexts(): List<SettingText> {
     val language = stringResource(Res.string.nav_settings)
     val desktop = LocalDesktop.current
     return produceState(emptyList(), language, desktop) {
-        value = Setting.all.filter { desktop || !it.section.category.desktopOnly }.map { e ->
+        value = Setting.all.filter { if (desktop) !it.androidOnly else !it.section.category.desktopOnly }.map { e ->
             SettingText(
                 e, getString(e.title), e.searchHint?.let { getString(it) }, getString(e.section.category.title),
                 if (e.section.category.sections.size > 1) getString(e.section.title) else null,

@@ -14,4 +14,7 @@ interface PlayerPlatform {
 
     val windowMode: WindowMode
     val screenshots: Screenshots
+
+    /** What the brightness and volume drags change. */
+    val levels: Levels
 }

@@ -3,6 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.player
 import android.app.PictureInPictureParams
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.provider.Settings
+import android.view.WindowManager
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.os.Build
@@ -26,7 +31,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.screenshotName
+import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.levelToSteps
+import io.gitlab.marcosfariasdev.tyba.ui.player.stepsToLevel
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +82,56 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
 
     fun attach(activity: ComponentActivity) = androidWindow.attach(activity)
 
+    override val levels: Levels = AndroidLevels()
+
+    private inner class AndroidLevels : Levels {
+        private val audio = context.getSystemService(AudioManager::class.java)
+        private val resolver = context.contentResolver
+        // why: held in memory only, so an app-only brightness lasts the session and the next video starts at it
+        private var session: Float? = null
+
+        override val offersSystem = true
+
+        private fun mayWrite() = Settings.System.canWrite(context)
+
+        private fun screenBrightness() = stepsToLevel(Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, BRIGHTNESS_MAX / 2), BRIGHTNESS_MAX)
+
+        private fun window(level: Float) {
+            val w = androidWindow.activity.get()?.window ?: return
+            w.attributes = w.attributes.apply { screenBrightness = level }
+        }
+
+        override fun brightness(system: Boolean): Float = session ?: screenBrightness()
+
+        override fun setBrightness(level: Float, system: Boolean) {
+            session = level
+            if (system && mayWrite()) {
+                Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, levelToSteps(level, BRIGHTNESS_MAX))
+                window(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+            } else window(level.coerceAtLeast(MIN_WINDOW_BRIGHTNESS))
+        }
+
+        override fun playerShown(shown: Boolean, system: Boolean) {
+            val s = session
+            window(if (shown && s != null && !(system && mayWrite())) s.coerceAtLeast(MIN_WINDOW_BRIGHTNESS) else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        }
+
+        override fun systemVolume(): Float =
+            stepsToLevel(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+
+        override fun setSystemVolume(level: Float) {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, levelToSteps(level, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0)
+        }
+
+        override fun requestSystemBrightness(): Boolean {
+            if (mayWrite()) return true
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return false
+        }
+    }
+
     override val screenshots = Screenshots { saveFrame() }
 
     private suspend fun saveFrame(): String? {
@@ -108,7 +166,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         override val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
         private val _inPip = MutableStateFlow(false)
         override val inPictureInPicture: StateFlow<Boolean> = _inPip.asStateFlow()
-        private var activity = WeakReference<ComponentActivity>(null)
+        var activity = WeakReference<ComponentActivity>(null); private set
 
         private fun videoPlaying(s: EngineState) = s.playing && s.stats.height != null && !(media3.exo.trackSelectionParameters.disabledTrackTypes.contains(androidx.media3.common.C.TRACK_TYPE_VIDEO))
 
@@ -152,6 +210,10 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
     }
 
     companion object {
+        private const val BRIGHTNESS_MAX = 255
+        // why: a window brightness of 0 turns some screens fully off
+        private const val MIN_WINDOW_BRIGHTNESS = 0.01f
+
         @Volatile private var instance: AndroidPlayerPlatform? = null
         fun get(context: Context): AndroidPlayerPlatform =
             instance ?: synchronized(this) {

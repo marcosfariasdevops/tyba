@@ -88,6 +88,18 @@ public data class GroupMember(val groupId: Long, val source: String, val creator
 )
 public data class GroupBan(val groupId: Long, val source: String, val creatorId: String)
 
+/** A rule group leaving out the channels of another user group (ADR 0042). */
+@Entity(
+    tableName = "group_exclusions",
+    primaryKeys = ["groupId", "excludedGroupId"],
+    foreignKeys = [
+        ForeignKey(Group::class, ["id"], ["groupId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Group::class, ["id"], ["excludedGroupId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("excludedGroupId")],
+)
+public data class GroupExclusion(val groupId: Long, val excludedGroupId: Long)
+
 @Entity(
     tableName = "feed_items",
     primaryKeys = ["source", "itemId"],

@@ -43,6 +43,13 @@ import io.gitlab.marcosfariasdev.tyba.ui.Avatar
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.material.icons.filled.BrightnessMedium
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemVolumePref
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -156,7 +163,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
-import kotlin.math.roundToInt
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import kotlinx.coroutines.launch
@@ -179,6 +185,13 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val fullscreen by platform.windowMode.fullscreen.collectAsState()
     val inPip by platform.windowMode.inPictureInPicture.collectAsState()
     val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
+    val levels = platform.levels
+    val systemVolume = rememberPref(player.library, SystemVolumePref).value
+    val systemBrightness = rememberPref(player.library, SystemBrightnessPref).value
+    DisposableEffect(levels, systemBrightness) {
+        levels.playerShown(true, systemBrightness)
+        onDispose { levels.playerShown(false, systemBrightness) }
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val collapseTo = rememberUpdatedState(onCollapse)
@@ -242,8 +255,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         }
                         .playerGestures(
                             gestures, fullscreen, platform.windowMode::setFullscreen,
-                            onVolumeByHeightFraction = s::dragVolume,
-                            onVolumeEnd = s::endVolumeDrag,
+                            onMinimize = s::collapse,
+                            onVolumeByHeightFraction = { s.dragVolume(it, systemVolume) },
+                            onBrightnessByHeightFraction = { s.dragBrightness(it, systemBrightness) },
+                            onLevelEnd = s::endLevelDrag,
                         )
                         .pointerInput(Unit) {
                             detectTapGestures(
@@ -255,10 +270,17 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
                     if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
                     else platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+                    levels.videoDim.takeIf { it > 0f }?.let { Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = it))) }
                     if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
                         CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
                     }
-                    s.dragVolume?.let { VolumeBadge(it, Modifier.align(Alignment.CenterEnd).padding(Spacing.lg)) }
+                    // why: each bar sits on the side away from the finger that drags it, so the hand never covers it
+                    s.dragVolume?.let {
+                        LevelBar(it, if (it == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_volume), Modifier.align(Alignment.CenterStart).padding(Spacing.lg).testTag("level-volume"))
+                    }
+                    s.dragBrightness?.let {
+                        LevelBar(it, Icons.Default.BrightnessMedium, stringResource(Res.string.player_brightness), Modifier.align(Alignment.CenterEnd).padding(Spacing.lg).testTag("level-brightness"))
+                    }
                     if (n != null) {
                         if (s.showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
@@ -642,14 +664,17 @@ private fun SeekBadge(deltaMs: Long, modifier: Modifier) {
 }
 
 @Composable
-private fun VolumeBadge(volume: Float, modifier: Modifier) {
-    Row(
-        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: Modifier) {
+    Column(
+        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(Spacing.sm)
+            .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Icon(if (volume == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null, tint = Color.White)
-        Text("${(volume * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Box(Modifier.width(6.dp).height(120.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(Color.White))
+        }
+        Icon(icon, null, tint = Color.White)
     }
 }
 

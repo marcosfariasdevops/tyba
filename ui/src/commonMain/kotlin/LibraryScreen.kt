@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.QueueEntry
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.ui.draw.alpha
 import io.gitlab.marcosfariasdev.tyba.ui.player.SwipeToRemove
+import io.gitlab.marcosfariasdev.tyba.ui.player.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.ui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.core.library.moveInQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
@@ -172,6 +173,9 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
     val loaded by remember { library.queue() }.collectAsState(null)
     val nowPlaying by player.controller.nowPlaying.collectAsState()
     val scope = rememberCoroutineScope()
+    val notices = LocalNotices.current
+    val removed = stringResource(Res.string.queue_removed)
+    val undo = stringResource(Res.string.player_undo)
     var confirmClear by remember { mutableStateOf(false) }
     val layout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
@@ -197,7 +201,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                     items(rows, key = { it.id }) { e ->
                         val i = entries.indexOf(e)
                         val item = remember(e) { e.toPlayItem() }
-                        SwipeToRemove({ scope.launch { library.removeFromQueue(e.id) } }) {
+                        SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                             MediaRow(
                                 item, { scope.launch { library.playFromQueue(e.id); player.open(item) } },
                                 itemMotion().then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),

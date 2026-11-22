@@ -16,6 +16,13 @@ private suspend fun Library.cleanName(name: String, exceptId: Long): String {
 private fun members(id: Long, keys: Collection<SubKey>) = keys.distinct().map { GroupMember(id, it.source, it.creatorId) }
 private fun bans(id: Long, keys: Collection<SubKey>) = keys.distinct().map { GroupBan(id, it.source, it.creatorId) }
 
+// why: only a rule has matches to leave out, and an all-channels group or a category is never left out (ADR 0042)
+private suspend fun Library.storeExclusions(group: Group, excluded: Collection<Long>) {
+    if (group.rule == null) return
+    val allowed = db.groups().listUserGroups().filter { !it.allChannels && it.id != group.id }.mapTo(HashSet()) { it.id }
+    db.groups().addExclusions(excluded.distinct().filter { it in allowed }.map { GroupExclusion(group.id, it) })
+}
+
 /** What a group rule can look at (ADR 0033). */
 public enum class RuleField {
     /** The subscription's name, or the name of the linked creator it belongs to. */
@@ -94,7 +101,10 @@ private fun checked(group: Group): Group {
     return group.withRule(group.rule)
 }
 
-/** Creates a group: [members] (the channels added by hand) and [banned] are kept for a group that does not hold all channels. */
+/**
+ * Creates a group: [members] (the channels added by hand) and [banned] are kept for a group that does not hold all channels; [excluded] (the ids
+ * of the user groups whose channels the rule leaves out, ADR 0042) only with a rule.
+ */
 public suspend fun Library.createGroup(
     name: String,
     types: Set<ContentType> = emptySet(),
@@ -103,6 +113,7 @@ public suspend fun Library.createGroup(
     members: Collection<SubKey> = emptyList(),
     rule: GroupRule? = null,
     banned: Collection<SubKey> = emptyList(),
+    excluded: Collection<Long> = emptyList(),
 ): Long = db.useWriterConnection { tx ->
     tx.immediateTransaction {
         val group = checked(Group(name = cleanName(name, 0), position = db.groups().nextPosition(), types = types, sources = sources, allChannels = allChannels).withRule(rule))
@@ -110,6 +121,7 @@ public suspend fun Library.createGroup(
         if (!allChannels) {
             db.groups().addMembers(members(id, members))
             db.groups().addBans(bans(id, banned))
+            storeExclusions(group.copy(id = id), excluded)
         }
         id
     }
@@ -132,8 +144,11 @@ internal suspend fun Library.addToGroupNamed(name: String, keys: Collection<SubK
 internal suspend fun Library.createGroupNamed(name: String): Long =
     db.groups().insert(Group(name = cleanName(name, 0), position = db.groups().nextPosition()))
 
-/** Saves [group] (its rule in its columns) with [added] and [banned] replacing what it had; an all-channels group keeps neither. */
-public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, banned: Collection<SubKey> = emptyList()) {
+/**
+ * Saves [group] (its rule in its columns) with [added], [banned] and [excluded] replacing what it had; an all-channels group keeps none, and a
+ * group without a rule keeps no exclusions.
+ */
+public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, banned: Collection<SubKey> = emptyList(), excluded: Collection<Long> = emptyList()) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val current = db.groups().get(group.id) ?: return@immediateTransaction
@@ -141,9 +156,11 @@ public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, 
             db.groups().update(listOf(updated))
             db.groups().clearMembers(group.id)
             db.groups().clearBans(group.id)
+            db.groups().clearExclusions(group.id)
             if (!updated.allChannels) {
                 db.groups().addMembers(members(group.id, added))
                 db.groups().addBans(bans(group.id, banned))
+                storeExclusions(updated, excluded)
             }
         }
     }

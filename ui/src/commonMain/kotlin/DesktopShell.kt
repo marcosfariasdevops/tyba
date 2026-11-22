@@ -72,7 +72,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.player.MiniPlayerAnchor
@@ -378,10 +377,6 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
         LaunchedEffect(target, card) { if (!dragging) settle(target) }
         LaunchedEffect(anchor, area) {
             player.floatingLift = with(density) { area.snackbarLift(anchor, Sizes.snackbarMax.roundToPx().coerceAtMost(area.width)).toDp() }
-        }
-        if (dragging) for (a in MiniPlayerAnchor.entries) {
-            val s = area.spot(a)
-            Box(Modifier.offset { IntOffset(s.x, s.y) }.size(with(density) { card.width.toDp() }, with(density) { card.height.toDp() }).border(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), shape))
         }
         val labels = MiniPlayerAnchor.entries.map { it to stringResource(it.moveLabel()) }
         val open = stringResource(Res.string.shell_open_player)
