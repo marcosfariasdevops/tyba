@@ -38,9 +38,6 @@ private const val REMOVED_SHOWN = 5
 internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     val downloads = LocalPlayerUi.current.downloads
     val archive = rememberPref(library, ArchivePref)
-    val cap = rememberPref(library, ArchiveCapPref)
-    val wifi = rememberPref(library, ArchiveWifiOnlyPref)
-    val quality = rememberPref(library, DownloadQualityPref)
     val removed = rememberPref(library, RemovedDownloadsPref)
     var allRemoved by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf<DownloadLocation?>(null) }
@@ -51,12 +48,12 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
     Section(SettingsSection.ARCHIVE, shown) {
-        SwitchRow(Setting.dlsetArchive, archive.value) { archive.set(it) }
+        SwitchRow(Setting.dlsetArchive, library)
         ChoiceRow(
-            Setting.dlsetCap,
-            CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, cap.value, enabled = archive.value,
-        ) { cap.set(it) }
-        SwitchRow(Setting.dlsetWifi, checked = wifi.value, enabled = archive.value) { wifi.set(it) }
+            Setting.dlsetCap, library,
+            CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, enabled = archive.value,
+        )
+        SwitchRow(Setting.dlsetWifi, library, enabled = archive.value)
         ArchiveRulesSettings(library, enabled = archive.value)
         if (removed.value.isNotEmpty()) {
             SettingRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size)) {
@@ -74,9 +71,9 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
 
     Section(SettingsSection.MANUAL, shown) {
         ChoiceRow(
-            Setting.dlsetQuality,
-            listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(), quality.value,
-        ) { quality.set(it) }
+            Setting.dlsetQuality, library,
+            listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(),
+        )
     }
 
     Section(SettingsSection.LOCATION, shown) {

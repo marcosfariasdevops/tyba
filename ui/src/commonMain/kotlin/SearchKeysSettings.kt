@@ -38,7 +38,7 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
     val effective = searchKeys(sourceNames, overrides)
     Section(SettingsSection.SEARCH_KEYS, shown) {
         searchable.firstOrNull()?.let { SettingNote(stringResource(Res.string.search_keys_hint, "${trigger.value}${effective.getValue(it.key)} gta")) }
-        ChoiceRow(Setting.searchKeysTrigger, options = SEARCH_TRIGGERS.map { it to it }, selected = trigger.value) { trigger.set(it) }
+        ChoiceRow(Setting.searchKeysTrigger, library, SEARCH_TRIGGERS.map { it to it })
         searchable.forEach { s ->
             val id = s.key
             val name = sourceNames.getValue(id)

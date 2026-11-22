@@ -223,7 +223,7 @@ private fun RelaySwitch(library: Library) {
             else -> Res.string.devices_relay_hint
         },
     )
-    SwitchRow(Setting.devicesRelay, relay.value, enabled = on.value, hint = hint) { relay.set(it) }
+    SwitchRow(Setting.devicesRelay, library, enabled = on.value, hint = hint)
 }
 
 @Composable

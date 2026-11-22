@@ -40,29 +40,22 @@ internal fun qualityOptions(): List<Pair<Quality, String>> =
 internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     Section(SettingsSection.QUALITY, shown) {
-        val quality = rememberPref(library, QualityPref)
-        ChoiceRow(Setting.playbackQuality, qualityOptions(), quality.value) { quality.set(it) }
-        val audioQuality = rememberPref(library, AudioQualityPref)
+        ChoiceRow(Setting.playbackQuality, library, qualityOptions())
         Box(Modifier.testTag("audio-quality")) {
-            ChoiceRow(Setting.playbackAudioQuality, audioQualityOptions(), audioQuality.value) { audioQuality.set(it) }
+            ChoiceRow(Setting.playbackAudioQuality, library, audioQualityOptions())
         }
-        val music = rememberPref(library, MusicAudioOnlyPref)
-        SwitchRow(Setting.playbackMusicAudioOnly, music.value) { music.set(it) }
-        val skipSilence = rememberPref(library, SkipSilencePref)
-        SwitchRow(Setting.playbackSkipSilence, skipSilence.value) { skipSilence.set(it) }
-        val normalize = rememberPref(library, NormalizeVolumePref)
-        SwitchRow(Setting.playbackNormalizeVolume, normalize.value) { normalize.set(it) }
-        val keepAwake = rememberPref(library, KeepAwakePref)
-        SwitchRow(Setting.playbackKeepAwake, keepAwake.value) { keepAwake.set(it) }
+        SwitchRow(Setting.playbackMusicAudioOnly, library)
+        SwitchRow(Setting.playbackSkipSilence, library)
+        SwitchRow(Setting.playbackNormalizeVolume, library)
+        SwitchRow(Setting.playbackKeepAwake, library)
     }
     Section(SettingsSection.HISTORY, shown) {
-        val paused = rememberPref(library, HistoryPausedPref)
-        SwitchRow(Setting.playbackPauseHistory, paused.value) { paused.set(it) }
+        SwitchRow(Setting.playbackPauseHistory, library)
     }
     Section(SettingsSection.GESTURES, shown) {
         val all = rememberPref(library, GesturesPref)
         Box(Modifier.testTag("gestures-all")) {
-            SwitchRow(Setting.gesturesEnabled, all.value) { all.set(it) }
+            SwitchRow(Setting.gesturesEnabled, library)
         }
         Gesture.entries.forEach { gesture ->
             val setting = when (gesture) {
@@ -71,9 +64,8 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
                 Gesture.DRAG_VOLUME -> Setting.gesturesVolume
                 Gesture.DOUBLE_TAP_SEEK -> Setting.gesturesDoubleTap
             }
-            val on = rememberPref(library, gesturePref(gesture))
             Box(Modifier.testTag("gesture-${gesture.name}")) {
-                SwitchRow(setting, on.value, enabled = all.value) { on.set(it) }
+                SwitchRow(setting, library, enabled = all.value)
             }
         }
     }

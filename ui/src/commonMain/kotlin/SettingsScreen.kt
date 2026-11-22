@@ -415,6 +415,20 @@ internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = tr
         Switch(checked, null, enabled = enabled)
     }
 
+/** The switch of a [setting] that carries a boolean [Setting.pref]: it shows the stored value from the first frame and writes it on a toggle. */
+@Composable
+internal fun SwitchRow(setting: Setting, library: Library, enabled: Boolean = true, hint: String? = settingHint(setting)) {
+    val pref = rememberPref(library, setting.prefOf<Boolean>())
+    SwitchRow(setting, pref.value, enabled, hint, pref::set)
+}
+
+/** The choice of a [setting] that carries a [Setting.pref] of type [T], among [options]. */
+@Composable
+internal fun <T> ChoiceRow(setting: Setting, library: Library, options: List<Pair<T, String>>, enabled: Boolean = true, hint: String? = settingHint(setting)) {
+    val pref = rememberPref(library, setting.prefOf<T>())
+    ChoiceRow(setting, options, pref.value, enabled, hint, pref::set)
+}
+
 // why: Android's single-choice setting shows the current value as the row's status and offers the choices as radio buttons in a dialog; [hint] explains them there
 @Composable
 internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), onPick: (T) -> Unit) {

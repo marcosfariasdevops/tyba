@@ -81,7 +81,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     SettingNote(stringResource(Res.string.integrations_privacy))
 
     Section(SettingsSection.SPONSORBLOCK, shown) {
-        SwitchRow(Setting.sponsorblockEnable, sponsorBlock.value) { sponsorBlock.set(it) }
+        SwitchRow(Setting.sponsorblockEnable, library)
         ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
             library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
@@ -90,11 +90,9 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     }
 
     Section(SettingsSection.DEARROW, shown) {
-        SwitchRow(Setting.dearrowEnable, deArrow.value) { deArrow.set(it) }
-        val titles = rememberPref(library, IntegrationSwitch.DEARROW_TITLES.pref)
-        SwitchRow(Setting.dearrowTitles, checked = titles.value, enabled = deArrow.value) { titles.set(it) }
-        val thumbnails = rememberPref(library, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
-        SwitchRow(Setting.dearrowThumbnails, checked = thumbnails.value, enabled = deArrow.value) { thumbnails.set(it) }
+        SwitchRow(Setting.dearrowEnable, library)
+        SwitchRow(Setting.dearrowTitles, library, enabled = deArrow.value)
+        SwitchRow(Setting.dearrowThumbnails, library, enabled = deArrow.value)
         ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
             library.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
@@ -104,7 +102,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     }
 
     Section(SettingsSection.RYD, shown) {
-        SwitchRow(Setting.rydEnable, ryd.value) { ryd.set(it) }
+        SwitchRow(Setting.rydEnable, library)
         SettingNote(stringResource(Res.string.ryd_privacy))
         ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
             library.setIntegrationServer(IntegrationServer.RYD, it)

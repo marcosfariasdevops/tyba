@@ -55,9 +55,8 @@ internal fun DataSaverSettings(library: Library, shown: SettingsSection?) {
 private fun ImageRows(library: Library) {
     SettingNote(stringResource(Res.string.appearance_images_hint))
     ImageKind.entries.forEach { kind ->
-        val quality = rememberPref(library, imageQualityPref(kind))
         Box(Modifier.testTag("image-quality-${kind.name}")) {
-            ChoiceRow(kind.setting(metered = false), imageQualityOptions(), quality.value) { quality.set(it) }
+            ChoiceRow(kind.setting(metered = false), library, imageQualityOptions())
         }
     }
 }
@@ -65,25 +64,20 @@ private fun ImageRows(library: Library) {
 @Composable
 private fun MeteredRows(library: Library) {
     val metered by library.metered.collectAsState()
-    val video = rememberPref(library, MeteredQualityPref)
-    val audio = rememberPref(library, MeteredAudioQualityPref)
     val imagesOff = rememberPref(library, MeteredImagesOffPref)
     SettingNote(stringResource(if (metered) Res.string.datasaver_metered_now else Res.string.datasaver_metered_hint))
     Box(Modifier.testTag("metered-video")) {
-        ChoiceRow(Setting.datasaverVideo, withSame(qualityOptions()), video.value) { video.set(it) }
+        ChoiceRow(Setting.datasaverVideo, library, withSame(qualityOptions()))
     }
     Box(Modifier.testTag("metered-audio")) {
-        ChoiceRow(Setting.datasaverAudio, withSame(audioQualityOptions()), audio.value) { audio.set(it) }
+        ChoiceRow(Setting.datasaverAudio, library, withSame(audioQualityOptions()))
     }
     Box(Modifier.testTag("metered-images-off")) {
-        SwitchRow(Setting.datasaverImagesOff, imagesOff.value) { imagesOff.set(it) }
+        SwitchRow(Setting.datasaverImagesOff, library)
     }
     ImageKind.entries.forEach { kind ->
-        val image = rememberPref(library, meteredImagePref(kind))
         Box(Modifier.testTag("metered-image-${kind.name}")) {
-            ChoiceRow(kind.setting(metered = true), withSame(imageQualityOptions()), image.value, enabled = !imagesOff.value) {
-                image.set(it)
-            }
+            ChoiceRow(kind.setting(metered = true), library, withSame(imageQualityOptions()), enabled = !imagesOff.value)
         }
     }
 }

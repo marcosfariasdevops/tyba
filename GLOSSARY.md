@@ -117,5 +117,5 @@ An Android device with "Keep this device reachable" on: a foreground service kee
 _Avoid_: always-on mode, background sync
 
 **Settings catalogue**:
-The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it.
+The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it. An entry that edits exactly one Pref carries it, so a switch or choice row renders from the entry alone.
 _Avoid_: settings index, search index
