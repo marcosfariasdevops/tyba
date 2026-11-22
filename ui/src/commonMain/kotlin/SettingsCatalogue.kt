@@ -169,6 +169,8 @@ internal class Setting private constructor(
 
         val shortcuts: Map<Shortcut, Setting> = Shortcut.entries.associateWith { add(SettingsSection.SHORTCUTS, it.label) }
 
+        val shortcutsResetAll = add(SettingsSection.SHORTCUTS, Res.string.shortcuts_reset_all, Res.string.shortcuts_reset_all_hint)
+
         val aboutChangelog = add(SettingsSection.ABOUT, Res.string.about_changelog, Res.string.about_changelog_hint)
         val aboutLicense = add(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint)
         val aboutLibraries = add(SettingsSection.ABOUT, Res.string.about_libraries, Res.string.about_libraries_hint)

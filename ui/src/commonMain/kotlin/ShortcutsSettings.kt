@@ -96,8 +96,7 @@ internal fun ShortcutsSettings(library: Library, shown: SettingsSection?) {
     SettingNote(stringResource(Res.string.shortcuts_edit_help))
     SettingsGroup {
         SettingRow(
-            stringResource(Res.string.shortcuts_reset_all), stringResource(Res.string.shortcuts_reset_all_hint),
-            Modifier.testTag("shortcuts-reset-all"), onClick = { editor.recording = null; editor.refusal = null; save(Keymap.Default) },
+            Setting.shortcutsResetAll, modifier = Modifier.testTag("shortcuts-reset-all"), onClick = { editor.recording = null; editor.refusal = null; save(Keymap.Default) },
             enabled = !keymap.isUnchanged, leading = { Icon(Icons.Default.RestartAlt, null) },
         )
     }
