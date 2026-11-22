@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
 public class Library(
@@ -56,6 +57,12 @@ public class Library(
         db.settings().observeAll().map { rows -> rows.associate { it.key to it.value } }.stateIn(scope, SharingStarted.Eagerly, null)
     }
     internal val categorizing: Mutex = Mutex()
+    // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
+    internal val storeWrites: Channel<suspend () -> Unit> by lazy {
+        Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
+            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() } }.invokeOnCompletion { ch.close() }
+        }
+    }
     internal val refreshing: Refresh by lazy { Refresh(this) }
     /** Whether a refresh round runs and its progress, for every screen. */
     public val updates: StateFlow<UpdatesState> get() = refreshing.state
