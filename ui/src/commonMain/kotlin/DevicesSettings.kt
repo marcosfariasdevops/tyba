@@ -70,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.PairingFailure
 import io.gitlab.marcosfariasdev.tyba.core.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
@@ -281,13 +282,12 @@ internal fun peerProblem(p: PeerOverview): String = when (p.status.problem) {
 /** Whether a peer is there, or when it was last seen; null when it has a problem, which [peerProblem] says instead. Shared by the Devices list and the tray. */
 @Composable
 internal fun peerPresence(p: PeerOverview): String? {
-    val s = p.status
-    return when {
-        s.problem != null -> null
-        s.connected -> s.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
-        p.lastSeenAtMillis != null -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
-        s.unreachable -> stringResource(Res.string.devices_unreachable)
-        else -> stringResource(Res.string.sync_never_seen)
+    return when (p.state) {
+        PeerState.PROBLEM, PeerState.PAUSED -> null
+        PeerState.SYNCING, PeerState.CONNECTED -> p.status.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
+        PeerState.LAST_SEEN -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
+        PeerState.UNREACHABLE -> stringResource(Res.string.devices_unreachable)
+        PeerState.NEVER_SEEN -> stringResource(Res.string.sync_never_seen)
     }
 }
 

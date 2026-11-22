@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.sync.AddressSource
 import io.gitlab.marcosfariasdev.tyba.core.sync.KnownAddress
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.core.sync.Probe
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
@@ -118,12 +119,11 @@ private fun DeviceTitle(p: PeerOverview) = Row(verticalAlignment = Alignment.Cen
     Column(Modifier.padding(start = Spacing.lg).weight(1f)) {
         Text(p.device.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         p.details.platform?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        val presence = peerPresence(p)
         Text(
-            presence ?: peerProblem(p), style = MaterialTheme.typography.bodyMedium,
-            color = when {
-                presence == null -> MaterialTheme.colorScheme.error
-                p.status.connected -> MaterialTheme.colorScheme.primary
+            peerPresence(p) ?: peerProblem(p), style = MaterialTheme.typography.bodyMedium,
+            color = when (p.state) {
+                PeerState.PROBLEM -> MaterialTheme.colorScheme.error
+                PeerState.SYNCING, PeerState.CONNECTED -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
@@ -149,7 +149,7 @@ private fun DeviceFacts(library: Library, p: PeerOverview) {
             stringResource(Res.string.devices_last_connected),
             when {
                 p.status.connected -> stringResource(Res.string.devices_connected_now)
-                else -> (d.connectedAtMillis ?: p.lastSeenAtMillis)?.let { relativeTime(it) } ?: stringResource(Res.string.devices_never)
+                else -> p.lastSeenAtMillis?.let { relativeTime(it) } ?: stringResource(Res.string.devices_never)
             },
         )
         Fact(stringResource(Res.string.devices_last_sync), p.lastSyncAtMillis?.let { relativeTime(it) } ?: stringResource(Res.string.sync_never_synced))

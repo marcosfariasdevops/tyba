@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
+import io.gitlab.marcosfariasdev.tyba.core.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -16,17 +16,6 @@ class TrayDevice(val id: String, val line: String)
 
 /** What the tray asks the window to show: Settings › Devices, on [deviceId]'s page when set, with the pair dialog open for [pair]. */
 data class DevicesRequest(val deviceId: String? = null, val pair: Boolean = false)
-
-/** Which of the tray's states a peer is in; [PRESENCE] defers to the Devices list's own presence text. */
-internal enum class TrayPeerState { PAUSED, SYNCING, CONNECTED, PRESENCE }
-
-internal fun trayPeerState(p: PeerOverview, paused: Boolean): TrayPeerState = when {
-    paused -> TrayPeerState.PAUSED
-    p.status.problem != null -> TrayPeerState.PRESENCE
-    p.status.connected && (p.status.toReceive > 0 || (p.toSend ?: 0) > 0) -> TrayPeerState.SYNCING
-    p.status.connected -> TrayPeerState.CONNECTED
-    else -> TrayPeerState.PRESENCE
-}
 
 /** The tray's Devices section: the paired [devices] and whether sync is [paused] on this device. */
 class TrayDevices(val devices: List<TrayDevice>, val paused: Boolean)
@@ -40,11 +29,11 @@ fun trayDevices(library: Library): TrayDevices? {
     val minute = produceState(0) { while (true) { delay(60_000); value++ } }.value
     val o = overview?.takeIf { minute >= 0 } ?: return null
     return TrayDevices(o.peers.map { p ->
-        val state = when (trayPeerState(p, o.paused)) {
-            TrayPeerState.PAUSED -> stringResource(Res.string.tray_device_paused)
-            TrayPeerState.SYNCING -> stringResource(Res.string.tray_device_syncing)
-            TrayPeerState.CONNECTED -> stringResource(Res.string.tray_device_connected)
-            TrayPeerState.PRESENCE -> peerPresence(p) ?: peerProblem(p)
+        val state = when (o.stateOf(p)) {
+            PeerState.PAUSED -> stringResource(Res.string.tray_device_paused)
+            PeerState.SYNCING -> stringResource(Res.string.tray_device_syncing)
+            PeerState.CONNECTED -> stringResource(Res.string.tray_device_connected)
+            PeerState.PROBLEM, PeerState.LAST_SEEN, PeerState.UNREACHABLE, PeerState.NEVER_SEEN -> peerPresence(p) ?: peerProblem(p)
         }
         TrayDevice(p.device.id, "${p.device.name} · $state")
     }, o.paused)

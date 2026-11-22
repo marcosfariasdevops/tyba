@@ -84,6 +84,10 @@ _Avoid_: auto playlist, generated playlist, filter
 Keeping the user's own devices in step over the local network or a VPN, with no server: each device holds all the data and exchanges changed rows with the others.
 _Avoid_: cloud sync, account sync; "synced" alone, which already means a synced playlist or a setting that travels in backups
 
+**Peer record**:
+Everything this device knows about one paired device: what its connections told (app, platform, what it takes), when it was last seen, and what is live while connected. One place keeps it and forgets it.
+_Avoid_: peer state, peer info
+
 **Sync group**:
 The devices the user paired. Pairing a device with any member adds it to all of them.
 _Avoid_: cluster, mesh, account
