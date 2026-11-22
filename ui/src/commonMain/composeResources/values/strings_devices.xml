@@ -156,4 +156,13 @@
     <string name="firewall_after_android">Android needs no firewall rule. If devices still miss each other, the Wi-Fi may keep them apart, as guest networks and some routers do.</string>
     <string name="firewall_after_other">Let in TCP %1$s and UDP 5353 from your local network in your firewall's settings, for example System Settings › Firewall on KDE or the Firewall app on GNOME.</string>
     <string name="firewall_every">Do the same on each computer that has a firewall.</string>
+    <string name="devices_reachable">Keep this device reachable</string>
+    <string name="devices_reachable_hint">Stay in sync, and relay for your other devices, with the app closed. Uses more battery; a notification shows while it runs.</string>
+    <string name="devices_battery">Battery optimisation</string>
+    <string name="devices_battery_hint">Without the exemption Android cuts the network while the screen is off</string>
+    <string name="devices_battery_ok">tyba is exempt from battery optimisation</string>
+    <string name="devices_battery_off">tyba is not exempt: the network may be cut while the screen is off</string>
+    <string name="devices_battery_ask">Allow</string>
+    <string name="devices_battery_help">Still stops in the background?</string>
+    <string name="devices_battery_help_hint">Some makers stop background apps regardless. dontkillmyapp.com explains how to stop that on each.</string>
 </resources>

@@ -156,4 +156,13 @@
     <string name="firewall_after_android">O Android não precisa de regra de firewall. Se os dispositivos ainda não se veem, o Wi-Fi pode isolá-los, como fazem redes de convidados e alguns roteadores.</string>
     <string name="firewall_after_other">Libere TCP %1$s e UDP 5353 da sua rede local nas configurações do firewall, por exemplo Configurações do Sistema › Firewall no KDE ou o app Firewall no GNOME.</string>
     <string name="firewall_every">Faça o mesmo em cada computador que tenha firewall.</string>
+    <string name="devices_reachable">Manter este dispositivo disponível</string>
+    <string name="devices_reachable_hint">Continua sincronizando, e repassando para seus outros dispositivos, com o app fechado. Gasta mais bateria; uma notificação aparece enquanto roda.</string>
+    <string name="devices_battery">Otimização de bateria</string>
+    <string name="devices_battery_hint">Sem a isenção, o Android corta a rede com a tela apagada</string>
+    <string name="devices_battery_ok">O tyba está isento da otimização de bateria</string>
+    <string name="devices_battery_off">O tyba não está isento: a rede pode ser cortada com a tela apagada</string>
+    <string name="devices_battery_ask">Permitir</string>
+    <string name="devices_battery_help">Ainda para em segundo plano?</string>
+    <string name="devices_battery_help_hint">Alguns fabricantes param apps em segundo plano de qualquer jeito. O dontkillmyapp.com explica como evitar isso em cada um.</string>
 </resources>

@@ -163,8 +163,8 @@ internal fun navLayout(mode: UiLayout, desktop: Boolean, width: Dp, height: Dp):
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null) =
-    CompositionLocalProvider(LocalQrScanner provides qrScanner) { AppLanguage(library) {
+fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
+    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) { AppLanguage(library) {
     DataSaverImageLoader(library)
     val look by remember(library) { library.appearance() }.collectAsState(Appearance())
     val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())

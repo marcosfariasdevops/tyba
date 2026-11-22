@@ -88,6 +88,10 @@ _Avoid_: update job, poll
 Which kinds of data travel between the devices, whether sync is paused, and which kinds a device must pull in full again after being turned back on.
 _Avoid_: sync filter, sync settings
 
+**Reachable device**:
+An Android device with "Keep this device reachable" on: a foreground service keeps sync and relaying running with the app off screen (ADR 0038).
+_Avoid_: always-on mode, background sync
+
 **Settings catalogue**:
 The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it.
 _Avoid_: settings index, search index
