@@ -75,7 +75,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         HistoryPausedPref, AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID),
         HideWatchedPref, SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
-        NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref,
+        NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID), commentSortPref(SAMPLE_ID, null),

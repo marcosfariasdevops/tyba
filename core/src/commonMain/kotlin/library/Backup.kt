@@ -155,7 +155,7 @@ public class BackupRejected(message: String) : Exception(message)
 )
 @Serializable internal data class BItemKey(val source: String, val itemId: String)
 /** [members] in link order; [avatar] the member whose avatar shows. */
-@Serializable internal data class BCreator(val name: String, val avatar: BKey? = null, val createdAtMillis: Long = 0, val members: List<BKey> = emptyList())
+@Serializable internal data class BCreator(val name: String, val avatar: BKey? = null, val createdAtMillis: Long = 0, val members: List<BKey> = emptyList(), val preferredSource: String? = null)
 @Serializable internal data class BFolder(val name: String, val createdAtMillis: Long = 0)
 @Serializable internal data class Backup(
     val version: Int,
@@ -274,6 +274,7 @@ internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedM
             avatar = if (c.avatarSource != null && c.avatarCreatorId != null) BKey(c.avatarSource, c.avatarCreatorId) else null,
             createdAtMillis = c.createdAtMillis,
             members = byLink[c.id].orEmpty().sortedBy { it.position }.map { BKey(it.source, it.creatorId) },
+            preferredSource = c.preferredSource,
         )
     }
 }
@@ -368,7 +369,7 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
                 val keys = c.members.map { SubKey(it.source, it.creatorId) }.filter { it in present && it !in linked }.distinctBy { it.source }
                 if (keys.size < 2) continue
                 linked += keys
-                val id = db.creators().insert(LinkedCreator(name = c.name, avatarSource = c.avatar?.source, avatarCreatorId = c.avatar?.creatorId, createdAtMillis = c.createdAtMillis))
+                val id = db.creators().insert(LinkedCreator(name = c.name, avatarSource = c.avatar?.source, avatarCreatorId = c.avatar?.creatorId, createdAtMillis = c.createdAtMillis, preferredSource = c.preferredSource))
                 db.creators().putMembers(keys.mapIndexed { i, k -> LinkedMember(id, k.source, k.creatorId, i) })
             }
             dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
