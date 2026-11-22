@@ -81,6 +81,7 @@ internal class Setting private constructor(
 
         val notifyUploads = add(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint)
         val notifyEvery = add(SettingsSection.NOTIFICATIONS, Res.string.notify_every)
+        val updatesRefreshNow = add(SettingsSection.UPDATES_SMART, Res.string.updates_refresh_now, Res.string.updates_refresh_now_hint)
         val updatesSmart = add(SettingsSection.UPDATES_SMART, Res.string.updates_smart, Res.string.updates_smart_hint)
         val autoloadFeed = add(SettingsSection.AUTOLOAD, Res.string.autoload_feed, searchOnly = Res.string.autoload_hint)
         val autoloadComments = add(SettingsSection.AUTOLOAD, Res.string.autoload_comments, searchOnly = Res.string.autoload_hint)

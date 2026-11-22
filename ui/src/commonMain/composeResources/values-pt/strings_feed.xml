@@ -1,4 +1,5 @@
 <resources>
+    <string name="feed_stop">Parar</string>
     <string name="feed_refresh">Atualizar</string>
     <string name="feed_failed">%1$d feeds falharam</string>
     <string name="feed_no_extension">%1$d inscrições precisam de uma extensão</string>
