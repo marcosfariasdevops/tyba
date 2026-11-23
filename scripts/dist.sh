@@ -1,5 +1,5 @@
 #!/bin/sh
-# why: one folder with every package (Windows zip, macOS tar.gz, Linux Flatpak, Android APK) and the extension repo
+# why: one folder with every package (Windows zip, macOS tar.gz, Linux Flatpak, Android APK universal and per ABI) and the extension repo
 # signed with the local key (TYBA_EXT_KEY), to hand out or test; serve extensions/ and add <url>/index.json in the app,
 # or pick the files in extension-zips/ in Install from files.
 # sh scripts/dist.sh [out-dir]   (default <Downloads>/tyba-<version>)
@@ -27,11 +27,15 @@ cp build/tyba.flatpak "$OUT/tyba-$VERSION-linux-x64.flatpak"
 
 echo "== android"
 ./gradlew -q :android:assembleRelease
-# why: the release build has no signing config yet (android/build.gradle.kts), so it is signed with the debug key to install
+# why: the release build has no signing config yet (android/build.gradle.kts), so it is signed with the debug key to install.
+# The universal APK keeps the plain name; each ABI's own APK carries its ABI.
 apksigner=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner
-"$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
-  --out "$OUT/tyba-$VERSION-android.apk" android/build/outputs/apk/release/android-release-unsigned.apk
-rm -f "$OUT/tyba-$VERSION-android.apk.idsig"
+for apk in android/build/outputs/apk/release/android-*-release-unsigned.apk; do
+  abi=$(basename "$apk" | sed 's/^android-//; s/-release-unsigned.apk$//')
+  name="tyba-$VERSION-android-$abi.apk"; [ "$abi" = universal ] && name="tyba-$VERSION-android.apk"
+  "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out "$OUT/$name" "$apk"
+  rm -f "$OUT/$name.idsig"
+done
 
 echo "== extensions"
 (cd "$EXT_SRC" && npm run -s build)

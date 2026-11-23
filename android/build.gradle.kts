@@ -22,6 +22,15 @@ android {
             // TODO: signingConfig from a CI variable (keystore + passwords); unsigned until then.
         }
     }
+    // why: #133, one APK per ABI (the native libraries of the other three are most of the weight) plus the universal one
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = true
+        }
+    }
     // why: the BouncyCastle jars (device sync TLS) each ship META-INF/LICENSE.md, and the release merge refuses duplicates
     packaging {
         resources.excludes += "META-INF/LICENSE.md"

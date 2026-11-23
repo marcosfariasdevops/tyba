@@ -1,5 +1,11 @@
 @file:OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
 
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
@@ -73,6 +79,84 @@ tasks.register<Test>("journey") {
     testLogging.showStandardStreams = true
 }
 
+// why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
+// the rest is what :desktop:suggestRuntimeModules lists. scripts/portable.sh links the same list.
+val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.security.auth", "jdk.unsupported")
+
+// why: #133, the Temurin jmods of the JDK that runs the build. This JDK ships none (JEP 493), yet ProGuard reads the JDK's classes
+// from them, and jlink builds each portable target's runtime from that target's jmods; the versions must match the build JDK exactly.
+val jdkBuild = "25.0.5.1+2"
+
+abstract class Jmods : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:OutputDirectory abstract val into: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+    @get:Inject abstract val archives: ArchiveOperations
+
+    @TaskAction
+    fun fetch() {
+        val archive = temporaryDir.resolve(url.get().substringAfterLast('/'))
+        if (!archive.exists()) {
+            val part = File(archive.path + ".part")
+            URI(url.get()).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+            val want = URI(url.get() + ".sha256.txt").toURL().readText().trim().substringBefore(' ')
+            val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
+            check(want == got) { "jmods checksum mismatch for ${url.get()}: $got, want $want" }
+            part.renameTo(archive)
+        }
+        fs.sync {
+            from(if (archive.name.endsWith(".zip")) archives.zipTree(archive) else archives.tarTree(archive))
+            include("**/*.jmod")
+            eachFile { relativePath = RelativePath(true, name) }
+            includeEmptyDirs = false
+            into(this@Jmods.into)
+        }
+    }
+}
+
+fun jmods(os: String, arch: String) = tasks.register<Jmods>("jmods-$os-$arch") {
+    val v = jdkBuild.replace("+", "_")
+    val ext = if (os == "windows") "zip" else "tar.gz"
+    url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-${jdkBuild.replace("+", "%2B")}/OpenJDK25U-jmods_${arch}_${os}_hotspot_$v.$ext"
+    into = layout.buildDirectory.dir("jmods/$os-$arch")
+}
+
+val hostJmods = jmods("linux", "x64")
+val proguardJdk = tasks.register("proguardJdk") {
+    val dir = hostJmods.flatMap { it.into }
+    val out = layout.buildDirectory.file("jmods/proguard-jdk.pro")
+    inputs.dir(dir)
+    outputs.file(out)
+    doLast {
+        out.get().asFile.writeText(dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
+            .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n")
+    }
+}
+tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
+    dependsOn(proguardJdk)
+    val out = layout.buildDirectory.dir("compose/tmp/main-release/proguard")
+    // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it;
+    // OpenJDK does not need a signed JCE provider, so the signature files go
+    doLast {
+        val signature = Regex("META-INF/[^/]+\\.(SF|RSA|DSA|EC)")
+        out.get().asFile.listFiles { f -> f.name.endsWith(".jar") }!!.forEach { jar ->
+            val names = ZipFile(jar).use { z -> z.entries().asSequence().map { it.name }.toList() }
+            if (names.none { signature.matches(it) }) return@forEach
+            val tmp = File(jar.path + ".tmp")
+            ZipFile(jar).use { z ->
+                ZipOutputStream(tmp.outputStream()).use { zo ->
+                    z.entries().asSequence().filterNot { signature.matches(it.name) }.forEach { e ->
+                        zo.putNextEntry(ZipEntry(e.name))
+                        z.getInputStream(e).use { it.copyTo(zo) }
+                        zo.closeEntry()
+                    }
+                }
+            }
+            tmp.renameTo(jar)
+        }
+    }
+}
+
 compose.desktop {
     application {
         mainClass = "io.gitlab.marcosfariasdev.tyba.desktop.MainKt"
@@ -91,15 +175,22 @@ compose.desktop {
             packageVersion = numericVersion
             // why: a macOS package refuses a 0.x version, so the DMG/PKG lifts the major to 1
             macOS { packageVersion = numericVersion.replace(Regex("^0\\."), "1.") }
-            // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
-            // the rest is what :desktop:suggestRuntimeModules lists
-            modules("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.security.auth", "jdk.unsupported")
+            modules(*runtimeModules.toTypedArray())
+        }
+        // why: #133, the release image drops the unused Compose and icon classes; shrink only, so crash traces stay readable
+        buildTypes.release.proguard {
+            obfuscate.set(false)
+            optimize.set(false)
+            configurationFiles.from(project.file("proguard-rules.pro"), layout.buildDirectory.file("jmods/proguard-jdk.pro"))
         }
     }
 }
 
-// scripts/portable.sh: the app's jars for another OS, with that OS's Skia in place of this host's (jpackage builds only for its own OS)
-listOf("windows-x64", "macos-arm64", "macos-x64").forEach { target ->
+// scripts/portable.sh: the release jars for another OS, with that OS's Skia in place of this host's, and a runtime linked from that
+// OS's jmods (jpackage builds only for its own OS)
+val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.metadata.installationPath.file("bin/jlink") }
+mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64"), "macos-x64" to ("mac" to "x64")).forEach { (target, jdk) ->
+    val jogl = if (jdk.first == "windows") "windows-amd64" else "macosx-universal"
     val runtime = configurations.named("jvmRuntimeClasspath")
     val skia = configurations.create("portableSkia-$target") {
         isCanBeConsumed = false
@@ -110,11 +201,24 @@ listOf("windows-x64", "macos-arm64", "macos-x64").forEach { target ->
         }
     }
     tasks.register<Sync>("portableJars-$target") {
-        from(tasks.named("jvmJar"))
-        from(runtime.map { c -> c.filter { "linux-x64" !in it.name } })
+        // why: mpv-kmp brings JOGL's natives for every OS; only this target's are kept
+        from(tasks.named("proguardReleaseJars")) { exclude("*linux-x64*"); exclude { "-natives-" in it.name && jogl !in it.name } }
         from(skia)
         into(layout.buildDirectory.dir("portable/$target/app"))
-        // why: androidx and org.jetbrains.androidx publish jars with the same file name, so a cached jar takes its group as a prefix
-        eachFile { file.parentFile?.parentFile?.parentFile?.parentFile?.takeIf { it.parentFile?.name == "files-2.1" }?.let { name = "${it.name}-$name" } }
+    }
+    val jmods = jmods(jdk.first, jdk.second)
+    tasks.register<Exec>("portableRuntime-$target") {
+        val out = layout.buildDirectory.dir("portable/$target/runtime")
+        val modulePath = jmods.flatMap { it.into }
+        inputs.dir(modulePath)
+        inputs.property("modules", runtimeModules)
+        outputs.dir(out)
+        doFirst { delete(out) }
+        executable(jlink.get().asFile)
+        argumentProviders.add(CommandLineArgumentProvider {
+            listOf("--module-path", modulePath.get().asFile.path, "--add-modules", runtimeModules.joinToString(","),
+                // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
+                "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path)
+        })
     }
 }
