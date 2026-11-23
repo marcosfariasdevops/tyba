@@ -5,7 +5,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -184,6 +186,16 @@ class Journey {
             "absent" -> absent(need())
             "ctrl-k" -> {
                 onAllNodes(isRoot()).onFirst().performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.K); keyUp(Key.CtrlLeft) }
+                settle()
+            }
+            // why: dragging has no journey command, so a reorderable row's Move up and Move down actions stand in for it: custom <testTag> <label part>
+            "custom" -> {
+                val tag = need().substringBefore(' ')
+                val label = need().substringAfter(' ')
+                settle()
+                val actions = onNode(hasTestTag(tag)).performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+                val action = actions.firstOrNull { it.label.contains(label) } ?: error("no action containing \"$label\" on $tag: ${actions.map { it.label }}")
+                runOnUiThread { action.action() }
                 settle()
             }
             "wait" -> settle(need().toLong())

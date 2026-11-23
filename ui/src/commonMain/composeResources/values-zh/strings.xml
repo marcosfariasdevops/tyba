@@ -27,7 +27,7 @@
     <string name="common_off">关闭</string>
     <string name="common_failed">失败：%1$s</string>
     <string name="common_delete">删除</string>
-    <string name="settings_extensions_hint">仓库、已安装的扩展、实例</string>
+    <string name="settings_extensions_hint">已安装、来源顺序、仓库、搜索快捷键</string>
     <string name="type_video">视频</string>
     <string name="type_live">直播</string>
     <string name="type_podcast">播客</string>

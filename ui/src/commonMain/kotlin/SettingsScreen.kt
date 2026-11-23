@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
@@ -159,10 +160,11 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
-    REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
+    // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it
+    SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
     INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
     SOURCE_ORDER(SettingsCategory.EXTENSIONS, Res.string.source_order_title),
-    SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
+    REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
     AVAILABLE(SettingsCategory.EXTENSIONS, Res.string.ext_available_title),
     MANUAL_INSTALL(SettingsCategory.EXTENSIONS, Res.string.ext_manual_section),
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
@@ -182,6 +184,19 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SHORTCUTS(SettingsCategory.SHORTCUTS, Res.string.shortcuts_title),
     ABOUT(SettingsCategory.ABOUT, Res.string.about_title),
 }
+
+/**
+ * The page a category opens inside itself (an extension's page, a list under Extensions). On one pane the app bar shows its [title] and takes its back arrow, so the page leaves its own out; on two panes the page draws both.
+ * why: the app bar's Back would otherwise leave the whole category from a page one level down.
+ */
+@Stable
+internal class InnerPage {
+    var title by mutableStateOf<String?>(null)
+    var back by mutableStateOf<(() -> Unit)?>(null)
+    var inAppBar by mutableStateOf(false)
+}
+
+internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
@@ -244,7 +259,7 @@ internal fun Modifier.groupTile(): Modifier {
 internal val GroupInset = Spacing.lg
 
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?) = when (category) {
+private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?, section: SettingsSection? = null) = when (category) {
     SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
     SettingsCategory.DISTRACTIONS -> DistractionsSettings(library, shown)
     SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
@@ -252,7 +267,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.UPDATES -> UpdatesSettings(library, shown)
     SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library, shown)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
-    SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)
+    SettingsCategory.EXTENSIONS -> ExtensionSettings(library, section)
     SettingsCategory.DATA -> DataSettings(library, shown)
     SettingsCategory.DEVICES -> DevicesSettings(library, shown)
     SettingsCategory.SHORTCUTS -> ShortcutsSettings(library, shown)
@@ -272,6 +287,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     val window = LocalShell.current.window
     val margin = window.windowMargin
     val focus = remember { SettingFocus() }
+    val inner = remember { InnerPage() }
     // why: remapping keys is a desktop feature, so a phone neither lists the category nor finds its rows
     val desktop = LocalDesktop.current
     val categories = SettingsCategory.entries.filter { desktop || !it.desktopOnly }
@@ -291,6 +307,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     }
     val directive = calculatePaneScaffoldDirective(window)
     val multiPane = directive.maxHorizontalPartitions > 1
+    inner.inAppBar = !multiPane
     val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(scaffoldDirective = directive)
     val scope = rememberCoroutineScope()
     val pageBack: () -> Unit = { scope.launch { navigator.navigateBack() } }
@@ -314,7 +331,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     }
     BackHandler(enabled = navigator.canNavigateBack()) { pageBack() }
 
-    CompositionLocalProvider(LocalSettingFocus provides focus) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
+    CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
         // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
         if (multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
         ListDetailPaneScaffold(
@@ -349,11 +366,11 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null, section) }
                         }
                     } else Column(Modifier.fillMaxSize()) {
-                        AppBar(stringResource(category.title), pageBack)
-                        SettingsPage { CategoryContent(library, category, null) }
+                        AppBar(inner.title ?: stringResource(category.title), inner.back ?: pageBack)
+                        SettingsPage { CategoryContent(library, category, null, section) }
                     }
                 }
             },
