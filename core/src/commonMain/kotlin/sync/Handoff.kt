@@ -119,7 +119,7 @@ public class Handoff(private val library: Library, private val controller: Playe
             return null
         }
         prepared = Prepared(key, newest)
-        // TODO(#148): a handed-off comic should open the reader on its page; that needs the one opener, so for now it is only never sought as time
+        // why: a comic has no time to seek to; the reader resumes its page from history
         val start = if (newest.item.type.seeksByTime) expected(newest) else null
         controller.prepare(newest.item.toPlayItem(), start)
         return newest.deviceName

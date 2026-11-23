@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
+import io.gitlab.marcosfariasdev.tyba.core.player.UnplayableSink
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +29,8 @@ private class Player(name: String, val scope: CoroutineScope) {
     val engine = FakeEngine()
     val controller = PlayerController(library, engine, scope)
     val events = CopyOnWriteArrayList<HandoffEvent>()
+    val handed = CopyOnWriteArrayList<String>()
+    init { controller.unplayable = UnplayableSink { handed += it.itemId } }
     fun startHandoff() = scope.launch { Handoff(library, controller).run { events += it } }
     suspend fun address() = "127.0.0.1:${library.deviceSync.boundPort.first { it != null }}"
 }
@@ -87,6 +90,16 @@ class HandoffTest {
         val ahead = RemotePlayback("other", "Tablet", episode("stored").toWire(), 60_000, false, System.currentTimeMillis() + 1_000)
         b.library.set(HandoffPref, ahead)
         soon { b.controller.nowPlaying.value?.takeIf { it.item.itemId == "stored" } }
+        assertEquals(HandoffEvent.Prepared("Tablet"), soon { b.events.firstOrNull() })
+    }
+
+    @Test fun aHandedOffComicGoesToTheOpenerNotTheEngine() = runBlocking<Unit> {
+        val (_, b) = pairedPair()
+        val comic = PlayItem(RSS_SOURCE, "ch1", ContentType.COMIC, "Chapter", "https://x/ch1", durationSeconds = 20)
+        b.library.set(HandoffPref, RemotePlayback("other", "Tablet", comic.toWire(), 3, false, System.currentTimeMillis() + 1_000))
+        soon { b.handed.firstOrNull() }
+        assertEquals(listOf("ch1"), b.handed.toList())
+        assertEquals(null, b.controller.nowPlaying.value)
         assertEquals(HandoffEvent.Prepared("Tablet"), soon { b.events.firstOrNull() })
     }
 
