@@ -280,7 +280,7 @@ class PlayerScreenStateTest {
         assertFalse(t.s.controlsShown)
         t.s.poke()
         assertTrue(t.s.controlsShown)
-        t.s.menu = Menu.Speed
+        t.s.menu = Menu.Settings
         t.s.syncAutoHide(playing = true)
         advanceTimeBy(10_000)
         assertTrue(t.s.controlsShown)

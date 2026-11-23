@@ -191,20 +191,7 @@ internal fun saveCommentsMode(scope: CoroutineScope, library: Library, mode: Com
     scope.launch { library.set(CommentsModePref, mode) }
 }
 
-@Composable
-internal fun CommentsMenu(expanded: Boolean, onDismiss: () -> Unit, mode: CommentsMode, onPick: (CommentsMode) -> Unit) {
-    DropdownMenu(expanded, onDismiss) {
-        CommentsMode.entries.forEach { m ->
-            DropdownMenuItem(
-                text = { Text(stringResource(commentsModeLabel(m))) },
-                onClick = { onPick(m); onDismiss() },
-                leadingIcon = { RadioButton(mode == m, null) },
-            )
-        }
-    }
-}
-
-private fun commentsModeLabel(m: CommentsMode) = when (m) {
+internal fun commentsModeLabel(m: CommentsMode) = when (m) {
     CommentsMode.OFF -> Res.string.comments_off
     CommentsMode.PANEL -> Res.string.comments_panel
     CommentsMode.OVERLAY -> Res.string.comments_overlay
