@@ -1,0 +1,30 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class ItemRowTest {
+    private val entry = EntryRef("series-1", "Series", "s1", 2, 3.0)
+    private val item = PlayItem("rss", "i1", ContentType.VIDEO, "T", "http://u", "c1", "Chan", "http://t", 90, entry = entry)
+
+    @Test fun everyRowRoundTripsItsItemFields() {
+        val rows = listOf<Pair<String, ItemRow>>(
+            "feed" to FeedItem("rss", "i1", "c1", "Chan", ContentType.VIDEO, "T", "http://u", "http://t", 90, entry = entry),
+            "update" to UpdateEntry("rss", "i1", "c1", "Chan", ContentType.VIDEO, "T", "http://u", "http://t", 90, roundAtMillis = 1, entry = entry),
+            "history" to HistoryEntry("rss", "i1", ContentType.VIDEO, "T", "http://u", "c1", "Chan", "http://t", durationMillis = 90_000, lastWatchedAtMillis = 1, entry = entry),
+            "queue" to item.toQueueEntry(0),
+            "playlist" to item.toPlaylistEntry(1, 0, 1),
+            "download" to item.toDownloadEntry(DownloadKind.MANUAL, false, null, 1),
+            "wire" to item.toWire(),
+        )
+        for ((name, row) in rows) assertEquals(item, row.toPlayItem(), name)
+    }
+
+    @Test fun aComicHistoryRowHasNoDuration() {
+        val row = HistoryEntry("rss", "i1", ContentType.COMIC, "T", "http://u", durationMillis = 12, lastWatchedAtMillis = 1)
+        assertEquals(null, row.toPlayItem().durationSeconds)
+    }
+}
