@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
+import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
@@ -200,7 +201,13 @@ class MpvEngine internal constructor(
             started = true
             trace("started after ${(System.nanoTime() - loadedAtNanos) / 1_000_000}ms at ${posMs}ms")
         }
-        if (!rendered && stats.width != null) rendered = true
+        if (!rendered && stats.width != null) {
+            rendered = true
+            val hwdec = prop("hwdec-current") ?: "no"
+            // why: MpvRenderer asks libmpv for a software render context, so every frame is drawn by the CPU into a Skia bitmap
+            Diagnostics.fact("mpv video", "hwdec=$hwdec, frames drawn by the CPU (libmpv software render)")
+            Diagnostics.mark("first frame ${stats.width}x${stats.height} ${stats.videoCodec.orEmpty()} hwdec=$hwdec")
+        }
         _state.value = EngineState(
             loaded = true,
             started = started,
