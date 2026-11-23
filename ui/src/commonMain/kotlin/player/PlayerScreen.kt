@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.size
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.ui.Scrim
-import io.gitlab.marcosfariasdev.tyba.ui.ThemedSnackbarHost
-import androidx.compose.foundation.shape.RoundedCornerShape
+import io.gitlab.marcosfariasdev.tyba.ui.LocalNotices
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
@@ -219,7 +218,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
         levels.playerShown(true, systemBrightness)
         onDispose { levels.playerShown(false, systemBrightness) }
     }
-    val snackbar = remember { SnackbarHostState() }
+    val notices = LocalNotices.current
+    val snackbar = notices.host
     val scope = rememberCoroutineScope()
     val collapseTo = rememberUpdatedState(onCollapse)
     val s = remember(player) { PlayerScreenState(player, scope, { collapseTo.value() }) }
@@ -275,7 +275,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     }
 
 
-    val actionsHost = remember(player) { PlayerActionsHost(player, scope, snackbar) }
+    val actionsHost = remember(player) { PlayerActionsHost(player, scope, notices) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
         val n = np
@@ -434,7 +434,6 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             )
             if (titleBar && !paneBeside) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
         }
-        ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         val at = s.bookmarkAt
         val current = np?.item
         if (at != null && current != null) BookmarkNoteDialog(
@@ -837,7 +836,7 @@ private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
 @Composable
 internal fun AudioOnlyBadge(modifier: Modifier = Modifier, label: Boolean = true) {
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
+        modifier.clip(CircleShape).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

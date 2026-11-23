@@ -95,7 +95,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -278,9 +277,8 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                     isTraversalGroup = true
                     customActions = labels.map { (a, label) -> CustomAccessibilityAction(label) { anchorPref.set(a); true } }
                 }
-                .width(Sizes.floatingPlayer)
-                .shadow(if (dragging) 24.dp else 12.dp, shape),
-            shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                .width(Sizes.floatingPlayer),
+            shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = if (dragging) 24.dp else 12.dp,
         ) {
             // why: mpv's video is a heavyweight GL canvas that takes every pointer event over it, so on desktop only the title row and the rest of the card start a drag, and a tap there opens the player
             Column(

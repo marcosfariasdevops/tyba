@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.runBlocking
@@ -14,18 +15,27 @@ class HelpButtonTest {
 
     private fun ComposeUiTest.devices(desktop: Boolean) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = desktop), desktop = desktop) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
     }
 
-    @Test fun theSyncSectionsHelpOpensAPopoverOnTheDesktop() = runComposeUiTest {
+    @Test fun theSyncSectionsHelpOpensARichTooltipOnTheDesktop() = runComposeUiTest {
         devices(desktop = true)
         val label = str(Res.string.help_for, str(Res.string.devices_section_data))
         onNodeWithTag("help-text").assertDoesNotExist()
         onNodeWithContentDescription(label).performScrollTo().performClick()
-        onNodeWithTag("help-text").assertExists()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText(str(Res.string.devices_section_data)).assertCountEquals(2)
         val help = str(Res.string.sync_help)
         assertTrue("\n\n" in help)
         onNodeWithText(help).assertExists()
+    }
+
+    @Test fun escapeClosesTheRichTooltip() = runComposeUiTest {
+        devices(desktop = true)
+        onNodeWithContentDescription(str(Res.string.help_for, str(Res.string.devices_section_data))).performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(isRoot()).onLast().performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun theSyncSectionsHelpOpensASheetWithItsTitleElsewhere() = runComposeUiTest {

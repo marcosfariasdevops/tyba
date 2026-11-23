@@ -106,6 +106,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import coil3.compose.AsyncImage
@@ -141,15 +142,20 @@ internal suspend fun Notices.show(notice: StartupNotice, nav: Navigator) = when 
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
 
-/** A snackbar host drawn with the theme's shape and colour roles; the app's and the player's hosts both use it. */
+/**
+ * The app's snackbar host, Material's own [Snackbar] on the highest surface container. Compact windows take the full width inside the 16dp margin;
+ * from medium it keeps its natural width up to Material's widest ([Sizes.snackbarMax]). The caller centres it at the bottom.
+ */
 @Composable
-internal fun ThemedSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+internal fun NoticesHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    val window = LocalShell.current.window
+    // why: Material's Snackbar carries 12dp of its own padding, so the window margin is what is left to add
+    val placement = if (window.atLeastMedium) Modifier.widthIn(max = Sizes.snackbarMax) else Modifier.fillMaxWidth().padding(horizontal = window.windowMargin - 12.dp)
     val colors = MaterialTheme.colorScheme
-    SnackbarHost(state, modifier) { data ->
+    SnackbarHost(state, modifier.then(placement)) { data ->
+        // why: the owner asked for a dark snackbar on the dark theme (#50); Material's inverse surface turns it light there
         Snackbar(
             data,
-            Modifier.padding(Spacing.md),
-            shape = MaterialTheme.shapes.medium,
             containerColor = colors.surfaceContainerHighest,
             contentColor = colors.onSurface,
             actionColor = colors.primary,
@@ -429,21 +435,12 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
     }
 }
 
-/** A scrolling card under the chip it belongs to, for choices too many for one line; call it inside a Box with the chip. */
+/** Material's menu popup under the chip it belongs to, holding chips instead of items, for choices too many for one line; call it inside a Box with the chip. */
 @Composable
 internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val gap = with(LocalDensity.current) { Spacing.xs.roundToPx() }
-    val below = remember(gap) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                IntOffset(anchorBounds.left, anchorBounds.bottom + gap)
-        }
-    }
-    Popup(below, onDismiss, properties = PopupProperties(focusable = true, dismissOnClickOutside = true)) {
-        val shape = MaterialTheme.shapes.large
-        Surface(Modifier.widthIn(max = 520.dp).heightIn(max = 420.dp).shadow(8.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
-        }
+    DropdownMenu(true, onDismiss) {
+        // why: the menu sizes to its content, so the chips' own width cap is what keeps a long list wrapping instead of running off the window
+        Column(Modifier.widthIn(max = 520.dp).padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
     }
 }
 

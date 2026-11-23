@@ -64,7 +64,7 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
-import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
@@ -830,7 +830,6 @@ internal fun MediaEntry(
 }
 
 /** The bar's layout button: a dialog with grid or list, a column slider up to what fits the window comfortably, and Auto. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
@@ -841,17 +840,12 @@ internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedD
     BarAction(
         if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
     )
-    if (open) BasicAlertDialog({ open = false }) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
-            Column(Modifier.width(Sizes.layoutDialog).padding(Spacing.xl)) {
-                Text(stringResource(Res.string.layout_title), Modifier.padding(bottom = Spacing.lg), style = MaterialTheme.typography.headlineSmall)
-                LayoutPanel(screen, d, w, set)
-                Box(Modifier.fillMaxWidth().padding(top = Spacing.lg), contentAlignment = Alignment.CenterEnd) {
-                    TextButton({ open = false }) { Text(stringResource(Res.string.common_done)) }
-                }
-            }
-        }
-    }
+    if (open) AlertDialog(
+        { open = false },
+        confirmButton = { TextButton({ open = false }) { Text(stringResource(Res.string.common_done)) } },
+        title = { Text(stringResource(Res.string.layout_title)) },
+        text = { LayoutPanel(screen, d, w, set) },
+    )
 }
 
 @Composable
