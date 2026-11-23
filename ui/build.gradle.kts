@@ -43,6 +43,7 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
+            implementation(libs.zoomimage.compose.coil3)
             implementation(libs.compose.ui.backhandler)
             implementation(libs.navigationevent.compose)
             implementation(libs.aboutlibraries.compose.m3)
