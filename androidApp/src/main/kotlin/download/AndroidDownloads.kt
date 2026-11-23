@@ -44,8 +44,8 @@ object AndroidDownloads {
         it.start()
         // why: a foreground worker keeps downloads alive in the background and resumes them after process death
         MainScope().launch {
-            it.busy.collect { busy ->
-                if (busy) WorkManager.getInstance(context.applicationContext).enqueueUniqueWork("downloads", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DownloadWorker>().build())
+            it.pending().collect { pending ->
+                if (pending) WorkManager.getInstance(context.applicationContext).enqueueUniqueWork("downloads", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DownloadWorker>().build())
             }
         }
         // why: Wi-Fi-only archives wait for an unmetered network; re-check on every change

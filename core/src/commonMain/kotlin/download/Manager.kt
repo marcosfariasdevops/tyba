@@ -31,7 +31,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,6 +44,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 private const val PROGRESS_EVERY_MILLIS = 500L
 private const val WAKE_EVERY_MILLIS = 30_000L
+// why: evictions append to the list on every delete, so without a cap it grows for the life of the install
+private const val REMOVED_KEPT = 500
 
 public class DownloadManager(
     private val library: Library,
@@ -69,6 +73,9 @@ public class DownloadManager(
 
     public suspend fun currentLocation(): DownloadLocation = store.current()
 
+    /** True while a row is QUEUED (even waiting for retry or Wi-Fi) or RUNNING; keeps the Android worker alive. */
+    public fun pending(): Flow<Boolean> = dao.observeActiveCount().map { it > 0 }.distinctUntilChanged()
+
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy
 
@@ -81,9 +88,11 @@ public class DownloadManager(
         val e = dao.get(item.source, item.itemId)
         when {
             e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly, defaultHeight(), library.clock()))
-            e.kind == DownloadKind.ARCHIVE -> dao.upsert(e.copy(kind = DownloadKind.MANUAL))
-            e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING -> resume(item.source, item.itemId)
-            else -> return
+            else -> {
+                if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
+                if (e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING || e.status == DownloadStatus.PAUSED) resume(item.source, item.itemId)
+                else if (e.kind != DownloadKind.ARCHIVE) return
+            }
         }
         kick()
     }
@@ -129,7 +138,7 @@ public class DownloadManager(
         store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
         val removed = library.prefValue(RemovedDownloadsPref).filterNot { it.key == e.key }
-        library.set(RemovedDownloadsPref, listOf(RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())) + removed)
+        library.set(RemovedDownloadsPref, (listOf(RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())) + removed).take(REMOVED_KEPT))
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -189,8 +198,8 @@ public class DownloadManager(
         if (limit != null && running.size >= limit) return null
         val wifiOnly = library.pref(ArchiveWifiOnlyPref).first()
         val now = library.clock()
-        val e = dao.list().firstOrNull {
-            it.status == DownloadStatus.QUEUED && it.retryAtMillis <= now && it.key !in running &&
+        val e = dao.runnable(now).firstOrNull {
+            it.key !in running &&
                 !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())
         } ?: return null
         val r = e.copy(status = DownloadStatus.RUNNING)
@@ -263,7 +272,7 @@ public class DownloadManager(
         val subs = library.db.subscriptions().list()
         if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(subs, feed, dao.list().map { it.key }.toSet() + library.prefValue(RemovedDownloadsPref).map { it.key })
+        alwaysArchiveCandidates(subs, feed, dao.keys().toSet() + library.prefValue(RemovedDownloadsPref).map { it.key })
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }
