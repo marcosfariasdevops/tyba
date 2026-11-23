@@ -12,7 +12,7 @@ Native memory grows on the desktop while the Java heap stays small (#135), and t
 - **Setup facts** for the report: version, OS, Flatpak or not, JVM and its flags, CPUs, RAM, the GPU vendor and driver from `/sys/class/drm`, Compose's render API, mpv's hardware decoding.
 - **Stored in `<data dir>/diagnostics/memory.log`**, about 6 hours (2500 entries), one text line each, so a run that ended (or crashed) is still there at the next start.
 - **Copy report** gives a short text for an issue: this run's figures (now, min, max), each marker with the resident size before it and the most within a minute after, and one row a minute for 90 minutes. **Share/Save** writes the whole history.
-- **Native memory tracking** is a switch on the desktop: it leaves `diagnostics/native-tracking`, and the Flatpak and portable launchers add `-XX:NativeMemoryTracking=summary` at the next start when it is there. Each sample then carries the JVM's committed total and its larger categories, and `outside-jvm` (resident minus that total) estimates what the native libraries hold. The runtime image gains `jdk.management` for the DiagnosticCommand MBean this reads.
+- **Native memory tracking** is a switch on the desktop: it leaves `diagnostics/native-tracking`, and the Flatpak and portable launchers add `-XX:NativeMemoryTracking=summary` at the next start when it is there. Each sample then carries the JVM's committed total and its larger categories, and `outside-jvm` (resident minus that total) estimates what the native libraries hold. The runtime image gains `jdk.management` for the DiagnosticCommand MBean this reads, and `jdk.jfr`, without which JDK 25 lists only `jfrConfigure` on that MBean. The Flatpak launcher skips AOT training in a session with tracking on, since JDK 25 crashes in the NMT summary while it records (ADR 0035).
 - **Nothing leaves the device** unless the user copies or exports it, as with crash reports.
 
 ## Alternatives
@@ -23,4 +23,5 @@ Native memory grows on the desktop while the Java heap stays small (#135), and t
 ## Consequences
 - A report from any machine shows the render path and decoder next to the numbers, so a VM's figures are not taken for a real machine's.
 - The native installers' launchers (MSI shortcut, jpackage packages) start the JVM themselves and ignore the NMT switch; the page says when a restart has not applied it.
-- The runtime image grows by `jdk.management` (a few hundred KB).
+- The runtime image grows by `jdk.management` and `jdk.jfr`.
+- After an update, a session with tracking on starts without the AOT cache; the next session without tracking trains it.
