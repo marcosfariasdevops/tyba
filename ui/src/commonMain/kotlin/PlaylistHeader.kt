@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.playNext
 
@@ -85,10 +85,10 @@ internal fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit,
 }
 
 // why: the rest go to Play next in reverse, so they end up queued in playlist order behind the first
-internal suspend fun playAll(library: Library, items: List<PlayItem>, open: (PlayItem) -> Unit) {
+internal suspend fun playAll(player: PlayerUi, items: List<PlayItem>) {
     if (items.isEmpty()) return
-    items.drop(1).asReversed().forEach { library.playNext(it) }
-    open(items.first())
+    items.drop(1).asReversed().forEach { player.library.playNext(it) }
+    player.open(items.first())
 }
 
 // why: an extension error carries the JS stack after its first line

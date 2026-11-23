@@ -113,7 +113,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                         val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
                         val play: (Boolean) -> Unit = { shuffle ->
                             val all = loaded.map { it.toPlayItem(route.source) }
-                            scope.launch { playAll(library, if (shuffle) all.shuffled() else all, player::open) }
+                            scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
                         }
                         PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
                             OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))

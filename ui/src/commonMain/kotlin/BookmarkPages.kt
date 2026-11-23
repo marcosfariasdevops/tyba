@@ -142,7 +142,7 @@ private fun BookmarkItemsList(library: Library, c: BookmarkChannel, width: Dp, s
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     val play = { shuffle: Boolean ->
         val items = c.items.map { it.item }
-        scope.launch { playAll(library, if (shuffle) items.shuffled() else items, player::open) }
+        scope.launch { playAll(player, if (shuffle) items.shuffled() else items) }
         Unit
     }
     val scroll = rememberBarScroll(BarKind.Medium)

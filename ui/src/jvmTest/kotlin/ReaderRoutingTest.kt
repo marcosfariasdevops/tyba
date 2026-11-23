@@ -4,6 +4,19 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.reader.tapZone
 import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.core.library.Opening
+import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,6 +63,65 @@ class ReaderRoutingTest {
         ui.open(video)
         assertNull(ui.reading)
         assertTrue(ui.expanded)
+    }
+
+    private val series = PlayItem("s", "sr1", ContentType.VIDEO, "A series", "u", thumbnail = "art", kind = ItemKind.SERIES)
+
+    @Test fun aSeriesCardOpensItsPageAndPlaysNothing() {
+        val ui = testPlayerUi(testLibrary())
+        val shown = mutableListOf<Opening.SeriesPage>()
+        ui.showSeries = { shown += it }
+        ui.open(series)
+        assertEquals(listOf(Opening.SeriesPage("s", "sr1", "A series", "art")), shown)
+        assertNull(ui.reading)
+        assertFalse(ui.expanded)
+        assertNull(ui.controller.nowPlaying.value)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun tappingASeriesCardOpensThePage() = runComposeUiTest {
+        val shown = mutableListOf<Opening.SeriesPage>()
+        setContent {
+            TestHost(testLibrary()) {
+                val ui = LocalPlayerUi.current
+                ui.showSeries = { shown += it }
+                MediaCard(series, onClick = { ui.open(series) })
+            }
+        }
+        onNodeWithContentDescription("A series, Series").performClick()
+        assertEquals(1, shown.size)
+    }
+
+    @Test fun aComicFromTheQueueOpensTheReader() = runBlocking {
+        val ui = testPlayerUi(testLibrary())
+        ui.library.enqueue(chapter)
+        val id = ui.library.queue().first().single().id
+        ui.library.playFromQueue(id)?.let { ui.open(it) }
+        assertEquals(chapter.itemId, ui.reading?.itemId)
+        assertNull(ui.controller.nowPlaying.value)
+    }
+
+    @Test fun theQueueReachingAComicOpensTheReader() = runBlocking {
+        val ui = testPlayerUi(testLibrary())
+        ui.library.enqueue(chapter)
+        ui.controller.play(video)
+        ui.controller.next()
+        assertEquals(chapter, ui.reading)
+        assertEquals("v1", ui.controller.nowPlaying.value?.item?.itemId)
+    }
+
+    @Test fun aComicOpenedStraightOnTheControllerStillOpensTheReader() {
+        val ui = testPlayerUi(testLibrary())
+        ui.controller.open(chapter)
+        assertEquals(chapter, ui.reading)
+        assertNull(ui.controller.nowPlaying.value)
+    }
+
+    @Test fun playAllStartingWithAComicOpensTheReaderAndQueuesTheRest() = runBlocking {
+        val ui = testPlayerUi(testLibrary())
+        playAll(ui, listOf(chapter, video))
+        assertEquals(chapter, ui.reading)
+        assertEquals(listOf("v1"), ui.library.queue().first().map { it.itemId })
     }
 
     @Test fun edgeTapsFollowTheReadingDirection() {

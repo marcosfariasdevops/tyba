@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistSummary
@@ -156,6 +157,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     // why: null until the first query answers, so the first frame is a skeleton
     val summaries by remember { library.playlists() }.collectAsState(null)
     val scope = rememberCoroutineScope()
+    val player = LocalPlayerUi.current
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
@@ -246,7 +248,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         }
         val play: (Boolean) -> Unit = { shuffle ->
             val all = entries.orEmpty().map { it.toPlayItem() }
-            if (all.isNotEmpty()) scope.launch { playAll(library, if (shuffle) all.shuffled() else all, onPlay) }
+            if (all.isNotEmpty()) scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
         }
         Column(Modifier.fillMaxSize()) {
             AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { open = null }) {

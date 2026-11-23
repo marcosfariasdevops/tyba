@@ -251,7 +251,7 @@ private fun rememberQueue(): List<Queued> {
 private fun rememberPlayQueued(): (Queued) -> Unit {
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    return { q -> scope.launch { player.library.playFromQueue(q.id)?.let(player.controller::open) } }
+    return { q -> scope.launch { player.library.playFromQueue(q.id)?.let(player::open) } }
 }
 
 @Composable
@@ -292,7 +292,8 @@ private fun About(n: NowPlaying) {
 
 @Composable
 private fun ColumnScope.QueueTabs(n: NowPlaying) {
-    val controller = LocalPlayerUi.current.controller
+    val player = LocalPlayerUi.current
+    val controller = player.controller
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val (related, upNextHidden) = relatedOf(n)
     val labels = listOf(stringResource(Res.string.music_queue_count, rememberQueue().size), stringResource(Res.string.queue_up_next), stringResource(Res.string.music_about))
@@ -304,7 +305,7 @@ private fun ColumnScope.QueueTabs(n: NowPlaying) {
     val body = Modifier.weight(1f).fillMaxWidth()
     when (tab) {
         0 -> QueueList(body)
-        1 -> LazyColumn(body) { items(related, key = { it.itemId }) { TrackRow(it, null) { controller.open(it) } } }
+        1 -> LazyColumn(body) { items(related, key = { it.itemId }) { TrackRow(it, null) { player.open(it) } } }
         else -> Column(body.verticalScroll(rememberScrollState()).padding(Spacing.md)) { About(n) }
     }
 }
@@ -405,7 +406,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                     Text(stringResource(Res.string.music_more_like_this), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         items(related, key = { it.itemId }) { r ->
-                            Column(Modifier.width(112.dp).clickable { player.controller.open(r) }) {
+                            Column(Modifier.width(112.dp).clickable { player.open(r) }) {
                                 AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                                 Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
