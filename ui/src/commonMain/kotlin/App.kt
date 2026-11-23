@@ -322,8 +322,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
                             }
                         }
-                        // why: the app's one snackbar sits above the mini-player and the bottom bar
-                        ThemedSnackbarHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
+                        // why: the app's one snackbar sits above the mini-player and the bottom bar; while the player is expanded it is drawn above the player instead
+                        if (!player.expanded) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
                         if (floatingPlayer) FloatingPlayer(player, Modifier)
                     }
                     if (!floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
@@ -375,6 +375,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 if (player.expanded && nowPlaying != null) {
                     BackHandler(enabled = true) { player.expanded = false }
                     ExpandedPlayer(player, window != null)
+                    // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
                 }
             }
         }
