@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
@@ -118,7 +119,7 @@ public class PlayerController(
     public val engine: PlayerEngine,
     private val scope: CoroutineScope,
     private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
-    private val subtitleDir: File = File(System.getProperty("java.io.tmpdir"), "tyba-subtitles"),
+    private val subtitleDir: File = File(library.cacheDir, SUBTITLES_DIR),
 ) {
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     public val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()

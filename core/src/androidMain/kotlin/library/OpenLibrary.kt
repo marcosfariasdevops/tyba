@@ -12,7 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.MdnsDiscovery
 
 public fun openLibrary(context: Context): Library {
     val app = context.applicationContext
-    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba()).withNetwork().also {
+    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba(), cacheDir = app.cacheDir).withNetwork().also {
         trackMetered(app, it)
         it.syncDiscovery = androidDiscovery(app)
         it.platformDeviceName = Settings.Global.getString(app.contentResolver, "device_name")?.takeIf { n -> n.isNotBlank() } ?: Build.MODEL
