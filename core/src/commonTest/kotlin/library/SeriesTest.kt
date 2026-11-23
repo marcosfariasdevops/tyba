@@ -55,12 +55,12 @@ class SeriesTest {
     private val keys = Keys()
     private val seriesCalls = AtomicInteger()
 
-    private fun library(bundle: String = SERIES_BUNDLE): Library {
+    private fun library(bundle: String = SERIES_BUNDLE, clock: () -> Long = { 1_000_000L }): Library {
         val l = Library(
             testDatabase(),
             extensionHttp = HttpFetcher { seriesCalls.incrementAndGet(); HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(Dispatchers.Unconfined),
-            clock = { 1_000_000L },
+            clock = clock,
         )
         val mb = lenientJson.encodeToString(manifest())
         runBlocking {
@@ -192,6 +192,25 @@ class SeriesTest {
         assertEquals(setOf("e21"), progress.keys)
         assertEquals(ref("s2"), progress.getValue("e21").episode)
         assertEquals(ref("s2"), l.history().first().single().toPlayItem().episode)
+        l.scope.cancel()
+    }
+
+    @Test fun continueFollowsTheLastWatchedEpisodeOfTheSeries() = runBlocking<Unit> {
+        val now = AtomicInteger(1_000)
+        val l = library(clock = { now.incrementAndGet().toLong() })
+        assertNull(l.seriesContinue(SOURCE, "sr").first(), "nothing watched: the page plays the first episode")
+        val e11 = PlayItem(SOURCE, "e11", ContentType.VIDEO, "S1E1", "u", episode = ref("s1").copy(number = 1.0))
+        l.recordProgress(e11, 30_000, 60_000, live = false)
+        assertEquals("e11" to true, l.seriesContinue(SOURCE, "sr").first()!!.let { it.item.itemId to it.resume }, "unfinished: resume it")
+        l.recordProgress(e11, 60_000, 60_000, live = false)
+        assertEquals("e12", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "finished: the next one")
+        val e22 = PlayItem(SOURCE, "e22", ContentType.VIDEO, "S2E2", "u", episode = ref("s2").copy(number = 2.0))
+        l.recordProgress(e22, 60_000, 60_000, live = false)
+        val next = l.seriesContinue(SOURCE, "sr").first()!!
+        assertEquals("e23", next.item.itemId, "past a page the screen never loaded")
+        assertEquals("sr", next.item.episode?.seriesId)
+        l.recordProgress(PlayItem(SOURCE, "other", ContentType.VIDEO, "X", "u", episode = EpisodeRef("zz", "Other")), 1_000, 60_000, live = false)
+        assertEquals("e23", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "another series' history is ignored")
         l.scope.cancel()
     }
 
