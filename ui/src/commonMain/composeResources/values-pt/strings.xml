@@ -56,4 +56,5 @@
     <string name="settings_search">Buscar nas configurações</string>
     <string name="settings_search_none">Nenhuma configuração corresponde a “%1$s”</string>
     <string name="help_for">Ajuda: %1$s</string>
+    <string name="common_more_options">Mais opções</string>
 </resources>

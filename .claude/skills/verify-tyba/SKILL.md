@@ -47,7 +47,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | Command | Does |
 |---|---|
 | `click <text>` | Clicks the first clickable node whose text is exactly `<text>` (buttons, tabs, chips, menu items, list rows) |
-| `desc <description>` | Clicks the node with that content description (icon buttons: `More`, `Filter`, `Layout`, `Back`, `Add from link`, `Manage groups`, `New group`) |
+| `desc <description>` | Clicks the node with that content description (icon buttons: `More` on a card, `More options` on a bar, `View`, `Back`, `Manage groups`; FABs by `tag create-fab`) |
 | `card <title part>` | Clicks a media, channel or playlist card. Cards carry their title in the merged content description, not in text |
 | `tag <testTag>` | Clicks by test tag (`chips-more`, `key-add-<Action>`, `key-recorder`) |
 | `type <text>` / `submit <text>` | Types into the last text field on screen; `submit` also presses Enter |

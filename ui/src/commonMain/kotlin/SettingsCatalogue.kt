@@ -165,8 +165,8 @@ internal class Setting private constructor(
         val autoloadSearch = add(SettingsSection.AUTOLOAD, Res.string.autoload_search, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.SEARCH))
         val autoloadChannel = add(SettingsSection.AUTOLOAD, Res.string.autoload_channel, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.CHANNEL))
         val autoloadExplore = add(SettingsSection.AUTOLOAD, Res.string.autoload_explore, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.EXPLORE))
-        val updatesChannels = add(SettingsSection.UPDATES_SOURCES, Res.string.updates_channels, Res.string.updates_channels_hint)
-        val updatesRateLimit = add(SettingsSection.UPDATES_SOURCES, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint)
+        val updatesChannels = add(SettingsSection.UPDATES_SMART, Res.string.updates_channels, Res.string.updates_channels_hint)
+        val updatesRateLimit = add(SettingsSection.UPDATES_SMART, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint)
 
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger, pref = SearchTriggerPref)

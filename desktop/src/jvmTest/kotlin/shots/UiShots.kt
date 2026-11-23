@@ -204,11 +204,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             "feed-1" to FeedDensity(columns = 1), "feed-2" to FeedDensity(columns = 2), "feed-3" to FeedDensity(columns = 3),
             "feed-4" to FeedDensity(columns = 4), "feed-list" to FeedDensity.LIST,
         ).forEach { (name, d) -> shot(name, steps = density(d)) }
-        shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("View"); onNodeWithTag("feed-view-tab-LAYOUT").performClick() }
+        shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("View") }
         shot("feed-archive-card", steps = prefs(setting(ArchiveCardPref, false)))
         shot("feed-item-menu") { clickDesc("More") }
-        shot("feed-view") { clickDesc("View") }
-        if (sizeName == "tablet") shot("feed-view-rail") { e -> prefs(setting(UiLayoutPref, UiLayout.TABLET))(this, e); clickDesc("View") }
+        shot("feed-source-menu") { onNodeWithTag("feed-source-chip").performClick() }
+        shot("feed-overflow") { clickDesc("More options") }
         if (sizeName == "tablet") shot("rail-layout", steps = prefs(setting(UiLayoutPref, UiLayout.TABLET)))
         if (sizeName == "desktop") shot("feed-hover-card") {
             val card = onAllNodes(hasContentDescription("Episode 112", substring = true) and hasClickAction()).onFirst()
@@ -232,7 +232,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("groups-category-channels") { e -> prefs(byChannel)(this, e); openGroups(); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
         shot("groups-item-menu") { openGroups(); clickDesc("More") }
         shot("group-editor") { openGroups(); click("Retro") }
-        shot("group-editor-new") { openGroups(); clickDesc("New group") }
+        shot("group-editor-new") { openGroups(); onNodeWithTag("create-fab").performClick() }
         shot("group-editor-discard") { openGroups(); click("Retro"); type("New "); clickDesc("Back") }
         shot("library-queue") { library("Queue") }
         shot("library-queue-playing") { e -> library("Queue"); e.ui.controller.open(item("rss", "p1")) }
@@ -379,7 +379,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-playlists") { library("Playlists"); expectCard("Disliked") }
         shot("library-playlist-open") { library("Playlists"); playlist("Retro computing"); expectText("Shuffle") }
         shot("library-playlist-synced") { library("Playlists"); playlist("Synced starters"); expectText("Sync now") }
-        shot("library-playlist-import") { library("Playlists"); clickDesc("Add from link"); expectText("Add a playlist from a link") }
+        shot("library-playlist-import") { library("Playlists"); onNodeWithTag("create-fab").performClick(); click("Add from link"); expectText("Add a playlist from a link") }
         shot("settings-integrations-ryd") { e ->
             e.seed(setting(IntegrationSwitch.RYD.pref, true))
             settings("Third-party integrations")

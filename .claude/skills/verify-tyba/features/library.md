@@ -8,7 +8,7 @@ Library holds what the user keeps: the play Queue, watch History with Stats, Boo
 - `lib-history`: History lists watched items, with search (the `Search history` field opens a search view; type there) and `Stats` (7 days, `30 days`, `1 year`).
 - `lib-bookmarks`: Bookmarks grouped by channel. A channel card opens its bookmarks, with `Play all`.
 - `lib-downloads`: Downloads, finished and in progress (the Library tab badge counts the ones in progress).
-- `lib-playlists`: Playlists, the playlist page (`Shuffle`, `Sync now` for synced ones), and `Add from link`.
+- `lib-playlists`: Playlists, the playlist page (`Shuffle`, `Sync now` for synced ones), and the FAB menu (`tag create-fab`) with New playlist, New smart playlist, New folder and Add from link.
 
 ## How to get to it (user POV)
 
@@ -23,7 +23,7 @@ Preconditions:
 - **Queue.** Commands: `library Queue`, `shot queue`.
 - **History stats.** Commands: `library History`, `click Stats`, `click 30 days`, `shot history-stats-30d`.
 - **Bookmarks.** Commands: `library Bookmarks`, `expect-card Retro Bytes`, `card Retro Bytes`, `expect Play all`, `shot bookmarks-channel`.
-- **Playlists import dialog.** Commands: `library Playlists`, `expect-card Disliked`, `desc Add from link`, `expect Add a playlist from a link`, `shot playlist-import`.
+- **Playlists import dialog.** Commands: `library Playlists`, `expect-card Disliked`, `tag create-fab`, `click Add from link`, `expect Add a playlist from a link`, `shot playlist-import`.
 - **Proof.** `journeys/library-tour.journey` (PASS 2026-11-22).
 
 ## Gotchas
