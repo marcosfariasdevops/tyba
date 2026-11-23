@@ -14,19 +14,19 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "bookmarks", indices = [Index("source", "itemId", "positionMillis"), Index("createdAtMillis")])
 public data class Bookmark(
     @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
-    val source: String,
-    val itemId: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
     val positionMillis: Long,
     val note: String? = null,
     val createdAtMillis: Long,
-)
+) : ItemRow
 
 @Dao
 public interface BookmarkDao {
@@ -96,6 +96,3 @@ public val BookmarkGroup.spanMillis: Long
         val duration = (item.durationSeconds ?: 0L) * 1000
         return if (duration > 0 && duration >= last) duration else maxOf(last + last / 10, 60_000L)
     }
-
-public fun Bookmark.toPlayItem(): PlayItem =
-    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)

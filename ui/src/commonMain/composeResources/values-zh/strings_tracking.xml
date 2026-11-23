@@ -32,7 +32,6 @@
     <string name="tracking_edit">编辑</string>
     <string name="tracking_remove">从媒体库移除</string>
     <string name="tracking_add">加入媒体库</string>
-    <string name="tracking_dialog_title">在你的媒体库中</string>
     <string name="tracking_list">列表</string>
     <string name="tracking_score">评分</string>
     <string name="tracking_no_score">未评分</string>
@@ -43,7 +42,6 @@
     <string name="tracking_notes">备注</string>
     <string name="tracking_follow">关注新集</string>
     <string name="tracking_follow_hint">新集会出现在动态和通知中</string>
-    <string name="tracking_rules">看完一集会移到第一个列表，已完结剧集的最后一集会移到已完成。</string>
     <string name="tracking_remove_title">从媒体库移除 %1$s？</string>
     <string name="tracking_remove_body">它的列表、评分、日期和备注将被删除，并取消关注。</string>
     <string name="tracking_stats_works">作品</string>
@@ -61,4 +59,22 @@
     <string name="tracking_scale_100">100 分制</string>
     <string name="tracking_scale_5">5 星</string>
     <string name="tracking_scale_3">3 个表情</string>
+    <string name="tracking_word_1">极差</string>
+    <string name="tracking_word_2">很糟</string>
+    <string name="tracking_word_3">很差</string>
+    <string name="tracking_word_4">差</string>
+    <string name="tracking_word_5">一般</string>
+    <string name="tracking_word_6">尚可</string>
+    <string name="tracking_word_7">好</string>
+    <string name="tracking_word_8">很好</string>
+    <string name="tracking_word_9">极好</string>
+    <string name="tracking_word_10">杰作</string>
+    <string name="tracking_progress_of">%1$d / %2$d</string>
+    <string name="tracking_add_note">添加备注</string>
+    <string name="tracking_repeats_less">减少一次</string>
+    <string name="tracking_repeats_more">增加一次</string>
+    <string name="tracking_stats_lists">列表</string>
+    <string name="tracking_stats_rated">%1$d 个评分</string>
+    <string name="tracking_stats_completed_count">完成 %1$d 部</string>
+    <string name="tracking_stats_rated_mean">%1$d 个评分 · 平均 %2$s</string>
 </resources>

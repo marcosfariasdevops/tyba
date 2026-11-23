@@ -32,7 +32,6 @@
     <string name="tracking_edit">Edit</string>
     <string name="tracking_remove">Remove from library</string>
     <string name="tracking_add">Add to library</string>
-    <string name="tracking_dialog_title">In your library</string>
     <string name="tracking_list">List</string>
     <string name="tracking_score">Score</string>
     <string name="tracking_no_score">No score</string>
@@ -43,13 +42,12 @@
     <string name="tracking_notes">Notes</string>
     <string name="tracking_follow">Follow new episodes</string>
     <string name="tracking_follow_hint">New episodes reach the Feed and notifications</string>
-    <string name="tracking_rules">Finishing an episode moves it to the first list, and the last episode of an ended series to Completed.</string>
     <string name="tracking_remove_title">Remove %1$s from your library?</string>
     <string name="tracking_remove_body">Its list, score, dates and notes go, and it is no longer followed.</string>
     <string name="tracking_stats_works">Works</string>
     <string name="tracking_stats_entries">Episodes and chapters finished</string>
     <string name="tracking_stats_mean">Mean score</string>
-    <string name="tracking_stats_scores">Scores</string>
+    <string name="tracking_stats_scores">Score distribution</string>
     <string name="tracking_stats_years">Completed per year</string>
     <string name="tracking_stats_none">Nothing scored yet</string>
     <string name="tracking_auto">Track series you watch</string>
@@ -61,4 +59,22 @@
     <string name="tracking_scale_100">100 points</string>
     <string name="tracking_scale_5">5 stars</string>
     <string name="tracking_scale_3">3 faces</string>
+    <string name="tracking_word_1">Appalling</string>
+    <string name="tracking_word_2">Horrible</string>
+    <string name="tracking_word_3">Very bad</string>
+    <string name="tracking_word_4">Bad</string>
+    <string name="tracking_word_5">Average</string>
+    <string name="tracking_word_6">Fine</string>
+    <string name="tracking_word_7">Good</string>
+    <string name="tracking_word_8">Very good</string>
+    <string name="tracking_word_9">Great</string>
+    <string name="tracking_word_10">Masterpiece</string>
+    <string name="tracking_progress_of">%1$d of %2$d</string>
+    <string name="tracking_add_note">Add a note</string>
+    <string name="tracking_repeats_less">One fewer</string>
+    <string name="tracking_repeats_more">One more</string>
+    <string name="tracking_stats_lists">Lists</string>
+    <string name="tracking_stats_rated">%1$d rated</string>
+    <string name="tracking_stats_completed_count">%1$d completed</string>
+    <string name="tracking_stats_rated_mean">%1$d rated · mean %2$s</string>
 </resources>
