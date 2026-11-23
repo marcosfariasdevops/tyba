@@ -356,6 +356,78 @@ class ControllerTest {
         } finally { realScope.cancel() }
     }
 
+    @Test fun reloadKeepsTheSessionSpeed() = runTest {
+        val (l, e, c) = setup()
+        l.set(SpeedPref, 1.25f)
+        c.play(rss("a"))
+        assertEquals(1.25f, e.state.value.speed)
+        c.setSpeed(1.5f)
+        c.setAudioOnly(true)
+        assertEquals(2, e.loaded.size)
+        assertEquals(1.5f, e.state.value.speed)
+        c.play(rss("live", ContentType.LIVE))
+        assertEquals(1f, e.state.value.speed)
+        e.setSpeed(2f)
+        c.setAudioOnly(false)
+        assertEquals(1f, e.state.value.speed)
+    }
+
+    @Test fun reloadKeepsTheRelay() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        c.setAudioOnly(true)
+        assertEquals(2, e.loaded.size)
+        assertEquals(e.loaded.first().relay, e.loaded.last().relay)
+        assertEquals(c.nowPlaying.value?.relay, e.loaded.last().relay)
+    }
+
+    @Test fun eachLoadAppliesTheCaptionsPickAgain() = runTest {
+        val (_, e, c) = setup()
+        val tracks = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de-DE"))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        c.setAudioOnly(true)
+        assertEquals(2, e.loaded.size)
+        assertNull(e.state.value.selectedSubtitle)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        c.setAudioOnly(false)
+        e.state.update { it.copy(subtitleTracks = tracks, selectedSubtitle = null) }
+        c.onState(e.state.value)
+        assertEquals("2", e.state.value.selectedSubtitle)
+    }
+
+    @Test fun aNewItemStartsAFreshSession() = runTest {
+        var now = 1_000_000L
+        val l = testLibrary(clock = { now })
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
+            val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
+            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            for (i in 0..12) { c.onState(playing); now += 1_000 }
+            assertEquals(1, e.seeks.size)
+            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v2", ContentType.VIDEO, "t", "https://e/v2")) }
+            assertEquals(listOf("v1"), l.db.watchSessions().list().map { it.itemId })
+            for (i in 0..12) { c.onState(playing); now += 1_000 }
+            assertEquals(2, e.seeks.size)
+            withContext(Dispatchers.Default) { c.close() }
+            assertEquals(listOf("v1", "v2"), l.db.watchSessions().list().map { it.itemId }.sorted())
+        } finally { realScope.cancel() }
+    }
+
+    @Test fun closeEndsTheSession() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("a"))
+        c.close()
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 9_000, durationMillis = 60_000))
+        c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 9_000, durationMillis = 60_000))
+        assertEquals(0, l.row("a")?.positionMillis)
+    }
+
     @Test fun captionLanguageCarriesToNextItem() = runTest {
         val (l, e, c) = setup()
         val tracks = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de-DE"))

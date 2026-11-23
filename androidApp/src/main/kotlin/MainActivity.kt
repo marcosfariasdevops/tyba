@@ -65,7 +65,7 @@ class MainActivity : FragmentActivity() {
             val downloads = AndroidDownloads.get(applicationContext)
             val controller = PlayerController(lib, platform.engine, MainScope())
             downloads.watchPlayback(controller, MainScope(), lib.clock)
-            Diagnostics.watchPlayback(controller, MainScope())
+            Diagnostics.watchPlayback(controller.nowPlaying, MainScope())
             PlayerUi(lib, controller, platform, downloads)
         }.also { player = it }
         platform.attach(this)

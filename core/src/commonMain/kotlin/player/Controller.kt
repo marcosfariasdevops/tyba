@@ -131,23 +131,15 @@ public class PlayerController(
         combine(nowPlaying, engine.state) { np, s -> np?.let { controlState(it, s) } }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val played = ArrayDeque<PlayItem>()
-    private val handled = mutableSetOf<Segment>()
     internal var actions: Map<SegmentCategory, SegmentAction> = emptyMap()
         private set
     private var queueHasNext = false
     private var queueHasPrevious = false
-    private var wasPlaying = false
-    private var lastRecordMillis = 0L
-    private val meter = WatchMeter()
-    private var sessionStartMillis = 0L
+    private var session: PlaybackSession? = null
     private var loadJob: Job? = null
     private val _loop = MutableStateFlow(false)
     /** Replay the current item when it ends instead of moving on in the queue. */
     public val loop: StateFlow<Boolean> = _loop.asStateFlow()
-    private var subtitleLanguage = ""
-    private var subtitleApplied = false
-    /** The machine-translated track, already made readable by the engine; [reload] reuses it. */
-    private var preparedTranslation: Subtitle? = null
     /** Names the machine-translated track by its language tag; the UI sets it to a localised label. */
     public var translatedLabel: (String) -> String = { it }
 
@@ -218,18 +210,13 @@ public class PlayerController(
         saveSession()
         // why: the previous item must not keep playing under this item's loading state or error
         engine.pause()
-        meter.reset()
-        sessionStartMillis = library.clock()
         if (push && current != null) {
             played.addLast(current.item)
             if (played.size > PLAYED_CAP) played.removeFirst()
         }
         updateNavigation()
         _nowPlaying.value = NowPlaying(item)
-        handled.clear()
-        wasPlaying = false
-        subtitleApplied = false
-        lastRecordMillis = library.clock()
+        val s = PlaybackSession(item, library.clock()).also { session = it }
         var index: Int? = null
         try {
             val (r, segments) = coroutineScope {
@@ -244,15 +231,19 @@ public class PlayerController(
             val part = r.detail?.parts?.getOrNull(index ?: -1)
             val start = startMillis ?: if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
-            subtitleLanguage = p.subtitleLanguage
+            s.subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
-            preparedTranslation = translation
+            s.translation = translation
             val relay = if (r.local != null || item.source == RSS_SOURCE) null else library.sourceRelay.proxyFor(item.source)
-            val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation)).copy(relay = relay)
-            engine.load(source)
-            engine.setSpeed(p.speed)
-            if (autoplay) engine.play() else engine.pause()
-            _nowPlaying.value = NowPlaying(item, false, null, r.detail, streams, segments, p.live, p.quality, p.audioLanguage, p.audioOnly, r.local != null, translation?.language, index, p.audioQuality, r.transcript, relay)
+            val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation))
+            s.relay = relay
+            s.speed = p.speed
+            apply(s, source, autoplay)
+            _nowPlaying.value = NowPlaying(
+                item = item, loading = false, error = null, detail = r.detail, streams = streams, segments = segments, live = p.live,
+                quality = p.quality, audioLanguage = p.audioLanguage, audioOnly = p.audioOnly, offline = r.local != null,
+                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay,
+            )
             updateNavigation()
             if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
@@ -264,9 +255,18 @@ public class PlayerController(
         }
     }
 
+    /** Loads [source] for [s]: through its relay, at its speed, its captions pick applied anew once the tracks arrive; playing when [play]. */
+    private fun apply(s: PlaybackSession, source: MediaSource, play: Boolean) {
+        s.subtitleApplied = false
+        engine.load(source.copy(relay = s.relay))
+        engine.setSpeed(s.speed)
+        if (play) engine.play() else engine.pause()
+    }
+
     private suspend fun saveSession() {
         val np = _nowPlaying.value ?: return
-        library.recordWatch(np.item, sessionStartMillis, meter.watchedMillis)
+        val s = session ?: return
+        library.recordWatch(np.item, s.startedAtMillis, s.meter.watchedMillis)
     }
 
     private suspend fun saveProgress() {
@@ -336,6 +336,7 @@ public class PlayerController(
         if (_nowPlaying.value?.live == true) return
         val v = speed.coerceIn(SPEEDS.first(), SPEEDS.last())
         engine.setSpeed(v)
+        session?.speed = v
         scope.launch { library.set(SpeedPref, v) }
     }
 
@@ -375,15 +376,10 @@ public class PlayerController(
     private fun reload() {
         val np = _nowPlaying.value ?: return
         val streams = np.streams ?: return
-        val s = engine.state.value
-        val translation = np.subtitleTranslation?.let { preparedTranslation }
-        runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, s.positionMillis, translation, np.audioQuality).copy(relay = np.relay) }
-            .onSuccess {
-                subtitleApplied = false
-                engine.load(it)
-                engine.setSpeed(if (np.live) 1f else s.speed)
-                if (s.playing) engine.play() else engine.pause()
-            }
+        val s = session ?: return
+        val es = engine.state.value
+        runCatching { buildSource(titled(np), streams, np.quality, np.audioLanguage, np.audioOnly, es.positionMillis, np.subtitleTranslation?.let { s.translation }, np.audioQuality) }
+            .onSuccess { apply(s, it, play = es.playing) }
             .onFailure { scope.launch { _notices.emit(PlayerNotice.Failed(it.errorText())) } }
     }
 
@@ -392,8 +388,10 @@ public class PlayerController(
     /** Shows captions [trackId] (null: off) and remembers its language for the next items. */
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
-        subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
-        scope.launch { library.set(SubtitlesLanguagePref, subtitleLanguage) }
+        val s = session ?: return
+        s.subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
+        val language = s.subtitleLanguage
+        scope.launch { library.set(SubtitlesLanguagePref, language) }
     }
 
     /**
@@ -403,17 +401,18 @@ public class PlayerController(
     public fun translateSubtitles(language: String) {
         val np = _nowPlaying.value ?: return
         val streams = np.streams ?: return
+        val s = session ?: return
         val own = subtitleTrack(engine.state.value, language)
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
-        subtitleLanguage = language
+        s.subtitleLanguage = language
         scope.launch { library.set(SubtitlesLanguagePref, language) }
         if (np.subtitleTranslation == language) { own?.let { engine.selectSubtitle(it.id) }; return }
         scope.launch {
             val sub = translatedSubtitle(streams, language, translatedLabel(language))?.let { prepared(listOf(it), streams.playerHeaders).single() }
             // why: the user may have moved to another item while the captions were prepared
             if (_nowPlaying.value?.item != np.item) return@launch
-            preparedTranslation = sub
+            session?.translation = sub
             _nowPlaying.update { it?.copy(subtitleTranslation = language) }
             reload()
         }
@@ -425,8 +424,8 @@ public class PlayerController(
         selectSubtitle(if (s.selectedSubtitle != null) null else (subtitleTrack(s) ?: s.subtitleTracks.firstOrNull())?.id)
     }
 
-    private fun subtitleTrack(s: EngineState, language: String = subtitleLanguage): Track? {
-        val want = primary(language).orEmpty().ifEmpty { return null }
+    private fun subtitleTrack(s: EngineState, language: String? = session?.subtitleLanguage): Track? {
+        val want = primary(language.orEmpty()).orEmpty().ifEmpty { return null }
         val matches = s.subtitleTracks.filter { primary(it.language) == want }
         // why: the translated track is added last; once loaded it is the one asked for
         return if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) matches.lastOrNull() else matches.firstOrNull()
@@ -459,41 +458,41 @@ public class PlayerController(
         sleepTimer.cancel()
         saveProgress()
         saveSession()
-        meter.reset()
+        session = null
         engine.stop()
         _nowPlaying.value = null
-        wasPlaying = false
     }
 
-    internal suspend fun onState(s: EngineState) {
+    internal suspend fun onState(es: EngineState) {
         val np = _nowPlaying.value ?: return
-        if (np.loading || np.error != null || !s.loaded) return
-        if (!subtitleApplied && s.subtitleTracks.isNotEmpty()) {
-            subtitleApplied = true
-            subtitleTrack(s)?.let { engine.selectSubtitle(it.id) }
+        if (np.loading || np.error != null || !es.loaded) return
+        val s = session ?: return
+        if (!s.subtitleApplied && es.subtitleTracks.isNotEmpty()) {
+            s.subtitleApplied = true
+            subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
         }
-        if (!s.started) return
+        if (!es.started) return
         val now = library.clock()
-        meter.tick(now, s.playing && !s.buffering)
-        val paused = wasPlaying && !s.playing
-        wasPlaying = s.playing
-        if (paused || (s.playing && now - lastRecordMillis >= RECORD_EVERY_MILLIS)) {
-            lastRecordMillis = now
-            if (!np.live) record(np, s.positionMillis, s.durationMillis)
+        s.meter.tick(now, es.playing && !es.buffering)
+        val paused = s.wasPlaying && !es.playing
+        s.wasPlaying = es.playing
+        if (paused || (es.playing && now - s.lastRecordMillis >= RECORD_EVERY_MILLIS)) {
+            s.lastRecordMillis = now
+            if (!np.live) record(np, es.positionMillis, es.durationMillis)
             saveSession()
         }
         if (np.live) return
         // why: while a seek settles the engine still reports the position before it, so a skip there lands at the wrong time
-        if (!s.playing || s.buffering) return
-        when (val d = decideSkip(s.positionMillis, np.segments, actions, handled)) {
+        if (!es.playing || es.buffering) return
+        when (val d = decideSkip(es.positionMillis, np.segments, actions, s.handled)) {
             SkipDecision.None -> {}
             is SkipDecision.Skip -> {
-                handled += d.segment
-                println("(tyba.player) skip ${d.segment.category} at ${s.positionMillis}ms to ${d.toMillis}ms")
+                s.handled += d.segment
+                println("(tyba.player) skip ${d.segment.category} at ${es.positionMillis}ms to ${d.toMillis}ms")
                 engine.seekTo(d.toMillis)
                 _notices.emit(PlayerNotice.Skipped(d.segment))
             }
-            is SkipDecision.Ask -> { handled += d.segment; _notices.emit(PlayerNotice.AskSkip(d.segment)) }
+            is SkipDecision.Ask -> { s.handled += d.segment; _notices.emit(PlayerNotice.AskSkip(d.segment)) }
         }
     }
 
@@ -502,7 +501,7 @@ public class PlayerController(
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
                 if (sleepTimer.itemEnded()) { saveSession(); return }
-                if (_loop.value && !np.live) { handled.clear(); engine.seekTo(0); engine.play(); return }
+                if (_loop.value && !np.live) { session?.handled?.clear(); engine.seekTo(0); engine.play(); return }
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
                 record(np, d, d)

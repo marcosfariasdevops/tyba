@@ -88,7 +88,7 @@ fun main() {
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }
     val controller = PlayerController(library, platform.engine, scope)
-    Diagnostics.watchPlayback(controller, scope)
+    Diagnostics.watchPlayback(controller.nowPlaying, scope)
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
     val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply { start(); watchPlayback(controller, scope, library.clock) }
     val player = PlayerUi(library, controller, platform, downloads)
