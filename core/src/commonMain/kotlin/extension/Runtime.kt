@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.QuickJsException
+import com.dokar.quickjs.QuickJsInterruptedException
 import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
@@ -126,7 +127,11 @@ public class ExtensionRuntime private constructor(
     public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
 
     private suspend fun implements(fn: String): Boolean = withContext(dispatcher) {
-        js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+        try {
+            js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+        } catch (e: QuickJsInterruptedException) {
+            throw ExtensionRejected("${manifest.id}.$fn timed out")
+        }
     }
     public suspend fun creator(id: String): Creator = call("creator", JsonPrimitive(id))
     public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
@@ -181,6 +186,9 @@ public class ExtensionRuntime private constructor(
             withTimeoutOrNull(callTimeoutMillis) {
                 try {
                     js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+                } catch (e: QuickJsInterruptedException) {
+                    // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
+                    throw ExtensionRejected("${manifest.id}.$fn timed out")
                 } catch (e: QuickJsException) {
                     if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
                     throw e
@@ -223,6 +231,7 @@ public class ExtensionRuntime private constructor(
             val responses = PendingResponses()
             try {
                 js.memoryLimit = MEMORY_LIMIT
+                js.evaluationTimeoutMillis = callTimeoutMillis
                 js.define("__host") {
                     asyncFunction("fetch") { args ->
                         responses.put(lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))))
@@ -236,7 +245,11 @@ public class ExtensionRuntime private constructor(
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
-                js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                try {
+                    js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                } catch (e: QuickJsInterruptedException) {
+                    throw ExtensionRejected("${ext.manifest.id}: load timed out")
+                }
                 return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images)
             } catch (e: Throwable) {
                 js.close()

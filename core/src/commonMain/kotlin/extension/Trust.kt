@@ -10,8 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
@@ -58,8 +56,8 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
     val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
     fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
     // why: the signature covers the downloaded bytes, so keep them raw
-    val manifestBytes = http.get(resolve(entry.manifest)).readRawBytes()
-    val bundleBytes = http.get(resolve(entry.bundle)).readRawBytes()
+    val manifestBytes = http.getCapped(resolve(entry.manifest), MAX_BYTES)
+    val bundleBytes = http.getCapped(resolve(entry.bundle), MAX_BYTES)
     val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
     val m = verified.manifest
     return db.useWriterConnection { tx ->
@@ -184,6 +182,8 @@ public data class RestoreRepo(val url: String, val fingerprint: String, val stat
 
 internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->
     if (r.url == LOCAL_REPO) return@mapNotNull null
+    // why: a backup is untrusted input; an http or odd-shaped url must not be pinned by "trusted by default"
+    if (runCatching { normalizeRepoUrl(r.url) }.getOrNull() != r.url) return@mapNotNull null
     val presented = runCatching { decodeKey(r.publicKey) }.getOrNull() ?: return@mapNotNull null
     val pinned = db.extensions().repo(r.url)?.publicKey?.let(::decodeKey)
     val status = when (checkRepoKey(pinned, presented)) {

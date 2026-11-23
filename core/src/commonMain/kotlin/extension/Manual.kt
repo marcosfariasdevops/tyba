@@ -8,7 +8,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
 
 
-private const val MAX_BYTES = 16 * 1024 * 1024
+internal const val MAX_BYTES = 16 * 1024 * 1024
 
 public class UnsignedExtension(public val manifest: Manifest, public val manifestBytes: ByteArray, public val bundleBytes: ByteArray)
 
