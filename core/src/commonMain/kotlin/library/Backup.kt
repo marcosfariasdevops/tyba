@@ -359,10 +359,11 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
     var dropped = 0
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            db.subscriptions().deleteAll()
-            db.groups().deleteAll()
-            db.subscriptions().insertIgnore(b.subscriptions.map { it.toEntity() })
             val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
+            // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
+            db.subscriptions().list().filter { it.key !in present }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
+            db.groups().deleteAll()
+            b.subscriptions.forEach { db.subscriptions().upsert(it.toEntity()) }
             val restored = mutableListOf<Pair<Long, BGroup>>()
             for (g in b.groups) {
                 val id = db.groups().insert(g.toEntity())
