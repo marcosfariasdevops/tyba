@@ -220,7 +220,13 @@ public data class HistoryEntry(
     val deviceName: String? = null,
     /** The series, section and number when the item is an entry (API 1.24.0); null otherwise. */
     @ColumnInfo(name = "episode") val entry: EntryRef? = null,
-)
+) {
+    /** For a comic chapter (API 1.26.0, ADR 0069): the page last seen, 0-based; [positionMillis] holds it, never a time. */
+    val pageIndex: Int get() = positionMillis.toInt()
+
+    /** For a comic chapter: how many pages it has, null when unknown; [durationMillis] holds it. */
+    val pageCount: Int? get() = durationMillis?.toInt()
+}
 
 @Entity(tableName = "part_progress", primaryKeys = ["source", "itemId", "partId"])
 public data class PartProgress(

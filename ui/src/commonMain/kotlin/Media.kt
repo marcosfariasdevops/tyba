@@ -239,6 +239,7 @@ internal fun Thumbnail(
             type == ContentType.PODCAST -> Icons.Default.Mic
             type == ContentType.MUSIC -> Icons.Default.MusicNote
             type == ContentType.LIVE -> Icons.Default.Sensors
+            type == ContentType.COMIC -> Icons.Default.AutoStories
             else -> Icons.Default.PlayArrow
         }
         // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place

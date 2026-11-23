@@ -30,6 +30,7 @@
     <string name="type_live">直播</string>
     <string name="type_podcast">播客</string>
     <string name="type_music">音乐</string>
+    <string name="type_comic">漫画</string>
     <string name="source_rss">播客 / RSS</string>
     <string name="layout_title">布局</string>
     <string name="layout_auto">自动</string>
