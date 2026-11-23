@@ -10,6 +10,12 @@ class ScreenshotNameTest {
 
     @Test fun exactName() = assertEquals("tyba-20261118-142233.png", screenshotName(at, ZoneOffset.UTC))
 
+    @Test fun freeNameAppendsCounter() {
+        val taken = mutableSetOf("tyba-20261118-142233.png", "tyba-20261118-142233-1.png")
+        assertEquals("tyba-20261118-142233-2.png", freeScreenshotName(at, ZoneOffset.UTC) { it in taken })
+        assertEquals("tyba-20261118-142233.png", freeScreenshotName(at, ZoneOffset.UTC) { false })
+    }
+
     @Test fun sameDigitsUnderArabicLocale() {
         val old = Locale.getDefault()
         try {
