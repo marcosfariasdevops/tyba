@@ -109,6 +109,8 @@ public data class NowPlaying(
     val episodes: List<Item> = emptyList(),
     /** True when no episode is known to follow the playing one: the last of its season, and the season is the last. */
     val lastEpisode: Boolean = false,
+    /** Where the next page of [episodes] starts; null once the whole season is loaded. */
+    val episodesCursor: String? = null,
 ) {
     /** 0-based index of the playing episode in [episodes], or null. */
     val episodeIndex: Int? get() = episodes.indexOfFirst { it.id == item.itemId }.takeIf { it >= 0 }
@@ -194,19 +196,19 @@ public class PlayerController(
     /** Loads the season of the playing episode into [NowPlaying.episodes]; a failure leaves the list empty, playback goes on. */
     private suspend fun loadEpisodes(item: PlayItem, ref: EpisodeRef) {
         val seasonId = ref.seasonId ?: return
-        var items = library.cachedSeasonEpisodes(item.source, ref.seriesId, seasonId)?.items.orEmpty()
-        var more = false
+        val cached = library.cachedSeasonEpisodes(item.source, ref.seriesId, seasonId)
+        var items = cached?.items.orEmpty()
+        var cursor = cached?.nextCursor
         try {
             if (items.none { it.id == item.itemId }) {
                 items = emptyList()
-                var cursor: String? = null
+                cursor = null
                 var pages = 0
                 do {
                     val page = library.seasonEpisodes(item.source, ref.seriesId, seasonId, cursor)
                     items = items + page.items
                     cursor = page.nextCursor
                 } while (cursor != null && items.none { it.id == item.itemId } && ++pages < EPISODE_PAGES_MAX)
-                more = cursor != null
             }
         } catch (e: CancellationException) {
             throw e
@@ -214,12 +216,42 @@ public class PlayerController(
             println("(tyba.player) season ${ref.seriesId}/$seasonId failed: ${e.errorText()}")
             return
         }
-        val episodes = items.map { it.copy(episode = it.episode ?: ref) }
-        val at = episodes.indexOfFirst { it.id == item.itemId }
-        val last = at >= 0 && at == episodes.lastIndex && !more &&
-            library.seriesInfo(item.source, ref.seriesId).series.seasons.lastOrNull()?.id.let { it == null || it == seasonId }
-        _nowPlaying.update { if (it?.item?.source == item.source && it.item.itemId == item.itemId) it.copy(episodes = episodes, lastEpisode = last) else it }
+        val episodes = items.map { it.copy(episode = it.episode ?: ref) }.distinctBy { it.id }
+        val last = isLastEpisode(item, ref, seasonId, episodes, cursor)
+        _nowPlaying.update { if (it?.item?.source == item.source && it.item.itemId == item.itemId) it.copy(episodes = episodes, lastEpisode = last, episodesCursor = cursor) else it }
         updateNavigation()
+    }
+
+    private suspend fun isLastEpisode(item: PlayItem, ref: EpisodeRef, seasonId: String, episodes: List<Item>, cursor: String?): Boolean {
+        val at = episodes.indexOfFirst { it.id == item.itemId }
+        return at >= 0 && at == episodes.lastIndex && cursor == null &&
+            library.seriesInfo(item.source, ref.seriesId).series.seasons.lastOrNull()?.id.let { it == null || it == seasonId }
+    }
+
+    private var moreEpisodes: Job? = null
+
+    /** Appends the next page of the playing episode's season to [NowPlaying.episodes]; nothing once all are loaded or while a page loads. A failure keeps the list. */
+    public fun loadMoreEpisodes() {
+        val np = _nowPlaying.value ?: return
+        val ref = np.episodeRef ?: return
+        val seasonId = ref.seasonId ?: return
+        val cursor = np.episodesCursor ?: return
+        if (moreEpisodes?.isActive == true) return
+        moreEpisodes = scope.launch {
+            val page = try {
+                library.seasonEpisodes(np.item.source, ref.seriesId, seasonId, cursor)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("(tyba.player) season ${ref.seriesId}/$seasonId page failed: ${e.errorText()}")
+                return@launch
+            }
+            val known = np.episodes.mapTo(HashSet()) { it.id }
+            val episodes = np.episodes + page.items.map { it.copy(episode = it.episode ?: ref) }.filter { known.add(it.id) }
+            val last = isLastEpisode(np.item, ref, seasonId, episodes, page.nextCursor)
+            _nowPlaying.update { if (it?.item == np.item && it.episodesCursor == cursor) it.copy(episodes = episodes, lastEpisode = last, episodesCursor = page.nextCursor) else it }
+            updateNavigation()
+        }
     }
 
     /** The episode after the playing one: the loaded list first, else [nextEpisode] (which crosses into the next season). A failing source ends playback quietly. */
