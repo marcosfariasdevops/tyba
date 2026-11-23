@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -52,7 +53,9 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -86,6 +89,7 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -408,9 +412,12 @@ internal fun SettingRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) = RowTile(stringResource(setting.title), hint, setting, modifier, onClick, enabled, leading, trailing)
 
+private class Toggle(val checked: Boolean, val onChange: (Boolean) -> Unit)
+
 @Composable
 private fun settingHint(setting: Setting): String? = setting.hint?.let { stringResource(it) }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RowTile(
     title: String,
@@ -421,6 +428,7 @@ private fun RowTile(
     enabled: Boolean,
     leading: (@Composable () -> Unit)?,
     trailing: @Composable RowScope.() -> Unit,
+    toggle: Toggle? = null,
 ) {
     val focus = LocalSettingFocus.current
     val target = focus.target
@@ -435,23 +443,36 @@ private fun RowTile(
         flash.animateTo(0f, tween(1_200))
         if (focus.target === target) focus.target = null
     }
-    Row(
-        Modifier.bringIntoViewRequester(requester).groupTile().drawBehind { drawRect(flashColor.copy(alpha = 0.28f * flash.value)) }.then(modifier).fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leading != null) Box(Modifier.padding(end = Spacing.lg)) { leading() }
-        // why: Material draws disabled content at 38% of its colour
-        Column(Modifier.weight(1f).padding(end = Spacing.lg).then(if (enabled) Modifier else Modifier.alpha(0.38f))) {
-            val help = setting?.help
-            if (help == null) Text(title, style = MaterialTheme.typography.bodyLarge)
-            else Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
-                HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
-            }
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val inGroup = LocalInGroup.current
+    val base = if (inGroup) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
+    val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = 0.28f * flash.value).compositeOver(base))
+    // why: Material draws disabled content at 38% of its colour; a row with no click of its own has no enabled state to do it, and a switch row is static to Material
+    val dim = if (enabled || onClick != null) Modifier else Modifier.alpha(0.38f)
+    val headline: @Composable () -> Unit = {
+        val help = setting?.help
+        if (help == null) Text(title)
+        else Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f, fill = false))
+            HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
         }
-        trailing()
+    }
+    val supporting: (@Composable () -> Unit)? = hint?.let { { Text(it) } }
+    val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
+    val lead = leading
+    val row = Modifier.bringIntoViewRequester(requester).then(modifier).fillMaxWidth().then(dim)
+    val padding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md)
+    val segmented = ListItemDefaults.segmentedColors(containerColor = colors.containerColor)
+    val shapes = ListItemDefaults.shapes(shape = MaterialTheme.shapes.extraSmall)
+    when {
+        // why: Material's checked list item announces a checkbox, a settings switch row is a switch
+        toggle != null -> ListItem(
+            headline, row.then(if (inGroup) Modifier.clip(MaterialTheme.shapes.extraSmall) else Modifier)
+                .toggleable(toggle.checked, enabled, role = Role.Switch, onValueChange = toggle.onChange),
+            supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors,
+        )
+        onClick != null && inGroup -> SegmentedListItem(onClick, shapes, row, enabled, colors = segmented, leadingContent = lead, trailingContent = trail, supportingContent = supporting, contentPadding = padding, content = headline)
+        onClick != null -> ListItem(onClick, row, enabled, shapes = shapes, leadingContent = lead, trailingContent = trail, supportingContent = supporting, colors = colors, contentPadding = padding, content = headline)
+        else -> ListItem(headline, row.then(if (inGroup) Modifier.clip(MaterialTheme.shapes.extraSmall) else Modifier), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors)
     }
 }
 
@@ -465,15 +486,11 @@ internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
 internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    SettingRow(title, hint, Modifier.toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange), enabled = enabled) {
-        Switch(checked, null, enabled = enabled)
-    }
+    RowTile(title, hint, null, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 @Composable
 internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) =
-    SettingRow(setting, hint, Modifier.toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange), enabled = enabled) {
-        Switch(checked, null, enabled = enabled)
-    }
+    RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 /** The switch of a [setting] that carries a boolean [Setting.pref]: it shows the stored value from the first frame and writes it on a toggle. */
 @Composable
