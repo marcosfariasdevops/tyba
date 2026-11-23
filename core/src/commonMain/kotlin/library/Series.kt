@@ -100,7 +100,7 @@ public suspend fun Library.nextEpisode(source: String, ref: EpisodeRef, currentI
     do {
         val page = seasonEpisodes(source, ref.seriesId, seasonId, cursor)
         for (item in page.items) {
-            if (found) return item
+            if (found) return item.copy(episode = item.episode ?: ref)
             if (item.id == currentId) found = true
         }
         cursor = page.nextCursor
@@ -114,7 +114,7 @@ private suspend fun Library.nextSeasonFirst(source: String, ref: EpisodeRef, sea
     val at = seasons.indexOfFirst { it.id == seasonId }
     if (at < 0) return null
     for (next in seasons.drop(at + 1)) {
-        seasonEpisodes(source, ref.seriesId, next.id).items.firstOrNull()?.let { return it }
+        seasonEpisodes(source, ref.seriesId, next.id).items.firstOrNull()?.let { return it.copy(episode = it.episode ?: ref.copy(seasonId = next.id, season = next.number, number = null)) }
     }
     return null
 }
