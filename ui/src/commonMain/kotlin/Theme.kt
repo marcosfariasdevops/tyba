@@ -191,7 +191,6 @@ internal object Sizes {
     val listCardRow = 480.dp // from this column width a list row becomes a card
     val layoutDialog = 360.dp // the layout button's dialog
     val menuMax = 360.dp // a dropdown taller than this scrolls
-    val twoPane = 1100.dp // from this content width a screen splits into two panes (Library Queue, group editor)
     val sidePanel = 360.dp // a supporting pane beside the main one (the player's panel, the Feed's View pane)
     val sidePanelMax = 640.dp // the widest the player's side panel is dragged to
     val playerColumnMax = 1000.dp // the details and comments under the video

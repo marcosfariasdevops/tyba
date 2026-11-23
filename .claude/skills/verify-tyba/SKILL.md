@@ -52,7 +52,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `tag <testTag>` | Clicks by test tag (`chips-more`, `key-add-<Action>`, `key-recorder`) |
 | `type <text>` / `submit <text>` | Types into the last text field on screen; `submit` also presses Enter |
 | `settings [category]` | Opens Settings (gear or rail item), then a category such as `Extensions`, `Language`, `Devices`, `Data & backup`, `Keyboard shortcuts` or `About` |
-| `library <section>` | Library tab, then `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
+| `library <section>` | Library tab (Back to the section list first on a phone), then `Updates`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
 | `subscriptions` | The Subscriptions button in the **Feed** top bar (run `click Feed` first when elsewhere) |
 | `chip <label>` | A Feed/Subscriptions filter chip, opening the overflow when needed |
 | `scroll <text>` | Scrolls the list that holds `<text>` until it shows |

@@ -13,7 +13,10 @@ import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
@@ -205,6 +208,15 @@ private fun SectionList(selected: LibrarySection, margin: Dp, onSelect: (Library
     }
 }
 
+private val NowPlayingBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
+
+// why: the now-playing pane snaps to the same widths as the Feed's View pane and the player's panel
+private val QueuePaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
+    PaneExpansionAnchor.Offset.fromEnd(480.dp),
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
+)
+
 @Composable
 private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
@@ -262,18 +274,37 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                     if (upNextRows.isEmpty()) sectionNote("none", l) { stringResource(Res.string.queue_empty) }
                     queueRows(l, upNextRows, dim = false)
                 }
-                if (current != null && width >= Sizes.twoPane) Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
-                        SectionHeader(stringResource(Res.string.queue_now_playing))
-                        MediaCard(
-                            current, { player.expanded = true }, Modifier.widthIn(max = Sizes.singleCardMax),
-                            large = true, queueActions = false,
-                        )
-                    }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                        val l = gridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
-                        MediaGrid(l, gridState) { played(l); upNext(l) }
-                    }
+                // why: the Queue sits inside Library's detail pane, and Material's directive reads the window, so the pane's own width decides whether now playing is a supporting pane beside the queue or a row in it
+                if (current != null && width >= Sizes.wideWindow) {
+                    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()).copy(maxHorizontalPartitions = 2)
+                    SupportingPaneScaffold(
+                        directive = directive,
+                        value = remember { NowPlayingBeside },
+                        mainPane = {
+                            AnimatedPane(Modifier.testTag("queue-main-pane")) {
+                                BoxWithConstraints(Modifier.fillMaxSize()) {
+                                    val l = gridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
+                                    MediaGrid(l, gridState) { played(l); upNext(l) }
+                                }
+                            }
+                        },
+                        supportingPane = {
+                            AnimatedPane(Modifier.preferredWidth(Sizes.sidePanel).testTag("queue-now-playing-pane")) {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
+                                    SectionHeader(stringResource(Res.string.queue_now_playing))
+                                    MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
+                                }
+                            }
+                        },
+                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = QueuePaneAnchors),
+                        paneExpansionDragHandle = { state ->
+                            val interaction = remember { MutableInteractionSource() }
+                            VerticalDragHandle(
+                                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("queue-pane-handle"),
+                                interactionSource = interaction,
+                            )
+                        },
+                    )
                 } else MediaGrid(layout, gridState) {
                     played(layout)
                     if (current != null) item(key = "now") {

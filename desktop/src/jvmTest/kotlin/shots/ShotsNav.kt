@@ -76,7 +76,13 @@ internal fun ComposeUiTest.openSubscriptions() = tap((hasText("Subscriptions") o
 internal fun ComposeUiTest.openGroups() { openSubscriptions(); clickDesc("Manage groups") }
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.library(section: String) { click("Library"); click(section) }
+internal fun ComposeUiTest.library(section: String) {
+    click("Library")
+    waitForIdle()
+    // why: on one pane Library opens on its start section, with the section list one Back away (#107)
+    if (onAllNodes(hasTestTag("library-list-pane")).fetchSemanticsNodes().isEmpty()) clickDesc("Back")
+    click(section)
+}
 
 /** Settings is a gear in a phone's top bar and a pinned rail item elsewhere; [label] and [category] are in the app's language. */
 @OptIn(ExperimentalTestApi::class)
