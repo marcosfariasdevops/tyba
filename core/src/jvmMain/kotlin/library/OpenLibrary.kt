@@ -6,7 +6,7 @@ import java.io.File
 
 public fun openLibrary(dataDir: File): Library {
     dataDir.mkdirs()
-    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba()).withNetwork().apply {
+    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir()).withNetwork().apply {
         syncDiscovery = MdnsDiscovery()
         platformDeviceName = hostName()
         platformDescription = desktopPlatform()
@@ -28,6 +28,10 @@ private fun hostName(): String =
         ?: runCatching { File("/etc/hostname").readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
         ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()
         ?: "Desktop"
+
+/** XDG_CACHE_HOME/tyba; in the Flatpak that is ~/.var/app/<id>/cache/tyba, which outlives the session, unlike its /tmp. */
+public fun desktopCacheDir(): File =
+    File(System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotEmpty() } ?: "${System.getProperty("user.home")}/.cache", "tyba")
 
 public fun desktopDataDir(): File =
     File(System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotEmpty() } ?: "${System.getProperty("user.home")}/.local/share", "tyba")

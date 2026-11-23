@@ -44,4 +44,17 @@
     <string name="autoload_explore">Explore</string>
     <string name="autoload_hint">On: the next page loads as you near the end of the list. Off: a Load more button asks for it. While a source is busy (refusing or slowing calls), its lists show the button anyway.</string>
     <string name="autoload_busy">Paused while this source is busy. Load more</string>
+    <string name="cache_reuse_pages">Reuse pages for</string>
+    <string name="cache_reuse_pages_hint">Channel tabs and Explore pages opened within this time, here or on a synced device, are shown without asking the source again. Pull to refresh still asks it.</string>
+    <string name="cache_reuse_headers">Reuse channel headers for</string>
+    <string name="cache_reuse_headers_hint">Channel headers and Explore's sections, which rarely change.</string>
+    <string name="cache_reuse_never">Never</string>
+    <plurals name="cache_reuse_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="cache_reuse_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
 </resources>

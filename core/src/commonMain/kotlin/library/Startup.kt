@@ -50,6 +50,7 @@ public fun Library.start(
     scope.launch {
         while (true) {
             attempt { pruneHistory() }
+            attempt { pruneCaches() }
             delay(1.days)
         }
     }

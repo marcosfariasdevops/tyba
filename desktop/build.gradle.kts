@@ -165,7 +165,7 @@ compose.desktop {
         // why: with no cap the heap grows to a quarter of RAM and never gives it back (1.9-3 GB measured, #8); 512m held at 2000 subscriptions
         // with no OOM, so 768m leaves headroom for image decodes. The periodic GC and free ratios return idle heap to the OS.
         // Keep scripts/portable.sh (which bypasses jvmArgs) in step.
-        jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30")
+        jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:+UseCompactObjectHeaders")
         // why: JDK 25 warns on, and a later JDK blocks, native calls (System.loadLibrary from bundled SQLite, JNA, Skiko) without it
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         nativeDistributions {

@@ -61,6 +61,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ReuseHeaders
+import io.gitlab.marcosfariasdev.tyba.core.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.core.library.WatchTier
 import io.gitlab.marcosfariasdev.tyba.core.library.channelUpdates
@@ -163,7 +165,21 @@ private fun SmartRows(library: Library) {
     Box(Modifier.testTag("smart-updates")) {
         SwitchRow(Setting.updatesSmart, library)
     }
+    ChoiceRow(Setting.cacheReusePages, library, ReusePages.entries.map { it to reuseLabel(it.minutes) })
+    ChoiceRow(Setting.cacheReuseHeaders, library, ReuseHeaders.entries.map { it to reuseLabel(it.minutes) })
 }
+
+@Composable
+private fun reuseLabel(minutes: Long): String = when {
+    minutes == 0L -> stringResource(Res.string.cache_reuse_never)
+    minutes < 60 -> pluralStringResource(Res.plurals.notify_every_minutes, minutes.toInt(), minutes.toInt())
+    minutes < DAY_MINUTES -> pluralStringResource(Res.plurals.notify_every_hours, (minutes / 60).toInt(), (minutes / 60).toInt())
+    minutes < WEEK_MINUTES -> pluralStringResource(Res.plurals.cache_reuse_days, (minutes / DAY_MINUTES).toInt(), (minutes / DAY_MINUTES).toInt())
+    else -> pluralStringResource(Res.plurals.cache_reuse_weeks, (minutes / WEEK_MINUTES).toInt(), (minutes / WEEK_MINUTES).toInt())
+}
+
+private const val DAY_MINUTES = 24 * 60L
+private const val WEEK_MINUTES = 7 * DAY_MINUTES
 
 @Composable
 private fun SourceCards(library: Library) {

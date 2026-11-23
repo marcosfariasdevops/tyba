@@ -85,4 +85,11 @@ class SearchCacheTest {
         val page = l.searchScoped(SearchCache({ 0L }), "q", listOf("yt.ext", "ytm.ext"))
         assertEquals(listOf("ytm.ext"), page.items.map { it.source })
     }
+
+    @Test fun keepsOnlyTheEntriesUsedLast() {
+        val cache = SearchCache({ 0L })
+        repeat(SEARCH_CACHE_ENTRIES + 1) { cache.put("q$it", "a.ext", emptyList(), null) }
+        assertTrue(!cache.isFresh("q0", "a.ext"))
+        assertTrue(cache.isFresh("q$SEARCH_CACHE_ENTRIES", "a.ext"))
+    }
 }

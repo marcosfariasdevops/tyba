@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.core.library.TRANSCRIPTS_DIR
 import io.gitlab.marcosfariasdev.tyba.core.library.podcastExtras
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -50,7 +51,7 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val base = podcastStreams(item)
     val vtt = extras?.transcriptVtt
     val track = vtt?.let {
-        val dir = File(System.getProperty("java.io.tmpdir"), "tyba-transcripts").apply { mkdirs() }
+        val dir = File(cacheDir, TRANSCRIPTS_DIR).apply { mkdirs() }
         val name = MessageDigest.getInstance("SHA-1").digest(item.itemId.encodeToByteArray()).joinToString("") { b -> "%02x".format(b) }
         val f = File(dir, "$name.vtt").apply { writeText(it) }
         Subtitle(f.path, "und", "Transcript", format = "vtt")

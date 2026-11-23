@@ -36,6 +36,8 @@ public class Library(
     public val pacers: Pacers = Pacers(),
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.core.sync.RelayPeers? = null,
+    /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
+    public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
 ) {
     /** Which sources go through a paired device now (ADR 0037). */
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay by lazy {

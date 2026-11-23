@@ -22,7 +22,6 @@ import java.security.MessageDigest
  * any other is read (local path, `file://`, or HTTP GET with [headers]), converted by forEngine and written to [dir] as
  * `<sha1(url)>.<ext>` (reused when it exists); on any failure the original track passes through. At most [parallelism] at a time, [timeoutMillis] each.
  */
-// shortcut: the cache dir is never pruned beyond the OS temp cleanup; upgrade when it grows noticeably.
 public suspend fun prepareSubtitles(
     subs: List<Subtitle>, headers: Map<String, String>, readable: Set<SubtitleFormat>,
     http: HttpClient, dir: File, parallelism: Int = 4, timeoutMillis: Long = 10_000,

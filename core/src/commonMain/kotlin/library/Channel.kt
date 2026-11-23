@@ -38,28 +38,13 @@ public data class TabPage(
     val nextCursor: String? = null,
 )
 
-private fun CreatorTab.cacheKey() = "tab:" + when (this) {
+internal fun CreatorTab.cacheKey() = "tab:" + when (this) {
     CreatorTab.VIDEOS -> "videos"
     CreatorTab.SHORTS -> "shorts"
     CreatorTab.LIVE -> "live"
     CreatorTab.PLAYLISTS -> "playlists"
     CreatorTab.COMMUNITY -> "community"
 }
-
-// why: a row that fails to decode (older schema of the JSON) counts as absent
-private suspend inline fun <reified T> Library.cacheGet(source: String, creatorId: String, key: String): T? {
-    val row = db.channelCache().get(source, creatorId, key) ?: return null
-    return try {
-        lenientJson.decodeFromString<T>(row.json)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
-}
-
-private suspend inline fun <reified T> Library.cachePut(source: String, creatorId: String, key: String, value: T) =
-    db.channelCache().put(ChannelCacheEntry(source, creatorId, key, lenientJson.encodeToString(value), clock()))
 
 private fun Creator.toInfo(source: String, avatarFallback: String? = null) =
     ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) }, tags = tags)
@@ -115,6 +100,8 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     val sub = db.subscriptions().get(source, creatorId)
     val local = ChannelInfo(source, creatorId, sub?.name ?: fallbackName ?: creatorId, url = sub?.url, avatar = sub?.avatar)
     if (!supportsCreator(source)) return local
+    // why: a header fetched here, or on a synced device, within the day stands in for the source (ADR 0062)
+    if (isFresh(source, creatorId, "creator", headersFreshMillis())) cachedChannelInfo(source, creatorId)?.let { return it.copy(avatar = it.avatar ?: local.avatar) }
     return try {
         val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
         cachePut(source, creatorId, "creator", c)

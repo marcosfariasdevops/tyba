@@ -6,7 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
+import coil3.PlatformContext
+import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import okio.Path.Companion.toOkioPath
+import java.io.File
 import coil3.intercept.Interceptor
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
@@ -31,9 +35,13 @@ internal fun DataSaverImageLoader(library: Library) {
                 add(CacheOnlyWhileBlocked(blocked))
                 add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
             }
-            // why: the default sizes the cache from available memory, and full-size decodes filled the desktop heap (#8)
-            .memoryCache { MemoryCache.Builder().maxSizeBytes(IMAGE_MEMORY_BYTES).build() }
+            .memoryCache { imageMemoryCache(context) }
+            // why: Coil's default disk cache is in the temp dir, which is RAM on a tmpfs and wiped with the Flatpak sandbox, so every session downloaded every image again (#134)
+            .diskCache { DiskCache.Builder().directory(File(library.cacheDir, "images").toOkioPath()).maxSizeBytes(IMAGE_DISK_BYTES).build() }
             .build() }
 }
 
-private const val IMAGE_MEMORY_BYTES = 96L * 1024 * 1024
+/** Decoded images kept in memory; sized per platform. */
+internal expect fun imageMemoryCache(context: PlatformContext): MemoryCache
+
+private const val IMAGE_DISK_BYTES = 256L * 1024 * 1024
