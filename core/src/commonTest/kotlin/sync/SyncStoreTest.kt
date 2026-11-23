@@ -181,6 +181,28 @@ class SyncStoreTest {
         assertEquals(pinned, b.library.db.extensions().repo("https://repo")?.publicKey)
     }
 
+    @Test fun aRowWhoseKeyDiffersFromItsClaimedKeyIsRejected() = runBlocking<Unit> {
+        val b = device("b")
+        val local = boolPref("device.sync.relay", PrefScope.DEVICE, false)
+        b.library.db.extensions().insertRepos(listOf(Repo("https://repo", "pinned")))
+        val r = b.store.apply(listOf(
+            Change("settings", """["theme"]""", 5, "a", false, """{"key":"device.sync.relay","value":"true"}"""),
+            Change("repos", """["https://evil/x"]""", 5, "a", false, """{"url":"https://repo","publicKey":"other","addedAtMillis":0}"""),
+        ))
+        assertEquals(2, r.rejected)
+        assertEquals(false, b.library.prefValue(local))
+        assertEquals("pinned", b.library.db.extensions().repo("https://repo")?.publicKey)
+    }
+
+    @Test fun aChangeTimedFarInTheFutureIsRejected() = runBlocking<Unit> {
+        val b = device("b")
+        val before = b.store.lastSeq()
+        val r = b.store.apply(listOf(Change("subscriptions", """["yt","c1"]""", Long.MAX_VALUE, "a", false, """{"source":"yt","channelId":"c1","name":"N"}""")))
+        assertEquals(1, r.rejected)
+        assertEquals(before, b.store.lastSeq())
+        assertNull(b.library.db.subscriptions().get("yt", "c1"))
+    }
+
     @Test fun aChangeNeverComesBackAsNewer() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")

@@ -87,6 +87,8 @@ class TunnelTest {
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("example.com", 22, lookup("93.184.215.14")) }.reason)
         assertTrue(isPublicAddress(InetAddress.getByName("100.128.0.1")))
         assertFalse(isPublicAddress(InetAddress.getByName("100.100.100.100")))
+        listOf("64:ff9b::a00:1", "2002:a00:1::1", "198.18.0.1", "198.19.255.1", "192.0.0.8").forEach { assertFalse(isPublicAddress(InetAddress.getByName(it)), it) }
+        assertTrue(isPublicAddress(InetAddress.getByName("64:ff9b::5db8:d70e")))
     }
 
     @Test fun `a member streams bytes through a relaying peer`() = runBlocking<Unit> {
