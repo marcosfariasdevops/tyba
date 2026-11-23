@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -33,6 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.ui.episodeMeta
+import io.gitlab.marcosfariasdev.tyba.ui.episodeNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -49,28 +50,9 @@ internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) -
 /** True when the side panel lists a season's episodes: an episode with no parts whose season has 2+ of them. */
 internal fun showsEpisodes(n: NowPlaying): Boolean = partPosition(n) == null && n.episodes.size >= 2
 
-/** 5 for 5.0, 12.5 for a special. */
-internal fun episodeNumberText(number: Double): String = if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
-
-/** "S2 E5" from what the ref knows, or null when it knows neither. */
-@Composable
-internal fun episodeCode(ref: EpisodeRef): String? {
-    val season = ref.season
-    val number = ref.number?.let(::episodeNumberText)
-    return when {
-        season != null && number != null -> stringResource(Res.string.player_episode_code, season, number)
-        season != null -> stringResource(Res.string.player_episode_season, season)
-        number != null -> stringResource(Res.string.player_episode_number, number)
-        else -> null
-    }
-}
-
 /** "Series title · S2 E5" for a playing episode, else null. */
 @Composable
-internal fun episodeLabel(n: NowPlaying): String? {
-    val ref = n.episodeRef ?: return null
-    return listOfNotNull(ref.seriesTitle.takeIf { it.isNotBlank() }, episodeCode(ref)).joinToString(" · ").ifEmpty { null }
-}
+internal fun episodeLabel(n: NowPlaying): String? = n.episodeRef?.let { episodeMeta(it) }?.ifEmpty { null }
 
 @Composable
 internal fun EpisodesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, modifier: Modifier) {

@@ -1,6 +1,3 @@
 <resources>
     <string name="a11y_episode_play">Play this episode</string>
-    <string name="player_episode_code">S%1$d E%2$s</string>
-    <string name="player_episode_season">S%1$d</string>
-    <string name="player_episode_number">E%1$s</string>
 </resources>

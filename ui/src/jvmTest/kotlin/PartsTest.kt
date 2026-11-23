@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
 import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
 import io.gitlab.marcosfariasdev.tyba.ui.player.partPosition
-import io.gitlab.marcosfariasdev.tyba.ui.player.episodeNumberText
+import io.gitlab.marcosfariasdev.tyba.ui.episodeNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.player.shownTab
 import io.gitlab.marcosfariasdev.tyba.ui.player.showsEpisodes
 import kotlin.test.Test
