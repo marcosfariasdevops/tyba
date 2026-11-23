@@ -28,20 +28,17 @@ public interface Progress {
     public companion object {
         /** From a history row's columns: [positionMillis] and [durationMillis] hold a page and a page count when [type] is a comic. */
         public fun of(type: ContentType, positionMillis: Long, durationMillis: Long?, finished: Boolean = false): Progress =
-            if (type == ContentType.COMIC) PageProgress(positionMillis, durationMillis, finished) else TimeProgress(type, positionMillis, durationMillis, finished)
+            if (type.paged) PageProgress(positionMillis, durationMillis, finished) else TimeProgress(type, positionMillis, durationMillis, finished)
 
         /** No row yet. */
         public fun none(type: ContentType): Progress = of(type, 0, null)
 
         /** True when the position has passed [FINISHED_FRACTION] of the length, or a comic is on its last page. */
         public fun reached(type: ContentType, positionMillis: Long, durationMillis: Long?): Boolean = when {
-            type == ContentType.LIVE -> false
-            type == ContentType.COMIC -> durationMillis != null && durationMillis > 0 && positionMillis >= durationMillis - 1
+            !type.resumes -> false
+            type.paged -> durationMillis != null && durationMillis > 0 && positionMillis >= durationMillis - 1
             else -> durationMillis != null && durationMillis > 0 && positionMillis >= durationMillis * FINISHED_FRACTION
         }
-
-        /** Whether the player seeks this type by time: not live, and not a comic, which opens in the reader. */
-        public fun seeksByTime(type: ContentType): Boolean = type != ContentType.LIVE && type != ContentType.COMIC
     }
 }
 
@@ -51,7 +48,7 @@ private class TimeProgress(val type: ContentType, val position: Long, val durati
         duration != null && duration > 0 && position > 0 -> (position.toFloat() / duration).coerceIn(0f, 1f)
         else -> null
     }
-    override val resumeMillis: Long = if (type == ContentType.LIVE || finished || position <= RESUME_MIN_MILLIS) 0 else position
+    override val resumeMillis: Long = if (!type.resumes || finished || position <= RESUME_MIN_MILLIS) 0 else position
     override val resumePage: Int = 0
     override val pageLabel: PageLabel? = null
 }

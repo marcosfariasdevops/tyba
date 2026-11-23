@@ -225,7 +225,7 @@ public data class HistoryEntry(
     val pageIndex: Int get() = positionMillis.toInt()
 
     // why: a comic's row holds its page count where the duration goes (ADR 0069), which is no length to show on a card
-    override val durationSeconds: Long? get() = durationMillis?.takeIf { type != ContentType.COMIC }?.let { it / 1000 }
+    override val durationSeconds: Long? get() = durationMillis?.takeIf { type.hasDuration }?.let { it / 1000 }
 
     /** For a comic chapter: how many pages it has, null when unknown; [durationMillis] holds it. */
     val pageCount: Int? get() = durationMillis?.toInt()

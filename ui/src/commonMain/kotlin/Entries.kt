@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.progress
+import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
@@ -92,6 +93,10 @@ internal fun entryLabel(terms: Terms, section: Int?, number: Double?): String? {
 /** "Series title · S2 E5" for an entry of [ref]. */
 @Composable
 internal fun entryMeta(ref: EntryRef, terms: Terms): String = listOfNotNull(ref.seriesTitle, entryLabel(terms, ref.section, ref.number)).joinToString(" · ")
+
+/** "Series title · S2 E5" for a playing entry, else null. */
+@Composable
+internal fun entryLabel(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
 
 /** The line under an item's title: an entry names its series and place, anything else its creator. */
 @Composable

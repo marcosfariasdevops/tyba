@@ -124,7 +124,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
                 add(ItemAction.Queue(state.queued))
             }
             // why: the menu has no retry or progress entry, so it offers only a fresh download; a comic chapter has no download kind yet (ADR 0069)
-            if (item.type != ContentType.COMIC && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
+            if (item.type.downloadable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
                 add(ItemAction.Download(DownloadOffer.AVAILABLE))
                 add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
             }

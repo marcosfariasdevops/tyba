@@ -165,7 +165,7 @@ internal fun SidePanel(
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)
             }
-            PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
+            PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, n.item.type, positionMillis, durationMillis, onSeek, content)
             PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
             PanelTab.BOOKMARKS -> BookmarksPanel(player.library, bookmarks, positionMillis, !isLive(n), onAddBookmark, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
@@ -205,6 +205,7 @@ internal fun chapterEndMillis(chapters: List<Chapter>, i: Int, durationMillis: L
 private fun ChapterList(
     chapters: List<Chapter>,
     fallbackThumbnail: String?,
+    type: ContentType,
     positionMillis: Long,
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
@@ -233,7 +234,7 @@ private fun ChapterList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    c.thumbnail ?: fallbackThumbnail, ContentType.VIDEO, Modifier.width(Sizes.chapterThumbnail),
+                    c.thumbnail ?: fallbackThumbnail, type, Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = end?.let { (it - start) / 1000 }, progress = progress, shape = MaterialTheme.shapes.small,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {

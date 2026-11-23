@@ -38,13 +38,14 @@ import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.archivable
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-private val RULE_TYPES = listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.PODCAST)
+private val RULE_TYPES = ContentType.entries.filter { it.archivable }
 
 /** The archive rules of ADR 0036, in order, with their editor. */
 @Composable
