@@ -45,7 +45,6 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -95,11 +94,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -525,12 +519,7 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (votes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            val colors = ToggleButtonDefaults.toggleButtonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+            val colors = ToggleButtonDefaults.tonalToggleButtonColors()
             votes.forEachIndexed { i, v ->
                 val (label, icon) = offerLook(v)
                 val shapes = when {
@@ -539,11 +528,7 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
                     else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                 }
                 val description = stringResource(label)
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                    tooltip = { PlainTooltip { Text(description) } },
-                    state = rememberTooltipState(),
-                ) {
+                Tip(description) {
                     ToggleButton(
                         v.on, { run(v) }, Modifier.height(ActionHeight).semantics { contentDescription = description },
                         shapes = shapes, colors = colors, contentPadding = PaddingValues(horizontal = Spacing.md),
@@ -557,7 +542,7 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
             else -> (full ?: audio)?.let { d ->
                 val (label, icon) = offerLook(d)
                 val text = stringResource(label)
-                FilledTonalButton({ run(d) }, weight.height(ActionHeight).semantics { contentDescription = text }, enabled = d.enabled) {
+                FilledTonalButton({ run(d) }, weight.height(ActionHeight), enabled = d.enabled) {
                     Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(text, maxLines = 1)
@@ -572,29 +557,33 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
 @Composable
 private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, modifier: Modifier, run: (ItemOffer) -> Unit) {
     var more by remember { mutableStateOf(false) }
-    val (fullLabel, fullIcon) = offerLook(full)
-    val fullText = stringResource(fullLabel)
+    val (_, fullIcon) = offerLook(full)
     val (_, audioIcon) = offerLook(audio)
     val moreText = stringResource(Res.string.item_menu_more_downloads)
     Box(modifier) {
         SplitButtonLayout(
             leadingButton = {
-                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight).semantics { contentDescription = fullText }, enabled = full.enabled) {
+                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight), enabled = full.enabled) {
                     Icon(fullIcon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(Res.string.dlmenu_download), maxLines = 1)
                 }
             },
             trailingButton = {
-                SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
-                    Icon(Icons.Default.ArrowDropDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize))
+                // why: the menu is anchored under the arrow that opens it
+                Box {
+                    Tip(moreText) {
+                        SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
+                            SplitArrow(more)
+                        }
+                    }
+                    DropdownMenu(more, { more = false }) {
+                        MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) { more = false; run(audio) }
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        DropdownMenu(more, { more = false }) {
-            MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) { more = false; run(audio) }
-        }
     }
 }
 
