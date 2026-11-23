@@ -1,12 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.ExpandedDockedSearchBar
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,7 +71,7 @@ internal fun BrowseSearchBar(
                 if (escape) collapse()
                 escape || session.suggestionKey(e, submit)
             },
-            placeholder = { Text(hint) },
+            placeholder = { SearchHint(hint) },
             leadingIcon = {
                 // why: Material puts the way out of a full-screen search view where the leading icon is
                 if (fullScreen && expanded) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), collapse)
@@ -87,13 +85,8 @@ internal fun BrowseSearchBar(
         )
     }
     val panel: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = { SearchScopePanel(session, ss, submit) }
-    AppBarWithSearch(
-        state = state,
-        inputField = inputField,
-        modifier = modifier,
-        actions = actions,
-        contentPadding = PaddingValues(horizontal = LocalShell.current.window.windowMargin),
-    )
+    val chrome = if (LocalShell.current.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    SearchTopBar(state, inputField, chrome, onBack = null, scroll = null, actions = actions, modifier = modifier)
     if (fullScreen) ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
     else ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
 }
