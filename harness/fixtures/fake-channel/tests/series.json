@@ -21,18 +21,18 @@
             "id": "fc-full",
             "name": "Fake Channel"
         },
-        "seasons": [
+        "sections": [
             {
                 "id": "s1",
                 "title": "Season 1",
                 "number": 1,
-                "episodeCount": 4
+                "entryCount": 4
             },
             {
                 "id": "s2",
                 "title": "Season 2",
                 "number": 2,
-                "episodeCount": 3
+                "entryCount": 3
             }
         ]
     }

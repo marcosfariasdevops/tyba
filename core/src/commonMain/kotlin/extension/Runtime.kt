@@ -157,11 +157,11 @@ public class ExtensionRuntime private constructor(
         else call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
     // why: extensions before API 1.20.0 lack suggestions; they offer none
     public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
-    // why: extensions before API 1.24.0 lack series; their sources have none
+    // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
     public suspend fun hasSeries(): Boolean = implements("series")
     public suspend fun series(id: String): Series = call("series", JsonPrimitive(id))
-    public suspend fun season(seriesId: String, seasonId: String, cursor: String? = null): Page<Item> =
-        call("season", JsonPrimitive(seriesId), JsonPrimitive(seasonId), cursor.js())
+    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null): Page<Item> =
+        call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js())
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

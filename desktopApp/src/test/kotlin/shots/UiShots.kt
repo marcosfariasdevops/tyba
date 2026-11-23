@@ -59,7 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.start
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -185,8 +185,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     }
 
     private fun item(s: String, id: String) = PlayItem(s, id, ContentType.VIDEO, "Playing now: a fairly long title that should wrap", "https://x/$id", "c1", "Linus Tech Notes", thumbs.thumb(3))
-    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, episode: EpisodeRef? = null) =
-        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", episode = episode)
+    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) =
+        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e -> runBlocking { e.library.setDensity(screen, d) }; settle() }
     private fun prefs(vararg s: Scenario): Steps = { e -> e.seed(*s); settle() }
@@ -369,7 +369,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-parts") { e -> fcOpen(e, "pt1"); expectText("Parts") }
         shot("player-episodes") { e -> fcOpen(e, "ep1"); expectText("Episodes") }
         shot("player-series-episode") { e ->
-            e.ui.open(fcItem("sr1-s2e2", "Episode 2", episode = EpisodeRef("sr1", "Fixture Show", "s2", 2, 2.0)))
+            e.ui.open(fcItem("sr1-s2e2", "Episode 2", entry = EntryRef("sr1", "Fixture Show", "s2", 2, 2.0)))
             expectText("Fixture Show · S2 E2")
             if (sizeName != "phone") { click("Episodes"); expectText("2. Episode 2") }
         }

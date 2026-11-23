@@ -4,7 +4,7 @@ Status: agreed 2026-11-17 (design interview). Decisions with trade-offs live in 
 
 ## What it is
 
-A content aggregator for **video, live and podcasts**, with the data model open to more types later. Public release targets the **Android APK** and **Flatpak** on Linux desktop. The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts and comics** (manga, webtoon, comics), with the data model open to more types later. Public release targets the **Android APK** and **Flatpak** on Linux desktop. The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 
@@ -26,7 +26,8 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ### Extensions
 - Capabilities: search, home feed, creator page (info, tabs: videos, shorts, live, playlists, community posts; members-only flag), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
 - An optional icon in the manifest, shown on search results; suggested items with the detail (API 1.3.0); chapter thumbnails and like counts (API 1.4.0); named feed sections such as Trending or Recent, shown on Browse (API 1.5.0).
-- Series with seasons (API 1.24.0): each episode is its own item, a series page lists seasons and watched episodes, and a series can be followed like a channel ([ADR 0066](adr/0066-series-and-seasons.md)). Continue carries on from the last watched episode, and every list names an episode's series ([ADR 0067](adr/0067-series-continue-from-history.md)).
+- Series with seasons (API 1.24.0): each episode is its own item, a series page lists seasons and watched episodes, and a series can be followed like a channel ([ADR 0066](adr/0066-series-and-seasons.md)). Continue carries on from the last watched episode, and every list names an episode's series ([ADR 0067](adr/0067-series-continue-from-history.md)). A series names its own terms (season and episode, volume and chapter, …) ([ADR 0068](adr/0068-series-in-generic-terms.md)).
+- Image sources (API 1.26.0): a comic work is a series of chapters made of page images, read in a reader with vertical, left-to-right and right-to-left modes, one page or a two-page spread by window size, and the page remembered ([ADR 0069](adr/0069-image-sources-and-the-reader.md)).
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
 - Later: comments, live chat, login.
 

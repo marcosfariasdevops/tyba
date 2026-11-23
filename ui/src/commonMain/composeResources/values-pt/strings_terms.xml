@@ -1,0 +1,27 @@
+<resources>
+    <string name="section_season_n">Temporada %1$d</string>
+    <string name="section_volume_n">Volume %1$d</string>
+    <string name="section_arc_n">Arco %1$d</string>
+    <string name="section_part_n">Parte %1$d</string>
+    <string name="section_season_short">T%1$d</string>
+    <string name="section_volume_short">Vol. %1$d</string>
+    <string name="section_arc_short">Arco %1$d</string>
+    <string name="section_part_short">Pt. %1$d</string>
+    <string name="entry_episode_short">E%1$s</string>
+    <string name="entry_chapter_short">Cap. %1$s</string>
+    <string name="entry_issue_short">#%1$s</string>
+    <string name="entry_track_short">F%1$s</string>
+    <string name="entry_label_join">%1$s %2$s</string>
+    <string name="entries_title_episode">Episódios</string>
+    <string name="entries_title_chapter">Capítulos</string>
+    <string name="entries_title_issue">Edições</string>
+    <string name="entries_title_track">Faixas</string>
+    <string name="series_empty_episode">Nenhum episódio ainda</string>
+    <string name="series_empty_chapter">Nenhum capítulo ainda</string>
+    <string name="series_empty_issue">Nenhuma edição ainda</string>
+    <string name="series_empty_track">Nenhuma faixa ainda</string>
+    <string name="entry_play_episode">Reproduzir este episódio</string>
+    <string name="entry_play_chapter">Ler este capítulo</string>
+    <string name="entry_play_issue">Ler esta edição</string>
+    <string name="entry_play_track">Reproduzir esta faixa</string>
+</resources>

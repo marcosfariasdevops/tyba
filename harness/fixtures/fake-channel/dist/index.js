@@ -40,14 +40,14 @@
   };
 
   const SHOW = { id: "sr1", title: "Fixture Show" };
-  const SEASONS = [{ id: "s1", title: "Season 1", number: 1, episodeCount: 4 }, { id: "s2", title: "Season 2", number: 2, episodeCount: 3 }];
+  const SECTIONS = [{ id: "s1", title: "Season 1", number: 1, entryCount: 4 }, { id: "s2", title: "Season 2", number: 2, entryCount: 3 }];
   const episode = (s, e) => video("sr1-s" + s + "e" + e, "Episode " + e, (2 - s) * 10 + (5 - e), {
-    episode: { seriesId: SHOW.id, seriesTitle: SHOW.title, seasonId: "s" + s, season: s, number: e },
+    entry: { seriesId: SHOW.id, seriesTitle: SHOW.title, sectionId: "s" + s, section: s, number: e },
   });
-  const seasonEpisodes = (seasonId) => {
-    const season = SEASONS.find((x) => x.id === seasonId);
-    if (!season) throw new Error("fake-channel: no season " + seasonId);
-    return Array.from({ length: season.episodeCount }, (_, i) => episode(season.number, i + 1));
+  const sectionEntries = (sectionId) => {
+    const section = SECTIONS.find((x) => x.id === sectionId);
+    if (!section) throw new Error("fake-channel: no section " + sectionId);
+    return Array.from({ length: section.entryCount }, (_, i) => episode(section.number, i + 1));
   };
   const showCard = { id: SHOW.id, type: "video", kind: "series", title: SHOW.title, url: BASE + "show/sr1", thumbnail: BASE + "thumb/sr1.jpg", creator: FC };
 
@@ -119,7 +119,7 @@
     posts: (id, cursor) => posts(cursor),
     feeds: () => [{ id: "trending", title: "Trending" }, { id: "recent", title: "Recent" }, { id: "views", title: "Most viewed" }, { id: "episodes", title: "Latest episodes" }],
     feed: (cursor, section) => section === "episodes"
-      ? { items: [showCard, ...seasonEpisodes("s2").reverse()] }
+      ? { items: [showCard, ...sectionEntries("s2").reverse()] }
       : cursor === "p2"
       ? { items: [7, 8, 9].map((n) => video(section + n, "More " + section + " " + n, n)) }
       : { items: [1, 2, 3, 4, 5, 6].map((n) => video(section + n, (section === "recent" ? "New upload " : section === "views" ? "Most viewed " : "Trending ") + n, n)), nextCursor: "p2" },
@@ -134,11 +134,11 @@
     series(id) {
       if (id !== SHOW.id) throw new Error("fake-channel: no series " + id);
       return { id: SHOW.id, title: SHOW.title, url: BASE + "show/sr1", poster: BASE + "thumb/sr1.jpg", banner: BASE + "banner.jpg",
-        description: "A fixture series with two seasons.", genres: ["Comedy", "Fixture"], year: 2025, ongoing: true, creator: FC, seasons: SEASONS };
+        description: "A fixture series with two seasons.", genres: ["Comedy", "Fixture"], year: 2025, ongoing: true, creator: FC, sections: SECTIONS };
     },
-    season(seriesId, seasonId, cursor) {
+    section(seriesId, sectionId, cursor) {
       if (seriesId !== SHOW.id) throw new Error("fake-channel: no series " + seriesId);
-      return { items: seasonEpisodes(seasonId) };
+      return { items: sectionEntries(sectionId) };
     },
     // a sponsor block across the Intro/Main part boundary (95 s): the seek bar colours it in both chapters
     segments: (source, itemId, url) => [{ startSeconds: 80, endSeconds: 140, category: "sponsor" }],

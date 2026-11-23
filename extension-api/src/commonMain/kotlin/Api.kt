@@ -1,14 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.extensionapi
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.24.0"
+public const val API_VERSION: String = "1.25.0"
 
 @Serializable
 public enum class Capability {
@@ -141,29 +143,43 @@ public object ItemKindSerializer : KSerializer<ItemKind> {
 }
 
 /**
- * Where an episode sits in its series (API 1.24.0). [seriesId] goes to `series(id)`, [seasonId] to `season(seriesId, seasonId, cursor)`.
- * [season] and [number] are what the source shows (S2 E5); [number] is decimal for specials such as 12.5.
+ * Where an entry (an episode, a chapter, a track) sits in its series (API 1.25.0, `EpisodeRef` before). [seriesId] goes to `series(id)`,
+ * [sectionId] to `section(seriesId, sectionId, cursor)`. [section] and [number] are what the source shows (S2 E5, Vol. 2 Ch. 5);
+ * [number] is decimal for specials such as 12.5.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-public data class EpisodeRef(
+public data class EntryRef(
     val seriesId: String,
     val seriesTitle: String,
-    val seasonId: String? = null,
-    val season: Int? = null,
+    @JsonNames("seasonId") val sectionId: String? = null,
+    @JsonNames("season") val section: Int? = null,
     val number: Double? = null,
 )
 
-/** One season of a [Series] (API 1.24.0). [id] goes to `season(seriesId, id, cursor)`. */
+/** One section of a [Series] (a season, a volume, an arc or a part; API 1.25.0, `Season` before). [id] goes to `section(seriesId, id, cursor)`. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-public data class Season(
+public data class Section(
     val id: String,
     val title: String,
     val number: Int? = null,
-    val episodeCount: Int? = null,
+    @JsonNames("episodeCount") val entryCount: Int? = null,
     val thumbnail: String? = null,
 )
 
-/** A series and its seasons in order (API 1.24.0), what `series(id)` returns. [ongoing]: null when the source does not say. */
+/** What a [Series] calls its sections (API 1.25.0). */
+public enum class SectionTerm(public val key: String) { SEASON("season"), VOLUME("volume"), ARC("arc"), PART("part") }
+
+/** What a [Series] calls its entries (API 1.25.0). */
+public enum class EntryTerm(public val key: String) { EPISODE("episode"), CHAPTER("chapter"), ISSUE("issue"), TRACK("track") }
+
+/**
+ * A series and its sections in order (API 1.25.0, `seasons` before), what `series(id)` returns. [ongoing]: null when the source does not say.
+ * [sectionLabel] and [entryLabel] name the terms (`season`, `volume`, `arc`, `part` and `episode`, `chapter`, `issue`, `track`);
+ * missing or unknown, the [type] decides, see [sectionTerm] and [entryTerm].
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class Series(
     val id: String,
@@ -177,10 +193,25 @@ public data class Series(
     val ongoing: Boolean? = null,
     val creator: CreatorRef? = null,
     val type: ContentType = ContentType.VIDEO,
-    val seasons: List<Season> = emptyList(),
+    @JsonNames("seasons") val sections: List<Section> = emptyList(),
+    val sectionLabel: String? = null,
+    val entryLabel: String? = null,
 )
 
-/** One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [episode] is set when it is one episode of a series. */
+/** What a content type calls the sections of a series when the series names no term: part for music, season otherwise. */
+public fun ContentType.defaultSectionTerm(): SectionTerm = if (this == ContentType.MUSIC) SectionTerm.PART else SectionTerm.SEASON
+
+/** What a content type calls the entries of a series when the series names no term: track for music, episode otherwise. */
+public fun ContentType.defaultEntryTerm(): EntryTerm = if (this == ContentType.MUSIC) EntryTerm.TRACK else EntryTerm.EPISODE
+
+/** The term for this series' sections: [Series.sectionLabel] when known, else the content type's default. */
+public fun Series.sectionTerm(): SectionTerm = SectionTerm.entries.firstOrNull { it.key == sectionLabel } ?: type.defaultSectionTerm()
+
+/** The term for this series' entries: [Series.entryLabel] when known, else the content type's default. */
+public fun Series.entryTerm(): EntryTerm = EntryTerm.entries.firstOrNull { it.key == entryLabel } ?: type.defaultEntryTerm()
+
+/** One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [entry] (API 1.25.0, `episode` before) is set when it is one entry of a series. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class Item(
     val id: String,
@@ -196,7 +227,7 @@ public data class Item(
     val thumbnails: List<SizedImage> = emptyList(),
     val short: Boolean = false,
     val kind: ItemKind = ItemKind.MEDIA,
-    val episode: EpisodeRef? = null,
+    @JsonNames("episode") val entry: EntryRef? = null,
 )
 
 @Serializable

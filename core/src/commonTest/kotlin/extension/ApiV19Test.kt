@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class ApiV19Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.19.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.25.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.26.0")) }
     }
 
     @Test fun anItemMarksItselfShort() {

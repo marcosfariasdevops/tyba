@@ -56,13 +56,13 @@ internal class CacheEntry<T> private constructor(
             CacheEntry(source, creatorId, tabKey(tab), CacheWindow.PAGES, TabPage.serializer())
 
         // why: a series id is stored as the owner, so unsubscribing (which clears the owner's rows) clears its cache too
-        /** A series' header with its seasons, reused for [ReuseHeadersPref]. */
+        /** A series' header with its sections, reused for [ReuseHeadersPref]. */
         fun series(source: String, seriesId: String): CacheEntry<Series> =
             CacheEntry(source, seriesId, "series", CacheWindow.HEADERS, Series.serializer())
 
-        /** The first page of one season's episodes, reused for [ReusePagesPref]. */
-        fun season(source: String, seriesId: String, seasonId: String): CacheEntry<Page<Item>> =
-            CacheEntry(source, seriesId, "season:$seasonId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
+        /** The first page of one section's entries, reused for [ReusePagesPref]. */
+        fun section(source: String, seriesId: String, sectionId: String): CacheEntry<Page<Item>> =
+            CacheEntry(source, seriesId, "season:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
 
         // why: Explore pages belong to the source, not to a channel; they share channel_cache, and with it the feed cache's sync, under the owner ""
         /** A source's Explore sections, reused for [ReuseHeadersPref]. */

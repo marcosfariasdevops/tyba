@@ -27,13 +27,13 @@ public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, 
     val (id, name) = thisDevice()
     val entry = HistoryEntry(
         item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-        pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name, episode = item.episode,
+        pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name, entry = item.entry,
     )
     db.history().upsert(entry)
     shareWithCopies(entry)
 }
 
-/** Where an item's parts stand: [index] (1-based, as in "Part 3 of 12") of [count], kind "parts"/"episodes". */
+/** Where an item's parts stand: [index] (1-based, as in "Part 3 of 12") of [count], kind "parts"/"entries". */
 public data class PartRef(val id: String, val index: Int, val count: Int, val kind: String)
 
 /** No-op while history is paused or off for the source. Upserts the part's row and the item's history row (partId/index/count/kind set;
@@ -48,7 +48,7 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
         HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, now, done && part.index == part.count,
-            part.id, part.index, part.count, part.kind, id, name, item.episode,
+            part.id, part.index, part.count, part.kind, id, name, item.entry,
         ),
     )
 }
@@ -110,7 +110,7 @@ public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
     val duration = row?.durationMillis ?: item.durationSeconds?.let { it * 1000 }
     val (id, name) = thisDevice()
-    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), episode = item.episode))
+    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry))
         .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
     db.history().upsert(entry)
     shareWithCopies(entry)
