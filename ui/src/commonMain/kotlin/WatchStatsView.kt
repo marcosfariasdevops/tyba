@@ -122,7 +122,7 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 840.dp
+        val wide = paneSizeClass(maxWidth).atLeastExpanded
         val top = current.channels.first().watchedMillis
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (wide) Spacing.xl else Spacing.gutter, vertical = Spacing.sm)) {
             item("tiles") { Tiles(current, period, report, wide) }

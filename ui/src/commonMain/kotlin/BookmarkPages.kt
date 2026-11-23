@@ -181,7 +181,7 @@ private fun BookmarkItemsList(library: Library, c: BookmarkChannel, width: Dp, s
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 val link = c.items.first().item.let { creatorLink(it) }
-                PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout, width, Icons.Default.Flag, wide = width >= 560.dp) {
+                PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout, width, Icons.Default.Flag) {
                     HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY)
                     HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL)
                     if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(Res.string.channel_open), link)

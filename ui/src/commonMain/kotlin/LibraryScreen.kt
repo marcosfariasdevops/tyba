@@ -275,8 +275,8 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                     queueRows(l, upNextRows, dim = false)
                 }
                 // why: the Queue sits inside Library's detail pane, and Material's directive reads the window, so the pane's own width decides whether now playing is a supporting pane beside the queue or a row in it
-                if (current != null && width >= Sizes.wideWindow) {
-                    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()).copy(maxHorizontalPartitions = 2)
+                if (current != null && paneSizeClass(width).atLeastExpanded) {
+                    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
                     SupportingPaneScaffold(
                         directive = directive,
                         value = remember { NowPlayingBeside },
