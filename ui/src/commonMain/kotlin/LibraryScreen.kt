@@ -234,8 +234,10 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
 
     Column(Modifier.fillMaxSize()) {
         AppBar(bar.title, bar.onBack) {
-            BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.queue_clear_played), { scope.launch { library.clearPlayed() } }, enabled = (loaded?.pointerIndex() ?: -1) > 0)
-            BarAction(Icons.Default.ClearAll, stringResource(Res.string.queue_clear), { confirmClear = true }, enabled = !loaded.isNullOrEmpty())
+            OverflowAction { close ->
+                OverflowItem(stringResource(Res.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) { close(); scope.launch { library.clearPlayed() } }
+                OverflowItem(stringResource(Res.string.queue_clear), Icons.Default.ClearAll, enabled = !loaded.isNullOrEmpty()) { close(); confirmClear = true }
+            }
         }
         val entries = loaded
         val current = nowPlaying?.item

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedViewPanePref
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -27,8 +26,6 @@ class FeedFrequencyFilterTest {
         val day = 24 * 60 * 60 * 1000L
         runBlocking {
             lib.setDensity(LayoutScreen.FEED, FeedDensity.LIST)
-            // why: the test window is two-pane wide; with the View pane beside it the feed bar folds the frequency chips into "+N"
-            lib.set(FeedViewPanePref, false)
             db.subscriptions().upsert(Subscription("rss", "daily", "Daily"))
             db.subscriptions().upsert(Subscription("rss", "rare", "Rare"))
             // why: a refresh round stores every gap from the feed, so the daily channel needs real uploads

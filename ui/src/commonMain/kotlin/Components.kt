@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.getValue
@@ -240,6 +243,22 @@ internal fun AppBar(
     )
     if (!filtersBesideTitle) filters?.invoke()
 }
+
+/**
+ * The bar's overflow menu (ADR 0054): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
+ * [items] gets a close function to call before running an item.
+ */
+@Composable
+internal fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more_options), { open = true })
+    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) { items { open = false } }
+}
+
+/** One row of an [OverflowAction] menu. */
+@Composable
+internal fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
+    DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
 
 /** A screen action in an [AppBar]: an icon button with a tooltip; [active] marks a filter in use. */
 @Composable
