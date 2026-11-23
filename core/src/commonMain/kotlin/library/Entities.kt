@@ -378,6 +378,9 @@ public class Converters {
     @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
     // why: a kind from a newer version reads as a channel, not a crash
     @TypeConverter public fun toKind(v: String): SubscriptionKind = SubscriptionKind.entries.firstOrNull { it.name == v } ?: SubscriptionKind.CHANNEL
+    @TypeConverter public fun fromTrackStatus(v: TrackStatus): String = v.name
+    // why: a status from a newer version reads as In progress, not a crash
+    @TypeConverter public fun toTrackStatus(v: String): TrackStatus = TrackStatus.entries.firstOrNull { it.name == v } ?: TrackStatus.CURRENT
     @TypeConverter public fun fromEpisode(v: EpisodeRef?): String? = v?.let { rulesJson.encodeToString(EpisodeRef.serializer(), it) }
     // why: a row whose JSON no longer reads is just not an episode
     @TypeConverter public fun toEpisode(v: String?): EpisodeRef? = v?.let { runCatching { rulesJson.decodeFromString(EpisodeRef.serializer(), it) }.getOrNull() }

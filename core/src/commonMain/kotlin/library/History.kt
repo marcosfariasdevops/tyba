@@ -29,8 +29,10 @@ public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, 
         item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
         pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name, episode = item.episode,
     )
+    val wasFinished = item.episode != null && db.history().get(item.source, item.itemId)?.finished == true
     db.history().upsert(entry)
     shareWithCopies(entry)
+    trackAfterHistory(item, entry.finished && !wasFinished)
 }
 
 /** Where an item's parts stand: [index] (1-based, as in "Part 3 of 12") of [count], kind "parts"/"episodes". */
@@ -43,6 +45,7 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
     val done = isFinished(positionMillis, durationMillis)
     val now = clock()
     val (id, name) = thisDevice()
+    val wasFinished = item.episode != null && db.history().get(item.source, item.itemId)?.finished == true
     db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))
     db.history().upsert(
         HistoryEntry(
@@ -51,6 +54,7 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
             part.id, part.index, part.count, part.kind, id, name, item.episode,
         ),
     )
+    trackAfterHistory(item, done && part.index == part.count && !wasFinished)
 }
 
 /** partId -> progress for one item. */
@@ -114,13 +118,16 @@ public suspend fun Library.markWatched(item: PlayItem) {
         .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
     db.history().upsert(entry)
     shareWithCopies(entry)
+    trackAfterHistory(item, row?.finished != true)
 }
 
 /** Takes the item and its other copies out of history and drops their resume points; the watch time stays in Stats. */
 public suspend fun Library.markUnwatched(source: String, itemId: String) {
     for (key in listOf(ItemKey(source, itemId)) + db.matches().copiesOf(source, itemId).map { ItemKey(it.source, it.itemId) }) {
+        val series = db.history().get(key.source, key.itemId)?.episode?.seriesId
         db.history().delete(key.source, key.itemId)
         db.partProgress().deleteForItem(key.source, key.itemId)
+        if (series != null) recountTracked(key.source, series)
     }
 }
 

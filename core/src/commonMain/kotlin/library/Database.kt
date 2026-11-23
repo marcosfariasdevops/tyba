@@ -19,7 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.SyncState
 import kotlinx.coroutines.Dispatchers
 
 /** Peers sync only at the same version (ADR 0028). */
-public const val DB_VERSION: Int = 28
+public const val DB_VERSION: Int = 29
 
 @Database(
     entities = [
@@ -28,11 +28,11 @@ public const val DB_VERSION: Int = 28
         HistoryEntry::class, QueueEntry::class, DownloadEntry::class, Playlist::class, PlaylistEntry::class,
         ChannelCacheEntry::class, ItemCategory::class, PartProgress::class,
         PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class,
-        LinkedCreator::class, LinkedMember::class, UpdateEntry::class, FeedMatch::class,
+        LinkedCreator::class, LinkedMember::class, UpdateEntry::class, FeedMatch::class, TrackedWork::class,
         SyncLogEntry::class, SyncState::class, SyncDevice::class, SyncPeer::class,
     ],
     version = DB_VERSION,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28, spec = EpisodeColumnsMigration::class)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28, spec = EpisodeColumnsMigration::class), AutoMigration(from = 28, to = 29)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -54,6 +54,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun bookmarks(): BookmarkDao
     public abstract fun updates(): UpdatesDao
     public abstract fun matches(): MatchDao
+    public abstract fun tracked(): TrackedDao
     public abstract fun sync(): SyncDao
 }
 
