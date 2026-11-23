@@ -397,7 +397,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             val page = rememberScrollState()
             val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
             val back: @Composable () -> Unit = { IconButton(s::collapse) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) } }
-            // why: ADR 0057, the page keeps the Feed's frame: window buttons only above, a back column as wide as the rail, the panes where the content card was
+            // why: ADR 0058, the page keeps the Feed's frame: window buttons only above, a back column as wide as the rail, the panes where the content card was
             val framed = !fullscreen
             Column(Modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
                 if (framed) { if (titleBar) WindowButtonStrip() else if (railWidth > 0.dp) Spacer(Modifier.height(Spacing.sm)) }
@@ -608,10 +608,12 @@ private fun Controls(
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
-                    .pointerInput(Unit) { detectTapGestures {} },
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    // why: the row sits on the video's top edge; without an inset the collapse button and title touch the player's corner
+                    .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // why: ADR 0057, outside fullscreen the page's back arrow collapses the player, so the video's bar does not repeat it
+                // why: ADR 0058, outside fullscreen the page's back arrow collapses the player, so the video's bar does not repeat it
                 if (fullscreen) IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
                 Text(rememberBranded(n.item).title, Modifier.weight(1f).padding(start = if (fullscreen) 0.dp else Spacing.md).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (fullscreen) PlayerActions(n, compact = true)
@@ -765,7 +767,7 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val d = n.detail
-        // why: ADR 0057, views, date and category sit under the channel's name, so the description card holds only the description
+        // why: ADR 0058, views, date and category sit under the channel's name, so the description card holds only the description
         val facts = listOfNotNull(
             d?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
             d?.item?.publishedAtMillis?.let { relativeTime(it) },

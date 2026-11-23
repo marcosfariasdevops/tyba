@@ -27,7 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 internal class ConnectedTab(val label: String, val icon: ImageVector, val enabled: Boolean = true, val labelModifier: Modifier = Modifier)
 
 /**
- * The player page's menus (ADR 0057): a connected button group where one choice is on. Up to three share the width; more keep their
+ * The player page's menus (ADR 0058): a connected button group where one choice is on. Up to three share the width; more keep their
  * own width and scroll sideways.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

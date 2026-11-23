@@ -16,7 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import kotlin.test.Test
 
-/** ADR 0057: under the title, Watch later is a toggle of its own and Save opens the playlist picker straight away. */
+/** ADR 0058: under the title, Watch later is a toggle of its own and Save opens the playlist picker straight away. */
 @OptIn(ExperimentalTestApi::class)
 class PlayerActionBarTest {
     private fun SkikoComposeUiTest.player() {

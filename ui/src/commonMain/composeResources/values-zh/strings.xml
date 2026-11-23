@@ -4,8 +4,6 @@
     <string name="nav_library">媒体库</string>
     <string name="nav_settings">设置</string>
     <string name="nav_back">返回</string>
-    <string name="nav_rail_expand">展开导航</string>
-    <string name="nav_rail_collapse">收起导航</string>
     <string name="feed_view_close">关闭视图选项</string>
     <string name="common_all">全部</string>
     <string name="settings_data_hint">添加订阅源、导入、导出、备份</string>
