@@ -6,7 +6,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -66,9 +65,6 @@ public object Diagnostics {
     public fun watchPlayback(nowPlaying: Flow<NowPlaying?>, scope: CoroutineScope) {
         scope.launch { observePlayback(nowPlaying) { mark(it.text) } }
     }
-
-    /** The entry points' form until 002.1 moves them to [watchPlayback] with the flow. */
-    public fun watchPlayback(controller: PlayerController, scope: CoroutineScope): Unit = watchPlayback(controller.nowPlaying, scope)
 
     public fun environment(): Map<String, String> = runCatching { setup() }.getOrDefault(emptyMap()) + facts.toSortedMap()
 
