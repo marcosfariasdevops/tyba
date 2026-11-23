@@ -160,6 +160,9 @@ compose.desktop {
         // with no OOM, so 768m leaves headroom for image decodes. The periodic GC and free ratios return idle heap to the OS.
         // Keep scripts/portable.sh (which bypasses jvmArgs) in step.
         jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:+UseCompactObjectHeaders")
+        // why: glibc keeps memory that Skia, Coil, QuickJS and mpv free, so resident size climbed to 1.3 GB and stayed after playback closed;
+        // a malloc_trim every 30 s gave back 50-230 MB each time (ADR 0065). Only glibc trims, so scripts/portable.sh (Windows, macOS) leaves it out.
+        jvmArgs("-XX:TrimNativeHeapInterval=30000")
         // why: JDK 25 warns on, and a later JDK blocks, native calls (System.loadLibrary from bundled SQLite, JNA, Skiko) without it
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         nativeDistributions {

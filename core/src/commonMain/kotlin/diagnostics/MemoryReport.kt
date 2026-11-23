@@ -14,12 +14,21 @@ public fun currentSession(entries: List<HistoryEntry>): List<HistoryEntry> {
     return if (start < 0) entries else entries.subList(start, entries.size)
 }
 
+private const val FOOTPRINT = "rss+swap"
+
+private fun withFootprint(v: Map<String, Long>): Map<String, Long> {
+    val rss = v["rss"] ?: return v
+    val swap = v["swap"] ?: return v
+    return v + (FOOTPRINT to rss + swap)
+}
+
 private fun mb(kb: Long) = ((kb + 512) / 1024).toString()
 private fun shown(key: String, v: Long) = if (key == THREADS) v.toString() else mb(v)
 
 /**
  * A text short enough to paste into an issue: the [environment], the current session's figures (now, min, max), each marker with the
- * resident size before it and the most within a minute after, then one row a minute for the last [timelineMinutes].
+ * resident size before it and the most until the next marker (at most a minute), then one row a minute for the last [timelineMinutes],
+ * with swap beside the resident size since a swapped-out page has left the resident figure without being freed.
  */
 public fun memoryReport(
     entries: List<HistoryEntry>,
@@ -51,10 +60,12 @@ public fun memoryReport(
     val events = session.filterIsInstance<HistoryEntry.Event>()
     if (events.isNotEmpty()) {
         appendLine()
-        appendLine("markers (rss MB before, most within 1 min after)")
+        appendLine("markers (rss MB before, most until the next marker, at most 1 min)")
         events.forEach { e ->
             val before = samples.lastOrNull { it.time <= e.time }?.values?.get("rss")
-            val after = samples.filter { it.time > e.time && it.time <= e.time.plusSeconds(60) }.mapNotNull { it.values["rss"] }.maxOrNull()
+            val minute = e.time.plusSeconds(60)
+            val end = events.firstOrNull { it.time > e.time && it.time < minute }?.time ?: minute
+            val after = samples.filter { it.time > e.time && it.time <= end }.mapNotNull { it.values["rss"] }.maxOrNull()
             val change = when {
                 before != null && after != null -> "${mb(before)} -> ${mb(after)} (${if (after >= before) "+" else "-"}${mb(kotlin.math.abs(after - before))})"
                 before != null -> mb(before)
@@ -63,14 +74,16 @@ public fun memoryReport(
             appendLine("${t(e.time, clockTime)}  ${e.text.take(60).padEnd(40)}  $change")
         }
     }
-    val columns = listOf("rss", "anon", "file", "heap", THREADS, "pss", "native-heap", "graphics", "nmt", "outside-jvm", "private").filter { it in keys }
+    val withTotal = samples.map { s -> s.copy(values = withFootprint(s.values)) }
+    val columns = listOf("rss", "swap", FOOTPRINT, "anon", "file", "heap", THREADS, "pss", "native-heap", "graphics", "nmt", "outside-jvm", "private")
+        .filter { c -> withTotal.any { c in it.values } }
     val from = samples.last().time.minus(Duration.ofMinutes(timelineMinutes.toLong()))
-    val rows = samples.filter { it.time >= from }.groupBy { t(it.time, minuteTime) }
+    val rows = withTotal.filter { it.time >= from }.groupBy { t(it.time, minuteTime) }
     appendLine()
-    appendLine("timeline (largest rss in each minute, last $timelineMinutes min)")
+    appendLine("timeline (largest $FOOTPRINT in each minute, last $timelineMinutes min)")
     appendLine("time  " + columns.joinToString("") { it.padStart(9) })
     rows.forEach { (minute, group) ->
-        val top = group.maxBy { it.values["rss"] ?: it.values["pss"] ?: 0 }
+        val top = group.maxBy { it.values[FOOTPRINT] ?: it.values["rss"] ?: it.values["pss"] ?: 0 }
         appendLine(minute.padEnd(6) + columns.joinToString("") { c -> (top.values[c]?.let { shown(c, it) } ?: "-").padStart(9) })
     }
 }

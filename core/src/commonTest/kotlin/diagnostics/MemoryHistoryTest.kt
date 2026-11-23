@@ -86,6 +86,26 @@ class MemoryHistoryTest {
         assertTrue("1953" !in report, "the previous run's 2 GB stays out: $report")
     }
 
+    @Test fun aMarkersJumpEndsAtTheNextMarker() {
+        val h = MemoryHistory(file, clock = { now })
+        h.mark(APP_START); tick(); h.add(mapOf("rss" to 100 * 1024L))
+        tick(); h.mark("screen feed")
+        tick(); h.add(mapOf("rss" to 300 * 1024L))
+        tick(); h.mark("playback opened")
+        tick(); h.add(mapOf("rss" to 900 * 1024L))
+        val report = memoryReport(h.entries(), emptyMap(), now, ZoneOffset.UTC)
+        assertTrue(Regex("""screen feed\s+100 -> 300 \(\+200\)""").containsMatchIn(report), report)
+        assertTrue(Regex("""playback opened\s+300 -> 900 \(\+600\)""").containsMatchIn(report), report)
+    }
+
+    @Test fun theTimelineShowsSwapAndTheResidentPlusSwapped() {
+        val h = MemoryHistory(file, clock = { now })
+        h.mark(APP_START); tick(); h.add(mapOf("rss" to 600 * 1024L, "swap" to 300 * 1024L))
+        val report = memoryReport(h.entries(), emptyMap(), now, ZoneOffset.UTC)
+        assertTrue(Regex("""time\s+rss\s+swap\s+rss\+swap""").containsMatchIn(report), report)
+        assertTrue(Regex("""10:00\s+600\s+300\s+900""").containsMatchIn(report), report)
+    }
+
     @Test fun theExportAddsEveryLineOfTheHistory() {
         val h = MemoryHistory(file, clock = { now })
         h.mark(APP_START); tick(); h.add(mapOf("rss" to 1024L))
