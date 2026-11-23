@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -235,6 +236,14 @@ class Journey {
                 val actions = onNode(hasTestTag(tag)).performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
                 val action = actions.firstOrNull { it.label.contains(label) } ?: error("no action containing \"$label\" on $tag: ${actions.map { it.label }}")
                 runOnUiThread { action.action() }
+                settle()
+            }
+            // why: a journey cannot drag; slide <testTag> <value> sets a slider through its accessibility action, as a screen reader or the arrow keys would
+            "slide" -> {
+                val tag = need().substringBefore(' ')
+                val value = need().substringAfter(' ').toFloat()
+                settle()
+                onNode(hasTestTag(tag)).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
                 settle()
             }
             // why: the player hides its controls while playing; moving the mouse over the window brings them back, as it does for a user

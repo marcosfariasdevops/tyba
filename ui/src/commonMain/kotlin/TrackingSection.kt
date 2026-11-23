@@ -153,7 +153,7 @@ internal fun scoreText(score: Int, scale: ScoreScale): String = when (scale) {
 }
 
 /** The one type of every row, or null when they mix (the lists then use the generic names). */
-private fun List<TrackedWork>.oneType(): ContentType? = map { it.type.kindLabel() }.distinct().singleOrNull()?.let { first().type }
+internal fun List<TrackedWork>.oneType(): ContentType? = map { it.type.kindLabel() }.distinct().singleOrNull()?.let { first().type }
 
 /** ADR 0070: the statuses head Library's list, with their counts, under a Tracking heading; the sections follow under Library. */
 @Composable
@@ -284,51 +284,5 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
                 }
             }
         }
-    }
-}
-
-/** ADR 0070: counts per list, entries finished, mean score, how scores spread, and works completed per year. */
-@Composable
-private fun TrackingStatsPage(rows: List<TrackedWork>, type: ContentType?, scale: ScoreScale, onBack: () -> Unit) {
-    val s = trackingStats(rows, type)
-    val margin = LocalGridMargin.current
-    Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.tracking_stats), onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin).padding(bottom = Spacing.xxl).widthIn(max = 720.dp)) {
-            StatsHeading(stringResource(Res.string.tracking_stats_works))
-            TrackStatus.entries.forEach { st ->
-                StatRow(trackStatusLabel(st, type ?: rows.oneType()), s.byStatus[st] ?: 0, rows.size, st.icon)
-            }
-            StatsHeading(stringResource(Res.string.tracking_stats_entries))
-            Text(s.entries.toString(), style = MaterialTheme.typography.headlineMedium)
-            StatsHeading(stringResource(Res.string.tracking_stats_mean))
-            Text(s.meanScore?.let { scoreText(it.toInt().coerceAtLeast(1), scale) } ?: stringResource(Res.string.tracking_stats_none), style = MaterialTheme.typography.headlineMedium)
-            if (s.scores.isNotEmpty()) {
-                StatsHeading(stringResource(Res.string.tracking_stats_scores))
-                val most = s.scores.values.max()
-                (100 downTo 10 step 10).forEach { b -> StatRow(scale.format(b), s.scores[b] ?: 0, most) }
-            }
-            if (s.completedByYear.isNotEmpty()) {
-                StatsHeading(stringResource(Res.string.tracking_stats_years))
-                val most = s.completedByYear.values.max()
-                s.completedByYear.forEach { (y, n) -> StatRow(y.toString(), n, most) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatsHeading(text: String) =
-    Text(text, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm), style = MaterialTheme.typography.titleMedium)
-
-@Composable
-private fun StatRow(label: String, value: Int, max: Int, icon: ImageVector? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-        icon?.let { Icon(it, null, Modifier.size(18.dp).padding(end = Spacing.xs), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text(label, Modifier.width(140.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.weight(1f).height(12.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            if (max > 0 && value > 0) Box(Modifier.fillMaxWidth(value.toFloat() / max).height(12.dp).background(MaterialTheme.colorScheme.primary))
-        }
-        Text(value.toString(), Modifier.width(40.dp).padding(start = Spacing.sm), style = MaterialTheme.typography.labelLarge)
     }
 }
