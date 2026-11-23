@@ -66,6 +66,8 @@ public class DownloadManager(
     private val running = HashMap<String, Job?>()
     private val kicks = Channel<Unit>(Channel.CONFLATED)
     private val started = AtomicBoolean(false)
+    /** True while [moveTo] runs; nothing is claimed meanwhile. Guarded by [lock]. */
+    private var moving = false
     private val _busy = MutableStateFlow(false)
 
     public fun downloads(): Flow<List<DownloadEntry>> = dao.observe()
@@ -155,15 +157,21 @@ public class DownloadManager(
     public suspend fun moveTo(to: DownloadLocation) {
         val from = currentLocation()
         if (from.path == to.path) return
-        lock.withLock { running.values.filterNotNull() }.forEach { it.cancelAndJoin() }
-        val target = File(to.path).apply { mkdirs() }
-        for (e in dao.list()) {
-            if (e.status == DownloadStatus.RUNNING) { dao.upsert(e.copy(status = DownloadStatus.QUEUED)); store.deleteFiles(e, fileBase(e), File(from.path)); continue }
-            if (e.status != DownloadStatus.DONE) { store.deleteFiles(e, fileBase(e), File(from.path)); continue }
-            store.move(e, target) { dao.upsert(it) }
+        lock.withLock { moving = true; running.values.filterNotNull() }.forEach { it.cancelAndJoin() }
+        try {
+            val target = File(to.path).apply { mkdirs() }
+            val rows = dao.list()
+            for (e in rows) {
+                if (e.status == DownloadStatus.DONE) continue
+                if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
+                store.deleteFiles(e, fileBase(e), File(from.path))
+            }
+            for (e in rows) if (e.status == DownloadStatus.DONE) store.move(e, target) { dao.upsert(it) }
+            store.choose(to)
+        } finally {
+            lock.withLock { moving = false }
+            kick()
         }
-        store.choose(to)
-        kick()
     }
 
     /** Once per process: RUNNING rows -> QUEUED (RELAUNCH), DONE rows whose file is gone -> MISSING, start the runner, queue always-archive items whenever the feed changes. Idempotent. */
@@ -201,7 +209,7 @@ public class DownloadManager(
 
     /** Marks the oldest runnable row RUNNING and registers it, or null. [limit]: free slots required (null for inline runs). */
     private suspend fun claim(limit: Int?): DownloadEntry? = lock.withLock {
-        if (limit != null && running.size >= limit) return null
+        if (moving || (limit != null && running.size >= limit)) return null
         val wifiOnly = library.pref(ArchiveWifiOnlyPref).first()
         val now = library.clock()
         val e = dao.runnable(now).firstOrNull {

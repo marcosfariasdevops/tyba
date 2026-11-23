@@ -80,4 +80,6 @@ class FfmpegTest {
         assertNull(progressBytes("out_time=00:00:01"))
         assertNull(progressBytes("total_size=N/A"))
     }
+
+    @Test fun probeArgsPassTheUrlAsInput() = assertEquals(listOf("-i", "https://x/m.m3u8"), probeArgs("https://x/m.m3u8", emptyMap()).takeLast(2))
 }

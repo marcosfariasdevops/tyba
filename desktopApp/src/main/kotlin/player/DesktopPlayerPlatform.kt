@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
-import io.gitlab.marcosfariasdev.tyba.core.player.screenshotName
+import io.gitlab.marcosfariasdev.tyba.core.player.freeScreenshotName
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
@@ -43,7 +43,7 @@ class DesktopPlayerPlatform(scope: CoroutineScope, window: () -> WindowState?) :
     override val screenshots = Screenshots {
         // shortcut: assumes ~/Pictures; a localized XDG_PICTURES_DIR is not read, upgrade if users ask
         val dir = File(System.getProperty("user.home"), "Pictures/tyba").apply { mkdirs() }
-        val file = File(dir, screenshotName(System.currentTimeMillis()))
+        val file = File(dir, freeScreenshotName(System.currentTimeMillis()) { File(dir, it).exists() })
         if (mpv.screenshot(file)) file.absolutePath else null
     }
 }

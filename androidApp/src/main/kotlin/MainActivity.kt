@@ -89,7 +89,8 @@ class MainActivity : FragmentActivity() {
             lib.pref(NewUploadsPref).first { it }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        openFrom(intent)
+        // why: after process death a relaunch from Recents redelivers the original intent, which would replay a notification's item or a pairing link
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFrom(intent)
         val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) object : QrScanner {
             override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
         } else null
