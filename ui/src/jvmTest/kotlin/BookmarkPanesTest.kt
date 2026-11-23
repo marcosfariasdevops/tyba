@@ -55,7 +55,7 @@ class BookmarkPanesTest {
         setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { SystemBack { LibraryScreen(library, onPlay = {}) } } }
         waitUntilAtLeastOneExists(card)
         onAllNodes(card)[0].performClick()
-        waitUntilAtLeastOneExists(hasTestTag("bookmark-items-pane"))
+        waitUntilAtLeastOneExists(hasTestTag("bookmark-list-pane"))
     }
 
     @Test fun onACompactWindowTheItemsGiveWayToTheItemPageAndBackComesBack() = runDesktopComposeUiTest(400, 800) {
@@ -63,30 +63,30 @@ class BookmarkPanesTest {
         onNodeWithTag("bookmark-item-empty").assertDoesNotExist()
         onNode(hasText("Alpha video")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-page"))
-        waitUntilDoesNotExist(hasTestTag("bookmark-items-pane"))
+        waitUntilDoesNotExist(hasTestTag("bookmark-list-pane"))
         runOnIdle { systemBack() }
-        waitUntilAtLeastOneExists(hasTestTag("bookmark-items-pane"))
+        waitUntilAtLeastOneExists(hasTestTag("bookmark-list-pane"))
         waitUntilDoesNotExist(hasTestTag("bookmark-item-page"))
         onNode(hasText("Beta video")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-page"))
         onAllNodesWithContentDescription(s(Res.string.nav_back))[0].performClick()
-        waitUntilAtLeastOneExists(hasTestTag("bookmark-items-pane"))
+        waitUntilAtLeastOneExists(hasTestTag("bookmark-list-pane"))
     }
 
     @Test fun onAWideWindowTheItemsAndTheItemPageShowSideBySide() = runDesktopComposeUiTest(1300, 900) {
         openChannel(wide = true)
-        onNodeWithTag("bookmark-items-pane").assertExists()
+        onNodeWithTag("bookmark-list-pane").assertExists()
         onNodeWithTag("bookmark-item-empty").assertExists()
         onNodeWithTag("bookmark-pane-handle").assertExists()
         onAllNodes(hasText("Alpha video"))[0].performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-page"))
-        onNodeWithTag("bookmark-items-pane").assertExists()
+        onNodeWithTag("bookmark-list-pane").assertExists()
         onNodeWithTag("bookmark-item-empty").assertDoesNotExist()
         // why: with the items beside it the item page has no Back arrow of its own
         onAllNodesWithContentDescription(s(Res.string.nav_back)).assertCountEquals(1)
         runOnIdle { systemBack() }
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-empty"))
-        onNodeWithTag("bookmark-items-pane").assertExists()
+        onNodeWithTag("bookmark-list-pane").assertExists()
     }
 
     @Test fun theItemPageIsTitledWithTheItemNotTheChannel() = runDesktopComposeUiTest(400, 800) {
