@@ -29,7 +29,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ADR 0046: Groups is Material's list-detail layout, one pane on a compact window and both side by side on a wide one. */
+/** ADR 0060: the groups fill the window and the editor replaces them, on every window. */
 @OptIn(ExperimentalTestApi::class)
 class GroupsPanesTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource, vararg a: Any) = runBlocking { getString(r, *a) }
@@ -52,7 +52,6 @@ class GroupsPanesTest {
         runBlocking { library.createGroup("Retro"); library.createGroup("Chill") }
         setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
         waitUntilAtLeastOneExists(rows)
-        onNodeWithTag("group-detail-empty").assertDoesNotExist()
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
         waitUntilDoesNotExist(rows)
@@ -79,29 +78,27 @@ class GroupsPanesTest {
         waitUntilAtLeastOneExists(rows)
     }
 
-    @Test fun onAWideWindowTheListAndTheEditorShowSideBySide() = runDesktopComposeUiTest(1300, 900) {
+    @Test fun onAWideWindowTooTheEditorReplacesTheList() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
         runBlocking { library.createGroup("Retro"); library.createGroup("Chill") }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(library, onBack = {}) } } }
         waitUntilAtLeastOneExists(rows)
-        onNodeWithTag("groups-list-pane").assertExists()
-        onNodeWithTag("group-detail-empty").assertExists()
-        onNodeWithTag("groups-pane-handle").assertExists()
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
-        onNodeWithTag("group-detail-empty").assertDoesNotExist()
-        onAllNodes(rows).assertCountEquals(2)
-        onAllNodes(rows).onFirst().assertIsSelected()
-        onNodeWithTag("groups-pane-handle").assertExists()
-        // why: picking another group swaps the editor without leaving the list
-        onAllNodes(rows)[1].performClick()
-        waitUntilAtLeastOneExists(hasSetTextAction() and hasText("Chill"))
-        onAllNodes(rows)[1].assertIsSelected()
-        // why: with the list beside it the editor has no Back arrow of its own; only the list's arrow (out of Groups) is left
-        onAllNodesWithContentDescription(s(Res.string.nav_back)).assertCountEquals(1)
+        waitUntilDoesNotExist(rows)
         runOnIdle { systemBack() }
-        waitUntilAtLeastOneExists(hasTestTag("group-detail-empty"))
-        waitUntilDoesNotExist(hasTestTag("group-editor-list"))
+        waitUntilAtLeastOneExists(rows)
         assertEquals(2, onAllNodes(rows).fetchSemanticsNodes().size)
+    }
+
+    @Test fun aGroupOfYourOwnShowsItsChannelsFromItsMenu() = runDesktopComposeUiTest(1300, 900) {
+        val library = testLibrary()
+        runBlocking { library.createGroup("Retro") }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { GroupsScreen(library, onBack = {}) } }
+        waitUntilAtLeastOneExists(rows)
+        onAllNodesWithContentDescription(s(Res.string.common_more)).onFirst().performClick()
+        onNodeWithText(s(Res.string.groups_view_channels)).performClick()
+        waitUntilAtLeastOneExists(hasText(s(Res.string.groups_category_channels_title, "Retro")))
+        onNodeWithText(s(Res.string.groups_category_remove_hint)).assertDoesNotExist()
     }
 }

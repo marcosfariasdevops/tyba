@@ -175,7 +175,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
                     }
                 }
             },
-            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = ListPaneAnchors),
+            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = LibraryPaneAnchors),
             paneExpansionDragHandle = { state ->
                 val interaction = remember { MutableInteractionSource() }
                 VerticalDragHandle(
@@ -188,7 +188,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
 }
 
 // why: the list pane's width snaps to the side list's width or a wider one
-private val ListPaneAnchors = listOf(
+private val LibraryPaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav),
     PaneExpansionAnchor.Offset.fromStart(320.dp),
 )
@@ -210,12 +210,6 @@ private fun SectionList(selected: LibrarySection, margin: Dp, onSelect: (Library
 
 private val NowPlayingBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 
-// why: the now-playing pane snaps to the same widths as the Feed's View pane and the player's panel
-private val QueuePaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
-    PaneExpansionAnchor.Offset.fromEnd(480.dp),
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
-)
 
 @Composable
 private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
@@ -298,7 +292,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                                 }
                             }
                         },
-                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = QueuePaneAnchors),
+                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = SidePaneAnchors),
                         paneExpansionDragHandle = { state ->
                             val interaction = remember { MutableInteractionSource() }
                             VerticalDragHandle(

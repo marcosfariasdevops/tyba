@@ -23,6 +23,13 @@
     <string name="history_keep_hint">As entradas mais antigas são apagadas ao abrir o app e uma vez por dia. O tempo assistido nas Estatísticas permanece.</string>
     <string name="history_per_source">Por fonte</string>
     <string name="history_no_sources">Nenhuma fonte instalada.</string>
+    <string name="history_per_source_hint">Gravar histórico, manter por e limpar, para cada fonte</string>
+    <string name="history_sources_changed">%1$d de %2$d alteradas</string>
+    <string name="history_sources_default">Todas seguem o padrão</string>
+    <string name="history_source_on">Gravando · %1$s</string>
+    <string name="history_source_off">Sem gravar · %1$s</string>
+    <string name="history_sources_search">Buscar fontes</string>
+    <string name="history_sources_none">Nenhuma fonte corresponde.</string>
     <string name="history_source_record">Gravar histórico</string>
     <string name="history_source_record_hint">Desligado, não há novas entradas desta fonte. As existentes permanecem.</string>
     <string name="history_source_keep">Manter por</string>

@@ -156,14 +156,14 @@ internal fun ExplorePane(
         return@Column
     }
     view.sectionsError?.let { msg ->
-        Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.gutter), color = MaterialTheme.colorScheme.error)
         return@Column
     }
     val state = view.state
     val end by view.list.end.collectAsState()
     LoadingBar(view.sections == null || state?.loading == true)
     state?.error?.let { msg ->
-        Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
     }
     when {
         layout == null -> {}

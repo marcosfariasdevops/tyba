@@ -203,9 +203,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                     ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
                                     sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
                                 val open = { shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+                                val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
                                 Box {
-                                    if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
-                                    else ChannelCell(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
+                                    if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], gestures)
+                                    else ChannelCell(sub, label, categoriesOf[sub.key], gestures)
                                     ChannelMenu(menu, { menu = false }, sub, { groupsFor = listOf(sub.key) }, { linkFor = sub }, { unsubFor = sub }, library)
                                 }
                             }

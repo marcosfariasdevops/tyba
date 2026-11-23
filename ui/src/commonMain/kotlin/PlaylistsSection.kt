@@ -263,7 +263,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                             if (p.synced) OriginKind.SYNCED else OriginKind.LOCAL, p.remoteSource, p.syncedAtMillis,
                             p.remoteCreatorId?.let { cid -> p.remoteSource?.let { ChannelRoute(it, cid, p.remoteCreatorName, p.remoteCreatorAvatar) } },
                         )
-                        PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout, width, playlistIcon(p.builtin), chips = { OriginChips(library, origin) }) {
+                        PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout.inset, width, playlistIcon(p.builtin), chips = { OriginChips(library, origin) }) {
                             val any = !current.isNullOrEmpty()
                             HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
                             HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)

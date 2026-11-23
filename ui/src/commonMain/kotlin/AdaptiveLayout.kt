@@ -1,7 +1,28 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.adaptive.Posture
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.unit.Dp
@@ -45,3 +66,51 @@ internal fun paneAdaptiveInfo(width: Dp): WindowAdaptiveInfo = WindowAdaptiveInf
 
 /** Material's window margin for the width class: 16dp on compact windows, 24dp from medium up. */
 internal val WindowAdaptiveInfo.windowMargin: Dp get() = if (atLeastMedium) 24.dp else 16.dp
+
+
+// why: a supporting pane's width snaps to the same widths as the player's panel
+internal val SidePaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
+    PaneExpansionAnchor.Offset.fromEnd(480.dp),
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
+)
+
+private val HeaderBesideValue = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
+
+/**
+ * A page with a header (about, actions) over a grid, laid out as Material's supporting pane (ADR 0059): once the page's own [width] is expanded,
+ * [header] is a supporting pane beside the grid, given its inset and width; narrower, there is one pane and the page draws the header as the grid's first row.
+ * [content] gets the main pane's width and whether the header is beside it. [tag] names the panes for tests.
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
+@Composable
+internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp, width: Dp) -> Unit, content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit) {
+    if (!paneSizeClass(width).atLeastExpanded) return content(width, false)
+    // why: the page can be a detail pane, so Material's directive is asked about the page's width, not the window's
+    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
+    SupportingPaneScaffold(
+        directive = directive,
+        value = remember { HeaderBesideValue },
+        mainPane = {
+            AnimatedPane(Modifier.testTag("$tag-main-pane")) {
+                BoxWithConstraints(Modifier.fillMaxSize()) { content(maxWidth, true) }
+            }
+        },
+        supportingPane = {
+            AnimatedPane(Modifier.preferredWidth(Sizes.sidePanel).testTag("$tag-header-pane")) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val paneWidth = maxWidth
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { header(Spacing.md, paneWidth) }
+                }
+            }
+        },
+        paneExpansionState = rememberPaneExpansionState(keyProvider = HeaderBesideValue, anchors = SidePaneAnchors),
+        paneExpansionDragHandle = { state ->
+            val interaction = remember { MutableInteractionSource() }
+            VerticalDragHandle(
+                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("$tag-pane-handle"),
+                interactionSource = interaction,
+            )
+        },
+    )
+}

@@ -42,7 +42,7 @@ internal fun PlaylistHeader(
     title: String,
     thumbnails: List<String?>,
     lines: List<String>,
-    layout: GridLayout,
+    inset: Dp,
     width: Dp,
     emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
     chips: (@Composable () -> Unit)? = null,
@@ -53,7 +53,7 @@ internal fun PlaylistHeader(
     val buttons = @Composable { modifier: Modifier ->
         FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = actions)
     }
-    Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.md)) {
+    Column(Modifier.padding(horizontal = inset, vertical = Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(if (wide) Sizes.playlistCard else width * 0.4f).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
                 Mosaic(thumbnails, emptyIcon, Modifier.matchParentSize())

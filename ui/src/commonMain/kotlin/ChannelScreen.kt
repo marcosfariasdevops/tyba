@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelInfo
@@ -135,9 +136,9 @@ private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHe
 
 /** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */
 @Composable
-private fun ChannelHeaderSkeleton(layout: GridLayout, compact: Boolean) {
+private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
     val t = MaterialTheme.typography
-    Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
+    Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SkeletonBox(Modifier.size(Sizes.avatarLarge).clip(CircleShape))
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
@@ -198,8 +199,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        // why: the header's layout follows the window class, not the width this page happens to get
-        val compact = !shell.window.atLeastMedium
+        // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
+        val compactPage = !paneSizeClass(width).atLeastMedium
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
@@ -208,18 +209,13 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 ViewAction(library, LayoutScreen.CHANNEL, density, width)
             }
             LoadingBar(state?.loading == true)
-            val layout = density?.let { gridLayout(it, width) } ?: return@Column
-            // why: a list is capped per column, a card grid only loses its edge padding
-            val gridWidth = if (layout.list) minOf(width, Sizes.listMax * layout.columns) else width - Spacing.sm * 2
-            val postColumns = ((gridWidth - layout.inset * 2) / Sizes.postColumn).toInt().coerceIn(1, 3)
-            RefreshBox(refreshing, refresh) {
-                MediaGrid(layout) {
-                    item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+            val d = density ?: return@Column
+            val header: @Composable (Dp, Dp, Boolean) -> Unit = header@{ inset, headerWidth, compact ->
                         val c = info
-                        if (c == null) return@item ChannelHeaderSkeleton(layout, compact)
+                        if (c == null) return@header ChannelHeaderSkeleton(inset, compact)
                         val name = c.name
                         val sourceName = sourceLabel(route.source, extensions)
-                        val bannerHeight = ((width - layout.inset * 2) / 6).coerceAtMost(120.dp)
+                        val bannerHeight = ((headerWidth - inset * 2) / 6).coerceAtMost(120.dp)
                         val subButton: @Composable () -> Unit = {
                             if (sub == null) FilledTonalButton({ subscribing = true }) {
                                 Text(stringResource(Res.string.channel_subscribe))
@@ -231,7 +227,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             if (canHide) TextButton({ scope.launch { library.hideChannel(HiddenChannel(route.source, route.creatorId, c.name)) } }) { Text(stringResource(Res.string.hidden_channels_hide)) }
                             else if (hiddenNow) TextButton({ scope.launch { library.unhideChannel(SubKey(route.source, route.creatorId)) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
                         }
-                        Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
+                        Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                             c.banner?.let {
                                 Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                                     AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
@@ -267,7 +263,15 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
+            }
+            HeaderBeside(width, "channel", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
+            val layout = gridLayout(d, mainWidth)
+            // why: a list is capped per column, a card grid only loses its edge padding
+            val gridWidth = if (layout.list) minOf(mainWidth, Sizes.listMax * layout.columns) else mainWidth - Spacing.sm * 2
+            val postColumns = ((gridWidth - layout.inset * 2) / Sizes.postColumn).toInt().coerceIn(1, 3)
+            RefreshBox(refreshing, refresh) {
+                MediaGrid(layout) {
+                    if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
                     when {
                         uploads == ChannelUploads.UNKNOWN -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
                             Row(Modifier.height(48.dp).padding(horizontal = layout.inset), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -343,6 +347,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         else if (tabsEnd != ListEnd.NONE) pagedFooter(holder, Res.string.channel_load_more)
                     }
                 }
+            }
             }
         }
     }

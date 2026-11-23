@@ -20,8 +20,12 @@
     <string name="dlset_removed_hint">恢复之前，归档会跳过这些项目。手动下载某项也会将其恢复。</string>
     <string name="dlset_removed_restore">恢复</string>
     <string name="dlset_removed_count">已移除 %1$d 项</string>
-    <string name="dlset_removed_show_all">显示全部</string>
     <string name="dlset_removed_clear">全部恢复</string>
+    <string name="dlset_removed_search">搜索已移除的项目</string>
+    <string name="dlset_removed_none">没有匹配的已移除项目。</string>
+    <string name="dlset_removed_more">再显示 %1$d 项</string>
+    <string name="dlset_removed_all_title">恢复全部 %1$d 项？</string>
+    <string name="dlset_removed_empty">归档中没有已移除的项目。</string>
     <string name="dlset_rules">归档规则</string>
     <string name="dlset_rules_hint">按顺序检查，第一条匹配的规则生效。手动下载不受影响。</string>
     <string name="dlset_rules_add">添加规则</string>
