@@ -1,5 +1,4 @@
 <resources>
-    <string name="subs_pick">Escolha um canal para ver os envios</string>
     <string name="subs_empty">Nenhuma inscrição ainda. Busque em Explorar, ou adicione um feed ou importe em Configurações › Dados e backup.</string>
     <string name="subs_source_missing">%1$s · nenhuma extensão instalada</string>
     <string name="subs_groups_menu">Grupos…</string>

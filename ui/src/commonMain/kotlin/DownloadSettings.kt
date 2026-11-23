@@ -5,6 +5,13 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RestoreFromTrash
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -32,14 +39,19 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val CAPS_GB = listOf(1, 2, 5, 10, 20, 50, 100)
-private const val REMOVED_SHOWN = 5
+private const val REMOVED_PAGE = 50
 
 @Composable
 internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     val downloads = LocalPlayerUi.current.downloads
     val archive = rememberPref(library, ArchivePref)
     val removed = rememberPref(library, RemovedDownloadsPref)
-    var allRemoved by remember { mutableStateOf(false) }
+    // why: ADR 0061, the removed list grows with use, so it is a page of its own opened from one tile
+    var removedOpen by rememberSaveable { mutableStateOf(false) }
+    if (removedOpen) {
+        RemovedPage(library) { removedOpen = false }
+        return
+    }
     var current by remember { mutableStateOf<DownloadLocation?>(null) }
     var pending by remember { mutableStateOf<DownloadLocation?>(null) }
     var moving by remember { mutableStateOf(false) }
@@ -55,18 +67,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         )
         SwitchRow(Setting.dlsetWifi, library, enabled = archive.value)
         ArchiveRulesSettings(library, enabled = archive.value)
-        if (removed.value.isNotEmpty()) {
-            SettingRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size)) {
-                if (!allRemoved && removed.value.size > REMOVED_SHOWN) TextButton({ allRemoved = true }) { Text(stringResource(Res.string.dlset_removed_show_all)) }
-                TextButton({ removed.set(emptyList()) }) { Text(stringResource(Res.string.dlset_removed_clear)) }
-            }
-            removed.value.let { if (allRemoved) it else it.take(REMOVED_SHOWN) }.forEach { r ->
-                SettingRow(r.title.ifEmpty { r.itemId }, r.creatorName ?: r.source) {
-                    TextButton({ library.scope.launch { library.restoreRemovedDownload(r.key) } }) { Text(stringResource(Res.string.dlset_removed_restore)) }
-                }
-            }
-            SettingNote(stringResource(Res.string.dlset_removed_hint))
-        }
+        if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size), Icons.Default.RestoreFromTrash) { removedOpen = true }
     }
 
     Section(SettingsSection.MANUAL, shown) {
@@ -105,4 +106,45 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
             onDismiss = { pending = null },
         )
     }
+}
+
+/** Settings › Downloads › Removed from archive: the removed items, newest first, filtered by title or channel, each with Restore. */
+@Composable
+private fun RemovedPage(library: Library, onBack: () -> Unit) {
+    val removed = rememberPref(library, RemovedDownloadsPref)
+    var query by rememberSaveable { mutableStateOf("") }
+    var limit by rememberSaveable(query) { mutableStateOf(REMOVED_PAGE) }
+    var confirmAll by remember { mutableStateOf(false) }
+    val all = removed.value
+    SubPage(stringResource(Res.string.dlset_removed_title), onBack) {
+        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+            if (all.size > 1) ActionRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_clear), hint = stringResource(Res.string.dlset_removed_count, all.size)) { confirmAll = true }
+            SettingNote(stringResource(Res.string.dlset_removed_hint))
+        }
+        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+            if (all.isEmpty()) SettingNote(stringResource(Res.string.dlset_removed_empty))
+            else {
+                ListFilterField(query, { query = it }, stringResource(Res.string.dlset_removed_search), Modifier.testTag("removed-filter"))
+                val q = query.trim()
+                val shown = if (q.isEmpty()) all else all.filter { it.title.contains(q, true) || it.creatorName?.contains(q, true) == true || it.source.contains(q, true) }
+                if (shown.isEmpty()) SettingNote(stringResource(Res.string.dlset_removed_none))
+                shown.take(limit).forEach { r ->
+                    SettingRow(r.title.ifEmpty { r.itemId }, r.creatorName ?: r.source) {
+                        TextButton({ library.scope.launch { library.restoreRemovedDownload(r.key) } }) { Text(stringResource(Res.string.dlset_removed_restore)) }
+                    }
+                }
+                // why: thousands of rows in the settings column would all be laid out at once, so the list grows a page at a time
+                if (shown.size > limit) Box(Modifier.groupTile().padding(Spacing.xs), contentAlignment = Alignment.Center) {
+                    TextButton({ limit += REMOVED_PAGE }) { Text(stringResource(Res.string.dlset_removed_more, minOf(REMOVED_PAGE, shown.size - limit))) }
+                }
+            }
+        }
+    }
+    if (confirmAll) ConfirmDialog(
+        title = stringResource(Res.string.dlset_removed_all_title, all.size),
+        text = stringResource(Res.string.dlset_removed_hint),
+        confirmLabel = stringResource(Res.string.dlset_removed_clear),
+        onConfirm = { removed.set(emptyList()) },
+        onDismiss = { confirmAll = false },
+    )
 }

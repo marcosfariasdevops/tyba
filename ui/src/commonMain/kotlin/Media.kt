@@ -50,7 +50,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.material.icons.filled.Headphones
@@ -939,7 +938,7 @@ internal fun MediaEntry(
 }
 
 /**
- * A screen's View button (ADR 0052): the Feed's Tune icon and name, opening the screen's layout options. Where the Feed's View pane
+ * A screen's View button (ADR 0052, 0060): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
  * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -958,7 +957,8 @@ internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDen
         }
     }
     Box {
-        BarAction(Icons.Default.Tune, stringResource(Res.string.feed_view), { open = true })
+        // why: ADR 0060, the button pictures the layout it changes, the way Files and Drive show grid or list
+        BarAction(if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.feed_view), { open = true })
         if (open) {
             if (sheet) ModalBottomSheet({ open = false }) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
             else DropdownMenu(true, { open = false }, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }

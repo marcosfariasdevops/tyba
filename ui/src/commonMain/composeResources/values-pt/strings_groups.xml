@@ -9,6 +9,7 @@
     <string name="groups_types_summary">Tipos: %1$s</string>
     <string name="groups_sources_summary">Fontes: %1$s</string>
     <string name="groups_edit">Editar grupo</string>
+    <string name="groups_view_channels">Ver canais</string>
     <string name="groups_delete">Excluir grupo</string>
     <string name="groups_delete_title">Excluir grupo?</string>
     <string name="groups_delete_body">Excluir \"%1$s\"? Os canais continuam inscritos.</string>
@@ -19,7 +20,6 @@
     <string name="groups_channels">Canais</string>
     <string name="groups_also_in">Também em: %1$s</string>
     <string name="groups_all_channels_hint">Todas as inscrições que correspondem aos tipos e fontes acima</string>
-    <string name="groups_pick">Escolha um grupo para editar, ou crie um novo</string>
     <string name="groups_discard_title">Descartar alterações?</string>
     <string name="groups_discard_confirm">Descartar</string>
     <string name="groups_yours">Seus grupos</string>

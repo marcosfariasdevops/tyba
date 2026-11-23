@@ -152,7 +152,7 @@ internal fun LinkCreatorDialog(library: Library, sub: Subscription, onDismiss: (
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> Unit, showBack: Boolean = true) {
+internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> Unit) {
     val loaded by remember(route.id) { library.creator(route.id) }.collectAsState(Unit)
     val creator = loaded as? CreatorView
     val uploads by remember(route.id) { library.creatorUploads(route.id) }.collectAsState(null)
@@ -181,7 +181,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(title, onBack = onBack.takeIf { showBack }, scroll = scroll, flexible = true) {
+            AppBar(title, onBack = onBack, scroll = scroll, flexible = true) {
                 if (creator != null) BarAction(Icons.Default.Edit, stringResource(Res.string.creator_rename), { renaming = true })
                 ViewAction(library, LayoutScreen.CHANNEL, density, width)
             }

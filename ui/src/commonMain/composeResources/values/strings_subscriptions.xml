@@ -1,5 +1,4 @@
 <resources>
-    <string name="subs_pick">Pick a channel to see its uploads</string>
     <string name="subs_empty">No subscriptions yet. Search in Browse, or add a feed or import in Settings › Data &amp; backup.</string>
     <string name="subs_source_missing">%1$s · no extension installed</string>
     <string name="subs_groups_menu">Groups…</string>

@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.core.library.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
@@ -29,6 +30,8 @@ class HistorySettingsTest {
             db.history().upsert(HistoryEntry("other", "w", ContentType.VIDEO, "W", "u", lastWatchedAtMillis = 1))
         }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.HISTORY, {}, null) } }
+        onNodeWithText("Per source").performScrollTo().performClick()
+        onNodeWithTag("history-source-rss").performClick()
     }
 
     @Test
@@ -64,6 +67,20 @@ class HistorySettingsTest {
         assertEquals(2, runBlocking { db.history().list().size })
         onNode(hasText("Clear") and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
         waitUntil { runBlocking { db.history().list().map { it.source } } == listOf("other") }
+    }
+
+    @Test
+    fun perSourceIsOneTileSayingWhatChanged() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        runBlocking {
+            db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
+            db.extensions().upsertInstalled(InstalledExtension("rss", "https://r/index.json", "RSS", "1", "{}", "", "sig", 0))
+            library.set(historyKeepPref("rss"), Retention.DAYS_7)
+        }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.HISTORY, {}, null) } }
+        onNodeWithText("1 of 1 changed").performScrollTo().assertExists()
+        onAllNodesWithTag("history-record-rss").assertCountEquals(0)
     }
 
     @Test

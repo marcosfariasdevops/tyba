@@ -1,22 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
-import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
-import androidx.compose.runtime.key
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Check
 import io.gitlab.marcosfariasdev.tyba.core.library.failed
@@ -130,66 +114,9 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0059, Material's list-detail layout: the subscriptions are the list pane, the channel or linked creator opened from it the detail pane; beside each other where the window has room for two panes, one at a time otherwise
-@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
-@Composable
-fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val shell = LocalShell.current
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val panes = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = directive)
-    val opened = panes.currentDestination?.contentKey
-    val twoPanes = directive.maxHorizontalPartitions > 1
-    // why: on two panes the history can hold several entries, and closing the detail means back to the list, not to the channel opened before
-    suspend fun close() { while (panes.currentDestination?.contentKey != null && panes.navigateBack(BackNavigationBehavior.PopLatest)) Unit }
-    val leave: () -> Unit = { scope.launch { close() } }
-    BackHandler(enabled = opened != null) { leave() }
-
-    ListDetailPaneScaffold(
-        directive = directive,
-        scaffoldState = panes.scaffoldState,
-        listPane = {
-            AnimatedPane(Modifier.testTag("subs-list-pane").preferredWidth(ListPaneWidth)) {
-                SubscriptionsList(library, onManageGroups, onBack, opened) { key -> if (key != opened) scope.launch { panes.navigateTo(ListDetailPaneScaffoldRole.Detail, key) } }
-            }
-        },
-        detailPane = {
-            AnimatedPane(Modifier.testTag("subs-detail-pane")) {
-                when (val route = opened?.let(::paneRoute)) {
-                    is ChannelRoute -> key(opened) { ChannelScreen(library, route, onBack = leave, onOpenPlaylist = shell.nav::openPlaylist, showBack = !twoPanes) }
-                    is CreatorRoute -> key(opened) { CreatorScreen(library, route, onBack = leave, showBack = !twoPanes) }
-                    else -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_pick), Modifier.testTag("subs-detail-empty"))
-                }
-            }
-        },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = panes.scaffoldValue, anchors = ListPaneAnchors),
-        paneExpansionDragHandle = { state ->
-            val interaction = remember { MutableInteractionSource() }
-            VerticalDragHandle(
-                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("subs-pane-handle"),
-                interactionSource = interaction,
-            )
-        },
-    )
-}
-
-private const val SEP = "\u0000"
-
-// why: a pane's content key is saved with the screen's state, so the opened channel or creator travels as a string
-internal fun ChannelRoute.paneKey(): String = listOf("c", source, creatorId, name.orEmpty(), avatar.orEmpty()).joinToString(SEP)
-internal fun CreatorRoute.paneKey(): String = listOf("k", id.toString(), name.orEmpty()).joinToString(SEP)
-internal fun paneRoute(key: String): Any? {
-    val p = key.split(SEP)
-    return when (p.first()) {
-        "c" -> ChannelRoute(p[1], p[2], p[3].ifEmpty { null }, p[4].ifEmpty { null })
-        "k" -> CreatorRoute(p[1].toLong(), p[2].ifEmpty { null })
-        else -> null
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SubscriptionsList(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, opened: String?, onOpen: (String) -> Unit) {
+fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded by remember { library.subscriptions.all() }.collectAsState(null)
     var selection by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
@@ -275,9 +202,8 @@ private fun SubscriptionsList(library: Library, onManageGroups: () -> Unit, onBa
                                 val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
                                     ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
                                     sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                                val key = ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar).paneKey()
-                                val open = { onOpen(key) }
-                                val gestures = Modifier.picked(key == opened).menuGestures(row.key, { menu = true }, open)
+                                val open = { shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+                                val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
                                 Box {
                                     if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], gestures)
                                     else ChannelCell(sub, label, categoriesOf[sub.key], gestures)
@@ -286,10 +212,9 @@ private fun SubscriptionsList(library: Library, onManageGroups: () -> Unit, onBa
                             }
                             is SubscriptionRow.Linked -> {
                                 val c = row.creator
-                                val key = CreatorRoute(c.id, c.name).paneKey()
-                                val open = { onOpen(key) }
+                                val open = { shell.nav.openCreator(CreatorRoute(c.id, c.name)) }
                                 Box {
-                                    CreatorEntry(library, c, d.list, Modifier.picked(key == opened).menuGestures(row.key, { menu = true }, open))
+                                    CreatorEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
                                     DropdownMenu(menu, { menu = false }) {
                                         DropdownMenuItem({ Text(stringResource(Res.string.creator_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
                                         DropdownMenuItem(
@@ -356,11 +281,6 @@ private fun CategoryIcons(categories: Set<String>) {
         }
     }
 }
-
-// why: beside the detail pane the list says which entry it shows
-@Composable
-private fun Modifier.picked(selected: Boolean): Modifier = semantics { this.selected = selected }
-    .then(if (selected) Modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
 
 // why: right-click and long-press open the menu; a plain click opens the channel
 @OptIn(ExperimentalFoundationApi::class)

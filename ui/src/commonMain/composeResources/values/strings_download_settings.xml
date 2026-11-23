@@ -20,8 +20,12 @@
     <string name="dlset_removed_hint">Archiving skips these until you restore them. Downloading one yourself restores it too.</string>
     <string name="dlset_removed_restore">Restore</string>
     <string name="dlset_removed_count">%1$d removed</string>
-    <string name="dlset_removed_show_all">Show all</string>
     <string name="dlset_removed_clear">Restore all</string>
+    <string name="dlset_removed_search">Search removed</string>
+    <string name="dlset_removed_none">Nothing removed matches.</string>
+    <string name="dlset_removed_more">Show %1$d more</string>
+    <string name="dlset_removed_all_title">Restore all %1$d?</string>
+    <string name="dlset_removed_empty">Nothing is removed from the archive.</string>
     <string name="dlset_rules">Archive rules</string>
     <string name="dlset_rules_hint">Checked in order; the first that matches decides. Manual downloads ignore them.</string>
     <string name="dlset_rules_add">Add rule</string>

@@ -153,7 +153,7 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
 }
 
 @Composable
-internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, showBack: Boolean = true) {
+internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
     val info by produceState<ChannelInfo?>(null, route) {
         value = library.cachedChannelInfo(route.source, route.creatorId)
         value = library.channelInfo(route.source, route.creatorId, route.name)
@@ -203,7 +203,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val compactPage = !paneSizeClass(width).atLeastMedium
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack.takeIf { showBack }, scroll = scroll, flexible = true) {
+            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
                 sub?.let { s -> NotifyBellAction(library, s) }
                 sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.creator_link_menu), { linking = s }) }
                 ViewAction(library, LayoutScreen.CHANNEL, density, width)

@@ -67,15 +67,6 @@ internal fun paneAdaptiveInfo(width: Dp): WindowAdaptiveInfo = WindowAdaptiveInf
 /** Material's window margin for the width class: 16dp on compact windows, 24dp from medium up. */
 internal val WindowAdaptiveInfo.windowMargin: Dp get() = if (atLeastMedium) 24.dp else 16.dp
 
-/** The list pane of a list-detail screen whose list is a page of its own (Groups, Subscriptions). */
-internal val ListPaneWidth: Dp = 360.dp
-
-// why: the list pane's width snaps to narrow, the usual list width, or wide
-internal val ListPaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromStart(280.dp),
-    PaneExpansionAnchor.Offset.fromStart(ListPaneWidth),
-    PaneExpansionAnchor.Offset.fromStart(520.dp),
-)
 
 // why: a supporting pane's width snaps to the same widths as the player's panel
 internal val SidePaneAnchors = listOf(
