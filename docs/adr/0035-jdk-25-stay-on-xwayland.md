@@ -31,3 +31,6 @@ What the state of Wayland was on 2026-11-20:
 - Measured on a VM: about 940 → 460 ms from launch to the window, and about 37% less CPU in the first 6 s. Under heavy host load the gap was still about 2×.
 - The jlink runtime has no default CDS archive, so without the AOT cache even JDK classes are loaded from scratch.
 - The portable Windows and macOS packages do not train a cache yet.
+
+## Addendum 2026-11-23: compact object headers
+- Every launcher (jpackage, Flatpak, portable) passes `-XX:+UseCompactObjectHeaders` (JEP 519, product in JDK 25): 8-byte object headers shrink a heap of many small objects. The flag is part of `tyba.cfg`, so the Flatpak trains a new AOT cache with it.
