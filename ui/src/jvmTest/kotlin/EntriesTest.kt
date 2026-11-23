@@ -1,10 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class EpisodesTest {
-    @Test fun wholeNumbersLoseTheirDecimal() = assertEquals("3", episodeNumberText(3.0))
+class EntriesTest {
+    @Test fun wholeNumbersLoseTheirDecimal() = assertEquals("3", entryNumberText(3.0))
 
-    @Test fun specialsKeepTheirDecimal() = assertEquals("12.5", episodeNumberText(12.5))
+    @Test fun specialsKeepTheirDecimal() = assertEquals("12.5", entryNumberText(12.5))
+
+    @Test fun termsFollowTheContentType() {
+        assertEquals(SectionTerm.SEASON to EntryTerm.EPISODE, Terms.of(ContentType.VIDEO).let { it.section to it.entry })
+        assertEquals(SectionTerm.PART to EntryTerm.TRACK, Terms.of(ContentType.MUSIC).let { it.section to it.entry })
+    }
 }

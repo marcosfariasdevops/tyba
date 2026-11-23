@@ -1,0 +1,27 @@
+<resources>
+    <string name="section_season_n">Season %1$d</string>
+    <string name="section_volume_n">Volume %1$d</string>
+    <string name="section_arc_n">Arc %1$d</string>
+    <string name="section_part_n">Part %1$d</string>
+    <string name="section_season_short">S%1$d</string>
+    <string name="section_volume_short">Vol. %1$d</string>
+    <string name="section_arc_short">Arc %1$d</string>
+    <string name="section_part_short">Pt. %1$d</string>
+    <string name="entry_episode_short">E%1$s</string>
+    <string name="entry_chapter_short">Ch. %1$s</string>
+    <string name="entry_issue_short">#%1$s</string>
+    <string name="entry_track_short">Tr. %1$s</string>
+    <string name="entry_label_join">%1$s %2$s</string>
+    <string name="entries_title_episode">Episodes</string>
+    <string name="entries_title_chapter">Chapters</string>
+    <string name="entries_title_issue">Issues</string>
+    <string name="entries_title_track">Tracks</string>
+    <string name="series_empty_episode">No episodes yet</string>
+    <string name="series_empty_chapter">No chapters yet</string>
+    <string name="series_empty_issue">No issues yet</string>
+    <string name="series_empty_track">No tracks yet</string>
+    <string name="entry_play_episode">Play this episode</string>
+    <string name="entry_play_chapter">Play this chapter</string>
+    <string name="entry_play_issue">Play this issue</string>
+    <string name="entry_play_track">Play this track</string>
+</resources>

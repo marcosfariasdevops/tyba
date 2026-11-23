@@ -4,15 +4,15 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
 import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
 import io.gitlab.marcosfariasdev.tyba.ui.player.partPosition
-import io.gitlab.marcosfariasdev.tyba.ui.episodeNumberText
+import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.player.shownTab
-import io.gitlab.marcosfariasdev.tyba.ui.player.showsEpisodes
+import io.gitlab.marcosfariasdev.tyba.ui.player.showsEntries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,20 +50,20 @@ class PartsTest {
         assertEquals(PanelTab.UP_NEXT, shownTab(panelTabs(false, true, false).enabled, null))
     }
 
-    @Test fun episodesTabNeedsTwoEpisodesAndNoParts() {
-        val ref = EpisodeRef("sr", "Show", "s1", 1)
-        fun ep(i: Int) = Item("e$i", ContentType.VIDEO, "E$i", "u", episode = ref)
-        val one = NowPlaying(PlayItem("s", "e1", ContentType.VIDEO, "t", "u"), episodeRef = ref, episodes = listOf(ep(1)))
-        assertFalse(showsEpisodes(one))
-        val two = one.copy(episodes = listOf(ep(1), ep(2)))
-        assertTrue(showsEpisodes(two))
-        assertEquals(0, two.episodeIndex)
-        assertFalse(showsEpisodes(np(3, 0).copy(episodes = two.episodes)))
+    @Test fun entriesTabNeedsTwoEntriesAndNoParts() {
+        val ref = EntryRef("sr", "Show", "s1", 1)
+        fun ep(i: Int) = Item("e$i", ContentType.VIDEO, "E$i", "u", entry = ref)
+        val one = NowPlaying(PlayItem("s", "e1", ContentType.VIDEO, "t", "u"), entryRef = ref, entries = listOf(ep(1)))
+        assertFalse(showsEntries(one))
+        val two = one.copy(entries = listOf(ep(1), ep(2)))
+        assertTrue(showsEntries(two))
+        assertEquals(0, two.entryIndex)
+        assertFalse(showsEntries(np(3, 0).copy(entries = two.entries)))
     }
 
-    @Test fun episodeNumbers() {
-        assertEquals("5", episodeNumberText(5.0))
-        assertEquals("12.5", episodeNumberText(12.5))
+    @Test fun entryNumbers() {
+        assertEquals("5", entryNumberText(5.0))
+        assertEquals("12.5", entryNumberText(12.5))
     }
 
     @Test fun position() {
