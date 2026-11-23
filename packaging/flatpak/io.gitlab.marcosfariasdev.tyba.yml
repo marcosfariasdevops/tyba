@@ -66,7 +66,7 @@ modules:
     sources:
       # why: run `./gradlew :desktopApp:createReleaseDistributable` first (scripts/flatpak.sh does).
       - type: dir
-        path: ../../desktop/build/compose/binaries/main-release/app/tyba
+        path: ../../desktopApp/build/compose/binaries/main-release/app/tyba
         dest: app
       # why: tyba.sh is the launcher that trains and uses the AOT cache
       - type: dir
