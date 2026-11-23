@@ -3,22 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
@@ -184,8 +171,6 @@ private fun SectionList(library: Library, selected: LibrarySection, trackStatus:
     }
 }
 
-private val NowPlayingBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
-
 
 @Composable
 private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
@@ -247,45 +232,31 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                     queueRows(l, upNextRows, dim = false)
                 }
                 // why: the Queue sits inside Library's detail pane, and Material's directive reads the window, so the pane's own width decides whether now playing is a supporting pane beside the queue or a row in it
-                if (current != null && paneSizeClass(width).atLeastExpanded) {
-                    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
-                    SupportingPaneScaffold(
-                        directive = directive,
-                        value = remember { NowPlayingBeside },
-                        mainPane = {
-                            AnimatedPane(Modifier.testTag("queue-main-pane")) {
-                                BoxWithConstraints(Modifier.fillMaxSize()) {
-                                    val l = gridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
-                                    MediaGrid(l, gridState) { played(l); upNext(l) }
-                                }
-                            }
-                        },
-                        supportingPane = {
-                            AnimatedPane(Modifier.preferredWidth(Sizes.sidePanel).testTag("queue-now-playing-pane")) {
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
-                                    SectionHeader(stringResource(Res.string.queue_now_playing))
-                                    MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
-                                }
-                            }
-                        },
-                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = SidePaneAnchors),
-                        paneExpansionDragHandle = { state ->
-                            val interaction = remember { MutableInteractionSource() }
-                            VerticalDragHandle(
-                                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("queue-pane-handle"),
-                                interactionSource = interaction,
+                if (current != null) SidePane(
+                    width, "queue", "queue-now-playing-pane",
+                    fallback = { MediaGrid(layout, gridState) {
+                        played(layout)
+                        item(key = "now") {
+                            MediaRow(
+                                current, { player.expanded = true },
+                                status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
+                                thumbnail = layout.thumbnail, large = layout.cardRows,
                             )
-                        },
-                    )
-                } else MediaGrid(layout, gridState) {
+                        }
+                        upNext(layout)
+                    } },
+                    main = { mainWidth ->
+                        val l = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
+                        MediaGrid(l, gridState) { played(l); upNext(l) }
+                    },
+                    side = {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
+                            SectionHeader(stringResource(Res.string.queue_now_playing))
+                            MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
+                        }
+                    },
+                ) else MediaGrid(layout, gridState) {
                     played(layout)
-                    if (current != null) item(key = "now") {
-                        MediaRow(
-                            current, { player.expanded = true },
-                            status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
-                            thumbnail = layout.thumbnail, large = layout.cardRows,
-                        )
-                    }
                     upNext(layout)
                 }
             }
