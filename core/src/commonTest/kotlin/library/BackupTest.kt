@@ -174,6 +174,20 @@ class BackupTest {
         assertNull(dst.db.settings().get("stale"))
     }
 
+    @Test fun restoreKeepsFeedItemsOfKeptSubscriptions() = runTest {
+        val src = testLibrary()
+        src.db.subscriptions().insertIgnore(listOf(a.copy(name = "Renamed")))
+        val dst = testLibrary()
+        dst.db.subscriptions().insertIgnore(listOf(a, b))
+        dst.db.feed().upsertAll(listOf(
+            FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
+            FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
+        ))
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })
+        assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
+    }
+
     @Test fun rejectsBadInput() = runTest {
         val lib = testLibrary()
         fill(lib)
