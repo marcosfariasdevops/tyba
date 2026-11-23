@@ -235,11 +235,11 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
         val queue = db.queue().list().associateBy { it.itemId }
-        assertEquals(5.0, queue.getValue("e25").episode?.number)
-        assertEquals(null, queue.getValue("plain").episode)
-        assertEquals("sr", db.updates().list().single().episode?.seriesId)
-        assertEquals("sr", db.playlists().entries(1).single().episode?.seriesId)
-        assertEquals("sr", db.downloads().get("pt", "e24")?.episode?.seriesId)
+        assertEquals(5.0, queue.getValue("e25").entry?.number)
+        assertEquals(null, queue.getValue("plain").entry)
+        assertEquals("sr", db.updates().list().single().entry?.seriesId)
+        assertEquals("sr", db.playlists().entries(1).single().entry?.seriesId)
+        assertEquals("sr", db.downloads().get("pt", "e24")?.entry?.seriesId)
         db.close()
         file.delete()
     }

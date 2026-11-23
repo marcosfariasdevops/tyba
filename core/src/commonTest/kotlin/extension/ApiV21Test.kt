@@ -10,7 +10,7 @@ import kotlin.test.assertFailsWith
 class ApiV21Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.21.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.25.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.26.0")) }
     }
 
     @Test fun commentSortsNeedApi121() {

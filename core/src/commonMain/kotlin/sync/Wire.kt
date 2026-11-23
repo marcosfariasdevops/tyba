@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -98,12 +98,12 @@ public data class WireItem(
     val creatorName: String? = null,
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
-    val episode: EpisodeRef? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 
-public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, episode)
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry)
 
-public fun WireItem.toPlayItem(): PlayItem = PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, episode = episode)
+public fun WireItem.toPlayItem(): PlayItem = PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry)
 
 /** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the sender's clock. */
 @Serializable

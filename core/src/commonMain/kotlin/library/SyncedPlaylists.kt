@@ -115,4 +115,4 @@ public suspend fun Library.clonePlaylist(id: Long, name: String): Long {
 }
 
 internal fun PlayItem.toEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry =
-    PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, episode)
+    PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry)

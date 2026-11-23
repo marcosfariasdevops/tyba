@@ -7,14 +7,14 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 
 public const val RSS_SOURCE: String = "rss"
 public const val YOUTUBE_SOURCE: String = "youtube"
 
 public data class SubKey(val source: String, val creatorId: String)
 
-/** What a subscription follows (ADR 0066): a channel's uploads, or a series' latest season. For [SERIES], [Subscription.creatorId] is the series id. */
+/** What a subscription follows (ADR 0066): a channel's uploads, or a series' latest section. For [SERIES], [Subscription.creatorId] is the series id. */
 public enum class SubscriptionKind { CHANNEL, SERIES }
 
 @Entity(tableName = "subscriptions", primaryKeys = ["source", "creatorId"])
@@ -129,8 +129,8 @@ public data class FeedItem(
     val chaptersUrl: String? = null,
     /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
     val transcripts: String? = null,
-    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
-    val episode: EpisodeRef? = null,
+    /** Which entry of which series this item is (API 1.24.0); null for anything else. */
+    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
 )
 
 /**
@@ -151,8 +151,8 @@ public data class UpdateEntry(
     val publishedAtMillis: Long? = null,
     val roundAtMillis: Long,
     val readAtMillis: Long? = null,
-    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
-    val episode: EpisodeRef? = null,
+    /** Which entry of which series this item is (API 1.24.0); null for anything else. */
+    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
 )
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
@@ -218,8 +218,8 @@ public data class HistoryEntry(
     /** The device that wrote this row last (ADR 0039): its sync id and its name then; null for rows from before database 24. */
     val deviceId: String? = null,
     val deviceName: String? = null,
-    /** The series, season and number when the item is an episode (API 1.24.0); null otherwise. */
-    val episode: EpisodeRef? = null,
+    /** The series, section and number when the item is an entry (API 1.24.0); null otherwise. */
+    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
 )
 
 @Entity(tableName = "part_progress", primaryKeys = ["source", "itemId", "partId"])
@@ -243,8 +243,8 @@ public data class QueueEntry(
     val durationSeconds: Long? = null,
     // why: the queue pointer is at most one row, so rows before it are played and rows after it are up next
     @ColumnInfo(defaultValue = "0") val current: Boolean = false,
-    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
-    val episode: EpisodeRef? = null,
+    /** Which entry of which series this item is (API 1.24.0); null for anything else. */
+    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
 )
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
@@ -319,8 +319,8 @@ public data class PlaylistEntry(
     val durationSeconds: Long? = null,
     val position: Int,
     val addedAtMillis: Long,
-    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
-    val episode: EpisodeRef? = null,
+    /** Which entry of which series this item is (API 1.24.0); null for anything else. */
+    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
 )
 
 public enum class DownloadKind { MANUAL, ARCHIVE }
@@ -360,8 +360,8 @@ public data class DownloadEntry(
     val subtitlesJson: String? = null,
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
-    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
-    val episode: EpisodeRef? = null,
+    /** Which entry of which series this item is (API 1.24.0); null for anything else. */
+    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
 )
 
 public class Converters {
@@ -378,9 +378,9 @@ public class Converters {
     @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
     // why: a kind from a newer version reads as a channel, not a crash
     @TypeConverter public fun toKind(v: String): SubscriptionKind = SubscriptionKind.entries.firstOrNull { it.name == v } ?: SubscriptionKind.CHANNEL
-    @TypeConverter public fun fromEpisode(v: EpisodeRef?): String? = v?.let { rulesJson.encodeToString(EpisodeRef.serializer(), it) }
-    // why: a row whose JSON no longer reads is just not an episode
-    @TypeConverter public fun toEpisode(v: String?): EpisodeRef? = v?.let { runCatching { rulesJson.decodeFromString(EpisodeRef.serializer(), it) }.getOrNull() }
+    @TypeConverter public fun fromEntry(v: EntryRef?): String? = v?.let { rulesJson.encodeToString(EntryRef.serializer(), it) }
+    // why: a row whose JSON no longer reads is just not an entry
+    @TypeConverter public fun toEntry(v: String?): EntryRef? = v?.let { runCatching { rulesJson.decodeFromString(EntryRef.serializer(), it) }.getOrNull() }
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }
