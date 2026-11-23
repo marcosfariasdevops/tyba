@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
@@ -57,6 +58,25 @@ class ReposTest {
         assertEquals("http://127.0.0.1/r/index.json", normalizeRepoUrl("http://127.0.0.1/r"))
         assertFailsWith<ExtensionRejected> { normalizeRepoUrl("ftp://a.b") }
         assertEquals("video.example.org", normalizeDomain("https://Video.Example.org:8080/path"))
+    }
+
+    @Test fun refusesOversizedDownloads() = runBlocking<Unit> {
+        fun big(n: Int) = testLibrary(HttpClient(MockEngine { respond("x".repeat(n)) }) { expectSuccess = true })
+        assertFailsWith<ExtensionRejected> { big(1024 * 1024 + 1).previewRepo("repo.test") }
+        val l = big(16 * 1024 * 1024 + 1)
+        l.db.extensions().insertRepos(listOf(Repo(url, Base64.encode(keys.public))))
+        assertFailsWith<ExtensionRejected> { l.install(url, entry(), approved = ALL) }
+    }
+
+    @Test fun storeRefusesOversizedEntries() = runBlocking<Unit> {
+        val store = DbExtensionStore("test.ext", emptyList(), lib())
+        assertFailsWith<ExtensionRejected> { store.set("k".repeat(257), "v") }
+        assertFailsWith<ExtensionRejected> { store.set("k", "v".repeat(1024 * 1024 + 1)) }
+        repeat(1000) { store.set("k$it", "v") }
+        assertFailsWith<ExtensionRejected> { store.set("extra", "v") }
+        store.set("k0", "w")
+        store.set("k1", null)
+        store.set("extra", "v")
     }
 
     @Test fun trustFlow() = runBlocking<Unit> {

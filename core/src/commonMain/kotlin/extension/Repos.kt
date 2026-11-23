@@ -10,8 +10,12 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.core.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.HttpClient
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.contentLength
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readByteArray
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
@@ -32,11 +36,19 @@ public fun normalizeRepoUrl(input: String): String {
     }.buildString()
 }
 
+private const val INDEX_MAX_BYTES = 1024 * 1024
+
+// why: a repo is untrusted until its key is pinned, so a download must not be able to fill memory
+internal suspend fun HttpClient.getCapped(url: String, max: Int): ByteArray = prepareGet(url).execute { res ->
+    if ((res.contentLength() ?: 0) > max) throw ExtensionRejected("$url is larger than $max bytes")
+    res.bodyAsChannel().readRemaining(max + 1L).readByteArray().also { if (it.size > max) throw ExtensionRejected("$url is larger than $max bytes") }
+}
+
 public data class RepoPreview(val url: String, val index: RepoIndex, val key: KeyCheck)
 
 public suspend fun Library.previewRepo(input: String): RepoPreview {
     val url = normalizeRepoUrl(input)
-    val index = parseIndex(http.get(url).bodyAsText())
+    val index = parseIndex(http.getCapped(url, INDEX_MAX_BYTES).decodeToString())
     val presented = decodeKey(index.publicKey)
     val pinned = db.extensions().repo(url)?.publicKey?.let(::decodeKey)
     return RepoPreview(url, index, checkRepoKey(pinned, presented))
@@ -55,6 +67,10 @@ public sealed interface InstallResult {
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
 
 
+private const val STORE_KEY_MAX = 256
+private const val STORE_VALUE_MAX = 1024 * 1024
+private const val STORE_KEYS_MAX = 1000
+
 internal class DbExtensionStore(
     private val extensionId: String,
     initial: List<StoredValue>,
@@ -65,6 +81,8 @@ internal class DbExtensionStore(
     override fun get(key: String): String? = map[key]
 
     override fun set(key: String, value: String?) {
+        if (key.length > STORE_KEY_MAX || (value?.length ?: 0) > STORE_VALUE_MAX) throw ExtensionRejected("store entry too large")
+        if (value != null && key !in map && map.size >= STORE_KEYS_MAX) throw ExtensionRejected("store has too many keys")
         if (value == null) map.remove(key) else map[key] = value
         val dao = library.db.extensions()
         library.storeWrites.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
