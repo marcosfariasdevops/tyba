@@ -172,7 +172,7 @@ private fun DeviceChips(devices: List<DeviceChoice>, selected: DeviceFilter, onS
 /** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator; an entry names "Series · S2 E5" in its place. */
 @Composable
 private fun historyMeta(e: HistoryEntry): String? {
-    val who = e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: e.creatorName
+    val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: e.creatorName, pageProgress(e)).joinToString(" · ").ifEmpty { null }
     val count = e.partCount?.takeIf { it >= 2 } ?: return who
     val label = stringResource(if (e.partsKind == "episodes") Res.string.episodes_position else Res.string.parts_position, e.partIndex ?: 1, count)
     return listOfNotNull(label, who).joinToString(" · ")

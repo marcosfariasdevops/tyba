@@ -4,7 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import coil3.Extras
 import coil3.ImageLoader
+import coil3.getExtra
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.PlatformContext
 import coil3.disk.DiskCache
@@ -20,10 +22,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
+/** Marks an image that is the content itself (a comic page), which the data saver's "don't load images" leaves alone, as it leaves video alone. */
+internal val ContentImage: Extras.Key<Boolean> = Extras.Key(default = false)
+
 // why: images come from stored URLs all over the app, so the data saver's "don't load images" is enforced in the loader, not at each AsyncImage
 private class CacheOnlyWhileBlocked(private val blocked: StateFlow<Boolean>) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
-        if (!blocked.value) chain.proceed()
+        if (!blocked.value || chain.request.getExtra(ContentImage)) chain.proceed()
         else chain.withRequest(chain.request.newBuilder().networkCachePolicy(CachePolicy.DISABLED).build()).proceed()
 }
 

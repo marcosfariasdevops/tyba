@@ -8,4 +8,6 @@
     <string name="series_play_first">播放 %1$s</string>
     <string name="series_failed">无法加载剧集：%1$s</string>
     <string name="series_open">前往剧集</string>
+    <string name="series_read_first">阅读 %1$s</string>
+    <string name="series_read">阅读</string>
 </resources>

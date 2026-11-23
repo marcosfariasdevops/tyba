@@ -8,4 +8,6 @@
     <string name="series_play_first">Reproduzir %1$s</string>
     <string name="series_failed">Não foi possível carregar a série: %1$s</string>
     <string name="series_open">Ir para a série</string>
+    <string name="series_read_first">Ler %1$s</string>
+    <string name="series_read">Ler</string>
 </resources>
