@@ -9,6 +9,7 @@
     <string name="groups_types_summary">类型：%1$s</string>
     <string name="groups_sources_summary">来源：%1$s</string>
     <string name="groups_edit">编辑分组</string>
+    <string name="groups_view_channels">查看频道</string>
     <string name="groups_delete">删除分组</string>
     <string name="groups_delete_title">删除分组？</string>
     <string name="groups_delete_body">删除“%1$s”？其中的频道仍保持订阅。</string>

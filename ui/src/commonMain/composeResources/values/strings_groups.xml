@@ -9,6 +9,7 @@
     <string name="groups_types_summary">Types: %1$s</string>
     <string name="groups_sources_summary">Sources: %1$s</string>
     <string name="groups_edit">Edit group</string>
+    <string name="groups_view_channels">See channels</string>
     <string name="groups_delete">Delete group</string>
     <string name="groups_delete_title">Delete group?</string>
     <string name="groups_delete_body">Delete \"%1$s\"? Its channels stay subscribed.</string>

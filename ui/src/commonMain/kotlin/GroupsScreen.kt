@@ -71,6 +71,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -223,7 +224,7 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
                     ).joinToString(" · ")
                     val trailing: @Composable () -> Unit = {
                         ReorderButtons(i > 0, i < groups.lastIndex, { scope.launch { library.moveGroup(g.id, i - 1) } }, { scope.launch { library.moveGroup(g.id, i + 1) } })
-                        GroupMenu(onEdit = { onEdit(g.id) }, onDelete = { onDelete(g) })
+                        GroupMenu(onEdit = { onEdit(g.id) }, onChannels = { channelsOf = g }, onDelete = { onDelete(g) })
                     }
                     GroupEntry(
                         d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
@@ -272,8 +273,9 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
 
     channelsOf?.let { c ->
         CategoryChannelsDialog(
-            categoryLabelOrSourceName(c.name), grouped?.membersOf(c.id).orEmpty(),
-            onRemove = { sub -> scope.launch { library.removeFromCategory(c.id, sub.key) } },
+            if (c.autoCategory != null) categoryLabelOrSourceName(c.name) else c.name, grouped?.membersOf(c.id).orEmpty(),
+            // why: a group of your own changes its channels in its editor; only a category takes a channel out here
+            onRemove = if (c.autoCategory != null) { sub -> scope.launch { library.removeFromCategory(c.id, sub.key) } } else null,
             onDismiss = { channelsOf = null },
         )
     }
@@ -361,12 +363,13 @@ private fun AvatarStack(avatars: List<Subscription>, total: Int, size: Dp, ring:
 }
 
 @Composable
-private fun GroupMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun GroupMenu(onEdit: () -> Unit, onChannels: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
         IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem({ Text(stringResource(Res.string.groups_edit)) }, { menu = false; onEdit() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+            DropdownMenuItem({ Text(stringResource(Res.string.groups_view_channels)) }, { menu = false; onChannels() }, leadingIcon = { Icon(Icons.Default.Groups, null) })
             DropdownMenuItem({ Text(stringResource(Res.string.groups_delete)) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
         }
     }
@@ -389,13 +392,13 @@ private fun CategoryMenu(hidden: Boolean, onHide: () -> Unit, onCopy: () -> Unit
 }
 
 @Composable
-private fun CategoryChannelsDialog(name: String, members: List<Subscription>, onRemove: (Subscription) -> Unit, onDismiss: () -> Unit) {
+private fun CategoryChannelsDialog(name: String, members: List<Subscription>, onRemove: ((Subscription) -> Unit)?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.groups_category_channels_title, name), Modifier.semantics { heading() }) },
         text = {
             LazyColumn {
-                item {
+                if (onRemove != null) item {
                     Text(
                         stringResource(Res.string.groups_category_remove_hint), Modifier.padding(bottom = Spacing.sm),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -405,7 +408,7 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                     ListItem(
                         headlineContent = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) } },
-                        trailingContent = { IconAction(Icons.Default.Close, stringResource(Res.string.groups_category_remove, sub.name), { onRemove(sub) }) },
+                        trailingContent = onRemove?.let { remove -> { IconAction(Icons.Default.Close, stringResource(Res.string.groups_category_remove, sub.name), { remove(sub) }) } },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }

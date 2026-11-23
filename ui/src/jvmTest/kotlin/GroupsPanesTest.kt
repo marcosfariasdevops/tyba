@@ -90,4 +90,15 @@ class GroupsPanesTest {
         waitUntilAtLeastOneExists(rows)
         assertEquals(2, onAllNodes(rows).fetchSemanticsNodes().size)
     }
+
+    @Test fun aGroupOfYourOwnShowsItsChannelsFromItsMenu() = runDesktopComposeUiTest(1300, 900) {
+        val library = testLibrary()
+        runBlocking { library.createGroup("Retro") }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { GroupsScreen(library, onBack = {}) } }
+        waitUntilAtLeastOneExists(rows)
+        onAllNodesWithContentDescription(s(Res.string.common_more)).onFirst().performClick()
+        onNodeWithText(s(Res.string.groups_view_channels)).performClick()
+        waitUntilAtLeastOneExists(hasText(s(Res.string.groups_category_channels_title, "Retro")))
+        onNodeWithText(s(Res.string.groups_category_remove_hint)).assertDoesNotExist()
+    }
 }
