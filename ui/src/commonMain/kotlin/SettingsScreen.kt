@@ -85,6 +85,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -185,6 +195,36 @@ internal fun Section(section: SettingsSection, shown: SettingsSection?, content:
 }
 
 private val LocalInGroup = staticCompositionLocalOf { false }
+private val LocalGroupTiles = staticCompositionLocalOf<GroupTiles?> { null }
+
+/** Where each tile of a [SettingsGroup] sits, so a tile knows whether it is the first, a middle one, the last or the only one. */
+private class GroupTiles {
+    val tops = mutableStateMapOf<Any, Float>()
+}
+
+/** Material's segmented shape: the group's outer corners large, the corners between tiles small; read when drawn, so it follows the tile's place. */
+private class TileShape(val tiles: GroupTiles?, val key: Any, val outer: CornerBasedShape, val inner: CornerBasedShape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val top = tiles?.tops?.get(key)
+        val first = top != null && tiles.tops.values.none { it < top - 0.5f }
+        val last = top != null && tiles.tops.values.none { it > top + 0.5f }
+        val up = if (first) outer else inner
+        val down = if (last) outer else inner
+        return inner.copy(topStart = up.topStart, topEnd = up.topEnd, bottomStart = down.bottomStart, bottomEnd = down.bottomEnd).createOutline(size, layoutDirection, density)
+    }
+}
+
+/** The segmented shape of this tile and the modifier that reports its place; outside a group a tile keeps the small corners and reports nothing. */
+@Composable
+private fun rememberTileShape(): Pair<Shape, Modifier> {
+    val tiles = LocalGroupTiles.current
+    val key = remember { Any() }
+    val shapes = MaterialTheme.shapes
+    val shape = remember(tiles, shapes) { TileShape(tiles, key, shapes.large, shapes.extraSmall) }
+    if (tiles == null) return shapes.extraSmall to Modifier
+    DisposableEffect(tiles, key) { onDispose { tiles.tops.remove(key) } }
+    return shape to Modifier.onGloballyPositioned { tiles.tops[key] = it.positionInRoot().y }
+}
 
 // why: Android 16's settings (Material 3 Expressive segmented lists) put a group's rows in one rounded container, each row its own tile split by a 2dp gap
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -192,12 +232,15 @@ private val LocalInGroup = staticCompositionLocalOf { false }
 internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xs).clip(MaterialTheme.shapes.large),
     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-) { CompositionLocalProvider(LocalInGroup provides true) { content() } }
+) { CompositionLocalProvider(LocalInGroup provides true, LocalGroupTiles provides remember { GroupTiles() }) { content() } }
 
 // why: the group clips the outer corners, so a tile rounds only its inner ones a little; outside a group a row stays flat
 @Composable
-internal fun Modifier.groupTile(): Modifier =
-    if (LocalInGroup.current) fillMaxWidth().clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainer) else this
+internal fun Modifier.groupTile(): Modifier {
+    if (!LocalInGroup.current) return this
+    val (shape, place) = rememberTileShape()
+    return fillMaxWidth().then(place).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer, shape)
+}
 
 private val GroupInset = Spacing.lg
 
@@ -439,6 +482,7 @@ private fun RowTile(
         if (focus.target === target) focus.target = null
     }
     val inGroup = LocalInGroup.current
+    val (tileShape, place) = rememberTileShape()
     val base = if (inGroup) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
     val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = 0.28f * flash.value).compositeOver(base))
     // why: Material draws disabled content at 38% of its colour; a row with no click of its own has no enabled state to do it, and a switch row is static to Material
@@ -454,20 +498,20 @@ private fun RowTile(
     val supporting: (@Composable () -> Unit)? = hint?.let { { Text(it) } }
     val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
     val lead = leading
-    val row = Modifier.bringIntoViewRequester(requester).then(modifier).fillMaxWidth().then(dim)
+    val row = Modifier.bringIntoViewRequester(requester).then(place).then(modifier).fillMaxWidth().then(dim)
     val padding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md)
     val segmented = ListItemDefaults.segmentedColors(containerColor = colors.containerColor)
-    val shapes = ListItemDefaults.shapes(shape = MaterialTheme.shapes.extraSmall)
+    val shapes = ListItemDefaults.shapes(shape = tileShape)
     when {
         // why: Material's checked list item announces a checkbox, a settings switch row is a switch
         toggle != null -> ListItem(
-            headline, row.then(if (inGroup) Modifier.clip(MaterialTheme.shapes.extraSmall) else Modifier)
+            headline, row.then(if (inGroup) Modifier.clip(tileShape) else Modifier)
                 .toggleable(toggle.checked, enabled, role = Role.Switch, onValueChange = toggle.onChange),
             supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors,
         )
         onClick != null && inGroup -> SegmentedListItem(onClick, shapes, row, enabled, colors = segmented, leadingContent = lead, trailingContent = trail, supportingContent = supporting, contentPadding = padding, content = headline)
         onClick != null -> ListItem(onClick, row, enabled, shapes = shapes, leadingContent = lead, trailingContent = trail, supportingContent = supporting, colors = colors, contentPadding = padding, content = headline)
-        else -> ListItem(headline, row.then(if (inGroup) Modifier.clip(MaterialTheme.shapes.extraSmall) else Modifier), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors)
+        else -> ListItem(headline, row.then(if (inGroup) Modifier.clip(tileShape) else Modifier), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors)
     }
 }
 
@@ -529,14 +573,12 @@ private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T,
                 if (hint != null) Text(hint, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
                 LazyColumn(Modifier.selectableGroup(), list) {
                     items(options) { (value, label) ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) }
-                                .heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(value == selected, null)
-                            Text(label, Modifier.padding(start = Spacing.lg), style = MaterialTheme.typography.bodyLarge)
-                        }
+                        ListItem(
+                            headlineContent = { Text(label) },
+                            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) },
+                            leadingContent = { RadioButton(value == selected, null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
                     }
                 }
             }
