@@ -38,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.ui.Terms
-import io.gitlab.marcosfariasdev.tyba.ui.entryMeta
 import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.playRes
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
