@@ -177,10 +177,11 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         return
     }
     val id = open
-    if (id == null) Column(Modifier.fillMaxSize()) {
+    val scroll = rememberBarScroll()
+    if (id == null) Column(Modifier.fillMaxSize().barScroll(scroll)) {
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
-        AppBar(bar.title, bar.onBack) {
+        AppBar(bar.title, bar.onBack, scroll = scroll) {
             LayoutAction(library, LayoutScreen.PLAYLISTS, density, width)
             BarAction(Icons.Default.Link, stringResource(Res.string.playlists_import), { importing = true })
             Box {

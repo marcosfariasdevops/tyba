@@ -43,8 +43,9 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     val unread = rounds?.sumOf { it.unread } ?: 0
 
-    Column(Modifier.fillMaxSize()) {
-        AppBar(bar.title, bar.onBack) {
+    val scroll = rememberBarScroll()
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(bar.title, bar.onBack, scroll = scroll) {
             BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.markAllUpdatesRead() } }, enabled = unread > 0)
         }
         val current = rounds
