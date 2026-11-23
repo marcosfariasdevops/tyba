@@ -252,10 +252,12 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val width = maxWidth
                     SideEffect { mainWidth = width }
-                    Column(Modifier.fillMaxSize()) {
+                    val scroll = rememberBarScroll(BarKind.Search)
+                    Column(Modifier.fillMaxSize().barScroll(scroll)) {
                         val toSources = stringResource(Res.string.feed_search_sources)
                         AppBar(
                             stringResource(Res.string.nav_feed),
+                            scroll = scroll,
                             filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter) { selection = it } },
                             search = search.spec(
                                 stringResource(Res.string.feed_search),

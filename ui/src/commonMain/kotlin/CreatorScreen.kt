@@ -176,8 +176,9 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        Column(Modifier.fillMaxSize()) {
-            AppBar(title, onBack = onBack) {
+        val scroll = rememberBarScroll(BarKind.Medium)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(title, onBack = onBack, scroll = scroll, flexible = true) {
                 if (creator != null) BarAction(Icons.Default.Edit, stringResource(Res.string.creator_rename), { renaming = true })
                 LayoutAction(library, LayoutScreen.CHANNEL, density, width)
             }

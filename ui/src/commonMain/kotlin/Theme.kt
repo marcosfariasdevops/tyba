@@ -197,11 +197,6 @@ internal object Sizes {
     val settingsNav = 320.dp // the category list pane of two-pane Settings, where each hint gets two lines
     val sideNav = 240.dp // a desktop screen's side list (Library sections)
     val textMax = 420.dp
-    val header = 64.dp
-    val headerSearch = 360.dp
-    val searchPill = 48.dp
-    val appBar = 64.dp // Material's small top app bar
-    val searchExpanded = 600.dp // from this screen width a search shows as a field in the bar, not behind an icon
     val floatingPlayer = 360.dp
     val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes
 }

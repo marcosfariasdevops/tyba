@@ -238,7 +238,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-queue-playing") { e -> library("Queue"); e.ui.controller.open(item("rss", "p1")) }
         shot("library-history") { library("History") }
         shot("library-history-list") { e -> density(FeedDensity.LIST, LayoutScreen.HISTORY)(this, e); library("History") }
-        shot("library-history-search") { library("History"); clickDesc("Search history"); type("build") }
+        // why: the bar's field opens the search view, whose own field takes the text
+        shot("library-history-search") { library("History"); onAllNodes(hasSetTextAction()).onLast().performClick(); settle(); type("build") }
         shot("library-history-item-menu") { library("History"); clickDesc("More") }
         shot("library-history-stats") { library("History"); click("Stats") }
         shot("library-history-stats-month") { library("History"); click("Stats"); click("30 days") }

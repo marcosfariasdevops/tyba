@@ -222,8 +222,9 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
     val title = stringResource(Res.string.nav_settings)
     val search = rememberBarSearch()
-    val query = search.query
-    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"))
+    val scroll = rememberBarScroll(BarKind.Search)
+    val window = LocalShell.current.window
+    val margin = window.windowMargin
     val focus = remember { SettingFocus() }
     // why: remapping keys is a desktop feature, so a phone neither lists the category nor finds its rows
     val desktop = LocalDesktop.current
@@ -236,7 +237,12 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     // why: a result whose row is not on the page (a section with no row of its own) would keep the target until the next page that has a row of that title
     focus.target?.let { target -> LaunchedEffect(target) { delay(4_000); if (focus.target === target) focus.target = null } }
 
-    val window = LocalShell.current.window
+    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"), clearOnCollapse = true) {
+        // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
+            SettingsSearchResults(search.query, pick)
+        }
+    }
     val directive = calculatePaneScaffoldDirective(window)
     val multiPane = directive.maxHorizontalPartitions > 1
     val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(scaffoldDirective = directive)
@@ -262,10 +268,9 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     }
     BackHandler(enabled = navigator.canNavigateBack()) { pageBack() }
 
-    val margin = window.windowMargin
-    CompositionLocalProvider(LocalSettingFocus provides focus) { Column(Modifier.fillMaxSize()) {
-        // why: on two panes the bar spans both, holding the search whose results fill the page; on one pane each pane has its own bar
-        if (multiPane) AppBar(title, onBack, search = searchSpec)
+    CompositionLocalProvider(LocalSettingFocus provides focus) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
+        if (multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
         ListDetailPaneScaffold(
             directive = directive,
             scaffoldState = navigator.scaffoldState,
@@ -274,11 +279,11 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                     Modifier.testTag("settings-list-pane").then(if (multiPane) Modifier.preferredWidth(Sizes.settingsNav) else Modifier),
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        if (!multiPane) AppBar(title, onBack, search = searchSpec)
-                        if (multiPane) CategoryList(categories, category, query.isBlank(), Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
-                            search.close(); if (c != category) onSection(c.sections.first())
+                        if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                        if (multiPane) CategoryList(categories, category, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
+                            if (c != category) onSection(c.sections.first())
                         } else SettingsPage {
-                            if (query.isNotBlank()) SettingsSearchResults(query, pick) else CategoryGroup.entries.forEach { group ->
+                            CategoryGroup.entries.forEach { group ->
                                 group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
                                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                                     categories.filter { it.group == group }.forEach { c ->
@@ -298,8 +303,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            if (query.isBlank()) SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
-                            else SettingsPage { SettingsSearchResults(query, pick) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
                         }
                     } else Column(Modifier.fillMaxSize()) {
                         AppBar(stringResource(category.title), pageBack)
@@ -327,7 +331,7 @@ private val SettingsPaneAnchors = listOf(
 )
 
 @Composable
-private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCategory, markPicked: Boolean, modifier: Modifier, onPick: (SettingsCategory) -> Unit) = Column(
+private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCategory, modifier: Modifier, onPick: (SettingsCategory) -> Unit) = Column(
     modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Spacing.lg).selectableGroup(),
 ) {
     CategoryGroup.entries.forEach { group ->
@@ -338,7 +342,7 @@ private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCat
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             )
         }
-        categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked && markPicked, hintLines = 2) { onPick(c) } }
+        categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked, hintLines = 2) { onPick(c) } }
     }
 }
 

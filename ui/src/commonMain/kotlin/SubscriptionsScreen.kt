@@ -161,10 +161,12 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val width = maxWidth
-    Column(Modifier.fillMaxSize()) {
+    val scroll = rememberBarScroll()
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(
             stringResource(Res.string.nav_subscriptions),
             onBack,
+            scroll = scroll,
             filters = {
                 if (!groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
                     listOfNotNull(

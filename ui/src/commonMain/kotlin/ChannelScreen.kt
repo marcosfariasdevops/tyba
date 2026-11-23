@@ -200,8 +200,9 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val width = maxWidth
         // why: the header's layout follows the window class, not the width this page happens to get
         val compact = !shell.window.atLeastMedium
-        Column(Modifier.fillMaxSize()) {
-            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack) {
+        val scroll = rememberBarScroll(BarKind.Medium)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
                 sub?.let { s -> NotifyBellAction(library, s) }
                 sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.creator_link_menu), { linking = s }) }
                 LayoutAction(library, LayoutScreen.CHANNEL, density, width)

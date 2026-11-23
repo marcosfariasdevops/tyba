@@ -172,8 +172,9 @@ private fun BookmarkItemsList(library: Library, c: BookmarkChannel, width: Dp, s
         scope.launch { playAll(library, if (shuffle) items.shuffled() else items, player::open) }
         Unit
     }
-    Column(Modifier.fillMaxSize()) {
-        AppBar(name, onBack = onBack)
+    val scroll = rememberBarScroll(BarKind.Medium)
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(name, onBack = onBack, scroll = scroll, flexible = true)
         // why: the items take as many columns as the pane has room for, so the page stays short instead of one narrow column
         LazyVerticalGrid(
             GridCells.Adaptive(Sizes.bookmarkItemCard), Modifier.fillMaxSize(), gridState,
@@ -247,8 +248,9 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
     val player = LocalPlayerUi.current
     val go = { b: Bookmark -> player.open(g.item, b.positionMillis) }
     val link = creatorLink(g.item)
-    Column(Modifier.fillMaxSize().testTag("bookmark-item-page")) {
-        AppBar(g.item.title, onBack = onBack)
+    val scroll = rememberBarScroll(BarKind.Medium)
+    Column(Modifier.fillMaxSize().barScroll(scroll).testTag("bookmark-item-page")) {
+        AppBar(g.item.title, onBack = onBack, scroll = scroll, flexible = true)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             // why: the header scrolls with the bookmarks in every pane, and is capped so a wide pane does not stretch the thumbnail
             item(key = "header") {

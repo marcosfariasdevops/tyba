@@ -1,145 +1,184 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AppBarWithSearch
+import androidx.compose.material3.ExpandedDockedSearchBar
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarScrollBehavior
+import androidx.compose.material3.SearchBarState
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** A screen's own search: its [query], and on a narrow bar whether the field has taken the bar's place ([open]). */
+/** The bar a screen draws: a small bar, a bar holding a search, or the flexible bar of a titled detail page. */
+internal enum class BarKind { Small, Search, Medium }
+
+/** The scroll behaviour of one [AppBar]: its [connection] goes on the screen's scrolling content (or its parent) through [barScroll]. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Stable
-internal class BarSearch(query: String = "", open: Boolean = false) {
-    var query by mutableStateOf(query)
-    var open by mutableStateOf(open)
-
-    fun close() { query = ""; open = false }
-
-    /** The [SearchSpec] for this search, under [hint]; [trailing] sits in the field before its clear button. */
-    fun spec(hint: String, trailing: (@Composable () -> Unit)? = null, fieldModifier: Modifier = Modifier) =
-        SearchSpec(hint, query, { query = it }, open, { open = true }, ::close, trailing = trailing, fieldModifier = fieldModifier)
-
-    companion object {
-        val Saver = listSaver<BarSearch, Any>(save = { listOf(it.query, it.open) }, restore = { BarSearch(it[0] as String, it[1] as Boolean) })
-    }
+internal class BarScroll(val top: TopAppBarScrollBehavior?, val search: SearchBarScrollBehavior?) {
+    val connection: NestedScrollConnection get() = (top?.nestedScrollConnection ?: search?.nestedScrollConnection)!!
 }
 
+/** Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun rememberBarSearch(): BarSearch = rememberSaveable(saver = BarSearch.Saver) { BarSearch() }
+internal fun rememberBarScroll(kind: BarKind = BarKind.Small): BarScroll = when (kind) {
+    BarKind.Small -> BarScroll(TopAppBarDefaults.enterAlwaysScrollBehavior(), null)
+    BarKind.Medium -> BarScroll(TopAppBarDefaults.exitUntilCollapsedScrollBehavior(), null)
+    BarKind.Search -> BarScroll(null, SearchBarDefaults.enterAlwaysSearchBarScrollBehavior())
+}
 
-/**
- * What an [AppBar] needs for its search field. [onClose] ends the search (the back arrow of the narrow bar and Escape in the field).
- * Browse has its own Material search bar ([BrowseSearchBar]).
- */
+internal fun Modifier.barScroll(scroll: BarScroll?): Modifier = if (scroll == null) this else nestedScroll(scroll.connection)
+
+/** A screen's own search: its [query] and the Material [state] of its bar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+internal class BarSearch(val state: SearchBarState, val query: String, private val onQuery: (String) -> Unit, private val scope: CoroutineScope) {
+    fun collapse() { scope.launch { state.animateToCollapsed() } }
+
+    /** Ends the search: empties the field and puts the bar back. */
+    fun close() { onQuery(""); collapse() }
+
+    /**
+     * The [SearchSpec] for this search, under [hint]; [trailing] sits in the field before its clear button.
+     * [results] is the expanded view (full screen on a compact window, a dropdown from medium); a screen that filters its own content leaves it out, and its field then filters in place with no view.
+     * With [clearOnCollapse] leaving the view drops the query, for a view whose [results] are the only place the query shows.
+     */
+    fun spec(
+        hint: String,
+        trailing: (@Composable () -> Unit)? = null,
+        fieldModifier: Modifier = Modifier,
+        clearOnCollapse: Boolean = false,
+        results: (@Composable ColumnScope.() -> Unit)? = null,
+    ) = SearchSpec(hint, query, onQuery, state, ::collapse, trailing, fieldModifier, clearOnCollapse, results)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberBarSearch(): BarSearch {
+    val state = rememberSearchBarState()
+    var query by rememberSaveable { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    return BarSearch(state, query, { query = it }, scope)
+}
+
+/** What an [AppBar] needs for its search; see [BarSearch.spec]. */
+@OptIn(ExperimentalMaterial3Api::class)
 internal class SearchSpec(
     val hint: String,
     val query: String,
     val onQuery: (String) -> Unit,
-    val open: Boolean,
-    val onOpen: () -> Unit,
-    val onClose: () -> Unit,
-    val trailing: (@Composable () -> Unit)? = null,
-    val fieldModifier: Modifier = Modifier,
+    val state: SearchBarState,
+    val collapse: () -> Unit,
+    val trailing: (@Composable () -> Unit)?,
+    val fieldModifier: Modifier,
+    val clearOnCollapse: Boolean,
+    val results: (@Composable ColumnScope.() -> Unit)?,
 )
 
-/** The search field of every screen: a pill like the desktop header's. [autoFocus] focuses it and opens the keyboard once. */
+/**
+ * A screen's search as Material's search bar (ADR 0049): [AppBarWithSearch] holding the field, expanding to a full-screen search view on a
+ * compact window and to a docked dropdown from medium. Escape in the field and Back close it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SearchPill(spec: SearchSpec, modifier: Modifier = Modifier, height: Dp = Sizes.searchPill, autoFocus: Boolean = false) {
-    val c = MaterialTheme.colorScheme
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
-    BasicTextField(
-        spec.query, spec.onQuery,
-        modifier.height(height).then(spec.fieldModifier).semantics { contentDescription = spec.hint }.focusRequester(focus)
-            .onPreviewKeyEvent { e ->
-                val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-                if (escape) { spec.onClose(); focusManager.clearFocus() }
-                escape
-            },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
-        cursorBrush = SolidColor(c.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-        decorationBox = { field ->
-            Row(
-                Modifier.fillMaxSize().background(c.surfaceContainerHigh, CircleShape).padding(start = Spacing.lg, end = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.Search, null, tint = c.onSurfaceVariant)
-                Spacer(Modifier.width(Spacing.md))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (spec.query.isEmpty()) Text(spec.hint, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                    field()
-                }
-                spec.trailing?.invoke()
-                if (spec.query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { spec.onQuery("") }, tint = c.onSurfaceVariant)
-            }
-        },
-    )
-}
-
-/** A narrow bar while its search is open: back, then the field, at the bar's own height so the list below stays put. */
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
-@Composable
-internal fun OpenSearchBar(spec: SearchSpec) {
-    BackHandler { spec.onClose() }
-    // why: a search opened with a query already in it (Browse showing results) should not pop the keyboard over them
-    val focusNow = remember { spec.query.isEmpty() }
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).windowInsetsPadding(TopAppBarDefaults.windowInsets)
-            .height(Sizes.appBar).padding(start = Spacing.xs, end = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), spec.onClose)
-        SearchPill(spec, Modifier.weight(1f), autoFocus = focusNow)
+internal fun ScreenSearchBar(
+    spec: SearchSpec,
+    chrome: Color,
+    onBack: (() -> Unit)?,
+    scroll: SearchBarScrollBehavior?,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    val window = LocalShell.current.window
+    val fullScreen = !window.atLeastMedium
+    val state = spec.state
+    val scope = rememberCoroutineScope()
+    // why: a screen that filters its own content shows the list under the field as you type, so it has no view to expand into
+    val inline = spec.results == null
+    val focus = LocalFocusManager.current
+    val expanded = !inline && state.targetValue == SearchBarValue.Expanded
+    var wasExpanded by remember { mutableStateOf(false) }
+    // why: a view whose results are the only place the query shows would otherwise leave a filter nobody can see
+    LaunchedEffect(expanded) {
+        if (wasExpanded && !expanded && spec.clearOnCollapse) spec.onQuery("")
+        wasExpanded = expanded
     }
+    val inputField: @Composable () -> Unit = {
+        SearchBarDefaults.InputField(
+            query = spec.query,
+            onQueryChange = spec.onQuery,
+            onSearch = { if (inline) focus.clearFocus() else spec.collapse() },
+            expanded = expanded,
+            onExpandedChange = { if (inline) Unit else if (it) scope.launch { state.animateToExpanded() } else spec.collapse() },
+            modifier = Modifier.then(spec.fieldModifier).onPreviewKeyEvent { e ->
+                val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
+                if (escape && inline) { spec.onQuery(""); focus.clearFocus() }
+                else if (escape && expanded) spec.collapse()
+                escape && (inline || expanded)
+            },
+            placeholder = { Text(spec.hint) },
+            leadingIcon = {
+                // why: Material puts the way out of a full-screen search view where the leading icon is
+                if (fullScreen && expanded) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), spec.collapse)
+                else Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            trailingIcon = if (spec.query.isEmpty() && spec.trailing == null) null else ({
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    spec.trailing?.invoke()
+                    if (spec.query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { spec.onQuery("") }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }),
+        )
+    }
+    val panel: @Composable ColumnScope.() -> Unit = spec.results ?: {}
+    AppBarWithSearch(
+        state = state,
+        inputField = inputField,
+        navigationIcon = if (onBack == null) null else ({ IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) }),
+        actions = actions,
+        colors = SearchBarDefaults.appBarWithSearchColors(appBarContainerColor = chrome, scrolledAppBarContainerColor = chrome),
+        contentPadding = PaddingValues(horizontal = window.windowMargin),
+        scrollBehavior = scroll,
+    )
+    if (inline) return
+    if (fullScreen) ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
+    else ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
 }
