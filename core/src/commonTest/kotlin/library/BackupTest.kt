@@ -188,6 +188,13 @@ class BackupTest {
         assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
     }
 
+    @Test fun encodeRefusesWhatRestoreWouldRefuse() = runTest {
+        val lib = testLibrary()
+        fill(lib)
+        val backup = lib.previewRestore(lib.exportBackup()).backup
+        assertFailsWith<BackupRejected> { encodeBackup(backup, maxBytes = 10) }
+    }
+
     @Test fun rejectsBadInput() = runTest {
         val lib = testLibrary()
         fill(lib)

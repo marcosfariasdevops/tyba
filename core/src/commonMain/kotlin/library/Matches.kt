@@ -11,12 +11,17 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -209,9 +214,9 @@ internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedIt
 private const val SUGGEST_ITEMS = 200
 
 /** Pairs of subscriptions that look like one creator on two sources (ADR 0040), the most matches first. */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> =
-    combine(db.subscriptions().observe(), linkRows(), pref(DismissedLinksPref), db.feed().observeCount()) { subs, (c, m), dismissed, _ ->
+    combine(db.subscriptions().observe(), linkRows(), pref(DismissedLinksPref), feedChanges()) { subs, (c, m), dismissed, _ ->
         Triple(subs, creatorLinks(c, m, subs), dismissed)
     }.mapLatest { (subs, links, dismissed) ->
         val cache = HashMap<SubKey, List<FeedItem>>()
@@ -219,6 +224,14 @@ public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> =
         nameCandidates(subs, links, dismissed).mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
             .sortedWith(compareByDescending<LinkSuggestion> { it.matches.size }.thenBy { it.a.name.lowercase() })
     }.flowOn(Dispatchers.Default)
+
+// why: every feed write emits the count; a refresh writes many times, and each emission reruns the pairing
+private const val FEED_DEBOUNCE_MILLIS = 3_000L
+
+private fun Library.feedChanges(): Flow<Int> = flow {
+    var first = true
+    emitAll(db.feed().observeCount().debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
+}
 
 /** Never suggests [s]'s pair again. */
 public suspend fun Library.dismissLinkSuggestion(s: LinkSuggestion) {

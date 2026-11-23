@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
+
 /** How long a history row is kept after it was last watched (ADR 0043). */
 public enum class Retention(public val days: Int?) {
     FOREVER(null), DAYS_7(7), DAYS_30(30), DAYS_90(90), YEAR(365),
@@ -29,16 +32,20 @@ internal suspend fun Library.recordsHistory(source: String): Boolean = !prefValu
  */
 public suspend fun Library.pruneHistory(nowMillis: Long = clock()): Int {
     val global = prefValue(HistoryKeepPref)
-    var removed = 0
-    for (source in db.history().sources()) {
-        val cutoff = retentionCutoff(effectiveRetention(global, prefValue(historyKeepPref(source))), nowMillis) ?: continue
-        for (row in db.history().olderThan(source, cutoff)) {
-            db.history().delete(row.source, row.itemId)
-            db.partProgress().deleteForItem(row.source, row.itemId)
-            removed++
+    val cutoffs = db.history().sources().mapNotNull { s ->
+        retentionCutoff(effectiveRetention(global, prefValue(historyKeepPref(s))), nowMillis)?.let { s to it }
+    }
+    // why: one write transaction, so observers see one change instead of two per row
+    return db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            var removed = 0
+            for ((source, cutoff) in cutoffs) {
+                db.partProgress().deleteOfHistoryOlderThan(source, cutoff)
+                removed += db.history().deleteOlderThan(source, cutoff)
+            }
+            removed
         }
     }
-    return removed
 }
 
 /** Clears [source]'s history, part progress and watch sessions, as [clearHistory] does for every source. */

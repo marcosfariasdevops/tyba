@@ -149,6 +149,8 @@ public suspend fun Library.nextEpisode(source: String, ref: EpisodeRef, currentI
         }
         cursor = page.nextCursor
     } while (cursor != null && ++pages < NEXT_EPISODE_MAX_PAGES)
+    // why: the current episode ended the last page read, so the next one is first on the page after it, not in the next season
+    if (found && cursor != null) return seasonEpisodes(source, ref.seriesId, seasonId, cursor).items.firstOrNull()?.let { it.copy(episode = it.episode ?: ref) }
     return nextSeasonFirst(source, ref, seasonId, found)
 }
 
