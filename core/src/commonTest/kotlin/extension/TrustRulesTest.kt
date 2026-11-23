@@ -42,6 +42,13 @@ class TrustRulesTest {
         }
     }
 
+    @Test fun aSingleLabelDomainIsNotAWildcard() {
+        assertFailsWith<ExtensionRejected> { requireDomain("com") }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(domains = listOf("com"))) }
+        requireDomain("example.com")
+        requireDomain("192.168.0.1")
+    }
+
     @Test fun acceptGrantNormalises() {
         assertEquals("video.example.org", acceptGrant(manifest(userDomains = true), "https://Video.Example.org:8080/x"))
         assertFailsWith<ExtensionRejected> { acceptGrant(manifest(), "video.example.org") }
