@@ -1,58 +1,66 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
-import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Settings' search as Material's search bar: a full-screen view on a compact window, a docked dropdown from medium. */
 @OptIn(ExperimentalTestApi::class)
 class SettingsSearchScreenTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
-    /** [narrow]: a phone-width screen, where the bar holds a search action that turns into the field. */
-    private fun ComposeUiTest.search(wide: Boolean, narrow: Boolean, query: String = "SHORTS", onSection: (SettingsSection?) -> Unit = {}) {
+    private fun ComposeUiTest.search(wide: Boolean, query: String = "SHORTS", onSection: (SettingsSection?) -> Unit = {}) {
         val library = testLibrary()
-        setContent {
-            TestHost(library, shell = testShell(expanded = wide)) {
-                Box(if (narrow) Modifier.width(360.dp) else Modifier) { SettingsScreen(library, null, onSection, null) }
-            }
-        }
-        if (narrow) {
-            onAllNodesWithTag("settings-search").assertCountEquals(0)
-            onNodeWithContentDescription(s(Res.string.settings_search)).performClick()
-            waitForIdle()
-            onNodeWithTag("settings-search").assertIsFocused()
-        }
-        onNodeWithTag("settings-search").performTextInput(query)
+        setContent { TestHost(library, shell = testShell(expanded = wide)) { SettingsScreen(library, null, onSection, null) } }
+        onNodeWithTag("settings-search").performClick()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(query)
     }
+
+    private fun ComposeUiTest.closeShowing() = onAllNodesWithContentDescription(s(Res.string.search_close)).fetchSemanticsNodes().isNotEmpty()
 
     private val shortsLabel get() = "${s(Res.string.distractions_shorts)} — ${s(Res.string.distractions_title)}"
 
-    @Test fun onAPhoneTheSearchActionOpensAFocusedFieldThatListsMatchesWithTheirPlace() = runComposeUiTest {
-        search(wide = false, narrow = true)
+    @Test fun onACompactWindowSearchOpensFullScreenListsMatchesWithTheirPlaceAndBackClosesIt() = runComposeUiTest {
+        search(wide = false)
+        assertEquals(true, closeShowing())
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithContentDescription(s(Res.string.search_close)).performClick()
-        onAllNodesWithTag("settings-search").assertCountEquals(0)
+        onAllNodesWithContentDescription(s(Res.string.search_close)).onLast().performClick()
+        waitForIdle()
+        assertEquals(false, closeShowing())
+        onAllNodesWithText(shortsLabel).assertCountEquals(0)
+    }
+
+    @Test fun fromMediumSearchIsADockedDropdownWithNoFullScreenBackArrow() = runComposeUiTest {
+        search(wide = true)
+        assertEquals(false, closeShowing())
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun escapeClosesTheViewAndDropsTheQuery() = runComposeUiTest {
+        search(wide = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
         onAllNodesWithText(shortsLabel).assertCountEquals(0)
     }
 
     @Test fun pickingAResultOpensItsSectionAndClearsTheSearch() = runComposeUiTest {
         var opened: SettingsSection? = null
-        search(wide = true, narrow = false) { opened = it }
+        search(wide = true) { opened = it }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(shortsLabel).performClick()
         assertEquals(SettingsSection.DISTRACTIONS, opened)
+        waitForIdle()
         onAllNodesWithText(shortsLabel).assertCountEquals(0)
     }
 
     @Test fun aQueryWithNoMatchSaysSo() = runComposeUiTest {
-        search(wide = false, narrow = false, query = "zzzz")
+        search(wide = false, query = "zzzz")
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.settings_search_none).replace("%1\$s", "zzzz")).fetchSemanticsNodes().isNotEmpty() }
     }
 }

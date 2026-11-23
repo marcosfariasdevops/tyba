@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -251,7 +252,7 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
         var card by remember { mutableStateOf(IntSize.Zero) }
         val area = MiniPlayerArea(
             constraints.maxWidth, constraints.maxHeight, card.width, card.height,
-            with(density) { Spacing.xl.roundToPx() }, with(density) { Sizes.header.roundToPx() },
+            with(density) { Spacing.xl.roundToPx() }, with(density) { TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx() },
         )
         val target = area.spot(anchor)
         val position = remember { Animatable(Offset(target.x.toFloat(), target.y.toFloat()), Offset.VectorConverter) }

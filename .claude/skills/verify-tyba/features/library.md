@@ -5,7 +5,7 @@ Library holds what the user keeps: the play Queue, watch History with Stats, Boo
 ## Sub-features
 
 - `lib-queue`: Queue lists queued items.
-- `lib-history`: History lists watched items, with search (`Search history`) and `Stats` (7 days, `30 days`, `1 year`).
+- `lib-history`: History lists watched items, with search (the `Search history` field opens a search view; type there) and `Stats` (7 days, `30 days`, `1 year`).
 - `lib-bookmarks`: Bookmarks grouped by channel. A channel card opens its bookmarks, with `Play all`.
 - `lib-downloads`: Downloads, finished and in progress (the Library tab badge counts the ones in progress).
 - `lib-playlists`: Playlists, the playlist page (`Shuffle`, `Sync now` for synced ones), and `Add from link`.

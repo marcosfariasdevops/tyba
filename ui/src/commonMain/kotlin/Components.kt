@@ -77,6 +77,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -189,70 +190,53 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
  * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
- * A [search] shows as a field before the actions where the screen is wide enough; on a narrower one it is an action that turns the bar into the field.
+ * A [search] replaces the title with Material's search bar ([ScreenSearchBar]). [scroll] (from [rememberBarScroll], its [BarKind] matching the
+ * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
+ * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long.
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AppBar(
     title: String,
     onBack: (() -> Unit)? = null,
     filters: (@Composable () -> Unit)? = null,
     search: SearchSpec? = null,
+    scroll: BarScroll? = null,
+    flexible: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    if (search == null) return BarRow(title, onBack, filters, null, null, actions)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxWidth
-        val wide = width >= Sizes.searchExpanded
-        Column {
-            if (!wide && search.open) {
-                OpenSearchBar(search)
-                filters?.invoke()
-            } else BarRow(title, onBack, filters, search, if (wide) min(Sizes.headerSearch, width * 0.4f) else null, actions)
-        }
-    }
-}
-
-/** [AppBar] without its open narrow search: [fieldWidth] is the width of the search field shown in the bar, null for the search action instead. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BarRow(
-    title: String,
-    onBack: (() -> Unit)?,
-    filters: (@Composable () -> Unit)?,
-    search: SearchSpec?,
-    fieldWidth: Dp?,
-    actions: @Composable RowScope.() -> Unit,
-) {
     val shell = LocalShell.current
-    val searchSlot: @Composable () -> Unit = {
-        if (search != null) {
-            if (fieldWidth != null) SearchPill(search, Modifier.width(fieldWidth), height = Sizes.searchPill)
-            else BarAction(Icons.Default.Search, search.hint, search.onOpen)
-        }
-    }
     // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
     val chrome = if (shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    if (search != null) {
+        ScreenSearchBar(search, chrome, onBack, scroll?.search, actions)
+        filters?.invoke()
+        return
+    }
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
-    val filtersBesideTitle = filters != null && shell.rail
+    val filtersBesideTitle = filters != null && shell.rail && !flexible
     val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(0.dp)
-    TopAppBar(
+    val titleContent: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
+            if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
+        }
+    }
+    val navigationIcon: @Composable () -> Unit = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) }
+    // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
+    val insets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = extraMargin, right = extraMargin))
+    val colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
+    if (flexible) MediumFlexibleTopAppBar(
+        title = titleContent, modifier = Modifier.semantics { isTraversalGroup = true }, navigationIcon = navigationIcon, actions = actions,
+        windowInsets = insets, colors = colors, scrollBehavior = scroll?.top,
+    ) else TopAppBar(
         modifier = Modifier.semantics { isTraversalGroup = true },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
-            }
-        },
-        navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
-        actions = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                searchSlot()
-                actions()
-            }
-        },
-        // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
-        windowInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = extraMargin, right = extraMargin)),
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
+        title = titleContent,
+        navigationIcon = navigationIcon,
+        actions = { Row(verticalAlignment = Alignment.CenterVertically) { actions() } },
+        windowInsets = insets,
+        colors = colors,
+        scrollBehavior = scroll?.top,
     )
     if (!filtersBesideTitle) filters?.invoke()
 }

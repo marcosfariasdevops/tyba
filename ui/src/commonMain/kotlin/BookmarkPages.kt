@@ -172,8 +172,9 @@ private fun BookmarkItemsList(library: Library, c: BookmarkChannel, width: Dp, s
         scope.launch { playAll(library, if (shuffle) items.shuffled() else items, player::open) }
         Unit
     }
-    Column(Modifier.fillMaxSize()) {
-        AppBar(name, onBack = onBack)
+    val scroll = rememberBarScroll(BarKind.Medium)
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(name, onBack = onBack, scroll = scroll, flexible = true)
         // why: the items take as many columns as the pane has room for, so the page stays short instead of one narrow column
         LazyVerticalGrid(
             GridCells.Adaptive(Sizes.bookmarkItemCard), Modifier.fillMaxSize(), gridState,
@@ -181,7 +182,7 @@ private fun BookmarkItemsList(library: Library, c: BookmarkChannel, width: Dp, s
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 val link = c.items.first().item.let { creatorLink(it) }
-                PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout, width, Icons.Default.Flag, wide = width >= 560.dp) {
+                PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout, width, Icons.Default.Flag) {
                     HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY)
                     HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL)
                     if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(Res.string.channel_open), link)
@@ -247,8 +248,9 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
     val player = LocalPlayerUi.current
     val go = { b: Bookmark -> player.open(g.item, b.positionMillis) }
     val link = creatorLink(g.item)
-    Column(Modifier.fillMaxSize().testTag("bookmark-item-page")) {
-        AppBar(g.item.title, onBack = onBack)
+    val scroll = rememberBarScroll(BarKind.Medium)
+    Column(Modifier.fillMaxSize().barScroll(scroll).testTag("bookmark-item-page")) {
+        AppBar(g.item.title, onBack = onBack, scroll = scroll, flexible = true)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             // why: the header scrolls with the bookmarks in every pane, and is capped so a wide pane does not stretch the thumbnail
             item(key = "header") {

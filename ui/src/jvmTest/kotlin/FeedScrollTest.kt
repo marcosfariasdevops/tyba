@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.runComposeUiTest
@@ -89,14 +90,14 @@ class FeedScrollTest {
     @Test fun searchFiltersTheFeedAndHandsAMissToTheSources() = runComposeUiTest {
         val sent = mutableListOf<String>()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
-        val field = hasContentDescription("Search the feed") and hasSetTextAction()
+        val field = hasSetTextAction()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
-        onNode(field).performTextInput("video 7")
+        onAllNodes(field).onLast().performTextInput("video 7")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Video 1")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Video 7")).assertExists()
-        onNode(field).performTextReplacement("video 7x")
+        onAllNodes(field).onLast().performTextReplacement("video 7x")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Nothing in the feed matches", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        onNode(hasText("Search your sources")).performClick()
+        onAllNodes(hasText("Search your sources")).onLast().performClick()
         assertEquals(listOf("video 7x"), sent)
     }
 }

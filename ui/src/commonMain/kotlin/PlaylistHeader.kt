@@ -45,11 +45,11 @@ internal fun PlaylistHeader(
     layout: GridLayout,
     width: Dp,
     emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-    // why: a pane narrower than its window is one that can't take the buttons beside the mosaic, whatever the window class says
-    wide: Boolean = LocalShell.current.window.atLeastMedium,
     chips: (@Composable () -> Unit)? = null,
     actions: @Composable FlowRowScope.() -> Unit,
 ) {
+    // why: a pane narrower than its window is one that can't take the buttons beside the mosaic, whatever the window class says
+    val wide = paneSizeClass(width).atLeastMedium
     val buttons = @Composable { modifier: Modifier ->
         FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = actions)
     }

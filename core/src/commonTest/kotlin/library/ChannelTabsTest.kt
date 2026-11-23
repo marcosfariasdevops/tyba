@@ -44,6 +44,17 @@ class ChannelTabsTest {
         assertEquals(2, f.calls.size)
     }
 
+    @Test fun refreshFetchesTheSelectedTabsFirstPageAgain() = runTest {
+        var round = 0
+        val f = Fixture(this) { _, _ -> list("p${++round}") }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        assertEquals(list("p1"), f.tabs.state(VIDEOS).value.page)
+        f.tabs.refresh()
+        runCurrent()
+        assertEquals(list("p2"), f.tabs.state(VIDEOS).value.page)
+    }
+
     @Test fun defaultTab() = runTest {
         fun pick(avail: List<CreatorTab>, pref: CreatorTab? = null) = Fixture(this).tabs.also { it.setTabs(avail, pref) }.selected.value
         assertEquals(VIDEOS, pick(listOf(SHORTS, VIDEOS)))

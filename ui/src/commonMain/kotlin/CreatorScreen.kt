@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.library.CreatorView
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.creator
 import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
@@ -164,11 +165,20 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
     var renaming by remember { mutableStateOf(false) }
     var unlinkFor by remember { mutableStateOf<Subscription?>(null) }
     val title = creator?.name ?: route.name.orEmpty()
+    var refreshing by remember(route.id) { mutableStateOf(false) }
+    val refresh: () -> Unit = {
+        val members = creator?.members.orEmpty()
+        if (!refreshing && members.isNotEmpty()) scope.launch {
+            refreshing = true
+            try { members.forEach { library.refreshSubscription(it.source, it.creatorId) } } finally { refreshing = false }
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        Column(Modifier.fillMaxSize()) {
-            AppBar(title, onBack = onBack) {
+        val scroll = rememberBarScroll(BarKind.Medium)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(title, onBack = onBack, scroll = scroll, flexible = true) {
                 if (creator != null) BarAction(Icons.Default.Edit, stringResource(Res.string.creator_rename), { renaming = true })
                 LayoutAction(library, LayoutScreen.CHANNEL, density, width)
             }
@@ -180,56 +190,58 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
             val layout = density?.let { gridLayout(it, width) } ?: return@Column
             val sources = c.sources
             val shown = uploads?.let { list -> oneCopyEach(if (picked.isEmpty()) list else list.filter { it.source in picked }, index, picked.toSet()) }
-            MediaGrid(layout) {
-                item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
-                            Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                                Text(c.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                    SourceIcons(library, sources)
-                                    Text(stringResource(Res.string.creator_sources, sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Box {
-                                    TextButton({ preferring = true }, Modifier.testTag("creator-preference")) {
-                                        Text(preferenceLabel(c.creator.preferredSource, extensions), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Icon(Icons.Default.ArrowDropDown, null)
+            RefreshBox(refreshing, refresh) {
+                MediaGrid(layout) {
+                    item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                        Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
+                                Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                                    Text(c.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        SourceIcons(library, sources)
+                                        Text(stringResource(Res.string.creator_sources, sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    DropdownMenu(preferring, { preferring = false }) {
-                                        PreferenceChoices(sources, c.creator.preferredSource, extensions) { s -> preferring = false; scope.launch { library.setCreatorPreference(c.id, s) } }
+                                    Box {
+                                        TextButton({ preferring = true }, Modifier.testTag("creator-preference")) {
+                                            Text(preferenceLabel(c.creator.preferredSource, extensions), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Icon(Icons.Default.ArrowDropDown, null)
+                                        }
+                                        DropdownMenu(preferring, { preferring = false }) {
+                                            PreferenceChoices(sources, c.creator.preferredSource, extensions) { s -> preferring = false; scope.launch { library.setCreatorPreference(c.id, s) } }
+                                        }
                                     }
                                 }
                             }
-                        }
-                        SectionHeader(stringResource(Res.string.creator_channels), inset = 0.dp)
-                        c.members.forEach { m ->
-                            MemberRow(library, m, sourceLabel(m.source, extensions), m.key == c.avatarMember,
-                                onOpen = { shell.nav.openChannel(ChannelRoute(m.source, m.creatorId, m.name, m.avatar)) },
-                                onAvatar = { scope.launch { library.setCreatorAvatar(c.id, m.key) } },
-                                onUnlink = { unlinkFor = m },
-                            )
-                        }
-                        SectionHeader(stringResource(Res.string.creator_all_uploads), inset = 0.dp)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            sources.forEach { s ->
-                                val label = sourceLabel(s, extensions)
-                                FilterChip(s in picked, { picked = if (s in picked) picked - s else picked + s }, { Text(label) })
+                            SectionHeader(stringResource(Res.string.creator_channels), inset = 0.dp)
+                            c.members.forEach { m ->
+                                MemberRow(library, m, sourceLabel(m.source, extensions), m.key == c.avatarMember,
+                                    onOpen = { shell.nav.openChannel(ChannelRoute(m.source, m.creatorId, m.name, m.avatar)) },
+                                    onAvatar = { scope.launch { library.setCreatorAvatar(c.id, m.key) } },
+                                    onUnlink = { unlinkFor = m },
+                                )
+                            }
+                            SectionHeader(stringResource(Res.string.creator_all_uploads), inset = 0.dp)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                sources.forEach { s ->
+                                    val label = sourceLabel(s, extensions)
+                                    FilterChip(s in picked, { picked = if (s in picked) picked - s else picked + s }, { Text(label) })
+                                }
                             }
                         }
                     }
-                }
-                val list = shown
-                when {
-                    list == null -> loadingSkeletons(layout)
-                    list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.creator_empty), Modifier.heightIn(max = 320.dp))
-                    }
-                    else -> items(list, key = { it.source + "\u0000" + it.itemId }, contentType = { "item" }) { item ->
-                        val play = item.toPlayItem()
-                        val meta = listOfNotNull(sourceLabel(item.source, extensions), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
-                        val extras = copyExtras(item, index, extensions, icons)
-                        MediaEntry(play, { player.open(play) }, layout, meta = meta, actions = extras.actions, creatorLink = false, source = extras.source)
+                    val list = shown
+                    when {
+                        list == null -> loadingSkeletons(layout)
+                        list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.creator_empty), Modifier.heightIn(max = 320.dp))
+                        }
+                        else -> items(list, key = { it.source + "\u0000" + it.itemId }, contentType = { "item" }) { item ->
+                            val play = item.toPlayItem()
+                            val meta = listOfNotNull(sourceLabel(item.source, extensions), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
+                            val extras = copyExtras(item, index, extensions, icons)
+                            MediaEntry(play, { player.open(play) }, layout, meta = meta, actions = extras.actions, creatorLink = false, source = extras.source)
+                        }
                     }
                 }
             }
