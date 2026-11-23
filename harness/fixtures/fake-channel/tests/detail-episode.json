@@ -17,11 +17,11 @@
             "thumbnail": "https://fake-channel.example.com/thumb/sr1-s2e1.jpg",
             "durationSeconds": 544,
             "publishedAtMillis": 1763285600000,
-            "episode": {
+            "entry": {
                 "seriesId": "sr1",
                 "seriesTitle": "Fixture Show",
-                "seasonId": "s2",
-                "season": 2,
+                "sectionId": "s2",
+                "section": 2,
                 "number": 1.0
             }
         },
