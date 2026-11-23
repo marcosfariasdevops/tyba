@@ -67,9 +67,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -289,11 +286,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                             onEnable = { scope.launch { library.acceptArchiveOffer() } },
                             onLater = { scope.launch { library.declineArchiveOffer() } },
                         )
-                        val pull = rememberPullToRefreshState()
-                        PullToRefreshBox(
-                            refreshing, ::refresh, Modifier.fillMaxSize(), state = pull,
-                            indicator = { PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter)) },
-                        ) {
+                        RefreshBox(refreshing, ::refresh) {
                             val current = items
                             val layout = density?.let { gridLayout(it, width) }
                             when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {

@@ -705,11 +705,11 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
     val columns = if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
-    val cardRows = list && (columns > 1 || rowWidth >= Sizes.listCardRow)
+    val cardRows = list && (columns > 1 || paneSizeClass(rowWidth).atLeastMedium)
     val thumbnail = if (list) (rowWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax) else Sizes.rowThumbnail
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
     val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
-    val large = !list && columns == 1 && width >= Sizes.largeCard
+    val large = !list && columns == 1 && paneSizeClass(width).atLeastMedium
     // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the window margin to line up with the artwork
     val inset = if (list && !cardRows) margin else Spacing.sm
 }
