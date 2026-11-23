@@ -648,4 +648,48 @@ class ControllerTest {
             assertNull(c.nowPlaying.value!!.partIndex)
         } finally { realScope.cancel() }
     }
+
+    private fun PlayerController.row(id: OptionId) = options.value!!.first { it.id == id }
+    private fun PlayerController.on(id: OptionId) = (row(id) as OptionRow.Toggle).on
+
+    @Test fun optionsFollowThePlayer() = runTest {
+        val (_, e, c) = setup()
+        runCurrent()
+        assertNull(c.options.value)
+        c.play(rss("a"))
+        runCurrent()
+        assertEquals(false, c.on(OptionId.LOOP))
+        c.perform(PlayerCommand.SetLoop(true))
+        runCurrent()
+        assertEquals(true, c.on(OptionId.LOOP))
+        c.perform(PlayerCommand.SetSpeed(1.5f))
+        runCurrent()
+        assertEquals(1.5f, e.state.value.speed)
+        assertEquals(listOf<PlayerCommand>(PlayerCommand.SetSpeed(1.5f)), (c.row(OptionId.SPEED) as OptionRow.Menu).choices.filter { it.checked }.map { it.command })
+        c.perform(PlayerCommand.SetSkipSilence(true))
+        until { c.options.value?.let { (it.first { r -> r.id == OptionId.SKIP_SILENCE } as OptionRow.Toggle).on } == true }
+        c.perform(PlayerCommand.SleepIn(10))
+        runCurrent()
+        assertTrue(c.sleepTimer.state.value is SleepState.Counting)
+        c.perform(PlayerCommand.SleepOff)
+        runCurrent()
+        assertEquals(SleepState.Off, c.sleepTimer.state.value)
+    }
+
+    @Test fun liveHasNoLoopOrSpeed() = runTest {
+        val (_, _, c) = setup()
+        c.play(rss("live", ContentType.LIVE))
+        runCurrent()
+        val ids = c.options.value!!.map { it.id }
+        assertEquals(false, OptionId.LOOP in ids); assertEquals(false, OptionId.SPEED in ids)
+    }
+
+    @Test fun nextIsNonSuspendingAtTheSeam() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        until { e.navigation == (false to true) }
+        c.play(rss("a"))
+        c.perform(PlayerAction.Next)
+        until { c.nowPlaying.value?.item?.itemId == "b" }
+    }
 }
