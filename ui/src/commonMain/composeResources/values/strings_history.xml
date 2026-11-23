@@ -23,6 +23,13 @@
     <string name="history_keep_hint">Older entries are deleted when the app starts and once a day. Watch time in Stats stays.</string>
     <string name="history_per_source">Per source</string>
     <string name="history_no_sources">No sources installed.</string>
+    <string name="history_per_source_hint">Record history, keep for and clear, for each source</string>
+    <string name="history_sources_changed">%1$d of %2$d changed</string>
+    <string name="history_sources_default">All follow the defaults</string>
+    <string name="history_source_on">Recording · %1$s</string>
+    <string name="history_source_off">Not recording · %1$s</string>
+    <string name="history_sources_search">Search sources</string>
+    <string name="history_sources_none">No source matches.</string>
     <string name="history_source_record">Record history</string>
     <string name="history_source_record_hint">Off stops new entries for this source. Existing ones stay.</string>
     <string name="history_source_keep">Keep for</string>

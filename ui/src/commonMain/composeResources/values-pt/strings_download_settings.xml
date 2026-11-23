@@ -20,8 +20,12 @@
     <string name="dlset_removed_hint">O arquivo ignora estes itens até você restaurá-los. Baixar um manualmente também o restaura.</string>
     <string name="dlset_removed_restore">Restaurar</string>
     <string name="dlset_removed_count">%1$d removidos</string>
-    <string name="dlset_removed_show_all">Mostrar todos</string>
     <string name="dlset_removed_clear">Restaurar todos</string>
+    <string name="dlset_removed_search">Buscar removidos</string>
+    <string name="dlset_removed_none">Nenhum removido corresponde.</string>
+    <string name="dlset_removed_more">Mostrar mais %1$d</string>
+    <string name="dlset_removed_all_title">Restaurar todos os %1$d?</string>
+    <string name="dlset_removed_empty">Nada foi removido do arquivo.</string>
     <string name="dlset_rules">Regras de arquivo</string>
     <string name="dlset_rules_hint">Verificadas em ordem; a primeira que corresponder decide. Downloads manuais as ignoram.</string>
     <string name="dlset_rules_add">Adicionar regra</string>

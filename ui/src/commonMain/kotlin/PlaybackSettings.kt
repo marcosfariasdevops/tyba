@@ -9,6 +9,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.core.library.TrustedLinkDomains
@@ -41,6 +45,14 @@ internal fun qualityOptions(): List<Pair<Quality, String>> =
 @Composable
 internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
+    // why: ADR 0061, the per-source history is a page in place, like the pages under Extensions; "" is its list, an id a source's page
+    var sources by rememberSaveable { mutableStateOf<String?>(null) }
+    val focus = LocalSettingFocus.current
+    LaunchedEffect(focus.target) { if (focus.target in PerSourceRows && sources == null) sources = "" }
+    sources?.let { open ->
+        HistorySourcesPage(library, open.ifEmpty { null }, { sources = it.orEmpty() }, { sources = null })
+        return
+    }
     Section(SettingsSection.QUALITY, shown) {
         ChoiceRow(Setting.playbackQuality, library, qualityOptions())
         Box(Modifier.testTag("audio-quality")) {
@@ -54,7 +66,7 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.HISTORY, shown) {
         SwitchRow(Setting.playbackPauseHistory, library)
         HistoryKeepRow(library)
-        HistorySourceRows(library)
+        HistorySourcesRow(library) { sources = "" }
     }
     Section(SettingsSection.GESTURES, shown) {
         val all = rememberPref(library, GesturesPref)
@@ -104,3 +116,5 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         }
     }
 }
+
+private val PerSourceRows = setOf(Setting.historySourceRecord, Setting.historySourceKeep, Setting.historySourceClear)

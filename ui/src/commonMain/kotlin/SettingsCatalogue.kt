@@ -101,7 +101,7 @@ internal class Setting private constructor(
         val playbackNormalizeVolume = add(SettingsSection.QUALITY, Res.string.playback_normalize_volume, Res.string.playback_normalize_volume_hint, pref = NormalizeVolumePref)
         val playbackPauseHistory = add(SettingsSection.HISTORY, Res.string.playback_pause_history, Res.string.playback_pause_history_hint, pref = HistoryPausedPref)
         val historyKeep = add(SettingsSection.HISTORY, Res.string.history_keep, Res.string.history_keep_hint, pref = HistoryKeepPref)
-        val historyPerSource = add(SettingsSection.HISTORY, Res.string.history_per_source)
+        val historyPerSource = add(SettingsSection.HISTORY, Res.string.history_per_source, searchOnly = Res.string.history_per_source_hint)
         val historySourceRecord = add(SettingsSection.HISTORY, Res.string.history_source_record, Res.string.history_source_record_hint)
         val historySourceKeep = add(SettingsSection.HISTORY, Res.string.history_source_keep, Res.string.history_keep_hint)
         val historySourceClear = add(SettingsSection.HISTORY, Res.string.history_source_clear)
