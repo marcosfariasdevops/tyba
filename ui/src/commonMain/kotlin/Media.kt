@@ -93,7 +93,17 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
@@ -417,6 +427,9 @@ internal fun ItemMenu(
     if (saving) SaveToPlaylistDialog(item) { saving = false }
 }
 
+private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
+    (this is ItemOffer.Builtin && (playlist == BuiltinPlaylist.LIKED || playlist == BuiltinPlaylist.DISLIKED))
+
 private fun ItemOffer.isQuick() = this is ItemOffer.PlayNext || this is ItemOffer.Queue || this is ItemOffer.SaveToPlaylist ||
     (this is ItemOffer.Builtin && playlist == BuiltinPlaylist.WATCH_LATER)
 
@@ -458,12 +471,106 @@ private fun ItemMenuBody(
         if (quick.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceEvenly) {
             quick.forEach { QuickAction(it, run) }
         }
+        VoteAndDownload(offered, run)
         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         extra.forEach { x -> MenuRow(x.label, x.icon, x.enabled) { onDismiss(); x.onClick() } }
         if (channel != null && item.creatorName == null) MenuRow(stringResource(Res.string.channel_open), Icons.Default.AccountCircle) { onDismiss(); channel() }
-        offered.filterNot { it.isQuick() }.forEach { a ->
+        offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
             val (label, icon) = offerLook(a)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
+        }
+    }
+}
+
+private val ActionHeight = 40.dp
+
+/**
+ * One row: Like and Dislike as a connected group of icon-only toggles, then Download as a split button (audio only behind its arrow) filling the rest.
+ * Each button carries the offer's full label from [offerLook] as description and tooltip; toggles are checked while the item is in that playlist.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) {
+    val votes = listOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.DISLIKED).mapNotNull { p -> offered.firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as? ItemOffer.Builtin }
+    val downloads = offered.filterIsInstance<ItemOffer.Download>()
+    val full = downloads.firstOrNull { !it.audioOnly }
+    val audio = downloads.firstOrNull { it.audioOnly }
+    if (votes.isEmpty() && full == null && audio == null) return
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (votes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            val colors = ToggleButtonDefaults.toggleButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            votes.forEachIndexed { i, v ->
+                val (label, icon) = offerLook(v)
+                val shapes = when {
+                    votes.size == 1 -> ToggleButtonDefaults.shapes()
+                    i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                }
+                val description = stringResource(label)
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text(description) } },
+                    state = rememberTooltipState(),
+                ) {
+                    ToggleButton(
+                        v.on, { run(v) }, Modifier.height(ActionHeight).semantics { contentDescription = description },
+                        shapes = shapes, colors = colors, contentPadding = PaddingValues(horizontal = Spacing.md),
+                    ) { Icon(icon, null, Modifier.size(ButtonDefaults.IconSize)) }
+                }
+            }
+        }
+        val weight = Modifier.weight(1f)
+        when {
+            full != null && audio != null -> DownloadSplit(full, audio, weight, run)
+            else -> (full ?: audio)?.let { d ->
+                val (label, icon) = offerLook(d)
+                val text = stringResource(label)
+                FilledTonalButton({ run(d) }, weight.height(ActionHeight).semantics { contentDescription = text }, enabled = d.enabled) {
+                    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** "Download" as the tonal leading button; the trailing arrow opens a small menu with the audio-only offer. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, modifier: Modifier, run: (ItemOffer) -> Unit) {
+    var more by remember { mutableStateOf(false) }
+    val (fullLabel, fullIcon) = offerLook(full)
+    val fullText = stringResource(fullLabel)
+    val (_, audioIcon) = offerLook(audio)
+    val moreText = stringResource(Res.string.item_menu_more_downloads)
+    Box(modifier) {
+        SplitButtonLayout(
+            leadingButton = {
+                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight).semantics { contentDescription = fullText }, enabled = full.enabled) {
+                    Icon(fullIcon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(Res.string.dlmenu_download), maxLines = 1)
+                }
+            },
+            trailingButton = {
+                SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
+                    Icon(Icons.Default.ArrowDropDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        DropdownMenu(more, { more = false }) {
+            MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) { more = false; run(audio) }
         }
     }
 }

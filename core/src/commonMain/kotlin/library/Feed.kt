@@ -71,8 +71,6 @@ private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow
 /** Feed › Hide watched: leaves out items whose history says finished. */
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
 
-/** Whether the feed shows its View options as a side pane where the window has room for two panes (ADR 0046). */
-public val FeedViewPanePref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}feed.viewPane", PrefScope.DEVICE, true)
 
 private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean)
 

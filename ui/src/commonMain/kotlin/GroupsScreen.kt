@@ -237,7 +237,6 @@ private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, on
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(stringResource(Res.string.groups_title), onBack, scroll = scroll) {
             ViewAction(library, LayoutScreen.GROUPS, density, width)
-            IconAction(Icons.Default.Add, stringResource(Res.string.groups_new), { onEdit(null) })
         }
         val all = grouped
         val groups = all?.userGroups
@@ -248,7 +247,7 @@ private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, on
             groups.isEmpty() && categories.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
             else -> LazyVerticalGrid(
                 GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt())), Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = Spacing.lg),
+                contentPadding = PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = FabClearance),
             ) {
                 if (categories.isNotEmpty()) {
                     item(key = "h/groups", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(Res.string.groups_yours), 0.dp) }
@@ -314,6 +313,7 @@ private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, on
             }
         }
     }
+    CreateFab(stringResource(Res.string.groups_new), { onEdit(null) })
     }
 
     channelsOf?.let { c ->

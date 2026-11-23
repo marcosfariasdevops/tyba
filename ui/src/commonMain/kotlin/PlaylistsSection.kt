@@ -182,21 +182,11 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     }
     val id = open
     val scroll = rememberBarScroll()
-    if (id == null) Column(Modifier.fillMaxSize().barScroll(scroll)) {
+    if (id == null) Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         AppBar(bar.title, bar.onBack, scroll = scroll) {
             ViewAction(library, LayoutScreen.PLAYLISTS, density, width)
-            BarAction(Icons.Default.Link, stringResource(Res.string.playlists_import), { importing = true })
-            Box {
-                var newMenu by remember { mutableStateOf(false) }
-                BarAction(Icons.Default.Add, stringResource(Res.string.playlists_new_menu), { newMenu = true })
-                DropdownMenu(newMenu, { newMenu = false }) {
-                    DropdownMenuItem({ Text(stringResource(Res.string.playlists_new)) }, { newMenu = false; creating = true }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, null) })
-                    DropdownMenuItem({ Text(stringResource(Res.string.smart_new)) }, { newMenu = false; creatingSmart = true }, leadingIcon = { Icon(Icons.Default.AutoAwesome, null) })
-                    DropdownMenuItem({ Text(stringResource(Res.string.folders_new)) }, { newMenu = false; creatingFolder = true }, leadingIcon = { Icon(Icons.Default.Folder, null) })
-                }
-            }
         }
         val picked = folders.firstOrNull { it.folder.id == folder }
         if (folders.isNotEmpty()) FolderChips(folders, picked, { folder = it }, { renamingFolder = it }, { deletingFolder = it })
@@ -212,6 +202,16 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 else PlaylistCard(library, s, { open = s.playlist.id }, menu)
             }
         }
+    }
+        CreateFabMenu(
+            stringResource(Res.string.playlists_new_menu),
+            listOf(
+                FabItem(stringResource(Res.string.playlists_new), Icons.AutoMirrored.Filled.PlaylistPlay) { creating = true },
+                FabItem(stringResource(Res.string.smart_new), Icons.Default.AutoAwesome) { creatingSmart = true },
+                FabItem(stringResource(Res.string.folders_new), Icons.Default.Folder) { creatingFolder = true },
+                FabItem(stringResource(Res.string.playlists_import), Icons.Default.Link) { importing = true },
+            ),
+        )
     } else {
         val summary = summaries?.firstOrNull { it.playlist.id == id }
         val playlist = summary?.playlist
@@ -368,7 +368,7 @@ internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridS
     val edge = maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
     LazyVerticalGrid(
         GridCells.Fixed(columns), Modifier.fillMaxSize(), state,
-        contentPadding = PaddingValues(start = edge, end = edge, bottom = Spacing.lg), content = content,
+        contentPadding = PaddingValues(start = edge, end = edge, bottom = FabClearance), content = content,
     )
 }
 

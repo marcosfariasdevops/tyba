@@ -209,10 +209,11 @@ internal fun SearchTopBar(
     val iconInset = (margin - 12.dp).coerceAtLeast(0.dp)
     Surface(
         modifier.then(if (scroll == null) Modifier else with(scroll) { Modifier.searchBarScrollBehavior() }).fillMaxWidth()
-            .windowInsetsPadding(TopAppBarDefaults.windowInsets).semantics { isTraversalGroup = true },
+            .semantics { isTraversalGroup = true },
         color = chrome,
     ) {
-        Row(Modifier.padding(start = if (onBack == null) margin else iconInset, end = iconInset), verticalAlignment = Alignment.CenterVertically) {
+        // why: inside the surface, so the gap above the field takes the bar colour
+        Row(Modifier.windowInsetsPadding(barInsets()).padding(start = if (onBack == null) margin else iconInset, end = iconInset), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack, Modifier.padding(end = Spacing.xs))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 SearchBar(state, inputField, Modifier.padding(vertical = Spacing.xs).widthIn(max = SearchFieldMax).fillMaxWidth())
