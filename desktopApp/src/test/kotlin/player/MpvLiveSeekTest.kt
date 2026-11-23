@@ -37,7 +37,7 @@ class MpvLiveSeekTest {
     private val playlist = "#EXTM3U\n" + "#EXTINF:5.0,\nseg.ts\n".repeat(720)
     private var now = 0L
     private val mpv = RecordingMpv()
-    private val engine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false, fetch = { _, _ -> playlist }, io = Dispatchers.Unconfined, nanoTime = { now })
+    private val engine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false, fetch = { _, _, _ -> playlist }, io = Dispatchers.Unconfined, nanoTime = { now })
     private val hour = 3_600_000L
 
     private fun openLive() {

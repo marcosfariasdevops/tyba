@@ -172,6 +172,15 @@ class ManagerTest {
         assertTrue(t.m.runNext())
     }
 
+    @Test fun pendingIgnoresAnArchiveWaitingForWifi() = runTest {
+        val t = Env()
+        t.host.metered = true
+        t.m.archive(item("a"), null, false)
+        assertFalse(t.m.pending().first())
+        t.dao.upsert(item("m").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(retryAtMillis = t.now + 60_000))
+        assertTrue(t.m.pending().first())
+    }
+
     @Test fun eviction() = runTest {
         val t = Env()
         t.lib.set(ArchiveCapPref, 100)
@@ -301,6 +310,36 @@ class ManagerTest {
         t.m.delete("ext", "1")
         t.m.download(item("1"))
         assertEquals(emptyList(), t.lib.prefValue(RemovedDownloadsPref))
+    }
+
+    @Test fun downloadQueuesAFailedArchiveRowAndAPausedOne() = runTest {
+        val t = Env()
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.FAILED, attempts = 9, error = "x"))
+        t.m.download(item("1"))
+        assertEquals(DownloadKind.MANUAL, t.row("1").kind)
+        assertEquals(DownloadStatus.QUEUED, t.row("1").status)
+        t.m.pause("ext", "1")
+        t.m.download(item("1"))
+        assertEquals(DownloadStatus.QUEUED, t.row("1").status)
+    }
+
+    @Test fun removedListKeepsOnlyTheNewest() = runTest {
+        val t = Env()
+        t.lib.set(RemovedDownloadsPref, List(600) { RemovedDownload("old", "$it") })
+        t.m.download(item("1"))
+        t.m.delete("ext", "1")
+        val removed = t.lib.prefValue(RemovedDownloadsPref)
+        assertEquals(500, removed.size)
+        assertEquals("ext/1", removed.first().key)
+    }
+
+    @Test fun lateProgressDoesNotTouchAFinishedRow() = runTest {
+        val t = Env()
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val done = t.row("1")
+        t.dao.setProgress("ext", "1", 1, 2)
+        assertEquals(done, t.row("1"))
     }
 
     @Test fun removedListReadsTheOldOneKeyPerLineValue() {

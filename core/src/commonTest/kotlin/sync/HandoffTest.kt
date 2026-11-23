@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
@@ -79,6 +80,14 @@ class HandoffTest {
         soon { b.engine.state.value.positionMillis.takeIf { it >= 600_000 } }
         soon { a.engine.state.value.playing.takeIf { !it } }
         assertEquals(HandoffEvent.PlayingElsewhere("Phone"), soon { a.events.firstOrNull() })
+    }
+
+    @Test fun aStoredPlaybackFromAPeerClockSlightlyAheadIsTakenUp() = runBlocking<Unit> {
+        val (_, b) = pairedPair()
+        val ahead = RemotePlayback("other", "Tablet", episode("stored").toWire(), 60_000, false, System.currentTimeMillis() + 1_000)
+        b.library.set(HandoffPref, ahead)
+        soon { b.controller.nowPlaying.value?.takeIf { it.item.itemId == "stored" } }
+        assertEquals(HandoffEvent.Prepared("Tablet"), soon { b.events.firstOrNull() })
     }
 
     @Test fun aDeviceThatPlaysKeepsItsOwnItem() = runBlocking<Unit> {

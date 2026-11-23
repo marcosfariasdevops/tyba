@@ -5,7 +5,7 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
+import io.gitlab.marcosfariasdev.tyba.core.network.getCapped
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -22,9 +22,14 @@ private val zones = mapOf(
     "MST" to "-0700", "MDT" to "-0600", "PST" to "-0800", "PDT" to "-0700", "UT" to "+0000",
 )
 
-private fun parseDate(s: String?): Long? {
+private fun parseDate(s: String?, now: Long): Long? {
     val v = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val rfc = zones.entries.fold(v) { acc, (z, off) -> if (acc.endsWith(" $z")) acc.removeSuffix(z) + off else acc }
+    // why: a future date would sort first forever and push the next check out
+    return parseInstant(v, rfc)?.coerceAtMost(now)
+}
+
+private fun parseInstant(v: String, rfc: String): Long? {
     return runCatching { java.time.ZonedDateTime.parse(rfc, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
         ?: runCatching { OffsetDateTime.parse(v).toInstant().toEpochMilli() }.getOrNull()
         ?: runCatching { Instant.parse(v).toEpochMilli() }.getOrNull()
@@ -69,7 +74,7 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
             thumbnail = e.kid("itunes:image")?.at("href") ?: e.kid("media:thumbnail")?.at("url")
                 ?: group?.kid("media:thumbnail")?.at("url") ?: image,
             durationSeconds = parseDuration(e.txt("itunes:duration")),
-            publishedAtMillis = parseDate(if (atom) e.txt("published") ?: e.txt("updated") else e.txt("pubDate")),
+            publishedAtMillis = parseDate(if (atom) e.txt("published") ?: e.txt("updated") else e.txt("pubDate"), now),
             fetchedAtMillis = now,
             chaptersUrl = e.kid("podcast:chapters")?.takeIf { it.at("type").let { t -> t == null || t.contains("json", true) } }?.at("url"),
             transcripts = encodeTranscripts(e.kids("podcast:transcript").mapNotNull { t ->
@@ -80,7 +85,12 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
     return ParsedFeed(title, link, image, items)
 }
 
-public suspend fun Library.fetchFeed(feedUrl: String): ParsedFeed = parseFeed(feedUrl, http.get(feedUrl).bodyAsText(), clock())
+private const val MAX_FEED_BYTES = 8L * 1024 * 1024
+
+public suspend fun Library.fetchFeed(feedUrl: String): ParsedFeed {
+    val xml = requireNotNull(http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
+    return parseFeed(feedUrl, xml, clock())
+}
 
 public fun normalizeFeedUrl(input: String): String {
     val s = input.trim()

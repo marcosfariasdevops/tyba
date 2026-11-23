@@ -30,6 +30,8 @@ class RestoreTrustTest {
     private suspend fun source(grants: List<Grant> = emptyList()): ByteArray = testLibrary().run {
         db.extensions().insertRepos(listOf(
             Repo(fresh, key(1)), Repo(same, key(2)), Repo(other, key(3)), Repo("https://bad.test/index.json", "bad"), Repo(LOCAL_REPO, ""),
+            // why: restore must not pin a repo the add-repo flow would refuse
+            Repo("http://plain.test/index.json", key(4)),
         ))
         db.extensions().addGrants(grants)
         exportBackup()

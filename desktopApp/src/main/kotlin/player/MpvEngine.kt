@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import java.io.File
 
 /** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
@@ -28,7 +29,7 @@ class MpvEngine internal constructor(
     private val scope: CoroutineScope,
     private val port: MpvPort,
     autoPoll: Boolean,
-    private val fetch: (String, Map<String, String>) -> String? = ::fetchText,
+    private val fetch: (String, Map<String, String>, OkHttpClient?) -> String? = ::fetchText,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val nanoTime: () -> Long = System::nanoTime,
     private val proxy: () -> String? = { ProxyBridge.shared.url() },
@@ -121,7 +122,7 @@ class MpvEngine internal constructor(
         staleEntry = prop("playlist/0/id")
         port.load(path)
         if (rewindable(source)) scope.launch(io) {
-            val w = runCatching { hlsWindowOf(source.url) { fetch(it, source.headers) } }.getOrNull()
+            val w = runCatching { hlsWindowOf(source.url) { fetch(it, source.headers, source.relay?.okHttp) } }.getOrNull()
             trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
             if (this@MpvEngine.source === source) window = w
         }

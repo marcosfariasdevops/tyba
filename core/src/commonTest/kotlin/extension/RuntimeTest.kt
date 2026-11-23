@@ -69,6 +69,23 @@ class RuntimeTest {
         }
     }
 
+    @Test fun busyLoopIsInterrupted() = runTest {
+        val bundle = "globalThis.extension = { async search() { while (true) {} } };"
+        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300).use { rt ->
+            val e = assertFailsWith<ExtensionRejected> { withContext(Dispatchers.Default) { withTimeout(10_000) { rt.search("x") } } }
+            assertEquals("test.ext.search timed out", e.message)
+        }
+    }
+
+    @Test fun busyLoopAtLoadIsInterrupted() = runTest {
+        val bundle = "while (true) {}"
+        assertFailsWith<ExtensionRejected> {
+            withContext(Dispatchers.Default) {
+                withTimeout(10_000) { ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300) }
+            }
+        }
+    }
+
     @Test fun offListRequestNeverReachesTheNetwork() = runTest {
         load().use { rt -> assertFails { rt.feed() } }
         assertTrue(requests.isEmpty())

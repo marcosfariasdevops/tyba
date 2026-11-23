@@ -28,7 +28,7 @@ class BackupTest {
         val g2 = lib.db.groups().insert(Group(name = "Two", position = 1))
         lib.db.groups().insert(Group(name = "All", position = 2, allChannels = true))
         lib.db.groups().addMembers(listOf(GroupMember(g1, a.source, a.creatorId), GroupMember(g2, a.source, a.creatorId), GroupMember(g2, b.source, b.creatorId)))
-        lib.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY)))
+        lib.db.extensions().insertRepos(listOf(Repo("https://repo/index.json", VALID_KEY)))
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
@@ -172,6 +172,20 @@ class BackupTest {
         assertEquals(setOf("A", "B"), dst.db.subscriptions().list().map { it.name }.toSet())
         assertEquals(listOf("One", "Two", "All"), dst.db.groups().list().map { it.name })
         assertNull(dst.db.settings().get("stale"))
+    }
+
+    @Test fun restoreKeepsFeedItemsOfKeptSubscriptions() = runTest {
+        val src = testLibrary()
+        src.db.subscriptions().insertIgnore(listOf(a.copy(name = "Renamed")))
+        val dst = testLibrary()
+        dst.db.subscriptions().insertIgnore(listOf(a, b))
+        dst.db.feed().upsertAll(listOf(
+            FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
+            FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
+        ))
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })
+        assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
     }
 
     @Test fun rejectsBadInput() = runTest {
