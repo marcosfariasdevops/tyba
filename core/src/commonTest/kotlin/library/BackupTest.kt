@@ -28,7 +28,7 @@ class BackupTest {
         val g2 = lib.db.groups().insert(Group(name = "Two", position = 1))
         lib.db.groups().insert(Group(name = "All", position = 2, allChannels = true))
         lib.db.groups().addMembers(listOf(GroupMember(g1, a.source, a.creatorId), GroupMember(g2, a.source, a.creatorId), GroupMember(g2, b.source, b.creatorId)))
-        lib.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY)))
+        lib.db.extensions().insertRepos(listOf(Repo("https://repo/index.json", VALID_KEY)))
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
