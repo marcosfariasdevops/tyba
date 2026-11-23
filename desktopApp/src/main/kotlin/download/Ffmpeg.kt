@@ -16,7 +16,7 @@ internal data class ProbedStream(val index: Int, val type: String, val height: I
 
 /** ffprobe args listing the streams of [url] as `[STREAM]` blocks of key=value lines. */
 internal fun probeArgs(url: String, headers: Map<String, String>): List<String> =
-    listOf("-v", "error") + ffmpegHeaderArgs(headers) + listOf("-show_entries", "stream=index,codec_type,height,bit_rate", "-of", "default", url)
+    listOf("-v", "error") + ffmpegHeaderArgs(headers) + listOf("-show_entries", "stream=index,codec_type,height,bit_rate", "-of", "default", "-i", url)
 
 /** Parses ffprobe's default writer output ("[STREAM]", "index=0", "codec_type=video", "height=1080", "bit_rate=N/A", "[/STREAM]"). */
 internal fun parseProbe(output: String): List<ProbedStream> {
