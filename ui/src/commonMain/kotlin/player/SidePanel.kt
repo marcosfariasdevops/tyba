@@ -28,9 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,33 +132,26 @@ internal fun SidePanel(
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
-            val row = tabs.row
-            row.forEachIndexed { i, tab ->
-                SegmentedButton(
-                    selected = shown == tab,
-                    onClick = { picked = tab },
-                    enabled = tab in tabs.enabled,
-                    shape = SegmentedButtonDefaults.itemShape(i, row.size),
-                    icon = {
-                        SegmentedButtonDefaults.Icon(shown == tab) {
-                            Icon(
-                                when (tab) {
-                                    PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
-                                    PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
-                                    PanelTab.CHAPTERS, PanelTab.TRANSCRIPT -> Icons.AutoMirrored.Filled.List
-                                    PanelTab.BOOKMARKS -> Icons.Default.Flag
-                                    PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
-                                    PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
-                                },
-                                null, Modifier.size(SegmentedButtonDefaults.IconSize),
-                            )
-                        }
+        val row = tabs.row
+        ConnectedTabs(
+            row.map { tab ->
+                ConnectedTab(
+                    stringResource(tabLabel(tab, n)),
+                    when (tab) {
+                        PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
+                        PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
+                        PanelTab.CHAPTERS, PanelTab.TRANSCRIPT -> Icons.AutoMirrored.Filled.List
+                        PanelTab.BOOKMARKS -> Icons.Default.Flag
+                        PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
+                        PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
                     },
-                    label = { Text(stringResource(tabLabel(tab, n)), Modifier.then(if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    enabled = tab in tabs.enabled,
+                    labelModifier = if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier,
                 )
-            }
-        }
+            },
+            row.indexOf(shown), { picked = row[it] },
+            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.md),
+        )
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
             PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content) else CommentsList(comments.track, positionMillis, onSeek, content)

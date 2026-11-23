@@ -181,35 +181,6 @@ internal fun WindowButtonStrip() {
     }
 }
 
-private val TOP_EDGE = 6.dp
-private val TOP_BAR_LINGER = 700.milliseconds
-
-/** Over a video that reaches the window's top: the title bar slides down while the pointer is at the top edge or on the bar. */
-@Composable
-internal fun TopEdgeTitleBar(modifier: Modifier = Modifier) {
-    LocalWindowControls.current ?: return
-    var hot by remember { mutableStateOf(false) }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(hot) { if (hot) shown = true else { delay(TOP_BAR_LINGER); shown = false } }
-    Box(
-        modifier.fillMaxWidth().pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    when (awaitPointerEvent().type) {
-                        PointerEventType.Enter, PointerEventType.Move -> hot = true
-                        PointerEventType.Exit -> hot = false
-                    }
-                }
-            }
-        },
-    ) {
-        Spacer(Modifier.fillMaxWidth().height(TOP_EDGE))
-        AnimatedVisibility(shown, enter = slideInVertically { -it }, exit = slideOutVertically { -it }) {
-            Surface(shadowElevation = 6.dp) { WindowTitleBar() }
-        }
-    }
-}
-
 private const val NAME_TAPS = 5
 private val NAME_TAP_GAP = 600.milliseconds
 
