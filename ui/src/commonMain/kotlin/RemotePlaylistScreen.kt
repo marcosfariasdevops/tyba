@@ -155,7 +155,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                         }
                         else -> items(list, key = { it.id }, contentType = { "item" }) {
                             val play = it.toPlayItem(route.source)
-                            MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: play.creatorName)
+                            MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
                         }
                     }
                     if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {

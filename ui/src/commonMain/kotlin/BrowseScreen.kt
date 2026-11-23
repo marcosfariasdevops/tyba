@@ -278,7 +278,7 @@ internal fun LazyGridScope.sourcedItems(
     val play = remember(item, source, sourceId) { item.toPlayItem(source, sourceId) }
     MediaEntry(
         play, { player.open(play) }, layout,
-        meta = metaLine(creator?.name, item.publishedAtMillis), compactMeta = creator?.name,
+        meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
         actions = listOfNotNull(
             creator?.let {
                 ItemAction(

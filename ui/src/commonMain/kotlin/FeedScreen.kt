@@ -256,7 +256,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                     val extras = copyExtras(item, matches, installed, icons)
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
-                                        meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
                                         actions = extras.actions,
                                         source = extras.source,
                                         creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),

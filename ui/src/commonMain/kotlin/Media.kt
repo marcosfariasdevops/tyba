@@ -65,6 +65,8 @@ import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.VideoLibrary
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -228,6 +230,7 @@ internal fun Thumbnail(
     badge: String? = null,
     source: SourceBadge? = null,
     membersOnly: Boolean = false,
+    series: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
@@ -275,6 +278,11 @@ internal fun Thumbnail(
                 PulsingLiveDot()
                 Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
             }
+        } else if (series) Badge(Alignment.BottomEnd) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                BadgeIcon(Icons.Outlined.VideoLibrary, null)
+                Text(stringResource(Res.string.series_badge), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+            }
         } else if (durationSeconds != null) Badge(Alignment.BottomEnd) {
             Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
         }
@@ -292,9 +300,23 @@ internal class ItemAction(val label: String, val icon: ImageVector, val enabled:
 
 @Composable
 internal fun creatorLink(item: PlayItem): (() -> Unit)? {
-    val id = item.creatorId ?: return null
     val shell = LocalShell.current
+    // why: an episode's creator line names its series, so that is where it leads
+    item.episode?.let { ref -> return { shell.nav.openSeries(SeriesRoute(item.source, ref.seriesId, ref.seriesTitle)) } }
+    val id = item.creatorId ?: return null
     return { shell.nav.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
+}
+
+/** The words for [creatorLink]: the series for an episode, else the channel. */
+@Composable
+private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.episode != null) Res.string.series_open else Res.string.channel_open)
+
+/** What a tap on [item] does: a series card opens its page and plays nothing, anything else runs [onClick]; null stays null (not tappable). */
+@Composable
+private fun tapAction(item: PlayItem, onClick: (() -> Unit)?): (() -> Unit)? {
+    if (item.kind != ItemKind.SERIES || onClick == null) return onClick
+    val shell = LocalShell.current
+    return { shell.nav.openSeries(SeriesRoute(item.source, item.itemId, item.title, item.thumbnail)) }
 }
 
 /** The app's core [ItemActions], over its Library and downloads. */
@@ -460,7 +482,7 @@ private fun ItemMenuBody(
                     val open = channel
                     Text(
                         name,
-                        if (open != null) Modifier.clickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button) { onDismiss(); open() } else Modifier,
+                        if (open != null) Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) { onDismiss(); open() } else Modifier,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                         color = if (open != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -473,7 +495,7 @@ private fun ItemMenuBody(
         VoteAndDownload(offered, run)
         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         extra.forEach { x -> MenuRow(x.label, x.icon, x.enabled) { onDismiss(); x.onClick() } }
-        if (channel != null && item.creatorName == null) MenuRow(stringResource(Res.string.channel_open), Icons.Default.AccountCircle) { onDismiss(); channel() }
+        if (channel != null && item.creatorName == null) MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) { onDismiss(); channel() }
         offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
             val (label, icon) = offerLook(a)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
@@ -657,7 +679,7 @@ private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean
 private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
     val cleared = clearAndSetSemantics {}
     val open = (if (enabled) creatorLink(item) else null) ?: return cleared
-    return cleared.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = open)
+    return cleared.clickable(onClickLabel = creatorLinkLabel(item), onClick = open)
 }
 
 @Composable
@@ -680,9 +702,9 @@ internal fun mediaDescription(title: String, meta: String?, durationSeconds: Lon
 
 @Composable
 private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean): Modifier {
-    val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status)
+    val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(Res.string.series_badge) else null)
     val channel = if (creatorLink) creatorLink(item) else null
-    val channelLabel = stringResource(Res.string.channel_open)
+    val channelLabel = creatorLinkLabel(item)
     val moreLabel = stringResource(Res.string.a11y_media_more)
     return semantics(mergeDescendants = true) {
         contentDescription = description
@@ -700,7 +722,7 @@ internal fun MediaCard(
     item: PlayItem,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    meta: String? = item.creatorName,
+    meta: String? = creatorLine(item),
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     compact: Boolean = false,
@@ -717,12 +739,13 @@ internal fun MediaCard(
     creatorAvatar: CreatorAvatar? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
+    val tap = tapAction(item, onClick)
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
@@ -754,7 +777,7 @@ internal fun MediaRow(
     item: PlayItem,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    meta: String? = item.creatorName,
+    meta: String? = creatorLine(item),
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     progress: Float? = null,
@@ -771,15 +794,16 @@ internal fun MediaRow(
     creatorAvatar: CreatorAvatar? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    val tap = tapAction(item, onClick)
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -905,7 +929,7 @@ internal fun MediaEntry(
     item: PlayItem,
     onClick: (() -> Unit)?,
     layout: GridLayout,
-    meta: String? = item.creatorName,
+    meta: String? = creatorLine(item),
     compactMeta: String? = meta,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
