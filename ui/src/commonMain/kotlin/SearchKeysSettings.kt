@@ -1,34 +1,55 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.pngDataUriBytes
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyPref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.SEARCH_TRIGGERS
+import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.core.library.normalizeSearchKey
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
+import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.core.library.searchKeys
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** [sources] is a parameter so a test can pass them without installing extensions. */
+/** The search trigger on the Extensions page, with what a search key is; each key is edited on its extension's page ([SearchKeyRows]). [sources] is a parameter so a test can pass them without installing extensions. */
 @Composable
 internal fun SearchKeysSection(library: Library, shown: SettingsSection?, sources: List<BrowseSource>? = rememberBrowseSources(library)) {
     val searchable = sources.orEmpty().filter { Capability.SEARCH in it.capabilities }
+    val trigger = rememberPref(library, SearchTriggerPref)
+    val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
+    val texts = LocalExtensionTexts.current
+    val effective = searchKeys(searchable.associate { it.key to texts.of(it.extensionId, it.name) }, overrides)
+    Section(SettingsSection.SEARCH_KEYS, shown) {
+        ChoiceRow(Setting.searchKeysTrigger, library, SEARCH_TRIGGERS.map { it to it })
+        searchable.firstOrNull()?.let { SettingNote(stringResource(Res.string.search_keys_hint, "${trigger.value}${effective.getValue(it.key)} gta")) }
+    }
+}
+
+/** One tile per searchable source of [extensionId], showing its key; a tap edits it in a dialog. */
+@Composable
+internal fun SearchKeyRows(library: Library, extensionId: String, sources: List<BrowseSource>? = rememberBrowseSources(library)) {
+    val searchable = sources.orEmpty().filter { Capability.SEARCH in it.capabilities }
+    val mine = searchable.filter { it.extensionId == extensionId }
+    if (mine.isEmpty()) return
     val scope = rememberCoroutineScope()
     val trigger = rememberPref(library, SearchTriggerPref)
     val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
@@ -36,26 +57,38 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
     val sourceNames = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
     val defaults = searchKeys(sourceNames, emptyMap())
     val effective = searchKeys(sourceNames, overrides)
-    Section(SettingsSection.SEARCH_KEYS, shown) {
-        searchable.firstOrNull()?.let { SettingNote(stringResource(Res.string.search_keys_hint, "${trigger.value}${effective.getValue(it.key)} gta")) }
-        ChoiceRow(Setting.searchKeysTrigger, library, SEARCH_TRIGGERS.map { it to it })
-        searchable.forEach { s ->
-            val id = s.key
-            val name = sourceNames.getValue(id)
-            val mine = effective.getValue(id)
-            // the first source in order keeps a shared key, so only the later one is flagged
-            val clash = effective.entries.firstOrNull { it.key != id && it.value == mine }?.key
-            SettingRow(name, leading = { ExtensionIcon(name, pngDataUriBytes(s.icon)) }, modifier = Modifier.testTag("search-key-$id")) {
-                OutlinedTextField(
-                    value = overrides[id].orEmpty(),
-                    onValueChange = { v -> scope.launch { library.set(searchKeyPref(id), normalizeSearchKey(v)) } },
-                    modifier = Modifier.width(140.dp),
-                    singleLine = true,
-                    placeholder = { Text(defaults.getValue(id)) },
-                    isError = clash != null,
-                    supportingText = clash?.let { c -> { Text(stringResource(Res.string.search_keys_duplicate, sourceNames.getValue(c))) } },
-                )
-            }
-        }
+    var editing by remember { mutableStateOf<BrowseSource?>(null) }
+    val label = stringResource(Res.string.ext_search_key)
+    mine.forEach { s ->
+        val title = if (mine.size > 1) stringResource(Res.string.ext_meta, label, sourceNames.getValue(s.key)) else label
+        SettingRow(title, "${trigger.value}${effective.getValue(s.key)}", onClick = { editing = s }, modifier = Modifier.testTag("search-key-${s.key}"))
+    }
+    editing?.let { s ->
+        val title = if (mine.size > 1) stringResource(Res.string.ext_meta, label, sourceNames.getValue(s.key)) else label
+        var draft by remember(s.key) { mutableStateOf(overrides[s.key].orEmpty()) }
+        // why: the first source in order keeps a shared key, so the one being typed is flagged when another source already has it
+        val clash = searchKeys(sourceNames, if (draft.isEmpty()) overrides - s.key else overrides + (s.key to draft)).let { now -> now.entries.firstOrNull { it.key != s.key && it.value == now.getValue(s.key) }?.key }
+        val save = { scope.launch { library.set(searchKeyPref(s.key), draft) }; editing = null }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(title) },
+            text = {
+                Column {
+                    Text(stringResource(Res.string.search_keys_hint, "${trigger.value}${defaults.getValue(s.key)} gta"), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = normalizeSearchKey(it) },
+                        modifier = Modifier.padding(top = Spacing.md),
+                        singleLine = true,
+                        placeholder = { Text(defaults.getValue(s.key)) },
+                        isError = clash != null,
+                        supportingText = clash?.let { c -> { Text(stringResource(Res.string.search_keys_duplicate, sourceNames.getValue(c))) } },
+                    )
+                    TextButton({ draft = "" }, Modifier.padding(top = Spacing.xs)) { Text(stringResource(Res.string.ext_search_key_reset)) }
+                }
+            },
+            confirmButton = { TextButton(save) { Text(stringResource(Res.string.common_save)) } },
+            dismissButton = { TextButton({ editing = null }) { Text(stringResource(Res.string.common_cancel)) } },
+        )
     }
 }

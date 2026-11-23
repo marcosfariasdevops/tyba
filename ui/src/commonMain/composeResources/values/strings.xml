@@ -27,7 +27,7 @@
     <string name="common_off">Off</string>
     <string name="common_failed">Failed: %1$s</string>
     <string name="common_delete">Delete</string>
-    <string name="settings_extensions_hint">Repos, installed extensions, instances</string>
+    <string name="settings_extensions_hint">Installed, source order, repositories, search keys</string>
     <string name="type_video">Video</string>
     <string name="type_live">Live</string>
     <string name="type_podcast">Podcast</string>

@@ -9,8 +9,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.vector.ImageVector
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -43,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.core.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.removeRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.trustRepo
-import io.gitlab.marcosfariasdev.tyba.core.extension.uninstall
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.grants
@@ -95,19 +103,56 @@ internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Avai
 // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
 
+/** The pages of the Extensions category below its entry page; each opens in place with a back arrow, like an extension's own page. */
+private enum class ExtPage { INSTALLED, SOURCE_ORDER, REPOS, ADD }
+
+private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
+    SettingsSection.INSTALLED -> ExtPage.INSTALLED
+    SettingsSection.SOURCE_ORDER -> ExtPage.SOURCE_ORDER
+    SettingsSection.REPOS -> ExtPage.REPOS
+    SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> ExtPage.ADD
+    else -> null
+}
+
+/** A tile that opens a page: [icon], [title], [hint] and a chevron, with [extra] before it. */
 @Composable
-internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
+private fun NavRow(title: String, hint: String?, icon: ImageVector, onClick: () -> Unit) =
+    NavRow(title, hint, { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }, onClick)
+
+@Composable
+private fun NavRow(title: String, hint: String?, leading: @Composable () -> Unit, onClick: () -> Unit, extra: @Composable RowScope.() -> Unit = {}) =
+    SettingRow(title, hint, onClick = onClick, leading = leading) {
+        extra()
+        // why: the whole tile opens the page; the chevron only says so
+        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    BackHandler { onBack() }
+    Column {
+        PageBack(onBack, title)
+        content()
+    }
+}
+
+/** Settings › Extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
+@Composable
+internal fun ExtensionSettings(library: Library, section: SettingsSection? = null) {
     val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
     val repos = allRepos.filter { !it.isLocal }
     val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
     val grants by remember { library.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
-    var uninstallId by remember { mutableStateOf<String?>(null) }
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
     var message by remember { mutableStateOf<StringResource?>(null) }
     var input by remember { mutableStateOf("") }
+    var pageName by rememberSaveable(section) { mutableStateOf(pageOf(section)?.name) }
+    val page = pageName?.let { ExtPage.valueOf(it) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
     var removeRepoUrl by remember { mutableStateOf<String?>(null) }
@@ -116,13 +161,14 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         offered = null
         mismatched = emptyList()
         r.error = null
+        loadError = null
         val previews = repos.mapNotNull { repo ->
             try {
                 library.previewRepo(repo.url)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                r.error = e.errorText()
+                loadError = e.errorText()
                 null
             }
         }
@@ -131,12 +177,9 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
         mismatched = bad
     }
 
-    LaunchedEffect(requestedExtensionPage.value) { requestedExtensionPage.value?.let { openId = it; requestedExtensionPage.value = null } }
+    // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
+    LaunchedEffect(requestedExtensionPage.value) { requestedExtensionPage.value?.let { pageName = ExtPage.INSTALLED.name; openId = it; requestedExtensionPage.value = null } }
     val open = installed.firstOrNull { it.id == openId }
-    if (open != null) {
-        ExtensionPage(library, open, grants.filter { it.extensionId == open.id }, onBack = { openId = null })
-        return
-    }
     // why: the extension was uninstalled while its page was open
     LaunchedEffect(open) { if (open == null) openId = null }
 
@@ -148,75 +191,96 @@ internal fun ExtensionSettings(library: Library, shown: SettingsSection?) {
     }
 
     val available = offered.orEmpty().filter { a -> installed.none { it.id == a.entry.id } }
-    // why: a category page hides its empty sections; a section shown alone says why it is empty
-    val alone = shown != null
     val loaded = offered != null || repos.isEmpty()
-
-    Section(SettingsSection.REPOS, shown) {
-        InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
-            message = null
-            r.run {
-                val p = library.previewRepo(input)
-                when (p.key) {
-                    is KeyCheck.FirstUse -> firstUse = p
-                    KeyCheck.Trusted -> message = Res.string.ext_already_added
-                    KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
-                }
-            }
-        }
-        message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+    val updates = installed.count { updateFor(it, offered) != null }
+    val status: @Composable () -> Unit = {
         if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-        r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        (r.error ?: loadError)?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
         mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
-        if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
-        repos.forEach { repo ->
-            ActionRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint()), stringResource(Res.string.ext_remove)) { removeRepoUrl = repo.url }
-        }
     }
 
-    if (alone || installed.isNotEmpty()) Section(SettingsSection.INSTALLED, shown) {
-        installed.forEach { ext ->
-            val update = if (ext.isLocal) null else updateFor(ext, offered)
-            SettingRow(ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)), leading = { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, onClick = { openId = ext.id }) {
-                if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
-                    Text(stringResource(Res.string.ext_update))
+    if (open != null) {
+        ExtensionPage(library, open, grants.filter { it.extensionId == open.id }, onBack = { openId = null })
+    } else when (page) {
+        null -> {
+            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                val count = pluralStringResource(Res.plurals.ext_installed_count, installed.size, installed.size)
+                NavRow(
+                    stringResource(Res.string.ext_installed_title),
+                    if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
+                    Icons.Default.Extension, { pageName = ExtPage.INSTALLED.name },
+                )
+                NavRow(stringResource(Res.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { pageName = ExtPage.SOURCE_ORDER.name })
+                NavRow(
+                    stringResource(Res.string.ext_repos_title),
+                    if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
+                    Icons.Default.Storage, { pageName = ExtPage.REPOS.name },
+                )
+                NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { pageName = ExtPage.ADD.name })
+            }
+            SearchKeysSection(library, null)
+        }
+        ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { pageName = null }) {
+            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+                installed.forEach { ext ->
+                    val update = if (ext.isLocal) null else updateFor(ext, offered)
+                    NavRow(
+                        ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)),
+                        { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, { openId = ext.id },
+                    ) {
+                        if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
+                            Text(stringResource(Res.string.ext_update))
+                        }
+                    }
                 }
-                IconAction(Icons.Default.Delete, stringResource(Res.string.ext_uninstall), { uninstallId = ext.id }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                // why: the whole row opens the page; the chevron only says so
-                Icon(Icons.Default.ChevronRight, null, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
             }
         }
-        if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
-    }
-
-    SourceOrderSection(library, shown)
-    SearchKeysSection(library, shown)
-
-    if (alone || available.isNotEmpty()) Section(SettingsSection.AVAILABLE, shown) {
-        available.forEach { a ->
-            SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
-                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, emptySet()) }) { Text(stringResource(Res.string.ext_install)) }
+        ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { pageName = null }) { SourceOrderSection(library, SettingsSection.SOURCE_ORDER) }
+        ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { pageName = null }) {
+            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
+                    message = null
+                    r.run {
+                        val p = library.previewRepo(input)
+                        when (p.key) {
+                            is KeyCheck.FirstUse -> firstUse = p
+                            KeyCheck.Trusted -> message = Res.string.ext_already_added
+                            KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
+                        }
+                    }
+                }
+                message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                status()
+                if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
+                repos.forEach { repo ->
+                    SettingRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
+                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove), { removeRepoUrl = repo.url }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
-        if (alone && !loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-        if (alone && loaded && available.isEmpty()) SettingNote(stringResource(when {
-            repos.isEmpty() -> Res.string.ext_no_repos
-            installed.isEmpty() -> Res.string.ext_none_offered
-            else -> Res.string.ext_none_available
-        }))
+        ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
+            Section(SettingsSection.AVAILABLE, null) {
+                status()
+                available.forEach { a ->
+                    SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
+                        FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, emptySet()) }) { Text(stringResource(Res.string.ext_install)) }
+                    }
+                }
+                if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                if (loaded && available.isEmpty()) SettingNote(stringResource(when {
+                    repos.isEmpty() -> Res.string.ext_no_repos
+                    installed.isEmpty() -> Res.string.ext_none_offered
+                    else -> Res.string.ext_none_available
+                }))
+            }
+            ManualInstallSection(library, null)
+        }
     }
-    ManualInstallSection(library, shown)
-    if (!alone && offered != null && repos.isNotEmpty() && installed.isEmpty() && available.isEmpty()) SettingNote(stringResource(Res.string.ext_none_offered))
 
-    uninstallId?.let { id ->
-        ConfirmDialog(
-            title = stringResource(Res.string.ext_uninstall_title),
-            confirmLabel = stringResource(Res.string.ext_uninstall),
-            destructive = true,
-            onConfirm = { r.run { library.uninstall(id) } },
-            onDismiss = { uninstallId = null },
-        )
-    }
     approval?.let { (url, entry, domains) ->
         AlertDialog(
             onDismissRequest = { approval = null },

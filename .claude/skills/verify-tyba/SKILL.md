@@ -59,6 +59,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `expect <text>` / `expect-card <title part>` | Fails unless the text or card shows within 5 s |
 | `absent <text>` | Fails if any text or description still contains it |
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
+| `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
 | `wait <ms>` | Advances the UI clock |
 | `shot <label>` | Writes `NN-<label>.png` and `NN-<label>.tree.txt` (the semantics tree with every text, description, role and action) |
 

@@ -168,11 +168,14 @@ internal class Setting private constructor(
         val updatesChannels = add(SettingsSection.UPDATES_SOURCES, Res.string.updates_channels, Res.string.updates_channels_hint)
         val updatesRateLimit = add(SettingsSection.UPDATES_SOURCES, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint)
 
-        val extReposTitle = add(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos)
-        val extInstalledTitle = add(SettingsSection.INSTALLED, Res.string.ext_installed_title)
-        val sourceOrderTitle = add(SettingsSection.SOURCE_ORDER, Res.string.source_order_title, searchOnly = Res.string.source_order_hint)
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger, pref = SearchTriggerPref)
+        val extInstalledTitle = add(SettingsSection.INSTALLED, Res.string.ext_installed_title)
+        // why: a search key is edited on its extension's page, so a search for it opens the Installed list
+        val extSearchKey = add(SettingsSection.INSTALLED, Res.string.ext_search_key, searchOnly = Res.string.search_keys_hint)
+        val sourceOrderTitle = add(SettingsSection.SOURCE_ORDER, Res.string.source_order_title, searchOnly = Res.string.source_order_hint)
+        val extReposTitle = add(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos)
+        val extAddTitle = add(SettingsSection.AVAILABLE, Res.string.ext_add_title, Res.string.ext_add_hint)
         val extAvailableTitle = add(SettingsSection.AVAILABLE, Res.string.ext_available_title)
         val extManualTitle = add(SettingsSection.MANUAL_INSTALL, Res.string.ext_manual_title)
 

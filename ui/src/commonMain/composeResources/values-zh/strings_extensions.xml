@@ -65,4 +65,22 @@
     <string name="ext_relay_off">从不</string>
     <string name="ext_relay_through">始终通过 %1$s</string>
     <string name="ext_relay_now">当前通过 %1$s</string>
+    <string name="ext_add_title">添加扩展</string>
+    <string name="ext_add_hint">来自仓库或文件</string>
+    <plurals name="ext_installed_count">
+        <item quantity="one">已安装 %1$d 个</item>
+        <item quantity="other">已安装 %1$d 个</item>
+    </plurals>
+    <plurals name="ext_updates_count">
+        <item quantity="one">%1$d 个更新</item>
+        <item quantity="other">%1$d 个更新</item>
+    </plurals>
+    <plurals name="ext_repos_count">
+        <item quantity="one">%1$d 个仓库</item>
+        <item quantity="other">%1$d 个仓库</item>
+    </plurals>
+    <string name="ext_repos_none">尚未添加</string>
+    <string name="ext_source_order_entry">视频优先从哪个来源播放</string>
+    <string name="ext_search_key">搜索快捷键</string>
+    <string name="ext_search_key_reset">使用默认值</string>
 </resources>

@@ -10,6 +10,18 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextAlign
+import io.gitlab.marcosfariasdev.tyba.core.extension.uninstall
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -19,6 +31,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** One extension's settings: what it can reach, the instances you added if it takes user domains, its request limit and the settings it declares. */
+/** One extension: its header, then its settings, instances and domains as grouped tiles like the rest of Settings, and Uninstall. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: List<Grant>, onBack: () -> Unit) {
@@ -54,40 +67,88 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
     val m = remember(ext.manifest) { runCatching { ext.parsedManifest() }.getOrNull() }
     val r = rememberActionRunner()
     var host by remember(ext.id) { mutableStateOf("") }
+    var confirmUninstall by remember { mutableStateOf(false) }
+    val inset = Spacing.gutter + GroupInset
     Column {
-        Row(Modifier.padding(Spacing.gutter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.lg)) {
-            IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
-            ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() })
-            Column {
-                Text(ext.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PageBack(onBack, null, ext.name)
+        Column(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }, Sizes.avatarLarge)
+            Text(ext.name, Modifier.padding(top = Spacing.sm).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (m != null && m.sources.isNotEmpty()) {
+                val texts = LocalExtensionTexts.current
+                Text(
+                    stringResource(Res.string.extension_sources, m.sources.joinToString { texts.of(ext.id, it.name) }),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
             }
         }
-        if (m != null && m.sources.isNotEmpty()) {
-            val texts = LocalExtensionTexts.current
-            SettingNote(stringResource(Res.string.extension_sources, m.sources.joinToString { texts.of(ext.id, it.name) }))
+        SectionHeader(stringResource(Res.string.ext_settings_title), inset)
+        SettingsGroup {
+            SearchKeyRows(library, ext.id)
+            RateLimitRow(library, ext.id)
+            RelayRouteRow(library, ext.id)
+            CommentsRow(library, ext.id)
+            m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
         }
-        SectionHeader(stringResource(Res.string.ext_page_domains_title))
-        m?.domains.orEmpty().forEach { SettingRow(it) }
-        if (m?.domains.isNullOrEmpty()) SettingNote(stringResource(Res.string.ext_page_no_domains))
         if (m?.userDomains == true) {
-            SectionHeader(stringResource(Res.string.ext_instances_title))
-            SettingNote(stringResource(Res.string.ext_instances_hint))
-            grants.forEach { g ->
-                SettingRow(g.domain) {
-                    IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionHeader(stringResource(Res.string.ext_instances_title), inset)
+            SettingsGroup {
+                SettingNote(stringResource(Res.string.ext_instances_hint))
+                grants.forEach { g ->
+                    SettingRow(g.domain) {
+                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
+                InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
+                    r.run { library.addGrant(ext.id, host); host = "" }
+                }
+                r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
             }
-            InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
-                r.run { library.addGrant(ext.id, host); host = "" }
-            }
-            r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
         }
-        SectionHeader(stringResource(Res.string.ext_settings_title))
-        RateLimitRow(library, ext.id)
-        RelayRouteRow(library, ext.id)
-        CommentsRow(library, ext.id)
-        m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
+        SectionHeader(stringResource(Res.string.ext_page_domains_title), inset)
+        SettingsGroup {
+            m?.domains.orEmpty().forEach { SettingRow(it) }
+            if (m?.domains.isNullOrEmpty()) SettingNote(stringResource(Res.string.ext_page_no_domains))
+        }
+        Box(Modifier.fillMaxWidth().padding(top = Spacing.xl), contentAlignment = Alignment.Center) {
+            FilledTonalButton(
+                { confirmUninstall = true },
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+            ) {
+                Icon(Icons.Default.Delete, null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(Res.string.ext_uninstall))
+            }
+        }
+    }
+    if (confirmUninstall) ConfirmDialog(
+        title = stringResource(Res.string.ext_uninstall_title),
+        confirmLabel = stringResource(Res.string.ext_uninstall),
+        destructive = true,
+        onConfirm = { r.run { library.uninstall(ext.id) } },
+        onDismiss = { confirmUninstall = false },
+    )
+}
+
+/**
+ * The back arrow of a page inside the Extensions category, with [title] beside it for a list page. [barTitle] is what the app bar says instead on one pane, where it also takes the arrow ([InnerPage]).
+ */
+@Composable
+internal fun PageBack(onBack: () -> Unit, title: String? = null, barTitle: String? = title) {
+    val inner = LocalInnerPage.current
+    DisposableEffect(inner, barTitle) {
+        inner?.title = barTitle
+        inner?.back = onBack
+        onDispose { inner?.title = null; inner?.back = null }
+    }
+    if (inner?.inAppBar == true) return
+    Row(
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+    ) {
+        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
+        if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     }
 }
 
