@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.material3.adaptive.Posture
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.unit.Dp
@@ -45,3 +46,13 @@ internal fun paneAdaptiveInfo(width: Dp): WindowAdaptiveInfo = WindowAdaptiveInf
 
 /** Material's window margin for the width class: 16dp on compact windows, 24dp from medium up. */
 internal val WindowAdaptiveInfo.windowMargin: Dp get() = if (atLeastMedium) 24.dp else 16.dp
+
+/** The list pane of a list-detail screen whose list is a page of its own (Groups, Subscriptions). */
+internal val ListPaneWidth: Dp = 360.dp
+
+// why: the list pane's width snaps to narrow, the usual list width, or wide
+internal val ListPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromStart(280.dp),
+    PaneExpansionAnchor.Offset.fromStart(ListPaneWidth),
+    PaneExpansionAnchor.Offset.fromStart(520.dp),
+)

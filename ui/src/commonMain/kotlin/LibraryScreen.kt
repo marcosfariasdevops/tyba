@@ -175,7 +175,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
                     }
                 }
             },
-            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = ListPaneAnchors),
+            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = LibraryPaneAnchors),
             paneExpansionDragHandle = { state ->
                 val interaction = remember { MutableInteractionSource() }
                 VerticalDragHandle(
@@ -188,7 +188,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
 }
 
 // why: the list pane's width snaps to the side list's width or a wider one
-private val ListPaneAnchors = listOf(
+private val LibraryPaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav),
     PaneExpansionAnchor.Offset.fromStart(320.dp),
 )
