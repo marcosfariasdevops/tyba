@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -20,14 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 
 /** One choice of [ConnectedTabs]; [labelModifier] decorates its label (the queue's bounce). */
-internal class ConnectedTab(val label: String, val icon: ImageVector, val enabled: Boolean = true, val labelModifier: Modifier = Modifier)
+internal class ConnectedTab(val label: String, val icon: ImageVector, val labelModifier: Modifier = Modifier)
 
 /**
- * The player page's menus (ADR 0058): a connected button group where one choice is on. Up to three share the width; more keep their
+ * The player page's menus (ADR 0058): a connected button group read as a tab list, one tab selected. Up to three share the width; more keep their
  * own width and scroll sideways.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -35,14 +39,20 @@ internal class ConnectedTab(val label: String, val icon: ImageVector, val enable
 internal fun ConnectedTabs(tabs: List<ConnectedTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val fill = tabs.size <= 3
     Row(
-        modifier.fillMaxWidth().then(if (fill) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+        modifier.fillMaxWidth().then(if (fill) Modifier else Modifier.horizontalScroll(rememberScrollState())).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         tabs.forEachIndexed { i, tab ->
+            val on = i == selected
+            // why: a toggle reads as on/off; clearAndSetSemantics makes each button one tab of the group, selected or not
             ToggleButton(
-                i == selected, { onSelect(i) },
-                (if (fill) Modifier.weight(1f) else Modifier).semantics { role = Role.Tab },
-                enabled = tab.enabled,
+                on, { onSelect(i) },
+                (if (fill) Modifier.weight(1f) else Modifier).clearAndSetSemantics {
+                    role = Role.Tab
+                    this.selected = on
+                    contentDescription = tab.label
+                    onClick { onSelect(i); true }
+                },
                 shapes = when {
                     tabs.size == 1 -> ToggleButtonDefaults.shapes()
                     i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
