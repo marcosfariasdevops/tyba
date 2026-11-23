@@ -164,3 +164,35 @@ private suspend fun Library.nextSectionFirst(source: String, ref: EntryRef, sect
     }
     return null
 }
+
+/**
+ * The entry before [currentId] in the section [ref] names, else the last entry of the section before it in [Series.sections] order
+ * (an empty section is skipped, a section is read up to its first few pages); null at the very start, when [ref] has no section or
+ * [currentId] is not in its first pages. Source errors propagate.
+ */
+public suspend fun Library.previousEntry(source: String, ref: EntryRef, currentId: String): Item? {
+    val sectionId = ref.sectionId ?: return null
+    val entries = sectionList(source, ref.seriesId, sectionId)
+    val at = entries.indexOfFirst { it.id == currentId }
+    if (at < 0) return null
+    if (at > 0) return entries[at - 1].let { it.copy(entry = it.entry ?: ref) }
+    val sections = seriesInfo(source, ref.seriesId).series.sections
+    val here = sections.indexOfFirst { it.id == sectionId }
+    if (here < 0) return null
+    for (prev in sections.take(here).asReversed()) {
+        sectionList(source, ref.seriesId, prev.id).lastOrNull()?.let { return it.copy(entry = it.entry ?: ref.copy(sectionId = prev.id, section = prev.number, number = null)) }
+    }
+    return null
+}
+
+private suspend fun Library.sectionList(source: String, seriesId: String, sectionId: String): List<Item> {
+    val all = mutableListOf<Item>()
+    var cursor: String? = null
+    var pages = 0
+    do {
+        val page = sectionEntries(source, seriesId, sectionId, cursor)
+        all += page.items
+        cursor = page.nextCursor
+    } while (cursor != null && ++pages < NEXT_ENTRY_MAX_PAGES)
+    return all
+}

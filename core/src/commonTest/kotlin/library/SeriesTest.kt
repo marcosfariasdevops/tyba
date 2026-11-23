@@ -196,6 +196,17 @@ class SeriesTest {
         l.scope.cancel()
     }
 
+    @Test fun previousEntryGoesBackThroughTheSectionThenToTheSectionBefore() = runBlocking<Unit> {
+        val l = library()
+        assertEquals("e11", l.previousEntry(SOURCE, ref("s1"), "e12")!!.id)
+        assertEquals("e22", l.previousEntry(SOURCE, ref("s2"), "e23")!!.id, "across the page boundary")
+        // why: s2 comes after the empty s3, which comes after s1, so the entry before e21 is the last of s1
+        assertEquals("e12", l.previousEntry(SOURCE, ref("s2"), "e21")!!.id)
+        assertNull(l.previousEntry(SOURCE, ref("s1"), "e11"), "the very start")
+        assertNull(l.previousEntry(SOURCE, ref("s1"), "unknown"))
+        l.scope.cancel()
+    }
+
     @Test fun nextEntryAtTheEndOfTheLastPageReadStaysInTheSection() = runBlocking<Unit> {
         val l = library(LONG_SECTION_BUNDLE)
         assertEquals("e16", l.nextEntry(SOURCE, ref("s1"), "e15")!!.id)
