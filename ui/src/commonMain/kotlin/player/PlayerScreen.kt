@@ -748,6 +748,7 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
     Column(modifier.padding(top = Spacing.md)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ?: episodeLabel(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val d = n.detail
         // why: ADR 0058, views, date and category sit under the channel's name, so the description card holds only the description

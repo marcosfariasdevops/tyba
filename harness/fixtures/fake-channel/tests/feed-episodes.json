@@ -1,0 +1,84 @@
+{
+    "call": "feed",
+    "args": [
+        null,
+        "episodes"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "sr1",
+                "type": "video",
+                "title": "Fixture Show",
+                "url": "https://fake-channel.example.com/show/sr1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/sr1.jpg",
+                "kind": "series"
+            },
+            {
+                "id": "sr1-s2e3",
+                "type": "video",
+                "title": "Episode 3",
+                "url": "https://fake-channel.example.com/watch/sr1-s2e3",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/sr1-s2e3.jpg",
+                "durationSeconds": 422,
+                "publishedAtMillis": 1763292800000,
+                "episode": {
+                    "seriesId": "sr1",
+                    "seriesTitle": "Fixture Show",
+                    "seasonId": "s2",
+                    "season": 2,
+                    "number": 3.0
+                }
+            },
+            {
+                "id": "sr1-s2e2",
+                "type": "video",
+                "title": "Episode 2",
+                "url": "https://fake-channel.example.com/watch/sr1-s2e2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/sr1-s2e2.jpg",
+                "durationSeconds": 483,
+                "publishedAtMillis": 1763289200000,
+                "episode": {
+                    "seriesId": "sr1",
+                    "seriesTitle": "Fixture Show",
+                    "seasonId": "s2",
+                    "season": 2,
+                    "number": 2.0
+                }
+            },
+            {
+                "id": "sr1-s2e1",
+                "type": "video",
+                "title": "Episode 1",
+                "url": "https://fake-channel.example.com/watch/sr1-s2e1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/sr1-s2e1.jpg",
+                "durationSeconds": 544,
+                "publishedAtMillis": 1763285600000,
+                "episode": {
+                    "seriesId": "sr1",
+                    "seriesTitle": "Fixture Show",
+                    "seasonId": "s2",
+                    "season": 2,
+                    "number": 1.0
+                }
+            }
+        ]
+    }
+}

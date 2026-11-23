@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlin.reflect.KMutableProperty0
@@ -69,7 +71,7 @@ internal class Navigator(
     fun select(d: Destination) {
         val leavingSettings = inSettings
         // why: otherwise restoreState would bring a channel page back when switching destinations
-        while (stack.top.let { it is ChannelRoute || it is CreatorRoute || it is RemotePlaylistRoute }) stack.pop()
+        while (stack.top.let { it is ChannelRoute || it is SeriesRoute || it is CreatorRoute || it is RemotePlaylistRoute }) stack.pop()
         // why: leaving Settings through the nav drops it from the stack, or it would be saved and restored as part of the destination under it
         if (leavingSettings) stack.pop()
         val at = stack.top as? String
@@ -100,6 +102,10 @@ internal class Navigator(
     fun openGroups() = open(Routes.GROUPS)
     fun openFailedSubscriptions() = open(Routes.FAILED_SUBSCRIPTIONS, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
+    fun openSeries(r: SeriesRoute) = open(r)
+    /** A followed channel's page, or a followed series' (ADR 0066). */
+    fun openSubscription(sub: Subscription) =
+        if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))
     fun openCreator(r: CreatorRoute) = open(r)
     fun openPlaylist(r: RemotePlaylistRoute) = open(r)
 

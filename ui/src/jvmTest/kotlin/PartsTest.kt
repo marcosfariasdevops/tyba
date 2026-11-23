@@ -4,16 +4,20 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
 import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
 import io.gitlab.marcosfariasdev.tyba.ui.player.partPosition
+import io.gitlab.marcosfariasdev.tyba.ui.episodeNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.player.shownTab
+import io.gitlab.marcosfariasdev.tyba.ui.player.showsEpisodes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PartsTest {
     private fun np(parts: Int, index: Int?) = NowPlaying(
@@ -44,6 +48,22 @@ class PartsTest {
         assertEquals(listOf(PanelTab.QUEUE), empty.enabled)
         assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), empty.row)
         assertEquals(PanelTab.UP_NEXT, shownTab(panelTabs(false, true, false).enabled, null))
+    }
+
+    @Test fun episodesTabNeedsTwoEpisodesAndNoParts() {
+        val ref = EpisodeRef("sr", "Show", "s1", 1)
+        fun ep(i: Int) = Item("e$i", ContentType.VIDEO, "E$i", "u", episode = ref)
+        val one = NowPlaying(PlayItem("s", "e1", ContentType.VIDEO, "t", "u"), episodeRef = ref, episodes = listOf(ep(1)))
+        assertFalse(showsEpisodes(one))
+        val two = one.copy(episodes = listOf(ep(1), ep(2)))
+        assertTrue(showsEpisodes(two))
+        assertEquals(0, two.episodeIndex)
+        assertFalse(showsEpisodes(np(3, 0).copy(episodes = two.episodes)))
+    }
+
+    @Test fun episodeNumbers() {
+        assertEquals("5", episodeNumberText(5.0))
+        assertEquals("12.5", episodeNumberText(12.5))
     }
 
     @Test fun position() {

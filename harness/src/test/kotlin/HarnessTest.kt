@@ -110,7 +110,7 @@ class HarnessTest {
         val dir = File("fixtures/fake-channel")
         val ext = ExtensionDir(dir).load()
         val cases = dir.resolve("tests").listFiles { f -> f.extension == "json" }.orEmpty()
-        assertTrue(cases.size >= 18, "only ${cases.size} recordings")
+        assertTrue(cases.size >= 22, "only ${cases.size} recordings")
         cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
     }
 

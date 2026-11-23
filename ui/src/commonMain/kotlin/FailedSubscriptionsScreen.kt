@@ -73,7 +73,7 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
                             Box {
                                 IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more)) }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, { menu = false; shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) })
+                                    DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, { menu = false; shell.nav.openSubscription(sub) })
                                     DropdownMenuItem({ Text(stringResource(Res.string.subs_unsubscribe)) }, { menu = false; unsubFor = sub })
                                 }
                             }

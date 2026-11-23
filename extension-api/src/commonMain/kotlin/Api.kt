@@ -8,7 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.23.0"
+public const val API_VERSION: String = "1.24.0"
 
 @Serializable
 public enum class Capability {
@@ -128,6 +128,59 @@ public data class CreatorRef(
     val avatars: List<SizedImage> = emptyList(),
 )
 
+/** What a card stands for (API 1.24.0): something to play, or a whole series whose page the host opens. */
+// why: a kind from a newer extension must not fail a whole page on an older host, so an unknown one reads as MEDIA
+@Serializable(with = ItemKindSerializer::class)
+public enum class ItemKind { MEDIA, SERIES }
+
+public object ItemKindSerializer : KSerializer<ItemKind> {
+    override val descriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ItemKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): ItemKind =
+        decoder.decodeString().let { s -> ItemKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ItemKind.MEDIA }
+}
+
+/**
+ * Where an episode sits in its series (API 1.24.0). [seriesId] goes to `series(id)`, [seasonId] to `season(seriesId, seasonId, cursor)`.
+ * [season] and [number] are what the source shows (S2 E5); [number] is decimal for specials such as 12.5.
+ */
+@Serializable
+public data class EpisodeRef(
+    val seriesId: String,
+    val seriesTitle: String,
+    val seasonId: String? = null,
+    val season: Int? = null,
+    val number: Double? = null,
+)
+
+/** One season of a [Series] (API 1.24.0). [id] goes to `season(seriesId, id, cursor)`. */
+@Serializable
+public data class Season(
+    val id: String,
+    val title: String,
+    val number: Int? = null,
+    val episodeCount: Int? = null,
+    val thumbnail: String? = null,
+)
+
+/** A series and its seasons in order (API 1.24.0), what `series(id)` returns. [ongoing]: null when the source does not say. */
+@Serializable
+public data class Series(
+    val id: String,
+    val title: String,
+    val url: String,
+    val poster: String? = null,
+    val banner: String? = null,
+    val description: String? = null,
+    val genres: List<String> = emptyList(),
+    val year: Int? = null,
+    val ongoing: Boolean? = null,
+    val creator: CreatorRef? = null,
+    val type: ContentType = ContentType.VIDEO,
+    val seasons: List<Season> = emptyList(),
+)
+
+/** One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [episode] is set when it is one episode of a series. */
 @Serializable
 public data class Item(
     val id: String,
@@ -142,6 +195,8 @@ public data class Item(
     /** Sizes of [thumbnail] (API 1.16.0). Empty: [thumbnail] is used. */
     val thumbnails: List<SizedImage> = emptyList(),
     val short: Boolean = false,
+    val kind: ItemKind = ItemKind.MEDIA,
+    val episode: EpisodeRef? = null,
 )
 
 @Serializable
@@ -313,7 +368,7 @@ public data class PlaylistRef(
 /** What a URL names (API 1.17.0). */
 // why: a kind from a newer extension must not fail the call on an older host; OTHER is a claim the host cannot open, so it treats the link as unclaimed
 @Serializable(with = UrlKindSerializer::class)
-public enum class UrlKind { ITEM, CREATOR, PLAYLIST, OTHER }
+public enum class UrlKind { ITEM, CREATOR, PLAYLIST, SERIES, OTHER }
 
 public object UrlKindSerializer : KSerializer<UrlKind> {
     override val descriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
@@ -323,7 +378,7 @@ public object UrlKindSerializer : KSerializer<UrlKind> {
 }
 
 /**
- * The answer of `resolveUrl(url)` (API 1.17.0): the item, creator or playlist a link names.
+ * The answer of `resolveUrl(url)` (API 1.17.0): the item, creator, playlist or series (API 1.24.0) a link names.
  * [id] is what `detail`/`streams`, `creator` or `playlist` take for that [kind]. [timeSeconds]: a start time the link carries (`t=`), items only.
  */
 @Serializable

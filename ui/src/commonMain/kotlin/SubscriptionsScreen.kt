@@ -95,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.core.library.includes
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
@@ -190,10 +191,11 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                         when (row) {
                             is SubscriptionRow.Single -> {
                                 val sub = row.subscription
-                                val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                                val status = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
                                     ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
                                     sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                                val open = { shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+                                val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
+                                val open = { shell.nav.openSubscription(sub) }
                                 val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
                                 Box {
                                     if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], gestures)
@@ -297,7 +299,8 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             { dismiss(); onGroups() },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
         )
-        DropdownMenuItem(
+        // why: a series is never part of a linked creator (ADR 0066)
+        if (sub.kind != SubscriptionKind.SERIES) DropdownMenuItem(
             { Text(stringResource(Res.string.creator_link_menu)) },
             { dismiss(); onLink() },
             leadingIcon = { Icon(Icons.Default.Link, null) },

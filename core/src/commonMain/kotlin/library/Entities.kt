@@ -7,11 +7,15 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
 
 public const val RSS_SOURCE: String = "rss"
 public const val YOUTUBE_SOURCE: String = "youtube"
 
 public data class SubKey(val source: String, val creatorId: String)
+
+/** What a subscription follows (ADR 0066): a channel's uploads, or a series' latest season. For [SERIES], [Subscription.creatorId] is the series id. */
+public enum class SubscriptionKind { CHANNEL, SERIES }
 
 @Entity(tableName = "subscriptions", primaryKeys = ["source", "creatorId"])
 public data class Subscription(
@@ -35,6 +39,7 @@ public data class Subscription(
     val description: String? = null,
     /** The source's tags for the channel (Creator.tags), for group rules, one per line ([tagList]). */
     @ColumnInfo(defaultValue = "") val tags: String = "",
+    @ColumnInfo(defaultValue = "'CHANNEL'") val kind: SubscriptionKind = SubscriptionKind.CHANNEL,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)
@@ -124,6 +129,8 @@ public data class FeedItem(
     val chaptersUrl: String? = null,
     /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
     val transcripts: String? = null,
+    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
+    val episode: EpisodeRef? = null,
 )
 
 /**
@@ -209,6 +216,8 @@ public data class HistoryEntry(
     /** The device that wrote this row last (ADR 0039): its sync id and its name then; null for rows from before database 24. */
     val deviceId: String? = null,
     val deviceName: String? = null,
+    /** The series, season and number when the item is an episode (API 1.24.0); null otherwise. */
+    val episode: EpisodeRef? = null,
 )
 
 @Entity(tableName = "part_progress", primaryKeys = ["source", "itemId", "partId"])
@@ -358,6 +367,12 @@ public class Converters {
     @TypeConverter public fun fromFields(v: Set<RuleField>): String = v.joinToString(",") { it.name }
     // why: a field this version does not know (written by a newer one) is dropped, not a crash
     @TypeConverter public fun toFields(v: String): Set<RuleField> = v.split(',').mapNotNull { n -> RuleField.entries.firstOrNull { it.name == n } }.toSet()
+    @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
+    // why: a kind from a newer version reads as a channel, not a crash
+    @TypeConverter public fun toKind(v: String): SubscriptionKind = SubscriptionKind.entries.firstOrNull { it.name == v } ?: SubscriptionKind.CHANNEL
+    @TypeConverter public fun fromEpisode(v: EpisodeRef?): String? = v?.let { rulesJson.encodeToString(EpisodeRef.serializer(), it) }
+    // why: a row whose JSON no longer reads is just not an episode
+    @TypeConverter public fun toEpisode(v: String?): EpisodeRef? = v?.let { runCatching { rulesJson.decodeFromString(EpisodeRef.serializer(), it) }.getOrNull() }
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }

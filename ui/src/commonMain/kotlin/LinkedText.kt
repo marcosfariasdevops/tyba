@@ -178,6 +178,7 @@ internal fun LinkedText(
                     ),
                 )
             }
+            UrlKind.SERIES -> shell.nav.openSeries(SeriesRoute(claim.source, t.id))
             UrlKind.OTHER -> openOutside(url)
         }
     }

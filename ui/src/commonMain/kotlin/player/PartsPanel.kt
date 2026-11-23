@@ -23,13 +23,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.ui.episodeMeta
+import io.gitlab.marcosfariasdev.tyba.ui.episodeNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -41,6 +45,49 @@ internal fun partPosition(n: NowPlaying): Pair<Int, Int>? =
 @Composable
 internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) ->
     stringResource(if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.episodes_position else Res.string.parts_position, i, c)
+}
+
+/** True when the side panel lists a season's episodes: an episode with no parts whose season has 2+ of them. */
+internal fun showsEpisodes(n: NowPlaying): Boolean = partPosition(n) == null && n.episodes.size >= 2
+
+/** "Series title · S2 E5" for a playing episode, else null. */
+@Composable
+internal fun episodeLabel(n: NowPlaying): String? = n.episodeRef?.let { episodeMeta(it) }?.ifEmpty { null }
+
+@Composable
+internal fun EpisodesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, modifier: Modifier) {
+    val playLabel = stringResource(Res.string.a11y_episode_play)
+    val list = rememberLazyListState()
+    // why: opening the tab lands on the episode playing now, not the first one
+    LaunchedEffect(Unit) { n.episodeIndex?.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
+    LazyColumn(modifier, list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
+        itemsIndexed(n.episodes, key = { _, e -> e.id }) { i, e ->
+            val current = i == n.episodeIndex
+            val done = progress[e.id]
+            val fraction = done?.durationMillis?.takeIf { it > 0 }?.let { (done.positionMillis.toFloat() / it).coerceIn(0f, 1f) }
+            val number = e.episode?.number?.let(::episodeNumberText)
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                    .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .clickable(onClickLabel = playLabel, role = Role.Button) { onPick(e) }
+                    .semantics { selected = current }
+                    .padding(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Thumbnail(
+                    e.thumbnail ?: n.item.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.chapterThumbnail),
+                    durationSeconds = e.durationSeconds, progress = fraction.takeIf { done?.finished != true },
+                    watched = done?.finished == true, shape = MaterialTheme.shapes.small,
+                )
+                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                    Text(
+                        if (number != null) "$number. ${e.title}" else e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

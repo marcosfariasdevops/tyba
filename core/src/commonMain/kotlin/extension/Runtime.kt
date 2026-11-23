@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
@@ -156,6 +157,11 @@ public class ExtensionRuntime private constructor(
         else call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
     // why: extensions before API 1.20.0 lack suggestions; they offer none
     public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
+    // why: extensions before API 1.24.0 lack series; their sources have none
+    public suspend fun hasSeries(): Boolean = implements("series")
+    public suspend fun series(id: String): Series = call("series", JsonPrimitive(id))
+    public suspend fun season(seriesId: String, seasonId: String, cursor: String? = null): Page<Item> =
+        call("season", JsonPrimitive(seriesId), JsonPrimitive(seasonId), cursor.js())
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

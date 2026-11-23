@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.start
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -184,8 +185,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     }
 
     private fun item(s: String, id: String) = PlayItem(s, id, ContentType.VIDEO, "Playing now: a fairly long title that should wrap", "https://x/$id", "c1", "Linus Tech Notes", thumbs.thumb(3))
-    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO) =
-        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel")
+    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, episode: EpisodeRef? = null) =
+        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", episode = episode)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e -> runBlocking { e.library.setDensity(screen, d) }; settle() }
     private fun prefs(vararg s: Scenario): Steps = { e -> e.seed(*s); settle() }
@@ -256,6 +257,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("browse-explore-source-menu") { click("Browse"); chooseSources() }
         shot("browse-explore-section-menu") { click("Browse"); click("Sections") }
         shot("browse-explore-recent") { click("Browse"); click("Sections"); click("Recent") }
+        // the fake-channel series card (kind "series") and season 2's episodes
+        shot("browse-explore-episodes") { click("Browse"); click("Sections"); click("Latest episodes"); expectCard("Fixture Show") }
+        shot("series") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); expectText("Season 2") }
+        shot("series-season-2") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); click("Season 2"); expectCard("Episode 3") }
         // why: picking a section narrows the scope to its source, which shows the source chip and the sections inline
         shot("browse-explore-one-source") { click("Browse"); click("Sections"); click("Trending") }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
@@ -363,6 +368,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         fun ComposeUiTest.drift() { mainClock.autoAdvance = false; settle(3000) }
         shot("player-parts") { e -> fcOpen(e, "pt1"); expectText("Parts") }
         shot("player-episodes") { e -> fcOpen(e, "ep1"); expectText("Episodes") }
+        shot("player-series-episode") { e ->
+            e.ui.open(fcItem("sr1-s2e2", "Episode 2", episode = EpisodeRef("sr1", "Fixture Show", "s2", 2, 2.0)))
+            expectText("Fixture Show · S2 E2")
+            if (sizeName != "phone") { click("Episodes"); expectText("2. Episode 2") }
+        }
         // why: from here on the player sits at 2:00, where the comments and chat overlays have something to show
         val atTwo = 120_000L
         shot("player-comments-panel") { e -> fcOpen(e, "up1", CommentsMode.PANEL, atTwo); expectText("Comments") }

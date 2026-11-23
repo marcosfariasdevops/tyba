@@ -148,6 +148,7 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
         val d = e.destination
         when {
             d.hasRoute<ChannelRoute>() -> e.toRoute<ChannelRoute>()
+            d.hasRoute<SeriesRoute>() -> e.toRoute<SeriesRoute>()
             d.hasRoute<CreatorRoute>() -> e.toRoute<CreatorRoute>()
             d.hasRoute<RemotePlaylistRoute>() -> e.toRoute<RemotePlaylistRoute>()
             else -> d.route
@@ -313,6 +314,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
                                 composable(Routes.BROWSE) { BrowseScreen(library, search) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }
+                                composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
                                 composable<CreatorRoute> { entry -> CreatorScreen(library, entry.toRoute(), onBack = back) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
                                 composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }

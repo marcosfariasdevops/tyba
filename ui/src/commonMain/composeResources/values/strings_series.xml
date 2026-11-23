@@ -1,0 +1,16 @@
+<resources>
+    <string name="series_badge">Series</string>
+    <string name="series_follow">Follow</string>
+    <string name="series_following">Following</string>
+    <string name="series_follow_title">Follow %1$s</string>
+    <string name="series_continue">Continue %1$s</string>
+    <string name="series_continue_plain">Continue</string>
+    <string name="series_play_first">Play %1$s</string>
+    <string name="series_failed">Could not load the series: %1$s</string>
+    <string name="series_empty">No episodes yet</string>
+    <string name="series_season_n">Season %1$d</string>
+    <string name="series_open">Go to series</string>
+    <string name="episode_label_se">S%1$d E%2$s</string>
+    <string name="episode_label_e">E%1$s</string>
+    <string name="episode_label_s">S%1$d</string>
+</resources>

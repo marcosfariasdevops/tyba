@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -111,7 +112,8 @@ internal fun downloadOffer(download: DownloadEntry?, live: Boolean, offline: Boo
 internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState): List<ItemAction> = buildList {
     val builtins = BuiltinPlaylist.entries.map { ItemAction.Builtin(it, it in state.builtins) }
     when (context) {
-        is ItemContext.Menu -> {
+        // why: a series card is not playable, so only what applies to a page is offered (ADR 0066)
+        is ItemContext.Menu -> if (item.kind == ItemKind.SERIES) add(ItemAction.OpenInBrowser) else {
             val live = item.type == ContentType.LIVE
             if (context.channel && item.creatorId != null && state.canHide) add(ItemAction.HideChannel)
             addAll(builtins)

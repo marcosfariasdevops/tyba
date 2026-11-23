@@ -27,7 +27,7 @@ public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, 
     val (id, name) = thisDevice()
     val entry = HistoryEntry(
         item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-        pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name,
+        pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name, episode = item.episode,
     )
     db.history().upsert(entry)
     shareWithCopies(entry)
@@ -48,7 +48,7 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
         HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, now, done && part.index == part.count,
-            part.id, part.index, part.count, part.kind, id, name,
+            part.id, part.index, part.count, part.kind, id, name, item.episode,
         ),
     )
 }
@@ -110,7 +110,7 @@ public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
     val duration = row?.durationMillis ?: item.durationSeconds?.let { it * 1000 }
     val (id, name) = thisDevice()
-    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock()))
+    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), episode = item.episode))
         .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
     db.history().upsert(entry)
     shareWithCopies(entry)

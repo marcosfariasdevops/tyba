@@ -197,13 +197,15 @@ public fun linkPairKey(a: SubKey, b: SubKey): String {
  */
 public fun nameCandidates(subscriptions: List<Subscription>, links: CreatorLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
     val bySub = subscriptions.associateBy { it.key }
-    val names = subscriptions.map { normalizeText(it.name) }
+    // why: a series is not a creator; only channels are matched across sources
+    val channels = subscriptions.filter { it.kind == SubscriptionKind.CHANNEL }
+    val names = channels.map { normalizeText(it.name) }
     val sourcesOf = HashMap<SubKey, Set<String>>()
     fun sources(k: SubKey) = sourcesOf.getOrPut(k) { links.siblings(k).mapNotNull { bySub[it]?.source }.toSet() + k.source }
     val out = ArrayList<Pair<Subscription, Subscription>>()
-    for (i in subscriptions.indices) for (j in i + 1 until subscriptions.size) {
-        val a = subscriptions[i]
-        val b = subscriptions[j]
+    for (i in channels.indices) for (j in i + 1 until channels.size) {
+        val a = channels[i]
+        val b = channels[j]
         if (a.source == b.source || !similarNormalizedNames(names[i], names[j])) continue
         if (b.key in links.siblings(a.key) || sources(a.key).any { it in sources(b.key) }) continue
         if (linkPairKey(a.key, b.key) in dismissed) continue
