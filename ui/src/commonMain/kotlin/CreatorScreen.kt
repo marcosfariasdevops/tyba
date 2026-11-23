@@ -31,6 +31,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -265,26 +268,27 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
 @Composable
 private fun MemberRow(library: Library, m: Subscription, source: String, isAvatar: Boolean, onOpen: () -> Unit, onAvatar: () -> Unit, onUnlink: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.creator_open_channel), role = Role.Button, onClick = onOpen)
-            .padding(vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) }
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-            Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    ListItem(
+        headlineContent = { Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.creator_open_channel), role = Role.Button, onClick = onOpen),
+        supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 SourceIcons(library, listOf(m.source), 14.dp)
-                Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(source, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        }
-        Box {
-            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true })
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(stringResource(Res.string.creator_open_channel)) }, { menu = false; onOpen() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
-                if (!isAvatar && m.avatar != null) DropdownMenuItem({ Text(stringResource(Res.string.creator_use_avatar)) }, { menu = false; onAvatar() }, leadingIcon = { Icon(Icons.Default.AccountCircle, null) })
-                DropdownMenuItem({ Text(stringResource(Res.string.creator_unlink)) }, { menu = false; onUnlink() }, leadingIcon = { Icon(Icons.Default.LinkOff, null) })
+        },
+        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) } },
+        trailingContent = {
+            Box {
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true })
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text(stringResource(Res.string.creator_open_channel)) }, { menu = false; onOpen() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
+                    if (!isAvatar && m.avatar != null) DropdownMenuItem({ Text(stringResource(Res.string.creator_use_avatar)) }, { menu = false; onAvatar() }, leadingIcon = { Icon(Icons.Default.AccountCircle, null) })
+                    DropdownMenuItem({ Text(stringResource(Res.string.creator_unlink)) }, { menu = false; onUnlink() }, leadingIcon = { Icon(Icons.Default.LinkOff, null) })
+                }
             }
-        }
-    }
+    
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
 }
