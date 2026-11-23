@@ -122,7 +122,7 @@ public fun linkCandidates(key: SubKey, subscriptions: List<Subscription>, links:
     val mySources = subscriptions.filter { it.key in mine }.map { it.source }.toSet() + key.source
     val bySub = subscriptions.associateBy { it.key }
     return subscriptions.filter { s ->
-        s.key !in mine && links.siblings(s.key).mapNotNull { bySub[it]?.source }.none { it in mySources }
+        s.kind == SubscriptionKind.CHANNEL && s.key !in mine && links.siblings(s.key).mapNotNull { bySub[it]?.source }.none { it in mySources }
     }.sortedBy { it.name.lowercase() }
 }
 
@@ -135,7 +135,8 @@ public suspend fun Library.linkCreators(a: SubKey, b: SubKey): Long = db.useWrit
     tx.immediateTransaction {
         require(a != b) { "Cannot link a subscription with itself" }
         val subA = requireNotNull(db.subscriptions().get(a.source, a.creatorId)) { "Not subscribed: $a" }
-        requireNotNull(db.subscriptions().get(b.source, b.creatorId)) { "Not subscribed: $b" }
+        val subB = requireNotNull(db.subscriptions().get(b.source, b.creatorId)) { "Not subscribed: $b" }
+        require(subA.kind == SubscriptionKind.CHANNEL && subB.kind == SubscriptionKind.CHANNEL) { "A series cannot be linked" }
         val rows = db.creators().listMembers()
         val linkOf = rows.associate { SubKey(it.source, it.creatorId) to it.linkId }
         val la = linkOf[a]

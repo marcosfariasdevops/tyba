@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
@@ -53,6 +54,15 @@ internal class CacheEntry<T> private constructor(
         /** The first page of one channel tab, reused for [ReusePagesPref]. */
         fun channelTab(source: String, creatorId: String, tab: CreatorTab): CacheEntry<TabPage> =
             CacheEntry(source, creatorId, tabKey(tab), CacheWindow.PAGES, TabPage.serializer())
+
+        // why: a series id is stored as the owner, so unsubscribing (which clears the owner's rows) clears its cache too
+        /** A series' header with its seasons, reused for [ReuseHeadersPref]. */
+        fun series(source: String, seriesId: String): CacheEntry<Series> =
+            CacheEntry(source, seriesId, "series", CacheWindow.HEADERS, Series.serializer())
+
+        /** The first page of one season's episodes, reused for [ReusePagesPref]. */
+        fun season(source: String, seriesId: String, seasonId: String): CacheEntry<Page<Item>> =
+            CacheEntry(source, seriesId, "season:$seasonId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
 
         // why: Explore pages belong to the source, not to a channel; they share channel_cache, and with it the feed cache's sync, under the owner ""
         /** A source's Explore sections, reused for [ReuseHeadersPref]. */

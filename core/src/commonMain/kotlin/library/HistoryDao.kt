@@ -12,6 +12,7 @@ public interface HistoryDao {
     @Query("SELECT * FROM history ORDER BY lastWatchedAtMillis DESC") public fun observe(): Flow<List<HistoryEntry>>
     @Query("SELECT * FROM history ORDER BY lastWatchedAtMillis DESC") public suspend fun list(): List<HistoryEntry>
     @Query("SELECT * FROM history WHERE source = :source AND itemId = :itemId") public suspend fun get(source: String, itemId: String): HistoryEntry?
+    @Query("SELECT * FROM history WHERE source = :source AND itemId IN (:itemIds)") public fun observeOf(source: String, itemIds: List<String>): Flow<List<HistoryEntry>>
     @Upsert public suspend fun upsert(entry: HistoryEntry)
     // why: the newest row of each device names it, so a removed device keeps its last known name
     @Query(

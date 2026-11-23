@@ -178,7 +178,8 @@ internal fun LinkedText(
                     ),
                 )
             }
-            UrlKind.OTHER -> openOutside(url)
+            // why: the series page is the UI step; until it lands a series link opens outside
+            UrlKind.SERIES, UrlKind.OTHER -> openOutside(url)
         }
     }
 

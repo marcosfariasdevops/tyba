@@ -150,7 +150,7 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
     val videos = prefValue(VideoCategoriesPref)
     if (!channels && !videos) return 0
     val writes = CategoryWrites(this)
-    val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE }
+    val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE && it.kind == SubscriptionKind.CHANNEL }
     try {
         for ((source, ofSource) in subs.groupBy { it.source }) {
             val heavy = isHeavyLoad(source)
