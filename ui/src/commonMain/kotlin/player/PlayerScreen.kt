@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.RectangleShape
 import io.gitlab.marcosfariasdev.tyba.ui.LocalKeymap
+import io.gitlab.marcosfariasdev.tyba.ui.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
@@ -40,25 +41,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.DockedEdge
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberDragToResizeState
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -395,51 +389,42 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     if (framed && railWidth > 0.dp) Box(Modifier.width(railWidth).padding(start = Spacing.xl)) { back() }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (framed && railWidth == 0.dp) Box(Modifier.padding(start = Spacing.xs)) { back() }
-                        SupportingPaneScaffold(
+                        SidePaneScaffold(
                             directive = directive,
                             value = paneValue,
+                            tag = "player",
+                            sideTag = null,
                             modifier = if (framed) Modifier.padding(start = if (railWidth > 0.dp) 0.dp else Spacing.sm, end = Spacing.sm, bottom = Spacing.sm) else Modifier,
-                            mainPane = {
-                                AnimatedPane(Modifier.testTag("player-main-pane")) {
-                                    // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
-                                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                                        if (fullscreen) video(Modifier.fillMaxSize())
-                                        else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
-                                            val inner = Spacing.md
-                                            val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
-                                            // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
-                                            val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
-                                            SideEffect { sheetHeight = below }
-                                            val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
-                                            Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
-                                                if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
-                                            }
+                            sideModifier = {
+                                if (!multiPane) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
+                                else Modifier.preferredWidth(Sizes.sidePanel)
+                            },
+                            sideDragToResize = if (!multiPane) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
+                            main = {
+                                // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
+                                BoxWithConstraints(Modifier.fillMaxSize()) {
+                                    if (fullscreen) video(Modifier.fillMaxSize())
+                                    else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
+                                        val inner = Spacing.md
+                                        val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
+                                        // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
+                                        val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
+                                        SideEffect { sheetHeight = below }
+                                        val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
+                                        Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
+                                            if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
                                         }
                                     }
                                 }
                             },
-                            supportingPane = {
+                            side = {
                                 val levitated = !multiPane
-                                AnimatedPane(
-                                    if (levitated) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
-                                    else Modifier.preferredWidth(Sizes.sidePanel),
-                                    dragToResizeHandle = if (levitated) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
-                                ) {
-                                    Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
-                                        BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
-                                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
-                                        }
+                                Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
+                                    BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
+                                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
                                     }
                                 }
-                            },
-                            paneExpansionState = rememberPaneExpansionState(keyProvider = paneValue, anchors = PlayerPaneAnchors),
-                            paneExpansionDragHandle = { state ->
-                                val interaction = remember { MutableInteractionSource() }
-                                VerticalDragHandle(
-                                    Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("player-pane-handle"),
-                                    interactionSource = interaction,
-                                )
                             },
                         )
                     }
@@ -460,12 +445,6 @@ private val MainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAda
 private val PanelClosed = listOf(ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Main))
 private val PanelOpen = PanelClosed + ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Supporting)
 
-// why: the side panel's width snaps to its narrowest, a middle width, or its widest
-private val PlayerPaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
-    PaneExpansionAnchor.Offset.fromEnd(480.dp),
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
-)
 
 // why: a timestamp tapped in the description or a comment sits far below the video, so the page returns to it
 private fun seekAndScrollTop(seek: (Long) -> Unit, page: ScrollState, scope: CoroutineScope, reduce: Boolean): (Long) -> Unit = { ms ->
