@@ -106,10 +106,8 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(route.title, onBack = onBack, scroll = scroll, flexible = true) { ViewAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
             if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            val layout = density?.let { gridLayout(it, width) } ?: return@Column
-            RefreshBox(loading, { load(more = false) }) {
-                MediaGrid(layout) {
-                    item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+            val d = density ?: return@Column
+            val header: @Composable (Dp, Dp) -> Unit = { inset, headerWidth ->
                         val loaded = items.orEmpty()
                         val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
                         val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
@@ -117,7 +115,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                             val all = loaded.map { it.toPlayItem(route.source) }
                             scope.launch { playAll(library, if (shuffle) all.shuffled() else all, player::open) }
                         }
-                        PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), layout, width, chips = {
+                        PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
                             OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
                         }) {
                             HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
@@ -138,7 +136,12 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                                 }
                             }, enabled = !saving)
                         }
-                    }
+            }
+            HeaderBeside(width, "playlist", header) { mainWidth, beside ->
+            val layout = gridLayout(d, mainWidth)
+            RefreshBox(loading, { load(more = false) }) {
+                MediaGrid(layout) {
+                    if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
                     error?.let { msg ->
                         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
@@ -159,6 +162,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                         TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                     }
                 }
+            }
             }
         }
     }

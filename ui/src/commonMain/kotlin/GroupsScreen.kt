@@ -128,7 +128,6 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
@@ -163,7 +162,7 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
         directive = directive,
         scaffoldState = panes.scaffoldState,
         listPane = {
-            AnimatedPane(Modifier.testTag("groups-list-pane").preferredWidth(GROUPS_LIST_WIDTH)) {
+            AnimatedPane(Modifier.testTag("groups-list-pane").preferredWidth(ListPaneWidth)) {
                 GroupsList(library, selected, onBack, onEdit = { edit(it ?: NEW_GROUP) }, onDelete = { deleting = it })
             }
         },
@@ -175,7 +174,7 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
                 }
             }
         },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = panes.scaffoldValue, anchors = GroupsPaneAnchors),
+        paneExpansionState = rememberPaneExpansionState(keyProvider = panes.scaffoldValue, anchors = ListPaneAnchors),
         paneExpansionDragHandle = { state ->
             val interaction = remember { MutableInteractionSource() }
             VerticalDragHandle(
@@ -207,14 +206,6 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
 }
 
 private const val NEW_GROUP = -1L
-private val GROUPS_LIST_WIDTH = 360.dp
-
-// why: the list pane's width snaps to narrow, the usual list width, or wide
-private val GroupsPaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromStart(280.dp),
-    PaneExpansionAnchor.Offset.fromStart(GROUPS_LIST_WIDTH),
-    PaneExpansionAnchor.Offset.fromStart(520.dp),
-)
 
 @Composable
 private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, onEdit: (Long?) -> Unit, onDelete: (Group) -> Unit) {
