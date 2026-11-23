@@ -96,7 +96,10 @@ import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.core.player.controlState
+import io.gitlab.marcosfariasdev.tyba.ui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastLarge
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
@@ -114,11 +117,13 @@ private const val SheetDragThreshold = 40f
 @Composable
 internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit) {
     val c = player.controller.controls.collectAsState().value ?: controlState(n, es)
+    // why: the player fills the window, so the window class is its own width: the queue sits beside it from expanded, the About card and volume slider join from large
+    val window = LocalShell.current.window
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         Backdrop(n)
         CompositionLocalProvider(LocalContentColor provides OnArt) {
-            if (maxWidth < Sizes.wideWindow) PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
-            else WideMusicPlayer(player, n, es, c, onCollapse, roomy = maxWidth >= Sizes.musicRoomy)
+            if (!window.atLeastExpanded) PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
+            else WideMusicPlayer(player, n, es, c, onCollapse, roomy = window.atLeastLarge)
         }
     }
 }

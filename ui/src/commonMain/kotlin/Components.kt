@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.platform.LocalDensity
@@ -232,7 +233,7 @@ private fun BarRow(
         modifier = Modifier.semantics { isTraversalGroup = true },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.semantics { heading() })
+                Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
             }
         },

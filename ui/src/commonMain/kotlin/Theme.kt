@@ -198,9 +198,7 @@ internal object Sizes {
     val formMax = 720.dp // settings and forms
     val settingsNav = 320.dp // the category list pane of two-pane Settings, where each hint gets two lines
     val sideNav = 240.dp // a desktop screen's side list (Library sections)
-    val railWindow = 600.dp // from this window width the bottom bar becomes a rail
-    val wideWindow = 840.dp // from this window width the music player leaves its phone layout
-    val musicRoomy = 1200.dp // from this window width the music player adds its About card and volume slider
+    val wideWindow = 840.dp // from this pane width the Queue puts now playing beside it
     val textMax = 420.dp
     val header = 64.dp
     val headerSearch = 360.dp
