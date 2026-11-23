@@ -105,6 +105,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import coil3.compose.AsyncImage
@@ -440,21 +441,12 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
     }
 }
 
-/** A scrolling card under the chip it belongs to, for choices too many for one line; call it inside a Box with the chip. */
+/** Material's menu popup under the chip it belongs to, holding chips instead of items, for choices too many for one line; call it inside a Box with the chip. */
 @Composable
 internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val gap = with(LocalDensity.current) { Spacing.xs.roundToPx() }
-    val below = remember(gap) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                IntOffset(anchorBounds.left, anchorBounds.bottom + gap)
-        }
-    }
-    Popup(below, onDismiss, properties = PopupProperties(focusable = true, dismissOnClickOutside = true)) {
-        val shape = MaterialTheme.shapes.large
-        Surface(Modifier.widthIn(max = 520.dp).heightIn(max = 420.dp).shadow(8.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
-        }
+    DropdownMenu(true, onDismiss) {
+        // why: the menu sizes to its content, so the chips' own width cap is what keeps a long list wrapping instead of running off the window
+        Column(Modifier.widthIn(max = 520.dp).padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
     }
 }
 
