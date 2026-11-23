@@ -53,7 +53,7 @@ public class Library(
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
         combine(db.history().observe(), db.downloads().observe()) { history, downloads ->
             val done = downloads.filter { it.status == DownloadStatus.DONE }.map { "${it.source}/${it.itemId}" }.toSet()
-            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.finished, watchProgress(it.finished, it.positionMillis, it.durationMillis)) }
+            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.progress.finished, it.progress.fraction) }
             (byKey.keys + done).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done) }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }

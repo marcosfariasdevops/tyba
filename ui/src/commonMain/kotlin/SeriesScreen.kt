@@ -70,7 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.watchProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.progress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -259,7 +259,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
-                                        progress = seen?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
+                                        progress = seen?.let { it.progress.fraction },
                                         creatorLink = false,
                                     )
                                 }

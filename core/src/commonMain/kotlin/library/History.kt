@@ -13,10 +13,9 @@ public const val RESUME_MIN_MILLIS: Long = 10_000
 public const val FINISHED_FRACTION: Double = 0.95
 
 public fun isFinished(positionMillis: Long, durationMillis: Long?): Boolean =
-    durationMillis != null && durationMillis > 0 && positionMillis >= durationMillis * FINISHED_FRACTION
+    Progress.reached(ContentType.VIDEO, positionMillis, durationMillis)
 
-public fun resumePositionOf(entry: HistoryEntry?): Long =
-    if (entry == null || entry.finished || entry.positionMillis <= RESUME_MIN_MILLIS) 0 else entry.positionMillis
+public fun resumePositionOf(entry: HistoryEntry?): Long = entry?.progress?.resumeMillis ?: 0
 
 public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
 
@@ -32,12 +31,12 @@ public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, 
  */
 public suspend fun Library.recordPageProgress(item: PlayItem, pageIndex: Int, pageCount: Int) {
     val last = pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-    writeProgress(item, last.toLong(), pageCount.toLong(), pageCount > 0 && last >= pageCount - 1)
+    writeProgress(item, last.toLong(), pageCount.toLong(), pageCount > 0 && Progress.reached(ContentType.COMIC, last.toLong(), pageCount.toLong()))
 }
 
 /** The page to open [item] on: the last one seen, or 0 for a chapter never opened or already finished. */
 public suspend fun Library.resumePage(item: PlayItem): Int =
-    db.history().get(item.source, item.itemId)?.takeUnless { it.finished }?.pageIndex?.coerceAtLeast(0) ?: 0
+    db.history().get(item.source, item.itemId)?.progress?.resumePage ?: 0
 
 private suspend fun Library.writeProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, finished: Boolean) {
     if (!recordsHistory(item.source)) return
@@ -96,7 +95,7 @@ public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): L
 }
 
 public suspend fun Library.resumePosition(item: PlayItem): Long =
-    if (item.type == ContentType.LIVE) 0 else resumePositionOf(db.history().get(item.source, item.itemId))
+    (db.history().get(item.source, item.itemId)?.progress ?: Progress.none(item.type)).resumeMillis
 
 // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
 /** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (ADR 0039). */
@@ -129,10 +128,13 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
 /** Marked by hand, so it counts even while history is paused: the item's row and its other copies' read finished, and the resume point goes. */
 public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
-    val duration = row?.durationMillis ?: item.durationSeconds?.let { it * 1000 }
+    val comic = item.type == ContentType.COMIC
+    // why: a comic's duration column is its page count (ADR 0069), never a length in seconds, and its position is the last page
+    val duration = row?.durationMillis ?: if (comic) null else item.durationSeconds?.let { it * 1000 }
+    val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
     val (id, name) = thisDevice()
     val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry))
-        .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
+        .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
     db.history().upsert(entry)
     shareWithCopies(entry)
     trackAfterHistory(item, row?.finished != true)

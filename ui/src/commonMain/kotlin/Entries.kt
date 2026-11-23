@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.progress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
@@ -99,6 +100,6 @@ internal fun creatorLine(item: PlayItem): String? = item.entry?.let { entryMeta(
 /** "p. 8/20" for a comic chapter read part way, from its history row (ADR 0069); null for anything else. */
 @Composable
 internal fun pageProgress(e: HistoryEntry?): String? {
-    val count = e?.takeIf { it.type == ContentType.COMIC && !it.finished }?.pageCount?.takeIf { it > 0 } ?: return null
-    return stringResource(Res.string.reader_page_progress, e.pageIndex + 1, count)
+    val label = e?.progress?.pageLabel ?: return null
+    return stringResource(Res.string.reader_page_progress, label.page, label.count)
 }
