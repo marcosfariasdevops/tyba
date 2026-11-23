@@ -1,0 +1,24 @@
+{
+    "call": "pages",
+    "args": [
+        "cm1-c10.5"
+    ],
+    "exchanges": [],
+    "output": {
+        "images": [
+            {
+                "url": "https://fake-channel.example.com/comic/page-4.png",
+                "width": 1000,
+                "height": 1500
+            },
+            {
+                "url": "https://fake-channel.example.com/comic/page-5.png",
+                "width": 1000,
+                "height": 1500
+            }
+        ],
+        "headers": {
+            "Referer": "https://fake-channel.example.com/"
+        }
+    }
+}

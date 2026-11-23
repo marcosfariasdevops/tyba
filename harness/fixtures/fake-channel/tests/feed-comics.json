@@ -1,0 +1,36 @@
+{
+    "call": "feed",
+    "args": [
+        null,
+        "comics"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "cm1",
+                "type": "comic",
+                "title": "Fixture Comic",
+                "url": "https://fake-channel.example.com/comic/cm1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/comic/page-1.png",
+                "kind": "series"
+            },
+            {
+                "id": "cm2",
+                "type": "comic",
+                "title": "Fixture Webtoon",
+                "url": "https://fake-channel.example.com/comic/cm2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/comic/page-1.png",
+                "kind": "series"
+            }
+        ]
+    }
+}
