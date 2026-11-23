@@ -117,7 +117,7 @@ class Journey {
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat) },
         )
-        if (seed == "showcase") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures) + Showcase.stableLook) }
+        if (seed == "showcase") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
         fixture.library.start(CoroutineScope(Job().apply { cancel() })) { _, _ -> }
         val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)

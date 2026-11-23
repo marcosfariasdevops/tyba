@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -239,6 +240,7 @@ internal fun Thumbnail(
             type == ContentType.PODCAST -> Icons.Default.Mic
             type == ContentType.MUSIC -> Icons.Default.MusicNote
             type == ContentType.LIVE -> Icons.Default.Sensors
+            type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
             else -> Icons.Default.PlayArrow
         }
         // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place

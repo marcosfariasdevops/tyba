@@ -1,0 +1,44 @@
+{
+    "call": "pages",
+    "args": [
+        "cm1-c1"
+    ],
+    "exchanges": [],
+    "output": {
+        "images": [
+            {
+                "url": "https://fake-channel.example.com/comic/page-1.png",
+                "width": 1000,
+                "height": 1500
+            },
+            {
+                "url": "https://fake-channel.example.com/comic/page-2.png",
+                "width": 1000,
+                "height": 1500
+            },
+            {
+                "url": "https://fake-channel.example.com/comic/spread.png",
+                "width": 2000,
+                "height": 1500
+            },
+            {
+                "url": "https://fake-channel.example.com/comic/page-3.png",
+                "width": 1000,
+                "height": 1500
+            },
+            {
+                "url": "https://fake-channel.example.com/comic/small.png",
+                "width": 900,
+                "height": 1400
+            },
+            {
+                "url": "https://fake-channel.example.com/comic/page-4.png",
+                "width": 1000,
+                "height": 1500
+            }
+        ],
+        "headers": {
+            "Referer": "https://fake-channel.example.com/"
+        }
+    }
+}

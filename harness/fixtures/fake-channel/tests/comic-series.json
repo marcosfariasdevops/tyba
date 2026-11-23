@@ -1,0 +1,39 @@
+{
+    "call": "series",
+    "args": [
+        "cm1"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "cm1",
+        "title": "Fixture Comic",
+        "url": "https://fake-channel.example.com/comic/cm1",
+        "poster": "https://fake-channel.example.com/comic/page-1.png",
+        "description": "A fixture comic: two volumes, a double-page spread, chapter 10.5.",
+        "genres": [
+            "Fixture"
+        ],
+        "year": 2025,
+        "ongoing": true,
+        "creator": {
+            "id": "fc-full",
+            "name": "Fake Channel"
+        },
+        "type": "comic",
+        "sections": [
+            {
+                "id": "v1",
+                "title": "Volume 1",
+                "number": 1,
+                "entryCount": 3
+            },
+            {
+                "id": "v2",
+                "title": "Volume 2",
+                "number": 2,
+                "entryCount": 3
+            }
+        ],
+        "readingMode": "paged-rtl"
+    }
+}

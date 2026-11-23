@@ -22,12 +22,29 @@ public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope
 
 /** Upserts the row for [item] and its other copies (ADR 0040); no-op while history is paused or off for the source. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
-    if (!recordsHistory(item.source)) return
     val pos = if (live) 0 else positionMillis
+    writeProgress(item, pos, durationMillis, !live && isFinished(pos, durationMillis))
+}
+
+/**
+ * Records that [pageIndex] (0-based) of the [pageCount] pages of the comic chapter [item] was seen: the row's position and duration hold the
+ * page and the count ([HistoryEntry.pageIndex]), and the chapter is finished once its last page has been seen. Same rules as [recordProgress].
+ */
+public suspend fun Library.recordPageProgress(item: PlayItem, pageIndex: Int, pageCount: Int) {
+    val last = pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    writeProgress(item, last.toLong(), pageCount.toLong(), pageCount > 0 && last >= pageCount - 1)
+}
+
+/** The page to open [item] on: the last one seen, or 0 for a chapter never opened or already finished. */
+public suspend fun Library.resumePage(item: PlayItem): Int =
+    db.history().get(item.source, item.itemId)?.takeUnless { it.finished }?.pageIndex?.coerceAtLeast(0) ?: 0
+
+private suspend fun Library.writeProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, finished: Boolean) {
+    if (!recordsHistory(item.source)) return
     val (id, name) = thisDevice()
     val entry = HistoryEntry(
         item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-        pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name, entry = item.entry,
+        positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry,
     )
     db.history().upsert(entry)
     shareWithCopies(entry)

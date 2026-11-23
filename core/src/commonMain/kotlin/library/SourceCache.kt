@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -63,6 +64,11 @@ internal class CacheEntry<T> private constructor(
         /** The first page of one section's entries, reused for [ReusePagesPref]. */
         fun section(source: String, seriesId: String, sectionId: String): CacheEntry<Page<Item>> =
             CacheEntry(source, seriesId, "season:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
+
+        // why: the item id is the owner like a series' rows are; page URLs of some sources expire, so the short [ReusePagesPref] window governs them
+        /** A comic chapter's page images (API 1.26.0), reused for [ReusePagesPref]. */
+        fun pages(source: String, itemId: String): CacheEntry<Pages> =
+            CacheEntry(source, itemId, "pages", CacheWindow.PAGES, Pages.serializer())
 
         // why: Explore pages belong to the source, not to a channel; they share channel_cache, and with it the feed cache's sync, under the owner ""
         /** A source's Explore sections, reused for [ReuseHeadersPref]. */
