@@ -242,7 +242,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             LaunchedEffect(scanned) { navigator.openSettings(SettingsCategory.DEVICES) }
             PairDialog(library, scanned) { pairLink.value = null }
         }
-        CrashPrompt()
+        // why: its exporter reports through Notices, which the content below provides only further down
+        CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
 
         // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
         BoxWithConstraints(
