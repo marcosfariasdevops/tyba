@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -74,7 +75,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
                 }
-                IconButton({ scope.launch { player.controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next)) }
+                IconButton({ player.controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next)) }
                 IconButton({ scope.launch { player.controller.close() } }) { Icon(Icons.Default.Close, stringResource(Res.string.miniplayer_close)) }
             }
         }

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -41,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.player_pip_exit
 import io.gitlab.marcosfariasdev.tyba.ui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.ui.resources.player_previous
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** Desktop PiP: the video, dragged by any point, with the controls on any mouse move or while paused. Double-click goes back too: the desktop's toggleMaximize leaves PiP. */
@@ -51,7 +51,6 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
     val controller = player.controller
     val es by platform.engine.state.collectAsState()
     val np by controller.nowPlaying.collectAsState()
-    val scope = rememberCoroutineScope()
     var visible by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     LaunchedEffect(interaction, es.playing) {
@@ -70,14 +69,14 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
                         Icon(Icons.Default.OpenInFull, stringResource(Res.string.player_pip_exit), tint = Color.White)
                     }
                     Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ scope.launch { controller.previous() } }) {
+                        IconButton({ controller.perform(PlayerAction.Previous) }) {
                             Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), tint = Color.White)
                         }
                         IconButton({ controller.togglePlay() }) {
                             if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), tint = Color.White)
                             else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), tint = Color.White)
                         }
-                        IconButton({ scope.launch { controller.next() } }) {
+                        IconButton({ controller.perform(PlayerAction.Next) }) {
                             Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), tint = Color.White)
                         }
                     }
