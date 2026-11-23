@@ -190,13 +190,11 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                 return@Column
             }
             val c = creator ?: return@Column
-            val layout = density?.let { gridLayout(it, width) } ?: return@Column
+            val d = density ?: return@Column
             val sources = c.sources
             val shown = uploads?.let { list -> oneCopyEach(if (picked.isEmpty()) list else list.filter { it.source in picked }, index, picked.toSet()) }
-            RefreshBox(refreshing, refresh) {
-                MediaGrid(layout) {
-                    item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                        Column(Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) {
+            val header: @Composable (Dp) -> Unit = { inset ->
+                        Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
                                 Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
@@ -232,7 +230,12 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                                 }
                             }
                         }
-                    }
+            }
+            HeaderBeside(width, "creator", { inset, _ -> header(inset) }) { mainWidth, beside ->
+            val layout = gridLayout(d, mainWidth)
+            RefreshBox(refreshing, refresh) {
+                MediaGrid(layout) {
+                    if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset) }
                     val list = shown
                     when {
                         list == null -> loadingSkeletons(layout)
@@ -247,6 +250,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                         }
                     }
                 }
+            }
             }
         }
     }

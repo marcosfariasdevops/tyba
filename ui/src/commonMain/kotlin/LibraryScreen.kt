@@ -210,12 +210,6 @@ private fun SectionList(selected: LibrarySection, margin: Dp, onSelect: (Library
 
 private val NowPlayingBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 
-// why: the now-playing pane snaps to the same widths as the Feed's View pane and the player's panel
-private val QueuePaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
-    PaneExpansionAnchor.Offset.fromEnd(480.dp),
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
-)
 
 @Composable
 private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
@@ -298,7 +292,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                                 }
                             }
                         },
-                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = QueuePaneAnchors),
+                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = SidePaneAnchors),
                         paneExpansionDragHandle = { state ->
                             val interaction = remember { MutableInteractionSource() }
                             VerticalDragHandle(
