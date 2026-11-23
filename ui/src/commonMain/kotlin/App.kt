@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -214,6 +215,9 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             restore = { Navigator(NavControllerStack(nav), player::expanded, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf)) },
         )) { Navigator(NavControllerStack(nav), player::expanded) }
         navigator.onStackChanged()
+        // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
+        val screen = nav.currentBackStackEntry?.destination?.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')
+        LaunchedEffect(screen) { if (screen != null) Diagnostics.mark("screen $screen") }
         val inSettings = navigator.inSettings
         var showHelp by remember { mutableStateOf(false) }
         var typing by remember { mutableStateOf(false) }

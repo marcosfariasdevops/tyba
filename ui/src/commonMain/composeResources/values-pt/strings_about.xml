@@ -26,4 +26,26 @@
     <string name="crash_prompt_share">Compartilhar relatório</string>
     <string name="crash_prompt_save">Salvar relatório</string>
     <string name="crash_prompt_dismiss">Dispensar</string>
+    <string name="diagnostics">Diagnóstico</string>
+    <string name="diagnostics_hint">Relatórios de falha e histórico de memória, guardados neste dispositivo</string>
+    <string name="crash_reports_count">%1$d salvos</string>
+    <string name="memory_title">Memória</string>
+    <string name="memory_now_hint">%1$s MB em uso agora</string>
+    <string name="memory_empty">Nenhuma amostra ainda</string>
+    <string name="memory_copy">Copiar relatório</string>
+    <string name="memory_copied">Relatório copiado</string>
+    <string name="memory_mark">Marcar agora</string>
+    <string name="memory_clear">Limpar histórico</string>
+    <string name="memory_clear_body">Apaga o histórico de memória deste dispositivo.</string>
+    <string name="memory_now">Em uso agora</string>
+    <string name="memory_peak">Pico nesta execução</string>
+    <string name="memory_heap">Heap Java</string>
+    <string name="memory_threads">Threads</string>
+    <string name="memory_markers">Marcadores</string>
+    <string name="memory_environment">Configuração</string>
+    <string name="memory_legend_total">Total</string>
+    <string name="memory_chart">Memória nesta execução: %1$s MB agora, pico de %2$s MB</string>
+    <string name="memory_native_tracking">Rastrear memória nativa</string>
+    <string name="memory_native_tracking_hint">Separa a memória fora do heap Java por parte do runtime. Custa um pouco de memória e velocidade</string>
+    <string name="memory_native_tracking_restart">Vale a partir da próxima vez que o tyba abrir</string>
 </resources>

@@ -259,6 +259,6 @@ internal class Setting private constructor(
         val aboutLicense = add(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint)
         val aboutLibraries = add(SettingsSection.ABOUT, Res.string.about_libraries, Res.string.about_libraries_hint)
         val aboutSource = add(SettingsSection.ABOUT, Res.string.about_source)
-        val crashReports = add(SettingsSection.ABOUT, Res.string.crash_reports, Res.string.crash_reports_hint)
+        val diagnostics = add(SettingsSection.ABOUT, Res.string.diagnostics, Res.string.diagnostics_hint)
     }
 }
