@@ -598,7 +598,9 @@ private fun Controls(
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
-                    .pointerInput(Unit) { detectTapGestures {} },
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    // why: the row sits on the video's top edge; without an inset the collapse button and title touch the player's corner
+                    .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
