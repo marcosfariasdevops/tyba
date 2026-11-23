@@ -142,7 +142,7 @@ internal suspend fun Notices.show(notice: StartupNotice, nav: Navigator) = when 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
 
 /**
- * The app's snackbar host, Material's own [Snackbar] (inverse surface). Compact windows take the full width inside the 16dp margin;
+ * The app's snackbar host, Material's own [Snackbar] on the highest surface container. Compact windows take the full width inside the 16dp margin;
  * from medium it keeps its natural width up to Material's widest ([Sizes.snackbarMax]). The caller centres it at the bottom.
  */
 @Composable
@@ -150,7 +150,17 @@ internal fun NoticesHost(state: SnackbarHostState, modifier: Modifier = Modifier
     val window = LocalShell.current.window
     // why: Material's Snackbar carries 12dp of its own padding, so the window margin is what is left to add
     val placement = if (window.atLeastMedium) Modifier.widthIn(max = Sizes.snackbarMax) else Modifier.fillMaxWidth().padding(horizontal = window.windowMargin - 12.dp)
-    SnackbarHost(state, modifier.then(placement))
+    val colors = MaterialTheme.colorScheme
+    SnackbarHost(state, modifier.then(placement)) { data ->
+        // why: the owner asked for a dark snackbar on the dark theme (#50); Material's inverse surface turns it light there
+        Snackbar(
+            data,
+            containerColor = colors.surfaceContainerHighest,
+            contentColor = colors.onSurface,
+            actionColor = colors.primary,
+            dismissActionContentColor = colors.onSurface,
+        )
+    }
 }
 
 /** True when the app runs with a mouse and keyboard (the desktop build). */
