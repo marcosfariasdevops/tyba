@@ -205,6 +205,15 @@ public fun subscriptionRows(shown: List<Subscription>, links: CreatorLinks): Lis
     }.sortedBy { it.name.lowercase() }
 }
 
+/** The subscriptions behind the [rows] whose key is in [onScreen]: a single row's subscription, a creator row's members, in row order. */
+public fun subscriptionsOnScreen(rows: List<SubscriptionRow>, onScreen: Set<Any?>): List<Subscription> =
+    rows.filter { it.key in onScreen }.flatMap { r ->
+        when (r) {
+            is SubscriptionRow.Single -> listOf(r.subscription)
+            is SubscriptionRow.Linked -> r.creator.members
+        }
+    }
+
 /** The known uploads of creator [id]'s subscriptions in one list, newest first, Distractions applied. */
 public fun Library.creatorUploads(id: Long): Flow<List<FeedItem>> =
     combine(db.creators().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(Surface.CREATOR_PAGE, it.candidate()) } }
