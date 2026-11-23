@@ -5,11 +5,7 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.ktor.client.request.get
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.isSuccess
-import io.ktor.utils.io.readRemaining
-import kotlinx.io.readByteArray
+import io.gitlab.marcosfariasdev.tyba.core.network.getCapped
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -92,12 +88,7 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
 private const val MAX_FEED_BYTES = 8L * 1024 * 1024
 
 public suspend fun Library.fetchFeed(feedUrl: String): ParsedFeed {
-    val xml = http.prepareGet(feedUrl).execute { res ->
-        require(res.status.isSuccess()) { "HTTP ${res.status.value} from $feedUrl" }
-        val bytes = res.bodyAsChannel().readRemaining(MAX_FEED_BYTES + 1).readByteArray()
-        require(bytes.size <= MAX_FEED_BYTES) { "feed is larger than 8 MB: $feedUrl" }
-        bytes.decodeToString()
-    }
+    val xml = requireNotNull(http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
     return parseFeed(feedUrl, xml, clock())
 }
 

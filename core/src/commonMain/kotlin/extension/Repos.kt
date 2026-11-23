@@ -10,12 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
 import io.gitlab.marcosfariasdev.tyba.core.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.core.network.getCapped
 import io.ktor.client.HttpClient
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.contentLength
-import io.ktor.utils.io.readRemaining
-import kotlinx.io.readByteArray
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
@@ -39,16 +35,13 @@ public fun normalizeRepoUrl(input: String): String {
 private const val INDEX_MAX_BYTES = 1024 * 1024
 
 // why: a repo is untrusted until its key is pinned, so a download must not be able to fill memory
-internal suspend fun HttpClient.getCapped(url: String, max: Int): ByteArray = prepareGet(url).execute { res ->
-    if ((res.contentLength() ?: 0) > max) throw ExtensionRejected("$url is larger than $max bytes")
-    res.bodyAsChannel().readRemaining(max + 1L).readByteArray().also { if (it.size > max) throw ExtensionRejected("$url is larger than $max bytes") }
-}
+internal suspend fun HttpClient.getLimited(url: String, max: Int): ByteArray = getCapped(url, max.toLong()) ?: throw ExtensionRejected("$url is larger than $max bytes")
 
 public data class RepoPreview(val url: String, val index: RepoIndex, val key: KeyCheck)
 
 public suspend fun Library.previewRepo(input: String): RepoPreview {
     val url = normalizeRepoUrl(input)
-    val index = parseIndex(http.getCapped(url, INDEX_MAX_BYTES).decodeToString())
+    val index = parseIndex(http.getLimited(url, INDEX_MAX_BYTES).decodeToString())
     val presented = decodeKey(index.publicKey)
     val pinned = db.extensions().repo(url)?.publicKey?.let(::decodeKey)
     return RepoPreview(url, index, checkRepoKey(pinned, presented))

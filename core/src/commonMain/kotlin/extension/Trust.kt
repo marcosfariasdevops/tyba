@@ -56,8 +56,8 @@ public suspend fun Library.install(repoUrl: String, entry: IndexEntry, approved:
     val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
     fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
     // why: the signature covers the downloaded bytes, so keep them raw
-    val manifestBytes = http.getCapped(resolve(entry.manifest), MAX_BYTES)
-    val bundleBytes = http.getCapped(resolve(entry.bundle), MAX_BYTES)
+    val manifestBytes = http.getLimited(resolve(entry.manifest), MAX_BYTES)
+    val bundleBytes = http.getLimited(resolve(entry.bundle), MAX_BYTES)
     val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
     val m = verified.manifest
     return db.useWriterConnection { tx ->
