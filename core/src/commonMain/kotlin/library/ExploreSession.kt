@@ -167,8 +167,12 @@ public class ExploreSession internal constructor(
 
 public fun Library.exploreSession(scope: CoroutineScope): ExploreSession = ExploreSession(
     scope,
-    { key -> parseSourceKey(key).let { (e, s) -> feeds(e, s) } },
-    { key, section, cursor -> parseSourceKey(key).let { (e, s) -> feed(e, section, cursor, s) } },
+    // why: a reopened Explore, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (ADR 0062)
+    { key -> cachedOrFetch(key, SOURCE_OWNER, "explore:sections", EXPLORE_SECTIONS_FRESH_MILLIS) { parseSourceKey(key).let { (e, s) -> feeds(e, s) } } },
+    { key, section, cursor ->
+        val fetch = suspend { parseSourceKey(key).let { (e, s) -> feed(e, section, cursor, s) } }
+        if (cursor != null) fetch() else cachedOrFetch(key, SOURCE_OWNER, "explore:feed:$section", EXPLORE_FEED_FRESH_MILLIS) { fetch() }
+    },
     distractions(),
     autoload(AutoloadList.EXPLORE),
     ::sourceBusy,

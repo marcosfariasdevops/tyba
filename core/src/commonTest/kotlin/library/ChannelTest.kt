@@ -42,9 +42,9 @@ private const val SEARCH_BUNDLE = """globalThis.extension = { async search(q) { 
 private const val REPO = "https://repo.test/index.json"
 
 class ChannelTest {
-    private suspend fun library(): Library {
+    private suspend fun library(clock: () -> Long = { 1_000_000L }): Library {
         val keys = Keys()
-        val l = testLibrary()
+        val l = testLibrary(clock = clock)
         l.db.extensions().insertRepos(listOf(Repo(REPO, Base64.encode(keys.public))))
         suspend fun install(id: String, caps: Set<Capability>, code: String) {
             val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "1.0.0", listOf("example.org"), caps))
@@ -140,7 +140,8 @@ class ChannelTest {
     }
 
     @Test fun cacheStaleWhileRevalidate() = runBlocking<Unit> {
-        val l = library()
+        var now = 1_000_000L
+        val l = library { now }
         assertNull(l.cachedChannelInfo("t.ext", "tabs"))
         assertNull(l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
         val info = l.channelInfo("t.ext", "tabs")
@@ -152,6 +153,8 @@ class ChannelTest {
         assertEquals(first, l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
 
         val ok = l.channelInfo("t.ext", "flaky")
+        assertEquals(ok, l.channelInfo("t.ext", "flaky"), "a fresh header does not ask the source")
+        now += CHANNEL_HEADER_FRESH_MILLIS
         val failed = l.channelInfo("t.ext", "flaky")
         assertNotNull(failed.error)
         assertEquals(ok, failed.copy(error = null))

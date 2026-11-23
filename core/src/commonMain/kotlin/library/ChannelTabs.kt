@@ -54,6 +54,8 @@ public class ChannelTabs(
     distractions: Flow<Distractions> = flowOf(Distractions()),
     autoload: Flow<Boolean> = flowOf(true),
     busy: () -> Boolean = { false },
+    /** True when [cached]'s page for the tab is recent enough to stand in for the source (ADR 0062). */
+    private val fresh: suspend (CreatorTab) -> Boolean = { false },
 ) : PagedList {
     private val tabsFlow = MutableStateFlow<List<CreatorTab>>(emptyList())
     private val selectedFlow = MutableStateFlow<CreatorTab?>(null)
@@ -142,11 +144,15 @@ public class ChannelTabs(
         load(tab, more = true)
     }
 
-    // why: the cached first page is drawn at once, then replaced in place by the fetch
+    // why: the cached first page is drawn at once, then replaced in place by the fetch; a fresh one is kept, with its cursor, and the source is not asked
     private fun start(tab: CreatorTab) {
         if (!started.add(tab)) return
         scope.launch {
             val page = cached(tab)
+            if (page != null && fresh(tab)) {
+                change(tab) { it.copy(page = page, cursor = page.nextCursor) }
+                return@launch
+            }
             change(tab) { it.copy(page = page) }
             load(tab, more = false)
         }
@@ -177,4 +183,7 @@ public class ChannelTabs(
 }
 
 public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
-    ChannelTabs(scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) })
+    ChannelTabs(
+        scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) },
+        fresh = { isFresh(source, creatorId, it.cacheKey(), CHANNEL_TAB_FRESH_MILLIS) },
+    )
