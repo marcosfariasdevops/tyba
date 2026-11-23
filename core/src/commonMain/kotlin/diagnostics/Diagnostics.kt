@@ -3,9 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.core.diagnostics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import java.io.File
 import java.time.Instant
@@ -63,14 +63,12 @@ public object Diagnostics {
     }
 
     /** Marks each item that opens in the player, whether it plays video, and the player closing. */
-    public fun watchPlayback(controller: PlayerController, scope: CoroutineScope) {
-        scope.launch {
-            controller.nowPlaying.map { n -> n?.let { Triple(it.item.source, it.item.itemId, it.audioOnly) } }.distinctUntilChanged().collect { p ->
-                if (p == null) memory?.let { m -> if (currentSession(m.entries()).any { it is HistoryEntry.Event && it.text.startsWith("playback") }) mark("playback closed") }
-                else mark(if (p.third) "playback opened (audio only)" else "playback opened")
-            }
-        }
+    public fun watchPlayback(nowPlaying: Flow<NowPlaying?>, scope: CoroutineScope) {
+        scope.launch { observePlayback(nowPlaying) { mark(it.text) } }
     }
+
+    /** The entry points' form until 002.1 moves them to [watchPlayback] with the flow. */
+    public fun watchPlayback(controller: PlayerController, scope: CoroutineScope): Unit = watchPlayback(controller.nowPlaying, scope)
 
     public fun environment(): Map<String, String> = runCatching { setup() }.getOrDefault(emptyMap()) + facts.toSortedMap()
 
