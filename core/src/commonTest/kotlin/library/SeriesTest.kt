@@ -34,7 +34,7 @@ const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n
 globalThis.extension = {
   async series(id) {
     await http.get("https://example.org/series/" + id);
-    return { id, title: "Show", url: "https://example.org/sr", genres: ["Drama"], seasons: [
+    return { id, title: "Show", url: "https://example.org/sr", poster: "https://example.org/p.png", description: "About", genres: ["Drama"], seasons: [
       { id: "s1", title: "Season 1", number: 1 }, { id: "s3", title: "Season 3", number: 3 }, { id: "s2", title: "Season 2", number: 2 } ] };
   },
   async season(seriesId, seasonId, cursor) {
@@ -87,6 +87,21 @@ class SeriesTest {
         assertEquals(ref("s2").copy(number = 1.0), l.stored().first().episode)
         assertEquals("Show", l.stored().first().creatorName)
         assertNull(l.db.subscriptions().get(SOURCE, "sr")!!.lastError)
+        l.scope.cancel()
+    }
+
+    @Test fun refreshKeepsTheSeriesTitlePosterAndGenresAndCachesTheSeries() = runBlocking<Unit> {
+        val l = library()
+        l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Old title", avatar = "https://example.org/old.png", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
+        l.refresh()
+        val sub = l.db.subscriptions().get(SOURCE, "sr")!!
+        assertEquals("Show", sub.name)
+        assertEquals("https://example.org/p.png", sub.avatar)
+        assertEquals("About", sub.description)
+        assertEquals(listOf("Drama"), sub.tagList)
+        val calls = seriesCalls.get()
+        assertEquals(listOf("s1", "s3", "s2"), l.seriesInfo(SOURCE, "sr").series.seasons.map { it.id })
+        assertEquals(calls, seriesCalls.get(), "the series page reads what the refresh cached")
         l.scope.cancel()
     }
 

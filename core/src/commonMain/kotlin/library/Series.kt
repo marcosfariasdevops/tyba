@@ -73,12 +73,25 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
  * [known]: the series when the caller has just read it, saving the call. Every item carries an [EpisodeRef], filled from the season when the source left it out.
  */
 internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
-    val series = known ?: rt.series(sub.creatorId)
+    val series = known ?: rt.series(sub.creatorId).also { keepSeriesDetails(sub, it) }
     val season = series.seasons.lastOrNull() ?: return emptyList()
     return rt.season(series.id, season.id).items.map {
         val ref = it.episode ?: EpisodeRef(series.id, series.title, season.id, season.number)
         it.copy(episode = ref).toFeedItem(sub, now).copy(creatorName = series.title)
     }
+}
+
+/** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
+private suspend fun Library.keepSeriesDetails(sub: Subscription, series: Series) {
+    write(CacheEntry.series(sub.source, sub.creatorId), series)
+    val next = sub.copy(
+        name = series.title.ifBlank { sub.name },
+        avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,
+        url = series.url.ifBlank { null } ?: sub.url,
+        description = series.description?.takeIf { it.isNotBlank() } ?: sub.description,
+        tags = if (series.genres.isEmpty()) sub.tags else tagsText(series.genres),
+    )
+    if (next != sub) db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
 }
 
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */

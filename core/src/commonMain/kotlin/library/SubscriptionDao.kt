@@ -35,6 +35,9 @@ public interface SubscriptionDao {
     /** [tags]: as [tagsText] writes them. */
     @Query("UPDATE subscriptions SET description = :description, tags = :tags WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setDetails(source: String, creatorId: String, description: String, tags: String)
+    /** [tags]: as [tagsText] writes them. */
+    @Query("UPDATE subscriptions SET name = :name, avatar = :avatar, url = :url, description = :description, tags = :tags WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setSeriesDetails(source: String, creatorId: String, name: String, avatar: String?, url: String?, description: String?, tags: String)
     @Query("UPDATE subscriptions SET uploadGapMillis = :gap WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setUploadGap(source: String, creatorId: String, gap: Long?)
     @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId = :creatorId")
