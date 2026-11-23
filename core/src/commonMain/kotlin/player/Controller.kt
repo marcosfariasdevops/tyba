@@ -7,6 +7,11 @@ import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
+import io.gitlab.marcosfariasdev.tyba.core.library.cachedSeasonEpisodes
+import io.gitlab.marcosfariasdev.tyba.core.library.nextEpisode
+import io.gitlab.marcosfariasdev.tyba.core.library.seasonEpisodes
+import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.core.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.core.library.set
@@ -27,6 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
@@ -96,7 +103,15 @@ public data class NowPlaying(
     val transcript: List<TranscriptCue> = emptyList(),
     /** The paired device this item loads through (ADR 0037); null when it loads directly. */
     val relay: RelayProxy? = null,
+    /** The episode playing when the item has no parts (API 1.24.0, ADR 0066); null otherwise. */
+    val episodeRef: EpisodeRef? = null,
+    /** The episodes of the playing one's season, in order, once loaded; each carries its [EpisodeRef]. */
+    val episodes: List<Item> = emptyList(),
+    /** True when no episode is known to follow the playing one: the last of its season, and the season is the last. */
+    val lastEpisode: Boolean = false,
 ) {
+    /** 0-based index of the playing episode in [episodes], or null. */
+    val episodeIndex: Int? get() = episodes.indexOfFirst { it.id == item.itemId }.takeIf { it >= 0 }
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
     /** What streams and comments are asked for: the part's id in parts mode, else the item's. */
@@ -112,6 +127,8 @@ public sealed interface PlayerNotice {
 private const val PLAYED_CAP = 50
 private const val RECORD_EVERY_MILLIS = 5_000L
 private const val RESTART_MILLIS = 5_000L
+// why: a season is a few dozen episodes; a source that never ends its pages must not hold the player
+private const val EPISODE_PAGES_MAX = 5
 
 /** The one player of the process. Every engine call runs in [scope] (the main thread). */
 public class PlayerController(
@@ -169,9 +186,54 @@ public class PlayerController(
     private fun updateNavigation() {
         val np = _nowPlaying.value
         engine.setQueueNavigation(
-            hasPrevious = played.isNotEmpty() || queueHasPrevious || (np?.partIndex ?: 0) > 0,
-            hasNext = queueHasNext || nextPart(np) != null,
+            hasPrevious = played.isNotEmpty() || queueHasPrevious || (np?.partIndex ?: 0) > 0 || (np?.episodeIndex ?: 0) > 0,
+            hasNext = queueHasNext || nextPart(np) != null || (np?.episodeRef?.seasonId != null && !np.lastEpisode),
         )
+    }
+
+    /** Loads the season of the playing episode into [NowPlaying.episodes]; a failure leaves the list empty, playback goes on. */
+    private suspend fun loadEpisodes(item: PlayItem, ref: EpisodeRef) {
+        val seasonId = ref.seasonId ?: return
+        var items = library.cachedSeasonEpisodes(item.source, ref.seriesId, seasonId)?.items.orEmpty()
+        var more = false
+        try {
+            if (items.none { it.id == item.itemId }) {
+                items = emptyList()
+                var cursor: String? = null
+                var pages = 0
+                do {
+                    val page = library.seasonEpisodes(item.source, ref.seriesId, seasonId, cursor)
+                    items = items + page.items
+                    cursor = page.nextCursor
+                } while (cursor != null && items.none { it.id == item.itemId } && ++pages < EPISODE_PAGES_MAX)
+                more = cursor != null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("(tyba.player) season ${ref.seriesId}/$seasonId failed: ${e.errorText()}")
+            return
+        }
+        val episodes = items.map { it.copy(episode = it.episode ?: ref) }
+        val at = episodes.indexOfFirst { it.id == item.itemId }
+        val last = at >= 0 && at == episodes.lastIndex && !more &&
+            library.seriesInfo(item.source, ref.seriesId).series.seasons.lastOrNull()?.id.let { it == null || it == seasonId }
+        _nowPlaying.update { if (it?.item?.source == item.source && it.item.itemId == item.itemId) it.copy(episodes = episodes, lastEpisode = last) else it }
+        updateNavigation()
+    }
+
+    /** The episode after the playing one: the loaded list first, else [nextEpisode] (which crosses into the next season). A failing source ends playback quietly. */
+    private suspend fun nextEpisodeItem(np: NowPlaying): PlayItem? {
+        val ref = np.episodeRef ?: return null
+        val item = np.episodeIndex?.let { np.episodes.getOrNull(it + 1) } ?: try {
+            library.nextEpisode(np.item.source, ref, np.item.itemId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("(tyba.player) next episode failed: ${e.errorText()}")
+            null
+        }
+        return item?.copy(episode = item.episode ?: ref)?.toPlayItem(np.item.source, np.item.sourceId)
     }
 
     /** Loads part [index] of the playing item, reusing its detail. */
@@ -216,6 +278,7 @@ public class PlayerController(
         }
         updateNavigation()
         _nowPlaying.value = NowPlaying(item)
+        var episode: EpisodeRef? = null
         val s = PlaybackSession(item, library.clock()).also { session = it }
         var index: Int? = null
         try {
@@ -239,12 +302,16 @@ public class PlayerController(
             s.relay = relay
             s.speed = p.speed
             apply(s, source, autoplay)
+            episode = if (r.partIndex == null && r.detail?.parts.isNullOrEmpty()) r.detail?.item?.episode ?: item.episode else null
+            // why: history rows store the episode of the item; a source may name it in detail() only
+            val shown = if (episode != null && item.episode == null) item.copy(episode = episode) else item
             _nowPlaying.value = NowPlaying(
-                item = item, loading = false, error = null, detail = r.detail, streams = streams, segments = segments, live = p.live,
+                item = shown, loading = false, error = null, detail = r.detail, streams = streams, segments = segments, live = p.live,
                 quality = p.quality, audioLanguage = p.audioLanguage, audioOnly = p.audioOnly, offline = r.local != null,
-                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay,
+                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay, episodeRef = episode,
             )
             updateNavigation()
+            episode?.let { loadEpisodes(shown, it) }
             if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
             throw e
@@ -436,7 +503,11 @@ public class PlayerController(
 
     public suspend fun next() {
         nextPart(_nowPlaying.value)?.let { return partJob(it).join() }
-        launchLoad { library.advanceQueue()?.let { start(it, push = true) } }.join()
+        launchLoad {
+            val np = _nowPlaying.value
+            val target = library.advanceQueue() ?: np?.let { nextEpisodeItem(it) }
+            target?.let { start(it, push = true) }
+        }.join()
     }
 
     public suspend fun previous() {
@@ -447,6 +518,7 @@ public class PlayerController(
             val queued = library.retreatQueue(np.item)
             when {
                 queued != null -> start(queued, push = false)
+                np.episodeIndex?.takeIf { it > 0 } != null -> start(np.episodes[np.episodeIndex!! - 1].toPlayItem(np.item.source, np.item.sourceId), push = false)
                 played.isEmpty() -> seekTo(0)
                 else -> start(played.removeLast(), push = false)
             }

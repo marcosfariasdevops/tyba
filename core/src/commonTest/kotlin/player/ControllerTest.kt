@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
@@ -70,6 +71,13 @@ private const val PARTS_BUNDLE = """globalThis.extension = {
   detail(id, src) { return { item: { id, type: "video", title: "D", url: "https://e/" + id },
     parts: id === "v1" ? [{ id: "p1", title: "A" }, { id: "p2", title: "B" }, { id: "p3", title: "C" }] : [] }; },
   streams(id, src) { return { streams: [{ url: "https://e/" + id + "@" + src, kind: "progressive", height: 720 }] }; } };"""
+
+// why: s1 has two episodes, s2 one; ids are e<season><number>, and streams() echoes the id so a test sees which episode loaded
+private const val SERIES_BUNDLE = """const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n, url: "https://e/e" + s + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", seasons: [{ id: "s1", title: "Season 1", number: 1 }, { id: "s2", title: "Season 2", number: 2 }] }; },
+  season(seriesId, seasonId) { return seasonId === "s1" ? { items: [ep(1, 1), ep(1, 2)] } : { items: [ep(2, 1)] }; },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
 private const val LANG_BUNDLE = """globalThis.extension = {
   streams(id) { return {
@@ -719,6 +727,103 @@ class ControllerTest {
             assertEquals("https://e/plain@vid", e.loaded.last().url)
             assertNull(c.nowPlaying.value!!.partIndex)
         } finally { realScope.cancel() }
+    }
+
+    private fun episode(id: String, season: Int) =
+        PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", episode = EpisodeRef("sr", "Show", "s$season", season, id.last().digitToInt().toDouble()))
+
+    private suspend fun withSeries(block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(
+                manifest(minApi = "1.24.0").copy(id = "se.ext", capabilities = setOf(Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
+            )
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, SERIES_BUNDLE, keys.sign(mb.encodeToByteArray(), SERIES_BUNDLE.encodeToByteArray())),
+            )
+            withContext(Dispatchers.Default) { block(l, e, c) }
+        } finally { realScope.cancel() }
+    }
+
+    private fun FakeEngine.end() = state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
+
+    @Test fun anEpisodeLoadsItsSeasonsEpisodes() = runTest {
+        withSeries { _, e, c ->
+            c.play(episode("e12", 1))
+            until { c.nowPlaying.value?.episodes?.size == 2 }
+            val np = c.nowPlaying.value!!
+            assertEquals(listOf("e11", "e12"), np.episodes.map { it.id })
+            assertEquals(1, np.episodeIndex)
+            assertEquals("s1", np.episodeRef?.seasonId)
+            assertTrue(np.episodes.all { it.episode?.seriesId == "sr" })
+            assertEquals("https://e/e12", e.loaded.last().url)
+            assertFalse(np.lastEpisode) // season 2 follows
+            c.play(episode("e21", 2))
+            until { c.nowPlaying.value?.let { it.item.itemId == "e21" && it.episodes.isNotEmpty() } == true }
+            assertTrue(c.nowPlaying.value!!.lastEpisode)
+        }
+    }
+
+    @Test fun aPlainItemHasNoEpisodes() = runTest {
+        withSeries { _, _, c ->
+            c.play(PlayItem("se.ext", "plain", ContentType.VIDEO, "t", "u"))
+            assertNull(c.nowPlaying.value!!.episodeRef)
+            assertTrue(c.nowPlaying.value!!.episodes.isEmpty())
+        }
+    }
+
+    @Test fun theNextEpisodePlaysWithinASeasonAndAcrossSeasons() = runTest {
+        withSeries { l, e, c ->
+            c.play(episode("e11", 1))
+            until { c.nowPlaying.value?.episodes?.size == 2 }
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://e/e12", e.loaded.last().url)
+            assertEquals(true, l.db.history().get("se.ext", "e11")!!.finished)
+            until { c.nowPlaying.value?.episodes?.size == 2 }
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://e/e21", e.loaded.last().url)
+            assertEquals("s2", c.nowPlaying.value!!.episodeRef?.seasonId)
+        }
+    }
+
+    @Test fun theQueueWinsOverTheNextEpisode() = runTest {
+        withSeries { l, e, c ->
+            c.play(episode("e11", 1))
+            l.enqueue(rss("q"))
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://x/q.mp3", e.loaded.last().url)
+        }
+    }
+
+    @Test fun nothingPlaysAfterTheLastEpisode() = runTest {
+        withSeries { _, e, c ->
+            c.play(episode("e21", 2))
+            until { c.nowPlaying.value?.episodes?.isNotEmpty() == true }
+            val before = e.loaded.size
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals(before, e.loaded.size)
+            assertEquals("e21", c.nowPlaying.value!!.item.itemId)
+            assertNull(c.nowPlaying.value!!.error)
+        }
+    }
+
+    @Test fun previousGoesToTheEarlierEpisode() = runTest {
+        withSeries { _, e, c ->
+            c.play(episode("e12", 1))
+            until { c.nowPlaying.value?.episodes?.size == 2 }
+            e.state.update { it.copy(positionMillis = 1_000) }
+            c.previous()
+            assertEquals("https://e/e11", e.loaded.last().url)
+        }
     }
 
     private fun PlayerController.row(id: OptionId) = options.value!!.first { it.id == id }
