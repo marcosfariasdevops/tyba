@@ -1,0 +1,35 @@
+# ADR 0069: Fixture Webtoon has no mode hint, so it opens in the default (left to right); the settings sheet switches this work to
+# vertical, where the 800x12000 strips are sliced and the column is capped and centred, with no gap and then a small one.
+size desktop
+seed showcase
+click Browse
+click Sections
+click Comics
+card Fixture Webtoon
+shot series-page
+click Read Vol. 1 Ch. 1
+wait 1500
+shot default-mode
+desc Reading settings
+shot settings-sheet
+click Vertical
+wait 1000
+desc Close sheet
+key End
+key PageUp
+wait 1500
+shot vertical-no-gap          # page 1 runs into page 2
+key Home
+key PageDown
+key PageDown
+key PageDown
+key PageDown
+wait 1500
+shot vertical-slice-seam      # the first slice of the strip ends 3600 px down, near the top of this screen
+desc Reading settings
+click Large
+desc Close sheet
+key End
+key PageUp
+wait 1500
+shot vertical-large-gap       # the end of page 1, the gap, the top of page 2

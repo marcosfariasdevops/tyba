@@ -107,6 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.ui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreen
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -253,7 +254,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     search.requestFocus()
                     return@onPreviewKeyEvent true
                 }
-                val action = e.appShortcut(typing || player.expanded, keymap) ?: return@onPreviewKeyEvent false
+                val action = e.appShortcut(typing || player.expanded || player.reading != null, keymap) ?: return@onPreviewKeyEvent false
                 val go = { d: Destination -> player.expanded = false; navigator.select(d) }
                 when (action) {
                     AppShortcut.OpenSettings -> { player.expanded = false; navigator.openSettings() }
@@ -376,6 +377,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
                 }
+                // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
+                ReaderScreen(player)
             }
         }
     }

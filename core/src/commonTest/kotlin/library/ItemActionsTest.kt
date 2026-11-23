@@ -78,6 +78,10 @@ class ItemActionsTest {
         assertTrue(itemActions(item(), player(live = true), ItemState()).none { it is Download })
     }
 
+    @Test fun aComicChapterOffersNoDownload() {
+        assertTrue(itemActions(item(ContentType.COMIC), menu, ItemState(downloadKnown = true)).none { it is Download })
+    }
+
     @Test fun downloadedItemOffersNoDownloadInTheMenu() {
         for (s in listOf(DownloadStatus.DONE, DownloadStatus.QUEUED, DownloadStatus.FAILED)) {
             assertTrue(itemActions(item(), menu, ItemState(download = row(s))).none { it is Download }, "$s")

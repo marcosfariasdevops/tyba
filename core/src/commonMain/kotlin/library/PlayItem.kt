@@ -30,8 +30,9 @@ public fun FeedItem.toPlayItem(): PlayItem =
 public fun UpdateEntry.toPlayItem(): PlayItem =
     PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry)
 
+// why: a comic's row holds its page count where the duration goes (ADR 0069), which is no length to show on a card
 public fun HistoryEntry.toPlayItem(): PlayItem =
-    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationMillis?.let { it / 1000 }, entry = entry)
+    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationMillis?.takeIf { type != ContentType.COMIC }?.let { it / 1000 }, entry = entry)
 
 public fun QueueEntry.toPlayItem(): PlayItem =
     PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry)

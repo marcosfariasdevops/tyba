@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.FilledTonalButton
@@ -197,12 +198,14 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         target?.let { t ->
                             val label = t.entry?.let { entryLabel(terms, it.section, it.number) }
+                            val comic = t.type == ContentType.COMIC
                             HeaderButton(
-                                Icons.Default.PlayArrow,
+                                if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow,
                                 when {
-                                    label == null -> stringResource(if (resume) Res.string.series_continue_plain else Res.string.player_play)
+                                    label == null && resume -> stringResource(Res.string.series_continue_plain)
+                                    label == null -> stringResource(if (comic) Res.string.series_read else Res.string.player_play)
                                     resume -> stringResource(Res.string.series_continue, label)
-                                    else -> stringResource(Res.string.series_play_first, label)
+                                    else -> stringResource(if (comic) Res.string.series_read_first else Res.string.series_play_first, label)
                                 },
                                 { player.open(t) }, HeaderButtonStyle.PRIMARY,
                             )
@@ -255,7 +258,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     val seen = progress[play.itemId]
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
-                                        meta = play.entry?.let { entryLabel(terms, it.section, it.number) },
+                                        meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
                                         progress = seen?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
                                         creatorLink = false,
                                     )

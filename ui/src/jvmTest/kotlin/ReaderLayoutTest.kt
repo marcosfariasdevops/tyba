@@ -1,0 +1,84 @@
+package io.gitlab.marcosfariasdev.tyba.ui.reader
+
+import io.gitlab.marcosfariasdev.tyba.core.library.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ReaderLayoutTest {
+    private val portrait = PageSize(1000, 1500)
+    private val wide = PageSize(2000, 1500)
+    // why: the fake-channel's first chapter: four portrait pages, the double-page scan, one more portrait page
+    private val chapter = listOf(portrait, portrait, portrait, portrait, wide, portrait)
+
+    private fun screens(sizes: List<PageSize?>, rtl: Boolean = false, firstAlone: Boolean = true, spread: Boolean = true) =
+        readerLayout(sizes, spread, rtl, firstAlone).screens
+
+    @Test fun onePagePerScreenWithoutSpreads() = assertEquals(chapter.indices.map { listOf(it) }, screens(chapter, spread = false))
+
+    @Test fun spreadsPairPortraitPagesAndTheCoverStandsAlone() =
+        assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3), listOf(4), listOf(5)), screens(chapter))
+
+    @Test fun withoutFirstPageAloneThePairingShifts() =
+        assertEquals(listOf(listOf(0, 1), listOf(2, 3), listOf(4), listOf(5)), screens(chapter, firstAlone = false))
+
+    @Test fun aWidePageStandsAloneAndThePairingStartsAgainAfterIt() {
+        val sizes = listOf(portrait, wide, portrait, portrait, portrait)
+        assertEquals(listOf(listOf(0), listOf(1), listOf(2, 3), listOf(4)), screens(sizes, firstAlone = false))
+    }
+
+    @Test fun rightToLeftPutsTheEarlierPageOnTheRight() =
+        assertEquals(listOf(listOf(0), listOf(2, 1), listOf(3), listOf(4), listOf(5)), screens(chapter, rtl = true))
+
+    @Test fun unknownSizesPairLikePortraitPages() {
+        val sizes = listOf(null, null, null, null, null)
+        assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3, 4)), screens(sizes))
+        assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3), listOf(4)), screens(listOf(null, null, null, wide, null)), "a size that comes in re-pairs")
+    }
+
+    @Test fun pageAndScreenMapBothWays() {
+        val l = readerLayout(chapter, spread = true, rtl = true, firstPageAlone = true)
+        assertEquals(listOf(0, 1, 1, 2, 3, 4), chapter.indices.map(l::screenOf))
+        assertEquals(1, l.pageOf(1), "the earlier page, though it is drawn on the right")
+        assertEquals(2, l.lastPageOf(1))
+        assertEquals(4, l.screenOf(99), "a page past the end clamps to the last screen")
+        assertEquals(6, l.pageCount)
+    }
+
+    @Test fun anEmptyChapterHasOneEmptyPlace() {
+        val l = readerLayout(emptyList(), spread = true, rtl = false, firstPageAlone = true)
+        assertEquals(0, l.screenOf(3))
+        assertEquals(0, l.pageOf(0))
+    }
+
+    @Test fun spreadsFollowTheWindowOnAutoAndTheSettingOtherwise() {
+        assertFalse(spreads(ReadingMode.PAGED_LTR, PagesPerScreen.AUTO, expanded = false, landscape = false), "a phone in portrait")
+        assertTrue(spreads(ReadingMode.PAGED_LTR, PagesPerScreen.AUTO, expanded = true, landscape = false))
+        assertTrue(spreads(ReadingMode.PAGED_RTL, PagesPerScreen.AUTO, expanded = false, landscape = true), "a phone turned sideways")
+        assertFalse(spreads(ReadingMode.PAGED_LTR, PagesPerScreen.ONE, expanded = true, landscape = true))
+        assertTrue(spreads(ReadingMode.PAGED_LTR, PagesPerScreen.TWO, expanded = false, landscape = false))
+        assertFalse(spreads(ReadingMode.VERTICAL, PagesPerScreen.TWO, expanded = true, landscape = true), "the vertical mode never pairs")
+    }
+
+    @Test fun onlyStripsAreSlicedAndNoSliceIsTallerThanTheCap() {
+        assertEquals(1, sliceCount(portrait, 720))
+        assertEquals(1, sliceCount(null, 720), "an unknown size is drawn whole until it is known")
+        assertEquals(3, sliceCount(PageSize(800, 12000), 1440), "a narrower strip keeps its own width: 12000 px tall")
+        assertEquals(8, sliceCount(PageSize(800, 30000), 900), "30000 px at 900 wide would be upscaled, so 30000 / 4096")
+        assertEquals(2, sliceCount(PageSize(800, 12000), 400), "6000 px at a 400 px column")
+        assertEquals(1, sliceCount(PageSize(800, 2400), 800), "under the strip ratio")
+    }
+}
+
+class ColumnLayoutTest {
+    @Test fun aStripIsSeveralItemsAndPagesMapToTheirFirst() {
+        val c = columnLayout(listOf(PageSize(800, 1200), PageSize(800, 12000), null), columnPx = 800)
+        assertEquals(listOf(ColumnItem(0, 0, 1), ColumnItem(1, 0, 3), ColumnItem(1, 1, 3), ColumnItem(1, 2, 3), ColumnItem(2, 0, 1)), c.items)
+        assertEquals(listOf(0, 1, 4), (0..2).map(c::itemOf))
+        assertEquals(1, c.pageAt(3))
+        assertEquals(2, c.pageAt(99), "the footer past the last item reads as the last page")
+        assertEquals(4, c.itemOf(7))
+    }
+}

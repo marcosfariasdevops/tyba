@@ -8,4 +8,6 @@
     <string name="series_play_first">Play %1$s</string>
     <string name="series_failed">Could not load the series: %1$s</string>
     <string name="series_open">Go to series</string>
+    <string name="series_read_first">Read %1$s</string>
+    <string name="series_read">Read</string>
 </resources>

@@ -32,4 +32,5 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Feed](./feed.md): the seeded feed, group and type chips, the filter sheet, layout.
 - [Library](./library.md): Queue, History with Stats, Bookmarks, Downloads, Playlists.
 - [Player](./player.md): opening an item, Like, Save to playlist, the side tabs.
+- [Comic reader](./reader.md): opening a chapter, spreads and right to left, the vertical column, resume and the next chapter.
 - [Settings](./settings.md): extension pages, language switch, the other categories.

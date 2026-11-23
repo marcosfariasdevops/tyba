@@ -171,13 +171,13 @@ internal fun SidePanel(
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
-                    MediaRow(play, { player.controller.open(play) }, thumbnail = thumbnail)
+                    MediaRow(play, { player.open(play) }, thumbnail = thumbnail)
                 }
             }
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
                 playing = n.item,
-                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let(player.controller::open) } },
+                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let { q -> player.open(q) } } },
                 modifier = content,
                 thumbnail = thumbnail,
             )

@@ -538,7 +538,8 @@ public class PlayerController(
         launchLoad {
             val np = _nowPlaying.value
             val target = library.advanceQueue() ?: np?.let { nextEntryItem(it) }
-            target?.let { start(it, push = true) }
+            // why: a comic opens in the reader, which the UI owns; the player stops before it
+            target?.takeIf { it.type != ContentType.COMIC }?.let { start(it, push = true) }
         }.join()
     }
 
