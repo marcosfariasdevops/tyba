@@ -43,6 +43,18 @@ globalThis.extension = {
     return cursor === "p2" ? { items: [ep(2, 3)] } : { items: [ep(2, 1), ep(2, 2)], nextCursor: "p2" };
   } };"""
 
+// why: ten one-item pages, more than nextEpisode reads, with a second season after them
+private const val LONG_SEASON_BUNDLE = """
+const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n, url: "https://example.org/e" + s + n,
+  episode: { seriesId: "sr", seriesTitle: "Show", seasonId: "s" + s, season: s, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Show", url: "https://example.org/sr", seasons: [ { id: "s1", title: "Season 1", number: 1 }, { id: "s2", title: "Season 2", number: 2 } ] }; },
+  async season(seriesId, seasonId, cursor) {
+    if (seasonId === "s2") return { items: [ep(2, 1)] };
+    const n = cursor ? Number(cursor) : 1;
+    return n < 10 ? { items: [ep(1, n)], nextCursor: String(n + 1) } : { items: [ep(1, n)] };
+  } };"""
+
 private const val NO_SEASONS_BUNDLE = """globalThis.extension = {
   async series(id) { return { id, title: "Empty", url: "https://example.org/x", seasons: [] }; },
   async season() { throw new Error("no season expected"); } };"""
@@ -181,6 +193,12 @@ class SeriesTest {
         assertNull(l.nextEpisode(SOURCE, ref("s2"), "e23"), "the very end")
         assertNull(l.nextEpisode(SOURCE, ref("s1"), "unknown"))
         assertNull(l.nextEpisode(SOURCE, EpisodeRef("sr", "Show"), "e11"), "no season to look in")
+        l.scope.cancel()
+    }
+
+    @Test fun nextEpisodeAtTheEndOfTheLastPageReadStaysInTheSeason() = runBlocking<Unit> {
+        val l = library(LONG_SEASON_BUNDLE)
+        assertEquals("e16", l.nextEpisode(SOURCE, ref("s1"), "e15")!!.id)
         l.scope.cancel()
     }
 
