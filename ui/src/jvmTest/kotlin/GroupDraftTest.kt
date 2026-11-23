@@ -1,0 +1,213 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.runtime.saveable.SaverScope
+import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.core.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.core.library.key
+import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The group editor's draft: dirty rule, membership rules, save and saver, with no compose rule. */
+class GroupDraftTest {
+    private val lofi = Subscription("rss", "https://h/lofi", "Lofi beats")
+    private val alpha = Subscription("rss", "https://h/alpha", "Alpha")
+    private val name = setOf(RuleField.NAME)
+    private val db = testDatabase()
+    private val library: Library = testLibrary(db)
+
+    private fun model(): GroupedSubscriptions = runBlocking { library.groupedSubscriptions().first() }
+    private fun draft(id: Long?) = GroupDraft(id).also { it.load(model()) }
+    private fun subs(vararg s: Subscription) = runBlocking { db.subscriptions().insertIgnore(s.toList()) }
+
+    @Test
+    fun aNewDraftIsCleanUntilEdited() {
+        val d = draft(null)
+        assertFalse(d.isDirty)
+        assertEquals(setOf(RuleField.NAME), d.fields)
+        assertEquals(setOf(ChannelFilter.MATCHED, ChannelFilter.ADDED), d.filters)
+        d.name = "x"
+        assertTrue(d.isDirty)
+        d.name = ""
+        assertFalse(d.isDirty)
+    }
+
+    @Test
+    fun anOpenedGroupStartsFromItsRow() {
+        val other = Subscription("a.ext", "o", "Other")
+        subs(lofi, alpha, other)
+        val b = runBlocking { library.createGroup("B") }
+        val id = runBlocking {
+            library.createGroup(
+                "A", setOf(ContentType.VIDEO), setOf("rss"), false, listOf(alpha.key), GroupRule(name, "lofi"), listOf(lofi.key), listOf(b),
+            )
+        }
+        val d = draft(id)
+        assertEquals("A", d.name)
+        assertEquals(setOf(ContentType.VIDEO), d.types)
+        assertEquals(setOf("rss"), d.sources)
+        assertFalse(d.allChannels)
+        assertEquals(GroupRule(name, "lofi"), d.rule)
+        assertEquals(setOf(alpha.key), d.added)
+        assertEquals(setOf(lofi.key), d.banned)
+        assertEquals(setOf(b), d.excluded)
+        assertFalse(d.isDirty)
+        fun dirtyAfter(edit: GroupDraft.() -> Unit): Boolean = draft(id).apply(edit).isDirty
+        assertTrue(dirtyAfter { name = "A2" })
+        assertTrue(dirtyAfter { types = emptySet() })
+        assertTrue(dirtyAfter { sources = emptySet() })
+        assertTrue(dirtyAfter { allChannels = true })
+        assertTrue(dirtyAfter { ruleText = "other" })
+        assertTrue(dirtyAfter { toggle(alpha.key) })
+        assertTrue(dirtyAfter { unban(lofi.key) })
+        assertTrue(dirtyAfter { excluded = emptySet() })
+    }
+
+    @Test
+    fun toggleBansAMatchAndAddsAPick() {
+        subs(lofi, alpha)
+        val id = runBlocking { library.createGroup("L", rule = GroupRule(name, "lofi")) }
+        val d = draft(id)
+        assertTrue(d.isMember(lofi.key))
+        d.toggle(lofi.key)
+        assertFalse(d.isMember(lofi.key))
+        assertTrue(lofi.key in d.banned)
+        d.toggle(lofi.key)
+        assertTrue(d.isMember(lofi.key))
+        assertFalse(lofi.key in d.banned)
+        d.toggle(alpha.key)
+        assertTrue(d.isMember(alpha.key))
+        assertTrue(alpha.key in d.added)
+    }
+
+    @Test
+    fun linkedSubscriptionsGoTogether() {
+        val pt = Subscription("peertube", "alice@pt", "alice")
+        subs(lofi, pt)
+        runBlocking { library.linkCreators(lofi.key, pt.key) }
+        val id = runBlocking { library.createGroup("Empty") }
+        val d = draft(id)
+        d.toggle(lofi.key)
+        assertTrue(d.isMember(lofi.key) && d.isMember(pt.key))
+        d.toggle(pt.key)
+        assertFalse(d.isMember(lofi.key) || d.isMember(pt.key))
+    }
+
+    @Test
+    fun sourcesNarrowMembership() {
+        val ext = Subscription("a.ext", "lofi2", "Lofi two")
+        subs(lofi, ext)
+        val id = runBlocking { library.createGroup("L", rule = GroupRule(name, "lofi")) }
+        val d = draft(id)
+        assertEquals(2, d.members.size)
+        d.sources = setOf("a.ext")
+        assertFalse(d.isMember(lofi.key))
+        assertEquals(listOf(ext), d.members)
+    }
+
+    @Test
+    fun groupsLeftOutHideTheirChannels() {
+        subs(lofi, alpha)
+        val b = runBlocking { library.createGroup("B", members = listOf(lofi.key)) }
+        val a = runBlocking { library.createGroup("A", rule = GroupRule(name, "lofi")) }
+        val d = draft(a)
+        d.excluded = setOf(b)
+        assertTrue(d.leftOut(lofi.key))
+        assertFalse(d.isMember(lofi.key))
+        assertEquals(listOf("B"), d.leftOutIn[lofi.key])
+        assertTrue(lofi in d.listed)
+        d.filters = setOf(ChannelFilter.ADDED)
+        assertFalse(lofi in d.listed)
+        assertTrue(alpha in d.listed)
+    }
+
+    @Test
+    fun listedFollowsTheFilters() {
+        val cafe = Subscription("rss", "https://h/cafe", "Cafe")
+        subs(lofi, alpha, cafe)
+        val id = runBlocking { library.createGroup("L", members = listOf(alpha.key), rule = GroupRule(name, "lofi"), banned = listOf(cafe.key)) }
+        val d = draft(id)
+        assertEquals(setOf(lofi, alpha), d.listed.toSet())
+        assertTrue(d.bannedListed.isEmpty())
+        d.filters = setOf(ChannelFilter.BANNED)
+        assertFalse(cafe in d.listed)
+        assertEquals(listOf(cafe), d.bannedListed)
+        assertTrue(lofi !in d.listed && alpha !in d.listed)
+        val plain = Subscription("rss", "https://h/plain", "Plain")
+        subs(plain)
+        val e = draft(id)
+        e.filters = emptySet()
+        assertEquals(listOf(plain), e.listed)
+    }
+
+    @Test
+    fun saveCreatesOrUpdates() {
+        subs(lofi, alpha)
+        val d = draft(null)
+        d.name = "Mine"
+        d.types = setOf(ContentType.MUSIC)
+        d.ruleText = "lofi"
+        assertTrue(runBlocking { d.save(library) })
+        assertNull(d.error)
+        val row = model().groups.single()
+        assertEquals("Mine", row.name)
+        assertEquals(setOf(ContentType.MUSIC), row.types)
+        assertEquals("lofi", row.ruleText)
+
+        val e = draft(row.id)
+        e.name = "Renamed"
+        e.toggle(lofi.key)
+        e.toggle(alpha.key)
+        assertTrue(runBlocking { e.save(library) })
+        assertNull(e.error)
+        val m = model()
+        assertEquals("Renamed", m.groups.single().name)
+        assertEquals(setOf(alpha.key), m.addedOf(row.id))
+        assertEquals(setOf(lofi.key), m.bannedOf(row.id))
+    }
+
+    @Test
+    fun aRefusedSaveKeepsTheErrorUntilTheNameChanges() {
+        val d = draft(null)
+        assertFalse(runBlocking { d.save(library) })
+        assertNotNull(d.error)
+        d.name = "other"
+        assertNull(d.error)
+    }
+
+    @Test
+    fun saverRoundTrip() {
+        subs(lofi, alpha)
+        val id = runBlocking { library.createGroup("L", rule = GroupRule(name, "lofi")) }
+        val d = draft(id)
+        d.name = "Edited"
+        d.ruleText = "alpha"
+        d.toggle(alpha.key)
+        d.filters = setOf(ChannelFilter.BANNED)
+        val saved = with(GroupDraft.Saver) { SaverScope { true }.save(d) }!!
+        val r = GroupDraft.Saver.restore(saved)!!
+        assertTrue(r.loaded)
+        assertEquals(id, r.groupId)
+        assertEquals(d.name, r.name)
+        assertEquals(d.rule, r.rule)
+        assertEquals(d.added, r.added)
+        assertEquals(d.filters, r.filters)
+        assertTrue(r.isDirty)
+        assertEquals(d.isDirty, r.isDirty)
+        r.load(model())
+        assertEquals(d.members, r.members)
+    }
+}
