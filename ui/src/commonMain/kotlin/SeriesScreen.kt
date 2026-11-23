@@ -1,0 +1,305 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.core.library.cachedSeasonEpisodes
+import io.gitlab.marcosfariasdev.tyba.core.library.followSeries
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.core.library.seasonEpisodes
+import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.watchProgress
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Season
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
+
+/** A series page (ADR 0066); [title] and [poster] fill the header while the series loads. */
+@Serializable
+internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null)
+
+/** What the page knows of one season's episodes: the pages loaded so far, in order, and where it was last fetched. */
+private class SeasonPage(
+    val items: List<PlayItem> = emptyList(),
+    val next: String? = null,
+    /** The [reload] count this was fetched at; -1 for a copy from the cache. */
+    val generation: Int = -1,
+    val error: String? = null,
+)
+
+// why: a source may leave the episode out of its items; the player's Episodes panel and next episode need it
+private fun Item.asEpisode(source: String, series: Series, season: Season): PlayItem =
+    toPlayItem(source).let { it.copy(episode = it.episode ?: EpisodeRef(series.id, series.title, season.id, season.number)) }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit) {
+    var reload by remember(route) { mutableIntStateOf(0) }
+    val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesInfo(route.source, route.seriesId) }
+    val sub by remember(route) { library.subscriptions.of(route.source, route.seriesId) }.collectAsState(null)
+    val followed = sub?.kind == SubscriptionKind.SERIES
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val player = LocalPlayerUi.current
+    val scope = rememberCoroutineScope()
+    var following by remember { mutableStateOf(false) }
+    var confirmUnfollow by remember { mutableStateOf(false) }
+    var expanded by remember(route) { mutableStateOf(false) }
+    var descriptionOverflows by remember(route) { mutableStateOf(false) }
+    var savedSeason by rememberSaveable(route) { mutableStateOf<String?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+
+    val series = info?.series
+    val seasons = series?.seasons.orEmpty()
+    val season = seasons.firstOrNull { it.id == savedSeason } ?: seasons.firstOrNull()
+    val pages = remember(route) { mutableStateMapOf<String, SeasonPage>() }
+    val inFlight = remember(route) { mutableSetOf<String>() }
+
+    // why: the cached first page shows at once and the fetch replaces it; one fetch per season and reload, however many effects ask
+    suspend fun fetch(s: Series, season: Season) {
+        if (pages[season.id]?.generation == reload || !inFlight.add(season.id)) return
+        val generation = reload
+        try {
+            if (pages[season.id] == null) library.cachedSeasonEpisodes(route.source, route.seriesId, season.id)?.let { c ->
+                pages[season.id] = SeasonPage(c.items.map { it.asEpisode(route.source, s, season) }, c.nextCursor)
+            }
+            pages[season.id] = try {
+                val p = library.seasonEpisodes(route.source, route.seriesId, season.id)
+                SeasonPage(p.items.map { it.asEpisode(route.source, s, season) }, p.nextCursor, generation)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SeasonPage(pages[season.id]?.items.orEmpty(), pages[season.id]?.next, generation, e.errorText())
+            }
+        } finally {
+            inFlight -= season.id
+        }
+    }
+
+    LaunchedEffect(series?.id, season?.id, reload) {
+        try { if (series != null && season != null) fetch(series, season) } finally { refreshing = false }
+    }
+    // why: Continue needs the first season that is not finished, which may not be the one on screen
+    LaunchedEffect(series?.id, seasons.map { it.id }) {
+        if (series == null) return@LaunchedEffect
+        for (s in seasons) {
+            fetch(series, s)
+            val p = pages[s.id] ?: break
+            if (p.next != null) break
+            val seen = library.seriesProgress(route.source, p.items.map { it.itemId }).first()
+            if (p.items.any { seen[it.itemId]?.finished != true }) break
+        }
+    }
+
+    val loadedIds = seasons.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
+    val progress by remember(route, loadedIds) { library.seriesProgress(route.source, loadedIds) }.collectAsState(emptyMap())
+    val ordered = buildList {
+        for (s in seasons) {
+            val p = pages[s.id] ?: break
+            addAll(p.items)
+            if (p.next != null) break
+        }
+    }
+    val unfinished = ordered.firstOrNull { progress[it.itemId]?.finished != true }
+    val resume = progress.isNotEmpty() && unfinished != null
+    val target = unfinished ?: ordered.firstOrNull()
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
+        val compactPage = !paneSizeClass(width).atLeastMedium
+        val scroll = rememberBarScroll(BarKind.Medium)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
+                sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
+            }
+            LoadingBar(refreshing)
+            val header: @Composable (Dp, Dp, Boolean) -> Unit = { inset, headerWidth, compact ->
+                val bannerHeight = ((headerWidth - inset * 2) / 6).coerceAtMost(120.dp)
+                Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
+                    series?.banner?.let {
+                        Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                            AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                        }
+                    }
+                    Row {
+                        Box(Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                            (series?.poster ?: route.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+                        }
+                        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                            Text(series?.title ?: route.title.orEmpty(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            listOfNotNull(series?.year?.toString(), series?.genres?.joinToString(", ")?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(sourceLabel(route.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        target?.let { t ->
+                            val label = t.episode?.let { episodeLabel(it.season, it.number) }
+                            HeaderButton(
+                                Icons.Default.PlayArrow,
+                                when {
+                                    label == null -> stringResource(if (resume) Res.string.series_continue_plain else Res.string.player_play)
+                                    resume -> stringResource(Res.string.series_continue, label)
+                                    else -> stringResource(Res.string.series_play_first, label)
+                                },
+                                { player.open(t) }, HeaderButtonStyle.PRIMARY,
+                            )
+                        }
+                        if (followed) OutlinedButton({ confirmUnfollow = true }) { Text(stringResource(Res.string.series_following)) }
+                        else FilledTonalButton({ following = true }, enabled = series != null) { Text(stringResource(Res.string.series_follow)) }
+                    }
+                    series?.description?.takeIf { it.isNotBlank() }?.let {
+                        LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { if (!expanded) descriptionOverflows = it.hasVisualOverflow })
+                        if (descriptionOverflows || expanded) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
+                    }
+                    info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                }
+            }
+            HeaderBeside(width, "series", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
+                // why: episodes are always rows, so the page has no View button
+                val layout = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
+                val page = season?.let { pages[it.id] }
+                RefreshBox(refreshing, { refreshing = true; reload++ }) {
+                    MediaGrid(layout) {
+                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
+                        if (seasons.size > 1) item(key = "seasons", span = { GridItemSpan(maxLineSpan) }, contentType = "seasons") {
+                            PrimaryScrollableTabRow(
+                                seasons.indexOf(season).coerceAtLeast(0), minTabWidth = 0.dp,
+                                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
+                            ) {
+                                seasons.forEach { s ->
+                                    Tab(s == season, { savedSeason = s.id }, Modifier.height(48.dp)) {
+                                        Text(
+                                            s.title.ifBlank { stringResource(Res.string.series_season_n, s.number ?: seasons.indexOf(s) + 1) }, Modifier.padding(horizontal = Spacing.md),
+                                            maxLines = 1, style = MaterialTheme.typography.titleSmall,
+                                            color = if (s == season) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        page?.error?.let { msg ->
+                            item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        when {
+                            info == null || (season != null && page == null) -> loadingSkeletons(layout, 6)
+                            season == null || page?.items?.isEmpty() == true -> if (page?.error == null) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_empty), Modifier.heightIn(max = 320.dp))
+                            }
+                            else -> {
+                                items(page!!.items, key = { it.itemId }, contentType = { "episode" }) { play ->
+                                    val seen = progress[play.itemId]
+                                    MediaEntry(
+                                        play, { player.open(play) }, layout,
+                                        meta = play.episode?.let { episodeLabel(it.season, it.number) },
+                                        progress = seen?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
+                                        creatorLink = false,
+                                    )
+                                }
+                                val more = page.next
+                                if (more != null && season != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                                    // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                                    LaunchedEffect(more) {
+                                        val s = series ?: return@LaunchedEffect
+                                        val cur = pages[season.id] ?: return@LaunchedEffect
+                                        try {
+                                            val p = library.seasonEpisodes(route.source, route.seriesId, season.id, more)
+                                            pages[season.id] = SeasonPage(cur.items + p.items.map { it.asEpisode(route.source, s, season) }, p.nextCursor, cur.generation)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            pages[season.id] = SeasonPage(cur.items, null, cur.generation, e.errorText())
+                                        }
+                                    }
+                                    Box(Modifier.fillMaxWidth().height(48.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (following) series?.let { s ->
+        SubscribeDialog(
+            library, route.source, CreatorRef(s.id, s.title, s.poster), { following = false },
+            follow = { ids, names -> library.followSeries(route.source, s, ids, names) },
+        )
+    }
+    if (confirmUnfollow) ConfirmDialog(
+        title = stringResource(Res.string.subs_unsub_title),
+        text = stringResource(Res.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
+        confirmLabel = stringResource(Res.string.subs_unsubscribe),
+        destructive = true,
+        onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.seriesId) } },
+        onDismiss = { confirmUnfollow = false },
+    )
+}
