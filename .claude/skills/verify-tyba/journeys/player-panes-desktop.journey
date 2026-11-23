@@ -1,8 +1,11 @@
-# features/player.md: on a two-pane window the side panel sits beside the video; theater hides it.
+# features/player.md: on a two-pane window the side panel sits beside the video; Theater (in the options menu) hides it.
 size desktop
 click Browse
 card Trending 1
 expect Like
 shot player-panel-beside
-desc Theater
+hover
+desc Settings
+shot options
+click Theater
 shot theater

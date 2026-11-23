@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
-internal enum class Menu { Settings, Speed, Quality, Audio, Subtitles, Translate, Comments, Sleep }
+internal enum class Menu { Settings, Subtitles, Translate }
 
 internal const val SEEK_STEP_MS = 10_000L
 private const val FLASH_MS = 500L

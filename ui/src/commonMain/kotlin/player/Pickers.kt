@@ -48,21 +48,11 @@ private fun PickerMenu(
     }
 }
 
-@Composable
-fun QualityMenu(expanded: Boolean, onDismiss: () -> Unit, heights: List<Int>, current: Quality, onPick: (Quality) -> Unit) {
-    val auto = stringResource(Res.string.pickers_auto)
-    PickerMenu(
-        expanded, onDismiss,
-        listOf(Triple(auto, current == Quality.Auto) { onPick(Quality.Auto) }) +
-            heights.sortedDescending().map { h -> Triple("${h}p", current == Quality.Max(h)) { onPick(Quality.Max(h)) } },
-    )
-}
-
+/** An audio track as the options menu lists it. */
 data class AudioOption(val id: String, val label: String)
 
-@Composable
-fun AudioMenu(expanded: Boolean, onDismiss: () -> Unit, options: List<AudioOption>, selected: String?, onPick: (AudioOption) -> Unit) =
-    PickerMenu(expanded, onDismiss, options.map { o -> Triple(o.label, o.id == selected) { onPick(o) } })
+/** How many minutes the sleep timer's Extend adds. */
+internal const val SLEEP_EXTEND_MINUTES = 5
 
 /** [onTranslate]: opens the machine-translation languages; null when the source offers none. */
 @Composable
@@ -101,16 +91,3 @@ fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, speeds: List<Float>, cur
     )
 }
 
-@Composable
-fun SleepMenu(expanded: Boolean, onDismiss: () -> Unit, state: SleepState, timer: SleepTimer) {
-    val extend = 5
-    PickerMenu(
-        expanded, onDismiss,
-        buildList {
-            add(Triple(stringResource(Res.string.player_sleep_off), state == SleepState.Off) { timer.cancel() })
-            SLEEP_MINUTES.forEach { m -> add(Triple(stringResource(Res.string.player_sleep_minutes, m), false) { timer.start(m) }) }
-            add(Triple(stringResource(Res.string.player_sleep_end_of_item), state == SleepState.EndOfItem) { timer.endOfItem() })
-            if (state is SleepState.Counting) add(Triple(stringResource(Res.string.player_sleep_extend, extend), false) { timer.extend(extend) })
-        },
-    )
-}

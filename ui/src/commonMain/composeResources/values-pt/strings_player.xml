@@ -72,4 +72,7 @@
     <string name="player_stat_likes">Curtidas</string>
     <string name="player_stat_published">Publicado</string>
     <string name="player_through">Por %1$s</string>
+    <string name="player_save">Salvar</string>
+    <string name="player_saved">Salvo</string>
+    <string name="player_open_chapters">Abrir capítulos</string>
 </resources>

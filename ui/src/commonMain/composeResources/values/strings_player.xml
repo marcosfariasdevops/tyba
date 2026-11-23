@@ -72,4 +72,7 @@
     <string name="player_stat_likes">Likes</string>
     <string name="player_stat_published">Published</string>
     <string name="player_through">Through %1$s</string>
+    <string name="player_save">Save</string>
+    <string name="player_saved">Saved</string>
+    <string name="player_open_chapters">Open chapters</string>
 </resources>

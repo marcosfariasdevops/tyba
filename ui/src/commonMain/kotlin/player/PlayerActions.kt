@@ -1,12 +1,25 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ToggleButton
+import io.gitlab.marcosfariasdev.tyba.ui.ItemMenu
+import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Download
@@ -19,8 +32,6 @@ import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,8 +84,6 @@ private class Action(
     val enabled: Boolean,
     val count: String? = null,
     val countLabel: String? = null,
-    /** On: drawn filled, so a toggled like or dislike reads at a glance. */
-    val selected: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -114,11 +123,11 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             is ItemOffer.Builtin -> when (a.playlist) {
                 BuiltinPlaylist.LIKED -> Action(
                     if (a.on) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, if (a.on) Res.string.playlists_liked else Res.string.playlists_like,
-                    true, likeCount, likeLabel, a.on, run,
+                    true, likeCount, likeLabel, run,
                 )
                 BuiltinPlaylist.DISLIKED -> Action(
                     if (a.on) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, if (a.on) Res.string.playlists_disliked else Res.string.playlists_dislike,
-                    true, dislikeCount, dislikeLabel, a.on, run,
+                    true, dislikeCount, dislikeLabel, run,
                 )
                 BuiltinPlaylist.WATCH_LATER -> Action(
                     if (a.on) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
@@ -141,20 +150,82 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             IconButton(a.onClick, enabled = a.enabled) { Icon(a.icon, stringResource(a.label)) }
             if (a.count != null) Text(a.count, style = MaterialTheme.typography.labelMedium, modifier = Modifier.semantics { contentDescription = a.countLabel.orEmpty() })
         }
-    } else Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        actions.forEach { a ->
-            val content: @Composable RowScope.() -> Unit = {
-                Icon(a.icon, null, Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(a.label))
-                if (a.count != null) {
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(a.count, Modifier.semantics { contentDescription = a.countLabel.orEmpty() })
-                }
-            }
-            if (a.selected) Button(a.onClick, enabled = a.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
-            else FilledTonalButton(a.onClick, enabled = a.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
-        }
-    }
+    } else ActionBar(n, offered, perform, likeCount, dislikeCount, modifier)
     if (saving) SaveToPlaylistDialog(n.item) { saving = false }
 }
+
+
+/** Under the title: connected Like | Dislike, Save (Watch later or a playlist), Download, then the item menu; Download drops its label on a narrow page. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOffer) -> Unit, likeCount: String?, dislikeCount: String?, modifier: Modifier) {
+    val like = offered.builtin(BuiltinPlaylist.LIKED)
+    val dislike = offered.builtin(BuiltinPlaylist.DISLIKED)
+    val later = offered.builtin(BuiltinPlaylist.WATCH_LATER)
+    val save = offered.firstOrNull { it is ItemOffer.SaveToPlaylist }
+    val download = offered.firstOrNull { it is ItemOffer.Download } as ItemOffer.Download?
+    var saveMenu by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val narrow = maxWidth < ACTIONS_LABELLED
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                like?.let { a ->
+                    val label = stringResource(if (a.on) Res.string.playlists_liked else Res.string.playlists_like)
+                    ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }, shapes = ButtonGroupDefaults.connectedLeadingButtonShapes()) {
+                        Icon(if (a.on) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(likeCount ?: label)
+                    }
+                }
+                dislike?.let { a ->
+                    val label = stringResource(if (a.on) Res.string.playlists_disliked else Res.string.playlists_dislike)
+                    ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }, shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()) {
+                        Icon(if (a.on) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, null, Modifier.size(ButtonDefaults.IconSize))
+                        dislikeCount?.let { Spacer(Modifier.width(ButtonDefaults.IconSpacing)); Text(it) }
+                    }
+                }
+            }
+            if (later != null || save != null) Box {
+                FilledTonalButton({ saveMenu = true }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                    Icon(if (later?.on == true) Icons.Default.Bookmark else Icons.Default.BookmarkAdd, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(if (later?.on == true) Res.string.player_saved else Res.string.player_save))
+                }
+                DropdownMenu(saveMenu, { saveMenu = false }) {
+                    later?.let { a ->
+                        DropdownMenuItem(
+                            { Text(stringResource(Res.string.playlists_watch_later)) }, { saveMenu = false; perform(a) },
+                            leadingIcon = { Icon(Icons.Outlined.WatchLater, null) }, trailingIcon = { Checkbox(a.on, null) },
+                        )
+                    }
+                    save?.let { a -> DropdownMenuItem({ Text(stringResource(Res.string.playlists_save_to)) }, { saveMenu = false; perform(a) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) }) }
+                }
+            }
+            download?.let { d ->
+                val (icon, label) = when (d.offer) {
+                    DownloadOffer.DONE -> Icons.Default.DownloadDone to Res.string.player_downloaded
+                    DownloadOffer.QUEUED -> Icons.Default.Downloading to Res.string.player_downloading
+                    DownloadOffer.UNAVAILABLE -> Icons.Default.Download to Res.string.player_download_unavailable
+                    DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> Icons.Default.Download to Res.string.dlmenu_download
+                }
+                val text = stringResource(label)
+                if (narrow) FilledTonalIconButton({ perform(d) }, enabled = d.enabled) { Icon(icon, text) }
+                else FilledTonalButton({ perform(d) }, enabled = d.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Box {
+                IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) }
+                ItemMenu(more, { more = false }, n.item, creatorLink = false)
+            }
+        }
+    }
+}
+
+private fun List<ItemOffer>.builtin(p: BuiltinPlaylist) = firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as ItemOffer.Builtin?
+
+private val ACTIONS_LABELLED = 480.dp
