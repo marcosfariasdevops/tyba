@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.runtime.getValue
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -288,7 +289,7 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                         else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
                         else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
                     }
-                    IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { scope.launch { player.controller.next() } })
+                    IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { player.controller.perform(PlayerAction.Next) })
                     IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
                 }
             }
