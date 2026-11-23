@@ -27,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.core.library.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredQualityPref
@@ -107,6 +109,8 @@ internal class Setting private constructor(
         val historySourceRecord = add(SettingsSection.HISTORY, Res.string.history_source_record, Res.string.history_source_record_hint)
         val historySourceKeep = add(SettingsSection.HISTORY, Res.string.history_source_keep, Res.string.history_keep_hint)
         val historySourceClear = add(SettingsSection.HISTORY, Res.string.history_source_clear)
+        val trackingAuto = add(SettingsSection.HISTORY, Res.string.tracking_auto, Res.string.tracking_auto_hint, pref = TrackSeriesPref)
+        val trackingScale = add(SettingsSection.HISTORY, Res.string.tracking_scale, Res.string.tracking_scale_hint, pref = ScoreScalePref)
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
