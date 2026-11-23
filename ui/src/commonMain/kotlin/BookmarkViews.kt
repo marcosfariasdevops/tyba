@@ -14,6 +14,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
@@ -65,24 +68,28 @@ internal fun BookmarkNoteDialog(title: String, initial: String, onSave: (String)
 @Composable
 internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val go = stringResource(Res.string.bookmarks_go)
-    Row(
-        modifier.fillMaxWidth().clickable(onClickLabel = go, role = Role.Button, onClick = onGo)
-            .padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            formatTime(b.positionMillis),
-            Modifier.clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 6.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            b.note ?: stringResource(Res.string.bookmarks_no_note),
-            Modifier.weight(1f).padding(horizontal = Spacing.md),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (b.note == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        IconAction(Icons.Default.Edit, stringResource(Res.string.bookmarks_edit), onEdit)
-        IconAction(Icons.Default.Delete, stringResource(Res.string.bookmarks_delete), onDelete)
-    }
+    ListItem(
+        headlineContent = {
+            Text(
+                b.note ?: stringResource(Res.string.bookmarks_no_note),
+                color = if (b.note == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = modifier.fillMaxWidth().clickable(onClickLabel = go, role = Role.Button, onClick = onGo),
+        leadingContent = {
+            Text(
+                formatTime(b.positionMillis),
+                Modifier.clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 6.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Icons.Default.Edit, stringResource(Res.string.bookmarks_edit), onEdit)
+                IconAction(Icons.Default.Delete, stringResource(Res.string.bookmarks_delete), onDelete)
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
 }
