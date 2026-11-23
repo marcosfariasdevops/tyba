@@ -446,7 +446,7 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
     val bannedRows = remember(draft.bannedListed, draft.query) { pickerRows(draft.bannedListed, { false }, draft.query) }
     val shell = LocalShell.current
     val margin = shell.window.windowMargin
-    val open = { sub: Subscription -> shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+    val open = { sub: Subscription -> shell.nav.openSubscription(sub) }
     Column(Modifier.fillMaxSize()) {
         AppBar(title, onLeave) {
             ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {

@@ -178,8 +178,8 @@ internal fun LinkedText(
                     ),
                 )
             }
-            // why: the series page is the UI step; until it lands a series link opens outside
-            UrlKind.SERIES, UrlKind.OTHER -> openOutside(url)
+            UrlKind.SERIES -> shell.nav.openSeries(SeriesRoute(claim.source, t.id))
+            UrlKind.OTHER -> openOutside(url)
         }
     }
 
