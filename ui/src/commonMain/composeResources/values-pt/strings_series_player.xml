@@ -1,0 +1,6 @@
+<resources>
+    <string name="a11y_episode_play">Reproduzir este episódio</string>
+    <string name="player_episode_code">T%1$d E%2$s</string>
+    <string name="player_episode_season">T%1$d</string>
+    <string name="player_episode_number">E%1$s</string>
+</resources>
