@@ -153,7 +153,6 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     NOTIFICATIONS(SettingsCategory.UPDATES, Res.string.notify_section),
     UPDATES_SMART(SettingsCategory.UPDATES, Res.string.updates_section_smart),
     AUTOLOAD(SettingsCategory.UPDATES, Res.string.autoload_title),
-    UPDATES_SOURCES(SettingsCategory.UPDATES, Res.string.updates_section_sources),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
     RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
@@ -242,7 +241,7 @@ internal fun Modifier.groupTile(): Modifier {
     return fillMaxWidth().then(place).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer, shape)
 }
 
-private val GroupInset = Spacing.lg
+internal val GroupInset = Spacing.lg
 
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?) = when (category) {
