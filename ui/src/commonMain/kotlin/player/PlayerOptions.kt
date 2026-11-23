@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -90,19 +91,20 @@ internal fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean,
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ sub = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_settings)) }
+                IconButton({ sub = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) }
                 Text(s.label, style = MaterialTheme.typography.titleMedium)
             }
-            s.choices.forEach { c ->
+            Column(Modifier.selectableGroup()) { s.choices.forEach { c ->
                 ListItem(
                     headlineContent = { Text(c.label) }, leadingContent = { RadioButton(c.selected, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.selectable(c.selected, role = Role.RadioButton) { c.pick(); onDismiss() },
                 )
-            }
+            } }
         }
     }
     if (sheet) ModalBottomSheet(onDismiss) { Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl), content = body) }
-    else DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { Column(Modifier.width(320.dp), content = body) }
+    // why: Material's menu is at most 280dp wide and keeps its own shape
+    else DropdownMenu(true, onDismiss) { Column(Modifier.width(280.dp), content = body) }
 }
 
 
