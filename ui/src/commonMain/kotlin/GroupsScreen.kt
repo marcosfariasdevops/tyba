@@ -233,8 +233,9 @@ private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, on
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // why: the grid's column count follows the list pane's own width, not the window's
     val width = maxWidth
-    Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.groups_title), onBack) {
+    val scroll = rememberBarScroll()
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(stringResource(Res.string.groups_title), onBack, scroll = scroll) {
             LayoutAction(library, LayoutScreen.GROUPS, density, width)
             IconAction(Icons.Default.Add, stringResource(Res.string.groups_new), { onEdit(null) })
         }

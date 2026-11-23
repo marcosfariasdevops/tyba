@@ -67,6 +67,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
     val channel = channels?.firstOrNull { it.key == channelKey }
     // why: deleting the last bookmark of the open channel leaves nothing to show there, so the page closes
     LaunchedEffect(channel, all) { if (all != null && channelKey != null && channel == null) channelKey = null }
+    val scroll = rememberBarScroll()
     val edit = { b: Bookmark -> editing = b }
     val delete = { b: Bookmark -> scope.launch { library.deleteBookmark(b.id) }; Unit }
 
@@ -75,8 +76,8 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
             BackHandler { channelKey = null }
             BookmarkChannelPage(library, channel, { channelKey = null }, edit, delete)
         }
-        else -> Column(Modifier.fillMaxSize()) {
-            AppBar(bar.title, bar.onBack)
+        else -> Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(bar.title, bar.onBack, scroll = scroll)
             if (!groups.isNullOrEmpty()) ViewChips(byChannel) { byChannel = it }
             val listLayout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {

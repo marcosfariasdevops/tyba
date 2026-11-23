@@ -54,8 +54,9 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
-    Column(Modifier.fillMaxSize()) {
-        AppBar(bar.title, bar.onBack) { LayoutAction(library, LayoutScreen.DOWNLOADS, density, width) }
+    val scroll = rememberBarScroll()
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(bar.title, bar.onBack, scroll = scroll) { LayoutAction(library, LayoutScreen.DOWNLOADS, density, width) }
         val rows = loaded
         val layout = density?.let { gridLayout(it, width) }
         when {

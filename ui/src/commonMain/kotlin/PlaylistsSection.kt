@@ -177,10 +177,11 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         return
     }
     val id = open
-    if (id == null) Column(Modifier.fillMaxSize()) {
+    val scroll = rememberBarScroll()
+    if (id == null) Column(Modifier.fillMaxSize().barScroll(scroll)) {
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
-        AppBar(bar.title, bar.onBack) {
+        AppBar(bar.title, bar.onBack, scroll = scroll) {
             LayoutAction(library, LayoutScreen.PLAYLISTS, density, width)
             BarAction(Icons.Default.Link, stringResource(Res.string.playlists_import), { importing = true })
             Box {
@@ -249,55 +250,57 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             }
             if (syncing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val current = items
-            MediaGrid(layout, gridState) {
-                if (summary != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    val p = summary.playlist
-                    val lines = listOf(stringResource(Res.string.playlists_count, summary.count))
-                    val origin = PlaylistOrigin(
-                        if (p.synced) OriginKind.SYNCED else OriginKind.LOCAL, p.remoteSource, p.syncedAtMillis,
-                        p.remoteCreatorId?.let { cid -> p.remoteSource?.let { ChannelRoute(it, cid, p.remoteCreatorName, p.remoteCreatorAvatar) } },
-                    )
-                    PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout, width, playlistIcon(p.builtin), chips = { OriginChips(library, origin) }) {
-                        val any = !current.isNullOrEmpty()
-                        HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
-                        HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
-                        if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), sync, enabled = !syncing)
-                        if (p.smart) HeaderButton(Icons.Default.Tune, stringResource(Res.string.smart_edit), { editingSmart = p })
-                        HeaderButton(Icons.Default.ContentCopy, stringResource(Res.string.playlists_clone), { cloning = p }, enabled = any)
-                        HeaderButton(Icons.Default.Folder, stringResource(Res.string.folders_pick), { foldersFor = p })
-                        if (p.builtin == null) {
-                            if (!p.synced && !p.smart) HeaderButton(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { renaming = p })
-                            HeaderButton(Icons.Default.Delete, stringResource(Res.string.playlists_delete), { deleting = p })
+            RefreshBox(syncing, sync, enabled = synced) {
+                MediaGrid(layout, gridState) {
+                    if (summary != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                        val p = summary.playlist
+                        val lines = listOf(stringResource(Res.string.playlists_count, summary.count))
+                        val origin = PlaylistOrigin(
+                            if (p.synced) OriginKind.SYNCED else OriginKind.LOCAL, p.remoteSource, p.syncedAtMillis,
+                            p.remoteCreatorId?.let { cid -> p.remoteSource?.let { ChannelRoute(it, cid, p.remoteCreatorName, p.remoteCreatorAvatar) } },
+                        )
+                        PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout, width, playlistIcon(p.builtin), chips = { OriginChips(library, origin) }) {
+                            val any = !current.isNullOrEmpty()
+                            HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
+                            HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
+                            if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), sync, enabled = !syncing)
+                            if (p.smart) HeaderButton(Icons.Default.Tune, stringResource(Res.string.smart_edit), { editingSmart = p })
+                            HeaderButton(Icons.Default.ContentCopy, stringResource(Res.string.playlists_clone), { cloning = p }, enabled = any)
+                            HeaderButton(Icons.Default.Folder, stringResource(Res.string.folders_pick), { foldersFor = p })
+                            if (p.builtin == null) {
+                                if (!p.synced && !p.smart) HeaderButton(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { renaming = p })
+                                HeaderButton(Icons.Default.Delete, stringResource(Res.string.playlists_delete), { deleting = p })
+                            }
                         }
                     }
-                }
-                if (unmatchedCount > 0) item(key = "unmatched", span = { GridItemSpan(maxLineSpan) }) {
-                    UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { scope.launch { library.removeUnmatched(id) } }
-                }
-                syncError?.let { msg ->
-                    item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(Res.string.playlists_sync_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                    if (unmatchedCount > 0) item(key = "unmatched", span = { GridItemSpan(maxLineSpan) }) {
+                        UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { scope.launch { library.removeUnmatched(id) } }
                     }
-                }
-                when {
-                    current == null -> loadingSkeletons(layout)
-                    current.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                        EmptyState(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(Res.string.playlists_empty), Modifier.heightIn(max = 320.dp))
+                    syncError?.let { msg ->
+                        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(Res.string.playlists_sync_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                        }
                     }
-                    else -> items(current, key = { "${it.entry.source}/${it.entry.itemId}" }) { row ->
-                        val e = row.entry
-                        val item = remember(e) { e.toPlayItem() }
-                        val stale = row.unmatched
-                        val staleLabel = stringResource(Res.string.smart_unmatched_badge)
-                        Box(itemMotion().then(if (stale) Modifier.semantics { stateDescription = staleLabel } else Modifier)) {
-                            Box(if (stale) Modifier.alpha(0.45f) else Modifier) { MediaEntry(
-                                item, { onPlay(item) }, layout,
-                                // why: a built-in playlist's own toggle in the item menu removes the item
-                                actions = if (synced || playlist?.builtin != null) emptyList() else listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
-                                    scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
-                                }),
-                            ) }
-                            if (stale) UnmatchedBadge(Modifier.align(Alignment.TopStart).padding(Spacing.sm))
+                    when {
+                        current == null -> loadingSkeletons(layout)
+                        current.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            EmptyState(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(Res.string.playlists_empty), Modifier.heightIn(max = 320.dp))
+                        }
+                        else -> items(current, key = { "${it.entry.source}/${it.entry.itemId}" }) { row ->
+                            val e = row.entry
+                            val item = remember(e) { e.toPlayItem() }
+                            val stale = row.unmatched
+                            val staleLabel = stringResource(Res.string.smart_unmatched_badge)
+                            Box(itemMotion().then(if (stale) Modifier.semantics { stateDescription = staleLabel } else Modifier)) {
+                                Box(if (stale) Modifier.alpha(0.45f) else Modifier) { MediaEntry(
+                                    item, { onPlay(item) }, layout,
+                                    // why: a built-in playlist's own toggle in the item menu removes the item
+                                    actions = if (synced || playlist?.builtin != null) emptyList() else listOf(ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
+                                        scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
+                                    }),
+                                ) }
+                                if (stale) UnmatchedBadge(Modifier.align(Alignment.TopStart).padding(Spacing.sm))
+                            }
                         }
                     }
                 }
