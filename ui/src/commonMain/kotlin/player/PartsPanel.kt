@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.progress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -71,7 +72,7 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
         itemsIndexed(n.entries, key = { _, e -> e.id }) { i, e ->
             val current = i == n.entryIndex
             val done = progress[e.id]
-            val fraction = done?.durationMillis?.takeIf { it > 0 }?.let { (done.positionMillis.toFloat() / it).coerceIn(0f, 1f) }
+            val fraction = done?.progress?.fraction
             val number = e.entry?.number?.let(::entryNumberText)
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
@@ -114,7 +115,7 @@ internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPic
         itemsIndexed(n.parts, key = { _, p -> p.id }) { i, p ->
             val current = i == n.partIndex
             val done = progress[p.id]
-            val fraction = done?.durationMillis?.takeIf { it > 0 }?.let { (done.positionMillis.toFloat() / it).coerceIn(0f, 1f) }
+            val fraction = done?.progress(n.item.type)?.fraction
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
                     .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)

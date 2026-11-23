@@ -9,13 +9,6 @@ public data class ItemStatus(val watched: Boolean = false, val progress: Float? 
     public companion object { public val NONE: ItemStatus = ItemStatus() }
 }
 
-/** 1f when finished; position/duration when both are known and position > 0; else null. */
-public fun watchProgress(finished: Boolean, positionMillis: Long, durationMillis: Long?): Float? = when {
-    finished -> 1f
-    durationMillis != null && durationMillis > 0 && positionMillis > 0 -> (positionMillis.toFloat() / durationMillis).coerceIn(0f, 1f)
-    else -> null
-}
-
 /** One item's status; emits on change only. Backed by one shared lookup for the whole Library (history + downloads), so a list of cards runs two queries, not two per card. */
 public fun Library.itemStatus(source: String, itemId: String): Flow<ItemStatus> {
     val key = "$source/$itemId"
