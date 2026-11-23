@@ -186,8 +186,11 @@ compose.desktop {
     }
 }
 
-// scripts/portable.sh: the app's jars for another OS, with that OS's Skia in place of this host's (jpackage builds only for its own OS)
-listOf("windows-x64", "macos-arm64", "macos-x64").forEach { target ->
+// scripts/portable.sh: the release jars for another OS, with that OS's Skia in place of this host's, and a runtime linked from that
+// OS's jmods (jpackage builds only for its own OS)
+val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.metadata.installationPath.file("bin/jlink") }
+mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64"), "macos-x64" to ("mac" to "x64")).forEach { (target, jdk) ->
+    val jogl = if (jdk.first == "windows") "windows-amd64" else "macosx-universal"
     val runtime = configurations.named("jvmRuntimeClasspath")
     val skia = configurations.create("portableSkia-$target") {
         isCanBeConsumed = false
@@ -198,11 +201,24 @@ listOf("windows-x64", "macos-arm64", "macos-x64").forEach { target ->
         }
     }
     tasks.register<Sync>("portableJars-$target") {
-        from(tasks.named("jvmJar"))
-        from(runtime.map { c -> c.filter { "linux-x64" !in it.name } })
+        // why: mpv-kmp brings JOGL's natives for every OS; only this target's are kept
+        from(tasks.named("proguardReleaseJars")) { exclude("*linux-x64*"); exclude { "-natives-" in it.name && jogl !in it.name } }
         from(skia)
         into(layout.buildDirectory.dir("portable/$target/app"))
-        // why: androidx and org.jetbrains.androidx publish jars with the same file name, so a cached jar takes its group as a prefix
-        eachFile { file.parentFile?.parentFile?.parentFile?.parentFile?.takeIf { it.parentFile?.name == "files-2.1" }?.let { name = "${it.name}-$name" } }
+    }
+    val jmods = jmods(jdk.first, jdk.second)
+    tasks.register<Exec>("portableRuntime-$target") {
+        val out = layout.buildDirectory.dir("portable/$target/runtime")
+        val modulePath = jmods.flatMap { it.into }
+        inputs.dir(modulePath)
+        inputs.property("modules", runtimeModules)
+        outputs.dir(out)
+        doFirst { delete(out) }
+        executable(jlink.get().asFile)
+        argumentProviders.add(CommandLineArgumentProvider {
+            listOf("--module-path", modulePath.get().asFile.path, "--add-modules", runtimeModules.joinToString(","),
+                // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
+                "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path)
+        })
     }
 }
