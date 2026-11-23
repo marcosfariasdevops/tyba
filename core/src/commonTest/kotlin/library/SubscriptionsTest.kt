@@ -3,7 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -94,5 +97,22 @@ class SubscriptionsTest {
         assertEquals(emptyList(), l.subscriptions.failed().first())
         l.db.subscriptions().upsert(Subscription("test.ext", "bad", "Bad", lastError = "boom"))
         assertEquals(listOf("bad"), l.subscriptions.failed().first().map { it.creatorId })
+    }
+
+    @Test fun unsubscribingDropsTheChannelsCachedPages() = runBlocking<Unit> {
+        val l = library()
+        l.subscriptions.subscribe("test.ext", chan, emptySet())
+        l.subscriptions.subscribe("test.ext", CreatorRef("ch2", "Two"), emptySet())
+        for (id in listOf("ch1", "ch2")) {
+            l.write(CacheEntry.channelHeader("test.ext", id), Creator(id, id, "https://e/$id"))
+            l.write(CacheEntry.channelTab("test.ext", id, CreatorTab.VIDEOS), TabPage())
+        }
+        l.write(CacheEntry.exploreSections("test.ext"), listOf(FeedSection("s", "S")))
+        l.subscriptions.remove("test.ext", "ch1")
+        assertNull(l.db.channelCache().get("test.ext", "ch1", "creator"))
+        assertNull(l.db.channelCache().get("test.ext", "ch1", "tab:videos"))
+        assertNotNull(l.db.channelCache().get("test.ext", "ch2", "creator"))
+        assertNotNull(l.db.channelCache().get("test.ext", "ch2", "tab:videos"))
+        assertNotNull(l.db.channelCache().get("test.ext", "", "explore:sections"))
     }
 }

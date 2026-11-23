@@ -14,7 +14,7 @@ public class SearchCache(private val now: () -> Long, private val ttlMillis: Lon
     private val merged = lruMap<Pair<String, List<String>>, List<SourcedItem>>(SEARCH_CACHE_MERGES)
 
     public fun isFresh(query: String, source: String): Boolean =
-        entries[query to source]?.let { now() - it.fetchedAtMillis < ttlMillis } == true
+        entries[query to source]?.let { isFresh(it.fetchedAtMillis, now(), ttlMillis) } == true
 
     public fun clear() {
         entries.clear()

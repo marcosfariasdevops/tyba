@@ -27,7 +27,7 @@ private class Fixture(scope: TestScope, val cache: Map<CreatorTab, TabPage> = em
     val distractions = MutableStateFlow(Distractions())
     var busy = false
     var fresh = false
-    val tabs = ChannelTabs(scope.backgroundScope, { cache[it] }, { t, c -> calls += t to c; fetcher(t, c) }, distractions, busy = { busy }, fresh = { fresh })
+    val tabs = ChannelTabs(scope.backgroundScope, { cache[it]?.let { p -> Cached(p, fresh) } }, { t, c -> calls += t to c; fetcher(t, c) }, distractions, busy = { busy })
 }
 
 class ChannelTabsTest {
