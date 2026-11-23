@@ -1,6 +1,6 @@
 # 0046: Material 3 Adaptive, feed first
 
-Status: accepted, 2026-11-22. Refines [0001](0001-stack.md) ("Material 3, adaptive layout") and [0045](0045-feed-view-button-and-rail-card.md) (the View overlay). Issue #105. Replaces the approach of `refactor/104-adaptive-shell` (#104), which was dropped unmerged.
+Status: accepted, 2026-11-22; the rail part is amended by [0057](0057-rail-always-collapsed.md). Refines [0001](0001-stack.md) ("Material 3, adaptive layout") and [0045](0045-feed-view-button-and-rail-card.md) (the View overlay). Issue #105. Replaces the approach of `refactor/104-adaptive-shell` (#104), which was dropped unmerged.
 
 ## Context
 The shell picked its navigation by hand (`navLayout()`: a bottom bar, a rail, or on the desktop build from 1100dp a header of its own), and every screen re-derived window classes from its own width breakpoints. The #104 branch moved the bar and rail onto `NavigationSuiteScaffold` but kept the hand-made decision, and left the screens as they were. Compose Multiplatform publishes Material 3 Adaptive in full: window size classes, the navigation suite with Material's own pick per window, and the canonical layouts as pane scaffolds with their navigators, adapt strategies, pane motion and pane expansion. The owner asked to follow the library's own way, starting with the first screen, the Feed.

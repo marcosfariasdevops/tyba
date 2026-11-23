@@ -12,17 +12,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
 
 /**
  * The navigation the shell draws (ADR 0046). Auto takes Material's own pick for the window ([NavigationSuiteScaffoldDefaults.navigationSuiteType]);
- * the Interface setting forces one. Wherever a rail shows, [railExpanded] widens it to the expanded rail with labels beside the icons.
+ * the Interface setting forces one. A rail is always the collapsed one (ADR 0057).
  */
-internal fun navigationSuiteType(mode: UiLayout, info: WindowAdaptiveInfo, railExpanded: Boolean): NavigationSuiteType {
-    val picked = when (mode) {
+internal fun navigationSuiteType(mode: UiLayout, info: WindowAdaptiveInfo): NavigationSuiteType =
+    when (mode) {
         UiLayout.PHONE -> NavigationSuiteType.ShortNavigationBarCompact
-        UiLayout.TABLET -> NavigationSuiteType.WideNavigationRailCollapsed
-        UiLayout.DESKTOP -> return NavigationSuiteType.WideNavigationRailExpanded
+        UiLayout.TABLET, UiLayout.DESKTOP -> NavigationSuiteType.WideNavigationRailCollapsed
         UiLayout.AUTO -> NavigationSuiteScaffoldDefaults.navigationSuiteType(info)
     }
-    return if (picked == NavigationSuiteType.WideNavigationRailCollapsed && railExpanded) NavigationSuiteType.WideNavigationRailExpanded else picked
-}
 
 internal val NavigationSuiteType.isRail: Boolean
     get() = this == NavigationSuiteType.WideNavigationRailCollapsed || this == NavigationSuiteType.WideNavigationRailExpanded

@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.ui.platform.testTag
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
@@ -135,15 +132,6 @@ private val Destination.motion: NavMotion get() = when (this) {
 @Composable
 private fun SettingsNavIcon(selected: Boolean) = NavIcon(Icons.Outlined.Settings, Icons.Default.Settings, selected, NavMotion.SPIN)
 
-/** The expressive rail's header button: widens the rail to show labels beside the icons, or narrows it back. */
-@Composable
-private fun RailMenuButton(expanded: Boolean, onToggle: () -> Unit) = IconAction(
-    if (expanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Default.Menu,
-    stringResource(if (expanded) Res.string.nav_rail_collapse else Res.string.nav_rail_expand),
-    onToggle,
-    Modifier.padding(start = Spacing.xl).testTag("rail-menu"),
-)
-
 private val Destination.label: StringResource get() = when (this) {
     Destination.Feed -> Res.string.nav_feed
     Destination.Library -> Res.string.nav_library
@@ -271,9 +259,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             },
         ) {
             val adaptive = currentWindowAdaptiveInfoV2()
-            // why: Material's default never expands the rail; on a large desktop window it starts expanded, and the rail's menu button toggles it for the session
-            var railExpanded by rememberSaveable(desktop && adaptive.atLeastLarge) { mutableStateOf(desktop && adaptive.atLeastLarge) }
-            val suite = navigationSuiteType(uiLayout, adaptive, railExpanded)
+            val suite = navigationSuiteType(uiLayout, adaptive)
             val rail = suite.isRail
             // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
             val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
@@ -356,7 +342,6 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     containerColor = chrome,
                     // why: the destinations and Settings sit as one group in the middle of the rail
                     navigationItemVerticalArrangement = Arrangement.Center,
-                    primaryActionContent = { if (rail && uiLayout != UiLayout.DESKTOP) RailMenuButton(suite == NavigationSuiteType.WideNavigationRailExpanded) { railExpanded = !railExpanded } },
                 ) {
                     if (rail) {
                         // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
