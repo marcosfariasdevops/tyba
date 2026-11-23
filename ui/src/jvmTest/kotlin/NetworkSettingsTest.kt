@@ -55,7 +55,7 @@ class NetworkSettingsTest {
     fun aCustomResolverIsPickedOnlyOnceItsUrlIsSaved() = runComposeUiTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
-        onNodeWithText(str(Res.string.net_doh)).performClick()
+        onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_doh_custom)).performClick()
         assertEquals(DohProvider.OFF, runBlocking { library.prefValue(DohPref) })
         onNodeWithTag("doh-url").performTextInput("https://dns.example/dns-query")
@@ -69,7 +69,7 @@ class NetworkSettingsTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
         onNodeWithText(str(Res.string.net_doh_filter)).assertDoesNotExist()
-        onNodeWithText(str(Res.string.net_doh)).performClick()
+        onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
         onNodeWithText("AdGuard").performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD }
         onNodeWithText(str(Res.string.net_doh_filter)).performScrollTo().performClick()
