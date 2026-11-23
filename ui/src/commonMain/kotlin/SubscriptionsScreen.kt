@@ -88,8 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.setNotify
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.core.library.scopeChoices
-import io.gitlab.marcosfariasdev.tyba.core.library.within
+import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionsOnScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
@@ -119,12 +118,10 @@ import org.jetbrains.compose.resources.stringResource
 fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded by remember { library.subscriptions.all() }.collectAsState(null)
-    var selection by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
-    val choices by remember { library.scopeChoices() }.collectAsState(null)
-    val filter = selection.within(choices)
-    if (filter.selection != selection) selection = filter.selection
+    val scopeState = rememberLibraryScope(library)
+    val filter = scopeState.scope
     val groups = filter.groups
-    val categoryMode = choices?.categoryMode ?: CategoryMode.OFF
+    val categoryMode = scopeState.choices?.categoryMode ?: CategoryMode.OFF
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
@@ -149,13 +146,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
-            val onScreen = keys.toSet()
-            library.fetchAvatarsOnScreen(latestRows.filter { it.key in onScreen }.flatMap { r ->
-                when (r) {
-                    is SubscriptionRow.Single -> listOf(r.subscription)
-                    is SubscriptionRow.Linked -> r.creator.members
-                }
-            })
+            library.fetchAvatarsOnScreen(subscriptionsOnScreen(latestRows, keys.toSet()))
         }
     }
 
@@ -170,8 +161,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             filters = {
                 if (!groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
                     listOfNotNull(
-                        if (groups.isNullOrEmpty()) null else groupSegment(groups, selection.groupId, stringResource(Res.string.groups_title)) { selection = filter.selectGroup(it) },
-                        categorySegment(filter.categories, selection.categories, stringResource(Res.string.groups_categories)) { selection = filter.toggleCategory(it) },
+                        if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title)) { scopeState.set(filter.selectGroup(it)) },
+                        categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories)) { scopeState.set(filter.toggleCategory(it)) },
                     ),
                 )
             },

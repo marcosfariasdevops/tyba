@@ -103,6 +103,18 @@ class CreatorsTest {
         assertEquals(1, subscriptionRows(listOf(pt), lib.links()).count { it is SubscriptionRow.Linked })
     }
 
+    @Test fun subscriptionsOnScreenFlattensRows() = runTest {
+        val lib = seeded()
+        lib.linkCreators(pt.key, rss.key)
+        val rows = subscriptionRows(listOf(yt, pt, rss, yt2), lib.links())
+        val creator = rows.filterIsInstance<SubscriptionRow.Linked>().single()
+        val single = rows.filterIsInstance<SubscriptionRow.Single>()
+        val keys = setOf<Any?>(single.first().key, creator.key, "suggested")
+        assertEquals(rows.filter { it.key in keys }.flatMap { if (it is SubscriptionRow.Linked) it.creator.members else listOf((it as SubscriptionRow.Single).subscription) }, subscriptionsOnScreen(rows, keys))
+        assertEquals(creator.creator.members, subscriptionsOnScreen(listOf(creator), keys))
+        assertEquals(emptyList(), subscriptionsOnScreen(rows, emptySet()))
+    }
+
     @Test fun groupHoldsTheWholeCreator() = runTest {
         val lib = seeded()
         val g = lib.createGroup("G", members = listOf(yt.key))
