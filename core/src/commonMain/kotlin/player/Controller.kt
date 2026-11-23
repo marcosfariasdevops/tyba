@@ -154,6 +154,12 @@ public class PlayerController(
     /** Pauses after a while or at the end of the item; the player's menu drives it. */
     public val sleepTimer: SleepTimer = SleepTimer(engine, scope, library.clock)
 
+    /** The options menu's rows; null while nothing plays. */
+    public val options: StateFlow<List<OptionRow>?> =
+        combine(controls, nowPlaying, loop, sleepTimer.state, combine(library.pref(SkipSilencePref), library.pref(NormalizeVolumePref), ::Pair)) { c, np, l, s, (skip, norm) ->
+            if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm)
+        }.stateIn(scope, SharingStarted.Eagerly, null)
+
     init {
         scope.launch { library.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
         scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
@@ -294,6 +300,23 @@ public class PlayerController(
             PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot, PlayerAction.AddBookmark -> return false
         }
         return true
+    }
+
+    /** Carries out an options command. */
+    public fun perform(c: PlayerCommand) {
+        when (c) {
+            is PlayerCommand.SetQuality -> setQuality(c.quality)
+            is PlayerCommand.SetSpeed -> setSpeed(c.speed)
+            is PlayerCommand.SetAudio -> setAudioLanguage(c.choice.id.ifEmpty { null })
+            PlayerCommand.SleepOff -> sleepTimer.cancel()
+            is PlayerCommand.SleepIn -> sleepTimer.start(c.minutes)
+            PlayerCommand.SleepAtEnd -> sleepTimer.endOfItem()
+            is PlayerCommand.SleepExtend -> sleepTimer.extend(c.minutes)
+            is PlayerCommand.SetAudioOnly -> setAudioOnly(c.on)
+            is PlayerCommand.SetSkipSilence -> setSkipSilence(c.on)
+            is PlayerCommand.SetNormalizeVolume -> setNormalizeVolume(c.on)
+            is PlayerCommand.SetLoop -> setLoop(c.on)
+        }
     }
 
     /** Sets the volume (0..1, clamped); unmutes. */
