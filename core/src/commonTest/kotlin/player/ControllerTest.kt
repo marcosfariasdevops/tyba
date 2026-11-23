@@ -79,6 +79,13 @@ globalThis.extension = {
   season(seriesId, seasonId) { return seasonId === "s1" ? { items: [ep(1, 1), ep(1, 2)] } : { items: [ep(2, 1)] }; },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
+// why: one season over two pages, e11 and e12 then e13
+private const val PAGED_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type: "video", title: "E" + n, url: "https://e/e1" + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", seasons: [{ id: "s1", title: "Season 1", number: 1 }] }; },
+  season(seriesId, seasonId, cursor) { return cursor === "p2" ? { items: [ep(3)] } : { items: [ep(1), ep(2)], nextCursor: "p2" }; },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
 private const val LANG_BUNDLE = """globalThis.extension = {
   streams(id) { return {
     streams: [{ url: "https://e/v.mp4", kind: "video-only", height: 720 },
@@ -732,7 +739,7 @@ class ControllerTest {
     private fun episode(id: String, season: Int) =
         PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", episode = EpisodeRef("sr", "Show", "s$season", season, id.last().digitToInt().toDouble()))
 
-    private suspend fun withSeries(block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
+    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
         val l = testLibrary()
         val e = FakeEngine()
         val realScope = CoroutineScope(Dispatchers.Default + Job())
@@ -744,7 +751,7 @@ class ControllerTest {
                 manifest(minApi = "1.24.0").copy(id = "se.ext", capabilities = setOf(Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
             )
             l.db.extensions().upsertInstalled(
-                InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, SERIES_BUNDLE, keys.sign(mb.encodeToByteArray(), SERIES_BUNDLE.encodeToByteArray())),
+                InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
             withContext(Dispatchers.Default) { block(l, e, c) }
         } finally { realScope.cancel() }
@@ -765,6 +772,32 @@ class ControllerTest {
             assertFalse(np.lastEpisode) // season 2 follows
             c.play(episode("e21", 2))
             until { c.nowPlaying.value?.let { it.item.itemId == "e21" && it.episodes.isNotEmpty() } == true }
+            assertTrue(c.nowPlaying.value!!.lastEpisode)
+        }
+    }
+
+    @Test fun theEpisodesTabLoadsTheRestOfTheSeasonPageByPage() = runTest {
+        withSeries(PAGED_SERIES_BUNDLE) { _, _, c ->
+            c.play(episode("e11", 1))
+            until { c.nowPlaying.value?.episodes?.size == 2 }
+            assertEquals("p2", c.nowPlaying.value!!.episodesCursor)
+            c.loadMoreEpisodes()
+            until { c.nowPlaying.value?.episodes?.size == 3 }
+            val np = c.nowPlaying.value!!
+            assertEquals(listOf("e11", "e12", "e13"), np.episodes.map { it.id })
+            assertNull(np.episodesCursor)
+            assertFalse(np.lastEpisode)
+            c.loadMoreEpisodes()
+            assertEquals(3, c.nowPlaying.value!!.episodes.size, "nothing more to load")
+        }
+    }
+
+    @Test fun anEpisodeOnALaterPageIsTheLastOnceThatPageEndsTheSeries() = runTest {
+        withSeries(PAGED_SERIES_BUNDLE) { _, _, c ->
+            c.play(episode("e11", 1))
+            until { c.nowPlaying.value?.episodes?.size == 2 }
+            c.play(episode("e13", 1))
+            until { c.nowPlaying.value?.let { it.item.itemId == "e13" && it.episodes.size == 3 } == true }
             assertTrue(c.nowPlaying.value!!.lastEpisode)
         }
     }

@@ -107,7 +107,7 @@ public suspend fun Library.toggleBuiltin(b: BuiltinPlaylist, item: PlayItem): Bo
 }
 
 public fun PlaylistEntry.toPlayItem(): PlayItem =
-    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, episode = episode)
 
 private suspend fun Library.requireUserPlaylist(id: Long) {
     val p = db.playlists().get(id) ?: return
@@ -127,6 +127,6 @@ private suspend fun Library.add(id: Long, item: PlayItem) {
     opposite?.let { o -> db.playlists().builtin(o)?.let { db.playlists().deleteEntry(it.id, item.source, item.itemId) } }
     val position = (db.playlists().maxPosition(id) ?: -1) + 1
     db.playlists().insertEntry(
-        PlaylistEntry(id, item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, item.durationSeconds, position, clock()),
+        PlaylistEntry(id, item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, item.durationSeconds, position, clock(), item.episode),
     )
 }

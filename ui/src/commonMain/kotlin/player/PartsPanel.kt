@@ -2,7 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +60,7 @@ internal fun showsEpisodes(n: NowPlaying): Boolean = partPosition(n) == null && 
 internal fun episodeLabel(n: NowPlaying): String? = n.episodeRef?.let { episodeMeta(it) }?.ifEmpty { null }
 
 @Composable
-internal fun EpisodesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, modifier: Modifier) {
+internal fun EpisodesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier) {
     val playLabel = stringResource(Res.string.a11y_episode_play)
     val list = rememberLazyListState()
     // why: opening the tab lands on the episode playing now, not the first one
@@ -85,6 +90,13 @@ internal fun EpisodesList(n: NowPlaying, progress: Map<String, HistoryEntry>, on
                         color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                 }
+            }
+        }
+        n.episodesCursor?.let { cursor ->
+            item(key = "more", contentType = "more") {
+                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                LaunchedEffect(cursor) { onMore() }
+                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
             }
         }
     }

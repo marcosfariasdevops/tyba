@@ -102,7 +102,7 @@ internal object Tables {
         Table("playlist_folder_members", BackupRole.Mapped(emptySet(),
             mapOf("folderId" to "travels as BPlaylist.folders, indexes into Backup.folders", "playlistId" to "travels inside BPlaylist")),
             SyncRole.Synced(SyncType.PLAYLISTS), refs = listOf(Ref("playlist_folders", "folderId"), Ref("playlists", "playlistId"))),
-        Table("playlist_items", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis"),
+        Table("playlist_items", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis", "episode"),
             mapOf("playlistId" to "re-linked to the restored playlist")),
             SyncRole.Synced(SyncType.PLAYLISTS), refs = listOf(Ref("playlists", "playlistId"))),
         Table("smart_exclusions", BackupRole.Mapped(setOf("source", "itemId"), mapOf("playlistId" to "travels inside BPlaylist.excluded")),
@@ -123,7 +123,7 @@ internal object Tables {
             refs = listOf(Ref("linked_creators", "linkId"))),
 
         Table("downloads", BackupRole.Mapped(
-            setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis"),
+            setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode"),
             mapOf(
                 "status" to "derived on restore: DONE when the file exists, else MISSING",
                 "downloadedBytes" to "transfer progress", "totalBytes" to "transfer progress",

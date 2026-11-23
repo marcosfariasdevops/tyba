@@ -127,6 +127,7 @@ public class BackupRejected(message: String) : Exception(message)
     val subtitlesJson: String? = null,
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
+    val episode: EpisodeRef? = null,
 )
 @Serializable internal data class BPlaylistItem(
     val source: String,
@@ -140,6 +141,7 @@ public class BackupRejected(message: String) : Exception(message)
     val durationSeconds: Long? = null,
     val position: Int,
     val addedAtMillis: Long,
+    val episode: EpisodeRef? = null,
 )
 @Serializable internal data class BPlaylist(
     val name: String,
@@ -242,12 +244,12 @@ internal fun BPartProgress.toEntity() = PartProgress(source = source, itemId = i
 internal fun DownloadEntry.toWire() = BDownload(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, episode = episode,
 )
 internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, status = status, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, episode = episode,
 )
 
 internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
@@ -264,11 +266,11 @@ internal fun BPlaylist.toEntity() = Playlist(
 
 internal fun PlaylistEntry.toWire() = BPlaylistItem(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, episode = episode,
 )
 internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     playlistId = playlistId, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, episode = episode,
 )
 
 internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedMember>): List<BCreator> {

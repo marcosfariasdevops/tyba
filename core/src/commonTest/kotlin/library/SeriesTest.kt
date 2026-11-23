@@ -34,7 +34,7 @@ const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n
 globalThis.extension = {
   async series(id) {
     await http.get("https://example.org/series/" + id);
-    return { id, title: "Show", url: "https://example.org/sr", genres: ["Drama"], seasons: [
+    return { id, title: "Show", url: "https://example.org/sr", poster: "https://example.org/p.png", description: "About", genres: ["Drama"], seasons: [
       { id: "s1", title: "Season 1", number: 1 }, { id: "s3", title: "Season 3", number: 3 }, { id: "s2", title: "Season 2", number: 2 } ] };
   },
   async season(seriesId, seasonId, cursor) {
@@ -55,12 +55,12 @@ class SeriesTest {
     private val keys = Keys()
     private val seriesCalls = AtomicInteger()
 
-    private fun library(bundle: String = SERIES_BUNDLE): Library {
+    private fun library(bundle: String = SERIES_BUNDLE, clock: () -> Long = { 1_000_000L }): Library {
         val l = Library(
             testDatabase(),
             extensionHttp = HttpFetcher { seriesCalls.incrementAndGet(); HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(Dispatchers.Unconfined),
-            clock = { 1_000_000L },
+            clock = clock,
         )
         val mb = lenientJson.encodeToString(manifest())
         runBlocking {
@@ -87,6 +87,21 @@ class SeriesTest {
         assertEquals(ref("s2").copy(number = 1.0), l.stored().first().episode)
         assertEquals("Show", l.stored().first().creatorName)
         assertNull(l.db.subscriptions().get(SOURCE, "sr")!!.lastError)
+        l.scope.cancel()
+    }
+
+    @Test fun refreshKeepsTheSeriesTitlePosterAndGenresAndCachesTheSeries() = runBlocking<Unit> {
+        val l = library()
+        l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Old title", avatar = "https://example.org/old.png", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
+        l.refresh()
+        val sub = l.db.subscriptions().get(SOURCE, "sr")!!
+        assertEquals("Show", sub.name)
+        assertEquals("https://example.org/p.png", sub.avatar)
+        assertEquals("About", sub.description)
+        assertEquals(listOf("Drama"), sub.tagList)
+        val calls = seriesCalls.get()
+        assertEquals(listOf("s1", "s3", "s2"), l.seriesInfo(SOURCE, "sr").series.seasons.map { it.id })
+        assertEquals(calls, seriesCalls.get(), "the series page reads what the refresh cached")
         l.scope.cancel()
     }
 
@@ -180,6 +195,25 @@ class SeriesTest {
         l.scope.cancel()
     }
 
+    @Test fun continueFollowsTheLastWatchedEpisodeOfTheSeries() = runBlocking<Unit> {
+        val now = AtomicInteger(1_000)
+        val l = library(clock = { now.incrementAndGet().toLong() })
+        assertNull(l.seriesContinue(SOURCE, "sr").first(), "nothing watched: the page plays the first episode")
+        val e11 = PlayItem(SOURCE, "e11", ContentType.VIDEO, "S1E1", "u", episode = ref("s1").copy(number = 1.0))
+        l.recordProgress(e11, 30_000, 60_000, live = false)
+        assertEquals("e11" to true, l.seriesContinue(SOURCE, "sr").first()!!.let { it.item.itemId to it.resume }, "unfinished: resume it")
+        l.recordProgress(e11, 60_000, 60_000, live = false)
+        assertEquals("e12", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "finished: the next one")
+        val e22 = PlayItem(SOURCE, "e22", ContentType.VIDEO, "S2E2", "u", episode = ref("s2").copy(number = 2.0))
+        l.recordProgress(e22, 60_000, 60_000, live = false)
+        val next = l.seriesContinue(SOURCE, "sr").first()!!
+        assertEquals("e23", next.item.itemId, "past a page the screen never loaded")
+        assertEquals("sr", next.item.episode?.seriesId)
+        l.recordProgress(PlayItem(SOURCE, "other", ContentType.VIDEO, "X", "u", episode = EpisodeRef("zz", "Other")), 1_000, 60_000, live = false)
+        assertEquals("e23", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "another series' history is ignored")
+        l.scope.cancel()
+    }
+
     @Test fun backupKeepsTheKindAndTheEpisode() = runBlocking<Unit> {
         val from = library()
         from.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
@@ -193,6 +227,28 @@ class SeriesTest {
         assertEquals(SubscriptionKind.CHANNEL, to.db.subscriptions().get(SOURCE, "ch")!!.kind)
         assertEquals(ref("s2"), to.db.history().get(SOURCE, "e21")!!.episode)
         from.scope.cancel()
+        to.scope.cancel()
+    }
+
+    @Test fun queuePlaylistsUpdatesAndDownloadsKeepTheEpisode() = runBlocking<Unit> {
+        val l = library()
+        val ep = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", creatorName = "Channel", episode = ref("s2"))
+        l.enqueue(ep)
+        assertEquals(ref("s2"), l.queue().first().single().toPlayItem().episode)
+        val list = l.createPlaylist("Mix")
+        l.addToPlaylist(list, ep)
+        assertEquals(ref("s2"), l.db.playlists().entries(list).single().toPlayItem().episode)
+        l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
+        l.recordUpdates(listOf(FeedItem(SOURCE, "e21", "sr", "Show", ContentType.VIDEO, "S2E1", "u", episode = ref("s2"))), 1)
+        assertEquals(ref("s2"), l.db.updates().list().single().toPlayItem().episode)
+        l.db.downloads().upsert(ep.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.DONE, path = "/x.mp4"))
+        assertEquals(ref("s2"), l.db.downloads().get(SOURCE, "e21")!!.toPlayItem().episode)
+
+        val to = library()
+        to.restoreBackup(l.exportBackup())
+        assertEquals(ref("s2"), to.db.playlists().list().first { it.name == "Mix" }.let { to.db.playlists().entries(it.id) }.single().episode)
+        assertEquals(ref("s2"), to.db.downloads().get(SOURCE, "e21")?.episode)
+        l.scope.cancel()
         to.scope.cancel()
     }
 

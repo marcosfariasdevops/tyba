@@ -60,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.cachedSeasonEpisodes
 import io.gitlab.marcosfariasdev.tyba.core.library.followSeries
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.seasonEpisodes
+import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
@@ -72,7 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -141,30 +141,17 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     LaunchedEffect(series?.id, season?.id, reload) {
         try { if (series != null && season != null) fetch(series, season) } finally { refreshing = false }
     }
-    // why: Continue needs the first season that is not finished, which may not be the one on screen
-    LaunchedEffect(series?.id, seasons.map { it.id }) {
-        if (series == null) return@LaunchedEffect
-        for (s in seasons) {
-            fetch(series, s)
-            val p = pages[s.id] ?: break
-            if (p.next != null) break
-            val seen = library.seriesProgress(route.source, p.items.map { it.itemId }).first()
-            if (p.items.any { seen[it.itemId]?.finished != true }) break
-        }
+    // why: with nothing to continue, Play starts the first season, which may not be the one on screen
+    LaunchedEffect(series?.id, seasons.firstOrNull()?.id) {
+        val first = seasons.firstOrNull()
+        if (series != null && first != null) fetch(series, first)
     }
+    val continuing by remember(route) { library.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
 
     val loadedIds = seasons.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
     val progress by remember(route, loadedIds) { library.seriesProgress(route.source, loadedIds) }.collectAsState(emptyMap())
-    val ordered = buildList {
-        for (s in seasons) {
-            val p = pages[s.id] ?: break
-            addAll(p.items)
-            if (p.next != null) break
-        }
-    }
-    val unfinished = ordered.firstOrNull { progress[it.itemId]?.finished != true }
-    val resume = progress.isNotEmpty() && unfinished != null
-    val target = unfinished ?: ordered.firstOrNull()
+    val resume = continuing != null
+    val target = continuing?.item ?: seasons.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth

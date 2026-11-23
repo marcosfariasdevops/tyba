@@ -151,6 +151,8 @@ public data class UpdateEntry(
     val publishedAtMillis: Long? = null,
     val roundAtMillis: Long,
     val readAtMillis: Long? = null,
+    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
+    val episode: EpisodeRef? = null,
 )
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
@@ -241,6 +243,8 @@ public data class QueueEntry(
     val durationSeconds: Long? = null,
     // why: the queue pointer is at most one row, so rows before it are played and rows after it are up next
     @ColumnInfo(defaultValue = "0") val current: Boolean = false,
+    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
+    val episode: EpisodeRef? = null,
 )
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
@@ -315,6 +319,8 @@ public data class PlaylistEntry(
     val durationSeconds: Long? = null,
     val position: Int,
     val addedAtMillis: Long,
+    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
+    val episode: EpisodeRef? = null,
 )
 
 public enum class DownloadKind { MANUAL, ARCHIVE }
@@ -354,6 +360,8 @@ public data class DownloadEntry(
     val subtitlesJson: String? = null,
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
+    /** Which episode of which series this item is (API 1.24.0); null for anything else. */
+    val episode: EpisodeRef? = null,
 )
 
 public class Converters {
