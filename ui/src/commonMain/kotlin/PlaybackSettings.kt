@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.core.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.core.library.TrustedLinkDomains
 import androidx.compose.material.icons.Icons
@@ -67,6 +68,8 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         SwitchRow(Setting.playbackPauseHistory, library)
         HistoryKeepRow(library)
         HistorySourcesRow(library) { sources = "" }
+        SwitchRow(Setting.trackingAuto, library)
+        ChoiceRow(Setting.trackingScale, library, ScoreScale.entries.map { it to stringResource(it.label) })
     }
     Section(SettingsSection.GESTURES, shown) {
         val all = rememberPref(library, GesturesPref)

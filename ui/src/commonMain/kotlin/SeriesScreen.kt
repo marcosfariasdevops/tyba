@@ -58,6 +58,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.core.library.cachedSectionEntries
 import io.gitlab.marcosfariasdev.tyba.core.library.followSeries
+import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.core.library.newTracked
+import io.gitlab.marcosfariasdev.tyba.core.library.saveTracked
+import io.gitlab.marcosfariasdev.tyba.core.library.trackedWork
+import io.gitlab.marcosfariasdev.tyba.core.library.untrack
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.sectionEntries
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
@@ -107,6 +112,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val scope = rememberCoroutineScope()
     var following by remember { mutableStateOf(false) }
     var confirmUnfollow by remember { mutableStateOf(false) }
+    val tracked by remember(route) { library.trackedWork(route.source, route.seriesId) }.collectAsState(null)
+    val scale = rememberPref(library, ScoreScalePref).value
+    var editing by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
     var descriptionOverflows by remember(route) { mutableStateOf(false) }
     var savedSection by rememberSaveable(route) { mutableStateOf<String?>(null) }
@@ -198,8 +207,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                 { player.open(t) }, HeaderButtonStyle.PRIMARY,
                             )
                         }
-                        if (followed) OutlinedButton({ confirmUnfollow = true }) { Text(stringResource(Res.string.series_following)) }
-                        else FilledTonalButton({ following = true }, enabled = series != null) { Text(stringResource(Res.string.series_follow)) }
+                        LibraryButton(tracked, followed, enabled = series != null) { editing = true }
                     }
                     series?.description?.takeIf { it.isNotBlank() }?.let {
                         LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
@@ -283,6 +291,33 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             follow = { ids, names -> library.followSeries(route.source, s, ids, names) },
         )
     }
+    if (editing) series?.let { s ->
+        val today = remember { java.time.LocalDate.now().toString() }
+        LibraryDialog(
+            tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, scale = scale, today = today,
+            onSave = { row, follow ->
+                scope.launch { library.saveTracked(row) }
+                if (follow && !followed) following = true
+                if (!follow && followed) scope.launch { library.subscriptions.remove(route.source, route.seriesId) }
+            },
+            onRemove = if (tracked != null || followed) ({ confirmRemove = true }) else null,
+            onDismiss = { editing = false },
+        )
+    }
+    if (confirmRemove) ConfirmDialog(
+        title = stringResource(Res.string.tracking_remove_title, series?.title ?: route.title.orEmpty()),
+        text = stringResource(Res.string.tracking_remove_body),
+        confirmLabel = stringResource(Res.string.tracking_remove),
+        destructive = true,
+        onConfirm = {
+            editing = false
+            scope.launch {
+                library.untrack(route.source, route.seriesId)
+                if (followed) library.subscriptions.remove(route.source, route.seriesId)
+            }
+        },
+        onDismiss = { confirmRemove = false },
+    )
     if (confirmUnfollow) ConfirmDialog(
         title = stringResource(Res.string.subs_unsub_title),
         text = stringResource(Res.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),

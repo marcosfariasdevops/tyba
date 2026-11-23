@@ -40,6 +40,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import io.gitlab.marcosfariasdev.tyba.core.library.TrackStatus
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
@@ -88,6 +90,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
+    /** ADR 0070: the tracking lists; which status shows is the screen's own state. */
+    TRACKING(Res.string.tracking_title, Icons.Outlined.CollectionsBookmark),
     UPDATES(Res.string.updates_tab, Icons.Default.Notifications),
     HISTORY(Res.string.history_title, Icons.Default.History),
     QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
@@ -111,6 +115,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     // why: null until the start section is read, so the screen never opens on one section and then jumps
     val start by remember { library.pref(StartSectionPref) }.collectAsState(null as LibrarySection?)
     var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
+    var trackStatus by rememberSaveable { mutableStateOf(TrackStatus.CURRENT) }
     val section = picked ?: start
     if (section == null) {
         Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
@@ -134,7 +139,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             list = {
                 Column(Modifier.fillMaxSize()) {
                     AppBar(stringResource(Res.string.nav_library))
-                    SectionList(section, margin, select)
+                    SectionList(library, section, trackStatus, margin, select) { trackStatus = it; select(LibrarySection.TRACKING) }
                 }
             },
             detail = { key, pane ->
@@ -143,6 +148,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
                 val width = pane.width
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
+                        LibrarySection.TRACKING -> TrackingSection(library, trackStatus, width, SectionBar(bar.title, pane.back))
                         LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
                         LibrarySection.QUEUE -> QueueSection(library, width, bar)
                         LibrarySection.HISTORY -> HistorySection(library, onPlay, width, bar)
@@ -163,12 +169,13 @@ private val LibraryPaneAnchors = listOf(
 )
 
 @Composable
-private fun SectionList(selected: LibrarySection, margin: Dp, onSelect: (LibrarySection) -> Unit) {
+private fun SectionList(library: Library, selected: LibrarySection, trackStatus: TrackStatus, margin: Dp, onSelect: (LibrarySection) -> Unit, onTrack: (TrackStatus) -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        LibrarySection.entries.forEach { s ->
+        TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, onTrack)
+        LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
             NavigationDrawerItem(
                 label = { Text(stringResource(s.label)) }, selected = s == selected, onClick = { onSelect(s) },
                 icon = { Icon(s.icon, null) }, modifier = Modifier.semantics { role = Role.RadioButton },

@@ -97,6 +97,25 @@ public class BackupRejected(message: String) : Exception(message)
     val note: String? = null,
     val createdAtMillis: Long,
 )
+@Serializable internal data class BTracked(
+    val source: String,
+    val seriesId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String = "",
+    val poster: String? = null,
+    val status: String,
+    val score: Int? = null,
+    val progress: Int = 0,
+    val total: Int? = null,
+    val ongoing: Boolean? = null,
+    val repeats: Int = 0,
+    val startedOn: String? = null,
+    val finishedOn: String? = null,
+    val notes: String = "",
+    val addedAtMillis: Long,
+    val updatedAtMillis: Long,
+)
 @Serializable internal data class BWatchSession(
     val source: String,
     val itemId: String,
@@ -184,6 +203,8 @@ public class BackupRejected(message: String) : Exception(message)
     val watchSessions: List<BWatchSession>? = null,
     /** Null in backups made before bookmarks existed. */
     val bookmarks: List<BBookmark>? = null,
+    /** Null in backups made before tracking lists existed (ADR 0070). */
+    val tracked: List<BTracked>? = null,
     /** Linked creators; empty in backups before version 2. */
     val creators: List<BCreator> = emptyList(),
 )
@@ -219,6 +240,13 @@ internal fun Bookmark.toWire() = BBookmark(
 internal fun BBookmark.toEntity() = Bookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis,
+)
+
+internal fun TrackedWork.toWire() = BTracked(
+    source, seriesId, type, title, url, poster, status.name, score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis,
+)
+internal fun BTracked.toEntity() = TrackedWork(
+    source, seriesId, type, title, url, poster, Converters().toTrackStatus(status), score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis,
 )
 
 internal fun WatchSession.toWire() = BWatchSession(
@@ -323,6 +351,7 @@ private suspend fun Library.readBackupTables(): Backup {
         folders = folders.map { BFolder(it.name, it.createdAtMillis) },
         watchSessions = db.watchSessions().list().map { it.toWire() },
         bookmarks = db.bookmarks().list().map { it.toWire() },
+        tracked = db.tracked().list().map { it.toWire() },
         creators = creatorsToWire(db.creators().list(), db.creators().listMembers()),
     )
 }
@@ -417,6 +446,10 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             if (b.bookmarks != null) {
                 db.bookmarks().deleteAll()
                 db.bookmarks().insertAll(b.bookmarks.map { it.toEntity() })
+            }
+            if (b.tracked != null) {
+                db.tracked().deleteAll()
+                db.tracked().insertAll(b.tracked.map { it.toEntity() })
             }
             val local = db.downloads().list().map { it.source to it.itemId }.toSet()
             db.downloads().insertAll(b.downloads.filter { (it.source to it.itemId) !in local }.map {

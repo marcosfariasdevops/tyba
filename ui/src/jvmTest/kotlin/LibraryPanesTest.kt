@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import kotlinx.coroutines.runBlocking
@@ -33,7 +34,7 @@ class LibraryPanesTest {
         waitForIdle()
         onNodeWithTag("library-list-pane").assertExists()
         onNodeWithTag("library-detail-pane").assertDoesNotExist()
-        onNode(hasText("Downloads")).performClick()
+        onNode(hasText("Downloads")).performScrollTo().performClick()
         waitForIdle()
         onNodeWithTag("library-detail-pane").assertExists()
         onNodeWithTag("library-list-pane").assertDoesNotExist()
