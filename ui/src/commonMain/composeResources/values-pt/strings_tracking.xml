@@ -32,7 +32,6 @@
     <string name="tracking_edit">Editar</string>
     <string name="tracking_remove">Remover da biblioteca</string>
     <string name="tracking_add">Adicionar à biblioteca</string>
-    <string name="tracking_dialog_title">Na sua biblioteca</string>
     <string name="tracking_list">Lista</string>
     <string name="tracking_score">Nota</string>
     <string name="tracking_no_score">Sem nota</string>
@@ -43,13 +42,12 @@
     <string name="tracking_notes">Notas</string>
     <string name="tracking_follow">Seguir novos episódios</string>
     <string name="tracking_follow_hint">Novos episódios chegam ao Feed e às notificações</string>
-    <string name="tracking_rules">Terminar um episódio leva para a primeira lista, e o último episódio de uma série encerrada para Concluído.</string>
     <string name="tracking_remove_title">Remover %1$s da sua biblioteca?</string>
     <string name="tracking_remove_body">A lista, a nota, as datas e as notas são apagadas, e ela deixa de ser seguida.</string>
     <string name="tracking_stats_works">Obras</string>
     <string name="tracking_stats_entries">Episódios e capítulos terminados</string>
     <string name="tracking_stats_mean">Nota média</string>
-    <string name="tracking_stats_scores">Notas</string>
+    <string name="tracking_stats_scores">Distribuição das notas</string>
     <string name="tracking_stats_years">Concluídos por ano</string>
     <string name="tracking_stats_none">Nada com nota ainda</string>
     <string name="tracking_auto">Acompanhar séries que você assiste</string>
@@ -61,4 +59,22 @@
     <string name="tracking_scale_100">100 pontos</string>
     <string name="tracking_scale_5">5 estrelas</string>
     <string name="tracking_scale_3">3 carinhas</string>
+    <string name="tracking_word_1">Péssimo</string>
+    <string name="tracking_word_2">Horrível</string>
+    <string name="tracking_word_3">Muito ruim</string>
+    <string name="tracking_word_4">Ruim</string>
+    <string name="tracking_word_5">Mediano</string>
+    <string name="tracking_word_6">Razoável</string>
+    <string name="tracking_word_7">Bom</string>
+    <string name="tracking_word_8">Muito bom</string>
+    <string name="tracking_word_9">Ótimo</string>
+    <string name="tracking_word_10">Obra-prima</string>
+    <string name="tracking_progress_of">%1$d de %2$d</string>
+    <string name="tracking_add_note">Adicionar uma nota</string>
+    <string name="tracking_repeats_less">Uma a menos</string>
+    <string name="tracking_repeats_more">Uma a mais</string>
+    <string name="tracking_stats_lists">Listas</string>
+    <string name="tracking_stats_rated">%1$d com nota</string>
+    <string name="tracking_stats_completed_count">%1$d concluídos</string>
+    <string name="tracking_stats_rated_mean">%1$d com nota · média %2$s</string>
 </resources>

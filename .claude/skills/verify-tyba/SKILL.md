@@ -60,6 +60,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `absent <text>` | Fails if any text or description still contains it |
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
+| `slide <testTag> <value>` | Sets a slider to a value through its accessibility action (the library dialog's `score-slider`: 0 is no score, then the scale's steps) |
 | `hover` | Moves the mouse over the middle of the window (brings back the player's hidden controls) |
 | `key <name>` | Presses a key on the window: `Right`, `Left`, `Down`, `Up`, `PageDown`, `PageUp`, `Space`, `Home`, `End`, `Escape` (the comic reader turns pages with them) |
 | `wait <ms>` | Advances the UI clock |
