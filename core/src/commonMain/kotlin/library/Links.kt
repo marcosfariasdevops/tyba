@@ -37,8 +37,10 @@ public data class LinkContext(val source: String?, val sourceId: String? = null)
  * Finds the extension that claims a URL (ADR 0016), lazily and once per session per (url, context).
  * Order: extensions sharing the context source's idSpace (the source itself first), then the rest; installation order within each.
  */
+private const val LINK_CACHE_ENTRIES = 256
+
 public class LinkResolver(private val library: Library, private val limitMillis: Long = LINK_RESOLVE_MILLIS) {
-    private val cache = mutableMapOf<Pair<String, LinkContext>, LinkResolution>()
+    private val cache = lruMap<Pair<String, LinkContext>, LinkResolution>(LINK_CACHE_ENTRIES)
     private val lock = Mutex()
 
     public suspend fun resolve(url: String, context: LinkContext = LinkContext(null)): LinkResolution {
