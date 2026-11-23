@@ -7,53 +7,46 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose)
 }
 
-kotlin {
-    jvmToolchain(25)
-    jvm()
-    sourceSets {
-        jvmMain.dependencies {
-            implementation(project(":ui"))
-            implementation(compose.desktop.currentOs)
-            // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
-            implementation(libs.coroutines.swing)
-            // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.
-            implementation(libs.mpv.kmp.core)
-            implementation(libs.mpv.kmp.compose)
-            implementation(libs.jna)
-            // why: the native StatusNotifierItem tray (ADR 0032); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
-            implementation(libs.dbus.java.core)
-            implementation(libs.dbus.java.unixsocket)
-            // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
-            runtimeOnly(libs.slf4j.nop)
-        }
-        jvmTest.dependencies {
-            implementation(project(":testing"))
-            implementation(libs.kotlin.test)
-            // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
-            implementation(compose.uiTest)
-            implementation(libs.room.runtime)
-            implementation(libs.coroutines.test)
-            // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
-            implementation(libs.navigation.compose)
-            implementation(libs.sqlite.bundled)
-            // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
-            implementation(libs.bouncycastle)
-        }
-    }
+kotlin { jvmToolchain(25) }
+
+dependencies {
+    implementation(project(":ui"))
+    implementation(compose.desktop.currentOs)
+    // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
+    implementation(libs.coroutines.swing)
+    // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.
+    implementation(libs.mpv.kmp.core)
+    implementation(libs.mpv.kmp.compose)
+    implementation(libs.jna)
+    // why: the native StatusNotifierItem tray (ADR 0032); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
+    implementation(libs.dbus.java.core)
+    implementation(libs.dbus.java.unixsocket)
+    // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
+    runtimeOnly(libs.slf4j.nop)
+    testImplementation(project(":testing"))
+    testImplementation(libs.kotlin.test)
+    // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
+    testImplementation(compose.uiTest)
+    testImplementation(libs.room.runtime)
+    testImplementation(libs.coroutines.test)
+    // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
+    testImplementation(libs.navigation.compose)
+    testImplementation(libs.sqlite.bundled)
+    // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
+    testImplementation(libs.bouncycastle)
 }
 
-// why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktop:shots` (scripts/shots.sh)
-tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { filter.excludeTestsMatching("*.shots.*"); filter.excludeTestsMatching("*.verify.*") }
+// why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (scripts/shots.sh)
+tasks.test { filter.excludeTestsMatching("*.shots.*"); filter.excludeTestsMatching("*.verify.*") }
 tasks.register<Test>("shots") {
     group = "verification"
-    val t = kotlin.jvm().compilations["test"]
-    classpath = t.runtimeDependencyFiles + t.output.allOutputs
-    testClassesDirs = t.output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.shots.*")
     // why: one class per size (PhoneShots, TabletShots, DesktopShots), each in its own JVM
     maxParallelForks = 3
@@ -68,9 +61,8 @@ tasks.register<Test>("shots") {
 // why: one scripted user journey over the real App for the verify-tyba skill; -Pjourney=<file> -PjourneyOut=<dir>
 tasks.register<Test>("journey") {
     group = "verification"
-    val t = kotlin.jvm().compilations["test"]
-    classpath = t.runtimeDependencyFiles + t.output.allOutputs
-    testClassesDirs = t.output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
     providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", rootProject.file(it).absolutePath) }
     systemProperty("journey.out", rootProject.file(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
@@ -80,7 +72,7 @@ tasks.register<Test>("journey") {
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
-// the rest is what :desktop:suggestRuntimeModules lists. scripts/portable.sh links the same list.
+// the rest is what :desktopApp:suggestRuntimeModules lists. scripts/portable.sh links the same list.
 // why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through (ADR 0063)
 val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.management", "jdk.security.auth", "jdk.unsupported")
 
@@ -192,7 +184,7 @@ compose.desktop {
 val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.metadata.installationPath.file("bin/jlink") }
 mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64"), "macos-x64" to ("mac" to "x64")).forEach { (target, jdk) ->
     val jogl = if (jdk.first == "windows") "windows-amd64" else "macosx-universal"
-    val runtime = configurations.named("jvmRuntimeClasspath")
+    val runtime = configurations.named("runtimeClasspath")
     val skia = configurations.create("portableSkia-$target") {
         isCanBeConsumed = false
         isTransitive = false

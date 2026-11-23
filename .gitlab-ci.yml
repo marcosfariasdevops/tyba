@@ -47,9 +47,9 @@ apk:
     - if: $CI_COMMIT_TAG
   script:
     # TODO: sign with a keystore from CI variables (base64 keystore + passwords); the APK is unsigned until then.
-    - ./gradlew :android:assembleRelease
+    - ./gradlew :androidApp:assembleRelease
   artifacts:
-    paths: [android/build/outputs/apk/release/*.apk]
+    paths: [androidApp/build/outputs/apk/release/*.apk]
 
 flatpak:
   stage: build
@@ -65,7 +65,7 @@ flatpak:
     - flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
     - flatpak install -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.freedesktop.Platform.codecs-extra//26.08 || true
   script:
-    - ./gradlew :desktop:createReleaseDistributable
+    - ./gradlew :desktopApp:createReleaseDistributable
     - mkdir -p build/release && sh scripts/metainfo.sh > build/release/io.gitlab.marcosfariasdev.tyba.metainfo.xml
     - flatpak-builder --force-clean --disable-rofiles-fuse --repo=build/repo build/flatpak-app packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml
     - flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo build/repo tyba.flatpak io.gitlab.marcosfariasdev.tyba

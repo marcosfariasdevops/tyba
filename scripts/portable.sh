@@ -23,7 +23,7 @@ download_once() {
   [ -z "$sha" ] || echo "$sha  $file" | sha256sum -c --quiet -
 }
 
-./gradlew -q $(for t in $TARGETS; do printf ':desktop:portableJars-%s :desktop:portableRuntime-%s ' "$t" "$t"; done)
+./gradlew -q $(for t in $TARGETS; do printf ':desktopApp:portableJars-%s :desktopApp:portableRuntime-%s ' "$t" "$t"; done)
 
 for t in $TARGETS; do
   name="tyba-$VERSION-$t"
@@ -31,8 +31,8 @@ for t in $TARGETS; do
   rm -rf "$stage" && mkdir -p "$stage"
   case "$t" in
     windows-*)
-      cp -r "desktop/build/portable/$t/app" "$stage/app"
-      cp -r "desktop/build/portable/$t/runtime" "$stage/runtime"
+      cp -r "desktopApp/build/portable/$t/app" "$stage/app"
+      cp -r "desktopApp/build/portable/$t/runtime" "$stage/runtime"
       download_once "$MPV_WIN" mpv-dev-win.7z "$MPV_WIN_SHA"
       mkdir -p "$stage/lib"
       7z e -y -bso0 -o"$stage/lib" "$CACHE/mpv-dev-win.7z" libmpv-2.dll
@@ -45,8 +45,8 @@ for t in $TARGETS; do
     macos-*)
       app="$stage/Tyba.app/Contents"
       mkdir -p "$app/MacOS"
-      cp -r "desktop/build/portable/$t/app" "$app/app"
-      cp -r "desktop/build/portable/$t/runtime" "$app/runtime"
+      cp -r "desktopApp/build/portable/$t/app" "$app/app"
+      cp -r "desktopApp/build/portable/$t/runtime" "$app/runtime"
       cat > "$app/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

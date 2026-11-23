@@ -26,14 +26,14 @@ sh scripts/flatpak.sh --bundle
 cp build/tyba.flatpak "$OUT/tyba-$VERSION-linux-x64.flatpak"
 
 echo "== android"
-./gradlew -q :android:assembleRelease
-# why: the release build has no signing config yet (android/build.gradle.kts), so it is signed with the debug key to install.
+./gradlew -q :androidApp:assembleRelease
+# why: the release build has no signing config yet (androidApp/build.gradle.kts), so it is signed with the debug key to install.
 # The universal APK keeps the plain name; each ABI's own APK carries its ABI.
 apksigner=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner
-for apk in android/build/outputs/apk/release/android-*-release-unsigned.apk; do
-  abi=$(basename "$apk" | sed 's/^android-//; s/-release-unsigned.apk$//')
+for apk in androidApp/build/outputs/apk/release/androidApp-*-release-unsigned.apk; do
+  abi=$(basename "$apk" | sed 's/^androidApp-//; s/-release-unsigned.apk$//')
   name="tyba-$VERSION-android-$abi.apk"; [ "$abi" = universal ] && name="tyba-$VERSION-android.apk"
-  "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out "$OUT/$name" "$apk"
+  "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:androidApp --key-pass pass:androidApp --out "$OUT/$name" "$apk"
   rm -f "$OUT/$name.idsig"
 done
 
