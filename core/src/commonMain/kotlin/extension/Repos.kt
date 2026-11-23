@@ -63,6 +63,7 @@ public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFro
 private const val STORE_KEY_MAX = 256
 private const val STORE_VALUE_MAX = 1024 * 1024
 private const val STORE_KEYS_MAX = 1000
+private const val STORE_TOTAL_MAX = 8 * 1024 * 1024
 
 internal class DbExtensionStore(
     private val extensionId: String,
@@ -76,6 +77,8 @@ internal class DbExtensionStore(
     override fun set(key: String, value: String?) {
         if (key.length > STORE_KEY_MAX || (value?.length ?: 0) > STORE_VALUE_MAX) throw ExtensionRejected("store entry too large")
         if (value != null && key !in map && map.size >= STORE_KEYS_MAX) throw ExtensionRejected("store has too many keys")
+        val total = map.entries.sumOf { (k, v) -> if (k == key) 0 else k.length + v.length } + if (value == null) 0 else key.length + value.length
+        if (total > STORE_TOTAL_MAX) throw ExtensionRejected("store is full")
         if (value == null) map.remove(key) else map[key] = value
         val dao = library.db.extensions()
         library.storeWrites.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }

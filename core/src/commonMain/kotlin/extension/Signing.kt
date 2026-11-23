@@ -37,15 +37,19 @@ public fun signedMessage(manifest: ByteArray, bundle: ByteArray): ByteArray = sh
 public fun fingerprint(key: ByteArray): String =
     sha256(key).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.chunked(4).joinToString(":")
 
+// why: the signature covers raw bytes but the database keeps text; lossy decoding would store text that never verifies again
+internal fun strictUtf8(bytes: ByteArray): String =
+    try { bytes.decodeToString(throwOnInvalidSequence = true) } catch (_: CharacterCodingException) { throw ExtensionRejected("not valid UTF-8") }
+
 public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: ByteArray, signatureBase64: String): VerifiedExtension {
     val sig = runCatching { Base64.decode(signatureBase64) }.getOrNull()
     val msg = signedMessage(manifest, bundle)
     if (sig?.size != Ed25519.SIGNATURE_SIZE || !Ed25519.verify(sig, 0, repoKey, 0, msg, 0, msg.size)) {
         throw ExtensionRejected("signature check failed")
     }
-    val m = runCatching { lenientJson.decodeFromString<Manifest>(manifest.decodeToString()) }
+    val m = runCatching { lenientJson.decodeFromString<Manifest>(strictUtf8(manifest)) }
         .getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") }
     requireLoadable(m)
-    return VerifiedExtension(m, bundle.decodeToString())
+    return VerifiedExtension(m, strictUtf8(bundle))
 }
 
