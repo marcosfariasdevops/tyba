@@ -25,7 +25,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -63,7 +62,7 @@ import org.jetbrains.compose.resources.stringResource
 internal class PlayerActionsHost(
     val player: PlayerUi,
     val scope: CoroutineScope,
-    val snackbar: SnackbarHostState,
+    val notices: Notices,
 )
 
 internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
@@ -100,7 +99,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     val offered by remember(itemActions, n.item, context) { itemActions.offered(n.item, context) }
         .collectAsState(remember(itemActions, n.item, context) { itemActions.offeredNow(n.item, context) })
     var saving by remember { mutableStateOf(false) }
-    val notices = remember(host) { Notices(host.snackbar, host.scope) }
+    val notices = host.notices
     val perform = rememberPerform(itemActions, n.item, notices, host.scope, { saving = true })
     val votes = rememberVotes(n)
     val likes = playerLikes(n, votes)

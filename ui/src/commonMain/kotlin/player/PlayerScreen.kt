@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.ui.Scrim
-import io.gitlab.marcosfariasdev.tyba.ui.ThemedSnackbarHost
+import io.gitlab.marcosfariasdev.tyba.ui.LocalNotices
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -216,7 +216,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
         levels.playerShown(true, systemBrightness)
         onDispose { levels.playerShown(false, systemBrightness) }
     }
-    val snackbar = remember { SnackbarHostState() }
+    val notices = LocalNotices.current
+    val snackbar = notices.host
     val scope = rememberCoroutineScope()
     val collapseTo = rememberUpdatedState(onCollapse)
     val s = remember(player) { PlayerScreenState(player, scope, { collapseTo.value() }) }
@@ -272,7 +273,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     }
 
 
-    val actionsHost = remember(player) { PlayerActionsHost(player, scope, snackbar) }
+    val actionsHost = remember(player) { PlayerActionsHost(player, scope, notices) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
         val n = np
@@ -431,7 +432,6 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             )
             if (titleBar && !paneBeside) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
         }
-        ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         val at = s.bookmarkAt
         val current = np?.item
         if (at != null && current != null) BookmarkNoteDialog(
