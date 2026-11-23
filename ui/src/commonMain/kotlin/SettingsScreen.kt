@@ -355,22 +355,13 @@ private fun CategoryIcon(icon: ImageVector, selected: Boolean = false) = Box(
 
 // why: the hint under each category says what it holds, so a setting is found from the list without opening every category
 @Composable
-private fun CategoryItem(category: SettingsCategory, selected: Boolean, hintLines: Int, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-        .selectable(selected, role = Role.Tab, onClick = onClick)
-        .heightIn(min = 56.dp).padding(horizontal = Spacing.md, vertical = Spacing.md),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    CategoryIcon(category.icon, selected)
-    Column(Modifier.padding(start = Spacing.lg)) {
-        Text(stringResource(category.title), style = MaterialTheme.typography.bodyLarge)
-        Text(
-            stringResource(category.hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = hintLines, overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+private fun CategoryItem(category: SettingsCategory, selected: Boolean, hintLines: Int, onClick: () -> Unit) = ListItem(
+    headlineContent = { Text(stringResource(category.title)) },
+    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).selectable(selected, role = Role.Tab, onClick = onClick),
+    supportingContent = { Text(stringResource(category.hint), maxLines = hintLines, overflow = TextOverflow.Ellipsis) },
+    leadingContent = { CategoryIcon(category.icon, selected) },
+    colors = ListItemDefaults.colors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
+)
 
 // why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable
