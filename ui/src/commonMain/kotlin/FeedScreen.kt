@@ -62,7 +62,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Surface
@@ -266,14 +265,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                             search = search.spec(
                                 stringResource(Res.string.feed_search),
                                 trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
-                            ) {
-                                // why: the feed under a full-screen view cannot offer its own "search your sources", so the view does
-                                if (searched.isNotEmpty()) ListItem(
-                                    headlineContent = { Text(toSources) },
-                                    leadingContent = { Icon(Icons.Default.TravelExplore, null) },
-                                    modifier = Modifier.clickable { search.collapse(); onSearchSources(searched) },
-                                )
-                            },
+                            ),
                         ) {
                             BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                             // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull

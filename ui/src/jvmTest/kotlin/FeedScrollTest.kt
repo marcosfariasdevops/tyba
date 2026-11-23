@@ -92,9 +92,6 @@ class FeedScrollTest {
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
         val field = hasSetTextAction()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
-        // why: the bar's field opens the search view; the view's own field is the last one
-        onAllNodes(field).onLast().performClick()
-        waitForIdle()
         onAllNodes(field).onLast().performTextInput("video 7")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Video 1")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Video 7")).assertExists()

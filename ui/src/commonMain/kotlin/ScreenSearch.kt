@@ -41,6 +41,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -78,7 +79,7 @@ internal class BarSearch(val state: SearchBarState, val query: String, private v
 
     /**
      * The [SearchSpec] for this search, under [hint]; [trailing] sits in the field before its clear button.
-     * [results] is the expanded view (full screen on a compact window, a dropdown from medium); a screen that filters its own content leaves it out.
+     * [results] is the expanded view (full screen on a compact window, a dropdown from medium); a screen that filters its own content leaves it out, and its field then filters in place with no view.
      * With [clearOnCollapse] leaving the view drops the query, for a view whose [results] are the only place the query shows.
      */
     fun spec(
@@ -130,7 +131,10 @@ internal fun ScreenSearchBar(
     val fullScreen = !window.atLeastMedium
     val state = spec.state
     val scope = rememberCoroutineScope()
-    val expanded = state.targetValue == SearchBarValue.Expanded
+    // why: a screen that filters its own content shows the list under the field as you type, so it has no view to expand into
+    val inline = spec.results == null
+    val focus = LocalFocusManager.current
+    val expanded = !inline && state.targetValue == SearchBarValue.Expanded
     var wasExpanded by remember { mutableStateOf(false) }
     // why: a view whose results are the only place the query shows would otherwise leave a filter nobody can see
     LaunchedEffect(expanded) {
@@ -141,13 +145,14 @@ internal fun ScreenSearchBar(
         SearchBarDefaults.InputField(
             query = spec.query,
             onQueryChange = spec.onQuery,
-            onSearch = { spec.collapse() },
+            onSearch = { if (inline) focus.clearFocus() else spec.collapse() },
             expanded = expanded,
-            onExpandedChange = { if (it) scope.launch { state.animateToExpanded() } else spec.collapse() },
+            onExpandedChange = { if (inline) Unit else if (it) scope.launch { state.animateToExpanded() } else spec.collapse() },
             modifier = Modifier.then(spec.fieldModifier).onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-                if (escape && expanded) spec.collapse()
-                escape && expanded
+                if (escape && inline) { spec.onQuery(""); focus.clearFocus() }
+                else if (escape && expanded) spec.collapse()
+                escape && (inline || expanded)
             },
             placeholder = { Text(spec.hint) },
             leadingIcon = {
@@ -173,6 +178,7 @@ internal fun ScreenSearchBar(
         contentPadding = PaddingValues(horizontal = window.windowMargin),
         scrollBehavior = scroll,
     )
+    if (inline) return
     if (fullScreen) ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
     else ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
 }

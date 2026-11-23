@@ -30,11 +30,11 @@ class AppBarTest {
         }
         setContent { TestHost(library, shell = testShell(expanded = true)) { HistorySection(library, {}, 800.dp, SectionBar("History", null)) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasSetTextAction()).onLast().performClick()
-        waitForIdle()
         onAllNodes(hasSetTextAction()).onLast().performTextInput("rust")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Rust compiler")).assertExists()
+        onAllNodes(hasSetTextAction()).onLast().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun theFlexibleBarShowsTheTitleAndKeepsItWhenTheContentScrolls() = runComposeUiTest {

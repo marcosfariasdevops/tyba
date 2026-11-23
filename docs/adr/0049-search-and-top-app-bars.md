@@ -8,7 +8,7 @@ Settings, History and the Feed drew their own search: a pill field in the bar fr
 ## Decision
 - **Screen searches** are `AppBarWithSearch` as in Browse: a full-screen search view on a compact window and a docked dropdown from medium, chosen by the window class. `AppBar(search = ...)` draws it, in place of the title, with the filter chips row under it.
   - **Settings**: the expanded view holds the results, a list of rows; picking one opens its section and closes the view, and leaving the view drops the query. The categories and the open page no longer swap for the results.
-  - **History and Feed** filter their own content, so the query applies as it is typed and the view holds no results of its own. The Feed's view offers "Search your sources" for the query, since the feed under a full-screen view cannot. On a compact window the filtered list shows once the view is closed (the search key or Back).
+  - **History and Feed** filter their own content, so the field filters the list under it as it is typed, at every window class, and the bar has no expanded view. Escape empties the field and drops focus. The Feed keeps "Search your sources" as a trailing action in the field while there is a query.
   - Escape in the field and Back close the view; the clear button empties the field.
 - **Scrolling bars**: `AppBar` takes a `BarScroll` (`rememberBarScroll(kind)`), and the screen puts `Modifier.barScroll(scroll)` on its scrolling content or its parent. A small bar uses `enterAlwaysScrollBehavior`; a bar holding a search uses `enterAlwaysSearchBarScrollBehavior` (Material has no pinned variant for it).
 - **Titled detail pages** (channel, creator, remote playlist, bookmark channel and item) use `MediumFlexibleTopAppBar`: the title is large under the bar and collapses on scroll (`exitUntilCollapsed`), up to two lines when long.
@@ -20,5 +20,4 @@ Settings, History and the Feed drew their own search: a pill field in the bar fr
 
 ## Consequences
 - Settings, History and the Feed lose their title in the bar; the search field names the screen.
-- Typing in History or the Feed on a compact window no longer shows the filter under the field until the view closes.
 - The bar of a main screen hides on scroll down and returns on scroll up.
