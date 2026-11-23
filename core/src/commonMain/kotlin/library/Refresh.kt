@@ -328,7 +328,8 @@ private class Round(
             )
             t?.retryAt?.let { retryAt(source, it) }
         }
-        lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
+        // why: a round where nothing was fetched (offline after a long break) must not age out the whole feed
+        if (tallies.values.any { it.attempted > it.failed }) lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         lib.rematchAll()
         lib.storeAllUploadGaps()
         lib.categorizeLater()
