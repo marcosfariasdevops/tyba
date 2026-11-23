@@ -33,13 +33,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.progress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.ui.Terms
-import io.gitlab.marcosfariasdev.tyba.ui.entryMeta
 import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.playRes
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -57,10 +55,6 @@ internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) -
 
 /** True when the side panel lists a section's entries: an entry with no parts whose section has 2+ of them. */
 internal fun showsEntries(n: NowPlaying): Boolean = partPosition(n) == null && n.entries.size >= 2
-
-/** "Series title · S2 E5" for a playing entry, else null. */
-@Composable
-internal fun entryLabel(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
 
 @Composable
 internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier) {
@@ -83,7 +77,7 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    e.thumbnail ?: n.item.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.chapterThumbnail),
+                    e.thumbnail ?: n.item.thumbnail, n.item.type, Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = e.durationSeconds, progress = fraction.takeIf { done?.finished != true },
                     watched = done?.finished == true, shape = MaterialTheme.shapes.small,
                 )
@@ -125,7 +119,7 @@ internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPic
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    p.thumbnail ?: n.item.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.chapterThumbnail),
+                    p.thumbnail ?: n.item.thumbnail, n.item.type, Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = p.durationSeconds, progress = fraction.takeIf { done?.finished != true },
                     watched = done?.finished == true, shape = MaterialTheme.shapes.small,
                 )

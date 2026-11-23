@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.core.library.Progress
+import io.gitlab.marcosfariasdev.tyba.core.library.seeksByTime
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
@@ -81,7 +81,7 @@ public class Handoff(private val library: Library, private val controller: Playe
         if (p != null && np?.item?.key() == p.key && playing) {
             prepared = null
             val there = expected(p.from)
-            if (Progress.seeksByTime(np.item.type) && abs(there - position) > CATCH_UP_MILLIS) controller.seekTo(there)
+            if (np.item.type.seeksByTime && abs(there - position) > CATCH_UP_MILLIS) controller.seekTo(there)
         }
         if (prepared != null) return
         if (np == null || np.loading || np.error != null) return publish(null)
@@ -120,7 +120,7 @@ public class Handoff(private val library: Library, private val controller: Playe
         }
         prepared = Prepared(key, newest)
         // TODO(#148): a handed-off comic should open the reader on its page; that needs the one opener, so for now it is only never sought as time
-        val start = if (Progress.seeksByTime(newest.item.type)) expected(newest) else null
+        val start = if (newest.item.type.seeksByTime) expected(newest) else null
         controller.prepare(newest.item.toPlayItem(), start)
         return newest.deviceName
     }

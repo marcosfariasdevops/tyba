@@ -54,6 +54,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.OpensIn
+import io.gitlab.marcosfariasdev.tyba.core.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
@@ -122,7 +124,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
 
     val series = info?.series
     val sections = series?.sections.orEmpty()
-    val terms = series?.let { Terms.of(it) } ?: Terms.of(ContentType.VIDEO)
+    val terms = series?.let { Terms.of(it) } ?: Terms.of(tracked?.type ?: ContentType.VIDEO)
     val section = sections.firstOrNull { it.id == savedSection } ?: sections.firstOrNull()
     val pages = remember(route) { mutableStateMapOf<String, SectionPage>() }
     val inFlight = remember(route) { mutableSetOf<String>() }
@@ -196,7 +198,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         target?.let { t ->
                             val label = t.entry?.let { entryLabel(terms, it.section, it.number) }
-                            val comic = t.type == ContentType.COMIC
+                            val comic = t.type.opensIn == OpensIn.READER
                             HeaderButton(
                                 if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow,
                                 when {

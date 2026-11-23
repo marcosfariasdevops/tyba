@@ -72,6 +72,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.core.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.core.library.QueueChange
@@ -240,7 +241,7 @@ internal fun Thumbnail(
         // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
         if (url == null || failed) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
         val artAlpha = if (watched) 0.4f else 1f
-        val squareArt = type == ContentType.PODCAST || type == ContentType.MUSIC
+        val squareArt = type.squareArt
         // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
         if (url != null && !failed && squareArt) AsyncImage(
             url, null, Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),

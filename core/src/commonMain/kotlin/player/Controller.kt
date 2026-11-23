@@ -4,7 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
+import io.gitlab.marcosfariasdev.tyba.core.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.cachedSectionEntries
@@ -516,7 +518,7 @@ public class PlayerController(
             val np = _nowPlaying.value
             val target = library.advanceQueue() ?: np?.let { nextEntryItem(it) }
             // why: a comic opens in the reader, which the UI owns; the player stops before it
-            target?.takeIf { it.type != ContentType.COMIC }?.let { start(it, push = true) }
+            target?.takeIf { it.type.opensIn == OpensIn.PLAYER }?.let { start(it, push = true) }
         }.join()
     }
 

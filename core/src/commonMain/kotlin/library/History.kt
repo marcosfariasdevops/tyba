@@ -128,7 +128,7 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
 /** Marked by hand, so it counts even while history is paused: the item's row and its other copies' read finished, and the resume point goes. */
 public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
-    val comic = item.type == ContentType.COMIC
+    val comic = item.type.paged
     // why: a comic's duration column is its page count (ADR 0069), never a length in seconds, and its position is the last page
     val duration = row?.durationMillis ?: if (comic) null else item.durationSeconds?.let { it * 1000 }
     val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
