@@ -63,7 +63,7 @@ internal fun dayLabel(day: HistoryDay): String = when (day) {
 }
 
 @Composable
-internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, tabs: @Composable () -> Unit) {
+internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     val search = rememberBarSearch()
     val query = search.query
     var showStats by rememberSaveable { mutableStateOf(false) }
@@ -82,14 +82,16 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
-    Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.nav_library), search = if (showStats) null else search.spec(stringResource(Res.string.history_search))) {
-            if (!showStats) LayoutAction(library, LayoutScreen.HISTORY, density, width)
-            BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear), { confirmClear = true }, enabled = !entries.isNullOrEmpty())
+    val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(bar.title, bar.onBack, search = if (showStats) null else search.spec(stringResource(Res.string.history_search)), scroll = scroll) {
+            if (!showStats) ViewAction(library, LayoutScreen.HISTORY, density, width)
+            OverflowAction { close ->
+                OverflowItem(stringResource(Res.string.history_clear), Icons.Default.DeleteSweep, enabled = !entries.isNullOrEmpty()) { close(); confirmClear = true }
+            }
         }
-        tabs()
         if (paused) Text(
-            stringResource(Res.string.history_paused_notice), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+            stringResource(Res.string.history_paused_notice), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         HistoryViewChips(showStats, { showStats = it }, period, { period = it })
@@ -99,7 +101,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             return@Column
         }
         val current = entries
-        val layout = density?.let { GridLayout(it, width) }
+        val layout = density?.let { gridLayout(it, width) }
         when {
             layout == null -> {}
             current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
@@ -136,7 +138,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
 @Composable
 private fun HistoryViewChips(showStats: Boolean, onShowStats: (Boolean) -> Unit, period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         FilterChip(!showStats, { onShowStats(false) }, { Text(stringResource(Res.string.history_tab_items)) })
@@ -152,7 +154,7 @@ private fun HistoryViewChips(showStats: Boolean, onShowStats: (Boolean) -> Unit,
 @Composable
 private fun DeviceChips(devices: List<DeviceChoice>, selected: DeviceFilter, onSelect: (DeviceFilter) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         FilterChip(selected == DeviceFilter.All, { onSelect(DeviceFilter.All) }, { Text(stringResource(Res.string.history_device_all)) })

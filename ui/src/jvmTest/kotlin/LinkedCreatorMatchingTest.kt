@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.DismissedLinksPref
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
@@ -39,8 +40,11 @@ class LinkedCreatorMatchingTest {
     fun sourceOrderMovesASourceUp() = runComposeUiTest {
         val lib = testLibrary()
         runBlocking { lib.setSourceOrder(listOf("peertube", "youtube")) }
-        setContent { TestHost(lib, shell = testShell(wide = true)) { SettingsScreen(lib, SettingsSection.SOURCE_ORDER, {}, null) } }
-        onNodeWithContentDescription(s(Res.string.source_order_up, "youtube")).performScrollTo().performClick()
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(lib, SettingsSection.SOURCE_ORDER, {}, null) } }
+        // why: dragging has no test input here, so this is the accessibility path to the same move
+        val up = s(Res.string.source_order_up, "youtube")
+        val actions = onNodeWithTag("source-order-youtube").performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        runOnUiThread { actions.first { it.label == up }.action() }
         waitUntil(timeoutMillis = 5_000) { runBlocking { lib.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
     }
 

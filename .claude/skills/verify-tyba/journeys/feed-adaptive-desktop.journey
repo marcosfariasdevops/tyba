@@ -1,0 +1,10 @@
+size desktop
+# Feed on a large desktop window: expanded rail, chips with Source and Hide watched, View holds only Layout
+expect Feed
+shot feed-expanded-rail
+tag rail-menu
+shot feed-collapsed-rail
+tag rail-menu
+desc View
+expect Columns
+shot feed-view-menu

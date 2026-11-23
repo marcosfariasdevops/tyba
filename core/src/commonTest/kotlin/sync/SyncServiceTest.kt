@@ -3,7 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.core.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.core.library.Retention
 import io.gitlab.marcosfariasdev.tyba.core.library.history
+import io.gitlab.marcosfariasdev.tyba.core.library.pruneHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
@@ -111,6 +114,21 @@ class SyncServiceTest {
         val session = eventually { b.library.db.watchSessions().list().singleOrNull() }
         assertEquals(a.id(), session.deviceId)
         assertEquals(listOf("v"), b.library.history(device = DeviceFilter.On(a.id())).first().map { it.itemId })
+    }
+
+    @Test fun prunedHistoryRowsAreDeletedOnThePeerToo() = runBlocking<Unit> {
+        val a = node("Desktop")
+        val b = node("Phone")
+        pair(a, b)
+        val day = 24L * 60 * 60 * 1000
+        a.library.db.history().upsert(HistoryEntry("yt", "old", ContentType.VIDEO, "old", "u", lastWatchedAtMillis = 1_000))
+        a.library.db.history().upsert(HistoryEntry("yt", "new", ContentType.VIDEO, "new", "u", lastWatchedAtMillis = 400 * day))
+        eventually { b.library.db.history().get("yt", "old") }
+        eventually { b.library.db.history().get("yt", "new") }
+        a.library.set(HistoryKeepPref, Retention.DAYS_30)
+        assertEquals(1, a.library.pruneHistory(nowMillis = 401 * day))
+        eventually<Boolean> { (b.library.db.history().get("yt", "old") == null).takeIf { it } }
+        assertNotNull(b.library.db.history().get("yt", "new"))
     }
 
     @Test fun bothSidesShowThePeersAddress() = runBlocking<Unit> {

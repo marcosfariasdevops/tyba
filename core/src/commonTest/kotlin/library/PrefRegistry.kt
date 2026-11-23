@@ -67,7 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
  */
 /** The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs]. */
 internal val CoreFamilies: Set<String> = setOf(
-    "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref",
+    "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentSortPref", "SettingsKt.commentsPref",
     "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref",
@@ -77,11 +77,11 @@ internal val AllPrefs: List<Pref<*>> by lazy {
     listOf(
         ThemePalettePref, ThemeModePref,
         HighContrastPref, AnimationsPref, ColorCorrectionPref, ColorCorrectionIntensityPref, ColorCorrectionScopePref,
-        UiLayoutPref, GesturesPref,
+        UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
         SearchTriggerPref, searchKeyPref(SAMPLE_ID),
         AutoBackupFolderPref, AutoBackupLastPref,
-        HistoryPausedPref, AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
+        HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID),
         HideWatchedPref, SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref,

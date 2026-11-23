@@ -46,6 +46,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
@@ -202,11 +204,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             "feed-1" to FeedDensity(columns = 1), "feed-2" to FeedDensity(columns = 2), "feed-3" to FeedDensity(columns = 3),
             "feed-4" to FeedDensity(columns = 4), "feed-list" to FeedDensity.LIST,
         ).forEach { (name, d) -> shot(name, steps = density(d)) }
-        shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("Layout") }
-        shot("feed-layout-menu") { clickDesc("Layout") }
+        shot("layout-dialog") { e -> density(FeedDensity(list = true, columns = 2))(this, e); clickDesc("View") }
         shot("feed-archive-card", steps = prefs(setting(ArchiveCardPref, false)))
-        shot("feed-filter-sheet") { clickDesc("Filter") }
         shot("feed-item-menu") { clickDesc("More") }
+        shot("feed-source-menu") { onNodeWithTag("feed-source-chip").performClick() }
+        shot("feed-overflow") { clickDesc("More options") }
+        if (sizeName == "tablet") shot("rail-layout", steps = prefs(setting(UiLayoutPref, UiLayout.TABLET)))
         if (sizeName == "desktop") shot("feed-hover-card") {
             val card = onAllNodes(hasContentDescription("Episode 112", substring = true) and hasClickAction()).onFirst()
             card.performMouseInput { moveTo(center); moveBy(Offset(3f, 3f)); moveBy(Offset(-2f, 1f)) }
@@ -229,13 +232,14 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("groups-category-channels") { e -> prefs(byChannel)(this, e); openGroups(); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
         shot("groups-item-menu") { openGroups(); clickDesc("More") }
         shot("group-editor") { openGroups(); click("Retro") }
-        shot("group-editor-new") { openGroups(); clickDesc("New group") }
+        shot("group-editor-new") { openGroups(); onNodeWithTag("create-fab").performClick() }
         shot("group-editor-discard") { openGroups(); click("Retro"); type("New "); clickDesc("Back") }
         shot("library-queue") { library("Queue") }
         shot("library-queue-playing") { e -> library("Queue"); e.ui.controller.open(item("rss", "p1")) }
         shot("library-history") { library("History") }
         shot("library-history-list") { e -> density(FeedDensity.LIST, LayoutScreen.HISTORY)(this, e); library("History") }
-        shot("library-history-search") { library("History"); clickDesc("Search history"); type("build") }
+        // why: the bar's field opens the search view, whose own field takes the text
+        shot("library-history-search") { library("History"); onAllNodes(hasSetTextAction()).onLast().performClick(); settle(); type("build") }
         shot("library-history-item-menu") { library("History"); clickDesc("More") }
         shot("library-history-stats") { library("History"); click("Stats") }
         shot("library-history-stats-month") { library("History"); click("Stats"); click("30 days") }
@@ -375,7 +379,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-playlists") { library("Playlists"); expectCard("Disliked") }
         shot("library-playlist-open") { library("Playlists"); playlist("Retro computing"); expectText("Shuffle") }
         shot("library-playlist-synced") { library("Playlists"); playlist("Synced starters"); expectText("Sync now") }
-        shot("library-playlist-import") { library("Playlists"); clickDesc("Add from link"); expectText("Add a playlist from a link") }
+        shot("library-playlist-import") { library("Playlists"); onNodeWithTag("create-fab").performClick(); click("Add from link"); expectText("Add a playlist from a link") }
         shot("settings-integrations-ryd") { e ->
             e.seed(setting(IntegrationSwitch.RYD.pref, true))
             settings("Third-party integrations")

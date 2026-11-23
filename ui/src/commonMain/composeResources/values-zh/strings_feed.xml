@@ -31,6 +31,10 @@
     <string name="item_menu_queue">队列</string>
     <string name="item_menu_queued">已加入</string>
     <string name="item_menu_later">稍后</string>
+    <string name="item_menu_audio_only">仅音频</string>
+    <string name="item_menu_more_downloads">更多下载选项</string>
     <string name="item_menu_save">保存</string>
     <string name="feed_frequency_help">按频道近期上传的常见间隔分组：每天（一天半以内）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的频道。</string>
+    <string name="feed_view">视图</string>
+    <string name="feed_filter_sources_count">%1$d 个来源</string>
 </resources>

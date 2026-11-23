@@ -30,6 +30,7 @@
     <string name="queue_up_next">A seguir</string>
     <string name="queue_empty">A fila está vazia. Use “Adicionar à fila” em qualquer item.</string>
     <string name="queue_remove">Remover da fila</string>
+    <string name="queue_removed">Removido da fila</string>
     <string name="player_downloading">Baixando</string>
     <string name="player_downloaded">Baixado</string>
     <string name="player_download_unavailable">Download indisponível</string>
@@ -42,6 +43,7 @@
     <string name="queue_already_next">Já será reproduzido a seguir</string>
     <string name="queue_clear_title">Limpar a fila?</string>
     <string name="player_volume">Volume</string>
+    <string name="player_brightness">Brilho</string>
     <string name="player_mute">Silenciar</string>
     <string name="player_unmute">Ativar som</string>
     <string name="player_settings">Configurações</string>

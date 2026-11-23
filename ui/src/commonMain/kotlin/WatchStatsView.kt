@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material3.Card
@@ -122,7 +122,7 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 840.dp
+        val wide = paneSizeClass(maxWidth).atLeastExpanded
         val top = current.channels.first().watchedMillis
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (wide) Spacing.xl else Spacing.gutter, vertical = Spacing.sm)) {
             item("tiles") { Tiles(current, period, report, wide) }
@@ -286,7 +286,7 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
                 Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }, contentAlignment = Alignment.BottomCenter) {
                     Box(
                         Modifier.fillMaxWidth().fillMaxHeight((b.millis.toFloat() / max).coerceAtLeast(0.02f))
-                            .background(if (b.millis > 0) filled else empty, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
+                            .background(if (b.millis > 0) filled else empty, MaterialTheme.shapes.extraSmall.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)),
                     )
                 }
             }
@@ -323,8 +323,8 @@ private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long, o
                 Text(watchTime(c.watchedMillis), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(4.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(2.dp))) {
-                    Box(Modifier.fillMaxWidth(c.watchedMillis.toFloat() / top).fillMaxHeight().background(color, RoundedCornerShape(2.dp)))
+                Box(Modifier.weight(1f).height(4.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
+                    Box(Modifier.fillMaxWidth(c.watchedMillis.toFloat() / top).fillMaxHeight().background(color, CircleShape))
                 }
                 Muted(
                     pluralStringResource(Res.plurals.stats_channel_line, c.items, "$percent%", c.items),

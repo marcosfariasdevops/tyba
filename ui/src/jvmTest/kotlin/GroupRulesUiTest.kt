@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.GroupBan
+import io.gitlab.marcosfariasdev.tyba.core.library.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -13,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import kotlin.test.assertFalse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -70,7 +72,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha, cafe))
             library.createGroup("Pick", members = listOf(lofi.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, id) {} } }
+        setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("group-editor-list").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("channel-row"))
         waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isNotEmpty() }
@@ -86,6 +88,76 @@ class GroupRulesUiTest {
     }
 
     @Test
+    fun editorChipsCombineAndALeftOutMatchShowsDimmedWithItsGroup() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        val study = Subscription("rss", "https://h/study", "Lofi study")
+        val other = Subscription("rss", "https://h/other", "Other")
+        val (studyGroup, chill) = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha, study, other))
+            val sg = library.createGroup("Study", members = listOf(study.key))
+            sg to library.createGroup("Chill", rule = GroupRule(name, "lofi"), banned = listOf(alpha.key))
+        }
+        setContent { TestHost(library) { GroupEditorScreen(library, chill, onDone = {}) } }
+        waitUntil { onAllNodesWithTag("rule-exclude").fetchSemanticsNodes().isNotEmpty() }
+        val studyChip = hasText("Study") and hasAnyAncestor(hasTestTag("rule-exclude"))
+        onNodeWithTag("group-editor-list").performScrollToNode(studyChip)
+        onNode(studyChip).performClick().assertIsSelected()
+        onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("filter-matched"))
+        onNodeWithTag("filter-matched").assertIsSelected()
+        onNodeWithTag("filter-added").assertIsSelected()
+        onNodeWithTag("filter-banned").assertIsNotSelected()
+        fun rowNames() = onAllNodesWithTag("channel-row").fetchSemanticsNodes().map { n -> n.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.joinToString { it.text } }
+        fun shows(n: String) = rowNames().any { n in it }
+        onNodeWithTag("group-editor-list").performScrollToNode(hasText("Lofi study", substring = true))
+        waitUntil { onAllNodesWithTag("left-out", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("left-out", useUnmergedTree = true).assertTextEquals(s(Res.string.groups_left_out_in, "Study"))
+        onNodeWithTag("selected-count").assertTextEquals(s(Res.string.groups_selected_count, 1))
+        onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("filter-matched"))
+        onNodeWithTag("filter-matched").performClick()
+        waitUntil { !shows("Lofi") }
+        assertEquals(1, rowNames().size)
+        assertTrue(shows("Other"))
+        onAllNodesWithTag("banned-row").assertCountEquals(0)
+        onNodeWithTag("filter-banned").performClick()
+        onNodeWithTag("banned-row").onChildren().filterToOne(hasText("Alpha")).assertExists()
+        onNodeWithText(s(Res.string.common_save)).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { db.groups().exclusionsOf(chill).isNotEmpty() } }
+        assertEquals(listOf(GroupExclusion(chill, studyGroup)), runBlocking { db.groups().exclusionsOf(chill) })
+    }
+
+    @Test
+    fun openingAChannelFromTheEditorAndComingBackKeepsTheDraft() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
+            library.createGroup("Chill", rule = GroupRule(name, "lofi"))
+        }
+        setContent { App(library, testPlayerUi(library)) }
+        val subscriptions = hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(subscriptions).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(subscriptions).onFirst().performClick()
+        val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(Res.string.subs_manage_groups))) and hasClickAction()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(manage).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(manage).onFirst().performClick()
+        val group = hasTestTag("group-row") or hasTestTag("group-card")
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(group).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(group).onFirst().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasSetTextAction() and hasText("Chill")).performTextReplacement("Chill draft")
+        onNodeWithTag("rule-text").performTextReplacement("lofi, alpha")
+        onNodeWithTag("group-editor-list").performScrollToNode(hasContentDescription(s(Res.string.groups_open_channel, alpha.name)))
+        onNodeWithContentDescription(s(Res.string.groups_open_channel, alpha.name)).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isEmpty() }
+        onAllNodesWithContentDescription(s(Res.string.nav_back)).onFirst().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("group-editor-list").performScrollToNode(hasSetTextAction() and hasText("Chill draft"))
+        onNodeWithTag("rule-text").assertTextContains("lofi, alpha")
+        assertFalse(runBlocking { db.groups().list().any { it.name == "Chill draft" } })
+    }
+
+    @Test
     fun editorPreviewsTheRuleShowsARegexErrorAndUnbans() = runComposeUiTest {
         val db = testDatabase()
         val library = testLibrary(db)
@@ -93,7 +165,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.createGroup("Lofi", rule = GroupRule(name, "nothing yet"), banned = listOf(alpha.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, id) {} } }
+        setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("rule-text").performTextReplacement("lofi")
         onNodeWithText(s(Res.string.groups_rule_matching, 1)).assertExists()
@@ -102,8 +174,8 @@ class GroupRulesUiTest {
         onNodeWithText(s(Res.string.groups_rule_matching, 0)).assertExists()
         waitUntil { onAllNodesWithText(s(Res.string.groups_rule_invalid, ""), substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("rule-text").performTextReplacement("^lo")
-        onNodeWithTag("group-editor-list").performScrollToNode(hasText(s(Res.string.groups_banned, 1)))
-        onNodeWithText(s(Res.string.groups_banned, 1)).performClick()
+        onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("filter-banned"))
+        onNodeWithTag("filter-banned").performClick()
         onNodeWithTag("group-editor-list").performScrollToNode(hasContentDescription(s(Res.string.groups_unban_a11y, alpha.name)))
         onNodeWithContentDescription(s(Res.string.groups_unban_a11y, alpha.name)).performClick()
         onNodeWithText(s(Res.string.common_save)).performClick()

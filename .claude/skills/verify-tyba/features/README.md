@@ -1,0 +1,35 @@
+# Tyba verification map
+
+This directory is the maintained list of Tyba's user-facing features and how to prove each one. Read this index, pick the feature file, then run or adapt its journey with `../scripts/journey.sh`. SKILL.md has the command reference.
+
+## Baseline preconditions
+
+- A journey seeds its own throwaway library, `seed showcase` by default (see SKILL.md, Seed data), and runs at `size desktop`, 1440×900, unless the file says otherwise.
+- Each run owns `build/verify/<run>/`. Two runs never share state, so journeys may run side by side; Gradle queues them on `/tmp/tyba-gradle.lock`.
+- A live check runs only on an instance that `live.sh start <name>` started and that `live.sh doctor <name>` reports as up. Never use the user's own Tyba window.
+
+## Driving conventions
+
+- Move through the app by what the user sees: visible text (`click`), icon descriptions (`desc`), card titles (`card`). Read the handle names from a `shot`'s `.tree.txt`; don't guess them.
+- Labels are English unless the journey switched the language. After a switch, use the translated labels, for example `设置` for Settings.
+- Copy commands literally. Labels with an ellipsis use the real character: `Save to playlist…`.
+
+## Proof and skip reporting
+
+- Report the run dir, the transcript's PASS line, and the PNGs that show the action and the result.
+- For a mutation, add a second view in the app and a `sql.py` query on `library.db`.
+- Name the stand-in when a claim touches it: the fake engine for playback, the fake download host for downloads, offline start-up for refresh. Hand those to the live path or to the user's Flatpak test, and never report them as verified by a journey.
+- If an entry point can't be reached, report the command tried and the missing precondition. Do not prove it through another entry point and call it covered.
+
+## Feature entry contract
+
+Each feature file starts with an H1 and one paragraph on the user-visible behaviour, followed by exactly four H2s in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with journey.sh` (opening with `Preconditions:`, then labelled bullets that pair a user action, its journey commands and what must show), and `Gotchas`.
+
+## Features
+
+- [Browse and search](./browse-search.md): searching your sources, the results grid, a result's menu.
+- [Subscriptions and groups](./subscriptions.md): subscribing from a result into a group, the Subscriptions screen, group chips. **Proven end to end** (`journeys/browse-subscribe.journey`).
+- [Feed](./feed.md): the seeded feed, group and type chips, the filter sheet, layout.
+- [Library](./library.md): Queue, History with Stats, Bookmarks, Downloads, Playlists.
+- [Player](./player.md): opening an item, Like, Save to playlist, the side tabs.
+- [Settings](./settings.md): extension pages, language switch, the other categories.

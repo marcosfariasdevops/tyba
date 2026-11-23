@@ -71,6 +71,7 @@ private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow
 /** Feed › Hide watched: leaves out items whose history says finished. */
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
 
+
 private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean)
 
 // why: the DAO takes a flag per set, because an empty set means "any" and not "none"; this maps the filter to them once

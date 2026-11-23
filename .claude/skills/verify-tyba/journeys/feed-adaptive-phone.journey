@@ -1,0 +1,7 @@
+size phone
+# Feed on a compact window: bottom bar, View lifts the layout options as a bottom sheet
+expect Feed
+shot feed
+desc View
+expect Columns
+shot view-sheet

@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material3.adaptive.Posture
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SnackbarHostState
@@ -17,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
@@ -33,7 +40,7 @@ internal fun testFixture(db: TybaDatabase = testDatabase()): AppFixture = AppFix
 
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
-private class FakePlatform(override val engine: PlayerEngine) : PlayerPlatform {
+private class FakePlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
     override val windowMode: WindowMode = FakeWindowMode()
     override val screenshots = Screenshots { null }
@@ -49,21 +56,30 @@ internal class FakeWindowMode : WindowMode {
     override fun exitPictureInPicture() { _pip.value = false }
 }
 
-internal fun testPlayerUi(library: Library): PlayerUi {
+internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
     val f = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
-    return PlayerUi(library, f.controller, FakePlatform(f.engine), f.downloads)
+    return PlayerUi(library, f.controller, FakePlatform(f.engine, levels), f.downloads)
 }
 
+/** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */
 internal fun testShell(
     rail: Boolean = false,
-    wide: Boolean = false,
-    topNav: Boolean = false,
+    expanded: Boolean = false,
+    large: Boolean = false,
     stack: ListStack = ListStack(),
     openChannel: (ChannelRoute) -> Unit = {},
 ): Shell {
     stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
-    val layout = when { rail -> NavLayout.RAIL; topNav -> NavLayout.TOP; else -> NavLayout.BOTTOM }
-    return Shell(Navigator(stack, PlayerSheet()::expanded).also { it.layout = layout }, layout, wide)
+    val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
+    val info = when { large -> windowInfo(1400, 900); rail || expanded -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
+    return Shell(Navigator(stack, PlayerSheet()::expanded), suite, info)
+}
+
+/** Material's V2 window classes for a window of [widthDp] by [heightDp], as `currentWindowAdaptiveInfoV2` computes them. */
+internal fun windowInfo(widthDp: Int, heightDp: Int): WindowAdaptiveInfo {
+    val minWidth = listOf(0, 600, 840, 1200, 1600).last { widthDp >= it }
+    val minHeight = listOf(0, 480, 900).last { heightDp >= it }
+    return WindowAdaptiveInfo(WindowSizeClass(minWidth.toFloat(), minHeight.toFloat()), Posture())
 }
 
 @Composable
@@ -72,13 +88,15 @@ internal fun TestHost(
     accessibility: Accessibility = Accessibility(),
     shell: Shell = testShell(),
     desktop: Boolean = false,
+    levels: Levels = VideoDim(),
     content: @Composable () -> Unit,
 ) = TybaTheme(accessibility) {
-    val player = remember(library) { testPlayerUi(library) }
+    val player = remember(library) { testPlayerUi(library, levels) }
     CompositionLocalProvider(
         LocalPlayerUi provides player,
         LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
         LocalDesktop provides desktop,
         LocalShell provides shell,
+        LocalGridMargin provides shell.window.windowMargin,
     ) { Surface { content() } }
 }

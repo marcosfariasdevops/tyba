@@ -41,7 +41,7 @@ class AppLockScreenTest {
         setContent { TestHost(library) { LockScreen(library, LockUi(lock, auth)) } }
 
     private fun ComposeUiTest.settings(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent {
-        TestHost(library, shell = testShell(wide = true)) {
+        TestHost(library, shell = testShell(expanded = true)) {
             CompositionLocalProvider(LocalLock provides LockUi(lock, auth)) { SettingsScreen(library, SettingsSection.APP_LOCK, {}, null) }
         }
     }

@@ -19,13 +19,21 @@ kotlin {
         androidResources { enable = true }
     }
     sourceSets {
-        all { languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi") }
+        all {
+            languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+            // why: ADR 0046, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
+            languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
+        }
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)
             // why: :android and :desktop draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(compose.foundation)
             implementation(libs.material3)
+            implementation(libs.material3.navigation.suite)
+            implementation(libs.adaptive)
+            implementation(libs.adaptive.layout)
+            implementation(libs.adaptive.navigation)
             implementation(libs.materialkolor)
             implementation(compose.components.resources)
             implementation(libs.navigation.compose)

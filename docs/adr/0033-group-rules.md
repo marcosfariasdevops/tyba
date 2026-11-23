@@ -1,6 +1,6 @@
 # 0033: A group is a rule, channels added by hand and channels banned
 
-Status: accepted, 2026-11-21. Supersedes [ADR 0029](0029-smart-groups.md).
+Status: accepted, 2026-11-21. Supersedes [ADR 0029](0029-smart-groups.md). Amended by [0042](0042-group-exclusions.md): a rule can leave out the channels of other groups.
 
 ## Context
 ADR 0029 gave a user group three ways to choose channels: all channels, a chosen list, or the channels whose name matches. A name-match group could not take one more channel by hand, nor leave out one it matched, and the Groups dialogs could not tick it. Names alone also miss channels whose topic is only in their description, tags or the categories of their videos.

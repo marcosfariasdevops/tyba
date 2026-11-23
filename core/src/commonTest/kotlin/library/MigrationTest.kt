@@ -205,6 +205,21 @@ class MigrationTest {
         }
     }
 
+    @Test fun v25To26KeepsGroupsWithNoExclusionsAndDeletingOneCascades() = runBlocking<Unit> {
+        val file = fileAt(25) {
+            execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, ruleFields, ruleText) VALUES (5, 'Chill', 0, '', '', 0, 'NAME', 'lofi')")
+            execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels) VALUES (6, 'Study', 1, '', '', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        assertEquals(listOf(5L, 6L), db.groups().list().map { it.id })
+        assertEquals(emptyList(), db.groups().listExclusions())
+        db.groups().addExclusions(listOf(GroupExclusion(5, 6)))
+        db.groups().delete(6)
+        assertEquals(emptyList(), db.groups().listExclusions())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v19To20GivesIdsUniqueAcrossDevices() = runBlocking<Unit> {
         val file = fileAt(19) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c', 'C', 1)")

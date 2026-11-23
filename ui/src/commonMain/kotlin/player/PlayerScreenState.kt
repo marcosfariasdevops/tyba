@@ -48,16 +48,14 @@ internal class PlayerScreenState(
     private val player: PlayerUi,
     private val scope: CoroutineScope,
     private val onCollapse: () -> Unit,
-    panelOpen: Boolean = true,
     private val now: () -> Long = TimeSource.Monotonic.markNow().let { mark -> { mark.elapsedNow().inWholeMilliseconds } },
 ) {
     private val controller get() = player.controller
     private val engine get() = player.platform.engine
     private val windowMode get() = player.platform.windowMode
 
+    /** Theater hides the side panel while on, and leaves the panel's own open state as it is. */
     var theater by mutableStateOf(false); private set
-    /** The side or stacked panel; theater leaves it as it is and only hides it while on. */
-    var panelOpen by mutableStateOf(panelOpen); private set
     var showStats by mutableStateOf(false); private set
     var menu by mutableStateOf<Menu?>(null)
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
@@ -66,6 +64,9 @@ internal class PlayerScreenState(
     var touch by mutableStateOf(false); private set
     /** The volume a drag on the video is setting, while one is in progress. */
     var dragVolume by mutableStateOf<Float?>(null); private set
+
+    /** The brightness a drag on the video is setting, while one is in progress. */
+    var dragBrightness by mutableStateOf<Float?>(null); private set
     /** The play or pause badge after a click: true for play. */
     var flash by mutableStateOf<Boolean?>(null); private set
     /** The double-tap seek total in ms, shown on its side while taps keep coming. */
@@ -101,13 +102,12 @@ internal class PlayerScreenState(
 
     fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
     fun toggleTheater() { theater = !theater }
-    fun togglePanel() { panelOpen = !panelOpen }
 
     /** The tab the panel should switch to, set by [showChapters] and cleared by the panel once it has switched. */
     var requestedTab by mutableStateOf<PanelTab?>(null); private set
 
-    /** A seek by chapter switches an open panel to its chapters; a closed panel stays closed. */
-    fun showChapters() { if (panelOpen) requestedTab = PanelTab.CHAPTERS }
+    /** A seek by chapter switches the panel to its chapters; the screen asks only while the panel is open, so a closed panel stays closed. */
+    fun showChapters() { requestedTab = PanelTab.CHAPTERS }
 
     fun tabShown() { requestedTab = null }
     fun toggleStats() { showStats = !showStats }
@@ -170,14 +170,28 @@ internal class PlayerScreenState(
         }
     }
 
-    /** A volume drag by [fraction] of the video's height. */
-    fun dragVolume(fraction: Float) {
-        val v = ((dragVolume ?: shownVolume(engine.state.value)) + fraction).coerceIn(0f, 1f)
+    /** A volume drag by [fraction] of the video's height; [system] moves the system's volume, where there is one, with the player at 100%. */
+    fun dragVolume(fraction: Float, system: Boolean = false) {
+        val levels = player.platform.levels
+        val systemLevel = if (system) levels.systemVolume() else null
+        val v = dragLevel(dragVolume ?: systemLevel ?: shownVolume(engine.state.value), fraction)
         dragVolume = v
-        controller.setVolume(v)
+        if (systemLevel == null) controller.setVolume(v)
+        else {
+            if (shownVolume(engine.state.value) != 1f) controller.setVolume(1f)
+            levels.setSystemVolume(v)
+        }
     }
 
-    fun endVolumeDrag() { dragVolume = null }
+    /** A brightness drag by [fraction] of the video's height; [system] writes the system's brightness where the app may. */
+    fun dragBrightness(fraction: Float, system: Boolean = false) {
+        val levels = player.platform.levels
+        val v = dragLevel(dragBrightness ?: levels.brightness(system), fraction)
+        dragBrightness = v
+        levels.setBrightness(v, system)
+    }
+
+    fun endLevelDrag() { dragVolume = null; dragBrightness = null }
 
     private fun updateAutoHide(next: ControlsAutoHide) {
         val before = autoHide.hideAt

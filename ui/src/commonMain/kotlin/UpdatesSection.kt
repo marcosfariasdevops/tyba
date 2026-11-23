@@ -34,7 +34,7 @@ private val roundFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDI
 
 /** The uploads that notified, or would have, grouped by the refresh round that saw them; opening one marks it read. */
 @Composable
-internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, tabs: @Composable () -> Unit) {
+internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     // why: null until the first query answers, so the first frame is a skeleton and not "no updates"
     val rounds by remember { library.updateRounds() }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
@@ -43,26 +43,28 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     val unread = rounds?.sumOf { it.unread } ?: 0
 
-    Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.nav_library)) {
+    val scroll = rememberBarScroll()
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(bar.title, bar.onBack, scroll = scroll) {
             BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.markAllUpdatesRead() } }, enabled = unread > 0)
         }
-        tabs()
         val current = rounds
-        val layout = density?.let { GridLayout(it, width) }
-        when {
-            layout == null -> {}
-            current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
-            current.isEmpty() -> EmptyState(Icons.Default.Notifications, stringResource(Res.string.updates_empty))
-            else -> MediaGrid(layout, gridState) {
-                current.forEach { round ->
-                    sectionHeader("round/${round.atMillis}", layout) { roundFormat.format(Instant.ofEpochMilli(round.atMillis).atZone(ZoneId.systemDefault())) }
-                    items(round.entries, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e ->
-                        val item = remember(e) { e.toPlayItem() }
-                        MediaEntry(
-                            item, { scope.launch { library.markUpdateRead(e.source, e.itemId) }; onPlay(item) }, layout,
-                            badge = if (e.readAtMillis == null) stringResource(Res.string.updates_new) else null,
-                        )
+        val layout = density?.let { gridLayout(it, width) }
+        RoundRefreshBox(library) {
+            when {
+                layout == null -> {}
+                current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+                current.isEmpty() -> EmptyState(Icons.Default.Notifications, stringResource(Res.string.updates_empty))
+                else -> MediaGrid(layout, gridState) {
+                    current.forEach { round ->
+                        sectionHeader("round/${round.atMillis}", layout) { roundFormat.format(Instant.ofEpochMilli(round.atMillis).atZone(ZoneId.systemDefault())) }
+                        items(round.entries, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e ->
+                            val item = remember(e) { e.toPlayItem() }
+                            MediaEntry(
+                                item, { scope.launch { library.markUpdateRead(e.source, e.itemId) }; onPlay(item) }, layout,
+                                badge = if (e.readAtMillis == null) stringResource(Res.string.updates_new) else null,
+                            )
+                        }
                     }
                 }
             }

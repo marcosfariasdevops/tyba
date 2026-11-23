@@ -161,10 +161,12 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val width = maxWidth
-    Column(Modifier.fillMaxSize()) {
+    val scroll = rememberBarScroll()
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(
             stringResource(Res.string.nav_subscriptions),
             onBack,
+            scroll = scroll,
             filters = {
                 if (!groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
                     listOfNotNull(
@@ -174,51 +176,57 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 )
             },
         ) {
-            LayoutAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
-            BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups, text = stringResource(Res.string.subs_groups_short))
+            ViewAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
+            BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
         }
-        when {
-            loaded == null || rows == null -> {}
-            subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
-            shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
-            else -> LazyVerticalGrid(
-                GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
-                Modifier.fillMaxSize(),
-                gridState,
-                contentPadding = PaddingValues(start = Spacing.sm, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
-            ) {
-                if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
-                items(rows, key = { it.key }) { row ->
-                    var menu by remember { mutableStateOf(false) }
-                    when (row) {
-                        is SubscriptionRow.Single -> {
-                            val sub = row.subscription
-                            val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
-                                ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
-                                sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                            val open = { shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
-                            Box {
-                                if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
-                                else ChannelCell(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
-                                ChannelMenu(menu, { menu = false }, sub, { groupsFor = listOf(sub.key) }, { linkFor = sub }, { unsubFor = sub }, library)
+        RoundRefreshBox(library) {
+            when {
+                loaded == null || rows == null -> {}
+                subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
+                shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
+                else -> {
+                // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
+                val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
+                LazyVerticalGrid(
+                    GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
+                    Modifier.fillMaxSize(),
+                    gridState,
+                    contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
+                ) {
+                    if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
+                    items(rows, key = { it.key }) { row ->
+                        var menu by remember { mutableStateOf(false) }
+                        when (row) {
+                            is SubscriptionRow.Single -> {
+                                val sub = row.subscription
+                                val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                                    ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
+                                    sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
+                                val open = { shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+                                Box {
+                                    if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
+                                    else ChannelCell(sub, label, categoriesOf[sub.key], Modifier.menuGestures(row.key, { menu = true }, open))
+                                    ChannelMenu(menu, { menu = false }, sub, { groupsFor = listOf(sub.key) }, { linkFor = sub }, { unsubFor = sub }, library)
+                                }
                             }
-                        }
-                        is SubscriptionRow.Linked -> {
-                            val c = row.creator
-                            val open = { shell.nav.openCreator(CreatorRoute(c.id, c.name)) }
-                            Box {
-                                CreatorEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
-                                DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(stringResource(Res.string.creator_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
-                                    DropdownMenuItem(
-                                        { Text(stringResource(Res.string.subs_groups_menu)) },
-                                        { menu = false; groupsFor = c.keys },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
-                                    )
+                            is SubscriptionRow.Linked -> {
+                                val c = row.creator
+                                val open = { shell.nav.openCreator(CreatorRoute(c.id, c.name)) }
+                                Box {
+                                    CreatorEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
+                                    DropdownMenu(menu, { menu = false }) {
+                                        DropdownMenuItem({ Text(stringResource(Res.string.creator_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
+                                        DropdownMenuItem(
+                                            { Text(stringResource(Res.string.subs_groups_menu)) },
+                                            { menu = false; groupsFor = c.keys },
+                                            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -349,19 +357,13 @@ private fun ChannelCell(sub: Subscription, label: String, categories: Set<String
 }
 
 @Composable
-private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) {
-    Row(
-        Modifier.testTag("channel-row").fillMaxWidth().then(gestures).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ChannelAvatar(sub, Sizes.avatar)
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-            Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        categories?.let { CategoryIcons(it) }
-    }
-}
+private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) = GridListItem(
+    headline = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    modifier = Modifier.testTag("channel-row").then(gestures),
+    supporting = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    leading = { ChannelAvatar(sub, Sizes.avatar) },
+    trailing = categories?.let { { CategoryIcons(it) } },
+)
 
 /** A linked creator in the list: its avatar and name, and its members' source icons where a channel shows its source. */
 @Composable
@@ -372,16 +374,12 @@ private fun CreatorEntry(library: Library, c: CreatorView, list: Boolean, gestur
             Text(stringResource(Res.string.creator_sources, c.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
-    if (list) Row(
-        Modifier.testTag("creator-row").fillMaxWidth().then(gestures).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) }
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-            Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            line()
-        }
-    } else Column(
+    if (list) GridListItem(
+        headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.testTag("creator-row").then(gestures),
+        supporting = line,
+        leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
+    ) else Column(
         Modifier.testTag("creator-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

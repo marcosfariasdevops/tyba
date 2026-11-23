@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.ui.paneSizeClass
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.ui.TopEdgeTitleBar
@@ -13,8 +16,7 @@ import androidx.compose.foundation.layout.size
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.ui.Scrim
-import io.gitlab.marcosfariasdev.tyba.ui.ThemedSnackbarHost
-import androidx.compose.foundation.shape.RoundedCornerShape
+import io.gitlab.marcosfariasdev.tyba.ui.LocalNotices
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
@@ -34,6 +36,32 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.AdaptStrategy
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.DockedEdge
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberDragToResizeState
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.ui.levitatedSheet
+import io.gitlab.marcosfariasdev.tyba.ui.windowMargin
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
@@ -43,10 +71,16 @@ import io.gitlab.marcosfariasdev.tyba.ui.Avatar
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.material.icons.filled.BrightnessMedium
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.core.library.SystemVolumePref
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
@@ -148,15 +182,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
-import kotlin.math.roundToInt
 import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import kotlinx.coroutines.launch
@@ -168,6 +199,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.BookmarkNoteDialog
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
     val reduce = reduceMotion()
@@ -179,11 +211,40 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     val fullscreen by platform.windowMode.fullscreen.collectAsState()
     val inPip by platform.windowMode.inPictureInPicture.collectAsState()
     val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
-    val snackbar = remember { SnackbarHostState() }
+    val levels = platform.levels
+    val systemVolume = rememberPref(player.library, SystemVolumePref).value
+    val systemBrightness = rememberPref(player.library, SystemBrightnessPref).value
+    DisposableEffect(levels, systemBrightness) {
+        levels.playerShown(true, systemBrightness)
+        onDispose { levels.playerShown(false, systemBrightness) }
+    }
+    val notices = LocalNotices.current
+    val snackbar = notices.host
     val scope = rememberCoroutineScope()
     val collapseTo = rememberUpdatedState(onCollapse)
-    val s = rememberSaveable(player, saver = Saver({ it.panelOpen }, { PlayerScreenState(player, scope, { collapseTo.value() }, panelOpen = it) })) {
-        PlayerScreenState(player, scope, { collapseTo.value() })
+    val s = remember(player) { PlayerScreenState(player, scope, { collapseTo.value() }) }
+    // why: the side panel is the supporting pane of Material's supporting-pane layout: beside the video where the window has room for two panes, a bottom sheet under the video otherwise
+    val window = currentWindowAdaptiveInfoV2()
+    val directive = calculatePaneScaffoldDirective(window)
+    val multiPane = directive.maxHorizontalPartitions > 1
+    val sheetSize = rememberDragToResizeState(DockedEdge.Bottom)
+    val panes = rememberSupportingPaneScaffoldNavigator<Nothing>(
+        scaffoldDirective = directive,
+        // why: no scrim, so the video and its controls stay in reach while the sheet is up, as they did beside the panel stacked under the video
+        adaptStrategies = SupportingPaneScaffoldDefaults.adaptStrategies(
+            supportingPaneAdaptStrategy = AdaptStrategy.Levitate(Alignment.BottomCenter, dragToResizeState = sheetSize).onlyIfSinglePane(directive),
+        ),
+        // why: beside the video the panel starts open, as before; on one pane it starts closed so the sheet does not cover the title and actions
+        initialDestinationHistory = remember { if (multiPane) PanelOpen else PanelClosed },
+    )
+    val panelOpen = panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
+    val panelHidden = fullscreen || s.theater
+    val sheetOpen = !multiPane && panelOpen && !panelHidden
+    fun togglePanel() {
+        scope.launch {
+            if (panelOpen) panes.navigateBack(BackNavigationBehavior.PopUntilCurrentDestinationChange)
+            else panes.navigateTo(SupportingPaneScaffoldRole.Supporting)
+        }
     }
     val focus = remember { FocusRequester() }
     val playing = es.playing
@@ -203,7 +264,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
         .focusable()
         .onPreviewKeyEvent { e ->
             s.poke()
-            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { s.collapse(); true } else false
+            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (sheetOpen) togglePanel() else s.collapse(); true } else false
         }
         .playerShortcuts(LocalKeymap.current, s::perform)
 
@@ -214,21 +275,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     }
 
 
-    val actionsHost = remember(player) { PlayerActionsHost(player, scope, snackbar) }
+    val actionsHost = remember(player) { PlayerActionsHost(player, scope, notices) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) { Box(keys.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val sideBySide = maxWidth > Sizes.playerSideWindow
-            val boxW = maxWidth
-            val boxH = maxHeight
-            val n = np
-            if (n != null && !fullscreen && n.showsMusicPlayer) {
-                Column(Modifier.fillMaxSize()) {
-                    if (titleBar) WindowTitleBar()
-                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, s::collapse) }
-                }
-                return@BoxWithConstraints
+        val n = np
+        if (n != null && !fullscreen && n.showsMusicPlayer) {
+            Column(Modifier.fillMaxSize()) {
+                if (titleBar) WindowTitleBar()
+                Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, s::collapse) }
             }
+        } else {
             val drawVideo: @Composable (Modifier) -> Unit = { m ->
                 Box(
                     m.background(Color.Black)
@@ -242,8 +298,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         }
                         .playerGestures(
                             gestures, fullscreen, platform.windowMode::setFullscreen,
-                            onVolumeByHeightFraction = s::dragVolume,
-                            onVolumeEnd = s::endVolumeDrag,
+                            onMinimize = s::collapse,
+                            onVolumeByHeightFraction = { s.dragVolume(it, systemVolume) },
+                            onBrightnessByHeightFraction = { s.dragBrightness(it, systemBrightness) },
+                            onLevelEnd = s::endLevelDrag,
                         )
                         .pointerInput(Unit) {
                             detectTapGestures(
@@ -255,10 +313,17 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     // why: with no video track the last frame would stay frozen on screen, so audio-only shows the cover and says so
                     if (n?.audioOnly == true) AudioOnlyCover(n, Modifier.fillMaxSize())
                     else platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+                    levels.videoDim.takeIf { it > 0f }?.let { Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = it))) }
                     if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
                         CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
                     }
-                    s.dragVolume?.let { VolumeBadge(it, Modifier.align(Alignment.CenterEnd).padding(Spacing.lg)) }
+                    // why: each bar sits on the side away from the finger that drags it, so the hand never covers it
+                    s.dragVolume?.let {
+                        LevelBar(it, if (it == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_volume), Modifier.align(Alignment.CenterStart).padding(Spacing.lg).testTag("level-volume"))
+                    }
+                    s.dragBrightness?.let {
+                        LevelBar(it, Icons.Default.BrightnessMedium, stringResource(Res.string.player_brightness), Modifier.align(Alignment.CenterEnd).padding(Spacing.lg).testTag("level-brightness"))
+                    }
                     if (n != null) {
                         if (s.showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
@@ -268,11 +333,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
                     ) {
                         if (n != null) Controls(
-                            n, es, comments, sideBySide, fullscreen, n.error != null, s.menu, { s.menu = it }, s.theater, s.panelOpen,
+                            n, es, comments, multiPane, fullscreen, n.error != null, s.menu, { s.menu = it }, s.theater, panelOpen,
                             onCollapse = s::collapse, onTheater = s::toggleTheater,
                             onFullscreen = s::toggleFullscreen,
                             onPip = platform.windowMode::enterPictureInPicture,
-                            onPanel = s::togglePanel, onChapterSeek = s::showChapters,
+                            onPanel = ::togglePanel, onChapterSeek = { if (panelOpen) s.showChapters() },
                             bookmarks = bookmarks, onBookmark = s::addBookmark,
                             onShoot = s::shoot, onStats = s::toggleStats, onFocusWithin = { s.controlsFocused = it }, controller = controller, scope = scope,
                             centerPlay = s.touch,
@@ -306,49 +371,69 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     }
                 }
             }
-            // why: the layout branches below are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
+            // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
             val latest = rememberUpdatedState(drawVideo)
             val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
-            when {
-                fullscreen -> video(Modifier.fillMaxSize())
-                sideBySide && !s.theater && s.panelOpen -> {
-                    val panelW = (boxW * 0.3f).coerceIn(Sizes.sidePanel, Sizes.sidePanelMax)
-                    val columnW = boxW - panelW
-                    val page = rememberScrollState()
-                    val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
-                    Row(Modifier.fillMaxSize()) {
-                        // why: the video band spans the column, letterboxed in black, so no app-coloured strips sit beside the video
-                        Column(Modifier.width(columnW).verticalScroll(page)) {
-                            video(Modifier.fillMaxWidth().height(playerVideoHeight(columnW, boxH)))
-                            if (n != null) {
-                                Details(n, es.positionMillis, seekFromPage)
-                                comments.below?.let { CommentsBelow(it, n.item, seekFromPage, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
+            BackHandler(enabled = sheetOpen) { togglePanel() }
+            // why: theater and fullscreen show the main pane only; on two panes Material always shows the supporting pane, so a closed panel is hidden here
+            val paneValue = if (panelHidden || (multiPane && !panelOpen)) MainOnly else panes.scaffoldValue
+            val paneBeside = multiPane && paneValue[SupportingPaneScaffoldRole.Supporting] == PaneAdaptedValue.Expanded
+            var sheetHeight by remember { mutableStateOf(Dp.Unspecified) }
+            val page = rememberScrollState()
+            val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
+            val margin = window.windowMargin
+            SupportingPaneScaffold(
+                directive = directive,
+                value = paneValue,
+                mainPane = {
+                    AnimatedPane(Modifier.testTag("player-main-pane")) {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            if (fullscreen) video(Modifier.fillMaxSize())
+                            else {
+                                val videoHeight = playerVideoHeight(maxWidth, maxHeight, s.theater)
+                                // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
+                                val below = maxOf(maxHeight - videoHeight, maxHeight / 2)
+                                SideEffect { sheetHeight = below }
+                                // why: the video band spans the pane, letterboxed in black, so no app-coloured strips sit beside the video
+                                Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    video(Modifier.fillMaxWidth().height(videoHeight))
+                                    if (n != null) Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
+                                        Details(n, es.positionMillis, seekFromPage, margin)
+                                        comments.below?.let { CommentsBelow(it, n.item, seekFromPage, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
+                                    }
+                                }
                             }
                         }
-                        // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
-                        Column(Modifier.width(panelW).fillMaxHeight()) {
-                            if (titleBar) WindowTitleBar()
-                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelW), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                    }
+                },
+                supportingPane = {
+                    val levitated = !multiPane
+                    AnimatedPane(
+                        if (levitated) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
+                        else Modifier.preferredWidth(Sizes.sidePanel),
+                        dragToResizeHandle = if (levitated) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
+                    ) {
+                        BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
+                            val panelWidth = maxWidth
+                            Column(Modifier.fillMaxSize()) {
+                                // why: the title bar sits over the panel only, so the video reaches the window's top and the window buttons never read as player controls
+                                if (titleBar && !levitated) WindowTitleBar()
+                                if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().weight(1f), panelThumbnail(panelWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                            }
                         }
                     }
-                }
-                else -> {
-                    val page = rememberScrollState()
-                    val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
-                    Column(Modifier.fillMaxSize().verticalScroll(page), horizontalAlignment = Alignment.CenterHorizontally) {
-                        video(Modifier.fillMaxWidth().height(playerVideoHeight(boxW, boxH, s.theater)))
-                        if (n != null) Column(Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth()) {
-                            Details(n, es.positionMillis, seekFromPage)
-                            // why: comments can page forever, so a stacked panel sits above them where it stays reachable
-                            if (s.panelOpen) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxWidth().heightIn(max = 480.dp), panelThumbnail(minOf(boxW, Sizes.playerColumnMax)), requestedTab = s.requestedTab, onTabShown = s::tabShown)
-                            comments.below?.let { CommentsBelow(it, n.item, seekFromPage, page, sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort) }
-                        }
-                    }
-                }
-            }
-            if (titleBar && !(sideBySide && !s.theater && s.panelOpen)) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
+                },
+                paneExpansionState = rememberPaneExpansionState(keyProvider = paneValue, anchors = PlayerPaneAnchors),
+                paneExpansionDragHandle = { state ->
+                    val interaction = remember { MutableInteractionSource() }
+                    VerticalDragHandle(
+                        Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("player-pane-handle"),
+                        interactionSource = interaction,
+                    )
+                },
+            )
+            if (titleBar && !paneBeside) TopEdgeTitleBar(Modifier.align(Alignment.TopCenter))
         }
-        ThemedSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         val at = s.bookmarkAt
         val current = np?.item
         if (at != null && current != null) BookmarkNoteDialog(
@@ -358,6 +443,17 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
         )
     } }
 }
+
+private val MainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
+private val PanelClosed = listOf(ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Main))
+private val PanelOpen = PanelClosed + ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Supporting)
+
+// why: the side panel's width snaps to its narrowest, a middle width, or its widest
+private val PlayerPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
+    PaneExpansionAnchor.Offset.fromEnd(480.dp),
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
+)
 
 // why: a timestamp tapped in the description or a comment sits far below the video, so the page returns to it
 private fun seekAndScrollTop(seek: (Long) -> Unit, page: ScrollState, scope: CoroutineScope, reduce: Boolean): (Long) -> Unit = { ms ->
@@ -435,10 +531,12 @@ private fun Controls(
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
             // why: speed, quality and theater sit on the bar when it has room; on a narrow bar the pickers move up beside the title
-            val narrow = maxWidth < 560.dp
-            val roomy = maxWidth >= 760.dp
-            val showVolume = maxWidth >= 400.dp
-            val volumeSlider = maxWidth >= 860.dp
+            // why: ADR 0051, the bar's own width class: compact moves the pickers up and drops volume (a phone has its buttons), medium shows the mute button, expanded adds speed, quality, theater and the slider
+            val barClass = paneSizeClass(maxWidth)
+            val narrow = !barClass.atLeastMedium
+            val roomy = barClass.atLeastExpanded
+            val showVolume = barClass.atLeastMedium
+            val volumeSlider = barClass.atLeastExpanded
             val pickers: @Composable () -> Unit = {
                 if (c.subtitlesMenu) Box {
                     IconButton({ setMenu(Menu.Subtitles) }) {
@@ -642,14 +740,17 @@ private fun SeekBadge(deltaMs: Long, modifier: Modifier) {
 }
 
 @Composable
-private fun VolumeBadge(volume: Float, modifier: Modifier) {
-    Row(
-        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: Modifier) {
+    Column(
+        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(Spacing.sm)
+            .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Icon(if (volume == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null, tint = Color.White)
-        Text("${(volume * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Box(Modifier.width(6.dp).height(120.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(Color.White))
+        }
+        Icon(icon, null, tint = Color.White)
     }
 }
 
@@ -687,11 +788,12 @@ private fun Details(
     n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying,
     position: Long,
     onSeek: (Long) -> Unit,
+    margin: Dp,
 ) {
     var expanded by remember(n.item) { mutableStateOf(false) }
     val library = LocalPlayerUi.current.library
     val subs by remember(library) { library.subscriptions.all() }.collectAsState(emptyList())
-    Column(Modifier.padding(16.dp)) {
+    Column(Modifier.padding(horizontal = margin, vertical = 16.dp)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -734,7 +836,7 @@ private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
 @Composable
 internal fun AudioOnlyBadge(modifier: Modifier = Modifier, label: Boolean = true) {
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
+        modifier.clip(CircleShape).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

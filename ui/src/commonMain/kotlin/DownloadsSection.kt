@@ -45,7 +45,7 @@ import org.jetbrains.compose.resources.stringResource
 private fun bytes(b: Long): String = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1e9) else "%.0f MB".format(b / 1e6)
 
 @Composable
-internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, tabs: @Composable () -> Unit) {
+internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     val downloads = LocalPlayerUi.current.downloads
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing downloaded"
     val loaded by remember { downloads.downloads() }.collectAsState(null)
@@ -54,11 +54,11 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
-    Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.nav_library)) { LayoutAction(library, LayoutScreen.DOWNLOADS, density, width) }
-        tabs()
+    val scroll = rememberBarScroll()
+    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, density, width) }
         val rows = loaded
-        val layout = density?.let { GridLayout(it, width) }
+        val layout = density?.let { gridLayout(it, width) }
         when {
             layout == null -> {}
             rows == null -> MediaGrid(layout) { loadingSkeletons(layout) }

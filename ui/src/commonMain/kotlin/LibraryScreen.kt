@@ -3,10 +3,30 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
@@ -16,10 +36,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,8 +52,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ToggleButton
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.QueueEntry
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.ui.draw.alpha
 import io.gitlab.marcosfariasdev.tyba.ui.player.SwipeToRemove
+import io.gitlab.marcosfariasdev.tyba.ui.player.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.ui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.core.library.moveInQueue
 import io.gitlab.marcosfariasdev.tyba.core.library.queue
@@ -92,6 +108,11 @@ private const val START_SECTION_SETTING = "device.library.start"
 /** The section Library opens on when the app starts; picking another tab lasts until the app closes. */
 internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE, LibrarySection.HISTORY)
 
+/** What a section's bar shows: its title, and a Back arrow where the sections are a separate page. */
+internal class SectionBar(val title: String, val onBack: (() -> Unit)?)
+
+// why: ADR 0046 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     // why: null until the start section is read, so the screen never opens on one section and then jumps
@@ -103,35 +124,79 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
         return
     }
     val sectionState = rememberSaveableStateHolder()
-    val select = { s: LibrarySection -> picked = s }
-    // why: under the desktop header the sections are a side list, so each section's filters and actions get the full row
-    val side = LocalShell.current.topNav
-    Row(Modifier.fillMaxSize()) {
-        if (side) {
-            SectionList(section, select)
-            VerticalDivider()
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-            val width = maxWidth
-            val tabs = @Composable { if (!side) SectionTabs(section, select) }
-            sectionState.SaveableStateProvider(section.name) {
-                when (section) {
-                    LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, tabs)
-                    LibrarySection.QUEUE -> QueueSection(library, width, tabs)
-                    LibrarySection.HISTORY -> HistorySection(library, onPlay, width, tabs)
-                    LibrarySection.BOOKMARKS -> BookmarksSection(library, width, tabs)
-                    LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, tabs)
-                    LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, tabs)
+    val scope = rememberCoroutineScope()
+    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    val multiPane = directive.maxHorizontalPartitions > 1
+    // why: Library opens on its start section, with the list one Back away
+    val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(
+        scaffoldDirective = directive,
+        initialDestinationHistory = listOf(
+            ThreePaneScaffoldDestinationItem<Nothing>(ListDetailPaneScaffoldRole.List),
+            ThreePaneScaffoldDestinationItem<Nothing>(ListDetailPaneScaffoldRole.Detail),
+        ),
+    )
+    val select = { s: LibrarySection ->
+        picked = s
+        scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail) }
+        Unit
+    }
+    BackHandler(enabled = navigator.canNavigateBack()) { scope.launch { navigator.navigateBack() } }
+    val margin = LocalShell.current.window.windowMargin
+    CompositionLocalProvider(LocalGridMargin provides margin) {
+        ListDetailPaneScaffold(
+            directive = directive,
+            value = navigator.scaffoldValue,
+            listPane = {
+                AnimatedPane(Modifier.preferredWidth(Sizes.sideNav).testTag("library-list-pane")) {
+                    Column(Modifier.fillMaxSize()) {
+                        AppBar(stringResource(Res.string.nav_library))
+                        SectionList(section, margin, select)
+                    }
                 }
-            }
-        }
+            },
+            detailPane = {
+                AnimatedPane(Modifier.testTag("library-detail-pane")) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val width = maxWidth
+                        val bar = SectionBar(
+                            stringResource(section.label),
+                            if (multiPane) null else ({ scope.launch { navigator.navigateBack() }; Unit }),
+                        )
+                        sectionState.SaveableStateProvider(section.name) {
+                            when (section) {
+                                LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
+                                LibrarySection.QUEUE -> QueueSection(library, width, bar)
+                                LibrarySection.HISTORY -> HistorySection(library, onPlay, width, bar)
+                                LibrarySection.BOOKMARKS -> BookmarksSection(library, width, bar)
+                                LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, bar)
+                                LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, bar)
+                            }
+                        }
+                    }
+                }
+            },
+            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = ListPaneAnchors),
+            paneExpansionDragHandle = { state ->
+                val interaction = remember { MutableInteractionSource() }
+                VerticalDragHandle(
+                    Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("library-pane-handle"),
+                    interactionSource = interaction,
+                )
+            },
+        )
     }
 }
 
+// why: the list pane's width snaps to the side list's width or a wider one
+private val ListPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav),
+    PaneExpansionAnchor.Offset.fromStart(320.dp),
+)
+
 @Composable
-private fun SectionList(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
+private fun SectionList(selected: LibrarySection, margin: Dp, onSelect: (LibrarySection) -> Unit) {
     Column(
-        Modifier.width(Sizes.sideNav).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.md).selectableGroup(),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         LibrarySection.entries.forEach { s ->
@@ -143,46 +208,37 @@ private fun SectionList(selected: LibrarySection, onSelect: (LibrarySection) -> 
     }
 }
 
-@Composable
-private fun SectionTabs(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
-    Row(
-        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.textMax).fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        val last = LibrarySection.entries.lastIndex
-        LibrarySection.entries.forEachIndexed { i, s ->
-            ToggleButton(
-                s == selected, { onSelect(s) }, Modifier.weight(1f).semantics { role = Role.Tab },
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                // why: six segments at 360dp leave no room for the default 16dp side padding around "Downloads"
-                contentPadding = PaddingValues(horizontal = Spacing.xs),
-            ) { Text(stringResource(s.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-    }
-}
+private val NowPlayingBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
+
+// why: the now-playing pane snaps to the same widths as the Feed's View pane and the player's panel
+private val QueuePaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
+    PaneExpansionAnchor.Offset.fromEnd(480.dp),
+    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
+)
 
 @Composable
-private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Unit) {
+private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
     // why: null until the first query answers, so the first frame is a skeleton and not "the queue is empty"
     val loaded by remember { library.queue() }.collectAsState(null)
     val nowPlaying by player.controller.nowPlaying.collectAsState()
     val scope = rememberCoroutineScope()
+    val notices = LocalNotices.current
+    val removed = stringResource(Res.string.queue_removed)
+    val undo = stringResource(Res.string.player_undo)
     var confirmClear by remember { mutableStateOf(false) }
-    val layout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
+    val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
     Column(Modifier.fillMaxSize()) {
-        AppBar(stringResource(Res.string.nav_library)) {
-            BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.queue_clear_played), { scope.launch { library.clearPlayed() } }, enabled = (loaded?.pointerIndex() ?: -1) > 0)
-            BarAction(Icons.Default.ClearAll, stringResource(Res.string.queue_clear), { confirmClear = true }, enabled = !loaded.isNullOrEmpty())
+        AppBar(bar.title, bar.onBack) {
+            OverflowAction { close ->
+                OverflowItem(stringResource(Res.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) { close(); scope.launch { library.clearPlayed() } }
+                OverflowItem(stringResource(Res.string.queue_clear), Icons.Default.ClearAll, enabled = !loaded.isNullOrEmpty()) { close(); confirmClear = true }
+            }
         }
-        tabs()
         val entries = loaded
         val current = nowPlaying?.item
         when {
@@ -197,7 +253,7 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                     items(rows, key = { it.id }) { e ->
                         val i = entries.indexOf(e)
                         val item = remember(e) { e.toPlayItem() }
-                        SwipeToRemove({ scope.launch { library.removeFromQueue(e.id) } }) {
+                        SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                             MediaRow(
                                 item, { scope.launch { library.playFromQueue(e.id); player.open(item) } },
                                 itemMotion().then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
@@ -220,18 +276,37 @@ private fun QueueSection(library: Library, width: Dp, tabs: @Composable () -> Un
                     if (upNextRows.isEmpty()) sectionNote("none", l) { stringResource(Res.string.queue_empty) }
                     queueRows(l, upNextRows, dim = false)
                 }
-                if (current != null && width >= Sizes.twoPane) Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
-                        SectionHeader(stringResource(Res.string.queue_now_playing))
-                        MediaCard(
-                            current, { player.expanded = true }, Modifier.widthIn(max = Sizes.singleCardMax),
-                            large = true, queueActions = false,
-                        )
-                    }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                        val l = GridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
-                        MediaGrid(l, gridState) { played(l); upNext(l) }
-                    }
+                // why: the Queue sits inside Library's detail pane, and Material's directive reads the window, so the pane's own width decides whether now playing is a supporting pane beside the queue or a row in it
+                if (current != null && paneSizeClass(width).atLeastExpanded) {
+                    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
+                    SupportingPaneScaffold(
+                        directive = directive,
+                        value = remember { NowPlayingBeside },
+                        mainPane = {
+                            AnimatedPane(Modifier.testTag("queue-main-pane")) {
+                                BoxWithConstraints(Modifier.fillMaxSize()) {
+                                    val l = gridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
+                                    MediaGrid(l, gridState) { played(l); upNext(l) }
+                                }
+                            }
+                        },
+                        supportingPane = {
+                            AnimatedPane(Modifier.preferredWidth(Sizes.sidePanel).testTag("queue-now-playing-pane")) {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
+                                    SectionHeader(stringResource(Res.string.queue_now_playing))
+                                    MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
+                                }
+                            }
+                        },
+                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = QueuePaneAnchors),
+                        paneExpansionDragHandle = { state ->
+                            val interaction = remember { MutableInteractionSource() }
+                            VerticalDragHandle(
+                                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("queue-pane-handle"),
+                                interactionSource = interaction,
+                            )
+                        },
+                    )
                 } else MediaGrid(layout, gridState) {
                     played(layout)
                     if (current != null) item(key = "now") {

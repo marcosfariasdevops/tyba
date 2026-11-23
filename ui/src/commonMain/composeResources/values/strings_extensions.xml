@@ -1,5 +1,5 @@
 <resources>
-    <string name="ext_repos_title">Repos</string>
+    <string name="ext_repos_title">Repositories</string>
     <string name="ext_repo_url_label">Repo URL</string>
     <string name="ext_add_repo">Add repo</string>
     <string name="ext_already_added">Already added</string>
@@ -65,4 +65,22 @@
     <string name="ext_relay_off">Never</string>
     <string name="ext_relay_through">Always through %1$s</string>
     <string name="ext_relay_now">Through %1$s now</string>
+    <string name="ext_add_title">Add extension</string>
+    <string name="ext_add_hint">From a repository or from files</string>
+    <plurals name="ext_installed_count">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
+    <plurals name="ext_updates_count">
+        <item quantity="one">%1$d update</item>
+        <item quantity="other">%1$d updates</item>
+    </plurals>
+    <plurals name="ext_repos_count">
+        <item quantity="one">%1$d repository</item>
+        <item quantity="other">%1$d repositories</item>
+    </plurals>
+    <string name="ext_repos_none">None added</string>
+    <string name="ext_source_order_entry">Which source a video plays from first</string>
+    <string name="ext_search_key">Search key</string>
+    <string name="ext_search_key_reset">Use default</string>
 </resources>

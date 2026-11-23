@@ -42,7 +42,7 @@ kotlin {
 }
 
 // why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktop:shots` (scripts/shots.sh)
-tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { filter.excludeTestsMatching("*.shots.*") }
+tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { filter.excludeTestsMatching("*.shots.*"); filter.excludeTestsMatching("*.verify.*") }
 tasks.register<Test>("shots") {
     group = "verification"
     val t = kotlin.jvm().compilations["test"]
@@ -55,6 +55,20 @@ tasks.register<Test>("shots") {
     providers.gradleProperty("shots").orNull?.let { systemProperty("shots.only", it) }
     systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
     systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+    outputs.upToDateWhen { false }
+    testLogging.showStandardStreams = true
+}
+
+// why: one scripted user journey over the real App for the verify-tyba skill; -Pjourney=<file> -PjourneyOut=<dir>
+tasks.register<Test>("journey") {
+    group = "verification"
+    val t = kotlin.jvm().compilations["test"]
+    classpath = t.runtimeDependencyFiles + t.output.allOutputs
+    testClassesDirs = t.output.classesDirs
+    filter.includeTestsMatching("*.verify.Journey")
+    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", rootProject.file(it).absolutePath) }
+    systemProperty("journey.out", rootProject.file(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
+    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
 }

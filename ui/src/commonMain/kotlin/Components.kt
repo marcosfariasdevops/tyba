@@ -1,8 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.graphics.takeOrElse
@@ -73,6 +81,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -86,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.platform.LocalDensity
@@ -100,6 +110,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import coil3.compose.AsyncImage
@@ -135,15 +146,20 @@ internal suspend fun Notices.show(notice: StartupNotice, nav: Navigator) = when 
 
 internal val LocalNotices = staticCompositionLocalOf<Notices> { error("Notices not provided") }
 
-/** A snackbar host drawn with the theme's shape and colour roles; the app's and the player's hosts both use it. */
+/**
+ * The app's snackbar host, Material's own [Snackbar] on the highest surface container. Compact windows take the full width inside the 16dp margin;
+ * from medium it keeps its natural width up to Material's widest ([Sizes.snackbarMax]). The caller centres it at the bottom.
+ */
 @Composable
-internal fun ThemedSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+internal fun NoticesHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    val window = LocalShell.current.window
+    // why: Material's Snackbar carries 12dp of its own padding, so the window margin is what is left to add
+    val placement = if (window.atLeastMedium) Modifier.widthIn(max = Sizes.snackbarMax) else Modifier.fillMaxWidth().padding(horizontal = window.windowMargin - 12.dp)
     val colors = MaterialTheme.colorScheme
-    SnackbarHost(state, modifier) { data ->
+    SnackbarHost(state, modifier.then(placement)) { data ->
+        // why: the owner asked for a dark snackbar on the dark theme (#50); Material's inverse surface turns it light there
         Snackbar(
             data,
-            Modifier.padding(Spacing.md),
-            shape = MaterialTheme.shapes.medium,
             containerColor = colors.surfaceContainerHighest,
             contentColor = colors.onSurface,
             actionColor = colors.primary,
@@ -158,13 +174,13 @@ internal val LocalDesktop = staticCompositionLocalOf { false }
 /** The desktop has a system tray the app can stay in. */
 internal val LocalTray = staticCompositionLocalOf { false }
 
-/** What screens get from the app's frame: the [nav]igator and how the frame is laid out. */
-internal class Shell(val nav: Navigator, val layout: NavLayout, val wide: Boolean) {
-    val rail: Boolean get() = layout == NavLayout.RAIL
-    val topNav: Boolean get() = layout == NavLayout.TOP
+/** What screens get from the app's frame: the [nav]igator, the [suite] of navigation it draws and the [window]'s Material size classes. */
+internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val window: WindowAdaptiveInfo) {
+    val rail: Boolean get() = suite.isRail
 }
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
+
 
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
@@ -175,123 +191,90 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
     }
 }
 
-/** True inside the desktop toolbar row, where a [BarAction] shows its label. */
-internal val LocalToolbar = staticCompositionLocalOf { false }
-
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
  * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
- * A [search] shows as a field before the actions where the screen is wide enough; on a narrower one it is an action that turns the bar into the field.
+ * A [search] replaces the title with Material's search bar ([ScreenSearchBar]). [scroll] (from [rememberBarScroll], its [BarKind] matching the
+ * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
+ * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long.
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AppBar(
     title: String,
     onBack: (() -> Unit)? = null,
     filters: (@Composable () -> Unit)? = null,
     search: SearchSpec? = null,
+    scroll: BarScroll? = null,
+    flexible: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    if (search == null) return BarRow(title, onBack, filters, null, null, actions)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxWidth
-        val wide = width >= Sizes.searchExpanded
-        Column {
-            if (!wide && search.open) {
-                OpenSearchBar(search)
-                filters?.invoke()
-            } else BarRow(title, onBack, filters, search, if (wide) min(Sizes.headerSearch, width * 0.4f) else null, actions)
-        }
-    }
-}
-
-/** [AppBar] without its open narrow search: [fieldWidth] is the width of the search field shown in the bar, null for the search action instead. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BarRow(
-    title: String,
-    onBack: (() -> Unit)?,
-    filters: (@Composable () -> Unit)?,
-    search: SearchSpec?,
-    fieldWidth: Dp?,
-    actions: @Composable RowScope.() -> Unit,
-) {
     val shell = LocalShell.current
-    val searchSlot: @Composable () -> Unit = {
-        if (search != null) {
-            if (fieldWidth != null) SearchPill(search, Modifier.width(fieldWidth), height = if (LocalToolbar.current) Sizes.toolbarSearch else Sizes.searchPill)
-            else BarAction(Icons.Default.Search, search.hint, search.onOpen, text = stringResource(Res.string.common_search))
-        }
-    }
-    if (shell.topNav && onBack == null) {
-        CompositionLocalProvider(LocalToolbar provides true) {
-            Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { filters?.invoke() }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    searchSlot()
-                    actions()
-                }
-            }
-        }
+    // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
+    val chrome = if (shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    if (search != null) {
+        ScreenSearchBar(search, chrome, onBack, scroll?.search, actions)
+        filters?.invoke()
         return
     }
-    // why: under the desktop header a sub-screen's title sits on the content surface, or two chrome bands stack
-    val chrome = if (shell.topNav) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
-    val filtersBesideTitle = filters != null && shell.rail
-    TopAppBar(
+    val filtersBesideTitle = filters != null && shell.rail && !flexible
+    val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(0.dp)
+    val titleContent: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
+            if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
+        }
+    }
+    val navigationIcon: @Composable () -> Unit = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) }
+    // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
+    val insets = barInsets().add(WindowInsets(left = extraMargin, right = extraMargin))
+    val colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
+    if (flexible) MediumFlexibleTopAppBar(
+        title = titleContent, modifier = Modifier.semantics { isTraversalGroup = true }, navigationIcon = navigationIcon, actions = actions,
+        windowInsets = insets, colors = colors, scrollBehavior = scroll?.top,
+    ) else TopAppBar(
         modifier = Modifier.semantics { isTraversalGroup = true },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.semantics { heading() }, style = if (shell.topNav) MaterialTheme.typography.headlineSmall else LocalTextStyle.current)
-                if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
-            }
-        },
-        navigationIcon = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) },
-        actions = {
-            // why: a sub-screen under the desktop header gets the same labelled toolbar buttons as a top-level screen
-            CompositionLocalProvider(LocalToolbar provides shell.topNav) {
-                Row(Modifier.padding(end = if (shell.topNav) Spacing.gutter else 0.dp), Arrangement.spacedBy(if (shell.topNav) Spacing.sm else 0.dp), Alignment.CenterVertically) {
-                    searchSlot()
-                    actions()
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
+        title = titleContent,
+        navigationIcon = navigationIcon,
+        actions = { Row(verticalAlignment = Alignment.CenterVertically) { actions() } },
+        windowInsets = insets,
+        colors = colors,
+        scrollBehavior = scroll?.top,
     )
     if (!filtersBesideTitle) filters?.invoke()
 }
 
 /**
- * A screen action in an [AppBar]: an icon button with a tooltip, or a labelled button in the desktop toolbar.
- * [text] replaces [label] on the button (the layout menu shows the current layout); [active] marks a filter in use; [primary] is the screen's main action.
+ * The bar's overflow menu (ADR 0054): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
+ * [items] gets a close function to call before running an item.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun BarAction(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    active: Boolean = false,
-    primary: Boolean = false,
-    text: String = label,
-    trailingIcon: ImageVector? = null,
-) {
-    if (!LocalToolbar.current) return IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
-    // why: chip height, so the actions line up with the filter chips on the same row
-    val h = ButtonDefaults.ExtraSmallContainerHeight
-    val iconSize = ButtonDefaults.iconSizeFor(h)
-    val content: @Composable RowScope.() -> Unit = {
-        Icon(icon, null, Modifier.size(iconSize))
-        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(h)))
-        Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge)
-        if (trailingIcon != null) Icon(trailingIcon, null, Modifier.padding(start = Spacing.xs).size(iconSize))
-    }
-    val m = Modifier.height(h).semantics { contentDescription = label }
-    val padding = ButtonDefaults.contentPaddingFor(h)
-    if (primary || active) FilledTonalButton(onClick, m, enabled, contentPadding = padding, content = content)
-    else OutlinedButton(onClick, m, enabled, contentPadding = padding, content = content)
+internal fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more_options), { open = true })
+    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) { items { open = false } }
 }
+
+/** One row of an [OverflowAction] menu. */
+@Composable
+internal fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
+    DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+
+/**
+ * The space above every top bar, title or search (ADR 0053): Material's system-bar insets, with at least [BarTopGap] at the top.
+ * Material's bars sit 4dp under the status bar, which gives them room on a phone; a desktop window and the rail's content card have no
+ * status bar, so without the gap the bar touched the top edge.
+ */
+@Composable
+internal fun barInsets(): WindowInsets = TopAppBarDefaults.windowInsets.union(WindowInsets(top = BarTopGap))
+
+private val BarTopGap = Spacing.md
+
+/** A screen action in an [AppBar]: an icon button with a tooltip; [active] marks a filter in use. */
+@Composable
+internal fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false) =
+    IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
 
 /** An icon button whose label is both its content description and its tooltip. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -370,7 +353,7 @@ private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: F
 internal fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false) {
     val type = MaterialTheme.typography
     Row(
-        Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
         ThumbnailSkeleton(Modifier.width(thumbnail), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium)
@@ -396,7 +379,7 @@ internal fun SkeletonCard(large: Boolean = false) {
 /** Measures like [FilterBar]'s [OverflowChipRow]; keep in step when it changes. */
 @Composable
 internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically,
+    modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically,
 ) {
     // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
     repeat(4) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
@@ -482,21 +465,12 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
     }
 }
 
-/** A scrolling card under the chip it belongs to, for choices too many for one line; call it inside a Box with the chip. */
+/** Material's menu popup under the chip it belongs to, holding chips instead of items, for choices too many for one line; call it inside a Box with the chip. */
 @Composable
 internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val gap = with(LocalDensity.current) { Spacing.xs.roundToPx() }
-    val below = remember(gap) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-                IntOffset(anchorBounds.left, anchorBounds.bottom + gap)
-        }
-    }
-    Popup(below, onDismiss, properties = PopupProperties(focusable = true, dismissOnClickOutside = true)) {
-        val shape = MaterialTheme.shapes.large
-        Surface(Modifier.widthIn(max = 520.dp).heightIn(max = 420.dp).shadow(8.dp, shape), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
-        }
+    DropdownMenu(true, onDismiss) {
+        // why: the menu sizes to its content, so the chips' own width cap is what keeps a long list wrapping instead of running off the window
+        Column(Modifier.widthIn(max = 520.dp).padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
     }
 }
 

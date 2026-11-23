@@ -128,6 +128,11 @@ public class ChannelTabs(
         start(tab)
     }
 
+    /** Fetches the selected tab's first page again; what is shown stays until it lands. A fetch already running makes it a no-op. */
+    public fun refresh() {
+        selectedFlow.value?.let { load(it, more = false) }
+    }
+
     /** Next page of the selected tab, merged distinctBy id, now even when paused. */
     override fun loadMore(): Unit = puller.loadMore()
 

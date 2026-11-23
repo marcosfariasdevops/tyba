@@ -33,7 +33,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -52,6 +53,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
@@ -74,7 +77,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -96,7 +98,10 @@ import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.core.player.controlState
+import io.gitlab.marcosfariasdev.tyba.ui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastLarge
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
@@ -114,11 +119,13 @@ private const val SheetDragThreshold = 40f
 @Composable
 internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit) {
     val c = player.controller.controls.collectAsState().value ?: controlState(n, es)
+    // why: the player fills the window, so the window class is its own width: the queue sits beside it from expanded, the About card and volume slider join from large
+    val window = LocalShell.current.window
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         Backdrop(n)
         CompositionLocalProvider(LocalContentColor provides OnArt) {
-            if (maxWidth < Sizes.wideWindow) PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
-            else WideMusicPlayer(player, n, es, c, onCollapse, roomy = maxWidth >= Sizes.musicRoomy)
+            if (!window.atLeastExpanded) PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
+            else WideMusicPlayer(player, n, es, c, onCollapse, roomy = window.atLeastLarge)
         }
     }
 }
@@ -144,12 +151,9 @@ private fun TopBar(n: NowPlaying, onCollapse: () -> Unit) {
 
 @Composable
 private fun Cover(n: NowPlaying, modifier: Modifier) {
-    val shape = RoundedCornerShape(16.dp)
-    AsyncImage(
-        rememberBranded(n.item).thumbnail, null,
-        modifier.aspectRatio(1f).shadow(20.dp, shape).clip(shape).background(ArtPlaceholder).mediaCorrection(),
-        contentScale = ContentScale.Crop,
-    )
+    Surface(modifier.aspectRatio(1f), shape = MaterialTheme.shapes.large, color = ArtPlaceholder, shadowElevation = 12.dp) {
+        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+    }
 }
 
 @Composable
@@ -252,7 +256,7 @@ private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
     val dim = LocalContentColor.current.copy(alpha = 0.65f)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.md, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Text("$number", Modifier.width(24.dp), style = MaterialTheme.typography.labelLarge, color = dim)
-        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(MaterialTheme.shapes.extraSmall).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.creatorName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -320,6 +324,7 @@ private fun BoxScope.PhoneMusicPlayer(n: NowPlaying, es: EngineState, c: Control
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full: Dp, content: @Composable ColumnScope.(Boolean) -> Unit) {
     val reduce = reduceMotion()
@@ -331,7 +336,7 @@ private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full:
             rememberDraggableState { drag += it }, Orientation.Vertical,
             onDragStopped = { if (drag < -SheetDragThreshold) setOpen(true) else if (drag > SheetDragThreshold) setOpen(false); drag = 0f },
         ),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp,
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = BottomSheetDefaults.Elevation,
     ) {
         Column {
             Box(
@@ -340,7 +345,7 @@ private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full:
                     .padding(top = Spacing.sm, bottom = Spacing.xs),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
             }
             content(open)
         }
@@ -357,7 +362,7 @@ private fun NextUpBar(onOpen: () -> Unit) {
         val next = queue.firstOrNull()?.item
         if (next == null) Text(stringResource(Res.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         else {
-            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(MaterialTheme.shapes.extraSmall).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(stringResource(Res.string.music_next).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(listOfNotNull(next.title, next.creatorName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -370,7 +375,7 @@ private fun NextUpBar(onOpen: () -> Unit) {
 
 @Composable
 private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)) { Column(content = content) }
+    Surface(modifier, shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)) { Column(content = content) }
 }
 
 @Composable
@@ -398,7 +403,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                     LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         items(related, key = { it.itemId }) { r ->
                             Column(Modifier.width(112.dp).clickable { player.controller.open(r) }) {
-                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(RoundedCornerShape(10.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                                 Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -418,10 +423,10 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
 
 @Composable
 private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, roomy: Boolean) {
-    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                 Column(Modifier.padding(horizontal = Spacing.md)) { TrackTitle(n, large = false) }
             }
             Column(Modifier.weight(1.3f)) {

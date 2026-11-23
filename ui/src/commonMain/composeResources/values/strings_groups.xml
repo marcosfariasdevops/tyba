@@ -19,6 +19,7 @@
     <string name="groups_channels">Channels</string>
     <string name="groups_also_in">Also in: %1$s</string>
     <string name="groups_all_channels_hint">Every subscription that matches the types and sources above</string>
+    <string name="groups_pick">Pick a group to edit it, or make a new one</string>
     <string name="groups_discard_title">Discard changes?</string>
     <string name="groups_discard_confirm">Discard</string>
     <string name="groups_yours">Your groups</string>
@@ -55,7 +56,10 @@
     <string name="groups_filter_added">Added</string>
     <string name="groups_reason_matched">matched</string>
     <string name="groups_reason_added">added</string>
-    <string name="groups_banned">Banned (%1$d)</string>
+    <string name="groups_filter_banned">Banned</string>
+    <string name="groups_rule_exclude">Leave out channels in</string>
+    <string name="groups_left_out_in">In %1$s</string>
+    <string name="groups_open_channel">Go to %1$s</string>
     <string name="groups_unban">Unban</string>
     <string name="groups_unban_a11y">Unban %1$s</string>
     <string name="groups_has_rule">Has a rule</string>

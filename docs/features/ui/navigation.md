@@ -4,17 +4,17 @@ Owner decision, 2026-11-17. Before it the app had five tabs (Feed, Library, Hist
 
 ## Destinations
 
-The same three on every size: a bottom bar under 600dp of window width, a rail from there up, and on the desktop build from 1100dp a header instead of the rail (picked from the `prototype/desktop-shell` tag, variant B). On Android a portrait window keeps the bottom bar at any width (a tablet held upright). Settings > Appearance > Layout > Interface overrides this per device: Desktop always shows the header (on Android too), Tablet always the rail, Mobile always the bottom bar; an explicit choice wins over the window size, which only Auto follows.
+The same three on every size, drawn by Material 3 Adaptive's `NavigationSuiteScaffold` ([ADR 0046](../../adr/0046-material3-adaptive-feed-first.md)). Under Auto the window's size class decides, as Material picks it: the short bottom bar on a compact window (under 600dp), the short bar with icons beside labels on a short one (a phone held sideways), the collapsed wide rail otherwise. A menu button at the top of the rail expands it to labels beside the icons; on a large (1200dp) desktop window it starts expanded. Settings > Appearance > Layout > Interface overrides this per device: Desktop always shows the expanded rail, Tablet the collapsed rail, Mobile the bottom bar.
 
-1. **Feed**: the merged feed. A Subscriptions action in its top bar (`Icons.Default.Subscriptions`, before the layout action, on every layout) opens **Subscriptions**, as does the empty feed's "Open subscriptions". Subscriptions is a child of Feed (route `feed/subscriptions`): Feed stays selected in the nav, Back returns to the feed, and selecting Feed from it goes back to the feed. It keeps the channels grid with group and category chips, the layout menu, Add and "Manage groups" in its top bar. The groups list and the group editor are routes under it, so Back goes editor, groups, subscriptions, feed, and the editor asks before dropping unsaved edits. The channel page, the subscribe dialog and failed subscriptions in Settings stay as they were.
-2. **Library**: Queue, History, Playlists and Downloads behind one segmented control. Playlists lists Liked, Disliked and Watch later first, then the user's. It reopens on the last section (`device.library.section`). The nav item carries a badge with the number of running or queued downloads.
+1. **Feed**: the merged feed. A Subscriptions action in its top bar (`Icons.Default.Subscriptions`, before the layout action, on every layout) opens **Subscriptions**, as does the empty feed's "Open subscriptions". Subscriptions is a child of Feed (route `feed/subscriptions`): Feed stays selected in the nav, Back returns to the feed, and selecting Feed from it goes back to the feed. It keeps the channels grid with group and category chips, the layout menu, Add and "Manage groups" in its top bar. The groups screen is a route under it, laid out as list-detail ([ADR 0047](../../adr/0047-list-detail-library-settings-groups.md)): the groups beside the group editor on two panes, one after the other on one, so Back goes editor, groups, subscriptions, feed, and the editor asks before dropping unsaved edits. The channel page, the subscribe dialog and failed subscriptions in Settings stay as they were.
+2. **Library**: Updates, History, Queue, Bookmarks, Playlists and Downloads, as Material's list-detail layout ([ADR 0047](../../adr/0047-list-detail-library-settings-groups.md)): on two panes the sections sit beside the picked one; on one pane Library opens on its start section with a Back arrow to the list. Playlists lists Liked, Disliked and Watch later first, then the user's. It opens on the section set in Settings › Appearance › Library opens on (`device.library.start`); a section picked later lasts until the app closes. The nav item carries a badge with the number of running or queued downloads.
 3. **Browse**: one query searches every installed searchable extension at once; the results are merged, each card carries a source badge and its source's icon (letter avatar when the extension has none), and source chips (default All) filter them. Above the grid, channel chips list the creators in the results plus the subscriptions whose name matches the query; a chip opens the channel page. Opening a channel, playlist or video from the results and going back returns to the same query, results and scroll position.
 
 Selecting the destination that is already showing scrolls its list to the top; from one of its sub-screens it goes back to its root.
 
 ## Settings
 
-Not a destination: a gear in the top bar of the three top-level screens on a phone, the last item of the rail elsewhere, centred vertically with the destinations as one group. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. From 600dp of window width (a big phone unfolded or held sideways) it is two-pane: the categories on the left, each with its icon and a hint of what it holds (one line, two from 840dp, where the list widens), and the picked category's page on the right in a rounded pane ([#67](https://gitlab.com/marcosFariasDev/tyba/-/work_items/67)). Below 600dp it drills down. Content is capped at 720dp.
+The last item of the bar or rail, centred vertically with the destinations as one group on the rail. Categories: Playback, Third-party integrations, Downloads, Extensions (repos, install; tapping an installed extension opens its page with its instances), Data & backup. It is Material 3 Adaptive's list-detail layout ([ADR 0046](../../adr/0046-material3-adaptive-feed-first.md)), laid out by the window's size class. On one pane (compact and medium, under 840dp) the categories come first, each with its icon and a hint of what it holds; a pick opens the category's page, and Back or the bar's arrow returns to the list. On two panes (expanded and up) the list (320dp, hints on two lines) and the picked category's page, in a rounded pane, sit side by side with Material's spacer and a drag handle that resizes them; with nothing picked yet the page is the first category's, as in Android's own settings ([#67](https://gitlab.com/marcosFariasDev/tyba/-/work_items/67), #106). Margins are the window's: 16dp compact, 24dp from medium. Content is capped at 720dp.
 
 ## Lists
 
@@ -32,13 +32,19 @@ Playlists opens a source playlist page. Community posts are read-only (text, ima
 
 ## Screen search
 
-Feed, History, Settings and Browse (outside the desktop header) search the same way: a pill field in the screen's bar, before its actions, where the screen is at least 600dp wide; below that a search action that turns the bar into the field, focused with the keyboard open, and back or the arrow ends the search. Feed's search filters the feed in place; its field and its no-match state offer the same query to Browse search across the sources.
+Feed, History, Settings and Browse search the same way: a pill field in the screen's bar, before its actions, where the screen is at least 600dp wide; below that a search action that turns the bar into the field, focused with the keyboard open, and back or the arrow ends the search. Feed's search filters the feed in place; its field and its no-match state offer the same query to Browse search across the sources.
 
-## Desktop header
+## Feed View pane
 
-From 1100dp of window width the desktop build shows one header: wordmark, the three destinations as a connected button group, a search field and Settings. The header's field is Browse's search: it runs its query across every searchable extension, and Browse hides its own field. The field keeps the query that Browse is showing; Escape clears it and Ctrl+K focuses it. The player floats as a card in the bottom-right corner instead of the mini-player strip. Under Auto, narrower desktop windows fall back to the rail.
+The Feed is Material's supporting-pane layout (ADR 0046). The grid is the main pane and the View options (Filter, Layout, Actions) are its supporting pane. On a two-pane window (840dp and up) the pane sits beside the feed and can be dragged wider or narrower; the View button and the pane's close button hide or show it, remembered per device. On a one-pane window the View button lifts the pane over the feed as a bottom sheet, which drags taller and closes with back, a tap on the scrim or its close button. The feed's margins follow the window class (16dp compact, 24dp from medium).
 
-The desktop window is undecorated: the header is its title bar (below 1100dp, and over the expanded player, a slim title bar with the wordmark takes its place). Drag it to move the window, double-click it to maximize or restore; minimize, maximize/restore and close sit at its right end. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.
+## Player panel
+
+The expanded player is Material's supporting-pane layout too. The video with its controls, details and comments is the main pane; the side panel (Comments or Chat, Parts, Chapters, Transcript, Bookmarks, Up next, Queue) is the supporting pane, opened and closed by the panel button. On a two-pane window (840dp and up) it sits beside the video, starts open and drags between 360, 480 and 640dp; theater and fullscreen hide it. On a one-pane window the panel button lifts it as a bottom sheet under the video, without a scrim so the video stays usable; it starts closed, drags taller, and back or Esc close it before they leave the player.
+
+## Desktop window
+
+The desktop window is undecorated. In the rail layouts a strip of chrome above the content card holds minimize, maximize/restore and close and is the drag area; in the bottom-bar layout, and over the expanded player, a slim title bar with the wordmark takes its place. Drag it to move the window, double-click it to maximize or restore. The player floats as a card over the content from medium width. The app draws its own resize edges and corners while the window is floating (none where the mpv video touches an edge: that canvas takes every pointer event). Leaving fullscreen restores the earlier placement. `TYBA_DECORATED=1` keeps the system frame.
 
 ## Desktop shortcuts
 
@@ -50,7 +56,7 @@ App-wide, on the desktop only; the Ctrl ones also work while a text field has fo
 | Ctrl+W | Close the window, as the close button does (to the tray when "Minimize when closed" is on) |
 | Ctrl+, | Settings |
 | Ctrl+1 / 2 / 3 | Feed / Library / Browse |
-| Ctrl+K | Focus the search field |
+| Ctrl+K | Open Browse and focus its search field |
 | Ctrl+L | Lock now (when the app lock is on) |
 | Ctrl+R, F5 | Refresh the feed |
 | Ctrl+Shift+P | Toggle picture-in-picture (only with something playing) |

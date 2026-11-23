@@ -19,6 +19,7 @@
     <string name="groups_channels">频道</string>
     <string name="groups_also_in">同时属于：%1$s</string>
     <string name="groups_all_channels_hint">所有符合上述类型和来源的订阅</string>
+    <string name="groups_pick">选择要编辑的分组，或新建一个</string>
     <string name="groups_discard_title">放弃更改？</string>
     <string name="groups_discard_confirm">放弃</string>
     <string name="groups_yours">你的分组</string>
@@ -55,7 +56,10 @@
     <string name="groups_filter_added">已添加</string>
     <string name="groups_reason_matched">已匹配</string>
     <string name="groups_reason_added">已添加</string>
-    <string name="groups_banned">已排除（%1$d）</string>
+    <string name="groups_filter_banned">已排除</string>
+    <string name="groups_rule_exclude">排除这些分组中的频道</string>
+    <string name="groups_left_out_in">属于：%1$s</string>
+    <string name="groups_open_channel">前往 %1$s</string>
     <string name="groups_unban">取消排除</string>
     <string name="groups_unban_a11y">取消排除 %1$s</string>
     <string name="groups_has_rule">有规则</string>

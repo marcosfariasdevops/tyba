@@ -49,6 +49,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
@@ -173,7 +174,7 @@ private fun Recorder(keymap: Keymap, editor: Editor, save: (Keymap) -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Text(
         stringResource(Res.string.shortcuts_press),
-        Modifier.testTag("key-recorder").focusRequester(focus).onFocusChanged { if (it.isFocused) focused = true else if (focused) editor.recording = null }.focusable()
+        Modifier.testTag("key-recorder").semantics(mergeDescendants = true) {}.focusRequester(focus).onFocusChanged { if (it.isFocused) focused = true else if (focused) editor.recording = null }.focusable()
             .onPreviewKeyEvent { e ->
                 // why: every key press is the recorder's while it waits, so none reaches a shortcut or the focused row
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true

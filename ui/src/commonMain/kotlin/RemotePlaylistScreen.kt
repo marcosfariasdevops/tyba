@@ -102,59 +102,62 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        Column(Modifier.fillMaxSize()) {
-            AppBar(route.title, onBack = onBack) { LayoutAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
+        val scroll = rememberBarScroll(BarKind.Medium)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(route.title, onBack = onBack, scroll = scroll, flexible = true) { ViewAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
             if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            val layout = density?.let { GridLayout(it, width) } ?: return@Column
-            MediaGrid(layout) {
-                item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    val loaded = items.orEmpty()
-                    val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
-                    val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
-                    val play: (Boolean) -> Unit = { shuffle ->
-                        val all = loaded.map { it.toPlayItem(route.source) }
-                        scope.launch { playAll(library, if (shuffle) all.shuffled() else all, player::open) }
-                    }
-                    PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), layout, width, chips = {
-                        OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
-                    }) {
-                        HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
-                        HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
-                        if (saved) HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
-                        else HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
-                            if (!saving) scope.launch {
-                                saving = true
-                                try {
-                                    library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    error = e.shortMessage()
-                                } finally {
-                                    saving = false
+            val layout = density?.let { gridLayout(it, width) } ?: return@Column
+            RefreshBox(loading, { load(more = false) }) {
+                MediaGrid(layout) {
+                    item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                        val loaded = items.orEmpty()
+                        val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
+                        val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
+                        val play: (Boolean) -> Unit = { shuffle ->
+                            val all = loaded.map { it.toPlayItem(route.source) }
+                            scope.launch { playAll(library, if (shuffle) all.shuffled() else all, player::open) }
+                        }
+                        PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), layout, width, chips = {
+                            OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
+                        }) {
+                            HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
+                            HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
+                            if (saved) HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
+                            else HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
+                                if (!saving) scope.launch {
+                                    saving = true
+                                    try {
+                                        library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        error = e.shortMessage()
+                                    } finally {
+                                        saving = false
+                                    }
                                 }
-                            }
-                        }, enabled = !saving)
+                            }, enabled = !saving)
+                        }
                     }
-                }
-                error?.let { msg ->
-                    item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                    error?.let { msg ->
+                        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                        }
                     }
-                }
-                val list = items
-                when {
-                    list == null -> loadingSkeletons(layout)
-                    list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                    val list = items
+                    when {
+                        list == null -> loadingSkeletons(layout)
+                        list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                        }
+                        else -> items(list, key = { it.id }, contentType = { "item" }) {
+                            val play = it.toPlayItem(route.source)
+                            MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: play.creatorName)
+                        }
                     }
-                    else -> items(list, key = { it.id }, contentType = { "item" }) {
-                        val play = it.toPlayItem(route.source)
-                        MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: play.creatorName)
+                    if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                        TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                     }
-                }
-                if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                    TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                 }
             }
         }

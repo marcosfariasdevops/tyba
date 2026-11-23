@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import org.jetbrains.compose.resources.StringResource
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -49,6 +50,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
@@ -63,7 +67,6 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
@@ -86,9 +89,21 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
@@ -403,7 +418,7 @@ internal fun ItemMenu(
     val perform = rememberItemPerform(actions, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
     val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
-    val touch = LocalShell.current.layout == NavLayout.BOTTOM || !LocalDesktop.current
+    val touch = !LocalShell.current.rail || !LocalDesktop.current
     val run: (ItemOffer) -> Unit = { onDismiss(); perform(it) }
     if (expanded) {
         if (touch) ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl)) }
@@ -411,6 +426,9 @@ internal fun ItemMenu(
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
 }
+
+private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
+    (this is ItemOffer.Builtin && (playlist == BuiltinPlaylist.LIKED || playlist == BuiltinPlaylist.DISLIKED))
 
 private fun ItemOffer.isQuick() = this is ItemOffer.PlayNext || this is ItemOffer.Queue || this is ItemOffer.SaveToPlaylist ||
     (this is ItemOffer.Builtin && playlist == BuiltinPlaylist.WATCH_LATER)
@@ -453,12 +471,106 @@ private fun ItemMenuBody(
         if (quick.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceEvenly) {
             quick.forEach { QuickAction(it, run) }
         }
+        VoteAndDownload(offered, run)
         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         extra.forEach { x -> MenuRow(x.label, x.icon, x.enabled) { onDismiss(); x.onClick() } }
         if (channel != null && item.creatorName == null) MenuRow(stringResource(Res.string.channel_open), Icons.Default.AccountCircle) { onDismiss(); channel() }
-        offered.filterNot { it.isQuick() }.forEach { a ->
+        offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
             val (label, icon) = offerLook(a)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
+        }
+    }
+}
+
+private val ActionHeight = 40.dp
+
+/**
+ * One row: Like and Dislike as a connected group of icon-only toggles, then Download as a split button (audio only behind its arrow) filling the rest.
+ * Each button carries the offer's full label from [offerLook] as description and tooltip; toggles are checked while the item is in that playlist.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) {
+    val votes = listOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.DISLIKED).mapNotNull { p -> offered.firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as? ItemOffer.Builtin }
+    val downloads = offered.filterIsInstance<ItemOffer.Download>()
+    val full = downloads.firstOrNull { !it.audioOnly }
+    val audio = downloads.firstOrNull { it.audioOnly }
+    if (votes.isEmpty() && full == null && audio == null) return
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (votes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            val colors = ToggleButtonDefaults.toggleButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            votes.forEachIndexed { i, v ->
+                val (label, icon) = offerLook(v)
+                val shapes = when {
+                    votes.size == 1 -> ToggleButtonDefaults.shapes()
+                    i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                }
+                val description = stringResource(label)
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text(description) } },
+                    state = rememberTooltipState(),
+                ) {
+                    ToggleButton(
+                        v.on, { run(v) }, Modifier.height(ActionHeight).semantics { contentDescription = description },
+                        shapes = shapes, colors = colors, contentPadding = PaddingValues(horizontal = Spacing.md),
+                    ) { Icon(icon, null, Modifier.size(ButtonDefaults.IconSize)) }
+                }
+            }
+        }
+        val weight = Modifier.weight(1f)
+        when {
+            full != null && audio != null -> DownloadSplit(full, audio, weight, run)
+            else -> (full ?: audio)?.let { d ->
+                val (label, icon) = offerLook(d)
+                val text = stringResource(label)
+                FilledTonalButton({ run(d) }, weight.height(ActionHeight).semantics { contentDescription = text }, enabled = d.enabled) {
+                    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** "Download" as the tonal leading button; the trailing arrow opens a small menu with the audio-only offer. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, modifier: Modifier, run: (ItemOffer) -> Unit) {
+    var more by remember { mutableStateOf(false) }
+    val (fullLabel, fullIcon) = offerLook(full)
+    val fullText = stringResource(fullLabel)
+    val (_, audioIcon) = offerLook(audio)
+    val moreText = stringResource(Res.string.item_menu_more_downloads)
+    Box(modifier) {
+        SplitButtonLayout(
+            leadingButton = {
+                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight).semantics { contentDescription = fullText }, enabled = full.enabled) {
+                    Icon(fullIcon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(Res.string.dlmenu_download), maxLines = 1)
+                }
+            },
+            trailingButton = {
+                SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
+                    Icon(Icons.Default.ArrowDropDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        DropdownMenu(more, { more = false }) {
+            MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) { more = false; run(audio) }
         }
     }
 }
@@ -667,29 +779,48 @@ internal fun MediaRow(
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
-        // why: the overflow button's own 12dp inset completes the end gutter; a large row sits in the grid's 8dp edge padding, like a card
-        Row(
-            Modifier.padding(start = if (large) Spacing.sm else Spacing.gutter, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
-            verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
-        ) {
+        val thumb: @Composable () -> Unit = {
             Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
+        }
+        val overflow: @Composable () -> Unit = {
+            Box {
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+            }
+        }
+        // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
+        if (!large) ListItem(
+            headlineContent = { Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
+            supportingContent = if (meta == null && status == null) null else ({
+                Column {
+                    if (meta != null) Text(meta, Modifier.channelClick(item, creatorLink), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }),
+            leadingContent = thumb,
+            // why: the overflow button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
+            trailingContent = { Row(Modifier.offset(x = Spacing.md), verticalAlignment = Alignment.CenterVertically) { trailing(); overflow() } },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        ) else Row(
+            Modifier.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+            verticalAlignment = Alignment.Top,
+        ) {
+            thumb()
             // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
-            val avatarShown = large && creatorAvatar != null && item.creatorName != null
+            val avatarShown = creatorAvatar != null && item.creatorName != null
             if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
-            Column(Modifier.weight(1f).padding(start = if (large && !avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
-                Text(shown.title, Modifier.clearAndSetSemantics {}, style = if (large) type.titleMedium else type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
+                Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
-                    meta, Modifier.padding(top = if (large) Spacing.xs else 2.dp).channelClick(item, creatorLink),
+                    meta, Modifier.padding(top = Spacing.xs).channelClick(item, creatorLink),
                     style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             trailing()
-            Box {
-                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
-            }
+            overflow()
         }
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
@@ -699,29 +830,38 @@ internal fun MediaRow(
 private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) =
     Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
 
-internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true) {
+internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter) {
     val list = density.list
     val columns = if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
-    val cardRows = list && (columns > 1 || rowWidth >= Sizes.listCardRow)
+    val cardRows = list && (columns > 1 || paneSizeClass(rowWidth).atLeastMedium)
     val thumbnail = if (list) (rowWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax) else Sizes.rowThumbnail
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
     val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
-    val large = !list && columns == 1 && width >= Sizes.largeCard
-    // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the gutter to line up with the artwork
-    val inset = if (list && !cardRows) Spacing.gutter else Spacing.sm
+    val large = !list && columns == 1 && paneSizeClass(width).atLeastMedium
+    // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the window margin to line up with the artwork
+    val inset = if (list && !cardRows) margin else Spacing.sm
 }
 
-// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
+/** Where a screen's grids, chip rows and list rows land their edge; the app sets it from the window class. */
+internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
+
+/** A [GridLayout] whose full-width text sits on the window's margin. */
 @Composable
-internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
-    val centred = maxOf(Spacing.sm, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
+internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current)
+
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
+// why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
+@Composable
+internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
+    val edge = maxOf(0.dp, margin - Spacing.sm)
+    val centred = maxOf(edge, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
     val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
     val padding = when {
-        layout.list -> maxOf(listSide, if (layout.cardRows) Spacing.sm else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
+        layout.list -> maxOf(listSide, if (layout.cardRows) edge else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
-        else -> PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg)
+        else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
     LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
 }
@@ -798,29 +938,30 @@ internal fun MediaEntry(
     )
 }
 
-/** The bar's layout button: a dialog with grid or list, a column slider up to what fits the window comfortably, and Auto. */
+/**
+ * A screen's View button (ADR 0052): the Feed's Tune icon and name, opening the screen's layout options. Where the Feed's View pane
+ * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
+internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     val set: (FeedDensity) -> Unit = { d -> scope.launch { library.setDensity(screen, d) } }
     val d = current ?: screen.default
     val w = width.value.toInt()
-    BarAction(
-        if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
-        text = if (current == null) stringResource(Res.string.layout_title) else if (d.columns == null) stringResource(Res.string.layout_auto) else columnCount(screen.columnsFor(d, w)),
-        trailingIcon = Icons.Default.ArrowDropDown,
-    )
-    if (open) BasicAlertDialog({ open = false }) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
-            Column(Modifier.width(Sizes.layoutDialog).padding(Spacing.xl)) {
-                Text(stringResource(Res.string.layout_title), Modifier.padding(bottom = Spacing.lg), style = MaterialTheme.typography.headlineSmall)
-                LayoutPanel(screen, d, w, set)
-                Box(Modifier.fillMaxWidth().padding(top = Spacing.lg), contentAlignment = Alignment.CenterEnd) {
-                    TextButton({ open = false }) { Text(stringResource(Res.string.common_done)) }
-                }
-            }
+    val sheet = !LocalShell.current.window.atLeastExpanded
+    val body: @Composable (Modifier) -> Unit = { m ->
+        Column(m.testTag("view-options")) {
+            Text(stringResource(Res.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            LayoutPanel(screen, d, w, set)
+        }
+    }
+    Box {
+        BarAction(Icons.Default.Tune, stringResource(Res.string.feed_view), { open = true })
+        if (open) {
+            if (sheet) ModalBottomSheet({ open = false }) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
+            else DropdownMenu(true, { open = false }, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
         }
     }
 }
@@ -829,7 +970,7 @@ internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedD
 internal fun columnCount(n: Int) = if (n == 1) stringResource(Res.string.layout_one) else stringResource(Res.string.layout_columns, n)
 
 @Composable
-private fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
+internal fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
     val shown = screen.columnsFor(d, w)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         // why: a column count means something else in the other mode, so switching starts from Auto

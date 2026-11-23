@@ -1,0 +1,21 @@
+# features/browse-search.md + features/subscriptions.md: search Browse, subscribe from a result's menu into a group, see it in Subscriptions.
+size desktop
+seed showcase
+click Browse
+submit cats
+expect-card cats 1
+shot results
+desc More
+click Subscribe to Shorts Only
+expect Add to groups
+click Retro
+shot subscribe-dialog
+click Subscribe
+absent Add to groups
+click Feed
+subscriptions
+expect Shorts Only
+shot subscriptions
+click Retro
+expect Shorts Only
+shot retro-group

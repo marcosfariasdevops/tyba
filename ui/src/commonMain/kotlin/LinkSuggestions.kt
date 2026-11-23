@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Link
@@ -35,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -161,7 +161,7 @@ private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<
     }
 }
 
-/** Settings › Extensions › Source order: the order copies of one video are picked in, moved with up and down. */
+/** Settings › Extensions › Source order: the order copies of one video are picked in, dragged by each row's grip; Move up and Move down are the same change without dragging. */
 @Composable
 internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
     val order by remember(library) { library.sourceOrder() }.collectAsState(null)
@@ -171,13 +171,20 @@ internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
     val sources = order ?: return
     Section(SettingsSection.SOURCE_ORDER, shown) {
         SettingNote(stringResource(Res.string.source_order_hint))
-        sources.forEachIndexed { i, s ->
+        ReorderableItems(sources, onCommit = { scope.launch { library.setSourceOrder(it) } }) { s, reorder ->
             val name = sourceLabel(s, installed)
-            fun move(to: Int) = scope.launch { library.setSourceOrder(sources.toMutableList().apply { add(to, removeAt(i)) }) }
-            SettingRow(name, leading = { ExtensionIcon(name, icons[s]) }, modifier = Modifier.testTag("source-order-$s")) {
-                IconAction(Icons.Default.ArrowUpward, stringResource(Res.string.source_order_up, name), { move(i - 1) }, enabled = i > 0)
-                IconAction(Icons.Default.ArrowDownward, stringResource(Res.string.source_order_down, name), { move(i + 1) }, TrailingIcon, enabled = i < sources.lastIndex)
-            }
+            val up = stringResource(Res.string.source_order_up, name)
+            val down = stringResource(Res.string.source_order_down, name)
+            SettingRow(
+                name, leading = { ExtensionIcon(name, icons[s]) },
+                modifier = Modifier.testTag("source-order-$s").semantics {
+                    // why: dragging is not possible with a screen reader or a keyboard, so the same move is an action of the row
+                    customActions = listOfNotNull(
+                        if (reorder.index > 0) CustomAccessibilityAction(up) { reorder.move(-1); true } else null,
+                        if (reorder.index < reorder.last) CustomAccessibilityAction(down) { reorder.move(1); true } else null,
+                    )
+                },
+            ) { DragGrip(reorder) }
         }
     }
 }

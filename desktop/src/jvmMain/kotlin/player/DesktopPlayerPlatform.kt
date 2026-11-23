@@ -13,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.core.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
+import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +36,9 @@ class DesktopPlayerPlatform(scope: CoroutineScope, window: () -> WindowState?) :
     }
 
     override val windowMode: WindowMode = DesktopWindowMode(window)
+
+    // why: mpv draws into the app's window and the desktop has no portable screen brightness, so the drag can only dim the video
+    override val levels: Levels = VideoDim()
 
     override val screenshots = Screenshots {
         // shortcut: assumes ~/Pictures; a localized XDG_PICTURES_DIR is not read, upgrade if users ask

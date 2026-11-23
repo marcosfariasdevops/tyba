@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
@@ -12,8 +13,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -54,7 +54,9 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -66,15 +68,39 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -128,17 +154,17 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     NOTIFICATIONS(SettingsCategory.UPDATES, Res.string.notify_section),
     UPDATES_SMART(SettingsCategory.UPDATES, Res.string.updates_section_smart),
     AUTOLOAD(SettingsCategory.UPDATES, Res.string.autoload_title),
-    UPDATES_SOURCES(SettingsCategory.UPDATES, Res.string.updates_section_sources),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
     RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
-    REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
+    // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it
+    SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
     INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
     SOURCE_ORDER(SettingsCategory.EXTENSIONS, Res.string.source_order_title),
-    SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
+    REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
     AVAILABLE(SettingsCategory.EXTENSIONS, Res.string.ext_available_title),
     MANUAL_INSTALL(SettingsCategory.EXTENSIONS, Res.string.ext_manual_section),
     SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
@@ -159,6 +185,19 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     ABOUT(SettingsCategory.ABOUT, Res.string.about_title),
 }
 
+/**
+ * The page a category opens inside itself (an extension's page, a list under Extensions). On one pane the app bar shows its [title] and takes its back arrow, so the page leaves its own out; on two panes the page draws both.
+ * why: the app bar's Back would otherwise leave the whole category from a page one level down.
+ */
+@Stable
+internal class InnerPage {
+    var title by mutableStateOf<String?>(null)
+    var back by mutableStateOf<(() -> Unit)?>(null)
+    var inAppBar by mutableStateOf(false)
+}
+
+internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
+
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
@@ -170,6 +209,36 @@ internal fun Section(section: SettingsSection, shown: SettingsSection?, content:
 }
 
 private val LocalInGroup = staticCompositionLocalOf { false }
+private val LocalGroupTiles = staticCompositionLocalOf<GroupTiles?> { null }
+
+/** Where each tile of a [SettingsGroup] sits, so a tile knows whether it is the first, a middle one, the last or the only one. */
+private class GroupTiles {
+    val tops = mutableStateMapOf<Any, Float>()
+}
+
+/** Material's segmented shape: the group's outer corners large, the corners between tiles small; read when drawn, so it follows the tile's place. */
+private class TileShape(val tiles: GroupTiles?, val key: Any, val outer: CornerBasedShape, val inner: CornerBasedShape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val top = tiles?.tops?.get(key)
+        val first = top != null && tiles.tops.values.none { it < top - 0.5f }
+        val last = top != null && tiles.tops.values.none { it > top + 0.5f }
+        val up = if (first) outer else inner
+        val down = if (last) outer else inner
+        return inner.copy(topStart = up.topStart, topEnd = up.topEnd, bottomStart = down.bottomStart, bottomEnd = down.bottomEnd).createOutline(size, layoutDirection, density)
+    }
+}
+
+/** The segmented shape of this tile and the modifier that reports its place; outside a group a tile keeps the small corners and reports nothing. */
+@Composable
+private fun rememberTileShape(): Pair<Shape, Modifier> {
+    val tiles = LocalGroupTiles.current
+    val key = remember { Any() }
+    val shapes = MaterialTheme.shapes
+    val shape = remember(tiles, shapes) { TileShape(tiles, key, shapes.large, shapes.extraSmall) }
+    if (tiles == null) return shapes.extraSmall to Modifier
+    DisposableEffect(tiles, key) { onDispose { tiles.tops.remove(key) } }
+    return shape to Modifier.onGloballyPositioned { tiles.tops[key] = it.positionInRoot().y }
+}
 
 // why: Android 16's settings (Material 3 Expressive segmented lists) put a group's rows in one rounded container, each row its own tile split by a 2dp gap
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -177,17 +246,20 @@ private val LocalInGroup = staticCompositionLocalOf { false }
 internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xs).clip(MaterialTheme.shapes.large),
     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-) { CompositionLocalProvider(LocalInGroup provides true) { content() } }
+) { CompositionLocalProvider(LocalInGroup provides true, LocalGroupTiles provides remember { GroupTiles() }) { content() } }
 
 // why: the group clips the outer corners, so a tile rounds only its inner ones a little; outside a group a row stays flat
 @Composable
-internal fun Modifier.groupTile(): Modifier =
-    if (LocalInGroup.current) fillMaxWidth().clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainer) else this
+internal fun Modifier.groupTile(): Modifier {
+    if (!LocalInGroup.current) return this
+    val (shape, place) = rememberTileShape()
+    return fillMaxWidth().then(place).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer, shape)
+}
 
-private val GroupInset = Spacing.lg
+internal val GroupInset = Spacing.lg
 
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?) = when (category) {
+private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?, section: SettingsSection? = null) = when (category) {
     SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
     SettingsCategory.DISTRACTIONS -> DistractionsSettings(library, shown)
     SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
@@ -195,7 +267,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.UPDATES -> UpdatesSettings(library, shown)
     SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library, shown)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
-    SettingsCategory.EXTENSIONS -> ExtensionSettings(library, shown)
+    SettingsCategory.EXTENSIONS -> ExtensionSettings(library, section)
     SettingsCategory.DATA -> DataSettings(library, shown)
     SettingsCategory.DEVICES -> DevicesSettings(library, shown)
     SettingsCategory.SHORTCUTS -> ShortcutsSettings(library, shown)
@@ -205,15 +277,17 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.ABOUT -> AboutSettings(shown)
 }
 
-// why: Android's settings pattern is an overview of categories, each opening its whole page; a wide window shows both as list-detail, the first category when [section] is null
+// why: ADR 0046, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
     val title = stringResource(Res.string.nav_settings)
     val search = rememberBarSearch()
-    val query = search.query
-    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"))
+    val scroll = rememberBarScroll(BarKind.Search)
+    val window = LocalShell.current.window
+    val margin = window.windowMargin
     val focus = remember { SettingFocus() }
+    val inner = remember { InnerPage() }
     // why: remapping keys is a desktop feature, so a phone neither lists the category nor finds its rows
     val desktop = LocalDesktop.current
     val categories = SettingsCategory.entries.filter { desktop || !it.desktopOnly }
@@ -224,64 +298,115 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     }
     // why: a result whose row is not on the page (a section with no row of its own) would keep the target until the next page that has a row of that title
     focus.target?.let { target -> LaunchedEffect(target) { delay(4_000); if (focus.target === target) focus.target = null } }
-    CompositionLocalProvider(LocalSettingFocus provides focus) { Column(Modifier.fillMaxSize()) {
-        when {
-            LocalShell.current.wide -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                val category = (section ?: SettingsSection.entries.first()).category
-                val roomy = maxWidth >= Sizes.wideWindow
-                Column(Modifier.fillMaxSize()) {
-                    AppBar(title, onBack, search = searchSpec)
-                    Row(Modifier.fillMaxSize()) {
-                        Column(
-                            Modifier.width(if (roomy) Sizes.settingsNavRoomy else Sizes.settingsNav).fillMaxHeight().verticalScroll(rememberScrollState())
-                                .padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg).selectableGroup(),
-                        ) {
+
+    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"), clearOnCollapse = true) {
+        // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
+            SettingsSearchResults(search.query, pick)
+        }
+    }
+    val directive = calculatePaneScaffoldDirective(window)
+    val multiPane = directive.maxHorizontalPartitions > 1
+    inner.inAppBar = !multiPane
+    val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(scaffoldDirective = directive)
+    val scope = rememberCoroutineScope()
+    val pageBack: () -> Unit = { scope.launch { navigator.navigateBack() } }
+    // why: the page being left stays on screen while its pane animates out, instead of flashing the first category
+    val lastSection = remember { mutableStateOf(SettingsSection.entries.first()) }
+    if (section != null) lastSection.value = section
+    // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
+    val category = (section ?: if (multiPane) SettingsSection.entries.first() else lastSection.value).category
+    // why: the app owns which category is open (deep links, restore), so the navigator follows it, and a Back that Material handles is passed on to it
+    LaunchedEffect(section != null) {
+        val onPage = navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail
+        if (section != null && !onPage) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
+        else if (section == null && onPage) navigator.navigateBack()
+    }
+    LaunchedEffect(navigator) {
+        var was = navigator.currentDestination?.pane
+        snapshotFlow { navigator.currentDestination?.pane }.collect { now ->
+            if (was == ListDetailPaneScaffoldRole.Detail && now == ListDetailPaneScaffoldRole.List) onSection(null)
+            was = now
+        }
+    }
+    BackHandler(enabled = navigator.canNavigateBack()) { pageBack() }
+
+    CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
+        if (multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+        ListDetailPaneScaffold(
+            directive = directive,
+            scaffoldState = navigator.scaffoldState,
+            listPane = {
+                AnimatedPane(
+                    Modifier.testTag("settings-list-pane").then(if (multiPane) Modifier.preferredWidth(Sizes.settingsNav) else Modifier),
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                        if (multiPane) CategoryList(categories, category, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
+                            if (c != category) onSection(c.sections.first())
+                        } else SettingsPage {
                             CategoryGroup.entries.forEach { group ->
-                                // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
-                                group.title?.let {
-                                    Text(
-                                        stringResource(it), Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.xs),
-                                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                categories.filter { it.group == group }.forEach { c ->
-                                    CategoryItem(c, c == category && query.isBlank(), hintLines = if (roomy) 2 else 1) {
-                                        search.close(); if (c != category) onSection(c.sections.first())
+                                group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
+                                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                                    categories.filter { it.group == group }.forEach { c ->
+                                        SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
                                     }
                                 }
                             }
                         }
-                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do, so the list needs no divider
+                    }
+                }
+            },
+            detailPane = {
+                AnimatedPane(Modifier.testTag("settings-detail-pane")) {
+                    if (multiPane) {
+                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
                         Box(
-                            Modifier.weight(1f).fillMaxHeight().padding(end = Spacing.md, bottom = Spacing.md)
+                            Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            if (query.isBlank()) SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null) }
-                            else SettingsPage { SettingsSearchResults(query, pick) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null, section) }
                         }
+                    } else Column(Modifier.fillMaxSize()) {
+                        AppBar(inner.title ?: stringResource(category.title), inner.back ?: pageBack)
+                        SettingsPage { CategoryContent(library, category, null, section) }
                     }
                 }
-            }
-            section == null -> {
-                AppBar(title, onBack, search = searchSpec)
-                SettingsPage {
-                    if (query.isNotBlank()) SettingsSearchResults(query, pick) else CategoryGroup.entries.forEach { group ->
-                        group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
-                        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                            categories.filter { it.group == group }.forEach { c ->
-                                SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
-                            }
-                        }
-                    }
-                }
-            }
-            else -> {
-                BackHandler { onSection(null) }
-                AppBar(stringResource(section.category.title), { onSection(null) })
-                SettingsPage { CategoryContent(library, section.category, null) }
-            }
-        }
+            },
+            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = SettingsPaneAnchors),
+            paneExpansionDragHandle = { state ->
+                val interaction = remember { MutableInteractionSource() }
+                VerticalDragHandle(
+                    Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("settings-pane-handle"),
+                    interactionSource = interaction,
+                )
+            },
+        )
     } }
+}
+
+// why: the list pane's width snaps to narrow, its default, or wide
+private val SettingsPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav - 60.dp),
+    PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav),
+    PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav + 80.dp),
+)
+
+@Composable
+private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCategory, modifier: Modifier, onPick: (SettingsCategory) -> Unit) = Column(
+    modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Spacing.lg).selectableGroup(),
+) {
+    CategoryGroup.entries.forEach { group ->
+        // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
+        group.title?.let {
+            Text(
+                stringResource(it), Modifier.padding(start = Spacing.md, top = Spacing.lg, bottom = Spacing.xs),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked, hintLines = 2) { onPick(c) } }
+    }
 }
 
 // why: Android 16's settings overview sets each category's icon in a tonal circle; the picked one in the side list fills it with the primary colour
@@ -293,28 +418,21 @@ private fun CategoryIcon(icon: ImageVector, selected: Boolean = false) = Box(
 
 // why: the hint under each category says what it holds, so a setting is found from the list without opening every category
 @Composable
-private fun CategoryItem(category: SettingsCategory, selected: Boolean, hintLines: Int, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-        .selectable(selected, role = Role.Tab, onClick = onClick)
-        .heightIn(min = 56.dp).padding(horizontal = Spacing.md, vertical = Spacing.md),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    CategoryIcon(category.icon, selected)
-    Column(Modifier.padding(start = Spacing.lg)) {
-        Text(stringResource(category.title), style = MaterialTheme.typography.bodyLarge)
-        Text(
-            stringResource(category.hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = hintLines, overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+private fun CategoryItem(category: SettingsCategory, selected: Boolean, hintLines: Int, onClick: () -> Unit) = ListItem(
+    headlineContent = { Text(stringResource(category.title)) },
+    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).selectable(selected, role = Role.Tab, onClick = onClick),
+    supportingContent = { Text(stringResource(category.hint), maxLines = hintLines, overflow = TextOverflow.Ellipsis) },
+    leadingContent = { CategoryIcon(category.icon, selected) },
+    colors = ListItemDefaults.colors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
+)
 
 // why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable
 internal fun SettingsPage(heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xl)) {
+        // why: the window's margin (16dp compact, 24dp from medium) is where a group's edge sits; a group already insets itself by GroupInset
+        val inset = (LocalShell.current.window.windowMargin - GroupInset).coerceAtLeast(0.dp)
+        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(start = inset, end = inset, top = Spacing.sm, bottom = Spacing.xl)) {
             if (heading != null) Text(
                 heading, Modifier.semantics { heading() }.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
                 style = MaterialTheme.typography.titleLarge,
@@ -348,9 +466,12 @@ internal fun SettingRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) = RowTile(stringResource(setting.title), hint, setting, modifier, onClick, enabled, leading, trailing)
 
+private class Toggle(val checked: Boolean, val onChange: (Boolean) -> Unit)
+
 @Composable
 private fun settingHint(setting: Setting): String? = setting.hint?.let { stringResource(it) }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RowTile(
     title: String,
@@ -361,6 +482,7 @@ private fun RowTile(
     enabled: Boolean,
     leading: (@Composable () -> Unit)?,
     trailing: @Composable RowScope.() -> Unit,
+    toggle: Toggle? = null,
 ) {
     val focus = LocalSettingFocus.current
     val target = focus.target
@@ -375,23 +497,37 @@ private fun RowTile(
         flash.animateTo(0f, tween(1_200))
         if (focus.target === target) focus.target = null
     }
-    Row(
-        Modifier.bringIntoViewRequester(requester).groupTile().drawBehind { drawRect(flashColor.copy(alpha = 0.28f * flash.value)) }.then(modifier).fillMaxWidth().then(if (onClick != null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leading != null) Box(Modifier.padding(end = Spacing.lg)) { leading() }
-        // why: Material draws disabled content at 38% of its colour
-        Column(Modifier.weight(1f).padding(end = Spacing.lg).then(if (enabled) Modifier else Modifier.alpha(0.38f))) {
-            val help = setting?.help
-            if (help == null) Text(title, style = MaterialTheme.typography.bodyLarge)
-            else Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
-                HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
-            }
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val inGroup = LocalInGroup.current
+    val (tileShape, place) = rememberTileShape()
+    val base = if (inGroup) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
+    val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = 0.28f * flash.value).compositeOver(base))
+    // why: Material draws disabled content at 38% of its colour; a row with no click of its own has no enabled state to do it, and a switch row is static to Material
+    val dim = if (enabled || onClick != null) Modifier else Modifier.alpha(0.38f)
+    val headline: @Composable () -> Unit = {
+        val help = setting?.help
+        if (help == null) Text(title)
+        else Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f, fill = false))
+            HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
         }
-        trailing()
+    }
+    val supporting: (@Composable () -> Unit)? = hint?.let { { Text(it) } }
+    val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
+    val lead = leading
+    val row = Modifier.bringIntoViewRequester(requester).then(place).then(modifier).fillMaxWidth().then(dim)
+    val padding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md)
+    val segmented = ListItemDefaults.segmentedColors(containerColor = colors.containerColor)
+    val shapes = ListItemDefaults.shapes(shape = tileShape)
+    when {
+        // why: Material's checked list item announces a checkbox, a settings switch row is a switch
+        toggle != null -> ListItem(
+            headline, row.then(if (inGroup) Modifier.clip(tileShape) else Modifier)
+                .toggleable(toggle.checked, enabled, role = Role.Switch, onValueChange = toggle.onChange),
+            supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors,
+        )
+        onClick != null && inGroup -> SegmentedListItem(onClick, shapes, row, enabled, colors = segmented, leadingContent = lead, trailingContent = trail, supportingContent = supporting, contentPadding = padding, content = headline)
+        onClick != null -> ListItem(onClick, row, enabled, shapes = shapes, leadingContent = lead, trailingContent = trail, supportingContent = supporting, colors = colors, contentPadding = padding, content = headline)
+        else -> ListItem(headline, row.then(if (inGroup) Modifier.clip(tileShape) else Modifier), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors)
     }
 }
 
@@ -405,15 +541,11 @@ internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
 internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    SettingRow(title, hint, Modifier.toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange), enabled = enabled) {
-        Switch(checked, null, enabled = enabled)
-    }
+    RowTile(title, hint, null, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 @Composable
 internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) =
-    SettingRow(setting, hint, Modifier.toggleable(checked, enabled, role = Role.Switch, onValueChange = onChange), enabled = enabled) {
-        Switch(checked, null, enabled = enabled)
-    }
+    RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 /** The switch of a [setting] that carries a boolean [Setting.pref]: it shows the stored value from the first frame and writes it on a toggle. */
 @Composable
@@ -457,14 +589,12 @@ private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T,
                 if (hint != null) Text(hint, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
                 LazyColumn(Modifier.selectableGroup(), list) {
                     items(options) { (value, label) ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) }
-                                .heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(value == selected, null)
-                            Text(label, Modifier.padding(start = Spacing.lg), style = MaterialTheme.typography.bodyLarge)
-                        }
+                        ListItem(
+                            headlineContent = { Text(label) },
+                            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) },
+                            leadingContent = { RadioButton(value == selected, null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
                     }
                 }
             }

@@ -37,4 +37,9 @@ public interface GroupDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun addBans(bans: List<GroupBan>)
     @Query("DELETE FROM group_bans WHERE groupId = :groupId") public suspend fun clearBans(groupId: Long)
     @Query("DELETE FROM group_bans WHERE groupId = :groupId AND source = :source AND creatorId = :creatorId") public suspend fun removeBan(groupId: Long, source: String, creatorId: String)
+    @Query("SELECT * FROM group_exclusions") public fun observeExclusions(): Flow<List<GroupExclusion>>
+    @Query("SELECT * FROM group_exclusions") public suspend fun listExclusions(): List<GroupExclusion>
+    @Query("SELECT * FROM group_exclusions WHERE groupId = :groupId") public suspend fun exclusionsOf(groupId: Long): List<GroupExclusion>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun addExclusions(exclusions: List<GroupExclusion>)
+    @Query("DELETE FROM group_exclusions WHERE groupId = :groupId") public suspend fun clearExclusions(groupId: Long)
 }

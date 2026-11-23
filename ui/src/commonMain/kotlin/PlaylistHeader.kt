@@ -48,7 +48,8 @@ internal fun PlaylistHeader(
     chips: (@Composable () -> Unit)? = null,
     actions: @Composable FlowRowScope.() -> Unit,
 ) {
-    val wide = width >= Sizes.railWindow
+    // why: a pane narrower than its window is one that can't take the buttons beside the mosaic, whatever the window class says
+    val wide = paneSizeClass(width).atLeastMedium
     val buttons = @Composable { modifier: Modifier ->
         FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = actions)
     }

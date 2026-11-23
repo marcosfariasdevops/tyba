@@ -36,11 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.groups
-import io.gitlab.marcosfariasdev.tyba.core.library.includes
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
-import io.gitlab.marcosfariasdev.tyba.core.library.rule
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -49,9 +47,10 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SubscribeDialog(library: Library, source: String, creator: CreatorRef, onDismiss: () -> Unit, onSubscribed: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
-    val groups by remember(library) { library.groups() }.collectAsState(emptyList())
-    fun matches(g: Group) = g.includes(source, g.rule?.matches(ChannelFacts(listOf(creator.name))) == true)
-    // why: null until the groups load, then the groups whose rule takes the channel start ticked; unticking one bans it (ADR 0033)
+    val model by remember(library) { library.groupedSubscriptions() }.collectAsState(null)
+    val groups = model?.userGroups.orEmpty()
+    fun matches(g: Group) = model?.ruleTakesNew(g, source, ChannelFacts(listOf(creator.name))) == true
+    // why: null until the groups load, then the groups whose rule takes the channel start ticked, less the ones it leaves out (ADR 0042); unticking one bans it (ADR 0033)
     var picked by remember { mutableStateOf<Set<Long>?>(null) }
     if (picked == null && groups.isNotEmpty()) picked = groups.filter { !it.allChannels && matches(it) }.map { it.id }.toSet()
     val ticked = picked.orEmpty()

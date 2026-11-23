@@ -1,0 +1,6 @@
+size tablet
+# Feed on an expanded window: collapsed rail, Source menu chip, overflow with Refresh all
+expect Feed
+shot feed
+tag feed-source-chip
+shot source-menu

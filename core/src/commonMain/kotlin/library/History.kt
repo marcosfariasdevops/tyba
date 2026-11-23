@@ -20,9 +20,9 @@ public fun resumePositionOf(entry: HistoryEntry?): Long =
 
 public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
 
-/** Upserts the row for [item] and its other copies (ADR 0040); no-op while history is paused. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
+/** Upserts the row for [item] and its other copies (ADR 0040); no-op while history is paused or off for the source. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
-    if (prefValue(HistoryPausedPref)) return
+    if (!recordsHistory(item.source)) return
     val pos = if (live) 0 else positionMillis
     val (id, name) = thisDevice()
     val entry = HistoryEntry(
@@ -36,10 +36,10 @@ public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, 
 /** Where an item's parts stand: [index] (1-based, as in "Part 3 of 12") of [count], kind "parts"/"episodes". */
 public data class PartRef(val id: String, val index: Int, val count: Int, val kind: String)
 
-/** No-op while history is paused. Upserts the part's row and the item's history row (partId/index/count/kind set;
+/** No-op while history is paused or off for the source. Upserts the part's row and the item's history row (partId/index/count/kind set;
  *  finished = this is the last part and it is finished, so feeds show the whole item watched only at the end). */
 public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
-    if (prefValue(HistoryPausedPref)) return
+    if (!recordsHistory(item.source)) return
     val done = isFinished(positionMillis, durationMillis)
     val now = clock()
     val (id, name) = thisDevice()

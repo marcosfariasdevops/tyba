@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
 /** Something start-up wants the user told. */
@@ -46,6 +47,12 @@ public fun Library.start(
 ) {
     if (!started.compareAndSet(false, true)) return
     prefsLoaded
+    scope.launch {
+        while (true) {
+            attempt { pruneHistory() }
+            delay(1.days)
+        }
+    }
     scope.launch {
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         // why: started before the first refresh, which then waits for what the other devices have

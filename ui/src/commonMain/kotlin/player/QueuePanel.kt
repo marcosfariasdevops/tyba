@@ -1,6 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.itemMotion
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Icon
+import io.gitlab.marcosfariasdev.tyba.core.library.restoreToQueue
+import io.gitlab.marcosfariasdev.tyba.ui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.ui.Notices
+import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +21,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +64,33 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { if (it == SwipeToDismissBoxValue.Settled) false else { onRemove(); true } })
-    SwipeToDismissBox(state, backgroundContent = {}) { content() }
+    val reduce = reduceMotion()
+    SwipeToDismissBox(state, backgroundContent = {
+        val past = state.targetValue != SwipeToDismissBoxValue.Settled
+        val target = if (past) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.errorContainer
+        val background = if (reduce) target else animateColorAsState(target).value
+        val onBackground = if (past) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onErrorContainer
+        val side = if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart
+        // why: the row on top is transparent, so painting the whole box showed red under every row at rest; only the strip the swipe uncovers is painted
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val o = state.requireOffset()
+                if (o > 0f) drawRect(background, size = Size(o, size.height))
+                else if (o < 0f) drawRect(background, Offset(size.width + o, 0f), Size(-o, size.height))
+            }.padding(horizontal = 20.dp),
+            side,
+        ) {
+            if (state.dismissDirection != SwipeToDismissBoxValue.Settled) Icon(Icons.Default.Delete, null, tint = onBackground)
+        }
+    }) { content() }
+}
+
+/** Removes [entry] (shown at [index]) and offers to put it back where it was. */
+internal fun removeWithUndo(library: Library, notices: Notices, scope: CoroutineScope, entry: QueueEntry, index: Int, message: String, undo: String) {
+    scope.launch {
+        library.removeFromQueue(entry.id)
+        notices.showSuspending(message, undo) { library.restoreToQueue(entry, index) }
+    }
 }
 
 internal const val PLAYED_ALPHA = 0.6f
@@ -66,6 +105,9 @@ fun QueuePanel(
 ) {
     val entries by library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val notices = LocalNotices.current
+    val removed = stringResource(Res.string.queue_removed)
+    val undo = stringResource(Res.string.player_undo)
     val pointer = entries.pointerIndex()
     val listState = rememberLazyListState()
     LaunchedEffect(entries.isNotEmpty()) { if (entries.isNotEmpty()) listState.scrollToItem(pointer.coerceAtLeast(0)) }
@@ -85,7 +127,7 @@ fun QueuePanel(
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     val item = remember(e) { e.toPlayItem() }
                     val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
-                    SwipeToRemove({ scope.launch { library.removeFromQueue(e.id) } }) {
+                    SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                         MediaRow(
                             item, { onPlay(e) }, itemMotion().then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                             status = if (isNow) stringResource(Res.string.queue_now_playing) else if (i == pointer + 1 && pointer >= 0) stringResource(Res.string.queue_up_next) else null,

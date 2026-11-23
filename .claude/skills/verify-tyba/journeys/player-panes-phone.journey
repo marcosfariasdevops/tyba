@@ -1,0 +1,9 @@
+# features/player.md: on a one-pane window the side panel is a bottom sheet under the video.
+size phone
+click Browse
+card Trending 1
+expect Like
+shot player
+desc Show panel
+expect Queue
+shot panel-sheet

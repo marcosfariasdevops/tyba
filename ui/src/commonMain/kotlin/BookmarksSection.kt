@@ -46,15 +46,15 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-private val BookmarkGroup.key get() = item.source + "\n" + item.itemId
+internal val BookmarkGroup.key get() = item.source + "\n" + item.itemId
 
 /**
  * Library › Bookmarks. By channel (the default) shows one card per channel in the playlists grid; a card opens the channel's items with a timeline each,
- * and an item opens its own page with every bookmark. All lists every bookmark under its item, the item with the newest bookmark first.
+ * and an item opens its own page with every bookmark, beside the items where the window has two panes. All lists every bookmark under its item, the item with the newest bookmark first.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun BookmarksSection(library: Library, width: Dp, tabs: @Composable () -> Unit) {
+internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
     // why: null until the first query answers, so the first frame is a skeleton and not "no bookmarks"
     val all by remember(library) { library.bookmarks() }.collectAsState(null)
@@ -64,32 +64,22 @@ internal fun BookmarksSection(library: Library, width: Dp, tabs: @Composable () 
     var editing by remember { mutableStateOf<Bookmark?>(null) }
     var byChannel by rememberSaveable { mutableStateOf(true) }
     var channelKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var itemKey by rememberSaveable { mutableStateOf<String?>(null) }
     val channel = channels?.firstOrNull { it.key == channelKey }
-    val group = groups?.firstOrNull { it.key == itemKey }
-    // why: deleting the last bookmark of the open item or channel leaves nothing to show there, so the page closes
-    LaunchedEffect(channel, group, all) {
-        if (all == null) return@LaunchedEffect
-        if (itemKey != null && group == null) itemKey = null
-        if (channelKey != null && channel == null) channelKey = null
-    }
+    // why: deleting the last bookmark of the open channel leaves nothing to show there, so the page closes
+    LaunchedEffect(channel, all) { if (all != null && channelKey != null && channel == null) channelKey = null }
+    val scroll = rememberBarScroll()
     val edit = { b: Bookmark -> editing = b }
     val delete = { b: Bookmark -> scope.launch { library.deleteBookmark(b.id) }; Unit }
 
     when {
-        group != null -> {
-            BackHandler { itemKey = null }
-            BookmarkItemPage(group, width, { itemKey = null }, edit, delete)
-        }
         channel != null -> {
             BackHandler { channelKey = null }
-            BookmarkChannelPage(library, channel, width, { channelKey = null }, { itemKey = it.key })
+            BookmarkChannelPage(library, channel, { channelKey = null }, edit, delete)
         }
-        else -> Column(Modifier.fillMaxSize()) {
-            AppBar(stringResource(Res.string.nav_library))
-            tabs()
+        else -> Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(bar.title, bar.onBack, scroll = scroll)
             if (!groups.isNullOrEmpty()) ViewChips(byChannel) { byChannel = it }
-            val listLayout = GridLayout(FeedDensity.LIST, width, multiColumnList = false)
+            val listLayout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {
                 groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
                 groups.isEmpty() -> EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty))
@@ -128,7 +118,7 @@ internal fun BookmarksSection(library: Library, width: Dp, tabs: @Composable () 
 
 @Composable
 private fun ViewChips(byChannel: Boolean, onByChannel: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     FilterChip(byChannel, { onByChannel(true) }, { Text(stringResource(Res.string.bookmarks_by_channel)) })

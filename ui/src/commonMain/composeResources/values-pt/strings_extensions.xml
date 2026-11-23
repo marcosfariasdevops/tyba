@@ -65,4 +65,22 @@
     <string name="ext_relay_off">Nunca</string>
     <string name="ext_relay_through">Sempre por %1$s</string>
     <string name="ext_relay_now">Por %1$s agora</string>
+    <string name="ext_add_title">Adicionar extensão</string>
+    <string name="ext_add_hint">De um repositório ou de arquivos</string>
+    <plurals name="ext_installed_count">
+        <item quantity="one">%1$d instalada</item>
+        <item quantity="other">%1$d instaladas</item>
+    </plurals>
+    <plurals name="ext_updates_count">
+        <item quantity="one">%1$d atualização</item>
+        <item quantity="other">%1$d atualizações</item>
+    </plurals>
+    <plurals name="ext_repos_count">
+        <item quantity="one">%1$d repositório</item>
+        <item quantity="other">%1$d repositórios</item>
+    </plurals>
+    <string name="ext_repos_none">Nenhum adicionado</string>
+    <string name="ext_source_order_entry">De qual fonte um vídeo toca primeiro</string>
+    <string name="ext_search_key">Tecla de busca</string>
+    <string name="ext_search_key_reset">Usar a padrão</string>
 </resources>
