@@ -1,6 +1,6 @@
 # 0021: The expanded player's title bar sits over the side panel
 
-Status: accepted, 2026-11-20. Supersedes the title-bar point of [0020](0020-full-width-player-page.md).
+Status: accepted, 2026-11-20; superseded by [0057](0057-player-page-in-the-feed-frame.md). Supersedes the title-bar point of [0020](0020-full-width-player-page.md).
 
 ## Context
 ADR 0020 kept tyba's title bar above the whole expanded player, so the video started 40dp down. The tester wanted the video to reach the top of the window, but not with the window buttons in the player's top control bar, where they read as player controls. A prototype (`proto/player-window-controls`) compared four placements. The tester picked the bar over the side panel.
