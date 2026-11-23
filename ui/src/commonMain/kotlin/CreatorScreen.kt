@@ -183,7 +183,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(title, onBack = onBack, scroll = scroll, flexible = true) {
                 if (creator != null) BarAction(Icons.Default.Edit, stringResource(Res.string.creator_rename), { renaming = true })
-                LayoutAction(library, LayoutScreen.CHANNEL, density, width)
+                ViewAction(library, LayoutScreen.CHANNEL, density, width)
             }
             if (loaded == null) {
                 EmptyState(Icons.Default.LinkOff, stringResource(Res.string.creator_gone))

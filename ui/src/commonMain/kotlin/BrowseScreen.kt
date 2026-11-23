@@ -198,7 +198,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     session, ss, bar,
                     onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOffers = true) },
                     onSubmit = ::go,
-                ) { LayoutAction(library, LayoutScreen.BROWSE, density, width) }
+                ) { ViewAction(library, LayoutScreen.BROWSE, density, width) }
                 if (exploreBar != null) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             }
             if (installed == null) return@Column

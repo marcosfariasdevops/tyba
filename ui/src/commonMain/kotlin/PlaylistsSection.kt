@@ -186,7 +186,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         AppBar(bar.title, bar.onBack, scroll = scroll) {
-            LayoutAction(library, LayoutScreen.PLAYLISTS, density, width)
+            ViewAction(library, LayoutScreen.PLAYLISTS, density, width)
             BarAction(Icons.Default.Link, stringResource(Res.string.playlists_import), { importing = true })
             Box {
                 var newMenu by remember { mutableStateOf(false) }
@@ -250,7 +250,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         }
         Column(Modifier.fillMaxSize()) {
             AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { open = null }) {
-                LayoutAction(library, LayoutScreen.PLAYLIST, contentsDensity, width)
+                ViewAction(library, LayoutScreen.PLAYLIST, contentsDensity, width)
             }
             if (syncing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val current = items

@@ -85,7 +85,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(bar.title, bar.onBack, search = if (showStats) null else search.spec(stringResource(Res.string.history_search)), scroll = scroll) {
-            if (!showStats) LayoutAction(library, LayoutScreen.HISTORY, density, width)
+            if (!showStats) ViewAction(library, LayoutScreen.HISTORY, density, width)
             BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear), { confirmClear = true }, enabled = !entries.isNullOrEmpty())
         }
         if (paused) Text(

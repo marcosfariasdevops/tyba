@@ -18,7 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.ui.resources.layout_title
+import io.gitlab.marcosfariasdev.tyba.ui.resources.feed_view
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -48,9 +48,9 @@ class LayoutSectionsTest {
     @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}) }
     @Test fun groups() = check(LayoutScreen.GROUPS, "group-card", "group-row") { GroupsScreen(it, onBack = {}) }
 
-    @Test fun openPlaylistHasLayoutButton() = runComposeUiTest {
+    @Test fun openPlaylistHasViewButton() = runComposeUiTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)
-        val title = runBlocking { getString(Res.string.layout_title) }
+        val title = runBlocking { getString(Res.string.feed_view) }
         setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) } }
         waitForIdle()
         onNode(hasContentDescription("Road trip", substring = true)).performClick()
