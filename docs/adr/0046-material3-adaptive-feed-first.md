@@ -24,4 +24,4 @@ The shell picked its navigation by hand (`navLayout()`: a bottom bar, a rail, or
 - An Android tablet held upright now gets the rail, as Material's rule says, instead of the bottom bar.
 - Wide desktop windows lose the always-visible header search: searching is Browse, or Ctrl+K.
 - Settings is always a navigation destination with no Back arrow at its top.
-- Other screens (Library, Browse, Settings, Groups, the player) still use their own layouts; each moves to a pane scaffold in an issue of its own.
+- Other screens (Library, Browse, Settings, Groups, the player) moved to pane scaffolds in issues of their own (ADRs 0047, 0048); the remaining components followed in ADRs 0049-0051.
