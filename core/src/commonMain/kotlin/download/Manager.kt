@@ -31,6 +31,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -73,8 +74,13 @@ public class DownloadManager(
 
     public suspend fun currentLocation(): DownloadLocation = store.current()
 
-    /** True while a row is QUEUED (even waiting for retry or Wi-Fi) or RUNNING; keeps the Android worker alive. */
-    public fun pending(): Flow<Boolean> = dao.observeActiveCount().map { it > 0 }.distinctUntilChanged()
+    /**
+     * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
+     * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
+     */
+    public fun pending(): Flow<Boolean> = combine(dao.observe(), library.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
+        rows.any { it.status == DownloadStatus.RUNNING || (it.status == DownloadStatus.QUEUED && !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) }
+    }.distinctUntilChanged()
 
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy

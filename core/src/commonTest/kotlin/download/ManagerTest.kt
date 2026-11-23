@@ -172,6 +172,15 @@ class ManagerTest {
         assertTrue(t.m.runNext())
     }
 
+    @Test fun pendingIgnoresAnArchiveWaitingForWifi() = runTest {
+        val t = Env()
+        t.host.metered = true
+        t.m.archive(item("a"), null, false)
+        assertFalse(t.m.pending().first())
+        t.dao.upsert(item("m").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(retryAtMillis = t.now + 60_000))
+        assertTrue(t.m.pending().first())
+    }
+
     @Test fun eviction() = runTest {
         val t = Env()
         t.lib.set(ArchiveCapPref, 100)

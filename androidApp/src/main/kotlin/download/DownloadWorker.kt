@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.takeWhile
 
@@ -26,7 +27,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val m = AndroidDownloads.get(applicationContext)
         setForeground(info(emptyList()))
         // why: sample throttles to one notification update per second
-        m.downloads().takeWhile { d -> d.any { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.RUNNING } }.sample(1000).collect { setForeground(info(it)) }
+        combine(m.downloads(), m.pending()) { d, p -> d to p }.takeWhile { it.second }.sample(1000).collect { setForeground(info(it.first)) }
         return Result.success()
     }
 
