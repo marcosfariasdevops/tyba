@@ -236,7 +236,7 @@ private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, on
     val scroll = rememberBarScroll()
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(stringResource(Res.string.groups_title), onBack, scroll = scroll) {
-            LayoutAction(library, LayoutScreen.GROUPS, density, width)
+            ViewAction(library, LayoutScreen.GROUPS, density, width)
             IconAction(Icons.Default.Add, stringResource(Res.string.groups_new), { onEdit(null) })
         }
         val all = grouped

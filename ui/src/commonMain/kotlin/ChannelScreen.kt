@@ -205,7 +205,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
                 sub?.let { s -> NotifyBellAction(library, s) }
                 sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.creator_link_menu), { linking = s }) }
-                LayoutAction(library, LayoutScreen.CHANNEL, density, width)
+                ViewAction(library, LayoutScreen.CHANNEL, density, width)
             }
             LoadingBar(state?.loading == true)
             val layout = density?.let { gridLayout(it, width) } ?: return@Column

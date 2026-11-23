@@ -176,7 +176,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 )
             },
         ) {
-            LayoutAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
+            ViewAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
             BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
         }
         RoundRefreshBox(library) {

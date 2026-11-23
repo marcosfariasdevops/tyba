@@ -1,14 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AppBarWithSearch
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ExpandedDockedSearchBar
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -115,7 +124,7 @@ internal class SearchSpec(
 )
 
 /**
- * A screen's search as Material's search bar (ADR 0049): [AppBarWithSearch] holding the field, expanding to a full-screen search view on a
+ * A screen's search as Material's search bar (ADR 0049) in a [SearchTopBar], expanding to a full-screen search view on a
  * compact window and to a docked dropdown from medium. Escape in the field and Back close it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -154,7 +163,7 @@ internal fun ScreenSearchBar(
                 else if (escape && expanded) spec.collapse()
                 escape && (inline || expanded)
             },
-            placeholder = { Text(spec.hint) },
+            placeholder = { SearchHint(spec.hint) },
             leadingIcon = {
                 // why: Material puts the way out of a full-screen search view where the leading icon is
                 if (fullScreen && expanded) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), spec.collapse)
@@ -169,16 +178,49 @@ internal fun ScreenSearchBar(
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = spec.results ?: {}
-    AppBarWithSearch(
-        state = state,
-        inputField = inputField,
-        navigationIcon = if (onBack == null) null else ({ IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) }),
-        actions = actions,
-        colors = SearchBarDefaults.appBarWithSearchColors(appBarContainerColor = chrome, scrolledAppBarContainerColor = chrome),
-        contentPadding = PaddingValues(horizontal = window.windowMargin),
-        scrollBehavior = scroll,
-    )
+    SearchTopBar(state, inputField, chrome, onBack, scroll, actions)
     if (inline) return
     if (fullScreen) ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
     else ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
 }
+
+/** A search field's placeholder: one line, cut short in a narrow bar rather than wrapped. */
+@Composable
+internal fun SearchHint(hint: String) = Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+/**
+ * The top bar of every screen search (ADR 0052): Material's [SearchBar] starting on the window margin, where the chips and the grid
+ * below start, and filling the bar up to Material's 720dp, with [actions] at the end. [AppBarWithSearch] centres a 360dp field between
+ * the back arrow and the actions instead, so the field moved from screen to screen with the number of actions.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SearchTopBar(
+    state: SearchBarState,
+    inputField: @Composable () -> Unit,
+    chrome: Color,
+    onBack: (() -> Unit)?,
+    scroll: SearchBarScrollBehavior?,
+    actions: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val margin = LocalShell.current.window.windowMargin
+    // why: an icon button is 48dp around a 24dp icon, so this puts the back arrow and the last action's icon on the window margin
+    val iconInset = (margin - 12.dp).coerceAtLeast(0.dp)
+    Surface(
+        modifier.then(if (scroll == null) Modifier else with(scroll) { Modifier.searchBarScrollBehavior() }).fillMaxWidth()
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets).semantics { isTraversalGroup = true },
+        color = chrome,
+    ) {
+        Row(Modifier.padding(start = if (onBack == null) margin else iconInset, end = iconInset), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack, Modifier.padding(end = Spacing.xs))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                SearchBar(state, inputField, Modifier.padding(vertical = Spacing.xs).widthIn(max = SearchFieldMax).fillMaxWidth())
+            }
+            Row(Modifier.padding(start = Spacing.xs), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+    }
+}
+
+/** Material's widest search bar. */
+private val SearchFieldMax = 720.dp

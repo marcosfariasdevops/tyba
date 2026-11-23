@@ -56,7 +56,7 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
 
     val scroll = rememberBarScroll()
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
-        AppBar(bar.title, bar.onBack, scroll = scroll) { LayoutAction(library, LayoutScreen.DOWNLOADS, density, width) }
+        AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, density, width) }
         val rows = loaded
         val layout = density?.let { gridLayout(it, width) }
         when {

@@ -50,6 +50,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
@@ -64,7 +67,6 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.WatchLater
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
@@ -829,23 +831,32 @@ internal fun MediaEntry(
     )
 }
 
-/** The bar's layout button: a dialog with grid or list, a column slider up to what fits the window comfortably, and Auto. */
+/**
+ * A screen's View button (ADR 0052): the Feed's Tune icon and name, opening the screen's layout options. Where the Feed's View pane
+ * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LayoutAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
+internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     val set: (FeedDensity) -> Unit = { d -> scope.launch { library.setDensity(screen, d) } }
     val d = current ?: screen.default
     val w = width.value.toInt()
-    BarAction(
-        if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.layout_title), { open = true },
-    )
-    if (open) AlertDialog(
-        { open = false },
-        confirmButton = { TextButton({ open = false }) { Text(stringResource(Res.string.common_done)) } },
-        title = { Text(stringResource(Res.string.layout_title)) },
-        text = { LayoutPanel(screen, d, w, set) },
-    )
+    val sheet = !LocalShell.current.window.atLeastExpanded
+    val body: @Composable (Modifier) -> Unit = { m ->
+        Column(m.testTag("view-options")) {
+            Text(stringResource(Res.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            LayoutPanel(screen, d, w, set)
+        }
+    }
+    Box {
+        BarAction(Icons.Default.Tune, stringResource(Res.string.feed_view), { open = true })
+        if (open) {
+            if (sheet) ModalBottomSheet({ open = false }) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
+            else DropdownMenu(true, { open = false }, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
+        }
+    }
 }
 
 @Composable
