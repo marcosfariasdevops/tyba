@@ -9,7 +9,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
@@ -112,5 +119,81 @@ internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp
                 interactionSource = interaction,
             )
         },
+    )
+}
+
+/** What a pane of [ListDetail] is given: its own [width], whether both panes show, and the way back to the list (null on two panes). */
+internal class ListDetailPane(val width: Dp, val twoPane: Boolean, val back: (() -> Unit)?)
+
+/** Two panes fit [info]'s window (Material's directive), so [ListDetail] shows the list and the detail side by side. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+internal fun listDetailTwoPane(info: WindowAdaptiveInfo): Boolean = calculatePaneScaffoldDirective(info).maxHorizontalPartitions > 1
+
+private class LastKey<K : Any> { var value: K? = null }
+
+/**
+ * Material's list-detail layout (ADR 0046, 0047) driven by one [selected] key that the caller owns (saveable, deep links): on one pane the
+ * list shows iff [selected] is null, else the detail; on two panes both show. Back, the system's or [ListDetailPane.back], calls
+ * [onSelect] with null; on two panes only when [backOnTwoPanes]. [detail] gets the selection, or on one pane the last one while its pane
+ * animates out; null only on two panes with nothing picked. Panes are tagged "$tag-list-pane", "$tag-detail-pane", "$tag-pane-handle";
+ * [listWidth] and [anchors] size the list pane on two panes.
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
+@Composable
+internal fun <K : Any> ListDetail(
+    selected: K?,
+    onSelect: (K?) -> Unit,
+    tag: String,
+    listWidth: Dp,
+    anchors: List<PaneExpansionAnchor>,
+    modifier: Modifier = Modifier,
+    info: WindowAdaptiveInfo = currentWindowAdaptiveInfoV2(),
+    backOnTwoPanes: Boolean = false,
+    list: @Composable (ListDetailPane) -> Unit,
+    detail: @Composable (key: K?, pane: ListDetailPane) -> Unit,
+) {
+    val directive = calculatePaneScaffoldDirective(info)
+    val twoPane = directive.maxHorizontalPartitions > 1
+    val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(
+        scaffoldDirective = directive,
+        initialDestinationHistory = listOfNotNull(
+            ThreePaneScaffoldDestinationItem<Nothing>(ListDetailPaneScaffoldRole.List),
+            if (selected != null) ThreePaneScaffoldDestinationItem<Nothing>(ListDetailPaneScaffoldRole.Detail) else null,
+        ),
+    )
+    // why: the caller owns the selection (deep links, restore), so the navigator follows it
+    LaunchedEffect(selected != null) {
+        val onDetail = navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail
+        if (selected != null && !onDetail) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
+        else if (selected == null && onDetail) navigator.navigateBack()
+    }
+    BackHandler(enabled = selected != null && (!twoPane || backOnTwoPanes)) { onSelect(null) }
+    // why: a plain holder, not state, so composition does not write state; the page being left stays drawn while its pane animates out
+    val last = remember { LastKey<K>() }
+    if (selected != null) last.value = selected
+    val shown = selected ?: if (twoPane) null else last.value
+    val back: (() -> Unit)? = if (twoPane) null else ({ onSelect(null) })
+    ListDetailPaneScaffold(
+        directive = directive,
+        scaffoldState = navigator.scaffoldState,
+        listPane = {
+            AnimatedPane(Modifier.testTag("$tag-list-pane").then(if (twoPane) Modifier.preferredWidth(listWidth) else Modifier)) {
+                BoxWithConstraints(Modifier.fillMaxSize()) { list(ListDetailPane(maxWidth, twoPane, null)) }
+            }
+        },
+        detailPane = {
+            AnimatedPane(Modifier.testTag("$tag-detail-pane")) {
+                BoxWithConstraints(Modifier.fillMaxSize()) { detail(shown, ListDetailPane(maxWidth, twoPane, back)) }
+            }
+        },
+        paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = anchors),
+        paneExpansionDragHandle = { state ->
+            val interaction = remember { MutableInteractionSource() }
+            VerticalDragHandle(
+                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("$tag-pane-handle"),
+                interactionSource = interaction,
+            )
+        },
+        modifier = modifier,
     )
 }

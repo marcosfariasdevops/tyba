@@ -1,24 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
-import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
@@ -54,7 +40,11 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,46 +96,29 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
 
 /**
  * One channel's bookmarked items, each a card with a timeline of its bookmarks, as Material's list-detail layout (ADR 0047): the items are the list pane and
- * the picked item's own page, with every bookmark, is the detail pane. The pane being open is the navigator's content key, the item's [key].
+ * the picked item's own page, with every bookmark, is the detail pane. The pane being open is the selected item's [key].
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun BookmarkChannelPage(
     library: Library, c: BookmarkChannel, onBack: () -> Unit, onEdit: (Bookmark) -> Unit, onDelete: (Bookmark) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val panes = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = directive)
-    val selected = panes.currentDestination?.contentKey
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val item = c.items.firstOrNull { it.key == selected }
-    // why: on two panes the history can hold several items, and Back means the list with nothing picked, not the item opened before
-    suspend fun closeItem() { while (panes.currentDestination?.contentKey != null && panes.navigateBack(BackNavigationBehavior.PopLatest)) Unit }
     // why: deleting the open item's last bookmark leaves nothing to show there, so its pane closes
-    LaunchedEffect(selected, item) { if (selected != null && item == null) closeItem() }
-    BackHandler(enabled = selected != null) { scope.launch { closeItem() } }
-    ListDetailPaneScaffold(
-        directive = directive,
-        scaffoldState = panes.scaffoldState,
-        listPane = {
-            AnimatedPane(Modifier.testTag("bookmark-items-pane").preferredWidth(ItemsPaneWidth)) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BookmarkItemsList(library, c, maxWidth, selected, onBack) { g -> scope.launch { panes.navigateTo(ListDetailPaneScaffoldRole.Detail, g.key) } }
-                }
-            }
-        },
-        detailPane = {
-            AnimatedPane(Modifier.testTag("bookmark-item-pane")) {
-                if (item == null) EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_pick), Modifier.testTag("bookmark-item-empty"))
-                else BookmarkItemPage(item, if (directive.maxHorizontalPartitions > 1) null else ({ scope.launch { closeItem() }; Unit }), onEdit, onDelete)
-            }
-        },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = panes.scaffoldValue, anchors = ItemsPaneAnchors),
-        paneExpansionDragHandle = { state ->
-            val interaction = remember { MutableInteractionSource() }
-            VerticalDragHandle(
-                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("bookmark-pane-handle"),
-                interactionSource = interaction,
-            )
+    LaunchedEffect(selected, item) { if (selected != null && item == null) selected = null }
+    ListDetail(
+        selected = selected,
+        onSelect = { selected = it },
+        tag = "bookmark",
+        listWidth = ItemsPaneWidth,
+        anchors = ItemsPaneAnchors,
+        // why: on two panes Back means the list with nothing picked, not the item opened before
+        backOnTwoPanes = true,
+        list = { pane -> BookmarkItemsList(library, c, pane.width, selected, onBack) { g -> selected = g.key } },
+        detail = { key, pane ->
+            val shown = c.items.firstOrNull { it.key == key }
+            if (shown == null) EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_pick), Modifier.testTag("bookmark-item-empty"))
+            else BookmarkItemPage(shown, pane.back, onEdit, onDelete)
         },
     )
 }

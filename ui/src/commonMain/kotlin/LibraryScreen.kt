@@ -8,20 +8,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -112,7 +106,6 @@ internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE
 internal class SectionBar(val title: String, val onBack: (() -> Unit)?)
 
 // why: ADR 0046 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
-@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     // why: null until the start section is read, so the screen never opens on one section and then jumps
@@ -124,64 +117,40 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
         return
     }
     val sectionState = rememberSaveableStateHolder()
-    val scope = rememberCoroutineScope()
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val multiPane = directive.maxHorizontalPartitions > 1
     // why: Library opens on its start section, with the list one Back away
-    val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(
-        scaffoldDirective = directive,
-        initialDestinationHistory = listOf(
-            ThreePaneScaffoldDestinationItem<Nothing>(ListDetailPaneScaffoldRole.List),
-            ThreePaneScaffoldDestinationItem<Nothing>(ListDetailPaneScaffoldRole.Detail),
-        ),
-    )
+    var onSection by rememberSaveable { mutableStateOf(true) }
     val select = { s: LibrarySection ->
         picked = s
-        scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail) }
-        Unit
+        onSection = true
     }
-    BackHandler(enabled = navigator.canNavigateBack()) { scope.launch { navigator.navigateBack() } }
     val margin = LocalShell.current.window.windowMargin
     CompositionLocalProvider(LocalGridMargin provides margin) {
-        ListDetailPaneScaffold(
-            directive = directive,
-            value = navigator.scaffoldValue,
-            listPane = {
-                AnimatedPane(Modifier.preferredWidth(Sizes.sideNav).testTag("library-list-pane")) {
-                    Column(Modifier.fillMaxSize()) {
-                        AppBar(stringResource(Res.string.nav_library))
-                        SectionList(section, margin, select)
-                    }
+        ListDetail(
+            selected = if (onSection) section else null,
+            onSelect = { s -> if (s == null) onSection = false else select(s) },
+            tag = "library",
+            listWidth = Sizes.sideNav,
+            anchors = LibraryPaneAnchors,
+            list = {
+                Column(Modifier.fillMaxSize()) {
+                    AppBar(stringResource(Res.string.nav_library))
+                    SectionList(section, margin, select)
                 }
             },
-            detailPane = {
-                AnimatedPane(Modifier.testTag("library-detail-pane")) {
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val width = maxWidth
-                        val bar = SectionBar(
-                            stringResource(section.label),
-                            if (multiPane) null else ({ scope.launch { navigator.navigateBack() }; Unit }),
-                        )
-                        sectionState.SaveableStateProvider(section.name) {
-                            when (section) {
-                                LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
-                                LibrarySection.QUEUE -> QueueSection(library, width, bar)
-                                LibrarySection.HISTORY -> HistorySection(library, onPlay, width, bar)
-                                LibrarySection.BOOKMARKS -> BookmarksSection(library, width, bar)
-                                LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, bar)
-                                LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, bar)
-                            }
-                        }
+            detail = { key, pane ->
+                val shown = key ?: section
+                val bar = SectionBar(stringResource(shown.label), pane.back)
+                val width = pane.width
+                sectionState.SaveableStateProvider(shown.name) {
+                    when (shown) {
+                        LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
+                        LibrarySection.QUEUE -> QueueSection(library, width, bar)
+                        LibrarySection.HISTORY -> HistorySection(library, onPlay, width, bar)
+                        LibrarySection.BOOKMARKS -> BookmarksSection(library, width, bar)
+                        LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, bar)
+                        LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, bar)
                     }
                 }
-            },
-            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = LibraryPaneAnchors),
-            paneExpansionDragHandle = { state ->
-                val interaction = remember { MutableInteractionSource() }
-                VerticalDragHandle(
-                    Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("library-pane-handle"),
-                    interactionSource = interaction,
-                )
             },
         )
     }

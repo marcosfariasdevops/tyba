@@ -69,17 +69,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -96,7 +86,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -305,82 +294,53 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
             SettingsSearchResults(search.query, pick)
         }
     }
-    val directive = calculatePaneScaffoldDirective(window)
-    val multiPane = directive.maxHorizontalPartitions > 1
+    val multiPane = listDetailTwoPane(window)
     inner.inAppBar = !multiPane
-    val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(scaffoldDirective = directive)
-    val scope = rememberCoroutineScope()
-    val pageBack: () -> Unit = { scope.launch { navigator.navigateBack() } }
-    // why: the page being left stays on screen while its pane animates out, instead of flashing the first category
-    val lastSection = remember { mutableStateOf(SettingsSection.entries.first()) }
-    if (section != null) lastSection.value = section
-    // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
-    val category = (section ?: if (multiPane) SettingsSection.entries.first() else lastSection.value).category
-    // why: the app owns which category is open (deep links, restore), so the navigator follows it, and a Back that Material handles is passed on to it
-    LaunchedEffect(section != null) {
-        val onPage = navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail
-        if (section != null && !onPage) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
-        else if (section == null && onPage) navigator.navigateBack()
-    }
-    LaunchedEffect(navigator) {
-        var was = navigator.currentDestination?.pane
-        snapshotFlow { navigator.currentDestination?.pane }.collect { now ->
-            if (was == ListDetailPaneScaffoldRole.Detail && now == ListDetailPaneScaffoldRole.List) onSection(null)
-            was = now
-        }
-    }
-    BackHandler(enabled = navigator.canNavigateBack()) { pageBack() }
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
         // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
         if (multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
-        ListDetailPaneScaffold(
-            directive = directive,
-            scaffoldState = navigator.scaffoldState,
-            listPane = {
-                AnimatedPane(
-                    Modifier.testTag("settings-list-pane").then(if (multiPane) Modifier.preferredWidth(Sizes.settingsNav) else Modifier),
-                ) {
-                    Column(Modifier.fillMaxSize()) {
-                        if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                        if (multiPane) CategoryList(categories, category, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
-                            if (c != category) onSection(c.sections.first())
-                        } else SettingsPage {
-                            CategoryGroup.entries.forEach { group ->
-                                group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
-                                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                                    categories.filter { it.group == group }.forEach { c ->
-                                        SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
-                                    }
+        ListDetail(
+            selected = section,
+            // why: the app owns which category is open (deep links, restore)
+            onSelect = { onSection(it) },
+            tag = "settings",
+            listWidth = Sizes.settingsNav,
+            anchors = SettingsPaneAnchors,
+            info = window,
+            list = {
+                Column(Modifier.fillMaxSize()) {
+                    if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                    // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
+                    val category = (section ?: SettingsSection.entries.first()).category
+                    if (multiPane) CategoryList(categories, category, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
+                        if (c != category) onSection(c.sections.first())
+                    } else SettingsPage {
+                        CategoryGroup.entries.forEach { group ->
+                            group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
+                            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                                categories.filter { it.group == group }.forEach { c ->
+                                    SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
                                 }
                             }
                         }
                     }
                 }
             },
-            detailPane = {
-                AnimatedPane(Modifier.testTag("settings-detail-pane")) {
-                    if (multiPane) {
-                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
-                        Box(
-                            Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
-                                .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
-                        ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null, section) }
-                        }
-                    } else Column(Modifier.fillMaxSize()) {
-                        AppBar(inner.title ?: stringResource(category.title), inner.back ?: pageBack)
-                        SettingsPage { CategoryContent(library, category, null, section) }
+            detail = { key, pane ->
+                val category = (key ?: SettingsSection.entries.first()).category
+                if (multiPane) {
+                    // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
+                    Box(
+                        Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
+                            .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
+                    ) {
+                        SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null, section) }
                     }
+                } else Column(Modifier.fillMaxSize()) {
+                    AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
+                    SettingsPage { CategoryContent(library, category, null, section) }
                 }
-            },
-            paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = SettingsPaneAnchors),
-            paneExpansionDragHandle = { state ->
-                val interaction = remember { MutableInteractionSource() }
-                VerticalDragHandle(
-                    Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("settings-pane-handle"),
-                    interactionSource = interaction,
-                )
             },
         )
     } }
