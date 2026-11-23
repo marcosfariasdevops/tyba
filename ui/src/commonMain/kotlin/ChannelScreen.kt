@@ -102,7 +102,7 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
 @Serializable
-internal data class ChannelRoute(val source: String, val creatorId: String, val name: String? = null, val avatar: String? = null)
+internal data class ChannelRoute(val source: String, val creatorId: String, val name: String? = null, val avatar: String? = null) : PushedRoute
 
 internal fun compactCount(n: Long): String {
     val (div, unit) = when {

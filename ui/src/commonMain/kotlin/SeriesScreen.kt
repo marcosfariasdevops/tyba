@@ -88,7 +88,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** A series page (ADR 0066); [title] and [poster] fill the header while the series loads. */
 @Serializable
-internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null)
+internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
 /** What the page knows of one section's entries: the pages loaded so far, in order, and where it was last fetched. */
 private class SectionPage(
