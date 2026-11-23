@@ -216,6 +216,14 @@ class ControllerTest {
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
     }
 
+    @Test fun theQueueStopsBeforeAComic() = runTest {
+        val (l, _, c) = setup()
+        l.enqueue(rss("comic", ContentType.COMIC))
+        c.play(rss("a"))
+        c.next()
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+    }
+
     @Test fun nextAndPreviousWalkThePersistedQueue() = runTest {
         val (l, _, c) = setup()
         listOf("a", "b", "c").forEach { l.enqueue(rss(it)) }
