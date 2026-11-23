@@ -47,6 +47,7 @@ class TrustRulesTest {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(domains = listOf("com"))) }
         requireDomain("example.com")
         requireDomain("192.168.0.1")
+        requireDomain("localhost")
     }
 
     @Test fun acceptGrantNormalises() {
