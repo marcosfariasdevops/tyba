@@ -357,19 +357,13 @@ private fun ChannelCell(sub: Subscription, label: String, categories: Set<String
 }
 
 @Composable
-private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) {
-    Row(
-        Modifier.testTag("channel-row").fillMaxWidth().then(gestures).padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ChannelAvatar(sub, Sizes.avatar)
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-            Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        categories?.let { CategoryIcons(it) }
-    }
-}
+private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) = GridListItem(
+    headline = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    modifier = Modifier.testTag("channel-row").then(gestures),
+    supporting = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    leading = { ChannelAvatar(sub, Sizes.avatar) },
+    trailing = categories?.let { { CategoryIcons(it) } },
+)
 
 /** A linked creator in the list: its avatar and name, and its members' source icons where a channel shows its source. */
 @Composable
@@ -380,16 +374,12 @@ private fun CreatorEntry(library: Library, c: CreatorView, list: Boolean, gestur
             Text(stringResource(Res.string.creator_sources, c.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
-    if (list) Row(
-        Modifier.testTag("creator-row").fillMaxWidth().then(gestures).padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) }
-        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-            Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            line()
-        }
-    } else Column(
+    if (list) GridListItem(
+        headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.testTag("creator-row").then(gestures),
+        supporting = line,
+        leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
+    ) else Column(
         Modifier.testTag("creator-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -81,6 +81,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -350,18 +352,25 @@ private fun GroupEntry(
             if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (list) Row(
-        Modifier.testTag("group-row").fillMaxWidth().semantics { this.selected = selected }.background(tone).clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
-            .padding(vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(fade) {
-            if (avatars.isEmpty()) Icon(icon, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.outline)
-            else AvatarStack(avatars, total, Sizes.avatar, MaterialTheme.colorScheme.surface, MaterialTheme.typography.labelMedium, 3)
-        }
-        text(Modifier.weight(1f).padding(start = Spacing.md).then(fade))
-        trailing()
-    }
+    if (list) ListItem(
+        headlineContent = { Text(name, fade, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.testTag("group-row").fillMaxWidth().semantics { this.selected = selected }.background(tone)
+            .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick),
+        supportingContent = {
+            Column(fade) {
+                Text(channels)
+                if (summary.isNotEmpty()) Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        leadingContent = {
+            Box(fade) {
+                if (avatars.isEmpty()) Icon(icon, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.outline)
+                else AvatarStack(avatars, total, Sizes.avatar, MaterialTheme.colorScheme.surface, MaterialTheme.typography.labelMedium, 3)
+            }
+        },
+        trailingContent = trailing,
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
     else Column(
         Modifier.testTag("group-card").semantics { this.selected = selected }.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(tone)
             .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick).padding(Spacing.sm),
@@ -439,11 +448,12 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                     )
                 }
                 items(members, key = { "${it.source}/${it.creatorId}" }) { sub ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
-                        Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        IconAction(Icons.Default.Close, stringResource(Res.string.groups_category_remove, sub.name), { onRemove(sub) })
-                    }
+                    ListItem(
+                        headlineContent = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) } },
+                        trailingContent = { IconAction(Icons.Default.Close, stringResource(Res.string.groups_category_remove, sub.name), { onRemove(sub) }) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
                 }
             }
         },
@@ -768,28 +778,26 @@ private fun ChannelRow(
     onOpen: () -> Unit, onToggle: () -> Unit,
 ) {
     val fade = if (leftOutIn.isEmpty()) Modifier else Modifier.alpha(DIMMED)
-    Row(
-        Modifier.testTag("channel-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() }
-            .padding(end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.padding(start = Spacing.gutter).clearAndSetSemantics {}.then(fade)) { Avatar(sub.name, sub.avatar) }
-        Column(Modifier.weight(1f).padding(start = Spacing.md).then(fade)) {
-            Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (also.isNotEmpty()) Text(
-                stringResource(Res.string.groups_also_in, also.joinToString()),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            if (leftOutIn.isNotEmpty()) Text(
-                stringResource(Res.string.groups_left_out_in, leftOutIn.joinToString()), Modifier.testTag("left-out"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Box(fade) { Row(verticalAlignment = Alignment.CenterVertically) { ReasonIcons(matched, added) } }
-        OpenChannelButton(sub, onOpen)
-        Checkbox(checked, null)
-    }
+    ListItem(
+        headlineContent = { Text(sub.name, Modifier.then(fade), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.testTag("channel-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
+        supportingContent = {
+            Column(fade) {
+                Text(sourceName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (also.isNotEmpty()) Text(stringResource(Res.string.groups_also_in, also.joinToString()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (leftOutIn.isNotEmpty()) Text(stringResource(Res.string.groups_left_out_in, leftOutIn.joinToString()), Modifier.testTag("left-out"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        leadingContent = { Box(Modifier.clearAndSetSemantics {}.then(fade)) { Avatar(sub.name, sub.avatar) } },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(fade) { Row(verticalAlignment = Alignment.CenterVertically) { ReasonIcons(matched, added) } }
+                OpenChannelButton(sub, onOpen)
+                Checkbox(checked, null)
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
 }
 
 /** Sparkle for matched by the rule, pin for added by hand; each says so to a screen reader. */

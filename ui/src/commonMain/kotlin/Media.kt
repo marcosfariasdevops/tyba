@@ -87,6 +87,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonShapes
@@ -668,29 +670,48 @@ internal fun MediaRow(
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
-        // why: the overflow button's own 12dp inset completes the end gutter; a large row sits in the grid's 8dp edge padding, like a card
-        Row(
-            Modifier.padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
-            verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
-        ) {
+        val thumb: @Composable () -> Unit = {
             Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
+        }
+        val overflow: @Composable () -> Unit = {
+            Box {
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+            }
+        }
+        // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
+        if (!large) ListItem(
+            headlineContent = { Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
+            supportingContent = if (meta == null && status == null) null else ({
+                Column {
+                    if (meta != null) Text(meta, Modifier.channelClick(item, creatorLink), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }),
+            leadingContent = thumb,
+            // why: the overflow button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
+            trailingContent = { Row(Modifier.offset(x = Spacing.md), verticalAlignment = Alignment.CenterVertically) { trailing(); overflow() } },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        ) else Row(
+            Modifier.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+            verticalAlignment = Alignment.Top,
+        ) {
+            thumb()
             // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
-            val avatarShown = large && creatorAvatar != null && item.creatorName != null
+            val avatarShown = creatorAvatar != null && item.creatorName != null
             if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
-            Column(Modifier.weight(1f).padding(start = if (large && !avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
-                Text(shown.title, Modifier.clearAndSetSemantics {}, style = if (large) type.titleMedium else type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
+                Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) Text(
-                    meta, Modifier.padding(top = if (large) Spacing.xs else 2.dp).channelClick(item, creatorLink),
+                    meta, Modifier.padding(top = Spacing.xs).channelClick(item, creatorLink),
                     style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             trailing()
-            Box {
-                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
-            }
+            overflow()
         }
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }

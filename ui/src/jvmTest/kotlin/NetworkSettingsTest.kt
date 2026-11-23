@@ -72,7 +72,7 @@ class NetworkSettingsTest {
         onNodeWithText(str(Res.string.net_doh)).performClick()
         onNodeWithText("AdGuard").performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD }
-        onNodeWithText(str(Res.string.net_doh_filter)).performClick()
+        onNodeWithText(str(Res.string.net_doh_filter)).performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD_FAMILY }
     }
