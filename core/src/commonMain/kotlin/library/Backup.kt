@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
+import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.core.extension.RestoreRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.compareRepos
@@ -288,7 +290,13 @@ internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedM
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-public suspend fun Library.exportBackup(): ByteArray {
+/** The library as a gzip backup; throws [BackupRejected] when it is larger than a restore accepts. */
+public suspend fun Library.exportBackup(): ByteArray = encodeBackup(readBackup(), MAX_BACKUP_BYTES)
+
+// why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
+private suspend fun Library.readBackup(): Backup = db.useReaderConnection { tx -> tx.deferredTransaction { readBackupTables() } }
+
+private suspend fun Library.readBackupTables(): Backup {
     val members = db.groups().listMembers().groupBy { it.groupId }
     val bans = db.groups().listBans().groupBy { it.groupId }
     val groups = db.groups().list()
@@ -299,7 +307,7 @@ public suspend fun Library.exportBackup(): ByteArray {
     val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
     val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { folderIndex.getValue(it.folderId) })
     val excluded = db.playlists().listExclusions().groupBy { it.playlistId }
-    val backup = Backup(
+    return Backup(
         version = BACKUP_VERSION,
         createdAtMillis = clock(),
         subscriptions = db.subscriptions().list().map { it.toWire() },
@@ -316,8 +324,13 @@ public suspend fun Library.exportBackup(): ByteArray {
         bookmarks = db.bookmarks().list().map { it.toWire() },
         creators = creatorsToWire(db.creators().list(), db.creators().listMembers()),
     )
+}
+
+internal fun encodeBackup(backup: Backup, maxBytes: Int): ByteArray {
+    val bytes = json.encodeToString(Backup.serializer(), backup).encodeToByteArray()
+    if (bytes.size > maxBytes) throw BackupRejected("Backup is too large")
     val out = ByteArrayOutputStream()
-    GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
+    GZIPOutputStream(out).use { it.write(bytes) }
     return out.toByteArray()
 }
 
