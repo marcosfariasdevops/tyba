@@ -79,8 +79,7 @@ internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription,
     val series = known ?: rt.series(sub.creatorId).also { keepSeriesDetails(sub, it) }
     val section = series.sections.lastOrNull() ?: return emptyList()
     return rt.section(series.id, section.id).items.map {
-        val ref = it.entry ?: EntryRef(series.id, series.title, section.id, section.number)
-        it.copy(entry = ref).toFeedItem(sub, now).copy(creatorName = series.title)
+        it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
     }
 }
 
@@ -128,71 +127,3 @@ private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */
 public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> =
     db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
-
-// why: a section is a few dozen entries; a source that never ends its pages must not hold the player
-private const val NEXT_ENTRY_MAX_PAGES = 5
-
-/**
- * The entry after [currentId] in the section [ref] names, else the first entry of the next section in [Series.sections] order
- * (an empty section is skipped); null at the very end, when [ref] has no section or [currentId] is not in its first pages. Source errors propagate.
- */
-public suspend fun Library.nextEntry(source: String, ref: EntryRef, currentId: String): Item? {
-    val sectionId = ref.sectionId ?: return null
-    var found = false
-    var cursor: String? = null
-    var pages = 0
-    do {
-        val page = sectionEntries(source, ref.seriesId, sectionId, cursor)
-        for (item in page.items) {
-            if (found) return item.copy(entry = item.entry ?: ref)
-            if (item.id == currentId) found = true
-        }
-        cursor = page.nextCursor
-    } while (cursor != null && ++pages < NEXT_ENTRY_MAX_PAGES)
-    // why: the current entry ended the last page read, so the next one is first on the page after it, not in the next section
-    if (found && cursor != null) return sectionEntries(source, ref.seriesId, sectionId, cursor).items.firstOrNull()?.let { it.copy(entry = it.entry ?: ref) }
-    return nextSectionFirst(source, ref, sectionId, found)
-}
-
-private suspend fun Library.nextSectionFirst(source: String, ref: EntryRef, sectionId: String, found: Boolean): Item? {
-    if (!found) return null
-    val sections = seriesInfo(source, ref.seriesId).series.sections
-    val at = sections.indexOfFirst { it.id == sectionId }
-    if (at < 0) return null
-    for (next in sections.drop(at + 1)) {
-        sectionEntries(source, ref.seriesId, next.id).items.firstOrNull()?.let { return it.copy(entry = it.entry ?: ref.copy(sectionId = next.id, section = next.number, number = null)) }
-    }
-    return null
-}
-
-/**
- * The entry before [currentId] in the section [ref] names, else the last entry of the section before it in [Series.sections] order
- * (an empty section is skipped, a section is read up to its first few pages); null at the very start, when [ref] has no section or
- * [currentId] is not in its first pages. Source errors propagate.
- */
-public suspend fun Library.previousEntry(source: String, ref: EntryRef, currentId: String): Item? {
-    val sectionId = ref.sectionId ?: return null
-    val entries = sectionList(source, ref.seriesId, sectionId)
-    val at = entries.indexOfFirst { it.id == currentId }
-    if (at < 0) return null
-    if (at > 0) return entries[at - 1].let { it.copy(entry = it.entry ?: ref) }
-    val sections = seriesInfo(source, ref.seriesId).series.sections
-    val here = sections.indexOfFirst { it.id == sectionId }
-    if (here < 0) return null
-    for (prev in sections.take(here).asReversed()) {
-        sectionList(source, ref.seriesId, prev.id).lastOrNull()?.let { return it.copy(entry = it.entry ?: ref.copy(sectionId = prev.id, section = prev.number, number = null)) }
-    }
-    return null
-}
-
-private suspend fun Library.sectionList(source: String, seriesId: String, sectionId: String): List<Item> {
-    val all = mutableListOf<Item>()
-    var cursor: String? = null
-    var pages = 0
-    do {
-        val page = sectionEntries(source, seriesId, sectionId, cursor)
-        all += page.items
-        cursor = page.nextCursor
-    } while (cursor != null && ++pages < NEXT_ENTRY_MAX_PAGES)
-    return all
-}
