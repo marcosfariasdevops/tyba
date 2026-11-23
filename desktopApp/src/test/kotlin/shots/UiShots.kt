@@ -105,7 +105,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private val thumbs = Thumbs(File(out, ".thumbs-$sizeName"))
     private val work = Files.createTempDirectory("shots-$sizeName").toFile()
     private val only = System.getProperty("shots.only")?.let { g -> Regex(g.split('*').joinToString(".*") { Regex.escape(it) }) }
-    private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktop:shots task" })
+    private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktopApp:shots task" })
 
     // why: seeding is slow; seed one file DB once and give every render its own copy (steps mutate the DB)
     private val seedDb: File by lazy {
