@@ -5,12 +5,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -131,12 +131,13 @@ internal fun VerticalReader(
         ) {
             LazyColumn(
                 state = list,
-                verticalArrangement = Arrangement.spacedBy(gap.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.widthIn(max = ReadableColumn).fillMaxSize(),
             ) {
                 itemsIndexed(column.items, key = { _, it -> "${it.page}/${it.slice}/${it.count}" }) { _, item ->
-                    ColumnPiece(pages, item, sizes[item.page], columnPx, loader, context, onSize)
+                    // why: the gap goes between pages only; the slices of a strip join without a seam
+                    val pageEnds = item.slice == item.count - 1 && item.page < pages.images.size - 1
+                    Box(Modifier.padding(bottom = if (pageEnds) gap.dp else 0.dp)) { ColumnPiece(pages, item, sizes[item.page], columnPx, loader, context, onSize) }
                 }
                 item(key = "footer") { footer() }
             }

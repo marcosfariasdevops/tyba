@@ -192,7 +192,7 @@ private fun ReaderChapter(library: Library, chapter: PlayItem, onOpen: (PlayItem
         val readMode = mode
         when {
             ready != null && readMode != null && seriesKnown ->
-                Pages(library, chapter, ready, readMode, around, nextLabel, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel) { settings = true }
+                Pages(library, chapter, ready, readMode, around, nextLabel, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.reader_cannot_open)) }
             load is ChapterLoad.Failed -> Centered {
                 Text(stringResource(Res.string.reader_chapter_failed, (load as ChapterLoad.Failed).message), color = Color.White, textAlign = TextAlign.Center)
@@ -238,6 +238,7 @@ private fun Pages(
     chrome: Boolean,
     workTitle: String,
     chapterLabel: String,
+    settingsOpen: Boolean,
     openSettings: () -> Unit,
 ) {
     val pages = ready.pages
@@ -276,7 +277,8 @@ private fun Pages(
 
     val rtl = mode == ReadingMode.PAGED_RTL
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // why: the settings sheet takes the focus while open; the keys work again once it closes
+    LaunchedEffect(settingsOpen) { if (!settingsOpen) focus.requestFocus() }
     val moves = remember { Moves() }
 
     BoxWithConstraints(
@@ -313,7 +315,8 @@ private fun Pages(
                 snapshotFlow { list.firstVisibleItemIndex to (list.layoutInfo.visibleItemsInfo.lastOrNull()?.key == "footer" && !list.canScrollForward) }.collect { (first, bottom) ->
                     page = columnNow.pageAt(first)
                     seen = if (bottom) count - 1 else page
-                    atEnd = bottom
+                    // why: a chapter short enough to fit the window shows its end at once; only scrolling down to it moves on
+                    atEnd = bottom && (first > 0 || list.firstVisibleItemScrollOffset > 0)
                 }
             }
             val viewport = constraints.maxHeight * SCREEN_STEP

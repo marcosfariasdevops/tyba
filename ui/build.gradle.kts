@@ -63,6 +63,9 @@ kotlin {
     }
 }
 
+// why: zoomimage brings coroutines-swing, which makes Swing the Main of every :ui test and breaks the navigation tests' teardown; the desktop App brings its own
+configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
+
 compose.resources {
     packageOfResClass = "io.gitlab.marcosfariasdev.tyba.ui.resources"
 }
