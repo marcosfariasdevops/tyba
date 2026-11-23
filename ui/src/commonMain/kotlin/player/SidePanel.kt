@@ -77,7 +77,7 @@ internal data class PanelTabs(val row: List<PanelTab>, val enabled: List<PanelTa
 
 /**
  * The tabs for an item. CHAT (chat or time-synced comments) and PARTS are drawn only when they have content, BOOKMARKS only when
- * [bookmarked] (the item has some), UP_NEXT unless [upNextHidden]; the other drawn tabs show disabled when empty.
+ * [bookmarked] (the item has some), UP_NEXT unless [upNextHidden]. The panel draws the tabs of [PanelTabs.row] that are [PanelTabs.enabled].
  */
 internal fun panelTabs(
     chapters: Boolean,
@@ -134,8 +134,8 @@ internal fun SidePanel(
     LaunchedEffect(requestedTab) { requestedTab?.let { picked = it; onTabShown() } }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
-        // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
-        val row = tabs.row
+        // why: ADR 0058, a connected group holds few choices, so a tab this item has nothing in is left out rather than greyed
+        val row = tabs.row.filter { it in tabs.enabled }
         ConnectedTabs(
             row.map { tab ->
                 ConnectedTab(
@@ -148,7 +148,6 @@ internal fun SidePanel(
                         PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
                         PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
                     },
-                    enabled = tab in tabs.enabled,
                     labelModifier = if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier,
                 )
             },

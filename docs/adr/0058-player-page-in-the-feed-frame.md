@@ -8,7 +8,7 @@ Opening a video swapped the Feed's frame (rail, rounded content card, window but
 ## Decision
 - **Frame:** the page sits on the chrome colour. Above it only the window buttons, as in the rail layout (no wordmark). With a rail, the left column is as wide as the rail was and holds only the back arrow at its top. The panes take the content card's place and edges. Without a rail the back arrow has its own row above the panes.
 - **Panes:** Material's supporting-pane scaffold as before (ADR 0048). The main pane is a rounded card: the video with rounded corners, up to 85% of the pane's height, then the details. The side panel beside it is a rounded card too; on one pane it stays the levitated sheet.
-- **Menus:** connected button groups. Under the details, Description | Comments over one card (views, date and category move under the channel's name). In the side panel, its tabs.
+- **Menus:** connected button groups, read as a tab list (one tab selected). Under the details, Description | Comments over one card (views, date and category move under the channel's name). In the side panel, its tabs; a tab the item has nothing in is left out, not greyed, because Material keeps a connected group to a few choices (amended 2026-11-23, issue #146).
 - **Back:** the page's back arrow collapses the player; the video's bar has the collapse arrow only in fullscreen.
 - **Actions:** Like | Dislike, Watch later (a toggle), Save (bookmark icon; opens the playlist picker), Download as a split button whose arrow offers audio only, then ⋮.
 
