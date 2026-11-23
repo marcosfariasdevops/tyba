@@ -73,8 +73,9 @@ tasks.register<Test>("journey") {
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
 // the rest is what :desktopApp:suggestRuntimeModules lists. scripts/portable.sh links the same list.
-// why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through (ADR 0063)
-val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.management", "jdk.security.auth", "jdk.unsupported")
+// why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through, and without jdk.jfr
+// JDK 25 exposes only jfrConfigure on it (ADR 0063)
+val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
 
 // why: #133, the Temurin jmods of the JDK that runs the build. This JDK ships none (JEP 493), yet ProGuard reads the JDK's classes
 // from them, and jlink builds each portable target's runtime from that target's jmods; the versions must match the build JDK exactly.

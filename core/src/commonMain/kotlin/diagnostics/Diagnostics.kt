@@ -66,7 +66,7 @@ public object Diagnostics {
     public fun watchPlayback(controller: PlayerController, scope: CoroutineScope) {
         scope.launch {
             controller.nowPlaying.map { n -> n?.let { Triple(it.item.source, it.item.itemId, it.audioOnly) } }.distinctUntilChanged().collect { p ->
-                if (p == null) memory?.let { m -> if (m.entries().any { it is HistoryEntry.Event && it.text.startsWith("playback") }) mark("playback closed") }
+                if (p == null) memory?.let { m -> if (currentSession(m.entries()).any { it is HistoryEntry.Event && it.text.startsWith("playback") }) mark("playback closed") }
                 else mark(if (p.third) "playback opened (audio only)" else "playback opened")
             }
         }
