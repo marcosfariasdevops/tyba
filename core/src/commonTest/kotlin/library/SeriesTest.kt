@@ -230,6 +230,28 @@ class SeriesTest {
         to.scope.cancel()
     }
 
+    @Test fun queuePlaylistsUpdatesAndDownloadsKeepTheEpisode() = runBlocking<Unit> {
+        val l = library()
+        val ep = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", creatorName = "Channel", episode = ref("s2"))
+        l.enqueue(ep)
+        assertEquals(ref("s2"), l.queue().first().single().toPlayItem().episode)
+        val list = l.createPlaylist("Mix")
+        l.addToPlaylist(list, ep)
+        assertEquals(ref("s2"), l.db.playlists().entries(list).single().toPlayItem().episode)
+        l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
+        l.recordUpdates(listOf(FeedItem(SOURCE, "e21", "sr", "Show", ContentType.VIDEO, "S2E1", "u", episode = ref("s2"))), 1)
+        assertEquals(ref("s2"), l.db.updates().list().single().toPlayItem().episode)
+        l.db.downloads().upsert(ep.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.DONE, path = "/x.mp4"))
+        assertEquals(ref("s2"), l.db.downloads().get(SOURCE, "e21")!!.toPlayItem().episode)
+
+        val to = library()
+        to.restoreBackup(l.exportBackup())
+        assertEquals(ref("s2"), to.db.playlists().list().first { it.name == "Mix" }.let { to.db.playlists().entries(it.id) }.single().episode)
+        assertEquals(ref("s2"), to.db.downloads().get(SOURCE, "e21")?.episode)
+        l.scope.cancel()
+        to.scope.cancel()
+    }
+
     @Test fun anOlderBackupWithoutKindReadsAsChannel() = runBlocking<Unit> {
         val old = """{"version":1,"createdAtMillis":1,"subscriptions":[{"source":"$SOURCE","creatorId":"c","name":"Old"}],"groups":[],"repos":[],"grants":[],"settings":{},
             "history":[{"source":"$SOURCE","itemId":"h","type":"VIDEO","title":"H","url":"u","lastWatchedAtMillis":1}]}"""

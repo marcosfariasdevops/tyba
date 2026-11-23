@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
+import io.gitlab.marcosfariasdev.tyba.ui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +69,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    np.item.creatorName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
+                    creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
                 }
                 IconButton({ player.controller.togglePlay() }) {
                     if (st.buffering) LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })

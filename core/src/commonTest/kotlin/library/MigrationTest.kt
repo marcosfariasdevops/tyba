@@ -220,6 +220,30 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v27To28GivesListRowsTheEpisodeOfTheirItem() = runBlocking<Unit> {
+        val ref = """{"seriesId":"sr","seriesTitle":"Show","seasonId":"s2","season":2,"number":5.0}"""
+        val file = fileAt(27) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, notify, tags, kind) VALUES ('pt', 'sr', 'Show', 1, 1, '', 'SERIES')")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis, membersOnly, short, episode) VALUES ('pt', 'e25', 'sr', 'Show', 'VIDEO', 't', 'u', 1, 0, 0, '$ref')")
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished, episode) VALUES ('pt', 'e24', 'VIDEO', 't', 'u', 0, 1, 1, '$ref')")
+            execSQL("INSERT INTO queue (position, source, itemId, type, title, url) VALUES (0, 'pt', 'e25', 'VIDEO', 't', 'u')")
+            execSQL("INSERT INTO queue (position, source, itemId, type, title, url) VALUES (1, 'yt', 'plain', 'VIDEO', 't', 'u')")
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis) VALUES ('pt', 'e25', 'sr', 'Show', 'VIDEO', 't', 'u', 1)")
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'Mix', 1)")
+            execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'pt', 'e24', 'VIDEO', 't', 'u', 0, 1)")
+            execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e24', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 0, 0, 0, 0, 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val queue = db.queue().list().associateBy { it.itemId }
+        assertEquals(5.0, queue.getValue("e25").episode?.number)
+        assertEquals(null, queue.getValue("plain").episode)
+        assertEquals("sr", db.updates().list().single().episode?.seriesId)
+        assertEquals("sr", db.playlists().entries(1).single().episode?.seriesId)
+        assertEquals("sr", db.downloads().get("pt", "e24")?.episode?.seriesId)
+        db.close()
+        file.delete()
+    }
+
     @Test fun v19To20GivesIdsUniqueAcrossDevices() = runBlocking<Unit> {
         val file = fileAt(19) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c', 'C', 1)")
