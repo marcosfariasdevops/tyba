@@ -39,7 +39,21 @@
     "fc-shorts": { id: "fc-shorts", name: "Shorts Only", url: BASE + "c/fc-shorts", avatar: BASE + "avatar.jpg", subscribers: 5000, tabs: ["shorts"] },
   };
 
+  const SHOW = { id: "sr1", title: "Fixture Show" };
+  const SEASONS = [{ id: "s1", title: "Season 1", number: 1, episodeCount: 4 }, { id: "s2", title: "Season 2", number: 2, episodeCount: 3 }];
+  const episode = (s, e) => video("sr1-s" + s + "e" + e, "Episode " + e, (2 - s) * 10 + (5 - e), {
+    episode: { seriesId: SHOW.id, seriesTitle: SHOW.title, seasonId: "s" + s, season: s, number: e },
+  });
+  const seasonEpisodes = (seasonId) => {
+    const season = SEASONS.find((x) => x.id === seasonId);
+    if (!season) throw new Error("fake-channel: no season " + seasonId);
+    return Array.from({ length: season.episodeCount }, (_, i) => episode(season.number, i + 1));
+  };
+  const showCard = { id: SHOW.id, type: "video", kind: "series", title: SHOW.title, url: BASE + "show/sr1", thumbnail: BASE + "thumb/sr1.jpg", creator: FC };
+
   const find = (id) => {
+    const ep = /^sr1-s(\d+)e(\d+)$/.exec(id);
+    if (ep) return episode(Number(ep[1]), Number(ep[2]));
     const m = /^(up|sh|lv|pv|rel|search)(\d+)$/.exec(id);
     return m ? video(id, "Item " + id, Number(m[2])) : video(id, "Item " + id, 1);
   };
@@ -103,8 +117,10 @@
     }) }),
     playlist: (id, cursor) => ({ items: [1, 2, 3].map((n) => video("pv" + n, "Playlist video " + n, n, n === 2 ? { membersOnly: true } : {})) }),
     posts: (id, cursor) => posts(cursor),
-    feeds: () => [{ id: "trending", title: "Trending" }, { id: "recent", title: "Recent" }, { id: "views", title: "Most viewed" }],
-    feed: (cursor, section) => cursor === "p2"
+    feeds: () => [{ id: "trending", title: "Trending" }, { id: "recent", title: "Recent" }, { id: "views", title: "Most viewed" }, { id: "episodes", title: "Latest episodes" }],
+    feed: (cursor, section) => section === "episodes"
+      ? { items: [showCard, ...seasonEpisodes("s2").reverse()] }
+      : cursor === "p2"
       ? { items: [7, 8, 9].map((n) => video(section + n, "More " + section + " " + n, n)) }
       : { items: [1, 2, 3, 4, 5, 6].map((n) => video(section + n, (section === "recent" ? "New upload " : section === "views" ? "Most viewed " : "Trending ") + n, n)), nextCursor: "p2" },
     search: (query, cursor) => ({ items: [1, 2, 3, 4].map((n) => video("search" + n, query + " " + n, n, {
@@ -115,6 +131,15 @@
       chapters: [{ title: "Intro", startSeconds: 0 }, { title: "Main part", startSeconds: 95 }, { title: "Wrap-up", startSeconds: 380 }],
       related: [1, 2, 3, 4, 5, 6].map((n) => video("rel" + n, "Related video " + n, n, n === 4 || n === 5 ? { creator: { id: "fc-shorts", name: "Shorts Only" } } : {})).filter((v) => v.id !== id),
     }),
+    series(id) {
+      if (id !== SHOW.id) throw new Error("fake-channel: no series " + id);
+      return { id: SHOW.id, title: SHOW.title, url: BASE + "show/sr1", poster: BASE + "thumb/sr1.jpg", banner: BASE + "banner.jpg",
+        description: "A fixture series with two seasons.", genres: ["Comedy", "Fixture"], year: 2025, ongoing: true, creator: FC, seasons: SEASONS };
+    },
+    season(seriesId, seasonId, cursor) {
+      if (seriesId !== SHOW.id) throw new Error("fake-channel: no series " + seriesId);
+      return { items: seasonEpisodes(seasonId) };
+    },
     // a sponsor block across the Intro/Main part boundary (95 s): the seek bar colours it in both chapters
     segments: (source, itemId, url) => [{ startSeconds: 80, endSeconds: 140, category: "sponsor" }],
     chat(id) {

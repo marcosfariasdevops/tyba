@@ -181,3 +181,20 @@ interface TimedComments { comments?: TimedComment[]; untilSeconds?: number | nul
 // API 1.23.0: "original" or a BCP 47 tag; undefined on older hosts
 const contentLanguage: string;
 ```
+
+## API 1.24.0 (additive)
+- `Item.kind` (`"media"` default, `"series"`): a series card; its `id` is what `series(id)` takes. An unknown kind reads as media.
+- `Item.episode` (`EpisodeRef`: `seriesId`, `seriesTitle`, `seasonId?`, `season?`, `number?`): the item is one episode of a series. `number` is a decimal for specials such as 12.5.
+- Optional `series(id)` -> `Series` (`id`, `title`, `url`, `poster?`, `banner?`, `description?`, `genres`, `year?`, `ongoing?`, `creator?`, `type`, `seasons`), and `season(seriesId, seasonId, cursor)` -> `Page<Item>`, the episodes in play order. `Season`: `id`, `title`, `number?`, `episodeCount?`, `thumbnail?`.
+- `UrlKind.SERIES`: `resolveUrl` names a series; `id` goes to `series`.
+- No capability and no `minApi` bump: the host checks that `series` exists. Details in [ADR 0066](0066-series-and-seasons.md).
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: type ItemKind = "media" | "series"
+// new: interface EpisodeRef { seriesId: string; seriesTitle: string; seasonId?: string | null; season?: number | null; number?: number | null }
+// new: interface Season { id: string; title: string; number?: number | null; episodeCount?: number | null; thumbnail?: string | null }
+// new: interface Series { id: string; title: string; url: string; poster?: string | null; banner?: string | null; description?: string | null; genres?: string[]; year?: number | null; ongoing?: boolean | null; creator?: CreatorRef | null; type?: ContentType; seasons: Season[] }
+// Item gains: kind?: ItemKind; episode?: EpisodeRef | null
+// UrlKind gains: "series"
+// Extension gains: series?(id: string, source?: string): Promise<Series>; season?(seriesId: string, seasonId: string, cursor: string | null, source?: string): Promise<Page<Item>>
+```
