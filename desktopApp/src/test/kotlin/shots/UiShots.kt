@@ -256,6 +256,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("browse-explore-source-menu") { click("Browse"); chooseSources() }
         shot("browse-explore-section-menu") { click("Browse"); click("Sections") }
         shot("browse-explore-recent") { click("Browse"); click("Sections"); click("Recent") }
+        // the fake-channel series card (kind "series") and season 2's episodes
+        shot("browse-explore-episodes") { click("Browse"); click("Sections"); click("Latest episodes"); expectCard("Fixture Show") }
+        shot("series") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); expectText("Season 2") }
+        shot("series-season-2") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); click("Season 2"); expectCard("Episode 3") }
         // why: picking a section narrows the scope to its source, which shows the source chip and the sections inline
         shot("browse-explore-one-source") { click("Browse"); click("Sections"); click("Trending") }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
