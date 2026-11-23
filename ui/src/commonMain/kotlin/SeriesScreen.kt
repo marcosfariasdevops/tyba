@@ -54,6 +54,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.OpensIn
+import io.gitlab.marcosfariasdev.tyba.core.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
@@ -65,12 +67,12 @@ import io.gitlab.marcosfariasdev.tyba.core.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.core.library.trackedWork
 import io.gitlab.marcosfariasdev.tyba.core.library.untrack
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.core.library.sectionEntries
+import io.gitlab.marcosfariasdev.tyba.core.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.watchProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.progress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -90,16 +92,14 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 
 /** What the page knows of one section's entries: the pages loaded so far, in order, and where it was last fetched. */
 private class SectionPage(
-    val items: List<PlayItem> = emptyList(),
-    val next: String? = null,
+    val walk: SectionWalk,
     /** The [reload] count this was fetched at; -1 for a copy from the cache. */
     val generation: Int = -1,
     val error: String? = null,
-)
-
-// why: a source may leave the entry out of its items; the player's Entries panel and next entry need it
-private fun Item.asEntry(source: String, series: Series, section: Section): PlayItem =
-    toPlayItem(source).let { it.copy(entry = it.entry ?: EntryRef(series.id, series.title, section.id, section.number)) }
+) {
+    val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }
+    val next: String? get() = walk.cursor
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,7 +124,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
 
     val series = info?.series
     val sections = series?.sections.orEmpty()
-    val terms = series?.let { Terms.of(it) } ?: Terms.of(ContentType.VIDEO)
+    val terms = series?.let { Terms.of(it) } ?: Terms.of(tracked?.type ?: ContentType.VIDEO)
     val section = sections.firstOrNull { it.id == savedSection } ?: sections.firstOrNull()
     val pages = remember(route) { mutableStateMapOf<String, SectionPage>() }
     val inFlight = remember(route) { mutableSetOf<String>() }
@@ -134,16 +134,16 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         if (pages[section.id]?.generation == reload || !inFlight.add(section.id)) return
         val generation = reload
         try {
+            val empty = SectionWalk(library, route.source, EntryRef(s.id, s.title, section.id, section.number))
             if (pages[section.id] == null) library.cachedSectionEntries(route.source, route.seriesId, section.id)?.let { c ->
-                pages[section.id] = SectionPage(c.items.map { it.asEntry(route.source, s, section) }, c.nextCursor)
+                pages[section.id] = SectionPage(SectionWalk(library, route.source, empty.ref, c.items, c.nextCursor))
             }
             pages[section.id] = try {
-                val p = library.sectionEntries(route.source, route.seriesId, section.id)
-                SectionPage(p.items.map { it.asEntry(route.source, s, section) }, p.nextCursor, generation)
+                SectionPage(empty.load(), generation)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                SectionPage(pages[section.id]?.items.orEmpty(), pages[section.id]?.next, generation, e.errorText())
+                SectionPage(pages[section.id]?.walk ?: empty, generation, e.errorText())
             }
         } finally {
             inFlight -= section.id
@@ -198,7 +198,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         target?.let { t ->
                             val label = t.entry?.let { entryLabel(terms, it.section, it.number) }
-                            val comic = t.type == ContentType.COMIC
+                            val comic = t.type.opensIn == OpensIn.READER
                             HeaderButton(
                                 if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow,
                                 when {
@@ -259,7 +259,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
-                                        progress = seen?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
+                                        progress = seen?.let { it.progress.fraction },
                                         creatorLink = false,
                                     )
                                 }
@@ -267,15 +267,13 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                 if (more != null && section != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                                     LaunchedEffect(more) {
-                                        val s = series ?: return@LaunchedEffect
                                         val cur = pages[section.id] ?: return@LaunchedEffect
                                         try {
-                                            val p = library.sectionEntries(route.source, route.seriesId, section.id, more)
-                                            pages[section.id] = SectionPage(cur.items + p.items.map { it.asEntry(route.source, s, section) }, p.nextCursor, cur.generation)
+                                            pages[section.id] = SectionPage(cur.walk.more(), cur.generation)
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (e: Exception) {
-                                            pages[section.id] = SectionPage(cur.items, null, cur.generation, e.errorText())
+                                            pages[section.id] = SectionPage(SectionWalk(library, route.source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText())
                                         }
                                     }
                                     Box(Modifier.fillMaxWidth().height(48.dp))

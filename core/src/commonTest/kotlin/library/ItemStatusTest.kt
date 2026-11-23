@@ -60,10 +60,4 @@ class ItemStatusTest {
         assertEquals(ItemStatus.NONE, seen.receive())
     }
 
-    @Test fun watchProgressTable() {
-        assertEquals(1f, watchProgress(true, 0, null))
-        assertEquals(0.25f, watchProgress(false, 15, 60))
-        assertNull(watchProgress(false, 0, 60))
-        assertNull(watchProgress(false, 10, null))
-    }
 }

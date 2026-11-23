@@ -4,12 +4,13 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
+import io.gitlab.marcosfariasdev.tyba.core.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.cachedSectionEntries
-import io.gitlab.marcosfariasdev.tyba.core.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.sectionEntries
+import io.gitlab.marcosfariasdev.tyba.core.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
@@ -129,8 +130,6 @@ public sealed interface PlayerNotice {
 private const val PLAYED_CAP = 50
 private const val RECORD_EVERY_MILLIS = 5_000L
 private const val RESTART_MILLIS = 5_000L
-// why: a section is a few dozen entries; a source that never ends its pages must not hold the player
-private const val ENTRY_PAGES_MAX = 5
 
 /** The one player of the process. Every engine call runs in [scope] (the main thread). */
 public class PlayerController(
@@ -193,39 +192,22 @@ public class PlayerController(
         )
     }
 
+    private fun walkOf(np: NowPlaying, ref: EntryRef) = SectionWalk(library, np.item.source, ref, np.entries, np.entriesCursor)
+
     /** Loads the section of the playing entry into [NowPlaying.entries]; a failure leaves the list empty, playback goes on. */
     private suspend fun loadEntries(item: PlayItem, ref: EntryRef) {
-        val sectionId = ref.sectionId ?: return
-        val cached = library.cachedSectionEntries(item.source, ref.seriesId, sectionId)
-        var items = cached?.items.orEmpty()
-        var cursor = cached?.nextCursor
-        try {
-            if (items.none { it.id == item.itemId }) {
-                items = emptyList()
-                cursor = null
-                var pages = 0
-                do {
-                    val page = library.sectionEntries(item.source, ref.seriesId, sectionId, cursor)
-                    items = items + page.items
-                    cursor = page.nextCursor
-                } while (cursor != null && items.none { it.id == item.itemId } && ++pages < ENTRY_PAGES_MAX)
-            }
+        if (ref.sectionId == null) return
+        val walk = try {
+            SectionWalk(library, item.source, ref).load(item.itemId, cached = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("(tyba.player) section ${ref.seriesId}/$sectionId failed: ${e.errorText()}")
+            println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} failed: ${e.errorText()}")
             return
         }
-        val entries = items.map { it.copy(entry = it.entry ?: ref) }.distinctBy { it.id }
-        val last = isLastEntry(item, ref, sectionId, entries, cursor)
-        _nowPlaying.update { if (it?.item?.source == item.source && it.item.itemId == item.itemId) it.copy(entries = entries, lastEntry = last, entriesCursor = cursor) else it }
+        val last = walk.isLast(item.itemId)
+        _nowPlaying.update { if (it?.item?.source == item.source && it.item.itemId == item.itemId) it.copy(entries = walk.items, lastEntry = last, entriesCursor = walk.cursor) else it }
         updateNavigation()
-    }
-
-    private suspend fun isLastEntry(item: PlayItem, ref: EntryRef, sectionId: String, entries: List<Item>, cursor: String?): Boolean {
-        val at = entries.indexOfFirst { it.id == item.itemId }
-        return at >= 0 && at == entries.lastIndex && cursor == null &&
-            library.seriesInfo(item.source, ref.seriesId).series.sections.lastOrNull()?.id.let { it == null || it == sectionId }
     }
 
     private var moreEntries: Job? = null
@@ -234,38 +216,35 @@ public class PlayerController(
     public fun loadMoreEntries() {
         val np = _nowPlaying.value ?: return
         val ref = np.entryRef ?: return
-        val sectionId = ref.sectionId ?: return
         val cursor = np.entriesCursor ?: return
         if (moreEntries?.isActive == true) return
         moreEntries = scope.launch {
-            val page = try {
-                library.sectionEntries(np.item.source, ref.seriesId, sectionId, cursor)
+            val walk = try {
+                walkOf(np, ref).more()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                println("(tyba.player) section ${ref.seriesId}/$sectionId page failed: ${e.errorText()}")
+                println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} page failed: ${e.errorText()}")
                 return@launch
             }
-            val known = np.entries.mapTo(HashSet()) { it.id }
-            val entries = np.entries + page.items.map { it.copy(entry = it.entry ?: ref) }.filter { known.add(it.id) }
-            val last = isLastEntry(np.item, ref, sectionId, entries, page.nextCursor)
-            _nowPlaying.update { if (it?.item == np.item && it.entriesCursor == cursor) it.copy(entries = entries, lastEntry = last, entriesCursor = page.nextCursor) else it }
+            val last = walk.isLast(np.item.itemId)
+            _nowPlaying.update { if (it?.item == np.item && it.entriesCursor == cursor) it.copy(entries = walk.items, lastEntry = last, entriesCursor = walk.cursor) else it }
             updateNavigation()
         }
     }
 
-    /** The entry after the playing one: the loaded list first, else [nextEntry] (which crosses into the next section). A failing source ends playback quietly. */
+    /** The entry after the playing one, across pages and sections ([SectionWalk.next]). A failing source ends playback quietly. */
     private suspend fun nextEntryItem(np: NowPlaying): PlayItem? {
         val ref = np.entryRef ?: return null
-        val item = np.entryIndex?.let { np.entries.getOrNull(it + 1) } ?: try {
-            library.nextEntry(np.item.source, ref, np.item.itemId)
+        val item = try {
+            walkOf(np, ref).next(np.item.itemId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             println("(tyba.player) next entry failed: ${e.errorText()}")
             null
         }
-        return item?.copy(entry = item.entry ?: ref)?.toPlayItem(np.item.source, np.item.sourceId)
+        return item?.toPlayItem(np.item.source, np.item.sourceId)
     }
 
     /** Loads part [index] of the playing item, reusing its detail. */
@@ -539,7 +518,7 @@ public class PlayerController(
             val np = _nowPlaying.value
             val target = library.advanceQueue() ?: np?.let { nextEntryItem(it) }
             // why: a comic opens in the reader, which the UI owns; the player stops before it
-            target?.takeIf { it.type != ContentType.COMIC }?.let { start(it, push = true) }
+            target?.takeIf { it.type.opensIn == OpensIn.PLAYER }?.let { start(it, push = true) }
         }.join()
     }
 
@@ -549,9 +528,11 @@ public class PlayerController(
         np.partIndex?.takeIf { it > 0 }?.let { return partJob(it - 1).join() }
         launchLoad {
             val queued = library.retreatQueue(np.item)
+            // why: Previous stays inside the loaded section; before its first entry it falls back to what was played
+            val back = np.entryRef?.takeIf { (np.entryIndex ?: 0) > 0 }?.let { walkOf(np, it).previous(np.item.itemId) }
             when {
                 queued != null -> start(queued, push = false)
-                np.entryIndex?.takeIf { it > 0 } != null -> start(np.entries[np.entryIndex!! - 1].toPlayItem(np.item.source, np.item.sourceId), push = false)
+                back != null -> start(back.toPlayItem(np.item.source, np.item.sourceId), push = false)
                 played.isEmpty() -> seekTo(0)
                 else -> start(played.removeLast(), push = false)
             }
