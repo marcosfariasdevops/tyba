@@ -16,6 +16,7 @@
     <string name="bookmarks_unknown_channel">未知频道</string>
     <string name="bookmarks_play_from">从 %1$s 播放</string>
     <string name="bookmarks_show">查看书签</string>
+    <string name="bookmarks_pick">选择一个项目以查看其书签</string>
     <plurals name="bookmarks_count">
         <item quantity="one">%1$d 个书签</item>
         <item quantity="other">%1$d 个书签</item>

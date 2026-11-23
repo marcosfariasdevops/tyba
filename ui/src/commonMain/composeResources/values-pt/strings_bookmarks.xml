@@ -16,6 +16,7 @@
     <string name="bookmarks_unknown_channel">Canal desconhecido</string>
     <string name="bookmarks_play_from">Reproduzir de %1$s</string>
     <string name="bookmarks_show">Ver marcadores</string>
+    <string name="bookmarks_pick">Escolha um item para ver os marcadores</string>
     <plurals name="bookmarks_count">
         <item quantity="one">%1$d marcador</item>
         <item quantity="other">%1$d marcadores</item>

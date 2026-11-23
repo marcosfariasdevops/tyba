@@ -16,6 +16,7 @@
     <string name="bookmarks_unknown_channel">Unknown channel</string>
     <string name="bookmarks_play_from">Play from %1$s</string>
     <string name="bookmarks_show">Show bookmarks</string>
+    <string name="bookmarks_pick">Pick an item to see its bookmarks</string>
     <plurals name="bookmarks_count">
         <item quantity="one">%1$d bookmark</item>
         <item quantity="other">%1$d bookmarks</item>
