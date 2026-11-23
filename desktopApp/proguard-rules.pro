@@ -1,4 +1,4 @@
-# why: shrink only (no obfuscation or optimization, set in desktop/build.gradle.kts), so stack traces in crash reports
+# why: shrink only (no obfuscation or optimization, set in desktopApp/build.gradle.kts), so stack traces in crash reports
 # stay readable. The win is the unused Compose and icon classes (material-icons-extended alone is 38 MB);
 # libraries reached through reflection, JNI, JNA, D-Bus proxies or ServiceLoader are kept whole.
 

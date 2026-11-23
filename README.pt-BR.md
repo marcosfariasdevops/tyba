@@ -15,8 +15,8 @@ Projeto: [docs/PRD.md](docs/PRD.md), decisões em [docs/adr/](docs/adr/) (em ing
 Pré-requisitos: JDK 25, o Android SDK (`local.properties` com `sdk.dir`, plataforma 37 e build-tools 36) e, para o Flatpak, `org.flatpak.Builder` mais os runtimes `org.freedesktop.Platform//26.08` e `Sdk//26.08`.
 
 ```sh
-./gradlew :android:assembleDebug   # APK em android/build/outputs/apk/debug
-./gradlew :desktop:run             # app desktop
+./gradlew :androidApp:assembleDebug   # APK em androidApp/build/outputs/apk/debug
+./gradlew :desktopApp:run             # app desktop
 sh scripts/flatpak.sh              # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
 ```
 

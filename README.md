@@ -15,8 +15,8 @@ Design: [docs/PRD.md](docs/PRD.md), decisions in [docs/adr/](docs/adr/). License
 Prereqs: JDK 25, the Android SDK (`local.properties` with `sdk.dir`, platform 37 and build-tools 36), and for the Flatpak `org.flatpak.Builder` plus the `org.freedesktop.Platform//26.08` and `Sdk//26.08` runtimes. The Windows MSI needs `msitools` (`wixl`) and ImageMagick.
 
 ```sh
-./gradlew :android:assembleDebug   # APK in android/build/outputs/apk/debug
-./gradlew :desktop:run             # desktop app
+./gradlew :androidApp:assembleDebug   # APK in androidApp/build/outputs/apk/debug
+./gradlew :desktopApp:run             # desktop app
 sh scripts/flatpak.sh              # build, install and run the Flatpak (--bundle writes build/tyba.flatpak)
 sh scripts/portable.sh windows-x64 # Windows zip and MSI in build/portable
 ```
