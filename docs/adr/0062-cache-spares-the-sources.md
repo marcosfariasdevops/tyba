@@ -7,8 +7,7 @@ The cache exists first to spare the sources: what this session, an earlier one o
 
 ## Decision
 - **A fresh row is the answer.** Within its freshness window a cached page is shown and the source is not called; past it, the cached page is drawn and the fetch replaces it, as before.
-  - Channel header: 1 day. Channel tab first page: 30 min; its cursor comes along, so paging continues from the source.
-  - Explore sections: 1 day. Explore section first page: 30 min.
+  - Two synced settings under Settings › Updates › Smart updates set the windows. **Reuse pages for** (Never, 15 min, 30 min by default, 1 h, 3 h): channel tab first pages, whose cursor comes along so paging continues from the source, and Explore section first pages. **Reuse channel headers for** (Never, 6 h, 1 day by default, 1 week): channel headers and Explore's list of sections. Never brings back the old behaviour.
   - A row stamped ahead of this device's clock is not fresh.
 - **Explore pages live in `channel_cache`** with the source as owner (`creatorId` empty, keys `explore:sections` and `explore:feed:<section>`). They travel with the feed cache sync type, so a device that opens Explore after a peer did is served by the peer's fetch. No schema change, so peers stay on one database version.
 - **Pull-style refreshes still ask the source**: the channel page's refresh, the feed refresh rounds and every page after the first.
@@ -23,5 +22,5 @@ The cache exists first to spare the sources: what this session, an earlier one o
 
 ## Consequences
 - Reopening a channel or Explore within the window makes no source call, on this device or on a synced one.
-- A channel's new upload can take up to 30 min to show on its page, unless the user refreshes; the feed is unaffected.
+- A channel's new upload can take up to the page window (30 min by default) to show on its page, unless the user refreshes; the feed is unaffected.
 - The feed cache sync carries Explore pages too: a few hundred KB per source.

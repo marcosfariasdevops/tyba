@@ -101,7 +101,7 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     val local = ChannelInfo(source, creatorId, sub?.name ?: fallbackName ?: creatorId, url = sub?.url, avatar = sub?.avatar)
     if (!supportsCreator(source)) return local
     // why: a header fetched here, or on a synced device, within the day stands in for the source (ADR 0062)
-    if (isFresh(source, creatorId, "creator", CHANNEL_HEADER_FRESH_MILLIS)) cachedChannelInfo(source, creatorId)?.let { return it.copy(avatar = it.avatar ?: local.avatar) }
+    if (isFresh(source, creatorId, "creator", headersFreshMillis())) cachedChannelInfo(source, creatorId)?.let { return it.copy(avatar = it.avatar ?: local.avatar) }
     return try {
         val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
         cachePut(source, creatorId, "creator", c)

@@ -7,11 +7,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import java.io.File
 
-/** How long a cached answer stands in for the source (ADR 0062): within it the page is shown and the source is not asked. */
-public const val CHANNEL_HEADER_FRESH_MILLIS: Long = DAY_MILLIS
-public const val CHANNEL_TAB_FRESH_MILLIS: Long = 30 * 60 * 1000L
-public const val EXPLORE_SECTIONS_FRESH_MILLIS: Long = DAY_MILLIS
-public const val EXPLORE_FEED_FRESH_MILLIS: Long = 30 * 60 * 1000L
+/** How long a cached channel tab or Explore page stands in for the source (ADR 0062); OFF always asks it. */
+public enum class ReusePages(public val minutes: Long) { OFF(0), MIN_15(15), MIN_30(30), HOUR_1(60), HOURS_3(180) }
+
+/** How long a cached channel header or list of Explore sections stands in for the source (ADR 0062); OFF always asks it. */
+public enum class ReuseHeaders(public val minutes: Long) { OFF(0), HOURS_6(360), DAY_1(1440), WEEK_1(10080) }
+
+/** Synced, like the cache it governs. */
+public val ReusePagesPref: Pref<ReusePages> = enumPref("cache.reusePages", PrefScope.SYNCED, ReusePages.MIN_30)
+public val ReuseHeadersPref: Pref<ReuseHeaders> = enumPref("cache.reuseHeaders", PrefScope.SYNCED, ReuseHeaders.DAY_1)
+
+internal suspend fun Library.pagesFreshMillis(): Long = prefValue(ReusePagesPref).minutes * 60_000
+internal suspend fun Library.headersFreshMillis(): Long = prefValue(ReuseHeadersPref).minutes * 60_000
 
 /** Cache rows and cache files older than this are deleted. */
 public const val CACHE_KEEP_MILLIS: Long = 30 * DAY_MILLIS

@@ -67,4 +67,13 @@ class SourceCacheTest {
         m["c"] = 3
         assertEquals(setOf("a", "c"), m.keys)
     }
+
+    @Test fun reuseOffAlwaysAsksTheSource() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.set(ReusePagesPref, ReusePages.OFF)
+        l.cachePut("s", SOURCE_OWNER, "k", "old")
+        assertEquals(0, l.pagesFreshMillis())
+        assertFalse(l.isFresh("s", SOURCE_OWNER, "k", l.pagesFreshMillis()))
+        assertEquals(30 * 60_000L, testLibrary().pagesFreshMillis())
+    }
 }

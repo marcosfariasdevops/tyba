@@ -185,5 +185,5 @@ public class ChannelTabs(
 public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
     ChannelTabs(
         scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) },
-        fresh = { isFresh(source, creatorId, it.cacheKey(), CHANNEL_TAB_FRESH_MILLIS) },
+        fresh = { isFresh(source, creatorId, it.cacheKey(), pagesFreshMillis()) },
     )

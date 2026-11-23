@@ -154,7 +154,7 @@ class ChannelTest {
 
         val ok = l.channelInfo("t.ext", "flaky")
         assertEquals(ok, l.channelInfo("t.ext", "flaky"), "a fresh header does not ask the source")
-        now += CHANNEL_HEADER_FRESH_MILLIS
+        now += ReuseHeaders.DAY_1.minutes * 60_000
         val failed = l.channelInfo("t.ext", "flaky")
         assertNotNull(failed.error)
         assertEquals(ok, failed.copy(error = null))

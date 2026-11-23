@@ -35,6 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ReuseHeadersPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
@@ -166,6 +168,8 @@ internal class Setting private constructor(
         val autoloadChannel = add(SettingsSection.AUTOLOAD, Res.string.autoload_channel, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.CHANNEL))
         val autoloadExplore = add(SettingsSection.AUTOLOAD, Res.string.autoload_explore, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.EXPLORE))
         val updatesChannels = add(SettingsSection.UPDATES_SMART, Res.string.updates_channels, Res.string.updates_channels_hint)
+        val cacheReusePages = add(SettingsSection.UPDATES_SMART, Res.string.cache_reuse_pages, Res.string.cache_reuse_pages_hint, pref = ReusePagesPref)
+        val cacheReuseHeaders = add(SettingsSection.UPDATES_SMART, Res.string.cache_reuse_headers, Res.string.cache_reuse_headers_hint, pref = ReuseHeadersPref)
         val updatesRateLimit = add(SettingsSection.UPDATES_SMART, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint)
 
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
