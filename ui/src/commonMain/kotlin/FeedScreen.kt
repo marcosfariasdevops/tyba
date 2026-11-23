@@ -1,28 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.AdaptStrategy
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.DockedEdge
-import androidx.compose.material3.adaptive.layout.LevitatedPaneScrim
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.rememberDragToResizeState
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
-import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.backhandler.BackHandler
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedViewPanePref
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.core.download.declineArchiveOffer
@@ -212,165 +197,144 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val sources = subs.orEmpty().map { it.source }.distinct()
 
     val hideWatched = rememberPref(library, HideWatchedPref)
-    val paneShown = rememberPref(library, FeedViewPanePref)
-    // why: ADR 0046, the View options are the supporting pane of Material's supporting-pane layout: beside the feed where the window has room for two panes, a bottom sheet over it otherwise
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val multiPane = directive.maxHorizontalPartitions > 1
-    val sheetSize = rememberDragToResizeState(DockedEdge.Bottom)
-    val closeSheet = remember { mutableStateOf({}) }
-    val scrim = remember { @Composable { LevitatedPaneScrim(onClick = { closeSheet.value() }) } }
-    val panes = rememberSupportingPaneScaffoldNavigator<Nothing>(
-        scaffoldDirective = directive,
-        adaptStrategies = SupportingPaneScaffoldDefaults.adaptStrategies(
-            supportingPaneAdaptStrategy = AdaptStrategy.Levitate(Alignment.BottomCenter, scrim, sheetSize).onlyIfSinglePane(directive),
-        ),
-    )
-    val sheetOpen = !multiPane && panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
-    fun closeView() { if (multiPane) paneShown.set(false) else scope.launch { panes.navigateBack() } }
-    closeSheet.value = ::closeView
-    fun toggleView() = when {
-        multiPane -> paneShown.set(!paneShown.value)
-        sheetOpen -> closeView()
-        else -> { scope.launch { panes.navigateTo(SupportingPaneScaffoldRole.Supporting) }; Unit }
-    }
-    BackHandler(enabled = sheetOpen) { closeView() }
-    // why: on two panes Material always shows the supporting pane; the View button and the pane's close hide it, and that choice is kept per device
-    val paneValue = if (multiPane && !paneShown.value) ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden) else panes.scaffoldValue
-    var mainWidth by remember { mutableStateOf(0.dp) }
-    val viewSpec = FeedViewSpec(
-        sources, installed, filter.selection.sources, { selection = filter.toggleSource(it) },
-        hideWatched.value, hideWatched::set,
-        density ?: LayoutScreen.FEED.default, mainWidth.value.toInt(), { d -> scope.launch { library.setDensity(LayoutScreen.FEED, d) } },
-        refreshing, { refresh(RefreshMode.ALL) },
-    )
     val margin = LocalShell.current.window.windowMargin
-    SupportingPaneScaffold(
-        directive = directive,
-        value = paneValue,
-        mainPane = {
-            AnimatedPane(Modifier.testTag("feed-main-pane")) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val width = maxWidth
-                    SideEffect { mainWidth = width }
-                    val scroll = rememberBarScroll(BarKind.Search)
-                    Column(Modifier.fillMaxSize().barScroll(scroll)) {
-                        val toSources = stringResource(Res.string.feed_search_sources)
-                        AppBar(
-                            stringResource(Res.string.nav_feed),
-                            scroll = scroll,
-                            filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter) { selection = it } },
-                            search = search.spec(
-                                stringResource(Res.string.feed_search),
-                                trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
-                            ),
-                        ) {
-                            BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
-                            // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
-                            if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
-                            else if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
-                            FeedViewButton(viewSpec, ::toggleView)
-                        }
-                        HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
-                        progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
-                            Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
-                                LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
-                                Text(
-                                    stringResource(Res.string.feed_progress, p.done, p.total),
-                                    Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        if (archiveOffer) ArchiveBanner(
-                            onEnable = { scope.launch { library.acceptArchiveOffer() } },
-                            onLater = { scope.launch { library.declineArchiveOffer() } },
-                        )
-                        RefreshBox(refreshing, ::refresh) {
-                            val current = items
-                            val layout = density?.let { gridLayout(it, width) }
-                            when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
-                                FeedView.LOADING ->
-                                    (layout ?: gridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l, margin = margin) { loadingSkeletons(l) } }
-                                FeedView.NO_SUBSCRIPTIONS ->
-                                    EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-                                FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty())
-                                    EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
-                                else
-                                    EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
-                                FeedView.ALL_WATCHED ->
-                                    EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
-                                FeedView.NO_ITEMS ->
-                                    EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
-                                FeedView.ITEMS -> if (current != null && layout != null) {
-                                    val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
-                                    val zone = remember { ZoneId.systemDefault() }
-                                    val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
-                                    MediaGrid(layout, gridState, margin) {
-                                        days.forEach { (day, dayItems) ->
-                                            sectionHeader("day/$day", layout) { dayLabel(day) }
-                                            items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
-                                                val play = remember(item) { item.toPlayItem() }
-                                                val extras = copyExtras(item, matches, installed, icons)
-                                                MediaEntry(
-                                                    play, { player.open(play) }, layout,
-                                                    meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
-                                                    actions = extras.actions,
-                                                    source = extras.source,
-                                                    creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
-                                                )
-                                            }
-                                        }
-                                        if (feedEnd != ListEnd.NONE) pagedFooter(pager)
-                                    }
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("feed-main-pane")) {
+        val width = maxWidth
+        val scroll = rememberBarScroll(BarKind.Search)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            val toSources = stringResource(Res.string.feed_search_sources)
+            AppBar(
+                stringResource(Res.string.nav_feed),
+                scroll = scroll,
+                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter, FeedNarrowing(sources, installed, filter.selection.sources, { selection = filter.toggleSource(it) }, hideWatched.value, hideWatched::set)) { selection = it } },
+                search = search.spec(
+                    stringResource(Res.string.feed_search),
+                    trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
+                ),
+            ) {
+                BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
+                // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
+                if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
+                else if (LocalDesktop.current) BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
+                ViewAction(library, LayoutScreen.FEED, density, width)
+        OverflowAction { close ->
+            OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) { close(); refresh(RefreshMode.ALL) }
+        }
+            }
+            HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
+            progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
+                Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
+                    LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
+                    Text(
+                        stringResource(Res.string.feed_progress, p.done, p.total),
+                        Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (archiveOffer) ArchiveBanner(
+                onEnable = { scope.launch { library.acceptArchiveOffer() } },
+                onLater = { scope.launch { library.declineArchiveOffer() } },
+            )
+            RefreshBox(refreshing, ::refresh) {
+                val current = items
+                val layout = density?.let { gridLayout(it, width) }
+                when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
+                    FeedView.LOADING ->
+                        (layout ?: gridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l, margin = margin) { loadingSkeletons(l) } }
+                    FeedView.NO_SUBSCRIPTIONS ->
+                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+                    FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty())
+                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
+                    else
+                        EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
+                    FeedView.ALL_WATCHED ->
+                        EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
+                    FeedView.NO_ITEMS ->
+                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                    FeedView.ITEMS -> if (current != null && layout != null) {
+                        val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
+                        val zone = remember { ZoneId.systemDefault() }
+                        val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                        MediaGrid(layout, gridState, margin) {
+                            days.forEach { (day, dayItems) ->
+                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
+                                    val play = remember(item) { item.toPlayItem() }
+                                    val extras = copyExtras(item, matches, installed, icons)
+                                    MediaEntry(
+                                        play, { player.open(play) }, layout,
+                                        meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        actions = extras.actions,
+                                        source = extras.source,
+                                        creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
+                                    )
                                 }
                             }
+                            if (feedEnd != ListEnd.NONE) pagedFooter(pager)
                         }
                     }
                 }
             }
-        },
-        supportingPane = {
-            AnimatedPane(
-                if (multiPane) Modifier.preferredWidth(Sizes.sidePanel).padding(top = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm)
-                else Modifier.preferredWidth(1f).preferredHeight(0.6f).levitatedSheet(),
-                dragToResizeHandle = if (multiPane) null else ({ BottomSheetDefaults.DragHandle(Modifier.testTag("feed-view-sheet-handle")) }),
-            ) { FeedViewPane(viewSpec, levitated = !multiPane, onClose = ::closeView) }
-        },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = paneValue, anchors = FeedPaneAnchors),
-        paneExpansionDragHandle = { state ->
-            val interaction = remember { MutableInteractionSource() }
-            VerticalDragHandle(
-                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("feed-pane-handle"),
-                interactionSource = interaction,
-            )
-        },
-    )
-}
-
-// why: the View pane's width snaps to narrow, the side panel's width, or wide
-private val FeedPaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromEnd(280.dp),
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
-    PaneExpansionAnchor.Offset.fromEnd(480.dp),
-)
-
-/** The source chips of the View overlay's Filter tab. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun SourceChips(sources: List<String>, installed: List<InstalledExtension>, picked: Set<String>, onToggle: (String) -> Unit) {
-    Text(stringResource(Res.string.feed_filter_sources), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        sources.forEach { s ->
-            val label = sourceLabel(s, installed)
-            FilterChip(s in picked, { onToggle(s) }, { Text(label) })
         }
     }
 }
 
+/** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from and hide watched (ADR 0054). */
+internal class FeedNarrowing(
+    val sources: List<String>,
+    val installed: List<InstalledExtension>,
+    val picked: Set<String>,
+    val onToggleSource: (String) -> Unit,
+    val hideWatched: Boolean,
+    val onHideWatched: (Boolean) -> Unit,
+)
+
+/** Material's filter chip with a menu: the sources to show, several at once, the menu staying open as they are ticked. */
+@Composable
+private fun SourceMenuChip(n: FeedNarrowing) = Box {
+    var open by remember { mutableStateOf(false) }
+    val picked = n.sources.filter { it in n.picked }
+    val label = when (picked.size) {
+        0 -> stringResource(Res.string.feed_filter_sources)
+        1 -> sourceLabel(picked.single(), n.installed)
+        else -> stringResource(Res.string.feed_filter_sources_count, picked.size)
+    }
+    FilterChip(
+        picked.isNotEmpty(), { open = true }, { Text(label) }, Modifier.testTag("feed-source-chip"),
+        leadingIcon = if (picked.isNotEmpty()) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+        trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+    )
+    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+        n.sources.forEach { s ->
+            val on = s in n.picked
+            DropdownMenuItem(
+                { Text(sourceLabel(s, n.installed)) }, { n.onToggleSource(s) },
+                Modifier.semantics { selected = on }.testTag("feed-source-$s"),
+                trailingIcon = { Checkbox(on, null) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
+    listOfNotNull(
+        if (n.sources.size > 1) RowChip("sources", n.picked.isNotEmpty()) { SourceMenuChip(n) } else null,
+        RowChip("hide-watched", n.hideWatched) {
+            FilterChip(
+                n.hideWatched, { n.onHideWatched(!n.hideWatched) }, { Text(stringResource(Res.string.feed_hide_watched)) }, Modifier.testTag("feed-hide-watched"),
+                leadingIcon = if (n.hideWatched) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+            )
+        },
+    ),
+    collapseRank = 1, title = stringResource(Res.string.feed_filter), divider = true,
+)
+
 // why: on a narrow row, categories and frequencies go behind "+N" first, then groups, then types
 @Composable
-private fun FilterBar(scope: LibraryScope, onChange: (FeedFilter) -> Unit) {
+private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (FeedFilter) -> Unit) {
     val filter = scope.selection
     val groups = scope.groups.orEmpty()
     val types = ChipSegment(
@@ -390,6 +354,7 @@ private fun FilterBar(scope: LibraryScope, onChange: (FeedFilter) -> Unit) {
         listOfNotNull(
             if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title)) { onChange(scope.selectGroup(it)) },
             types,
+            narrowingSegment(narrowing),
             frequencySegment(filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
             categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories)) { c -> onChange(scope.toggleCategory(c)) },
         ),

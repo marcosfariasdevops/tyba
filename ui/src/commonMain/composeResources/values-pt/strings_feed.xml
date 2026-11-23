@@ -36,5 +36,5 @@
     <string name="item_menu_save">Salvar</string>
     <string name="feed_frequency_help">Canais pelo intervalo habitual entre os envios recentes: Diário (um dia e meio ou menos), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra canais de qualquer frequência escolhida.</string>
     <string name="feed_view">Ver</string>
-    <string name="feed_view_actions">Ações</string>
+    <string name="feed_filter_sources_count">%1$d fontes</string>
 </resources>

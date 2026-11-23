@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.getValue
@@ -7,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.graphics.takeOrElse
@@ -224,7 +228,7 @@ internal fun AppBar(
     }
     val navigationIcon: @Composable () -> Unit = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) }
     // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
-    val insets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = extraMargin, right = extraMargin))
+    val insets = barInsets().add(WindowInsets(left = extraMargin, right = extraMargin))
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
     if (flexible) MediumFlexibleTopAppBar(
         title = titleContent, modifier = Modifier.semantics { isTraversalGroup = true }, navigationIcon = navigationIcon, actions = actions,
@@ -240,6 +244,32 @@ internal fun AppBar(
     )
     if (!filtersBesideTitle) filters?.invoke()
 }
+
+/**
+ * The bar's overflow menu (ADR 0054): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
+ * [items] gets a close function to call before running an item.
+ */
+@Composable
+internal fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more_options), { open = true })
+    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) { items { open = false } }
+}
+
+/** One row of an [OverflowAction] menu. */
+@Composable
+internal fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
+    DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+
+/**
+ * The space above every top bar, title or search (ADR 0053): Material's system-bar insets, with at least [BarTopGap] at the top.
+ * Material's bars sit 4dp under the status bar, which gives them room on a phone; a desktop window and the rail's content card have no
+ * status bar, so without the gap the bar touched the top edge.
+ */
+@Composable
+internal fun barInsets(): WindowInsets = TopAppBarDefaults.windowInsets.union(WindowInsets(top = BarTopGap))
+
+private val BarTopGap = Spacing.md
 
 /** A screen action in an [AppBar]: an icon button with a tooltip; [active] marks a filter in use. */
 @Composable

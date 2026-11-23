@@ -86,7 +86,9 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(bar.title, bar.onBack, search = if (showStats) null else search.spec(stringResource(Res.string.history_search)), scroll = scroll) {
             if (!showStats) ViewAction(library, LayoutScreen.HISTORY, density, width)
-            BarAction(Icons.Default.DeleteSweep, stringResource(Res.string.history_clear), { confirmClear = true }, enabled = !entries.isNullOrEmpty())
+            OverflowAction { close ->
+                OverflowItem(stringResource(Res.string.history_clear), Icons.Default.DeleteSweep, enabled = !entries.isNullOrEmpty()) { close(); confirmClear = true }
+            }
         }
         if (paused) Text(
             stringResource(Res.string.history_paused_notice), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
