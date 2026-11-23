@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.WindowButtonStrip
@@ -12,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.ui.paneSizeClass
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerPanelWidthPref
+import androidx.compose.runtime.snapshotFlow
 import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
@@ -386,6 +390,12 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             var sheetHeight by remember { mutableStateOf(Dp.Unspecified) }
             val page = rememberScrollState()
             val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
+            // why: the width the panel was dragged to stays for the next video and the next session
+            val panelWidth = rememberPref(player.library, PlayerPanelWidthPref)
+            val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = PlayerPaneAnchors, initialAnchoredIndex = panelWidth.value.coerceIn(PlayerPaneAnchors.indices))
+            LaunchedEffect(expansion) {
+                snapshotFlow { expansion.currentAnchor }.collect { a -> PlayerPaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set) }
+            }
             // why: ADR 0066, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
             val framed = !fullscreen
             Column(Modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
@@ -428,7 +438,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             }
                         }
                     },
-                    paneExpansionState = rememberPaneExpansionState(keyProvider = paneValue, anchors = PlayerPaneAnchors),
+                    paneExpansionState = expansion,
                     paneExpansionDragHandle = { state ->
                         val interaction = remember { MutableInteractionSource() }
                         VerticalDragHandle(

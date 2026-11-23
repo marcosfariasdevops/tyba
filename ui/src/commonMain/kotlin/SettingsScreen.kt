@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -299,7 +301,11 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
         // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
-        if (multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+        if (multiPane) {
+            AppBar(title, onBack, search = searchSpec, scroll = scroll)
+            // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
+            Spacer(Modifier.height(Spacing.sm))
+        }
         ListDetail(
             selected = section,
             // why: the app owns which category is open (deep links, restore)
