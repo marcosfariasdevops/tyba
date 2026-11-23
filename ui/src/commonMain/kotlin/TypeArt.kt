@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,7 +41,7 @@ private val WaveHeights = listOf(0.35f, 0.7f, 0.5f, 0.95f, 0.6f, 0.8f, 0.4f, 0.6
 
 @Composable
 internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, onError: () -> Unit) =
-    Box(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha).shadow(8.dp, CircleShape).clip(CircleShape).background(Vinyl)) {
+    Surface(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha), shape = CircleShape, color = Vinyl, shadowElevation = 8.dp) { Box {
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2
             for (k in 0 until Grooves) drawCircle(Color.White.copy(alpha = 0.06f), r * (RecordLabelFraction + 0.06f + k * (0.9f - RecordLabelFraction) / Grooves), center, style = Stroke(1f))
@@ -49,13 +49,15 @@ internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, 
         }
         AsyncImage(url, null, Modifier.fillMaxSize(RecordLabelFraction).align(Alignment.Center).clip(CircleShape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError() })
         Box(Modifier.fillMaxSize(0.05f).align(Alignment.Center).clip(CircleShape).background(Vinyl))
-    }
+    } }
 
 @Composable
 internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, onError: () -> Unit) =
     Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         val shape = MaterialTheme.shapes.medium
-        AsyncImage(url, null, Modifier.fillMaxHeight().aspectRatio(1f).shadow(6.dp, shape).clip(shape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError() })
+        Surface(Modifier.fillMaxHeight().aspectRatio(1f), shape = shape, shadowElevation = 6.dp) {
+            AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError() })
+        }
         Canvas(Modifier.fillMaxHeight(0.6f).weight(1f)) {
             val w = size.width / (WaveHeights.size * 2 - 1)
             WaveHeights.forEachIndexed { i, f ->

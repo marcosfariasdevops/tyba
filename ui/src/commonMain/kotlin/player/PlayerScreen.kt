@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.ui.Scrim
 import io.gitlab.marcosfariasdev.tyba.ui.LocalNotices
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
@@ -832,7 +831,7 @@ private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
 @Composable
 internal fun AudioOnlyBadge(modifier: Modifier = Modifier, label: Boolean = true) {
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
+        modifier.clip(CircleShape).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

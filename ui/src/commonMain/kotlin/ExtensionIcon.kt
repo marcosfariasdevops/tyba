@@ -2,7 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,7 +31,7 @@ internal fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avat
     var failed by remember(icon) { mutableStateOf(false) }
     val mod = if (label) Modifier.semantics { contentDescription = name } else Modifier.clearAndSetSemantics {}
     if (icon == null || failed) androidx.compose.foundation.layout.Box(mod) { Avatar(name, null, size) }
-    else AsyncImage(icon, null, mod.size(size).clip(RoundedCornerShape(size * 0.22f)).mediaCorrection(), contentScale = ContentScale.Fit, onError = { failed = true })
+    else AsyncImage(icon, null, mod.size(size).clip(if (size < 32.dp) MaterialTheme.shapes.extraSmall else MaterialTheme.shapes.small).mediaCorrection(), contentScale = ContentScale.Fit, onError = { failed = true })
 }
 
 /** Icon bytes of every installed extension that has a valid one, by extension id (= item source). */
