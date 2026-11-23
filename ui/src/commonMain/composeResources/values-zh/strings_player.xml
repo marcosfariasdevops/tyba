@@ -74,5 +74,6 @@
     <string name="player_through">通过 %1$s</string>
     <string name="player_save">保存</string>
     <string name="player_description">简介</string>
+    <string name="player_no_description">暂无简介</string>
     <string name="player_open_chapters">打开章节</string>
 </resources>
