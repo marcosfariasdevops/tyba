@@ -1,6 +1,6 @@
 # 0020: The expanded player's video fills its column, above one scrolling page
 
-Status: accepted, 2026-11-20; the title-bar point is superseded by [0021](0021-player-title-bar-over-panel.md). Supersedes the "Comments tab" point of [0018](0018-comments.md).
+Status: accepted, 2026-11-20; the video-band and comments points are superseded by [0057](0058-player-page-in-the-feed-frame.md); the title-bar point is superseded by [0021](0021-player-title-bar-over-panel.md). Supersedes the "Comments tab" point of [0018](0018-comments.md).
 
 ## Context
 The expanded player capped a 16:9 video at 70% of the height and put the side panel beside it from 1200dp. On a wide, short window that left app-coloured strips beside the video, and the comments sat in a panel tab where they shared a few hundred dp with Up next. A prototype compared four layouts (`proto/player-layout`). The edge-to-edge one won. The tester asked to keep the side panel beside the video and to put the comments under the description. They also said the window buttons must not move onto the video: they look like player controls, and clicking the X would seem to close the player.

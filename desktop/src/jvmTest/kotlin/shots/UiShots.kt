@@ -375,7 +375,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-tabs-empty-queue") { e -> runBlocking { e.library.clearQueue() }; fcPlayerAtTwo(e); click("Up next"); expectCard("Related video 1") }
         shot("player-like-toggle") { e -> fcPlayerAtTwo(e); click("Like"); expectText("Liked") }
         shot("player-disliked") { e -> runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }; e.platform.position = atTwo; e.ui.open(item("rss", "p1")); expectText("Disliked") }
-        shot("player-save-picker") { e -> fcPlayerAtTwo(e); onAllNodes(hasText("Save to playlist…") and hasClickAction()).onFirst().performScrollTo().performClick(); expectText("New playlist") }
+        shot("player-save-picker") { e -> fcPlayerAtTwo(e); onAllNodes(hasText("Save") and hasClickAction()).onFirst().performScrollTo().performClick(); expectText("New playlist") }
         shot("library-playlists") { library("Playlists"); expectCard("Disliked") }
         shot("library-playlist-open") { library("Playlists"); playlist("Retro computing"); expectText("Shuffle") }
         shot("library-playlist-synced") { library("Playlists"); playlist("Synced starters"); expectText("Sync now") }

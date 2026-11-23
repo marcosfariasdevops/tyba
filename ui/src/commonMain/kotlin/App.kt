@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
@@ -230,7 +233,8 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             LaunchedEffect(scanned) { navigator.openSettings(SettingsCategory.DEVICES) }
             PairDialog(library, scanned) { pairLink.value = null }
         }
-        CrashPrompt()
+        // why: its exporter reports through Notices, which the content below provides only further down
+        CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
 
         // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
         BoxWithConstraints(
@@ -264,6 +268,9 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
             val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
             val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
+            // why: ADR 0058, the expanded player's back column is as wide as the rail, read from where the content card starts
+            var cardStart by remember { mutableStateOf(0.dp) }
+            val density = LocalDensity.current
             LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, navigator) } }
             LaunchedEffect(player) {
                 Handoff(library, player.controller).run { e ->
@@ -350,7 +357,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         Column(Modifier.fillMaxSize()) {
                             if (window != null) WindowButtonStrip()
                             else Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
-                            Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
+                            Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large).onGloballyPositioned { cardStart = with(density) { it.positionInRoot().x.toDp() } }) { content(Modifier.fillMaxSize().then(navInsets)) }
                         }
                     } else Column(Modifier.fillMaxSize()) {
                         WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
@@ -359,7 +366,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 }
                 if (player.expanded && nowPlaying != null) {
                     BackHandler(enabled = true) { player.expanded = false }
-                    ExpandedPlayer(player, window != null)
+                    ExpandedPlayer(player, window != null, railWidth = if (rail) cardStart else 0.dp)
                     // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
                 }
@@ -370,14 +377,14 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
 
 /** The expanded player page. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
 @Composable
-internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
+internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, railWidth: Dp = 0.dp) {
     val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
     // why: edge to edge, the status and navigation bars draw over the page (#98); fullscreen hides them and the video takes the whole screen
     val bars = if (fullscreen) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Surface(Modifier.fillMaxSize()) {
         // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
         Box(Modifier.fillMaxSize().windowInsetsPadding(bars)) {
-            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen)
+            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen, railWidth = railWidth)
         }
     }
 }
