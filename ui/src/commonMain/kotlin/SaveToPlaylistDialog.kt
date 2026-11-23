@@ -81,6 +81,7 @@ internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<Playl
 @Composable
 internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {
     if (wide) {
+        // why: AlertDialog caps its width at 560dp with the title and buttons in fixed slots; the picker is a three-column grid with its own title, search and Done, so it takes Material's custom-content dialog
         BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 PickerBody(item, columns = 3, onDismiss, Modifier.padding(Spacing.xl))
