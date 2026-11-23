@@ -1,4 +1,4 @@
-# XXXX: Extensions is an entry page of tiles, each opening a sub-page
+# 0055: Extensions is an entry page of tiles, each opening a sub-page
 
 Status: accepted, 2026-11-23. Refines [0047](0047-list-detail-library-settings-groups.md). Issue #127.
 
