@@ -26,4 +26,26 @@
     <string name="crash_prompt_share">分享报告</string>
     <string name="crash_prompt_save">保存报告</string>
     <string name="crash_prompt_dismiss">忽略</string>
+    <string name="diagnostics">诊断</string>
+    <string name="diagnostics_hint">崩溃报告和内存历史，仅保存在此设备上</string>
+    <string name="crash_reports_count">已保存 %1$d 份</string>
+    <string name="memory_title">内存</string>
+    <string name="memory_now_hint">当前占用 %1$s MB</string>
+    <string name="memory_empty">暂无采样</string>
+    <string name="memory_copy">复制报告</string>
+    <string name="memory_copied">报告已复制</string>
+    <string name="memory_mark">添加标记</string>
+    <string name="memory_clear">清除历史</string>
+    <string name="memory_clear_body">从此设备删除内存历史。</string>
+    <string name="memory_now">当前占用</string>
+    <string name="memory_peak">本次运行峰值</string>
+    <string name="memory_heap">Java 堆</string>
+    <string name="memory_threads">线程</string>
+    <string name="memory_markers">标记</string>
+    <string name="memory_environment">配置</string>
+    <string name="memory_legend_total">总计</string>
+    <string name="memory_chart">本次运行内存：当前 %1$s MB，峰值 %2$s MB</string>
+    <string name="memory_native_tracking">跟踪原生内存</string>
+    <string name="memory_native_tracking_hint">按运行时组成部分拆分 Java 堆之外的内存。会占用少量内存并略微降低速度</string>
+    <string name="memory_native_tracking_restart">下次启动 tyba 时生效</string>
 </resources>

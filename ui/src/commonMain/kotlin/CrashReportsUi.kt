@@ -33,11 +33,11 @@ import org.jetbrains.compose.resources.stringResource
 import java.text.DateFormat
 import java.util.Date
 
-private class Export(val baseName: String, val extension: String, val mime: String, val bytes: ByteArray)
+internal class Export(val baseName: String, val extension: String, val mime: String, val bytes: ByteArray)
 
 /** Exports a file the user chose to give away: the share sheet where there is one, a save dialog otherwise. Nothing is ever sent without this. */
 @Composable
-private fun rememberExporter(): (Export) -> Unit {
+internal fun rememberExporter(): (Export) -> Unit {
     val sharer = rememberFileSharer()
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()

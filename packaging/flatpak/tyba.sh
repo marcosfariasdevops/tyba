@@ -8,6 +8,10 @@ dir="${XDG_CACHE_HOME:-$HOME/.cache}/aot"
 key=$(cat /app/tyba/lib/app/tyba.cfg /app/tyba/lib/runtime/release | sha256sum | cut -c1-16)
 cache="$dir/$key.aot"
 user_opts="${JAVA_TOOL_OPTIONS:-}"
+# why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (ADR 0063)
+if [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/tyba/diagnostics/native-tracking" ]; then
+  user_opts="-XX:NativeMemoryTracking=summary $user_opts"
+fi
 
 if [ -f "$cache" ]; then
   JAVA_TOOL_OPTIONS="-XX:AOTCache=$cache $user_opts" exec "$app" "$@"

@@ -53,7 +53,7 @@ private val NativeProjects = listOf(
     Triple("OpenJDK", "GPL-2.0 with Classpath Exception", "https://openjdk.org"),
 )
 
-private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, CRASHES }
+private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 
 @Composable
 private fun aboutFile(name: String): String? =
@@ -74,7 +74,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
         SettingRow(Setting.aboutChangelog, onClick = { page = AboutPage.CHANGELOG }) { chevron() }
         SettingRow(Setting.aboutLicense, onClick = { page = AboutPage.LICENSE }) { chevron() }
         SettingRow(Setting.aboutLibraries, onClick = { page = AboutPage.LIBRARIES }) { chevron() }
-        SettingRow(Setting.crashReports, onClick = { page = AboutPage.CRASHES }) { chevron() }
+        SettingRow(Setting.diagnostics, onClick = { page = AboutPage.DIAGNOSTICS }) { chevron() }
         SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -97,7 +97,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }
-        AboutPage.CRASHES -> CrashReportsPage { page = null }
+        AboutPage.DIAGNOSTICS -> DiagnosticsPage { page = null }
         null -> {}
     }
 }

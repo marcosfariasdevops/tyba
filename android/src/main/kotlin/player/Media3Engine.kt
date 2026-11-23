@@ -21,6 +21,8 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.session.MediaController
@@ -88,6 +90,12 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             override fun onAudioSessionIdChanged(audioSessionId: Int) = applyNormalize()
             // why: the TextureView keeps the previous item's last frame until the new one draws its first
             override fun onRenderedFirstFrame() { rendered = true; publish() }
+        })
+        exo.addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                Diagnostics.fact("video decoder", decoderName)
+                Diagnostics.mark("video decoder $decoderName")
+            }
         })
         main.post(ticker)
     }

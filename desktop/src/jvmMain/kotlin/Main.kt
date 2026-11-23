@@ -18,6 +18,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.gitlab.marcosfariasdev.tyba.core.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.ui.appVersion
 import java.util.concurrent.atomic.AtomicReference
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
@@ -80,12 +81,14 @@ fun main() {
         CrashEnvironment(appVersion.get(), "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})", "desktop, JVM ${System.getProperty("java.version")}")
     }
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
+    openDiagnostics(desktopDataDir(), appVersion::get, scope)
     val library = openLibrary(desktopDataDir())
     scope.launch { library.appVersion = appVersion() }
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }
     val controller = PlayerController(library, platform.engine, scope)
+    Diagnostics.watchPlayback(controller, scope)
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
     val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply { start(); watchPlayback(controller, scope, library.clock) }
     val player = PlayerUi(library, controller, platform, downloads)
@@ -178,6 +181,7 @@ fun main() {
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
         Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
+            LaunchedEffect(Unit) { Diagnostics.fact("render", window.renderApi.name) }
             LaunchedEffect(visible, shown.raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba
 
+import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import android.Manifest
@@ -64,6 +65,7 @@ class MainActivity : FragmentActivity() {
             val downloads = AndroidDownloads.get(applicationContext)
             val controller = PlayerController(lib, platform.engine, MainScope())
             downloads.watchPlayback(controller, MainScope(), lib.clock)
+            Diagnostics.watchPlayback(controller, MainScope())
             PlayerUi(lib, controller, platform, downloads)
         }.also { player = it }
         platform.attach(this)
