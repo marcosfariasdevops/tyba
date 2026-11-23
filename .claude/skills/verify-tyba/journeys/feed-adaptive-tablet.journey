@@ -1,8 +1,6 @@
 size tablet
-# Feed on an expanded window: collapsed rail, View options as a side pane
+# Feed on an expanded window: collapsed rail, Source menu chip, overflow with Refresh all
 expect Feed
-shot feed-with-pane
-tag feed-view-close
-shot feed-pane-hidden
-desc View
-shot feed-pane-back
+shot feed
+tag feed-source-chip
+shot source-menu
