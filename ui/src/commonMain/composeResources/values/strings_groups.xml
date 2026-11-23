@@ -19,7 +19,6 @@
     <string name="groups_channels">Channels</string>
     <string name="groups_also_in">Also in: %1$s</string>
     <string name="groups_all_channels_hint">Every subscription that matches the types and sources above</string>
-    <string name="groups_pick">Pick a group to edit it, or make a new one</string>
     <string name="groups_discard_title">Discard changes?</string>
     <string name="groups_discard_confirm">Discard</string>
     <string name="groups_yours">Your groups</string>

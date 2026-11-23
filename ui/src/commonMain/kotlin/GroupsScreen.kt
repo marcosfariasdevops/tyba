@@ -25,7 +25,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
@@ -90,6 +89,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -121,17 +121,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.moveGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
-import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -140,49 +129,24 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GroupsScreen(library: Library, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
-    // why: ADR 0046, Material's list-detail layout: the groups are the list pane, the group being edited is the detail pane (its content key is the group id, [NEW_GROUP] for a new one); beside each other where the window has room for two panes, one at a time otherwise
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val panes = rememberListDetailPaneScaffoldNavigator<Long>(scaffoldDirective = directive)
-    val selected = panes.currentDestination?.contentKey
+    // why: ADR 0060, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
+    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var dirty by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    // why: on two panes the history can hold several groups, and closing the editor means back to the list, not to the group opened before
-    suspend fun closeEditor() { while (panes.currentDestination?.contentKey != null && panes.navigateBack(BackNavigationBehavior.PopLatest)) Unit }
+    fun closeEditor() { selected = null; dirty = false }
     fun discardingDraft(go: () -> Unit) { if (dirty) pending = go else go() }
-    fun edit(id: Long) { if (id != selected) discardingDraft { scope.launch { panes.navigateTo(ListDetailPaneScaffoldRole.Detail, id) } } }
-    fun leaveEditor() = discardingDraft { scope.launch { closeEditor() } }
+    fun leaveEditor() = discardingDraft { closeEditor() }
     BackHandler(enabled = selected != null) { leaveEditor() }
 
-    ListDetailPaneScaffold(
-        directive = directive,
-        scaffoldState = panes.scaffoldState,
-        listPane = {
-            AnimatedPane(Modifier.testTag("groups-list-pane").preferredWidth(ListPaneWidth)) {
-                GroupsList(library, selected, onBack, onEdit = { edit(it ?: NEW_GROUP) }, onDelete = { deleting = it })
-            }
-        },
-        detailPane = {
-            AnimatedPane(Modifier.testTag("group-detail-pane")) {
-                if (selected == null) EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_pick), Modifier.testTag("group-detail-empty"))
-                else key(selected) {
-                    GroupEditorScreen(library, selected.takeIf { it != NEW_GROUP }, onDone = { scope.launch { closeEditor() } }, onLeave = if (directive.maxHorizontalPartitions > 1) null else ::leaveEditor, onDirty = { dirty = it })
-                }
-            }
-        },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = panes.scaffoldValue, anchors = ListPaneAnchors),
-        paneExpansionDragHandle = { state ->
-            val interaction = remember { MutableInteractionSource() }
-            VerticalDragHandle(
-                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("groups-pane-handle"),
-                interactionSource = interaction,
-            )
-        },
-    )
+    when (val id = selected) {
+        null -> GroupsList(library, onBack, onEdit = { selected = it ?: NEW_GROUP }, onDelete = { deleting = it })
+        else -> key(id) { GroupEditorScreen(library, id.takeIf { it != NEW_GROUP }, onDone = ::closeEditor, onLeave = ::leaveEditor, onDirty = { dirty = it }) }
+    }
 
     deleting?.let { g ->
         ConfirmDialog(
@@ -190,7 +154,7 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
             text = stringResource(Res.string.groups_delete_body, g.name),
             confirmLabel = stringResource(Res.string.common_delete),
             destructive = true,
-            onConfirm = { scope.launch { library.deleteGroup(g.id); if (selected == g.id) { dirty = false; closeEditor() } } },
+            onConfirm = { scope.launch { library.deleteGroup(g.id); if (selected == g.id) closeEditor() } },
             onDismiss = { deleting = null },
         )
     }
@@ -208,7 +172,7 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
 private const val NEW_GROUP = -1L
 
 @Composable
-private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, onEdit: (Long?) -> Unit, onDelete: (Group) -> Unit) {
+private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> Unit, onDelete: (Group) -> Unit) {
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val mode by remember { library.categoryMode() }.collectAsState(null)
@@ -222,7 +186,6 @@ private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, on
     val margin = LocalShell.current.window.windowMargin
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    // why: the grid's column count follows the list pane's own width, not the window's
     val width = maxWidth
     val scroll = rememberBarScroll()
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -264,7 +227,7 @@ private fun GroupsList(library: Library, selected: Long?, onBack: () -> Unit, on
                     }
                     GroupEntry(
                         d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
-                        stringResource(Res.string.groups_edit), { onEdit(g.id) }, selected = g.id == selected, trailing = trailing,
+                        stringResource(Res.string.groups_edit), { onEdit(g.id) }, trailing = trailing,
                     )
                 }
                 if (categories.isNotEmpty()) {
