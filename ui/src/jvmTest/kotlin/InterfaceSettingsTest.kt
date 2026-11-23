@@ -25,25 +25,18 @@ import kotlin.test.assertTrue
 class InterfaceSettingsTest {
     @Test
     fun autoTakesMaterialsPickForTheWindow() {
-        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.AUTO, windowInfo(400, 800), railExpanded = false))
-        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 1280), railExpanded = false))
-        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(1400, 900), railExpanded = false))
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.AUTO, windowInfo(400, 800)))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 1280)))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(1400, 900)))
         // why: a phone held sideways is wide but short, so Material keeps a bar, with the icons beside the labels
-        assertEquals(NavigationSuiteType.ShortNavigationBarMedium, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 400), railExpanded = false))
-    }
-
-    @Test
-    fun theRailMenuExpandsOnlyARail() {
-        assertEquals(NavigationSuiteType.WideNavigationRailExpanded, navigationSuiteType(UiLayout.AUTO, windowInfo(1400, 900), railExpanded = true))
-        assertEquals(NavigationSuiteType.WideNavigationRailExpanded, navigationSuiteType(UiLayout.TABLET, windowInfo(1400, 900), railExpanded = true))
-        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.AUTO, windowInfo(400, 800), railExpanded = true))
+        assertEquals(NavigationSuiteType.ShortNavigationBarMedium, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 400)))
     }
 
     @Test
     fun forcedLayoutsIgnoreTheWindow() {
-        assertEquals(NavigationSuiteType.WideNavigationRailExpanded, navigationSuiteType(UiLayout.DESKTOP, windowInfo(400, 800), railExpanded = false))
-        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.PHONE, windowInfo(1600, 900), railExpanded = false))
-        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.TABLET, windowInfo(400, 800), railExpanded = false))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.DESKTOP, windowInfo(400, 800)))
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.PHONE, windowInfo(1600, 900)))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.TABLET, windowInfo(400, 800)))
     }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }

@@ -176,6 +176,17 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.ViewSidebar
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.semantics.onClick
+import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.player.SLEEP_MINUTES
+import io.gitlab.marcosfariasdev.tyba.core.player.speedLabel
+import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.ui.compactCount
+import io.gitlab.marcosfariasdev.tyba.ui.relativeTime
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -341,6 +352,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                             bookmarks = bookmarks, onBookmark = s::addBookmark,
                             onShoot = s::shoot, onStats = s::toggleStats, onFocusWithin = { s.controlsFocused = it }, controller = controller, scope = scope,
                             centerPlay = s.touch,
+                            onChapters = { s.showChapters(); if (!panelOpen) togglePanel() },
                         )
                     }
                     AnimatedVisibility(
@@ -506,6 +518,7 @@ private fun Controls(
     controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
     scope: kotlinx.coroutines.CoroutineScope,
     centerPlay: Boolean,
+    onChapters: () -> Unit,
 ) {
     val chapters = n.detail?.chapters.orEmpty()
     val library = LocalPlayerUi.current.library
@@ -528,15 +541,44 @@ private fun Controls(
     val translations = c.translations
     val heights = c.qualityHeights
     val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(Res.string.pickers_auto)
+    val normalSpeed = stringResource(Res.string.pickers_normal)
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
-            // why: speed, quality and theater sit on the bar when it has room; on a narrow bar the pickers move up beside the title
-            // why: ADR 0051, the bar's own width class: compact moves the pickers up and drops volume (a phone has its buttons), medium shows the mute button, expanded adds speed, quality, theater and the slider
+            // why: ADR 0051, the bar's own width class: compact moves captions and options up beside the title and drops volume (a phone has its buttons), medium shows the mute button, expanded adds the slider
             val barClass = paneSizeClass(maxWidth)
             val narrow = !barClass.atLeastMedium
-            val roomy = barClass.atLeastExpanded
             val showVolume = barClass.atLeastMedium
             val volumeSlider = barClass.atLeastExpanded
+            // why: ADR 0056, the bar keeps what a viewer reaches for while watching; every other setting is one row of the options menu, a sheet on touch and on a compact bar
+            val optionRows = buildList {
+                if (c.qualityMenu) add(OptRow.Sub(Icons.Default.HighQuality, stringResource(Res.string.player_quality), qualityLabel,
+                    listOf(OptRow.Choice(stringResource(Res.string.pickers_auto), n.quality == Quality.Auto) { controller.setQuality(Quality.Auto) }) +
+                        heights.sortedDescending().map { h -> OptRow.Choice("${h}p", n.quality == Quality.Max(h)) { controller.setQuality(Quality.Max(h)) } }))
+                if (c.speedMenu) add(OptRow.Sub(Icons.Default.Speed, stringResource(Res.string.player_speed), c.speedLabel,
+                    SPEEDS.map { sp -> OptRow.Choice(if (sp == 1f) normalSpeed else speedLabel(sp), sp == es.speed) { controller.setSpeed(sp) } }))
+                // why: before a pick the source's original audio plays, so it is the one shown as chosen
+                val audioId = n.audioLanguage ?: c.audio.firstOrNull { it.original }?.id
+                if (c.audioMenu) add(OptRow.Sub(Icons.Default.RecordVoiceOver, stringResource(Res.string.player_audio_language), audio.firstOrNull { it.id == audioId }?.label.orEmpty(),
+                    audio.map { o -> OptRow.Choice(o.label, o.id == audioId) { controller.setAudioLanguage(o.id.ifEmpty { null }) } }))
+                if (comments.available) add(OptRow.Sub(Icons.AutoMirrored.Filled.Comment, stringResource(Res.string.player_comments), stringResource(commentsModeLabel(comments.mode)),
+                    CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == comments.mode) { saveCommentsMode(scope, library, m) } }))
+                add(OptRow.Sub(Icons.Default.Bedtime, stringResource(Res.string.player_sleep_timer), sleepLabel, buildList {
+                    add(OptRow.Choice(stringResource(Res.string.player_sleep_off), sleep == SleepState.Off) { controller.sleepTimer.cancel() })
+                    SLEEP_MINUTES.forEach { m -> add(OptRow.Choice(stringResource(Res.string.player_sleep_minutes, m), false) { controller.sleepTimer.start(m) }) }
+                    add(OptRow.Choice(stringResource(Res.string.player_sleep_end_of_item), sleep == SleepState.EndOfItem) { controller.sleepTimer.endOfItem() })
+                    if (sleep is SleepState.Counting) add(OptRow.Choice(stringResource(Res.string.player_sleep_extend, SLEEP_EXTEND_MINUTES), false) { controller.sleepTimer.extend(SLEEP_EXTEND_MINUTES) })
+                }))
+                add(OptRow.Divider)
+                add(OptRow.Toggle(Icons.Default.Headphones, stringResource(Res.string.player_audio_only), n.audioOnly) { controller.setAudioOnly(!n.audioOnly) })
+                add(OptRow.Toggle(Icons.Default.GraphicEq, stringResource(Res.string.player_skip_silence), skipSilence) { controller.setSkipSilence(!skipSilence) })
+                add(OptRow.Toggle(Icons.Default.Equalizer, stringResource(Res.string.player_normalize_volume), normalize) { controller.setNormalizeVolume(!normalize) })
+                if (c.loopMenu) add(OptRow.Toggle(Icons.Default.Repeat, stringResource(Res.string.player_loop), loop) { controller.setLoop(!loop) })
+                if (wide && !fullscreen) add(OptRow.Toggle(Icons.Default.Crop169, stringResource(Res.string.player_theater), theater) { onTheater() })
+                add(OptRow.Divider)
+                if (!c.live) add(OptRow.Act(Icons.Default.Flag, stringResource(Res.string.bookmarks_add), onBookmark))
+                if (!n.audioOnly) add(OptRow.Act(Icons.Default.PhotoCamera, stringResource(Res.string.player_screenshot), onShoot))
+                add(OptRow.Act(Icons.Default.Info, stringResource(Res.string.player_stats), onStats))
+            }
             val pickers: @Composable () -> Unit = {
                 if (c.subtitlesMenu) Box {
                     IconButton({ setMenu(Menu.Subtitles) }) {
@@ -548,107 +590,17 @@ private fun Controls(
                     )
                     TranslateMenu(menu == Menu.Translate, { setMenu(null) }, translations, n.subtitleTranslation, controller::translateSubtitles)
                 }
-                if (comments.available) Box {
-                    IconButton({ setMenu(Menu.Comments) }) {
-                        Icon(
-                            if (comments.mode == CommentsMode.OFF) Icons.Default.SpeakerNotesOff else Icons.AutoMirrored.Filled.Comment,
-                            stringResource(Res.string.player_comments),
-                        )
-                    }
-                    CommentsMenu(menu == Menu.Comments, { setMenu(null) }, comments.mode) { saveCommentsMode(scope, library, it) }
-                }
-                if (c.audioMenu) Box {
-                    IconButton({ setMenu(Menu.Audio) }) { Icon(Icons.Default.RecordVoiceOver, stringResource(Res.string.player_audio_language)) }
-                    AudioMenu(menu == Menu.Audio, { setMenu(null) }, audio, n.audioLanguage.orEmpty()) {
-                        controller.setAudioLanguage(it.id.ifEmpty { null })
-                    }
-                }
-                if (roomy && c.speedMenu) Box {
-                    val speed = stringResource(Res.string.player_speed)
-                    TextButton({ setMenu(Menu.Speed) }, Modifier.semantics { contentDescription = speed }) {
-                        Text(c.speedLabel, maxLines = 1)
-                    }
-                    SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
-                }
-                if (roomy && c.qualityMenu) Box {
-                    val quality = stringResource(Res.string.player_quality)
-                    TextButton({ setMenu(Menu.Quality) }, Modifier.semantics { contentDescription = quality }) { Text(qualityLabel, maxLines = 1) }
-                    QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
-                }
                 Box {
                     IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) }
-                    DropdownMenu(menu == Menu.Settings, { setMenu(null) }) {
-                        if (!roomy && c.speedMenu) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_speed)) },
-                            onClick = { setMenu(Menu.Speed) },
-                            leadingIcon = { Icon(Icons.Default.Speed, null) },
-                            trailingIcon = { Text(c.speedLabel) },
-                        )
-                        if (!roomy) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_quality)) },
-                            onClick = { setMenu(Menu.Quality) },
-                            leadingIcon = { Icon(Icons.Default.HighQuality, null) },
-                            trailingIcon = { Text(qualityLabel) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_audio_only)) },
-                            onClick = { controller.setAudioOnly(!n.audioOnly) },
-                            leadingIcon = { Icon(Icons.Default.Headphones, null) },
-                            trailingIcon = { Checkbox(n.audioOnly, null) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_sleep_timer)) },
-                            onClick = { setMenu(Menu.Sleep) },
-                            leadingIcon = { Icon(Icons.Default.Bedtime, null) },
-                            trailingIcon = { Text(sleepLabel) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_skip_silence)) },
-                            onClick = { controller.setSkipSilence(!skipSilence) },
-                            leadingIcon = { Icon(Icons.Default.GraphicEq, null) },
-                            trailingIcon = { Checkbox(skipSilence, null) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_normalize_volume)) },
-                            onClick = { controller.setNormalizeVolume(!normalize) },
-                            leadingIcon = { Icon(Icons.Default.Equalizer, null) },
-                            trailingIcon = { Checkbox(normalize, null) },
-                        )
-                        if (c.loopMenu) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_loop)) },
-                            onClick = { controller.setLoop(!loop) },
-                            leadingIcon = { Icon(Icons.Default.Repeat, null) },
-                            trailingIcon = { Checkbox(loop, null) },
-                        )
-                        if (wide && !fullscreen && !roomy) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_theater)) },
-                            onClick = { onTheater(); setMenu(null) },
-                            leadingIcon = { Icon(Icons.Default.Crop169, null) },
-                            trailingIcon = { Checkbox(theater, null) },
-                        )
-                        if (!n.audioOnly) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_screenshot)) },
-                            onClick = { onShoot(); setMenu(null) },
-                            leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.player_stats)) },
-                            onClick = { onStats(); setMenu(null) },
-                            leadingIcon = { Icon(Icons.Default.Info, null) },
-                        )
-                    }
-                    SleepMenu(menu == Menu.Sleep, { setMenu(null) }, sleep, controller.sleepTimer)
-                    if (!roomy && c.speedMenu) SpeedMenu(menu == Menu.Speed, { setMenu(null) }, SPEEDS, es.speed, controller::setSpeed)
-                    if (!roomy) QualityMenu(menu == Menu.Quality, { setMenu(null) }, heights, n.quality, controller::setQuality)
-                }
-                if (wide && !fullscreen && roomy) IconToggleButton(theater, { onTheater() }) {
-                    Icon(Icons.Default.Crop169, stringResource(Res.string.player_theater))
+                    PlayerOptions(menu == Menu.Settings, { setMenu(null) }, sheet = centerPlay || narrow, optionRows)
                 }
             }
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
-                    .pointerInput(Unit) { detectTapGestures {} },
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    // why: the row sits on the video's top edge; without an inset the collapse button and title touch the player's corner
+                    .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
@@ -697,13 +649,18 @@ private fun Controls(
                         sleepLabel, Modifier.padding(start = 8.dp).semantics { contentDescription = sleepDescription }, maxLines = 1,
                     )
                     chapterAt(es.positionMillis, chapters)?.let {
-                        Text(it.title, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val open = stringResource(Res.string.player_open_chapters)
+                        Box(Modifier.weight(1f)) {
+                            TextButton(onChapters, Modifier.padding(start = 4.dp).semantics { onClick(open) { onChapters(); true } }) {
+                                Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                            }
+                        }
                     } ?: Spacer(Modifier.weight(1f))
                     if (!narrow) pickers()
-                    if (!c.live) IconButton(onBookmark) { Icon(Icons.Default.Flag, stringResource(Res.string.bookmarks_add)) }
                     IconButton(onPanel) {
                         Icon(
-                            Icons.AutoMirrored.Filled.QueueMusic,
+                            Icons.Default.ViewSidebar,
                             stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
                         )
                     }
@@ -799,24 +756,32 @@ private fun Details(
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         PlayerActions(n, compact = false, Modifier.padding(vertical = 8.dp))
         val openChannel = creatorLink(n.item)
-        n.item.creatorName?.let {
-            Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(it, playerCreatorAvatar(n, subs), Sizes.avatar)
-                Text(
-                    it,
-                    Modifier.padding(start = Spacing.md).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (openChannel == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
-                )
-            }
+        n.item.creatorName?.let { name ->
+            ListItem(
+                headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
+                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
+            )
         }
-        PlayerStats(n, Modifier.padding(top = Spacing.md))
-        n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
-            Column(Modifier.fillMaxWidth().padding(top = Spacing.md).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md)) {
-                LinkedText(it, LinkContext(n.item.source, n.item.sourceId), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, current = n.item, onSeek = onSeek)
-                TextButton({ expanded = !expanded }) {
-                    Text(stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more))
-                }
+        val d = n.detail
+        // why: ADR 0056, views, date and category are the description's first line rather than a card of their own; likes sit on Like, chapters in the panel
+        val facts = listOfNotNull(
+            d?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
+            d?.item?.publishedAtMillis?.let { relativeTime(it) },
+            d?.category?.let { categoryLabelOrSourceName(it) },
+        ).joinToString(" · ")
+        val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
+        if (facts.isNotEmpty() || text != null) Column(
+            Modifier.fillMaxWidth().padding(top = Spacing.sm).clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(if (text == null) Modifier else Modifier.clickable(onClickLabel = stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more)) { expanded = !expanded })
+                .padding(Spacing.md),
+        ) {
+            if (facts.isNotEmpty()) Text(facts, style = MaterialTheme.typography.titleSmall)
+            text?.let {
+                LinkedText(it, LinkContext(n.item.source, n.item.sourceId), maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis, current = n.item, onSeek = onSeek)
+                Text(stringResource(if (expanded) Res.string.player_show_less else Res.string.player_show_more), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

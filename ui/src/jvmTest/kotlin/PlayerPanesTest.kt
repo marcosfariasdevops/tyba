@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.navigationevent.DirectNavigationEventInput
@@ -90,12 +92,17 @@ class PlayerPanesTest {
     @Test fun theaterHidesThePanelAndLeavingItBringsItBack() = runDesktopComposeUiTest(1300, 900) {
         player()
         onNodeWithTag("player-panel").assertExists()
-        onNodeWithContentDescription("Theater").performClick()
-        waitForIdle()
+        // Theater is a switch in the options menu (ADR 0056), which stays open after a switch flips
+        fun theater() {
+            if (onAllNodesWithText("Theater").fetchSemanticsNodes().isEmpty()) onNodeWithContentDescription("Settings").performClick()
+            waitForIdle()
+            onNodeWithText("Theater").performClick()
+            waitForIdle()
+        }
+        theater()
         onNodeWithTag("player-panel").assertDoesNotExist()
         onNodeWithTag("player-pane-handle").assertIsNotDisplayed()
-        onNodeWithContentDescription("Theater").performClick()
-        waitForIdle()
+        theater()
         onNodeWithTag("player-panel").assertExists()
     }
 }
