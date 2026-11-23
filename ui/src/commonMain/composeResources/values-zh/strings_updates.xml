@@ -12,8 +12,8 @@
     <string name="updates_tier_rare">很少看</string>
     <string name="updates_no_sources">还没有订阅。</string>
     <string name="updates_source_tiers">%1$s 个订阅：%2$s 个常看，%3$s 个偶尔看，%4$s 个很少看</string>
-    <string name="updates_stat_calls">24 小时请求：%1$s</string>
-    <string name="updates_stat_refused">被拒绝：%1$s</string>
+    <string name="updates_stat_calls">24 小时内 %1$s 次请求</string>
+    <string name="updates_stat_refused">%1$s 次被拒绝</string>
     <string name="updates_pace_full">当前节奏：全速</string>
     <string name="updates_pace_gap">当前节奏：每 %1$s 秒一次请求</string>
     <string name="updates_pace_fixed">当前节奏：每分钟 %1$d 次请求</string>

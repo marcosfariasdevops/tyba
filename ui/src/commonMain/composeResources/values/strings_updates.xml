@@ -12,8 +12,8 @@
     <string name="updates_tier_rare">Rare</string>
     <string name="updates_no_sources">No subscriptions yet.</string>
     <string name="updates_source_tiers">%1$s subscriptions: %2$s frequent, %3$s occasional, %4$s rare</string>
-    <string name="updates_stat_calls">Calls (24 h): %1$s</string>
-    <string name="updates_stat_refused">Refused: %1$s</string>
+    <string name="updates_stat_calls">%1$s calls in 24 h</string>
+    <string name="updates_stat_refused">%1$s refused</string>
     <string name="updates_pace_full">Current pace: full speed</string>
     <string name="updates_pace_gap">Current pace: one call every %1$s s</string>
     <string name="updates_pace_fixed">Current pace: %1$d calls per minute</string>

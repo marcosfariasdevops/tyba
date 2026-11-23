@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -33,8 +32,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -199,9 +201,9 @@ private fun SourceCard(library: Library, o: SourceOverview, name: String, icon: 
             }
         }
         TierBar(o)
-        StatChips(o)
+        StatLines(o)
     }
-    SettingRow(Setting.updatesChannels, onClick = { channels = true })
+    SettingRow(Setting.updatesChannels, onClick = { channels = true }) { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (o.source != RSS_SOURCE) SettingRow(
         Setting.updatesRateLimit,
         onClick = { requestedExtensionPage.value = o.source; shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
@@ -231,33 +233,28 @@ private fun TierBar(o: SourceOverview) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatChips(o: SourceOverview) {
+private fun StatLines(o: SourceOverview) {
     val error = MaterialTheme.colorScheme.error
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val sep = " · "
+    val line1 = buildAnnotatedString {
         if (o.source != RSS_SOURCE) {
-            StatChip(stringResource(Res.string.updates_stat_calls, count(o.calls24h.calls)))
-            StatChip(stringResource(Res.string.updates_stat_refused, count(o.calls24h.refusals)), if (o.calls24h.refusals > 0) error else Color.Unspecified)
+            append(stringResource(Res.string.updates_stat_calls, count(o.calls24h.calls)))
+            append(sep)
+            val refused = stringResource(Res.string.updates_stat_refused, count(o.calls24h.refusals))
+            if (o.calls24h.refusals > 0) withStyle(SpanStyle(color = error)) { append(refused) } else append(refused)
         }
-        StatChip(stringResource(Res.string.updates_last_full, o.stats.lastFullRefreshMillis?.let(::dateTime) ?: stringResource(Res.string.updates_never)))
-        if (o.stats.lastRoundMillis != null && (o.stats.failures > 0 || o.stats.skippedByCadence > 0)) {
-            StatChip(stringResource(Res.string.updates_last_round, count(o.stats.failures), count(o.stats.skippedByCadence)), if (o.stats.failures > 0) error else Color.Unspecified)
-        }
-        o.stats.retryAtMillis?.let { StatChip(stringResource(Res.string.updates_retry, clockTime(it)), error) }
-        if (o.heavy) StatChip(stringResource(Res.string.updates_heavy), MaterialTheme.colorScheme.tertiary)
     }
-}
-
-// why: a read-only fact, so not a chip with a click; the assist chip's outline and label size without its button semantics
-@Composable
-private fun StatChip(text: String, color: Color = Color.Unspecified) {
-    val tint = color.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant }
-    Text(
-        text,
-        Modifier.border(1.dp, color.takeOrElse { MaterialTheme.colorScheme.outlineVariant }, MaterialTheme.shapes.small).padding(horizontal = Spacing.md, vertical = Spacing.xs),
-        style = MaterialTheme.typography.labelLarge, color = tint,
-    )
+    val rest = buildList {
+        add(stringResource(Res.string.updates_last_full, o.stats.lastFullRefreshMillis?.let(::dateTime) ?: stringResource(Res.string.updates_never)))
+        if (o.stats.lastRoundMillis != null && (o.stats.failures > 0 || o.stats.skippedByCadence > 0)) add(stringResource(Res.string.updates_last_round, count(o.stats.failures), count(o.stats.skippedByCadence)))
+        o.stats.retryAtMillis?.let { add(stringResource(Res.string.updates_retry, clockTime(it))) }
+        if (o.heavy) add(stringResource(Res.string.updates_heavy))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (line1.isNotEmpty()) Text(line1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(rest.joinToString(sep), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
