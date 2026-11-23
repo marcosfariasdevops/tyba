@@ -49,13 +49,11 @@ public val ChannelInfo?.uploads: ChannelUploads get() = when {
 /** The tabs of one channel page, already filtered by Distractions: hidden tabs are not listed and hidden items are not in a page. Not thread-safe: call from one dispatcher (the UI's). */
 public class ChannelTabs(
     private val scope: CoroutineScope,
-    private val cached: suspend (CreatorTab) -> TabPage?,
+    private val cached: suspend (CreatorTab) -> Cached<TabPage>?,
     private val fetch: suspend (tab: CreatorTab, cursor: String?) -> TabPage,
     distractions: Flow<Distractions> = flowOf(Distractions()),
     autoload: Flow<Boolean> = flowOf(true),
     busy: () -> Boolean = { false },
-    /** True when [cached]'s page for the tab is recent enough to stand in for the source (ADR 0062). */
-    private val fresh: suspend (CreatorTab) -> Boolean = { false },
 ) : PagedList {
     private val tabsFlow = MutableStateFlow<List<CreatorTab>>(emptyList())
     private val selectedFlow = MutableStateFlow<CreatorTab?>(null)
@@ -148,12 +146,12 @@ public class ChannelTabs(
     private fun start(tab: CreatorTab) {
         if (!started.add(tab)) return
         scope.launch {
-            val page = cached(tab)
-            if (page != null && fresh(tab)) {
-                change(tab) { it.copy(page = page, cursor = page.nextCursor) }
+            val c = cached(tab)
+            if (c != null && c.fresh) {
+                change(tab) { it.copy(page = c.value, cursor = c.value.nextCursor) }
                 return@launch
             }
-            change(tab) { it.copy(page = page) }
+            change(tab) { it.copy(page = c?.value) }
             load(tab, more = false)
         }
     }
@@ -184,6 +182,5 @@ public class ChannelTabs(
 
 public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
     ChannelTabs(
-        scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) },
-        fresh = { isFresh(source, creatorId, it.cacheKey(), pagesFreshMillis()) },
+        scope, { read(CacheEntry.channelTab(source, creatorId, it)) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) },
     )

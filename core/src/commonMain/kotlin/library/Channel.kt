@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
@@ -16,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 
 /** why: callers cannot tell from the fields alone. [hasUploads]: the source can page this channel's uploads ([channelUploads]); otherwise show [localChannelItems]. [error]: creator() failed and the rest is from the subscription. [tags]: the source's tags for the channel (API 1.22.0). */
 public data class ChannelInfo(
@@ -38,24 +36,16 @@ public data class TabPage(
     val nextCursor: String? = null,
 )
 
-internal fun CreatorTab.cacheKey() = "tab:" + when (this) {
-    CreatorTab.VIDEOS -> "videos"
-    CreatorTab.SHORTS -> "shorts"
-    CreatorTab.LIVE -> "live"
-    CreatorTab.PLAYLISTS -> "playlists"
-    CreatorTab.COMMUNITY -> "community"
-}
-
 private fun Creator.toInfo(source: String, avatarFallback: String? = null) =
     ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) }, tags = tags)
 
 /** The cached header, or null. hasUploads = true, tabs from the cached Creator (VIDEOS when it had none). */
 public suspend fun Library.cachedChannelInfo(source: String, creatorId: String): ChannelInfo? =
-    cacheGet<Creator>(source, creatorId, "creator")?.toInfo(source)?.copy(creatorId = creatorId)
+    read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
 
 /** The cached first page of [tab], or null. */
 public suspend fun Library.cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? =
-    cacheGet<TabPage>(source, creatorId, tab.cacheKey())
+    read(CacheEntry.channelTab(source, creatorId, tab))?.value
 
 /** Fetches one page; VIDEOS -> uploads(), SHORTS/LIVE -> tabItems(), PLAYLISTS -> playlists(), COMMUNITY -> posts(). With cursor == null the result replaces the cached first page. ExtensionRejected when the extension is not installed. */
 public suspend fun Library.channelTab(source: String, creatorId: String, tab: CreatorTab, cursor: String? = null): TabPage {
@@ -67,7 +57,7 @@ public suspend fun Library.channelTab(source: String, creatorId: String, tab: Cr
             CreatorTab.COMMUNITY -> rt.posts(creatorId, cursor).let { TabPage(posts = it.items, nextCursor = it.nextCursor) }
         }
     }
-    if (cursor == null) cachePut(source, creatorId, tab.cacheKey(), page)
+    if (cursor == null) write(CacheEntry.channelTab(source, creatorId, tab), page)
     if (cursor == null && tab == CreatorTab.VIDEOS) countAsCheck(source, creatorId, page.items)
     return page
 }
@@ -101,17 +91,19 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     val local = ChannelInfo(source, creatorId, sub?.name ?: fallbackName ?: creatorId, url = sub?.url, avatar = sub?.avatar)
     if (!supportsCreator(source)) return local
     // why: a header fetched here, or on a synced device, within the day stands in for the source (ADR 0062)
-    if (isFresh(source, creatorId, "creator", headersFreshMillis())) cachedChannelInfo(source, creatorId)?.let { return it.copy(avatar = it.avatar ?: local.avatar) }
+    val entry = CacheEntry.channelHeader(source, creatorId)
+    val cached = read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
+    if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
     return try {
         val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
-        cachePut(source, creatorId, "creator", c)
+        write(entry, c)
         if (sub != null) storeDetails(source, creatorId, c)
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         val msg = e.errorText()
-        cachedChannelInfo(source, creatorId)?.copy(error = msg)
+        cached?.value?.copy(error = msg)
             ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)
     }
 }

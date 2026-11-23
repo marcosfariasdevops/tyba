@@ -47,12 +47,13 @@ public class Subscriptions internal constructor(private val library: Library) {
         return created
     }
 
-    /** Feed items and memberships go with the row through the foreign-key cascade; a creator left with one subscription goes too. */
+    /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; a creator left with one subscription goes too. */
     public suspend fun remove(source: String, creatorId: String) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val link = db.creators().listMembers().firstOrNull { it.source == source && it.creatorId == creatorId }?.linkId
                 db.subscriptions().delete(source, creatorId)
+                db.channelCache().deleteChannel(source, creatorId)
                 db.creators().prune()
                 link?.let { library.rematchCreators(listOf(it)) }
             }

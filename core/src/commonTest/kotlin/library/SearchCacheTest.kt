@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private fun item(id: String) = """{ id: "$id", type: "video", title: "$id", url: "https://e/$id" }"""
@@ -91,5 +92,13 @@ class SearchCacheTest {
         repeat(SEARCH_CACHE_ENTRIES + 1) { cache.put("q$it", "a.ext", emptyList(), null) }
         assertTrue(!cache.isFresh("q0", "a.ext"))
         assertTrue(cache.isFresh("q$SEARCH_CACHE_ENTRIES", "a.ext"))
+    }
+
+    @Test fun anEntryStampedInTheFutureIsNotFresh() {
+        var now = 1_000L
+        val c = SearchCache({ now })
+        c.put("q", "a.ext", emptyList(), null)
+        now = 990
+        assertFalse(c.isFresh("q", "a.ext"))
     }
 }

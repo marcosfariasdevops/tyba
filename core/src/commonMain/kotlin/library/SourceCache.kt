@@ -4,7 +4,13 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
 /** How long a cached channel tab or Explore page stands in for the source (ADR 0062); OFF always asks it. */
@@ -17,44 +23,82 @@ public enum class ReuseHeaders(public val minutes: Long) { OFF(0), HOURS_6(360),
 public val ReusePagesPref: Pref<ReusePages> = enumPref("cache.reusePages", PrefScope.SYNCED, ReusePages.MIN_30)
 public val ReuseHeadersPref: Pref<ReuseHeaders> = enumPref("cache.reuseHeaders", PrefScope.SYNCED, ReuseHeaders.DAY_1)
 
-internal suspend fun Library.pagesFreshMillis(): Long = prefValue(ReusePagesPref).minutes * 60_000
-internal suspend fun Library.headersFreshMillis(): Long = prefValue(ReuseHeadersPref).minutes * 60_000
-
 /** Cache rows and cache files older than this are deleted. */
 public const val CACHE_KEEP_MILLIS: Long = 30 * DAY_MILLIS
-
-// why: Explore pages belong to the source, not to a channel; they share channel_cache, and with it the feed cache's sync, under this owner
-internal const val SOURCE_OWNER: String = ""
 
 internal const val SUBTITLES_DIR: String = "subtitles"
 internal const val TRANSCRIPTS_DIR: String = "transcripts"
 
-// why: a row that fails to decode (older schema of the JSON) counts as absent
-internal suspend inline fun <reified T> Library.cacheGet(source: String, owner: String, key: String): T? {
-    val row = db.channelCache().get(source, owner, key) ?: return null
-    return decodeCached<T>(row.json)
+/** The one freshness rule (ADR 0062): written less than [windowMillis] ago; a row from a clock ahead of ours is not fresh. */
+internal fun isFresh(writtenAtMillis: Long, nowMillis: Long, windowMillis: Long): Boolean = nowMillis - writtenAtMillis in 0 until windowMillis
+
+/** Which reuse setting governs a kind of cached row. */
+internal enum class CacheWindow { HEADERS, PAGES }
+
+/** A cached value and whether it is still within its reuse window. */
+public data class Cached<T>(val value: T, val fresh: Boolean)
+
+/**
+ * One kind of channel_cache row: where it is stored ([source], [owner], [key], frozen strings that existing rows are found by), which
+ * reuse window applies, and how its JSON reads. Made only by the factories below.
+ */
+internal class CacheEntry<T> private constructor(
+    val source: String, val owner: String, val key: String, val window: CacheWindow, val serializer: KSerializer<T>,
+) {
+    companion object {
+        /** A channel page's header (the source's Creator), reused for [ReuseHeadersPref]. */
+        fun channelHeader(source: String, creatorId: String): CacheEntry<Creator> =
+            CacheEntry(source, creatorId, "creator", CacheWindow.HEADERS, Creator.serializer())
+
+        /** The first page of one channel tab, reused for [ReusePagesPref]. */
+        fun channelTab(source: String, creatorId: String, tab: CreatorTab): CacheEntry<TabPage> =
+            CacheEntry(source, creatorId, tabKey(tab), CacheWindow.PAGES, TabPage.serializer())
+
+        // why: Explore pages belong to the source, not to a channel; they share channel_cache, and with it the feed cache's sync, under the owner ""
+        /** A source's Explore sections, reused for [ReuseHeadersPref]. */
+        fun exploreSections(sourceKey: String): CacheEntry<List<FeedSection>> =
+            CacheEntry(sourceKey, "", "explore:sections", CacheWindow.HEADERS, ListSerializer(FeedSection.serializer()))
+
+        /** The first page of one Explore section, reused for [ReusePagesPref]. */
+        fun explorePage(sourceKey: String, sectionId: String): CacheEntry<Page<Item>> =
+            CacheEntry(sourceKey, "", "explore:feed:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
+
+        private fun tabKey(tab: CreatorTab) = "tab:" + when (tab) {
+            CreatorTab.VIDEOS -> "videos"
+            CreatorTab.SHORTS -> "shorts"
+            CreatorTab.LIVE -> "live"
+            CreatorTab.PLAYLISTS -> "playlists"
+            CreatorTab.COMMUNITY -> "community"
+        }
+    }
 }
 
-internal inline fun <reified T> decodeCached(json: String): T? = try {
-    lenientJson.decodeFromString<T>(json)
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    null
+private suspend fun Library.windowMillis(window: CacheWindow): Long = when (window) {
+    CacheWindow.HEADERS -> prefValue(ReuseHeadersPref).minutes
+    CacheWindow.PAGES -> prefValue(ReusePagesPref).minutes
+} * 60_000
+
+/** [entry]'s value with its freshness, in one read; null when there is no row or it no longer decodes (an older JSON shape counts as absent). */
+internal suspend fun <T> Library.read(entry: CacheEntry<T>): Cached<T>? {
+    val row = db.channelCache().get(entry.source, entry.owner, entry.key) ?: return null
+    val value = try {
+        lenientJson.decodeFromString(entry.serializer, row.json)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        return null
+    }
+    return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)))
 }
 
-internal suspend inline fun <reified T> Library.cachePut(source: String, owner: String, key: String, value: T) =
-    db.channelCache().put(ChannelCacheEntry(source, owner, key, lenientJson.encodeToString(value), clock()))
+/** Stores [value] for [entry], stamped with [Library.clock]. */
+internal suspend fun <T> Library.write(entry: CacheEntry<T>, value: T) =
+    db.channelCache().put(ChannelCacheEntry(entry.source, entry.owner, entry.key, lenientJson.encodeToString(entry.serializer, value), clock()))
 
-/** True when the row was written less than [freshMillis] ago; a row from a clock ahead of ours is not fresh. */
-internal suspend fun Library.isFresh(source: String, owner: String, key: String, freshMillis: Long): Boolean =
-    db.channelCache().get(source, owner, key)?.let { clock() - it.fetchedAtMillis in 0 until freshMillis } == true
-
-/** The cached value while it is fresh, else [fetch]'s answer, stored. A failed fetch stores nothing. */
-internal suspend inline fun <reified T> Library.cachedOrFetch(source: String, owner: String, key: String, freshMillis: Long, fetch: () -> T): T {
-    val row = db.channelCache().get(source, owner, key)
-    if (row != null && clock() - row.fetchedAtMillis in 0 until freshMillis) decodeCached<T>(row.json)?.let { return it }
-    return fetch().also { cachePut(source, owner, key, it) }
+/** The cached value while it is fresh, else [fetch]'s answer, stored. A failed fetch stores nothing. One read. */
+internal suspend fun <T> Library.cachedOrFetch(entry: CacheEntry<T>, fetch: suspend () -> T): T {
+    read(entry)?.takeIf { it.fresh }?.let { return it.value }
+    return fetch().also { write(entry, it) }
 }
 
 /** Deletes cache rows and cache files older than [CACHE_KEEP_MILLIS]. */
