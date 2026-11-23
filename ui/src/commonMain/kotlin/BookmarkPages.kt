@@ -248,7 +248,7 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
     val go = { b: Bookmark -> player.open(g.item, b.positionMillis) }
     val link = creatorLink(g.item)
     Column(Modifier.fillMaxSize().testTag("bookmark-item-page")) {
-        AppBar(g.item.creatorName ?: stringResource(Res.string.bookmarks_title), onBack = onBack)
+        AppBar(g.item.title, onBack = onBack)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             // why: the header scrolls with the bookmarks in every pane, and is capped so a wide pane does not stretch the thumbnail
             item(key = "header") {

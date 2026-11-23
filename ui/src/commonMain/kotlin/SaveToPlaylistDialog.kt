@@ -49,7 +49,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,15 +77,9 @@ internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> 
 internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> =
     if (query.isBlank()) all else all.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }
 
-@Composable
-private fun rememberWide(): Boolean {
-    val width = LocalWindowInfo.current.containerSize.width
-    return with(LocalDensity.current) { width.toDp() } >= Sizes.railWindow
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = rememberWide(), onDismiss: () -> Unit) {
+internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {
     if (wide) {
         BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
