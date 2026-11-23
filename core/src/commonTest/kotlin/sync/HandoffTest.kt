@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class Player(name: String, val scope: CoroutineScope) {
-    val library: Library = testLibrary(clock = { System.currentTimeMillis() }).apply { platformDeviceName = name }
+    val library: Library = testLibrary(clock = { System.currentTimeMillis() }, syncHost = SyncHost(deviceName = name))
     val engine = FakeEngine()
     val controller = PlayerController(library, engine, scope)
     val events = CopyOnWriteArrayList<HandoffEvent>()

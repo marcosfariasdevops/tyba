@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -18,8 +19,7 @@ class HistoryDevicesTest {
         WatchSession("rss", id, ContentType.VIDEO, "T$id", "c", "C", start, start + 20_000, 20_000, device, name)
 
     @Test fun everyRecordCarriesThisDevice() = runTest {
-        val lib = testLibrary(clock = { 1_000_000 })
-        lib.platformDeviceName = "Desk"
+        val lib = testLibrary(clock = { 1_000_000 }, syncHost = SyncHost(deviceName = "Desk"))
         val me = lib.deviceSync.identity().id
         lib.recordProgress(item("a"), 20_000, 100_000, live = false)
         lib.recordPartProgress(item("b"), PartRef("p1", 1, 2, "parts"), 5_000, 10_000)

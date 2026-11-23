@@ -73,7 +73,7 @@ public fun Library.start(
 
 /** Keeps device sync running while it is on and the platform allows it. */
 internal suspend fun Library.runDeviceSync() {
-    combine(pref(SyncOnPref), deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun).distinctUntilChanged().collect { run ->
+    combine(pref(SyncOnPref), syncHost.deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun).distinctUntilChanged().collect { run ->
         attempt { if (run) deviceSync.start() else deviceSync.stop() }
     }
 }

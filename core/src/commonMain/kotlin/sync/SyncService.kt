@@ -165,8 +165,8 @@ private class Connection(val socket: SSLSocket, val dialed: Boolean, onAdmitted:
  */
 public class SyncService(
     private val library: Library,
-    private val discovery: Discovery = NoDiscovery,
-    private val platformName: String = "tyba",
+    private val discovery: Discovery = library.syncHost.discovery,
+    private val platformName: String = library.syncHost.deviceName,
     private val port: Int = SYNC_PORT,
     private val dialEveryMillis: Long = 15_000,
     /** How long an accepted connection may take for the handshake and its first frame, before the peer is admitted. */
@@ -492,41 +492,43 @@ public class SyncService(
             }
             c.peerCert = c.socket.session.peerCertificates.single() as X509Certificate
             c.peerId = deviceIdOf(c.peerCert)
-            if (c.peerId == me.id || (expect != null && c.peerId != expect)) return
+            if (!greets(c.peerId, me.id, expect)) return
             val pairingOpen = _pairing.value == PairingState.Open && !pairingBusy.get()
-            val mine = Message.Hello(name(), DB_VERSION, pairing = if (c.dialed) pairing else pairingOpen, app = library.appVersion, platform = library.platformDescription)
+            val mine = Message.Hello(name(), DB_VERSION, pairing = if (c.dialed) pairing else pairingOpen, app = library.syncHost.appVersion, platform = library.syncHost.description)
             val greeting = greet(c.channel, mine) ?: return
             val hello = when (greeting) {
-                is Greeting.Tunnel -> return run { if (!c.dialed) relay(c, greeting.request) }
+                is Greeting.Tunnel -> null
                 is Greeting.Ready -> greeting.hello
                 is Greeting.Mismatch -> greeting.hello
             }
-            c.peerName = hello.name
-            c.peerHello = hello
-            val wantsPairing = if (c.dialed) pairing else hello.pairing
-            if (greeting is Greeting.Mismatch) {
-                if (wantsPairing) _pairing.value = PairingState.Failed(PairingFailure.VERSION)
-                records.mismatched(c.peerId, hello, greeting.problem, address)
-                return
+            if (hello != null) {
+                c.peerName = hello.name
+                c.peerHello = hello
             }
-            if (wantsPairing) {
-                when {
-                    c.dialed && !hello.pairing -> _pairing.value = PairingState.Failed(PairingFailure.CLOSED)
-                    c.dialed -> runPairing(c, me, address)
-                    !pairingOpen || !pairingBusy.compareAndSet(false, true) -> c.channel.send(Message.Bye(BYE_PAIRING_CLOSED))
-                    else -> try { runPairing(c, me, address) } finally { pairingBusy.set(false) }
+            val member = hello != null && dao.device(c.peerId) != null
+            when (val a = admission(greeting, c.dialed, pairing, pairingOpen, member)) {
+                Admission.Drop -> return
+                Admission.Tunnel -> return relay(c, (greeting as Greeting.Tunnel).request)
+                is Admission.Mismatch -> {
+                    if (a.pairingFailed) _pairing.value = PairingState.Failed(PairingFailure.VERSION)
+                    records.mismatched(c.peerId, hello!!, a.problem, address)
+                    return
                 }
-                return
-            }
-            if (dao.device(c.peerId) == null) {
-                c.channel.send(Message.Bye(BYE_NOT_PAIRED))
-                return
+                Admission.PairingClosedThere -> { _pairing.value = PairingState.Failed(PairingFailure.CLOSED); return }
+                is Admission.Pair -> {
+                    if (!a.claim) runPairing(c, me, address)
+                    else if (!pairingBusy.compareAndSet(false, true)) c.channel.send(Message.Bye(BYE_PAIRING_CLOSED))
+                    else try { runPairing(c, me, address) } finally { pairingBusy.set(false) }
+                    return
+                }
+                is Admission.Reject -> { c.channel.send(Message.Bye(a.reason)); return }
+                Admission.Admit -> {}
             }
             c.admit()
             if (!register(c, me.id)) return
             try {
                 records.connected(c.peerId, c.dialed, address, c.socket.inetAddress?.hostAddress?.substringBefore('%'), c.peerHello)
-                peers.sync(c.channel, c.peerId, hello) { sessions[c.peerId] === c }
+                peers.sync(c.channel, c.peerId, hello!!) { sessions[c.peerId] === c }
             } finally {
                 val current = sessions.remove(c.peerId, c)
                 records.disconnected(c.peerId, current)

@@ -134,7 +134,7 @@ private fun ThisDeviceCard(library: Library) {
     var checking by remember { mutableStateOf(false) }
     val addresses = remember(port) { port?.let { p -> localNetwork().filter { ':' !in it.address } .map { it to if (p == SYNC_PORT) it.address else "${it.address}:$p" } }.orEmpty() }
     val scope = rememberCoroutineScope()
-    val shownName = name.value ?: library.platformDeviceName
+    val shownName = name.value ?: library.syncHost.deviceName
     val syncLabel = stringResource(Setting.devicesSync.title)
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(Spacing.lg).testTag("this-device"),
@@ -214,7 +214,7 @@ private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com"
 private fun RelaySwitch(library: Library) {
     val on = rememberPref(library, SyncOnPref)
     val relay = rememberPref(library, RelayOnPref)
-    val allowed by library.relayAllowed.collectAsState()
+    val allowed by library.syncHost.relayAllowed.collectAsState()
     val proxy = rememberPref(library, ProxyPref).value
     val hint = stringResource(
         when {

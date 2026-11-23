@@ -118,7 +118,7 @@ class TunnelTest {
         pair(a, b)
         val bid = b.id()
         soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
-        b.library.relayAllowed.value = false
+        b.library.syncHost.relayAllowed.value = false
         soon { a.sync.offers.value[bid]?.takeIf { !it.relay } }
         assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
         assertEquals(null, dialed)

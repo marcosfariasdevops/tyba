@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.App
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -82,8 +83,7 @@ fun main() {
     }
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
     openDiagnostics(desktopDataDir(), appVersion::get, scope)
-    val library = openLibrary(desktopDataDir())
-    scope.launch { library.appVersion = appVersion() }
+    val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() })
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }

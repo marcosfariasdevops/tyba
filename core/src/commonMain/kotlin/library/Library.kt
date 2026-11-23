@@ -38,6 +38,8 @@ public class Library(
     relayPeers: io.gitlab.marcosfariasdev.tyba.core.sync.RelayPeers? = null,
     /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
     public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
+    /** The platform's facts for device sync; read by [deviceSync]. */
+    public val syncHost: io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost(),
 ) {
     /** Which sources go through a paired device now (ADR 0037). */
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay by lazy {
@@ -75,21 +77,10 @@ public class Library(
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
     @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
-    /** How this platform finds other devices and what they call this one; set before [deviceSync] is first used. */
-    @Volatile public var syncDiscovery: io.gitlab.marcosfariasdev.tyba.core.sync.Discovery = io.gitlab.marcosfariasdev.tyba.core.sync.NoDiscovery
-    @Volatile public var platformDeviceName: String = "tyba"
-    /** This device's system as its peers show it, "Android 16 · Google Pixel 8"; the platform sets it. */
-    @Volatile public var platformDescription: String? = null
-    /** This build's version as its peers show it; the platform sets it. */
-    @Volatile public var appVersion: String? = null
     /** Device sync (ADR 0028). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
-        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName, onApplied = { rematchAfterSync(it) })
+        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
     }
-    // why: the platform sets it (Android: only on an unmetered network, ADR 0037); while false the device offers no relay and refuses tunnels
-    public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
-    // why: Android turns this off a while after the app leaves the screen, since Doze would cut the connections anyway
-    public val deviceSyncAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
     internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
 }
