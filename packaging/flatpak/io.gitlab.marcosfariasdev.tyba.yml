@@ -64,9 +64,9 @@ modules:
       - install -Dm644 io.gitlab.marcosfariasdev.tyba.metainfo.xml /app/share/metainfo/io.gitlab.marcosfariasdev.tyba.metainfo.xml
       - install -Dm644 io.gitlab.marcosfariasdev.tyba.svg /app/share/icons/hicolor/scalable/apps/io.gitlab.marcosfariasdev.tyba.svg
     sources:
-      # why: run `./gradlew :desktop:createDistributable` first (scripts/flatpak.sh does).
+      # why: run `./gradlew :desktop:createReleaseDistributable` first (scripts/flatpak.sh does).
       - type: dir
-        path: ../../desktop/build/compose/binaries/main/app/tyba
+        path: ../../desktop/build/compose/binaries/main-release/app/tyba
         dest: app
       # why: tyba.sh is the launcher that trains and uses the AOT cache
       - type: dir
