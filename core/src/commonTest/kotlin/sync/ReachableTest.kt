@@ -30,7 +30,7 @@ class ReachableTest {
         val job = launch(Dispatchers.Default) { l.runDeviceSync() }
         try {
             withTimeout(10_000) { while (l.deviceSync.boundPort.value == null) delay(10) }
-            l.deviceSyncAllowed.value = false
+            l.syncHost.deviceSyncAllowed.value = false
             delay(300)
             assertTrue(l.deviceSync.boundPort.value != null)
             l.set(SyncReachablePref, false)

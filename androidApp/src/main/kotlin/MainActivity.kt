@@ -121,7 +121,7 @@ class MainActivity : FragmentActivity() {
         lock?.back()
         backgroundReach?.refresh()
         syncOff?.cancel()
-        AndroidDownloads.library(applicationContext).deviceSyncAllowed.value = true
+        AndroidDownloads.library(applicationContext).syncHost.deviceSyncAllowed.value = true
     }
 
     override fun onStop() {
@@ -130,7 +130,7 @@ class MainActivity : FragmentActivity() {
         lock?.away()
         val lib = AndroidDownloads.library(applicationContext)
         // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
-        syncOff = MainScope().launch { delay(SYNC_GRACE_MILLIS); lib.deviceSyncAllowed.value = false }
+        syncOff = MainScope().launch { delay(SYNC_GRACE_MILLIS); lib.syncHost.deviceSyncAllowed.value = false }
     }
 
     private var syncOff: Job? = null

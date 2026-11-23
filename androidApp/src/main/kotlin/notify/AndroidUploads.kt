@@ -107,7 +107,7 @@ class UploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
         if (lib.prefValue(SyncOnPref)) runCatching { lib.deviceSync.start() }
         lib.refresh(RefreshMode.SMART)
-        if ((!lib.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
+        if ((!lib.syncHost.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
         return Result.success()
     }
 }

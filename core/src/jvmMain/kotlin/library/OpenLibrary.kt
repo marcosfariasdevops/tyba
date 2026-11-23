@@ -2,15 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.core.sync.MdnsDiscovery
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost
 import java.io.File
 
-public fun openLibrary(dataDir: File): Library {
+public fun openLibrary(dataDir: File, appVersion: String? = null): Library {
     dataDir.mkdirs()
-    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir()).withNetwork().apply {
-        syncDiscovery = MdnsDiscovery()
-        platformDeviceName = hostName()
-        platformDescription = desktopPlatform()
-    }
+    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir(), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
 }
 
 /** "Fedora Linux 45 · Flatpak", "Windows 11": the system's own name, and how tyba runs on it. */
