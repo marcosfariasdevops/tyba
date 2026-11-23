@@ -61,12 +61,15 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
 | `hover` | Moves the mouse over the middle of the window (brings back the player's hidden controls) |
+| `key <name>` | Presses a key on the window: `Right`, `Left`, `Down`, `Up`, `PageDown`, `PageUp`, `Space`, `Home`, `End`, `Escape` (the comic reader turns pages with them) |
 | `wait <ms>` | Advances the UI clock |
 | `shot <label>` | Writes `NN-<label>.png` and `NN-<label>.tree.txt` (the semantics tree with every text, description, role and action) |
 
 Finding handles: after any `shot`, `grep -n "Text = \|ContentDescription = " build/verify/<run>/NN-<label>.tree.txt` lists what you can click. Starter journeys are in `journeys/`, and `features/` lists, per feature, the paths and the seed data they rely on.
 
 Seed data (`seed showcase`, from `testing/src/jvmMain/kotlin/Showcase.kt`): subscriptions such as "Retro Bytes", "Linus Tech Notes" and "Fake Channel"; groups "Retro", "Podcasts" and "Night shift"; and feed, history, bookmarks, queue, downloads and playlists, including "Retro computing", "Synced starters", "Liked" and "Disliked". The fake-channel extension answers Browse searches: `cats` returns "cats 1…4", made by the unsubscribed channel "Shorts Only".
+
+Steps run on the Swing event thread, as the App does, because zoomimage (the comic reader's zoom) refuses any other thread on desktop.
 
 To check something no journey command covers (a key chord, a hover), add a command to `desktopApp/src/test/kotlin/verify/Journey.kt` (`step`). Build it on the helpers in `desktopApp/src/test/kotlin/shots/ShotsNav.kt` so it stays a user action. Never call into `Library` from a journey.
 

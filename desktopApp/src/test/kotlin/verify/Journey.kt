@@ -58,15 +58,35 @@ import io.gitlab.marcosfariasdev.tyba.ui.App
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainCoroutineDispatcher
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
 import java.io.File
 import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
 import kotlin.test.Test
+
+/**
+ * Main for a journey whose steps run on the Swing event thread: work started there runs at once, as Unconfined did (lifecycle's
+ * main-thread check blocks on Main from that thread); work resumed from a worker (Coil's results, which zoomimage handles) waits in [queue],
+ * on the test clock, and runs on the event thread when the clock moves, since zoomimage refuses any other thread (ADR 0069).
+ */
+private class EventThreadMain(private val queue: CoroutineDispatcher) : MainCoroutineDispatcher() {
+    override val immediate: MainCoroutineDispatcher get() = this
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = !SwingUtilities.isEventDispatchThread()
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (SwingUtilities.isEventDispatchThread()) block.run() else queue.dispatch(context, block)
+    }
+}
 
 /**
  * Runs one journey file against the real App, the way a user moves through it: see .claude/skills/verify-tyba/SKILL.md for the
@@ -107,7 +127,9 @@ class Journey {
         require(seed == "showcase" || seed == "empty") { "seed must be showcase or empty" }
         log("journey ${file.path} size=${header["size"] ?: "desktop"} seed=$seed")
 
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        val scheduler = TestCoroutineScheduler()
+        val composition = UnconfinedTestDispatcher(scheduler)
+        Dispatchers.setMain(EventThreadMain(StandardTestDispatcher(scheduler)))
         val work = File(out, ".work").apply { mkdirs() }
         val dbFile = File(out, "library.db").apply { delete(); File(path + "-wal").delete(); File(path + "-shm").delete() }
         val db = Room.databaseBuilder<TybaDatabase>(dbFile.path).setDriver(BundledSQLiteDriver()).build()
@@ -123,7 +145,7 @@ class Journey {
         val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         try {
-            runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt()) {
+            onEventThread { runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt(), effectContext = composition) {
                 val owner = object : LifecycleOwner {
                     val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                     override val lifecycle: Lifecycle get() = reg
@@ -142,7 +164,7 @@ class Journey {
                     }
                 }
                 capture("final")
-            }
+            } }
         } catch (t: Throwable) {
             failure = t
         } finally {
@@ -153,6 +175,16 @@ class Journey {
         failure?.let { throw it }
     }
 
+    /**
+     * Runs [block] on the Swing event thread, where the App runs: zoomimage, which the comic reader zooms with, refuses any other thread
+     * on desktop (ADR 0069). Coroutines still run, since Main is Unconfined here and the test clock drives the frames.
+     */
+    private fun onEventThread(block: () -> Unit) {
+        var failure: Throwable? = null
+        SwingUtilities.invokeAndWait { try { block() } catch (t: Throwable) { failure = t } }
+        failure?.let { throw it }
+    }
+
     private fun ComposeUiTest.capture(name: String) {
         settle(1000)
         val base = if (name == "final" || name.startsWith("FAILED")) name else "%02d-%s".format(++shots, name)
@@ -160,6 +192,11 @@ class Journey {
         File(out, "$base.tree.txt").writeText(onAllNodes(isRoot()).printToString(Int.MAX_VALUE))
         log("      shot $base.png, $base.tree.txt")
     }
+
+    private val keys = mapOf(
+        "Right" to Key.DirectionRight, "Left" to Key.DirectionLeft, "Down" to Key.DirectionDown, "Up" to Key.DirectionUp,
+        "PageDown" to Key.PageDown, "PageUp" to Key.PageUp, "Space" to Key.Spacebar, "Home" to Key.MoveHome, "End" to Key.MoveEnd, "Escape" to Key.Escape,
+    )
 
     private fun ComposeUiTest.absent(t: String) {
         settle()
@@ -203,6 +240,12 @@ class Journey {
             // why: the player hides its controls while playing; moving the mouse over the window brings them back, as it does for a user
             "hover" -> {
                 onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); moveBy(Offset(5f, 5f)) }
+                settle()
+            }
+            // why: the reader turns pages with the keyboard: key <name>, one of the names in [keys]
+            "key" -> {
+                val k = keys[need()] ?: error("key must be one of ${keys.keys}")
+                onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(k) }
                 settle()
             }
             "wait" -> settle(need().toLong())
