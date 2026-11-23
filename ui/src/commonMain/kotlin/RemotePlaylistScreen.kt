@@ -64,7 +64,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L,
-    val creatorId: String? = null, val creatorName: String? = null, val creatorAvatar: String? = null)
+    val creatorId: String? = null, val creatorName: String? = null, val creatorAvatar: String? = null) : PushedRoute
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
