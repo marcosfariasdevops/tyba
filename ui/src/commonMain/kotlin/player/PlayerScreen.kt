@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.ui.paneSizeClass
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.ui.TopEdgeTitleBar
@@ -529,10 +532,12 @@ private fun Controls(
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
             // why: speed, quality and theater sit on the bar when it has room; on a narrow bar the pickers move up beside the title
-            val narrow = maxWidth < 560.dp
-            val roomy = maxWidth >= 760.dp
-            val showVolume = maxWidth >= 400.dp
-            val volumeSlider = maxWidth >= 860.dp
+            // why: ADR 0051, the bar's own width class: compact moves the pickers up and drops volume (a phone has its buttons), medium shows the mute button, expanded adds speed, quality, theater and the slider
+            val barClass = paneSizeClass(maxWidth)
+            val narrow = !barClass.atLeastMedium
+            val roomy = barClass.atLeastExpanded
+            val showVolume = barClass.atLeastMedium
+            val volumeSlider = barClass.atLeastExpanded
             val pickers: @Composable () -> Unit = {
                 if (c.subtitlesMenu) Box {
                     IconButton({ setMenu(Menu.Subtitles) }) {

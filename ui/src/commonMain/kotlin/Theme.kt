@@ -184,11 +184,9 @@ internal object Sizes {
     val playlistCard = 300.dp // minimum width of a cell in the playlists grid
     val bookmarkItemCard = 340.dp // minimum width of a cell in a channel's bookmarks grid
     val compactCard = 170.dp // below this a card drops its meta extras
-    val largeCard = 600.dp // from this width a single-column card uses the larger type
     val singleCardMax = 960.dp
     val bannerMax = 720.dp
     val listMax = 960.dp // a list row never grows wider than this
-    val listCardRow = 480.dp // from this column width a list row becomes a card
     val layoutDialog = 360.dp // the layout button's dialog
     val menuMax = 360.dp // a dropdown taller than this scrolls
     val sidePanel = 360.dp // a supporting pane beside the main one (the player's panel, the Feed's View pane)
@@ -198,7 +196,6 @@ internal object Sizes {
     val formMax = 720.dp // settings and forms
     val settingsNav = 320.dp // the category list pane of two-pane Settings, where each hint gets two lines
     val sideNav = 240.dp // a desktop screen's side list (Library sections)
-    val wideWindow = 840.dp // from this pane width the Queue puts now playing beside it
     val textMax = 420.dp
     val header = 64.dp
     val headerSearch = 360.dp
