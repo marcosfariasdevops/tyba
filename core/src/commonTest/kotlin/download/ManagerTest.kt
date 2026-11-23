@@ -49,6 +49,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertFails
 import kotlin.test.assertTrue
 
 // Room flows run on real time, outside the test scheduler.
@@ -407,6 +408,18 @@ class ManagerTest {
         assertEquals(File(t.dir, "b").path, File(p).parent)
         assertTrue(File(p).exists()); assertFalse(File(old).exists())
         assertEquals(t.m.locations()[1], t.m.currentLocation())
+    }
+
+    @Test fun failedMoveStillRequeuesRunningRows() = runTest {
+        val t = Env()
+        t.m.download(item("1")); t.m.runNext()
+        t.dao.upsert(item("2").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.RUNNING))
+        val blocked = File(t.dir, "b").apply { writeText("not a directory") }
+        assertFails { t.m.moveTo(DownloadLocation(blocked.path)) }
+        assertEquals(DownloadStatus.QUEUED, t.row("2").status)
+        assertEquals(DownloadStatus.DONE, t.row("1").status)
+        assertTrue(File(t.row("1").path!!).exists())
+        assertTrue(t.m.runNext())
     }
 
     @Test fun startRecovers() = runTest {
