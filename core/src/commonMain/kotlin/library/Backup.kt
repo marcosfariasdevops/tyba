@@ -9,7 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.core.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -71,7 +72,7 @@ public class BackupRejected(message: String) : Exception(message)
     val partsKind: String? = null,
     val deviceId: String? = null,
     val deviceName: String? = null,
-    val episode: EpisodeRef? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 @Serializable internal data class BPartProgress(
     val source: String,
@@ -148,7 +149,7 @@ public class BackupRejected(message: String) : Exception(message)
     val subtitlesJson: String? = null,
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
-    val episode: EpisodeRef? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 @Serializable internal data class BPlaylistItem(
     val source: String,
@@ -162,7 +163,7 @@ public class BackupRejected(message: String) : Exception(message)
     val durationSeconds: Long? = null,
     val position: Int,
     val addedAtMillis: Long,
-    val episode: EpisodeRef? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 @Serializable internal data class BPlaylist(
     val name: String,
@@ -260,12 +261,12 @@ internal fun BWatchSession.toEntity() = WatchSession(
 internal fun HistoryEntry.toWire() = BHistory(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, episode = episode,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry,
 )
 internal fun BHistory.toEntity() = HistoryEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, episode = episode,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry,
 )
 
 internal fun PartProgress.toWire() = BPartProgress(source = source, itemId = itemId, partId = partId, positionMillis = positionMillis, durationMillis = durationMillis, finished = finished, updatedAtMillis = updatedAtMillis)
@@ -274,12 +275,12 @@ internal fun BPartProgress.toEntity() = PartProgress(source = source, itemId = i
 internal fun DownloadEntry.toWire() = BDownload(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, episode = episode,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry,
 )
 internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, status = status, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, episode = episode,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry,
 )
 
 internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
@@ -296,11 +297,11 @@ internal fun BPlaylist.toEntity() = Playlist(
 
 internal fun PlaylistEntry.toWire() = BPlaylistItem(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, episode = episode,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
 )
 internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     playlistId = playlistId, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, episode = episode,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
 )
 
 internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedMember>): List<BCreator> {

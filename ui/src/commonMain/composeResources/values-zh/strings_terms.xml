@@ -1,0 +1,27 @@
+<resources>
+    <string name="section_season_n">第 %1$d 季</string>
+    <string name="section_volume_n">第 %1$d 卷</string>
+    <string name="section_arc_n">第 %1$d 篇</string>
+    <string name="section_part_n">第 %1$d 部分</string>
+    <string name="section_season_short">第%1$d季</string>
+    <string name="section_volume_short">第%1$d卷</string>
+    <string name="section_arc_short">第%1$d篇</string>
+    <string name="section_part_short">第%1$d部分</string>
+    <string name="entry_episode_short">第%1$s集</string>
+    <string name="entry_chapter_short">第%1$s话</string>
+    <string name="entry_issue_short">第%1$s期</string>
+    <string name="entry_track_short">第%1$s首</string>
+    <string name="entry_label_join">%1$s%2$s</string>
+    <string name="entries_title_episode">剧集</string>
+    <string name="entries_title_chapter">章节</string>
+    <string name="entries_title_issue">期刊</string>
+    <string name="entries_title_track">曲目</string>
+    <string name="series_empty_episode">暂无剧集</string>
+    <string name="series_empty_chapter">暂无章节</string>
+    <string name="series_empty_issue">暂无期刊</string>
+    <string name="series_empty_track">暂无曲目</string>
+    <string name="entry_play_episode">播放此集</string>
+    <string name="entry_play_chapter">阅读此话</string>
+    <string name="entry_play_issue">阅读此期</string>
+    <string name="entry_play_track">播放此曲</string>
+</resources>

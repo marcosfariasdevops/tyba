@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -239,6 +240,7 @@ internal fun Thumbnail(
             type == ContentType.PODCAST -> Icons.Default.Mic
             type == ContentType.MUSIC -> Icons.Default.MusicNote
             type == ContentType.LIVE -> Icons.Default.Sensors
+            type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
             else -> Icons.Default.PlayArrow
         }
         // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
@@ -301,15 +303,15 @@ internal class ItemAction(val label: String, val icon: ImageVector, val enabled:
 @Composable
 internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     val shell = LocalShell.current
-    // why: an episode's creator line names its series, so that is where it leads
-    item.episode?.let { ref -> return { shell.nav.openSeries(SeriesRoute(item.source, ref.seriesId, ref.seriesTitle)) } }
+    // why: an entry's creator line names its series, so that is where it leads
+    item.entry?.let { ref -> return { shell.nav.openSeries(SeriesRoute(item.source, ref.seriesId, ref.seriesTitle)) } }
     val id = item.creatorId ?: return null
     return { shell.nav.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
-/** The words for [creatorLink]: the series for an episode, else the channel. */
+/** The words for [creatorLink]: the series for an entry, else the channel. */
 @Composable
-private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.episode != null) Res.string.series_open else Res.string.channel_open)
+private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.entry != null) Res.string.series_open else Res.string.channel_open)
 
 /** What a tap on [item] does: a series card opens its page and plays nothing, anything else runs [onClick]; null stays null (not tappable). */
 @Composable

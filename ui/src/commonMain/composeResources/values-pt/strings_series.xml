@@ -7,10 +7,5 @@
     <string name="series_continue_plain">Continuar</string>
     <string name="series_play_first">Reproduzir %1$s</string>
     <string name="series_failed">Não foi possível carregar a série: %1$s</string>
-    <string name="series_empty">Nenhum episódio ainda</string>
-    <string name="series_season_n">Temporada %1$d</string>
     <string name="series_open">Ir para a série</string>
-    <string name="episode_label_se">T%1$d E%2$s</string>
-    <string name="episode_label_e">E%1$s</string>
-    <string name="episode_label_s">T%1$d</string>
 </resources>

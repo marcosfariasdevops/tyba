@@ -51,6 +51,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.ui.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.ui.queueBounce
+import io.gitlab.marcosfariasdev.tyba.ui.Terms
+import io.gitlab.marcosfariasdev.tyba.ui.titleRes
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
@@ -127,7 +129,7 @@ internal fun SidePanel(
     val chapters = n.detail?.chapters.orEmpty()
     val upNext = rememberUpNext(n.detail, n.item.source)
     val related = upNext.items
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEpisodes(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     LaunchedEffect(requestedTab) { requestedTab?.let { picked = it; onTabShown() } }
     val shown = shownTab(tabs.enabled, picked)
@@ -156,10 +158,10 @@ internal fun SidePanel(
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
             PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content) else CommentsList(comments.track, positionMillis, onSeek, content)
-            PanelTab.PARTS -> if (showsEpisodes(n)) {
-                val ids = remember(n.episodes) { n.episodes.map { it.id } }
+            PanelTab.PARTS -> if (showsEntries(n)) {
+                val ids = remember(n.entries) { n.entries.map { it.id } }
                 val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
-                EpisodesList(n, progress, { player.controller.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEpisodes, content)
+                EntriesList(n, progress, { player.controller.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)
@@ -184,10 +186,10 @@ internal fun SidePanel(
     }
 }
 
-private fun isEpisodesTab(n: NowPlaying): Boolean = n.detail?.partsKind == PartsKind.EPISODES || showsEpisodes(n)
+private fun isEpisodesTab(n: NowPlaying): Boolean = n.detail?.partsKind == PartsKind.EPISODES || showsEntries(n)
 
 private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
-    PanelTab.PARTS -> if (isEpisodesTab(n)) Res.string.player_episodes else Res.string.player_parts
+    PanelTab.PARTS -> if (showsEntries(n)) Terms.of(n.item.type).entry.titleRes() else if (isEpisodesTab(n)) Res.string.player_episodes else Res.string.player_parts
     PanelTab.CHAT -> if (isLive(n)) Res.string.player_chat else Res.string.player_comments
     PanelTab.CHAPTERS -> Res.string.player_chapters
     PanelTab.TRANSCRIPT -> Res.string.player_transcript

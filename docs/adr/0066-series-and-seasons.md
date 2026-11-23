@@ -1,6 +1,6 @@
 # 0066: Series and seasons
 
-Status: accepted, 2026-11-23, amended by [0067](0067-series-continue-from-history.md). Issue #141. Adds API 1.24.0 to [0002](0002-extension-format.md); followed series reuse subscriptions ([0028](0028-device-sync.md), [0031](0031-selective-sync.md)).
+Status: accepted, 2026-11-23, amended by [0067](0067-series-continue-from-history.md) and [0068](0068-series-in-generic-terms.md) (generic names). Issue #141. Adds API 1.24.0 to [0002](0002-extension-format.md); followed series reuse subscriptions ([0028](0028-device-sync.md), [0031](0031-selective-sync.md)).
 
 ## Context
 Sources such as anime, TV and podcast sites organise their content as a series with seasons of episodes. API 1.14.0 has one way to say this: one item whose episodes are `Detail.parts` (`partsKind: episodes`). So Browse shows a whole season as one card, an episode cannot be listed, queued or watched on its own, other seasons only show as "Up next", and nothing can be followed but a channel.

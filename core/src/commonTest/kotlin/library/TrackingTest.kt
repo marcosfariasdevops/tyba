@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Season
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.runBlocking
 import java.time.ZoneOffset
@@ -14,10 +14,10 @@ class TrackingTest {
     private val utc = ZoneOffset.UTC
     // why: the automatic rules date by the system zone, and the test clock sits at 1_000_000 ms
     private val today = java.time.Instant.ofEpochMilli(1_000_000).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
-    private val series = Series("s1", "Show", "https://e/s1", ongoing = false, seasons = listOf(Season("a", "S1", 1, 2), Season("b", "S2", 2, 1)))
+    private val series = Series("s1", "Show", "https://e/s1", ongoing = false, sections = listOf(Section("a", "S1", 1, 2), Section("b", "S2", 2, 1)))
 
     private fun ep(n: Int, season: String = if (n <= 2) "a" else "b", number: Int = if (n <= 2) n else n - 2) =
-        PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", episode = EpisodeRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
+        PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", entry = EntryRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
 
     private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.write(CacheEntry.series("x", "s1"), it) } }
 

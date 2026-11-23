@@ -56,7 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.core.library.cachedSeasonEpisodes
+import io.gitlab.marcosfariasdev.tyba.core.library.cachedSectionEntries
 import io.gitlab.marcosfariasdev.tyba.core.library.followSeries
 import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.core.library.newTracked
@@ -64,16 +64,17 @@ import io.gitlab.marcosfariasdev.tyba.core.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.core.library.trackedWork
 import io.gitlab.marcosfariasdev.tyba.core.library.untrack
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.core.library.seasonEpisodes
+import io.gitlab.marcosfariasdev.tyba.core.library.sectionEntries
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.watchProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Season
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -86,8 +87,8 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable
 internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null)
 
-/** What the page knows of one season's episodes: the pages loaded so far, in order, and where it was last fetched. */
-private class SeasonPage(
+/** What the page knows of one section's entries: the pages loaded so far, in order, and where it was last fetched. */
+private class SectionPage(
     val items: List<PlayItem> = emptyList(),
     val next: String? = null,
     /** The [reload] count this was fetched at; -1 for a copy from the cache. */
@@ -95,9 +96,9 @@ private class SeasonPage(
     val error: String? = null,
 )
 
-// why: a source may leave the episode out of its items; the player's Episodes panel and next episode need it
-private fun Item.asEpisode(source: String, series: Series, season: Season): PlayItem =
-    toPlayItem(source).let { it.copy(episode = it.episode ?: EpisodeRef(series.id, series.title, season.id, season.number)) }
+// why: a source may leave the entry out of its items; the player's Entries panel and next entry need it
+private fun Item.asEntry(source: String, series: Series, section: Section): PlayItem =
+    toPlayItem(source).let { it.copy(entry = it.entry ?: EntryRef(series.id, series.title, section.id, section.number)) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -117,50 +118,51 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var confirmRemove by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
     var descriptionOverflows by remember(route) { mutableStateOf(false) }
-    var savedSeason by rememberSaveable(route) { mutableStateOf<String?>(null) }
+    var savedSection by rememberSaveable(route) { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
 
     val series = info?.series
-    val seasons = series?.seasons.orEmpty()
-    val season = seasons.firstOrNull { it.id == savedSeason } ?: seasons.firstOrNull()
-    val pages = remember(route) { mutableStateMapOf<String, SeasonPage>() }
+    val sections = series?.sections.orEmpty()
+    val terms = series?.let { Terms.of(it) } ?: Terms.of(ContentType.VIDEO)
+    val section = sections.firstOrNull { it.id == savedSection } ?: sections.firstOrNull()
+    val pages = remember(route) { mutableStateMapOf<String, SectionPage>() }
     val inFlight = remember(route) { mutableSetOf<String>() }
 
-    // why: the cached first page shows at once and the fetch replaces it; one fetch per season and reload, however many effects ask
-    suspend fun fetch(s: Series, season: Season) {
-        if (pages[season.id]?.generation == reload || !inFlight.add(season.id)) return
+    // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many effects ask
+    suspend fun fetch(s: Series, section: Section) {
+        if (pages[section.id]?.generation == reload || !inFlight.add(section.id)) return
         val generation = reload
         try {
-            if (pages[season.id] == null) library.cachedSeasonEpisodes(route.source, route.seriesId, season.id)?.let { c ->
-                pages[season.id] = SeasonPage(c.items.map { it.asEpisode(route.source, s, season) }, c.nextCursor)
+            if (pages[section.id] == null) library.cachedSectionEntries(route.source, route.seriesId, section.id)?.let { c ->
+                pages[section.id] = SectionPage(c.items.map { it.asEntry(route.source, s, section) }, c.nextCursor)
             }
-            pages[season.id] = try {
-                val p = library.seasonEpisodes(route.source, route.seriesId, season.id)
-                SeasonPage(p.items.map { it.asEpisode(route.source, s, season) }, p.nextCursor, generation)
+            pages[section.id] = try {
+                val p = library.sectionEntries(route.source, route.seriesId, section.id)
+                SectionPage(p.items.map { it.asEntry(route.source, s, section) }, p.nextCursor, generation)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                SeasonPage(pages[season.id]?.items.orEmpty(), pages[season.id]?.next, generation, e.errorText())
+                SectionPage(pages[section.id]?.items.orEmpty(), pages[section.id]?.next, generation, e.errorText())
             }
         } finally {
-            inFlight -= season.id
+            inFlight -= section.id
         }
     }
 
-    LaunchedEffect(series?.id, season?.id, reload) {
-        try { if (series != null && season != null) fetch(series, season) } finally { refreshing = false }
+    LaunchedEffect(series?.id, section?.id, reload) {
+        try { if (series != null && section != null) fetch(series, section) } finally { refreshing = false }
     }
-    // why: with nothing to continue, Play starts the first season, which may not be the one on screen
-    LaunchedEffect(series?.id, seasons.firstOrNull()?.id) {
-        val first = seasons.firstOrNull()
+    // why: with nothing to continue, Play starts the first section, which may not be the one on screen
+    LaunchedEffect(series?.id, sections.firstOrNull()?.id) {
+        val first = sections.firstOrNull()
         if (series != null && first != null) fetch(series, first)
     }
     val continuing by remember(route) { library.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
 
-    val loadedIds = seasons.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
+    val loadedIds = sections.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
     val progress by remember(route, loadedIds) { library.seriesProgress(route.source, loadedIds) }.collectAsState(emptyMap())
     val resume = continuing != null
-    val target = continuing?.item ?: seasons.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull()
+    val target = continuing?.item ?: sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -194,7 +196,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     }
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         target?.let { t ->
-                            val label = t.episode?.let { episodeLabel(it.season, it.number) }
+                            val label = t.entry?.let { entryLabel(terms, it.section, it.number) }
                             HeaderButton(
                                 Icons.Default.PlayArrow,
                                 when {
@@ -216,23 +218,23 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
-                // why: episodes are always rows, so the page has no View button
+                // why: entries are always rows, so the page has no View button
                 val layout = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
-                val page = season?.let { pages[it.id] }
+                val page = section?.let { pages[it.id] }
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
-                        if (seasons.size > 1) item(key = "seasons", span = { GridItemSpan(maxLineSpan) }, contentType = "seasons") {
+                        if (sections.size > 1) item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
                             PrimaryScrollableTabRow(
-                                seasons.indexOf(season).coerceAtLeast(0), minTabWidth = 0.dp,
+                                sections.indexOf(section).coerceAtLeast(0), minTabWidth = 0.dp,
                                 edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
                             ) {
-                                seasons.forEach { s ->
-                                    Tab(s == season, { savedSeason = s.id }, Modifier.height(48.dp)) {
+                                sections.forEach { s ->
+                                    Tab(s == section, { savedSection = s.id }, Modifier.height(48.dp)) {
                                         Text(
-                                            s.title.ifBlank { stringResource(Res.string.series_season_n, s.number ?: seasons.indexOf(s) + 1) }, Modifier.padding(horizontal = Spacing.md),
+                                            s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) }, Modifier.padding(horizontal = Spacing.md),
                                             maxLines = 1, style = MaterialTheme.typography.titleSmall,
-                                            color = if (s == season) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (s == section) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -244,33 +246,33 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             }
                         }
                         when {
-                            info == null || (season != null && page == null) -> loadingSkeletons(layout, 6)
-                            season == null || page?.items?.isEmpty() == true -> if (page?.error == null) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_empty), Modifier.heightIn(max = 320.dp))
+                            info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
+                            section == null || page?.items?.isEmpty() == true -> if (page?.error == null) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
                             }
                             else -> {
-                                items(page!!.items, key = { it.itemId }, contentType = { "episode" }) { play ->
+                                items(page!!.items, key = { it.itemId }, contentType = { "entry" }) { play ->
                                     val seen = progress[play.itemId]
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
-                                        meta = play.episode?.let { episodeLabel(it.season, it.number) },
+                                        meta = play.entry?.let { entryLabel(terms, it.section, it.number) },
                                         progress = seen?.let { watchProgress(it.finished, it.positionMillis, it.durationMillis) },
                                         creatorLink = false,
                                     )
                                 }
                                 val more = page.next
-                                if (more != null && season != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                                if (more != null && section != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                                     LaunchedEffect(more) {
                                         val s = series ?: return@LaunchedEffect
-                                        val cur = pages[season.id] ?: return@LaunchedEffect
+                                        val cur = pages[section.id] ?: return@LaunchedEffect
                                         try {
-                                            val p = library.seasonEpisodes(route.source, route.seriesId, season.id, more)
-                                            pages[season.id] = SeasonPage(cur.items + p.items.map { it.asEpisode(route.source, s, season) }, p.nextCursor, cur.generation)
+                                            val p = library.sectionEntries(route.source, route.seriesId, section.id, more)
+                                            pages[section.id] = SectionPage(cur.items + p.items.map { it.asEntry(route.source, s, section) }, p.nextCursor, cur.generation)
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (e: Exception) {
-                                            pages[season.id] = SeasonPage(cur.items, null, cur.generation, e.errorText())
+                                            pages[section.id] = SectionPage(cur.items, null, cur.generation, e.errorText())
                                         }
                                     }
                                     Box(Modifier.fillMaxWidth().height(48.dp))

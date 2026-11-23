@@ -1,0 +1,69 @@
+{
+    "call": "section",
+    "args": [
+        "cm1",
+        "v1"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "cm1-c1",
+                "type": "comic",
+                "title": "Chapter 1",
+                "url": "https://fake-channel.example.com/comic/cm1/1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/comic/page-1.png",
+                "publishedAtMillis": 1763123600000,
+                "entry": {
+                    "seriesId": "cm1",
+                    "seriesTitle": "Fixture Comic",
+                    "sectionId": "v1",
+                    "section": 1,
+                    "number": 1.0
+                }
+            },
+            {
+                "id": "cm1-c2",
+                "type": "comic",
+                "title": "Chapter 2",
+                "url": "https://fake-channel.example.com/comic/cm1/2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/comic/page-1.png",
+                "publishedAtMillis": 1763127200000,
+                "entry": {
+                    "seriesId": "cm1",
+                    "seriesTitle": "Fixture Comic",
+                    "sectionId": "v1",
+                    "section": 1,
+                    "number": 2.0
+                }
+            },
+            {
+                "id": "cm1-c3",
+                "type": "comic",
+                "title": "Chapter 3",
+                "url": "https://fake-channel.example.com/comic/cm1/3",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/comic/page-1.png",
+                "publishedAtMillis": 1763130800000,
+                "entry": {
+                    "seriesId": "cm1",
+                    "seriesTitle": "Fixture Comic",
+                    "sectionId": "v1",
+                    "section": 1,
+                    "number": 3.0
+                }
+            }
+        ]
+    }
+}

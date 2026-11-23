@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -166,6 +167,7 @@ private val samples: Map<String, Any> by lazy {
         AutoBackupLastPref.key to "123",
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
         commentSortPref(SAMPLE_ID, null).key to CommentSort.NEWEST,
+        workReadingModePref(SAMPLE_ID, SAMPLE_ID).key to ReadingMode.VERTICAL,
         DeviceNamePref.key to "Desk",
         "device.sync.refetch" to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
         "device.sync.seen" to mapOf("peer" to 1_234L),

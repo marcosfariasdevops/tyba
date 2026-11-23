@@ -9,11 +9,15 @@ import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
 import java.io.File
+import java.nio.file.Files
 import java.security.SecureRandom
 import java.util.Base64
 import javax.imageio.ImageIO
 
 private const val HOUR = 3_600_000L
+
+/** The prefix of the page image URLs in the fake-channel bundle; [Showcase.fixtureExtensions] swaps it for the generated files. */
+internal const val COMIC_PAGES_URL = "https://fake-channel.example.com/comic/"
 
 /** Eight gradient thumbnails and their square crops, written into [dir] so cards and covers render without the network. */
 public class Thumbs(public val dir: File) {
@@ -34,6 +38,40 @@ public class Thumbs(public val dir: File) {
 
     public fun thumb(i: Int): String = "file://" + File(dir, "t${i % 8}.png").absolutePath
     public fun square(i: Int): String = "file://" + File(dir, "s${i % 8}.png").absolutePath
+}
+
+/**
+ * The page images of the fake-channel comics, written into [dir] so the reader loads them without the network. Sizes match the ones the
+ * fixture bundle declares: portrait pages (1000x1500), a smaller one, a double-page spread, a tall strip (800x12000) and its tail.
+ * A page shows its number as that many bars (no fonts needed), and the strip has a mark every 1000 px.
+ */
+public class ComicPages(public val dir: File) {
+    private val sizes = mapOf(
+        "page-1" to (1000 to 1500), "page-2" to (1000 to 1500), "page-3" to (1000 to 1500), "page-4" to (1000 to 1500), "page-5" to (1000 to 1500), "page-6" to (1000 to 1500),
+        "small" to (900 to 1400), "spread" to (2000 to 1500), "strip" to (800 to 12000), "tail" to (800 to 1600),
+    )
+
+    init {
+        dir.mkdirs()
+        sizes.entries.forEachIndexed { i, (name, size) ->
+            val (w, h) = size
+            val file = File(dir, "$name.png")
+            if (file.exists()) return@forEachIndexed
+            val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+            val g = img.createGraphics()
+            val hue = (i * 0.11f) % 1f
+            g.paint = GradientPaint(0f, 0f, java.awt.Color.getHSBColor(hue, 0.35f, 0.95f), 0f, h.toFloat(), java.awt.Color.getHSBColor(hue, 0.8f, 0.55f))
+            g.fillRect(0, 0, w, h)
+            g.color = java.awt.Color.BLACK
+            g.drawRect(2, 2, w - 5, h - 5)
+            val bars = name.substringAfter("page-", "").toIntOrNull() ?: 0
+            for (b in 0 until bars) g.fillRect(60 + b * 90, 60, 50, 200)
+            if (name == "strip") for (y in 0 until h step 1000) g.fillRect(0, y, w / 3, 12)
+            if (name == "spread") g.fillRect(w / 2 - 4, 0, 8, h)
+            g.dispose()
+            ImageIO.write(img, "png", file)
+        }
+    }
 }
 
 /**
@@ -168,11 +206,13 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     }
 
     /** The runnable fake-channel and fake-sources extensions from [fixtures] (harness/fixtures), each signed with a throwaway key under its own repo. */
-    public fun fixtureExtensions(fixtures: File): Scenario = Scenario { f ->
+    public fun fixtureExtensions(fixtures: File, comicDir: File = Files.createTempDirectory("tyba-comic").toFile()): Scenario = Scenario { f ->
+        // why: the fake-channel comic pages are https URLs in the bundle (so its recordings stay portable); here they become the generated local files
+        val comics = "file://" + ComicPages(comicDir).dir.absolutePath + "/"
         suspend fun install(id: String, name: String, repoUrl: String) {
             val dir = File(fixtures, id)
             val manifest = File(dir, "manifest.json").readBytes()
-            val bundle = File(dir, "dist/index.js").readBytes()
+            val bundle = File(dir, "dist/index.js").readText().replace(COMIC_PAGES_URL, comics).toByteArray()
             val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
             val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
             val msg = signedMessage(manifest, bundle)
@@ -188,7 +228,8 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     }
 
     /** Every scenario above, in the order they build on each other. */
-    public fun all(fixtures: File): Scenario = subscriptions + feed + playlists + history + bookmarks + queue + downloads + extensions + fixtureExtensions(fixtures)
+    public fun all(fixtures: File, comicDir: File = Files.createTempDirectory("tyba-comic").toFile()): Scenario =
+        subscriptions + feed + playlists + history + bookmarks + queue + downloads + extensions + fixtureExtensions(fixtures, comicDir)
 
     public companion object {
         /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting. */

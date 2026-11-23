@@ -1,14 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.extensionapi
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.24.0"
+public const val API_VERSION: String = "1.26.0"
 
 @Serializable
 public enum class Capability {
@@ -82,9 +84,10 @@ public const val SETTING_REGION: String = "region"
 public const val SETTING_CHOICE: String = "choice"
 public const val SETTING_TOGGLE: String = "toggle"
 
+/** What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)
-public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC }
+public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC }
 
 public object ContentTypeSerializer : KSerializer<ContentType> {
     override val descriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
@@ -141,29 +144,44 @@ public object ItemKindSerializer : KSerializer<ItemKind> {
 }
 
 /**
- * Where an episode sits in its series (API 1.24.0). [seriesId] goes to `series(id)`, [seasonId] to `season(seriesId, seasonId, cursor)`.
- * [season] and [number] are what the source shows (S2 E5); [number] is decimal for specials such as 12.5.
+ * Where an entry (an episode, a chapter, a track) sits in its series (API 1.25.0, `EpisodeRef` before). [seriesId] goes to `series(id)`,
+ * [sectionId] to `section(seriesId, sectionId, cursor)`. [section] and [number] are what the source shows (S2 E5, Vol. 2 Ch. 5);
+ * [number] is decimal for specials such as 12.5.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-public data class EpisodeRef(
+public data class EntryRef(
     val seriesId: String,
     val seriesTitle: String,
-    val seasonId: String? = null,
-    val season: Int? = null,
+    @JsonNames("seasonId") val sectionId: String? = null,
+    @JsonNames("season") val section: Int? = null,
     val number: Double? = null,
 )
 
-/** One season of a [Series] (API 1.24.0). [id] goes to `season(seriesId, id, cursor)`. */
+/** One section of a [Series] (a season, a volume, an arc or a part; API 1.25.0, `Season` before). [id] goes to `section(seriesId, id, cursor)`. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-public data class Season(
+public data class Section(
     val id: String,
     val title: String,
     val number: Int? = null,
-    val episodeCount: Int? = null,
+    @JsonNames("episodeCount") val entryCount: Int? = null,
     val thumbnail: String? = null,
 )
 
-/** A series and its seasons in order (API 1.24.0), what `series(id)` returns. [ongoing]: null when the source does not say. */
+/** What a [Series] calls its sections (API 1.25.0). */
+public enum class SectionTerm(public val key: String) { SEASON("season"), VOLUME("volume"), ARC("arc"), PART("part") }
+
+/** What a [Series] calls its entries (API 1.25.0). */
+public enum class EntryTerm(public val key: String) { EPISODE("episode"), CHAPTER("chapter"), ISSUE("issue"), TRACK("track") }
+
+/**
+ * A series and its sections in order (API 1.25.0, `seasons` before), what `series(id)` returns. [ongoing]: null when the source does not say.
+ * [sectionLabel] and [entryLabel] name the terms (`season`, `volume`, `arc`, `part` and `episode`, `chapter`, `issue`, `track`);
+ * missing or unknown, the [type] decides, see [sectionTerm] and [entryTerm].
+ * [readingMode] (API 1.26.0): the source's hint for a comic, one of `vertical`, `paged-ltr`, `paged-rtl`; unknown or missing, the host picks its default (see [resolvedReadingMode]).
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class Series(
     val id: String,
@@ -177,10 +195,47 @@ public data class Series(
     val ongoing: Boolean? = null,
     val creator: CreatorRef? = null,
     val type: ContentType = ContentType.VIDEO,
-    val seasons: List<Season> = emptyList(),
+    @JsonNames("seasons") val sections: List<Section> = emptyList(),
+    val sectionLabel: String? = null,
+    val entryLabel: String? = null,
+    val readingMode: String? = null,
 )
 
-/** One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [episode] is set when it is one episode of a series. */
+/** How a comic's pages are laid out (API 1.26.0): one continuous column, or paged left to right or right to left. */
+public enum class ReadingMode(public val key: String) {
+    VERTICAL("vertical"), PAGED_LTR("paged-ltr"), PAGED_RTL("paged-rtl");
+
+    public companion object {
+        /** The mode named [key], or null for a missing or unknown one so the host picks its default. */
+        public fun of(key: String?): ReadingMode? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** The source's reading mode hint for this series, or null when it gives none or one this API does not know. */
+public fun Series.resolvedReadingMode(): ReadingMode? = ReadingMode.of(readingMode)
+
+/** What a content type calls the sections of a series when the series names no term: part for music, volume for comics, season otherwise. */
+public fun ContentType.defaultSectionTerm(): SectionTerm = when (this) {
+    ContentType.MUSIC -> SectionTerm.PART
+    ContentType.COMIC -> SectionTerm.VOLUME
+    else -> SectionTerm.SEASON
+}
+
+/** What a content type calls the entries of a series when the series names no term: track for music, chapter for comics, episode otherwise. */
+public fun ContentType.defaultEntryTerm(): EntryTerm = when (this) {
+    ContentType.MUSIC -> EntryTerm.TRACK
+    ContentType.COMIC -> EntryTerm.CHAPTER
+    else -> EntryTerm.EPISODE
+}
+
+/** The term for this series' sections: [Series.sectionLabel] when known, else the content type's default. */
+public fun Series.sectionTerm(): SectionTerm = SectionTerm.entries.firstOrNull { it.key == sectionLabel } ?: type.defaultSectionTerm()
+
+/** The term for this series' entries: [Series.entryLabel] when known, else the content type's default. */
+public fun Series.entryTerm(): EntryTerm = EntryTerm.entries.firstOrNull { it.key == entryLabel } ?: type.defaultEntryTerm()
+
+/** One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [entry] (API 1.25.0, `episode` before) is set when it is one entry of a series. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class Item(
     val id: String,
@@ -196,7 +251,7 @@ public data class Item(
     val thumbnails: List<SizedImage> = emptyList(),
     val short: Boolean = false,
     val kind: ItemKind = ItemKind.MEDIA,
-    val episode: EpisodeRef? = null,
+    @JsonNames("episode") val entry: EntryRef? = null,
 )
 
 @Serializable
@@ -249,6 +304,14 @@ public data class Detail(
     val parts: List<Part> = emptyList(),
     val partsKind: PartsKind = PartsKind.PARTS,
 )
+
+/** One page image of a chapter (API 1.26.0). [width]/[height] in pixels when known, so the host can lay out before the image loads. */
+@Serializable
+public data class PageImage(val url: String, val width: Int? = null, val height: Int? = null)
+
+/** What `pages(itemId)` returns (API 1.26.0): a chapter's [images] in reading order, and [headers] sent with every image request of that chapter. */
+@Serializable
+public data class Pages(val images: List<PageImage>, val headers: Map<String, String> = emptyMap())
 
 @Serializable
 public enum class StreamKind {

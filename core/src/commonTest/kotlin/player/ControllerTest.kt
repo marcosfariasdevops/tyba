@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
@@ -72,18 +72,18 @@ private const val PARTS_BUNDLE = """globalThis.extension = {
     parts: id === "v1" ? [{ id: "p1", title: "A" }, { id: "p2", title: "B" }, { id: "p3", title: "C" }] : [] }; },
   streams(id, src) { return { streams: [{ url: "https://e/" + id + "@" + src, kind: "progressive", height: 720 }] }; } };"""
 
-// why: s1 has two episodes, s2 one; ids are e<season><number>, and streams() echoes the id so a test sees which episode loaded
+// why: s1 has two entries, s2 one; ids are e<section><number>, and streams() echoes the id so a test sees which entry loaded
 private const val SERIES_BUNDLE = """const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n, url: "https://e/e" + s + n });
 globalThis.extension = {
-  series(id) { return { id, title: "Show", url: "https://e/sr", seasons: [{ id: "s1", title: "Season 1", number: 1 }, { id: "s2", title: "Season 2", number: 2 }] }; },
-  season(seriesId, seasonId) { return seasonId === "s1" ? { items: [ep(1, 1), ep(1, 2)] } : { items: [ep(2, 1)] }; },
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }, { id: "s2", title: "Section 2", number: 2 }] }; },
+  section(seriesId, sectionId) { return sectionId === "s1" ? { items: [ep(1, 1), ep(1, 2)] } : { items: [ep(2, 1)] }; },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
-// why: one season over two pages, e11 and e12 then e13
+// why: one section over two pages, e11 and e12 then e13
 private const val PAGED_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type: "video", title: "E" + n, url: "https://e/e1" + n });
 globalThis.extension = {
-  series(id) { return { id, title: "Show", url: "https://e/sr", seasons: [{ id: "s1", title: "Season 1", number: 1 }] }; },
-  season(seriesId, seasonId, cursor) { return cursor === "p2" ? { items: [ep(3)] } : { items: [ep(1), ep(2)], nextCursor: "p2" }; },
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }] }; },
+  section(seriesId, sectionId, cursor) { return cursor === "p2" ? { items: [ep(3)] } : { items: [ep(1), ep(2)], nextCursor: "p2" }; },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
 private const val LANG_BUNDLE = """globalThis.extension = {
@@ -736,8 +736,8 @@ class ControllerTest {
         } finally { realScope.cancel() }
     }
 
-    private fun episode(id: String, season: Int) =
-        PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", episode = EpisodeRef("sr", "Show", "s$season", season, id.last().digitToInt().toDouble()))
+    private fun entry(id: String, section: Int) =
+        PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
 
     private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
         val l = testLibrary()
@@ -759,76 +759,76 @@ class ControllerTest {
 
     private fun FakeEngine.end() = state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
 
-    @Test fun anEpisodeLoadsItsSeasonsEpisodes() = runTest {
+    @Test fun anEntryLoadsItsSectionsEntries() = runTest {
         withSeries { _, e, c ->
-            c.play(episode("e12", 1))
-            until { c.nowPlaying.value?.episodes?.size == 2 }
+            c.play(entry("e12", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
             val np = c.nowPlaying.value!!
-            assertEquals(listOf("e11", "e12"), np.episodes.map { it.id })
-            assertEquals(1, np.episodeIndex)
-            assertEquals("s1", np.episodeRef?.seasonId)
-            assertTrue(np.episodes.all { it.episode?.seriesId == "sr" })
+            assertEquals(listOf("e11", "e12"), np.entries.map { it.id })
+            assertEquals(1, np.entryIndex)
+            assertEquals("s1", np.entryRef?.sectionId)
+            assertTrue(np.entries.all { it.entry?.seriesId == "sr" })
             assertEquals("https://e/e12", e.loaded.last().url)
-            assertFalse(np.lastEpisode) // season 2 follows
-            c.play(episode("e21", 2))
-            until { c.nowPlaying.value?.let { it.item.itemId == "e21" && it.episodes.isNotEmpty() } == true }
-            assertTrue(c.nowPlaying.value!!.lastEpisode)
+            assertFalse(np.lastEntry) // section 2 follows
+            c.play(entry("e21", 2))
+            until { c.nowPlaying.value?.let { it.item.itemId == "e21" && it.entries.isNotEmpty() } == true }
+            assertTrue(c.nowPlaying.value!!.lastEntry)
         }
     }
 
-    @Test fun theEpisodesTabLoadsTheRestOfTheSeasonPageByPage() = runTest {
+    @Test fun theEntriesTabLoadsTheRestOfTheSectionPageByPage() = runTest {
         withSeries(PAGED_SERIES_BUNDLE) { _, _, c ->
-            c.play(episode("e11", 1))
-            until { c.nowPlaying.value?.episodes?.size == 2 }
-            assertEquals("p2", c.nowPlaying.value!!.episodesCursor)
-            c.loadMoreEpisodes()
-            until { c.nowPlaying.value?.episodes?.size == 3 }
+            c.play(entry("e11", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            assertEquals("p2", c.nowPlaying.value!!.entriesCursor)
+            c.loadMoreEntries()
+            until { c.nowPlaying.value?.entries?.size == 3 }
             val np = c.nowPlaying.value!!
-            assertEquals(listOf("e11", "e12", "e13"), np.episodes.map { it.id })
-            assertNull(np.episodesCursor)
-            assertFalse(np.lastEpisode)
-            c.loadMoreEpisodes()
-            assertEquals(3, c.nowPlaying.value!!.episodes.size, "nothing more to load")
+            assertEquals(listOf("e11", "e12", "e13"), np.entries.map { it.id })
+            assertNull(np.entriesCursor)
+            assertFalse(np.lastEntry)
+            c.loadMoreEntries()
+            assertEquals(3, c.nowPlaying.value!!.entries.size, "nothing more to load")
         }
     }
 
-    @Test fun anEpisodeOnALaterPageIsTheLastOnceThatPageEndsTheSeries() = runTest {
+    @Test fun anEntryOnALaterPageIsTheLastOnceThatPageEndsTheSeries() = runTest {
         withSeries(PAGED_SERIES_BUNDLE) { _, _, c ->
-            c.play(episode("e11", 1))
-            until { c.nowPlaying.value?.episodes?.size == 2 }
-            c.play(episode("e13", 1))
-            until { c.nowPlaying.value?.let { it.item.itemId == "e13" && it.episodes.size == 3 } == true }
-            assertTrue(c.nowPlaying.value!!.lastEpisode)
+            c.play(entry("e11", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            c.play(entry("e13", 1))
+            until { c.nowPlaying.value?.let { it.item.itemId == "e13" && it.entries.size == 3 } == true }
+            assertTrue(c.nowPlaying.value!!.lastEntry)
         }
     }
 
-    @Test fun aPlainItemHasNoEpisodes() = runTest {
+    @Test fun aPlainItemHasNoEntries() = runTest {
         withSeries { _, _, c ->
             c.play(PlayItem("se.ext", "plain", ContentType.VIDEO, "t", "u"))
-            assertNull(c.nowPlaying.value!!.episodeRef)
-            assertTrue(c.nowPlaying.value!!.episodes.isEmpty())
+            assertNull(c.nowPlaying.value!!.entryRef)
+            assertTrue(c.nowPlaying.value!!.entries.isEmpty())
         }
     }
 
-    @Test fun theNextEpisodePlaysWithinASeasonAndAcrossSeasons() = runTest {
+    @Test fun theNextEntryPlaysWithinASectionAndAcrossSections() = runTest {
         withSeries { l, e, c ->
-            c.play(episode("e11", 1))
-            until { c.nowPlaying.value?.episodes?.size == 2 }
+            c.play(entry("e11", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
             e.end()
             c.onEvent(EngineEvent.Ended)
             assertEquals("https://e/e12", e.loaded.last().url)
             assertEquals(true, l.db.history().get("se.ext", "e11")!!.finished)
-            until { c.nowPlaying.value?.episodes?.size == 2 }
+            until { c.nowPlaying.value?.entries?.size == 2 }
             e.end()
             c.onEvent(EngineEvent.Ended)
             assertEquals("https://e/e21", e.loaded.last().url)
-            assertEquals("s2", c.nowPlaying.value!!.episodeRef?.seasonId)
+            assertEquals("s2", c.nowPlaying.value!!.entryRef?.sectionId)
         }
     }
 
-    @Test fun theQueueWinsOverTheNextEpisode() = runTest {
+    @Test fun theQueueWinsOverTheNextEntry() = runTest {
         withSeries { l, e, c ->
-            c.play(episode("e11", 1))
+            c.play(entry("e11", 1))
             l.enqueue(rss("q"))
             e.end()
             c.onEvent(EngineEvent.Ended)
@@ -836,10 +836,10 @@ class ControllerTest {
         }
     }
 
-    @Test fun nothingPlaysAfterTheLastEpisode() = runTest {
+    @Test fun nothingPlaysAfterTheLastEntry() = runTest {
         withSeries { _, e, c ->
-            c.play(episode("e21", 2))
-            until { c.nowPlaying.value?.episodes?.isNotEmpty() == true }
+            c.play(entry("e21", 2))
+            until { c.nowPlaying.value?.entries?.isNotEmpty() == true }
             val before = e.loaded.size
             e.end()
             c.onEvent(EngineEvent.Ended)
@@ -849,10 +849,10 @@ class ControllerTest {
         }
     }
 
-    @Test fun previousGoesToTheEarlierEpisode() = runTest {
+    @Test fun previousGoesToTheEarlierEntry() = runTest {
         withSeries { _, e, c ->
-            c.play(episode("e12", 1))
-            until { c.nowPlaying.value?.episodes?.size == 2 }
+            c.play(entry("e12", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
             e.state.update { it.copy(positionMillis = 1_000) }
             c.previous()
             assertEquals("https://e/e11", e.loaded.last().url)

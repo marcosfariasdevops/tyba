@@ -136,7 +136,7 @@ internal suspend fun Library.collectSmart(allItems: List<FeedItem>, only: Playli
         for (ids in matching.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) db.playlists().knownAmong(p.id, ids).mapTo(skip) { it.source to it.itemId }
         var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
         val add = matching.filter { skip.add(it.source to it.itemId) }
-            .map { PlaylistEntry(p.id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, position++, now, it.episode) }
+            .map { PlaylistEntry(p.id, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, position++, now, it.entry) }
         db.playlists().insertEntries(add)
     }
 }

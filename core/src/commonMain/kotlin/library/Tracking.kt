@@ -7,7 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EpisodeRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -53,7 +53,7 @@ public interface TrackedDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<TrackedWork>)
     @Query("DELETE FROM tracked WHERE source = :source AND seriesId = :seriesId") public suspend fun delete(source: String, seriesId: String)
     @Query("DELETE FROM tracked") public suspend fun deleteAll()
-    // why: the episode column holds EpisodeRef as JSON; keep '$.seriesId' in step with its field name
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
     @Query("SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId")
     public suspend fun finishedEntries(source: String, seriesId: String): Int
 }
@@ -123,12 +123,12 @@ public fun TrackedWork.withStatus(status: TrackStatus, today: String): TrackedWo
 }
 
 /** The number of entries of a series when every season says how many it has; null otherwise. */
-public fun Series.totalEntries(): Int? = if (seasons.isEmpty() || seasons.any { it.episodeCount == null }) null else seasons.sumOf { it.episodeCount!! }
+public fun Series.totalEntries(): Int? = if (sections.isEmpty() || sections.any { it.entryCount == null }) null else sections.sumOf { it.entryCount!! }
 
-private fun Series.isLast(ref: EpisodeRef): Boolean {
-    val last = seasons.lastOrNull() ?: return false
-    val count = last.episodeCount ?: return false
-    return (ref.seasonId == null || ref.seasonId == last.id) && ref.number?.toInt() == count
+private fun Series.isLast(ref: EntryRef): Boolean {
+    val last = sections.lastOrNull() ?: return false
+    val count = last.entryCount ?: return false
+    return (ref.sectionId == null || ref.sectionId == last.id) && ref.number?.toInt() == count
 }
 
 internal fun Library.today(zone: ZoneId): String = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().toString()
@@ -153,7 +153,7 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
 
 /** Brings the series of [item] in step after its history row changed: progress recounted, status moved (ADR 0070). No-op for anything but an episode. */
 internal suspend fun Library.trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: ZoneId = ZoneId.systemDefault()) {
-    val ref = item.episode ?: return
+    val ref = item.entry ?: return
     val row = db.tracked().get(item.source, ref.seriesId)
     if (row == null && !finishedNow) return
     val series = read(CacheEntry.series(item.source, ref.seriesId))?.value
@@ -182,13 +182,13 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
     val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
     val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
     fun date(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
-    val watched = db.history().list().filter { it.episode != null }.groupBy { SubKey(it.source, it.episode!!.seriesId) }
+    val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, it.entry!!.seriesId) }
     for ((key, rows) in watched) {
         if (key in tracked || rows.none { it.finished }) continue
         val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
         val last = rows.maxOf { it.lastWatchedAtMillis }
         val series = read(CacheEntry.series(key.source, key.creatorId))?.value
-        val ref = rows.first().episode!!
+        val ref = rows.first().entry!!
         val fresh = series?.let { newTracked(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = rows.count { it.finished }
         val total = fresh.total

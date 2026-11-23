@@ -37,8 +37,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
-import io.gitlab.marcosfariasdev.tyba.ui.episodeMeta
-import io.gitlab.marcosfariasdev.tyba.ui.episodeNumberText
+import io.gitlab.marcosfariasdev.tyba.ui.Terms
+import io.gitlab.marcosfariasdev.tyba.ui.entryMeta
+import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
+import io.gitlab.marcosfariasdev.tyba.ui.playRes
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,25 +54,25 @@ internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) -
     stringResource(if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.episodes_position else Res.string.parts_position, i, c)
 }
 
-/** True when the side panel lists a season's episodes: an episode with no parts whose season has 2+ of them. */
-internal fun showsEpisodes(n: NowPlaying): Boolean = partPosition(n) == null && n.episodes.size >= 2
+/** True when the side panel lists a section's entries: an entry with no parts whose section has 2+ of them. */
+internal fun showsEntries(n: NowPlaying): Boolean = partPosition(n) == null && n.entries.size >= 2
 
-/** "Series title · S2 E5" for a playing episode, else null. */
+/** "Series title · S2 E5" for a playing entry, else null. */
 @Composable
-internal fun episodeLabel(n: NowPlaying): String? = n.episodeRef?.let { episodeMeta(it) }?.ifEmpty { null }
+internal fun entryLabel(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
 
 @Composable
-internal fun EpisodesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier) {
-    val playLabel = stringResource(Res.string.a11y_episode_play)
+internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier) {
+    val playLabel = stringResource(Terms.of(n.item.type).entry.playRes())
     val list = rememberLazyListState()
-    // why: opening the tab lands on the episode playing now, not the first one
-    LaunchedEffect(Unit) { n.episodeIndex?.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
+    // why: opening the tab lands on the entry playing now, not the first one
+    LaunchedEffect(Unit) { n.entryIndex?.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
     LazyColumn(modifier, list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
-        itemsIndexed(n.episodes, key = { _, e -> e.id }) { i, e ->
-            val current = i == n.episodeIndex
+        itemsIndexed(n.entries, key = { _, e -> e.id }) { i, e ->
+            val current = i == n.entryIndex
             val done = progress[e.id]
             val fraction = done?.durationMillis?.takeIf { it > 0 }?.let { (done.positionMillis.toFloat() / it).coerceIn(0f, 1f) }
-            val number = e.episode?.number?.let(::episodeNumberText)
+            val number = e.entry?.number?.let(::entryNumberText)
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
                     .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -92,7 +94,7 @@ internal fun EpisodesList(n: NowPlaying, progress: Map<String, HistoryEntry>, on
                 }
             }
         }
-        n.episodesCursor?.let { cursor ->
+        n.entriesCursor?.let { cursor ->
             item(key = "more", contentType = "more") {
                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                 LaunchedEffect(cursor) { onMore() }
