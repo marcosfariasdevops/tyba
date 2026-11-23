@@ -4,6 +4,14 @@ A media app that plays and organizes content from extension sources.
 
 ## Language
 
+**Tracked work**:
+A series or comic in the user's tracking lists, with its status, score, progress, rewatch count and start and finish dates. Separate from following it.
+_Avoid_: shelf item, list entry
+
+**Tracking status**:
+Which list a tracked work is in: In progress, Planned, Completed, On hold, Dropped or Again; named Watching, Reading or Listening by the work's type.
+_Avoid_: state, category
+
 **Color correction**:
 The accessibility setting that shifts the colors a color-vision deficiency confuses into colors it can tell apart.
 _Avoid_: color-blind theme, color filter, daltonism mode
