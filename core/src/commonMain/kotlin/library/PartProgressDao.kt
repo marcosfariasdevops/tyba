@@ -16,6 +16,8 @@ public interface PartProgressDao {
     @Query("SELECT * FROM part_progress WHERE source = :source AND itemId = :itemId") public fun observeForItem(source: String, itemId: String): Flow<List<PartProgress>>
     @Query("SELECT * FROM part_progress") public suspend fun list(): List<PartProgress>
     @Query("DELETE FROM part_progress WHERE source = :source AND itemId = :itemId") public suspend fun deleteForItem(source: String, itemId: String)
+    @Query("DELETE FROM part_progress WHERE source = :source AND itemId IN (SELECT itemId FROM history WHERE source = :source AND lastWatchedAtMillis < :before)")
+    public suspend fun deleteOfHistoryOlderThan(source: String, before: Long)
     @Query("DELETE FROM part_progress") public suspend fun deleteAll()
     @Query("DELETE FROM part_progress WHERE source = :source") public suspend fun deleteForSource(source: String)
 }

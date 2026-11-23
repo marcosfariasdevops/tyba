@@ -38,6 +38,7 @@ class HistoryRetentionTest {
         val lib = testLibrary(now = now)
         lib.db.history().insertAll(listOf(row("a", "fresh", 5), row("a", "stale", 31), row("b", "stale", 31), row("b", "old", 100), row("c", "old", 400)))
         lib.db.partProgress().upsert(PartProgress("a", "stale", "p1", 5, 10, false, 1))
+        lib.db.partProgress().upsert(PartProgress("a", "fresh", "p1", 5, 10, false, 1))
         lib.db.watchSessions().insertAll(listOf(WatchSession("a", "stale", ContentType.VIDEO, "t", "c", "n", startedAtMillis = 1, endedAtMillis = 2, watchedMillis = 30_000)))
         lib.set(HistoryKeepPref, Retention.DAYS_30)
         lib.set(historyKeepPref("b"), Retention.DAYS_90)
@@ -47,6 +48,7 @@ class HistoryRetentionTest {
 
         assertEquals(setOf("a/fresh", "b/stale", "c/old"), lib.db.history().list().map { "${it.source}/${it.itemId}" }.toSet())
         assertNull(lib.db.partProgress().get("a", "stale", "p1"))
+        assertNotNull(lib.db.partProgress().get("a", "fresh", "p1"))
         assertEquals(1, lib.db.watchSessions().list().size)
     }
 
