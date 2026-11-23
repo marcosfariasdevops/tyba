@@ -8,6 +8,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import kotlinx.coroutines.runBlocking
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -48,5 +52,41 @@ class LibraryPanesTest {
         waitForIdle()
         onNodeWithTag("library-list-pane").assertExists()
         onNodeWithTag("library-detail-pane").assertExists()
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.queue(wide: Boolean) {
+        val library = testLibrary()
+        runBlocking { library.set(StartSectionPref, LibrarySection.QUEUE) }
+        setContent {
+            TestHost(library, shell = testShell(rail = wide, large = wide)) {
+                val ui = LocalPlayerUi.current
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    ui.controller.open(PlayItem(RSS_SOURCE, "q", ContentType.VIDEO, "Queued now", "https://x/q.mp4"))
+                    ui.platform.engine.pause()
+                }
+                LibraryScreen(library, onPlay = {})
+            }
+        }
+        waitForIdle()
+    }
+
+    @Test fun onAOnePaneWindowNowPlayingIsARowInTheQueue() = runDesktopComposeUiTest(400, 800) {
+        queue(wide = false)
+        onNodeWithTag("queue-now-playing-pane").assertDoesNotExist()
+        onNode(hasContentDescription("Queued now", substring = true)).assertExists()
+    }
+
+    @Test fun onAWideWindowNowPlayingIsASupportingPaneBesideTheQueue() = runDesktopComposeUiTest(1600, 900) {
+        queue(wide = true)
+        onNodeWithTag("queue-main-pane").assertExists()
+        onNodeWithTag("queue-now-playing-pane").assertExists()
+        onNodeWithTag("queue-pane-handle").assertExists()
+        onNode(hasContentDescription("Queued now", substring = true)).assertExists()
+    }
+
+    @Test fun onATwoPaneWindowTooNarrowForThreeColumnsNowPlayingStaysARow() = runDesktopComposeUiTest(1000, 800) {
+        queue(wide = true)
+        onNodeWithTag("queue-now-playing-pane").assertDoesNotExist()
+        onNode(hasContentDescription("Queued now", substring = true)).assertExists()
     }
 }
