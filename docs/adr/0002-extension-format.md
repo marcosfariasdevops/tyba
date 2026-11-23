@@ -198,3 +198,28 @@ const contentLanguage: string;
 // UrlKind gains: "series"
 // Extension gains: series?(id: string, source?: string): Promise<Series>; season?(seriesId: string, seasonId: string, cursor: string | null, source?: string): Promise<Page<Item>>
 ```
+
+## API 1.25.0 (additive)
+- Generic series names ([ADR 0068](0068-series-in-generic-terms.md)): `Season` -> `Section` (`Series.sections`), `season(seriesId, seasonId, cursor)` -> `section(seriesId, sectionId, cursor)`, `EpisodeRef` -> `EntryRef` (`sectionId`, `section`), `Item.episode` -> `Item.entry`. `Section.episodeCount` -> `entryCount`. The host still reads the 1.24.0 keys and a bundle exporting `season`.
+- `Series.sectionLabel?` (`"season" | "volume" | "arc" | "part"`) and `Series.entryLabel?` (`"episode" | "chapter" | "issue" | "track"`); missing or unknown: the content type's default.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// renamed: interface Season -> interface Section { id: string; title: string; number?: number | null; entryCount?: number | null; thumbnail?: string | null }
+// renamed: interface EpisodeRef -> interface EntryRef { seriesId: string; seriesTitle: string; sectionId?: string | null; section?: number | null; number?: number | null }
+// Series: seasons -> sections: Section[]; gains sectionLabel?: "season" | "volume" | "arc" | "part"; entryLabel?: "episode" | "chapter" | "issue" | "track"
+// Item: episode -> entry?: EntryRef | null
+// Extension: season? -> section?(seriesId: string, sectionId: string, cursor: string | null, source?: string): Promise<Page<Item>>
+```
+
+## API 1.26.0 (additive)
+- `ContentType` gains `"comic"`: works made of page images ([ADR 0069](0069-image-sources-and-the-reader.md)).
+- Optional `pages(itemId)` -> `Pages` (`images`: `PageImage[]` in reading order, `headers` sent with every image request of the chapter). `PageImage`: `url`, `width?`, `height?`. The host checks that `pages` exists.
+- `Series.readingMode?` (`"vertical" | "paged-ltr" | "paged-rtl"`): the reader's first mode for the work.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// ContentType gains: "comic"
+// new: interface PageImage { url: string; width?: number | null; height?: number | null }
+// new: interface Pages { images: PageImage[]; headers?: Record<string, string> }
+// Series gains: readingMode?: "vertical" | "paged-ltr" | "paged-rtl"
+// Extension gains: pages?(itemId: string, source?: string): Promise<Pages>
+```

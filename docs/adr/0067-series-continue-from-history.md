@@ -1,6 +1,6 @@
 # 0067: Series Continue from history, episodes on every row
 
-Status: accepted, 2026-11-23. Issue #142. Amends [0066](0066-series-and-seasons.md).
+Status: accepted, 2026-11-23. Issue #142. Amends [0066](0066-series-and-seasons.md); amended by [0068](0068-series-in-generic-terms.md) (generic names).
 
 ## Context
 ADR 0066 left three gaps. Continue picked the first unfinished episode among the pages the series page had loaded, so a season of several pages hid it. The player's Episodes panel stopped at the page holding the playing episode. Queue, Updates, playlist and download rows had no episode, so they named the channel instead of "Series · S2 E5". A followed series kept the name and poster it had when followed.
