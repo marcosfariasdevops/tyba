@@ -218,7 +218,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val pinned = repoKey(c, url) ?: return true
                 pinned == ch.row?.let { rowParser.parseToJsonElement(it).jsonObject["publicKey"]?.jsonPrimitive?.contentOrNull }
             }
-            "extensions" -> ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true
+            "extensions" -> {
+                // why: a manual install stays on its device (ADR 0028), so a peer's row or deletion for its id is ignored
+                val local = c.usePrepared("SELECT 1 FROM extensions WHERE id = ?1 AND repoUrl = ?2") { st -> st.bindText(1, key[0].jsonPrimitive.content); st.bindText(2, io.gitlab.marcosfariasdev.tyba.core.extension.LOCAL_REPO); st.step() }
+                !local && (ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true)
+            }
             else -> true
         }
     }

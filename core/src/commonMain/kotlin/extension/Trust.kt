@@ -20,7 +20,8 @@ import io.ktor.http.takeFrom
  * Every write to repos, extensions and grants goes through this file.
  */
 
-private val DOMAIN = Regex("([a-z0-9-]+\\.)*[a-z0-9-]+")
+// why: a single label such as "com" would match every host under it, and ADR 0005 forbids wildcards; localhost stays for dev servers, as repos allow it
+private val DOMAIN = Regex("localhost|([a-z0-9-]+\\.)+[a-z0-9-]+")
 
 // why: extensions.repoUrl is a foreign key to repos, so manual installs hang off a keyless row that is never fetched (ADR 0009)
 public const val LOCAL_REPO: String = "local:"
