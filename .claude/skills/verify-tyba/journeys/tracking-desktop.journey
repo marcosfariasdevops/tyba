@@ -11,9 +11,10 @@ card Fixture Show
 expect Add to library
 shot series-add
 click Add to library
-expect In your library
+expect Score
 shot dialog
-click 8
+slide score-slider 8
+expect Very good
 click Save
 expect Follow Fixture Show
 click Subscribe
@@ -24,10 +25,17 @@ shot episode-menu
 click Mark as watched
 expect Watching · 1/7 · Following
 shot series-progress
-click Library
+click Watching · 1/7 · Following
 click Watching
+click Watched
+shot dialog-watched
+click Save
+expect Watched · 1/7 · Following
+click Library
+click Watched
 expect-card Fixture Show
-shot library-watching
+shot library-watched
 desc Statistics
 expect Mean score
+expect Lists
 shot stats

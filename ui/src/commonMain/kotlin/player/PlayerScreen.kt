@@ -158,6 +158,7 @@ import androidx.compose.material.icons.filled.SpeakerNotesOff
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.ui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.QueueMusic

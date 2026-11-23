@@ -20,7 +20,8 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     var reading by mutableStateOf<PlayItem?>(null)
     /** Opens [item] where it belongs: a comic chapter in the reader, anything else in the player. */
     fun open(item: PlayItem, startMillis: Long? = null) {
-        if (item.type == ContentType.COMIC) { expanded = false; reading = item; return }
+        // why: the reader covers the app full screen, so the sound of a video or song left playing would run under it
+        if (item.type == ContentType.COMIC) { expanded = false; controller.engine.pause(); reading = item; return }
         controller.open(item, startMillis)
         expanded = true
     }

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.reader.tapZone
+import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,6 +21,28 @@ class ReaderRoutingTest {
         assertEquals(chapter, ui.reading)
         assertFalse(ui.expanded, "the player steps back behind the reader")
         assertNull(ui.controller.nowPlaying.value, "nothing was handed to the player")
+    }
+
+    @Test fun openingAComicPausesWhatIsPlaying() {
+        val ui = testPlayerUi(testLibrary())
+        val engine = ui.controller.engine as FakeEngine
+        engine.begin()
+        assertTrue(engine.state.value.playing)
+        ui.open(chapter)
+        assertFalse(engine.state.value.playing, "a full-screen reader does not leave sound running under it")
+    }
+
+    @Test fun theReaderAndThePlayerAreOneOverlayAnswer() {
+        val ui = testPlayerUi(testLibrary())
+        val overlays = Overlays(ui)
+        assertFalse(overlays.anyOpen)
+        ui.open(video)
+        assertTrue(overlays.open is PlayerOverlay)
+        ui.open(chapter)
+        assertTrue(overlays.open is ReaderOverlay)
+        overlays.closeAll()
+        assertNull(ui.reading)
+        assertFalse(overlays.anyOpen)
     }
 
     @Test fun anythingElseStillOpensThePlayer() {

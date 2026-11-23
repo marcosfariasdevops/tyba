@@ -85,7 +85,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** A linked creator's page (ADR 0027). */
 @Serializable
-internal data class CreatorRoute(val id: Long, val name: String? = null)
+internal data class CreatorRoute(val id: Long, val name: String? = null) : PushedRoute
 
 /** The members' source icons side by side, each labelled with its source's name. */
 @Composable

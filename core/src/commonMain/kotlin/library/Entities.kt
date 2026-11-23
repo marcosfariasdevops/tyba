@@ -112,26 +112,26 @@ public data class GroupExclusion(val groupId: Long, val excludedGroupId: Long)
     indices = [Index("source", "creatorId"), Index("publishedAtMillis")],
 )
 public data class FeedItem(
-    val source: String,
-    val itemId: String,
-    val creatorId: String,
-    val creatorName: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
+    override val source: String,
+    override val itemId: String,
+    override val creatorId: String,
+    override val creatorName: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
     val fetchedAtMillis: Long = 0,
-    @ColumnInfo(defaultValue = "0") val membersOnly: Boolean = false,
+    @ColumnInfo(defaultValue = "0") override val membersOnly: Boolean = false,
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
     /** Podcasting 2.0 `podcast:chapters` URL (ADR 0026); RSS items only. */
     val chaptersUrl: String? = null,
     /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
     val transcripts: String? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
-    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
-)
+    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+) : ItemRow
 
 /**
  * One upload in Settings-independent "Updates" (Library): it notified, or would have under the notification rules.
@@ -139,21 +139,21 @@ public data class FeedItem(
  */
 @Entity(tableName = "updates", primaryKeys = ["source", "itemId"], indices = [Index("roundAtMillis")])
 public data class UpdateEntry(
-    val source: String,
-    val itemId: String,
-    val creatorId: String,
-    val creatorName: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
+    override val source: String,
+    override val itemId: String,
+    override val creatorId: String,
+    override val creatorName: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
     val roundAtMillis: Long,
     val readAtMillis: Long? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
-    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
-)
+    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+) : ItemRow
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
@@ -197,14 +197,14 @@ public data class Setting(@PrimaryKey val key: String, val value: String)
 
 @Entity(tableName = "history", primaryKeys = ["source", "itemId"], indices = [Index("lastWatchedAtMillis")])
 public data class HistoryEntry(
-    val source: String,
-    val itemId: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val thumbnail: String? = null,
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
     val positionMillis: Long = 0,
     val durationMillis: Long? = null,
     val lastWatchedAtMillis: Long,
@@ -219,10 +219,13 @@ public data class HistoryEntry(
     val deviceId: String? = null,
     val deviceName: String? = null,
     /** The series, section and number when the item is an entry (API 1.24.0); null otherwise. */
-    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
-) {
+    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+) : ItemRow {
     /** For a comic chapter (API 1.26.0, ADR 0069): the page last seen, 0-based; [positionMillis] holds it, never a time. */
     val pageIndex: Int get() = positionMillis.toInt()
+
+    // why: a comic's row holds its page count where the duration goes (ADR 0069), which is no length to show on a card
+    override val durationSeconds: Long? get() = durationMillis?.takeIf { type.hasDuration }?.let { it / 1000 }
 
     /** For a comic chapter: how many pages it has, null when unknown; [durationMillis] holds it. */
     val pageCount: Int? get() = durationMillis?.toInt()
@@ -238,20 +241,20 @@ public data class PartProgress(
 public data class QueueEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val position: Int,
-    val source: String,
-    val itemId: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
     // why: the queue pointer is at most one row, so rows before it are played and rows after it are up next
     @ColumnInfo(defaultValue = "0") val current: Boolean = false,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
-    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
-)
+    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+) : ItemRow
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 
@@ -314,20 +317,20 @@ public data class SmartExclusion(val playlistId: Long, val source: String, val i
 )
 public data class PlaylistEntry(
     val playlistId: Long,
-    val source: String,
-    val itemId: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
     val position: Int,
     val addedAtMillis: Long,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
-    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
-)
+    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+) : ItemRow
 
 public enum class DownloadKind { MANUAL, ARCHIVE }
 
@@ -336,15 +339,15 @@ public enum class DownloadStatus { QUEUED, RUNNING, PAUSED, DONE, FAILED, MISSIN
 
 @Entity(tableName = "downloads", primaryKeys = ["source", "itemId"])
 public data class DownloadEntry(
-    val source: String,
-    val itemId: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
     val kind: DownloadKind,
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val audioOnly: Boolean = false,
@@ -367,8 +370,8 @@ public data class DownloadEntry(
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
-    @ColumnInfo(name = "episode") val entry: EntryRef? = null,
-)
+    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+) : ItemRow
 
 public class Converters {
     @TypeConverter public fun fromNotify(v: NotifyMode): Int = v.code

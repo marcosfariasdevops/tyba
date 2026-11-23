@@ -2,13 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.seeksByTime
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -80,7 +81,7 @@ public class Handoff(private val library: Library, private val controller: Playe
         if (p != null && np?.item?.key() == p.key && playing) {
             prepared = null
             val there = expected(p.from)
-            if (np.item.type != ContentType.LIVE && abs(there - position) > CATCH_UP_MILLIS) controller.seekTo(there)
+            if (np.item.type.seeksByTime && abs(there - position) > CATCH_UP_MILLIS) controller.seekTo(there)
         }
         if (prepared != null) return
         if (np == null || np.loading || np.error != null) return publish(null)
@@ -118,7 +119,8 @@ public class Handoff(private val library: Library, private val controller: Playe
             return null
         }
         prepared = Prepared(key, newest)
-        val start = if (newest.item.type == ContentType.LIVE) null else expected(newest)
+        // TODO(#148): a handed-off comic should open the reader on its page; that needs the one opener, so for now it is only never sought as time
+        val start = if (newest.item.type.seeksByTime) expected(newest) else null
         controller.prepare(newest.item.toPlayItem(), start)
         return newest.deviceName
     }

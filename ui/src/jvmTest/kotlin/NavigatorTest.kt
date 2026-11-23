@@ -12,7 +12,18 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The expanded flag of a player, for a [Navigator] under test. */
-internal class PlayerSheet(var expanded: Boolean = false)
+internal class PlayerSheet(var expanded: Boolean = false) : Overlay {
+    override val isOpen get() = expanded
+    override fun close() { expanded = false }
+    override val reopenable get() = true
+    override fun reopen() { expanded = true }
+}
+
+/** A full-screen overlay that cannot be brought back, like the comic reader. */
+internal class FakeReader(var open: Boolean = false) : Overlay {
+    override val isOpen get() = open
+    override fun close() { open = false }
+}
 
 /** [NavStack] over a list, with `NavController`'s save and restore of top-level destinations. */
 internal class ListStack(start: String = Routes.FEED) : NavStack {
@@ -54,7 +65,8 @@ internal class ListStack(start: String = Routes.FEED) : NavStack {
 class NavigatorTest {
     private val stack = ListStack()
     private val player = PlayerSheet()
-    private val nav = Navigator(stack, player::expanded)
+    private val reader = FakeReader()
+    private val nav = Navigator(stack, Overlays(player, reader))
     private val channel = ChannelRoute("src", "c1", "Channel")
 
     private val listeners = mutableListOf<Job>()
@@ -148,6 +160,20 @@ class NavigatorTest {
         player.expanded = true
         nav.showFeed()
         assertFalse(player.expanded)
+    }
+
+    @Test fun openingAPageClosesTheReaderToo() {
+        reader.open = true
+        nav.openChannel(channel)
+        assertFalse(reader.open)
+    }
+
+    @Test fun mouseBackFromTheReaderClosesItAndForwardHasNothingToReopen() {
+        reader.open = true
+        nav.mouseBack { reader.open = false }
+        nav.mouseForward()
+        assertFalse(reader.open)
+        assertEquals(listOf<Any>(Routes.FEED), stack.routes)
     }
 
     @Test fun mouseBackPopsAndForwardReopens() {
