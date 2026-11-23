@@ -14,7 +14,11 @@ ADR 0046 reads Material's window size class for screens that fill the window. Co
   - `PlaylistHeader` decides `wide` from its own pane width (medium, 600), not from a parameter or the window; Bookmarks' 560dp is gone.
   - `GridLayout`: a list row becomes a card row from a column of medium width (was 480dp, `Sizes.listCardRow`), and a single card uses the large type from medium (was 600dp, `Sizes.largeCard`).
 - **Kept as measurements**, not breakpoints: caps such as `formMax` and `textMax`, the grid's minimum card widths (`feedColumns` fits as many cards of at least 200dp as the width holds, as `GridCells.Adaptive` does), the post column minimum, the stats cells' `MIN_CELL`, and the bookmark row's artwork room.
-- **Pull to refresh**: every screen whose data a network call can refresh wraps its list in `PullToRefreshBox` with the loading indicator the Feed uses, through the shared `RefreshBox`, and pulling calls the action the screen already has.
+- **Pull to refresh**: every screen whose data a network call can refresh wraps its list in `PullToRefreshBox` with the loading indicator the Feed uses, through the shared `RefreshBox`, and pulling calls the action the screen already has:
+  - Subscriptions and Updates start a smart refresh round (`refreshLater`), shown while one runs.
+  - A channel with tabs refetches the open tab (`ChannelTabs.refresh`); one that shows the stored feed refreshes its subscription. A creator refreshes its members' subscriptions.
+  - A remote playlist reloads its first page; a synced playlist syncs; Browse results rerun the search.
+  - Not added: History and Downloads (local data), the settings pages (an Extensions repo refresh sits inside a section of a shared scrolling page), and screens with an empty state, which does not scroll.
 
 ## Alternatives
 - **Read the window class everywhere.** A detail pane of a wide window is still narrow when its list pane takes half; the window says expanded while the pane has room for compact.

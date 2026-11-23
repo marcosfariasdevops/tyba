@@ -228,27 +228,32 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             val channels = list?.let { searchChannels(it, subs, st.searched, session.sources.effective(keys)) }.orEmpty()
             var channelsOnly by remember(st.searched) { mutableStateOf(false) }
             val layout = density?.let { gridLayout(it, width) }
-            when {
-                layout == null -> {}
-                view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }
-                view == BrowseView.NO_RESULTS -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
-                list == null -> {}
-                channelsOnly -> MediaGrid(layout) {
-                    item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
-                        Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(Res.string.search_channels_count, channels.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            TextButton({ channelsOnly = false }) { Text(stringResource(Res.string.search_channels_back)) }
+            // why: loading more pages also sets loading, so the indicator shows only for a pull
+            var pulled by remember { mutableStateOf(false) }
+            LaunchedEffect(st.loading) { if (!st.loading) pulled = false }
+            RefreshBox(pulled && st.loading, { pulled = true; session.submit(st.searched) }) {
+                when {
+                    layout == null -> {}
+                    view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }
+                    view == BrowseView.NO_RESULTS -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
+                    list == null -> {}
+                    channelsOnly -> MediaGrid(layout) {
+                        item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(Res.string.search_channels_count, channels.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                TextButton({ channelsOnly = false }) { Text(stringResource(Res.string.search_channels_back)) }
+                            }
                         }
+                        items(channels, key = { "ch/${it.source}/${it.creatorId}" }) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChannelBubble(it, 88.dp) } }
                     }
-                    items(channels, key = { "ch/${it.source}/${it.creatorId}" }) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChannelBubble(it, 88.dp) } }
-                }
-                else -> MediaGrid(layout, session.grid) {
-                    if (channels.isNotEmpty()) item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
-                        ChannelStrip(channels) { channelsOnly = true }
+                    else -> MediaGrid(layout, session.grid) {
+                        if (channels.isNotEmpty()) item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
+                            ChannelStrip(channels) { channelsOnly = true }
+                        }
+                        sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
+                        if (st.loading) moreSkeletons(layout)
+                        else if (searchEnd != ListEnd.NONE) pagedFooter(session.search)
                     }
-                    sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
-                    if (st.loading) moreSkeletons(layout)
-                    else if (searchEnd != ListEnd.NONE) pagedFooter(session.search)
                 }
             }
         }
