@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URI
 import java.time.Duration
@@ -38,10 +39,12 @@ internal fun cachedRangeOf(cacheState: String?): ClosedFloatingPointRange<Double
     return start.toDouble()..end.toDouble()
 }
 
-private val http by lazy { AppNetwork.client.newBuilder().callTimeout(Duration.ofSeconds(10)).build() }
+private const val MAX_PLAYLIST_BYTES = 1_000_000L
 
-internal fun fetchText(url: String, headers: Map<String, String>): String? {
+/** Fetches [url] through [client] (the stream's relay, like mpv) or the app client; at most 1 MB of body. */
+internal fun fetchText(url: String, headers: Map<String, String>, client: OkHttpClient? = null): String? {
+    val http = (client ?: AppNetwork.client).newBuilder().callTimeout(Duration.ofSeconds(10)).build()
     val request = Request.Builder().url(url)
     headers.forEach { (k, v) -> runCatching { request.header(k, v) } }
-    return http.newCall(request.build()).execute().use { r -> r.body.string().takeIf { r.code == 200 } }
+    return http.newCall(request.build()).execute().use { r -> if (r.code != 200) null else r.body.source().let { s -> s.request(MAX_PLAYLIST_BYTES); s.buffer.readUtf8(minOf(s.buffer.size, MAX_PLAYLIST_BYTES)) } }
 }
