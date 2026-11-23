@@ -12,11 +12,32 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -105,8 +126,8 @@ private fun checkLabel(c: BackgroundCheck): String =
 internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(library) }
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(library) }
+    if (shown == null || shown == SettingsSection.UPDATES_SMART) SourceCards(library)
     Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
-    Section(SettingsSection.UPDATES_SOURCES, shown) { SourceRows(library) }
 }
 
 private val AutoloadList.setting: Setting
@@ -143,39 +164,100 @@ private fun SmartRows(library: Library) {
 }
 
 @Composable
-private fun SourceRows(library: Library) {
+private fun SourceCards(library: Library) {
     val overview by remember { library.updateOverview() }.collectAsState(emptyList())
     val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
-    if (overview.isEmpty()) SettingNote(stringResource(Res.string.updates_no_sources))
+    val icons = rememberExtensionIcons(library)
+    // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists
+    SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset + Spacing.gutter)
+    if (overview.isEmpty()) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
     overview.forEach { o ->
-        val name = sourceLabel(o.source, installed)
-        SourceCard(library, o, name)
+        SettingsGroup { SourceCard(library, o, sourceLabel(o.source, installed), icons[o.source]) }
     }
 }
 
 @Composable
-private fun SourceCard(library: Library, o: SourceOverview, name: String) {
+private fun tierColor(tier: WatchTier): Color = when (tier) {
+    WatchTier.FREQUENT -> MaterialTheme.colorScheme.primary
+    WatchTier.OCCASIONAL -> MaterialTheme.colorScheme.tertiary
+    WatchTier.RARE -> MaterialTheme.colorScheme.outline
+}
+
+@Composable
+private fun SourceCard(library: Library, o: SourceOverview, name: String, icon: ByteArray?) {
     val shell = LocalShell.current
     var channels by remember(o.source) { mutableStateOf(false) }
-    val t = { tier: WatchTier -> count(o.tiers[tier] ?: 0) }
-    val lines = buildList {
-        add(stringResource(Res.string.updates_source_tiers, count(o.subscriptions), t(WatchTier.FREQUENT), t(WatchTier.OCCASIONAL), t(WatchTier.RARE)))
-        if (o.source != RSS_SOURCE) {
-            add(stringResource(Res.string.updates_calls, count(o.calls24h.calls), count(o.calls24h.refusals)))
-            add(pace(o))
+    Column(
+        Modifier.groupTile().testTag("source-stats-${o.source}").padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            ExtensionIcon(name, icon, 40.dp)
+            Column {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                if (o.source != RSS_SOURCE) Text(pace(o), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        add(stringResource(Res.string.updates_last_full, o.stats.lastFullRefreshMillis?.let(::dateTime) ?: stringResource(Res.string.updates_never)))
-        if (o.stats.lastRoundMillis != null) add(stringResource(Res.string.updates_last_round, count(o.stats.failures), count(o.stats.skippedByCadence)))
-        o.stats.retryAtMillis?.let { add(stringResource(Res.string.updates_retry, clockTime(it))) }
-        if (o.heavy) add(stringResource(Res.string.updates_heavy))
+        TierBar(o)
+        StatChips(o)
     }
-    SettingRow(name, lines.joinToString("\n"), Modifier.testTag("source-stats-${o.source}"))
     SettingRow(Setting.updatesChannels, onClick = { channels = true })
     if (o.source != RSS_SOURCE) SettingRow(
         Setting.updatesRateLimit,
         onClick = { requestedExtensionPage.value = o.source; shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
     ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
-    if (channels) ChannelsDialog(library, o.source, name) { channels = false }
+    if (channels) ChannelsList(library, o.source, name) { channels = false }
+}
+
+/** How many of the source's channels are watched frequently, occasionally and rarely: a stacked bar and its legend. */
+@Composable
+private fun TierBar(o: SourceOverview) {
+    val tiers = WatchTier.entries.map { it to (o.tiers[it] ?: 0) }
+    val total = tiers.sumOf { it.second }
+    val description = stringResource(Res.string.updates_source_tiers, count(o.subscriptions), count(tiers[0].second), count(tiers[1].second), count(tiers[2].second))
+    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (total > 0) tiers.filter { it.second > 0 }.forEach { (tier, n) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(tierColor(tier))) }
+        }
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            tiers.forEach { (tier, n) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(tierColor(tier)))
+                    Text("${count(n)} ${stringResource(tier.title)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StatChips(o: SourceOverview) {
+    val error = MaterialTheme.colorScheme.error
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (o.source != RSS_SOURCE) {
+            StatChip(stringResource(Res.string.updates_stat_calls, count(o.calls24h.calls)))
+            StatChip(stringResource(Res.string.updates_stat_refused, count(o.calls24h.refusals)), if (o.calls24h.refusals > 0) error else Color.Unspecified)
+        }
+        StatChip(stringResource(Res.string.updates_last_full, o.stats.lastFullRefreshMillis?.let(::dateTime) ?: stringResource(Res.string.updates_never)))
+        if (o.stats.lastRoundMillis != null && (o.stats.failures > 0 || o.stats.skippedByCadence > 0)) {
+            StatChip(stringResource(Res.string.updates_last_round, count(o.stats.failures), count(o.stats.skippedByCadence)), if (o.stats.failures > 0) error else Color.Unspecified)
+        }
+        o.stats.retryAtMillis?.let { StatChip(stringResource(Res.string.updates_retry, clockTime(it)), error) }
+        if (o.heavy) StatChip(stringResource(Res.string.updates_heavy), MaterialTheme.colorScheme.tertiary)
+    }
+}
+
+// why: a read-only fact, so not a chip with a click; the assist chip's outline and label size without its button semantics
+@Composable
+private fun StatChip(text: String, color: Color = Color.Unspecified) {
+    val tint = color.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant }
+    Text(
+        text,
+        Modifier.border(1.dp, color.takeOrElse { MaterialTheme.colorScheme.outlineVariant }, MaterialTheme.shapes.small).padding(horizontal = Spacing.md, vertical = Spacing.xs),
+        style = MaterialTheme.typography.labelLarge, color = tint,
+    )
 }
 
 @Composable
@@ -199,20 +281,30 @@ internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
         ?: stringResource(Res.string.updates_channel_no_cadence, tier, next)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChannelsDialog(library: Library, source: String, name: String, onDismiss: () -> Unit) {
+private fun ChannelsList(library: Library, source: String, name: String, onDismiss: () -> Unit) {
     val lines by produceState<List<ChannelUpdate>?>(null, source) { value = library.channelUpdates(source) }
     val now = remember { library.clock() }
-    AlertDialog(
+    val body: @Composable () -> Unit = {
+        LazyColumn(Modifier.testTag("channel-cadences")) {
+            items(lines.orEmpty(), key = { it.sub.creatorId }) { c ->
+                ListItem(
+                    { Text(c.sub.name) },
+                    supportingContent = { Text(channelCadenceLine(c, now)) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
+            }
+        }
+    }
+    // why: as the other sheets decide (ViewAction): a bottom sheet in a one-pane window, a dialog from expanded
+    if (!LocalShell.current.window.atLeastExpanded) ModalBottomSheet(onDismiss) {
+        Text(name, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        Box(Modifier.weight(1f, fill = false)) { body() }
+    } else AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(name, Modifier.semantics { heading() }) },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 480.dp).testTag("channel-cadences")) {
-                items(lines.orEmpty(), key = { it.sub.creatorId }) { c ->
-                    SettingRow(c.sub.name, channelCadenceLine(c, now))
-                }
-            }
-        },
+        text = { Box(Modifier.heightIn(max = 480.dp)) { body() } },
         confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
     )
 }

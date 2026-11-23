@@ -12,7 +12,8 @@
     <string name="updates_tier_rare">Raros</string>
     <string name="updates_no_sources">Nenhuma inscrição ainda.</string>
     <string name="updates_source_tiers">%1$s inscrições: %2$s frequentes, %3$s ocasionais, %4$s raras</string>
-    <string name="updates_calls">%1$s chamadas nas últimas 24 h, %2$s recusadas</string>
+    <string name="updates_stat_calls">Chamadas (24 h): %1$s</string>
+    <string name="updates_stat_refused">Recusadas: %1$s</string>
     <string name="updates_pace_full">Ritmo atual: velocidade máxima</string>
     <string name="updates_pace_gap">Ritmo atual: uma chamada a cada %1$s s</string>
     <string name="updates_pace_fixed">Ritmo atual: %1$d chamadas por minuto</string>
