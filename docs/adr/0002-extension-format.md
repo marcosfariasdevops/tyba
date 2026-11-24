@@ -223,3 +223,12 @@ const contentLanguage: string;
 // Series gains: readingMode?: "vertical" | "paged-ltr" | "paged-rtl"
 // Extension gains: pages?(itemId: string, source?: string): Promise<Pages>
 ```
+
+## API 1.27.0 (additive)
+- `Creator.externalIds?` and `Series.externalIds?`: the channel's or work's ids in other catalogues, scheme to id ([ADR 0072](0072-media-graph-service.md)). Known schemes: `youtube`, `twitch`, `mal`, `anilist`, `tmdb`, `tvdb`, `imdb`, `mangaupdates`, `isbn`, `wikidata`.
+- The host normalizes what an extension returns: schemes trimmed and lowercased, ids trimmed; a blank scheme or id, or a scheme that is not `[a-z0-9-]+`, is dropped. Missing: no ids.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// Creator gains: externalIds?: Record<string, string>
+// Series gains: externalIds?: Record<string, string>
+```

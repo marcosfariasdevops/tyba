@@ -10,7 +10,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.26.0"
+public const val API_VERSION: String = "1.27.0"
 
 @Serializable
 public enum class Capability {
@@ -180,6 +180,7 @@ public enum class EntryTerm(public val key: String) { EPISODE("episode"), CHAPTE
  * [sectionLabel] and [entryLabel] name the terms (`season`, `volume`, `arc`, `part` and `episode`, `chapter`, `issue`, `track`);
  * missing or unknown, the [type] decides, see [sectionTerm] and [entryTerm].
  * [readingMode] (API 1.26.0): the source's hint for a comic, one of `vertical`, `paged-ltr`, `paged-rtl`; unknown or missing, the host picks its default (see [resolvedReadingMode]).
+ * [externalIds] (API 1.27.0): the work's ids in other catalogues, scheme to id; see [Creator.externalIds] for the known schemes.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -199,6 +200,7 @@ public data class Series(
     val sectionLabel: String? = null,
     val entryLabel: String? = null,
     val readingMode: String? = null,
+    val externalIds: Map<String, String> = emptyMap(),
 )
 
 /** How a comic's pages are laid out (API 1.26.0): one continuous column, or paged left to right or right to left. */
@@ -263,7 +265,11 @@ public enum class CreatorTab {
     @SerialName("community") COMMUNITY,
 }
 
-/** A channel's header. [tags] (API 1.22.0): the source's own tags or keywords for the channel, as it shows them; empty when it has none. */
+/**
+ * A channel's header. [tags] (API 1.22.0): the source's own tags or keywords for the channel, as it shows them; empty when it has none.
+ * [externalIds] (API 1.27.0): the channel's ids in other catalogues, scheme to id. Known schemes: `youtube`, `twitch`, `mal`, `anilist`,
+ * `tmdb`, `tvdb`, `imdb`, `mangaupdates`, `isbn`, `wikidata`; the host reads them through [normalizedExternalIds].
+ */
 @Serializable
 public data class Creator(
     val id: String,
@@ -278,7 +284,22 @@ public data class Creator(
     val avatars: List<SizedImage> = emptyList(),
     val banners: List<SizedImage> = emptyList(),
     val tags: List<String> = emptyList(),
+    val externalIds: Map<String, String> = emptyMap(),
 )
+
+private val schemePattern = Regex("[a-z0-9-]+")
+
+/**
+ * External ids as the host keeps them (API 1.27.0): schemes trimmed and lowercased, ids trimmed; a blank scheme or id, or a scheme
+ * that is not `[a-z0-9-]+`, is dropped.
+ */
+public fun Map<String, String>.normalizedExternalIds(): Map<String, String> = buildMap {
+    for ((scheme, id) in this@normalizedExternalIds) {
+        val s = scheme.trim().lowercase()
+        val i = id.trim()
+        if (i.isNotEmpty() && schemePattern.matches(s)) put(s, i)
+    }
+}
 
 @Serializable
 public data class Chapter(
