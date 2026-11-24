@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
@@ -73,7 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 internal val CoreFamilies: Set<String> = setOf(
     "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
-    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentSortPref", "SettingsKt.commentsPref",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref",
     "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref",
 )
 
@@ -92,7 +91,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
-        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID), commentSortPref(SAMPLE_ID, null),
+        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, ReadingLanguagesPref, MaxContentRatingPref,

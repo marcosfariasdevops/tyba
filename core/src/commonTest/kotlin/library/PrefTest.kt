@@ -19,9 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.lock.LockRecoveryPref
 import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretPref
