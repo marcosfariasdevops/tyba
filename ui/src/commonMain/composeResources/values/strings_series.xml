@@ -15,4 +15,11 @@
     <string name="series_comments">%1$s comments</string>
     <string name="series_unavailable">Unavailable</string>
     <string name="series_unavailable_reason">Unavailable: %1$s</string>
+    <string name="series_download_volume">Download volume</string>
+    <string name="series_download_all">Download all chapters</string>
+    <string name="series_download_nothing">Nothing new to download</string>
+    <plurals name="series_download_queued">
+        <item quantity="one">%1$d chapter queued</item>
+        <item quantity="other">%1$d chapters queued</item>
+    </plurals>
 </resources>

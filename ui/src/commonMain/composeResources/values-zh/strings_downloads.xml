@@ -20,4 +20,8 @@
     <string name="downloads_delete_title">删除此下载？</string>
     <string name="downloads_delete_body">文件将从此设备中移除。</string>
     <string name="downloads_section">%1$s · %2$s</string>
+    <string name="downloads_pages_progress">第 %1$d/%2$d 页</string>
+    <plurals name="downloads_pages_done">
+        <item quantity="other">%1$d 页 · %2$s</item>
+    </plurals>
 </resources>

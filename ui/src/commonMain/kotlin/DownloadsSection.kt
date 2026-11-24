@@ -36,13 +36,18 @@ import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.density
+import io.gitlab.marcosfariasdev.tyba.core.library.paged
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private fun bytes(b: Long): String = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1e9) else "%.0f MB".format(b / 1e6)
+
+/** A chapter download's progress by pages; null while the page count is unknown. */
+internal fun pagesFraction(done: Int, count: Int?): Float? = count?.takeIf { it > 0 }?.let { (done.toFloat() / it).coerceIn(0f, 1f) }
 
 @Composable
 internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
@@ -89,16 +94,19 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
     val item = remember(e) { e.toPlayItem() }
     val done = e.status == DownloadStatus.DONE
     val unavailable = e.status == DownloadStatus.FAILED && e.error == UNAVAILABLE_ERROR
-    val total = e.totalBytes?.takeIf { it > 0 }
+    val paged = e.type.paged
+    val total = if (paged) null else e.totalBytes?.takeIf { it > 0 }
+    val pageFraction = if (paged) pagesFraction(e.pagesDone, e.pageCount) else null
     val status = when (e.status) {
         DownloadStatus.QUEUED -> stringResource(Res.string.downloads_queued)
-        DownloadStatus.RUNNING -> if (total != null) stringResource(Res.string.downloads_progress, bytes(e.downloadedBytes), bytes(total)) else bytes(e.downloadedBytes)
+        DownloadStatus.RUNNING -> if (paged) e.pageCount?.let { stringResource(Res.string.downloads_pages_progress, e.pagesDone, it) } ?: bytes(e.downloadedBytes)
+            else if (total != null) stringResource(Res.string.downloads_progress, bytes(e.downloadedBytes), bytes(total)) else bytes(e.downloadedBytes)
         DownloadStatus.PAUSED -> stringResource(Res.string.downloads_paused)
         DownloadStatus.FAILED ->
             if (unavailable) stringResource(Res.string.downloads_unavailable)
             else stringResource(Res.string.common_failed, e.error.orEmpty())
         DownloadStatus.MISSING -> stringResource(Res.string.downloads_missing)
-        DownloadStatus.DONE -> bytes(e.sizeBytes)
+        DownloadStatus.DONE -> if (paged) pluralStringResource(Res.plurals.downloads_pages_done, e.pageCount ?: e.pagesDone, e.pageCount ?: e.pagesDone, bytes(e.sizeBytes)) else bytes(e.sizeBytes)
     }
     val pinned = stringResource(Res.string.downloads_pinned)
     val audio = stringResource(Res.string.downloads_audio)
@@ -114,7 +122,9 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
         DownloadAction.PIN -> ItemAction(stringResource(Res.string.downloads_pin), Icons.Default.PushPin) { scope.launch { downloads.setPinned(e.source, e.itemId, true) } }
         DownloadAction.UNPIN -> ItemAction(stringResource(Res.string.downloads_unpin), Icons.Outlined.PushPin) { scope.launch { downloads.setPinned(e.source, e.itemId, false) } }
     }
-    val row = rowActions(e)
+    val base = rowActions(e)
+    // why: a chapter is never evicted, so there is nothing for a pin to protect
+    val row = if (paged) base.copy(menu = base.menu.filter { it != DownloadAction.PIN && it != DownloadAction.UNPIN }) else base
 
     MediaEntry(
         item,
@@ -122,8 +132,8 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
         layout = layout,
         status = listOfNotNull(status, pinned.takeIf { e.pinned }, audio.takeIf { e.audioOnly }).joinToString(" \u00b7 "),
         statusColor = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        progress = if (!done && !problem && total != null) (e.downloadedBytes.toFloat() / total).coerceIn(0f, 1f) else null,
-        indeterminate = e.status == DownloadStatus.RUNNING && total == null,
+        progress = if (done || problem) null else pageFraction ?: total?.let { (e.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) },
+        indeterminate = e.status == DownloadStatus.RUNNING && total == null && pageFraction == null,
         actions = row.menu.map { map(it) },
         primary = row.primary?.let { map(it) },
         // why: queueing needs the file
