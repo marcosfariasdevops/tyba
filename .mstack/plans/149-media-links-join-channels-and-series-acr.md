@@ -62,7 +62,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
      - finished shared but position not shared for a series copy
      - Feed hiding
      - no notification for a copy
-4. [ ] **Core groups and stats** (`feat/149-media-links-groups`).
+4. [x] **Core groups and stats** (`feat/149-media-links-groups`).
    - `group_media_links(groupId, linkId)` in sync and backup. The group read path adds the followed members of ticked media links. Bans win, and rules ignore media links.
    - Remove the implicit pull of 0027 (`GroupDraft` ticking a creator's subscriptions together). OPML export expands ticked media links.
    - Watch stats (`WatchSessions.kt`): a subscription counts under its oldest media link. Add `mediaLinkTotals(id)` that counts each session once.

@@ -66,4 +66,6 @@
     <string name="groups_channel_search">Search channels</string>
     <string name="groups_selected_count">%1$d selected</string>
     <string name="groups_channels_none">No channels match</string>
+    <string name="groups_media_links">Media links</string>
+    <string name="groups_media_links_hint">Ticking one puts its followed members in the group</string>
 </resources>
