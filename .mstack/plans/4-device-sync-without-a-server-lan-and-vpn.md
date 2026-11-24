@@ -1,7 +1,7 @@
 # Device sync without a server: LAN and VPN, pairing, handoff
 
-Issue: #46 (https://gitlab.com/marcosFariasDev/tyba/-/work_items/46)
-Branch: `feat/46-device-sync`
+Issue: #4 (http://localhost:3000/marcosfariasdev/tyba/issues/4)
+Branch: `feat/4-device-sync`
 
 ## Goal
 The user's devices (any mix of desktops, phones and tablets) keep one library: settings, subscriptions, playlists, history, the queue, extensions and the feed cache. Opening another device shows what the last one was playing, paused at the same spot. No server; LAN by mDNS, VPNs by manual address.
