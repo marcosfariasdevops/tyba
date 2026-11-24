@@ -18,7 +18,7 @@ A comic chapter (ADR 0069) opens in the reader instead of the player, from every
 
 Preconditions:
 
-- `seed showcase`, which installs the fake-channel extension with its comics and writes their page images locally (the journey runs offline).
+- `seed showcase`, which installs the fake-channel extension with its comics and writes their page images locally (the journey runs offline). The fake-sources "Fake Comics" source also serves a mirror of Fixture Comic (`fs-cm1`, chapters 1, 3, 4, 10, 10.5, 12 in three arcs) with pages, for the media-link journeys; reach it from Browse by searching `Fixture Comic`.
 
 - **Spreads, right to left, resume, next chapter.** Commands: `journeys/reader-paged-desktop.journey`: `key Left` turns forward, `desc Close the reader` leaves, `click Continue Vol. 1 Ch. 1` comes back, `key End` then `key Left` goes past the last page. Must show: the cover alone, the spread with page 4 on the left of page 5 drawn reversed, the same spread after Continue, `Vol. 1 Ch. 2` in the top bar.
 - **One page per screen.** Commands: `journeys/reader-paged-phone.journey`.
