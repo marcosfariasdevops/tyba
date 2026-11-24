@@ -2,7 +2,7 @@
     <string name="match_suggested_title">Vínculos sugeridos</string>
     <string name="match_suggested_entry">Vínculos sugeridos: %1$d</string>
     <string name="match_suggested_entry_hint">Inscrições em fontes diferentes que parecem o mesmo criador</string>
-    <string name="match_suggested_body">Estas inscrições têm nomes parecidos e publicam os mesmos vídeos. Vincule um par para ver um só criador, ou dispense-o para não sugeri-lo mais.</string>
+    <string name="match_suggested_body">Estas inscrições têm nomes parecidos e publicam os mesmos vídeos. Vincule um par para formar um vínculo de mídia, ou dispense-o para não sugeri-lo mais.</string>
     <string name="match_suggested_matches">%1$d vídeos em comum</string>
     <string name="match_suggested_show">Mostrar os vídeos em comum</string>
     <string name="match_suggested_hide">Ocultar os vídeos em comum</string>
@@ -16,7 +16,7 @@
     <string name="match_prefer">Preferir %1$s</string>
     <string name="match_follow_order">Seguir a ordem global</string>
     <string name="source_order_title">Ordem das fontes</string>
-    <string name="source_order_hint">Um vídeo que um criador vinculado publica em várias fontes aparece uma vez e é reproduzido da primeira delas nesta lista.</string>
+    <string name="source_order_hint">Um vídeo que os canais de um vínculo de mídia publicam em várias fontes aparece uma vez e é reproduzido da primeira delas nesta lista.</string>
     <string name="source_order_up">Mover %1$s para cima</string>
     <string name="source_order_down">Mover %1$s para baixo</string>
 </resources>

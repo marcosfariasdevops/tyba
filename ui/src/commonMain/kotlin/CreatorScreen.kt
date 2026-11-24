@@ -56,34 +56,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.core.library.CreatorView
+import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.core.library.MemberView
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.creator
-import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
-import io.gitlab.marcosfariasdev.tyba.core.library.creatorUploads
+import io.gitlab.marcosfariasdev.tyba.core.library.addToMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import io.gitlab.marcosfariasdev.tyba.core.library.mediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinkUploads
+import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.linkCandidates
-import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
 import io.gitlab.marcosfariasdev.tyba.core.library.oneCopyEach
-import io.gitlab.marcosfariasdev.tyba.core.library.setCreatorPreference
+import io.gitlab.marcosfariasdev.tyba.core.library.setPreferredSource
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.core.library.renameCreator
-import io.gitlab.marcosfariasdev.tyba.core.library.setCreatorAvatar
+import io.gitlab.marcosfariasdev.tyba.core.library.removeFromMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.renameMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.setMediaLinkAvatar
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.unlinkCreator
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
-/** A linked creator's page (ADR 0027). */
+/** A media link's page (ADR 0071). */
 @Serializable
 internal data class CreatorRoute(val id: Long, val name: String? = null) : PushedRoute
 
@@ -97,35 +100,41 @@ internal fun SourceIcons(library: Library, sources: List<String>, size: Dp = 16.
     }
 }
 
-/** Picks a subscription on another source to link [sub] with. */
+/** Picks a subscription to link [sub] with: added to [sub]'s media link, else to the picked one's, else a new one. */
 @Composable
 internal fun LinkCreatorDialog(library: Library, sub: Subscription, onDismiss: () -> Unit) {
     val subs by remember { library.subscriptions.all() }.collectAsState(null)
-    val links by remember { library.creatorLinks() }.collectAsState(null)
+    val links by remember { library.mediaLinks() }.collectAsState(null)
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     val all = subs
     val l = links
-    val candidates = if (all == null || l == null) null else linkCandidates(sub.key, all, l)
+    val mine = l?.of(sub.memberKey)?.firstOrNull()
+    val candidates = if (all == null || l == null) null
+    else all.filter { it.memberKey != sub.memberKey && mine?.keys?.contains(it.memberKey) != true }.sortedBy { it.name.lowercase() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.creator_link_title, sub.name), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(Res.string.media_link_title, sub.name), Modifier.semantics { heading() }) },
         text = {
             Column {
-                Text(stringResource(Res.string.creator_link_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                error?.let { Text(stringResource(Res.string.creator_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                Text(stringResource(Res.string.media_link_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 when {
                     candidates == null -> {}
-                    candidates.isEmpty() -> Text(stringResource(Res.string.creator_link_none), Modifier.padding(top = Spacing.md))
+                    candidates.isEmpty() -> Text(stringResource(Res.string.media_link_none), Modifier.padding(top = Spacing.md))
                     else -> LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 360.dp)) {
                         items(candidates, key = { it.source + "\u0000" + it.creatorId }) { c ->
-                            val partOf = l?.of(c.key)
+                            val partOf = l?.of(c.memberKey)?.firstOrNull()
                             Row(
                                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) {
                                     scope.launch {
                                         try {
-                                            library.linkCreators(sub.key, c.key)
+                                            when {
+                                                mine != null -> library.addToMediaLink(mine.id, c.asMember())
+                                                partOf != null -> library.addToMediaLink(partOf.id, sub.asMember())
+                                                else -> library.newMediaLink(sub.asMember(), c.asMember())
+                                            }
                                             onDismiss()
                                         } catch (e: IllegalArgumentException) {
                                             error = e.errorText()
@@ -137,7 +146,7 @@ internal fun LinkCreatorDialog(library: Library, sub: Subscription, onDismiss: (
                                 Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar) }
                                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                                     Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    val line = sourceLabel(c.source, extensions) + partOf?.let { " · " + stringResource(Res.string.creator_part_of, it.name) }.orEmpty()
+                                    val line = sourceLabel(c.source, extensions) + partOf?.let { " · " + stringResource(Res.string.media_link_part_of, it.name) }.orEmpty()
                                     Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -153,9 +162,9 @@ internal fun LinkCreatorDialog(library: Library, sub: Subscription, onDismiss: (
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> Unit) {
-    val loaded by remember(route.id) { library.creator(route.id) }.collectAsState(Unit)
-    val creator = loaded as? CreatorView
-    val uploads by remember(route.id) { library.creatorUploads(route.id) }.collectAsState(null)
+    val loaded by remember(route.id) { library.mediaLink(route.id) }.collectAsState(Unit)
+    val creator = loaded as? MediaLinkView
+    val uploads by remember(route.id) { library.mediaLinkUploads(route.id) }.collectAsState(null)
     val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val index = rememberMatchIndex(library)
@@ -166,11 +175,11 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
     val scope = rememberCoroutineScope()
     var picked by rememberSaveable(route.id) { mutableStateOf(listOf<String>()) }
     var renaming by remember { mutableStateOf(false) }
-    var unlinkFor by remember { mutableStateOf<Subscription?>(null) }
+    var unlinkFor by remember { mutableStateOf<MemberView?>(null) }
     val title = creator?.name ?: route.name.orEmpty()
     var refreshing by remember(route.id) { mutableStateOf(false) }
     val refresh: () -> Unit = {
-        val members = creator?.members.orEmpty()
+        val members = creator?.followed.orEmpty()
         if (!refreshing && members.isNotEmpty()) scope.launch {
             refreshing = true
             try { members.forEach { library.refreshSubscription(it.source, it.creatorId) } } finally { refreshing = false }
@@ -182,11 +191,11 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(title, onBack = onBack, scroll = scroll, flexible = true) {
-                if (creator != null) BarAction(Icons.Default.Edit, stringResource(Res.string.creator_rename), { renaming = true })
+                if (creator != null) BarAction(Icons.Default.Edit, stringResource(Res.string.media_link_rename), { renaming = true })
                 ViewAction(library, LayoutScreen.CHANNEL, density, width)
             }
             if (loaded == null) {
-                EmptyState(Icons.Default.LinkOff, stringResource(Res.string.creator_gone))
+                EmptyState(Icons.Default.LinkOff, stringResource(Res.string.media_link_gone))
                 return@Column
             }
             val c = creator ?: return@Column
@@ -201,28 +210,32 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                                     Text(c.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                         SourceIcons(library, sources)
-                                        Text(stringResource(Res.string.creator_sources, sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(Res.string.media_link_sources, sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Box {
                                         TextButton({ preferring = true }, Modifier.testTag("creator-preference")) {
-                                            Text(preferenceLabel(c.creator.preferredSource, extensions), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(preferenceLabel(c.link.preferredSource, extensions), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Icon(Icons.Default.ArrowDropDown, null)
                                         }
                                         DropdownMenu(preferring, { preferring = false }) {
-                                            PreferenceChoices(sources, c.creator.preferredSource, extensions) { s -> preferring = false; scope.launch { library.setCreatorPreference(c.id, s) } }
+                                            PreferenceChoices(sources, c.link.preferredSource, extensions) { s -> preferring = false; scope.launch { library.setPreferredSource(c.id, s) } }
                                         }
                                     }
                                 }
                             }
-                            SectionHeader(stringResource(Res.string.creator_channels), inset = 0.dp)
+                            SectionHeader(stringResource(Res.string.media_link_channels), inset = 0.dp)
                             c.members.forEach { m ->
-                                MemberRow(library, m, sourceLabel(m.source, extensions), m.key == c.avatarMember,
-                                    onOpen = { shell.nav.openChannel(ChannelRoute(m.source, m.creatorId, m.name, m.avatar)) },
-                                    onAvatar = { scope.launch { library.setCreatorAvatar(c.id, m.key) } },
+                                MemberRow(library, m, sourceLabel(m.key.source, extensions), m.key == c.avatarMember,
+                                    onOpen = {
+                                        val k = m.key
+                                        if (k.kind == SubscriptionKind.SERIES) shell.nav.openSeries(SeriesRoute(k.source, k.refId, m.name, m.avatar))
+                                        else shell.nav.openChannel(ChannelRoute(k.source, k.refId, m.name, m.avatar))
+                                    },
+                                    onAvatar = { scope.launch { library.setMediaLinkAvatar(c.id, m.key) } },
                                     onUnlink = { unlinkFor = m },
                                 )
                             }
-                            SectionHeader(stringResource(Res.string.creator_all_uploads), inset = 0.dp)
+                            SectionHeader(stringResource(Res.string.media_link_all_uploads), inset = 0.dp)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 sources.forEach { s ->
                                     val label = sourceLabel(s, extensions)
@@ -240,7 +253,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                     when {
                         list == null -> loadingSkeletons(layout)
                         list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.creator_empty), Modifier.heightIn(max = 320.dp))
+                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_empty), Modifier.heightIn(max = 320.dp))
                         }
                         else -> items(list, key = { it.source + "\u0000" + it.itemId }, contentType = { "item" }) { item ->
                             val play = item.toPlayItem()
@@ -260,36 +273,36 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
         var name by remember { mutableStateOf(c.name) }
         AlertDialog(
             onDismissRequest = { renaming = false },
-            title = { Text(stringResource(Res.string.creator_rename)) },
-            text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.creator_name)) }, singleLine = true) },
+            title = { Text(stringResource(Res.string.media_link_rename)) },
+            text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.media_link_name)) }, singleLine = true) },
             confirmButton = {
-                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.renameCreator(c.id, name) }; renaming = false }, enabled = name.isNotBlank())
+                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.renameMediaLink(c.id, name) }; renaming = false }, enabled = name.isNotBlank())
             },
             dismissButton = { TextButton({ renaming = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
     unlinkFor?.let { m ->
         ConfirmDialog(
-            title = stringResource(Res.string.creator_unlink_title, m.name),
-            text = stringResource(Res.string.creator_unlink_body),
-            confirmLabel = stringResource(Res.string.creator_unlink),
-            onConfirm = { scope.launch { library.unlinkCreator(m.key) } },
+            title = stringResource(Res.string.media_link_unlink_title, m.name),
+            text = stringResource(Res.string.media_link_unlink_body),
+            confirmLabel = stringResource(Res.string.media_link_unlink),
+            onConfirm = { scope.launch { library.removeFromMediaLink(route.id, m.key) } },
             onDismiss = { unlinkFor = null },
         )
     }
-    // why: unlinking down to one subscription removes the creator, so the page has nothing left to show
+    // why: removing members down to one removes the media link, so the page has nothing left to show
     LaunchedEffect(loaded) { if (loaded == null) onBack() }
 }
 
 @Composable
-private fun MemberRow(library: Library, m: Subscription, source: String, isAvatar: Boolean, onOpen: () -> Unit, onAvatar: () -> Unit, onUnlink: () -> Unit) {
+private fun MemberRow(library: Library, m: MemberView, source: String, isAvatar: Boolean, onOpen: () -> Unit, onAvatar: () -> Unit, onUnlink: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.creator_open_channel), role = Role.Button, onClick = onOpen),
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.media_link_open_channel), role = Role.Button, onClick = onOpen),
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                SourceIcons(library, listOf(m.source), 14.dp)
+                SourceIcons(library, listOf(m.key.source), 14.dp)
                 Text(source, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
@@ -298,9 +311,9 @@ private fun MemberRow(library: Library, m: Subscription, source: String, isAvata
             Box {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true })
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text(stringResource(Res.string.creator_open_channel)) }, { menu = false; onOpen() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
-                    if (!isAvatar && m.avatar != null) DropdownMenuItem({ Text(stringResource(Res.string.creator_use_avatar)) }, { menu = false; onAvatar() }, leadingIcon = { Icon(Icons.Default.AccountCircle, null) })
-                    DropdownMenuItem({ Text(stringResource(Res.string.creator_unlink)) }, { menu = false; onUnlink() }, leadingIcon = { Icon(Icons.Default.LinkOff, null) })
+                    DropdownMenuItem({ Text(stringResource(Res.string.media_link_open_channel)) }, { menu = false; onOpen() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
+                    if (!isAvatar && m.avatar != null) DropdownMenuItem({ Text(stringResource(Res.string.media_link_use_avatar)) }, { menu = false; onAvatar() }, leadingIcon = { Icon(Icons.Default.AccountCircle, null) })
+                    DropdownMenuItem({ Text(stringResource(Res.string.media_link_unlink)) }, { menu = false; onUnlink() }, leadingIcon = { Icon(Icons.Default.LinkOff, null) })
                 }
             }
     

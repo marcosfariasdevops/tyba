@@ -2,7 +2,7 @@
     <string name="match_suggested_title">建议的关联</string>
     <string name="match_suggested_entry">建议的关联：%1$d</string>
     <string name="match_suggested_entry_hint">不同来源上看起来是同一创作者的订阅</string>
-    <string name="match_suggested_body">这些订阅名称相似，并发布相同的视频。关联一对即可显示为一个创作者，或忽略它以不再建议。</string>
+    <string name="match_suggested_body">这些订阅名称相似，并发布相同的视频。关联一对即可组成一个媒体关联，或忽略它以不再建议。</string>
     <string name="match_suggested_matches">%1$d 个相同视频</string>
     <string name="match_suggested_show">显示相同的视频</string>
     <string name="match_suggested_hide">隐藏相同的视频</string>
@@ -16,7 +16,7 @@
     <string name="match_prefer">优先 %1$s</string>
     <string name="match_follow_order">遵循全局顺序</string>
     <string name="source_order_title">来源顺序</string>
-    <string name="source_order_hint">关联创作者在多个来源发布的同一视频只显示一次，并从此列表中排在最前的来源播放。</string>
+    <string name="source_order_hint">媒体关联的频道在多个来源发布的同一视频只显示一次，并从此列表中排在最前的来源播放。</string>
     <string name="source_order_up">上移 %1$s</string>
     <string name="source_order_down">下移 %1$s</string>
 </resources>

@@ -88,11 +88,14 @@ internal object Tables {
         Table("group_exclusions", BackupRole.Mapped(emptySet(),
             mapOf("groupId" to "travels inside BGroup.excludes", "excludedGroupId" to "travels as the left-out group's name in BGroup.excludes; re-linked to the restored group's id")),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS), refs = listOf(Ref("user_groups", "groupId"), Ref("user_groups", "excludedGroupId"))),
-        Table("linked_creators", BackupRole.Mapped(setOf("name", "avatarSource", "avatarCreatorId", "createdAtMillis", "preferredSource"), mapOf("id" to NEW_IDS)),
+        Table("media_links", BackupRole.Mapped(setOf("name", "avatarSource", "avatarKind", "avatarRefId", "createdAtMillis", "preferredSource"), mapOf("id" to NEW_IDS)),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS), IdPolicy.Random),
-        Table("linked_members", BackupRole.Mapped(setOf("source", "creatorId"),
-            mapOf("linkId" to "travels inside BCreator.members; re-linked to the restored creator", "position" to "the order of BCreator.members")),
-            SyncRole.Synced(SyncType.SUBSCRIPTIONS), refs = listOf(Ref("linked_creators", "linkId"))),
+        Table("media_link_members", BackupRole.Mapped(setOf("source", "kind", "refId", "name", "avatar", "url", "type"),
+            mapOf("linkId" to "travels inside BMediaLink.members; re-linked to the restored media link", "position" to "the order of BMediaLink.members")),
+            SyncRole.Synced(SyncType.SUBSCRIPTIONS), refs = listOf(Ref("media_links", "linkId"))),
+        Table("group_media_links", BackupRole.Left("step 4 of #149"),
+            SyncRole.Synced(SyncType.SUBSCRIPTIONS), refs = listOf(Ref("user_groups", "groupId"), Ref("media_links", "linkId"))),
+        Table("external_ids", BackupRole.Left("step 2b of #149"), SyncRole.Synced(SyncType.SUBSCRIPTIONS)),
         Table("playlists", BackupRole.Mapped(setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar", "rules"),
             mapOf("id" to NEW_IDS)),
             SyncRole.Synced(SyncType.PLAYLISTS), IdPolicy.Derived(listOf("builtin", "remoteSource", "remoteId")) { (builtin, source, remote) ->
@@ -122,7 +125,7 @@ internal object Tables {
         Table("channel_cache", BackupRole.Left("cache"), SyncRole.Synced(SyncType.FEED)),
         Table("item_categories", BackupRole.Left("cache; refetched by categorizing"), SyncRole.Synced(SyncType.FEED)),
         Table("feed_matches", BackupRole.Left("derived from the feed and the links (ADR 0040)"), SyncRole.Local("derived on each device from its feed, links and source order"),
-            refs = listOf(Ref("linked_creators", "linkId"))),
+            refs = listOf(Ref("media_links", "linkId"))),
 
         Table("downloads", BackupRole.Mapped(
             setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode"),

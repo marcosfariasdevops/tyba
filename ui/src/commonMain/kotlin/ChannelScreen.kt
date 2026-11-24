@@ -89,7 +89,7 @@ import kotlinx.coroutines.flow.flowOf
 import androidx.compose.material.icons.filled.Link
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannelsPref
@@ -166,7 +166,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf<Subscription?>(null) }
-    val linkedIn by remember(route) { library.creatorLinks().map { it.of(SubKey(route.source, route.creatorId)) } }.collectAsState(null)
+    val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
     val shell = LocalShell.current
     var expanded by remember(route) { mutableStateOf(false) }
     var descriptionOverflows by remember(route) { mutableStateOf(false) }
@@ -205,7 +205,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
                 sub?.let { s -> NotifyBellAction(library, s) }
-                sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.creator_link_menu), { linking = s }) }
+                sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.media_link_menu), { linking = s }) }
                 ViewAction(library, LayoutScreen.CHANNEL, density, width)
             }
             LoadingBar(state?.loading == true)
@@ -243,8 +243,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                     Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     linkedIn?.let { l ->
                                         Text(
-                                            stringResource(Res.string.creator_part_of, l.name),
-                                            Modifier.clickable(onClickLabel = stringResource(Res.string.creator_open), role = Role.Button) { shell.nav.openCreator(CreatorRoute(l.id, l.name)) },
+                                            stringResource(Res.string.media_link_part_of, l.name),
+                                            Modifier.clickable(onClickLabel = stringResource(Res.string.media_link_open), role = Role.Button) { shell.nav.openCreator(CreatorRoute(l.id, l.name)) },
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                                         )
                                     }

@@ -51,7 +51,7 @@
     <string name="sync_type_settings">设置</string>
     <string name="sync_type_settings_hint">你的偏好设置，不含本设备专属的设置</string>
     <string name="sync_type_subscriptions">订阅和分组</string>
-    <string name="sync_type_subscriptions_hint">包括关联的创作者</string>
+    <string name="sync_type_subscriptions_hint">包括媒体关联</string>
     <string name="sync_type_playlists">播放列表和书签</string>
     <string name="sync_type_playlists_hint">包括文件夹和排除项</string>
     <string name="sync_type_history">历史和进度</string>

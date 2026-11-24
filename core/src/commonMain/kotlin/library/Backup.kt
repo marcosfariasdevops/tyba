@@ -20,8 +20,8 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** 2: linked creators (ADR 0027). */
-public const val BACKUP_VERSION: Int = 2
+/** 2: linked creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. */
+public const val BACKUP_VERSION: Int = 3
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
 public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
@@ -182,8 +182,24 @@ public class BackupRejected(message: String) : Exception(message)
     val excluded: List<BItemKey> = emptyList(),
 )
 @Serializable internal data class BItemKey(val source: String, val itemId: String)
-/** [members] in link order; [avatar] the member whose avatar shows. */
-@Serializable internal data class BCreator(val name: String, val avatar: BKey? = null, val createdAtMillis: Long = 0, val members: List<BKey> = emptyList(), val preferredSource: String? = null)
+@Serializable internal data class BMemberKey(val source: String, val kind: SubscriptionKind, val refId: String)
+@Serializable internal data class BMember(
+    val source: String,
+    val kind: SubscriptionKind,
+    val refId: String,
+    val name: String,
+    val avatar: String? = null,
+    val url: String? = null,
+    val type: ContentType? = null,
+)
+/** [members] in position order; [avatar] the member whose avatar shows. */
+@Serializable internal data class BMediaLink(
+    val name: String,
+    val createdAtMillis: Long = 0,
+    val preferredSource: String? = null,
+    val avatar: BMemberKey? = null,
+    val members: List<BMember> = emptyList(),
+)
 @Serializable internal data class BFolder(val name: String, val createdAtMillis: Long = 0)
 @Serializable internal data class Backup(
     val version: Int,
@@ -205,8 +221,8 @@ public class BackupRejected(message: String) : Exception(message)
     val bookmarks: List<BBookmark>? = null,
     /** Null in backups made before tracking lists existed (ADR 0070). */
     val tracked: List<BTracked>? = null,
-    /** Linked creators; empty in backups before version 2. */
-    val creators: List<BCreator> = emptyList(),
+    /** Media links; empty in backups before version 3. */
+    val mediaLinks: List<BMediaLink> = emptyList(),
 )
 
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name)
@@ -304,15 +320,15 @@ internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
 )
 
-internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedMember>): List<BCreator> {
+internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMember>): List<BMediaLink> {
     val byLink = members.groupBy { it.linkId }
-    return creators.map { c ->
-        BCreator(
-            name = c.name,
-            avatar = if (c.avatarSource != null && c.avatarCreatorId != null) BKey(c.avatarSource, c.avatarCreatorId) else null,
-            createdAtMillis = c.createdAtMillis,
-            members = byLink[c.id].orEmpty().sortedBy { it.position }.map { BKey(it.source, it.creatorId) },
-            preferredSource = c.preferredSource,
+    return links.map { l ->
+        BMediaLink(
+            name = l.name,
+            createdAtMillis = l.createdAtMillis,
+            preferredSource = l.preferredSource,
+            avatar = l.avatarKey?.let { BMemberKey(it.source, it.kind, it.refId) },
+            members = byLink[l.id].orEmpty().sortedBy { it.position }.map { BMember(it.source, it.kind, it.refId, it.name, it.avatar, it.url, it.type) },
         )
     }
 }
@@ -352,7 +368,7 @@ private suspend fun Library.readBackupTables(): Backup {
         watchSessions = db.watchSessions().list().map { it.toWire() },
         bookmarks = db.bookmarks().list().map { it.toWire() },
         tracked = db.tracked().list().map { it.toWire() },
-        creators = creatorsToWire(db.creators().list(), db.creators().listMembers()),
+        mediaLinks = mediaLinksToWire(db.mediaLinks().list(), db.mediaLinks().listMembers()),
     )
 }
 
@@ -400,7 +416,7 @@ public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = de
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
 
-/** Replaces subscriptions, groups, linked creators, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, media links, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
     val b = preview.backup
     var dropped = 0
@@ -422,15 +438,15 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             for ((id, g) in restored) {
                 db.groups().addExclusions(g.excludes.mapNotNull { byName[it.lowercase()] }.filter { it != id }.distinct().map { GroupExclusion(id, it) })
             }
-            db.creators().deleteAll()
-            val linked = mutableSetOf<SubKey>()
-            for (c in b.creators) {
-                // why: a subscription is in at most one creator and a creator has one per source, so a member breaking either is dropped
-                val keys = c.members.map { SubKey(it.source, it.creatorId) }.filter { it in present && it !in linked }.distinctBy { it.source }
-                if (keys.size < 2) continue
-                linked += keys
-                val id = db.creators().insert(LinkedCreator(name = c.name, avatarSource = c.avatar?.source, avatarCreatorId = c.avatar?.creatorId, createdAtMillis = c.createdAtMillis, preferredSource = c.preferredSource))
-                db.creators().putMembers(keys.mapIndexed { i, k -> LinkedMember(id, k.source, k.creatorId, i) })
+            db.mediaLinks().deleteAll()
+            for (l in b.mediaLinks) {
+                // why: members need no subscription (ADR 0071), but a link keeps each member once and needs two of them
+                val members = l.members.distinctBy { Triple(it.source, it.kind, it.refId) }
+                if (members.size < 2) continue
+                val id = db.mediaLinks().insert(
+                    MediaLink(name = l.name, avatarSource = l.avatar?.source, avatarKind = l.avatar?.kind, avatarRefId = l.avatar?.refId, createdAtMillis = l.createdAtMillis, preferredSource = l.preferredSource),
+                )
+                db.mediaLinks().addMembers(members.mapIndexed { i, m -> MediaLinkMember(id, m.source, m.kind, m.refId, m.name, m.avatar, m.url, m.type, i) })
             }
             dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
             db.settings().deleteSynced()

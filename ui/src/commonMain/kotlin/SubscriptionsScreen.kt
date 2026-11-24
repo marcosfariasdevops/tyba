@@ -103,8 +103,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.setGroupsOfAll
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionRow
-import io.gitlab.marcosfariasdev.tyba.core.library.CreatorView
-import io.gitlab.marcosfariasdev.tyba.core.library.creatorLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.core.library.linkSuggestions
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -131,7 +131,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val shell = LocalShell.current
     var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }
     var linkFor by remember { mutableStateOf<Subscription?>(null) }
-    val links by remember { library.creatorLinks() }.collectAsState(null)
+    val links by remember { library.mediaLinks() }.collectAsState(null)
     val suggestions by remember { library.linkSuggestions() }.collectAsState(emptyList())
     var suggesting by remember { mutableStateOf(false) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
@@ -141,7 +141,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
 
     val subs = loaded.orEmpty()
     val shown = filter.shown(subs, grouped, categoriesOf)
-    val rows = remember(shown, links) { links?.let { subscriptionRows(shown, it) } }
+    val rows = remember(shown, links) { links?.let { subscriptionRows(shown, it, unfiltered = shown.size == subs.size) } }
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
     val latestRows by rememberUpdatedState(rows.orEmpty())
     LaunchedEffect(gridState) {
@@ -204,15 +204,15 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                 }
                             }
                             is SubscriptionRow.Linked -> {
-                                val c = row.creator
+                                val c = row.link
                                 val open = { shell.nav.openCreator(CreatorRoute(c.id, c.name)) }
                                 Box {
                                     CreatorEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
                                     DropdownMenu(menu, { menu = false }) {
-                                        DropdownMenuItem({ Text(stringResource(Res.string.creator_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
+                                        DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
                                         DropdownMenuItem(
                                             { Text(stringResource(Res.string.subs_groups_menu)) },
-                                            { menu = false; groupsFor = c.keys },
+                                            { menu = false; groupsFor = c.followed.map { it.key } },
                                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
                                         )
                                     }
@@ -299,9 +299,8 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             { dismiss(); onGroups() },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
         )
-        // why: a series is never part of a linked creator (ADR 0066)
-        if (sub.kind != SubscriptionKind.SERIES) DropdownMenuItem(
-            { Text(stringResource(Res.string.creator_link_menu)) },
+        DropdownMenuItem(
+            { Text(stringResource(Res.string.media_link_menu)) },
             { dismiss(); onLink() },
             leadingIcon = { Icon(Icons.Default.Link, null) },
         )
@@ -360,13 +359,13 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
     trailing = categories?.let { { CategoryIcons(it) } },
 )
 
-/** A linked creator in the list: its avatar and name, and its members' source icons where a channel shows its source. */
+/** A media link in the list: its avatar and name, and its members' source icons where a channel shows its source. */
 @Composable
-private fun CreatorEntry(library: Library, c: CreatorView, list: Boolean, gestures: Modifier) {
+private fun CreatorEntry(library: Library, c: MediaLinkView, list: Boolean, gestures: Modifier) {
     val line = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             SourceIcons(library, c.sources)
-            Text(stringResource(Res.string.creator_sources, c.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(stringResource(Res.string.media_link_sources, c.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
     if (list) GridListItem(

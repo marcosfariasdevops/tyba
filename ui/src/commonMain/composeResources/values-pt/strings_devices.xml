@@ -51,7 +51,7 @@
     <string name="sync_type_settings">Configurações</string>
     <string name="sync_type_settings_hint">Suas preferências, não as próprias deste dispositivo</string>
     <string name="sync_type_subscriptions">Inscrições e grupos</string>
-    <string name="sync_type_subscriptions_hint">Com criadores vinculados</string>
+    <string name="sync_type_subscriptions_hint">Com vínculos de mídia</string>
     <string name="sync_type_playlists">Playlists e marcadores</string>
     <string name="sync_type_playlists_hint">Com pastas e exclusões</string>
     <string name="sync_type_history">Histórico e progresso</string>
