@@ -15,6 +15,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.IntOffset
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentChapters
+import io.gitlab.marcosfariasdev.tyba.core.player.chaptersInComment
+import io.gitlab.marcosfariasdev.tyba.core.player.commentTimes
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -69,7 +92,12 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     order: CommentOrder = CommentOrder.LIKED,
     onOrder: (CommentOrder) -> Unit = {},
     offered: List<CommentSort> = emptyList(),
+    /** The comment whose chapters stand in for the item's, if any; [onUseChapters] puts a comment's chapters in, [onStopChapters] takes them out. */
+    chapters: CommentChapters? = null,
+    onUseChapters: (Comment, List<Chapter>) -> Unit = { _, _ -> },
+    onStopChapters: () -> Unit = {},
 ) {
+    val use = ChaptersUse(chapters, onUseChapters, onStopChapters)
     val state by threads.state.collectAsState()
     val scope = rememberCoroutineScope()
     val prefetch = with(LocalDensity.current) { PREFETCH_DISTANCE.roundToPx() }
@@ -81,6 +109,7 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     }
     val context = LinkContext(item.source, item.sourceId)
     Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        if (chapters != null) ChaptersBanner(chapters, onStopChapters)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             CommentOrder.entries.forEach { o ->
                 FilterChip(o == order, { onOrder(o) }, { Text(stringResource(orderName(o))) })
@@ -89,7 +118,7 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
         val shown = orderThreads(state.threads, order, offered)
         shown.forEach { t ->
             key(t.comment.id) {
-                ThreadView(t, context, item, onSeek, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
+                ThreadView(t, context, item, onSeek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
             }
         }
         Footer(
@@ -127,9 +156,9 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, noneHearte
 }
 
 @Composable
-private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, onToggle: () -> Unit, onMore: () -> Unit) {
+private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, onToggle: () -> Unit, onMore: () -> Unit) {
     Column {
-        CommentView(t.comment, context, item, onSeek)
+        CommentView(t.comment, context, item, onSeek, use)
         val count = t.comment.replies
         if (t.comment.repliesCursor != null) {
             TextButton(onToggle, Modifier.padding(start = 44.dp)) {
@@ -142,7 +171,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
         }
         if (t.expanded) {
             Column(Modifier.padding(start = 44.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                t.replies.forEach { CommentView(it, context, item, onSeek, reply = true) }
+                t.replies.forEach { CommentView(it, context, item, onSeek, use, reply = true) }
                 when {
                     t.loadingReplies -> LoadingIndicator(Modifier.size(32.dp))
                     t.repliesFailed -> TextButton(onMore) { Text(stringResource(Res.string.player_retry)) }
@@ -154,10 +183,13 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
 }
 
 @Composable
-private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, reply: Boolean = false) {
+private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, reply: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val name = c.author?.name.orEmpty()
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val listed = remember(c.text) { chaptersInComment(c.text) }
+    val chapters = listed?.mapIndexed { i, ch -> if (ch.title.isBlank()) ch.copy(title = stringResource(Res.string.comments_chapter_numbered, i + 1)) else ch }
+    val using = use.current?.commentId == c.id
+    CommentMenuArea(c, chapters, using, use, onSeek) { Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Avatar(name, c.author?.avatar, if (reply) 28.dp else 36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Surface(
@@ -186,6 +218,70 @@ private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek
                 c.likes?.let { Text(stringResource(Res.string.channel_post_likes, compactCount(it)), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = muted) }
                 if (c.hearted) Icon(Icons.Default.Favorite, stringResource(Res.string.comments_hearted), Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
             }
+            if (chapters != null) {
+                if (using) FilledTonalButton(use.onStop) { Text(stringResource(Res.string.comments_stop_chapters)) }
+                else OutlinedButton({ use.onUse(c, chapters) }) { Text(pluralStringResource(Res.plurals.comments_use_n_chapters, chapters.size, chapters.size)) }
+            }
+        }
+    } }
+}
+
+/** What the comments below do with chapters: which comment's are in use, and how to put a comment's in or take them out. */
+private class ChaptersUse(val current: CommentChapters?, val onUse: (Comment, List<Chapter>) -> Unit, val onStop: () -> Unit)
+
+@Composable
+private fun ChaptersBanner(using: CommentChapters, onStop: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().testTag("chapters-banner"), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+        Row(Modifier.padding(start = Spacing.md, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp))
+            Text(
+                pluralStringResource(Res.plurals.comments_chapters_from, using.chapters.size, using.chapters.size, using.author),
+                Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.labelLarge,
+            )
+            TextButton(onStop) { Text(stringResource(Res.string.player_undo)) }
         }
     }
 }
+
+/** Right-click (desktop) or long-press on [c] opens a menu at the pointer: use its [chapters] (or stop), jump to the times it names, copy its text. */
+@Composable
+private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean, use: ChaptersUse, onSeek: (Long) -> Unit, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var at by remember { mutableStateOf(Offset.Zero) }
+    val clipboard = LocalClipboardManager.current
+    val times = remember(c.text) { commentTimes(c.text).take(MENU_TIMES) }
+    Box(
+        Modifier
+            .pointerInput(c.id) {
+                awaitEachGesture {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                        e.changes.forEach { it.consume() }
+                        at = e.changes.first().position
+                        open = true
+                    }
+                }
+            }
+            .pointerInput(c.id) { detectTapGestures(onLongPress = { at = it; open = true }) },
+    ) {
+        content()
+        // why: a 1 px anchor at the pointer, so the menu opens where the click was and flips around that point, not around the whole comment
+        Box(Modifier.offset { IntOffset(at.x.toInt(), at.y.toInt()) }.size(1.dp)) {
+            DropdownMenu(open, { open = false }) {
+                if (using) DropdownMenuItem({ Text(stringResource(Res.string.comments_stop_chapters)) }, { open = false; use.onStop() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) })
+                else DropdownMenuItem(
+                    { Text(if (chapters == null) stringResource(Res.string.comments_use_chapters_none) else stringResource(Res.string.comments_use_chapters, chapters.size)) },
+                    { open = false; chapters?.let { use.onUse(c, it) } },
+                    enabled = chapters != null,
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) },
+                )
+                times.forEach { s ->
+                    DropdownMenuItem({ Text(stringResource(Res.string.comments_jump_to, formatTime(s * 1000))) }, { open = false; onSeek(s * 1000) }, leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
+                }
+                DropdownMenuItem({ Text(stringResource(Res.string.comments_copy_text)) }, { open = false; clipboard.setText(AnnotatedString(c.text)) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
+            }
+        }
+    }
+}
+
+private const val MENU_TIMES = 3

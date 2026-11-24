@@ -21,4 +21,16 @@
     <string name="comments_order_recent">最新</string>
     <string name="comments_order_hearted">创作者点赞</string>
     <string name="comments_order_hearted_none">没有创作者点赞的评论</string>
+    <string name="comments_use_chapters">用作章节 (%1$d)</string>
+    <string name="comments_use_chapters_none">用作章节 (未找到时间轴)</string>
+    <string name="comments_stop_chapters">停止使用章节</string>
+    <string name="comments_jump_to">跳到 %1$s</string>
+    <string name="comments_copy_text">复制文本</string>
+    <plurals name="comments_use_n_chapters">
+        <item quantity="other">使用 %1$d 个章节</item>
+    </plurals>
+    <plurals name="comments_chapters_from">
+        <item quantity="other">来自 %2$s 的 %1$d 个章节</item>
+    </plurals>
+    <string name="comments_chapter_numbered">第 %1$d 章</string>
 </resources>

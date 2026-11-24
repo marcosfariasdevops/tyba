@@ -431,6 +431,23 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             settle(); expectText("Most liked"); click("2 replies"); settle()
             onNodeWithText("Same here lol", substring = true).performScrollTo(); settle()
         }
+        if (sizeName == "desktop") shot("player-seek-heat") { e ->
+            fcOpen(e, "up1", CommentsMode.PANEL, atTwo)
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().any { it.boundsInRoot.top > 400 } }
+            settle(1000)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(500f, 300f)) }; settle(300)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(117f, 533f)) }; settle(400)
+        }
+        if (sizeName == "desktop") shot("player-comment-chapters") { e ->
+            fcOpen(e, "up1", CommentsMode.PANEL, atTwo)
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().any { it.boundsInRoot.top > 400 } }
+            val tab = onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().first { it.boundsInRoot.top > 400 }.boundsInRoot.center
+            onAllNodes(isRoot()).onFirst().performMouseInput { click(tab) }
+            settle(); expectText("Use 8 chapters"); click("Use 8 chapters"); settle()
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(500f, 600f)); scroll(-5000f) }; settle(500)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(500f, 300f)) }; settle(300)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(300f, 533f)) }; settle(400)
+        }
         failures.forEach { println("SHOT FAILED $it") }
         work.deleteRecursively()
         check(failures.isEmpty()) { "${failures.size} shots failed" }

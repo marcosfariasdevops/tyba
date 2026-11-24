@@ -14,6 +14,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.ComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentChapters
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -133,5 +141,80 @@ class CommentsBelowTest {
         waitForIdle()
         onNodeWithText("loved one").assertExists()
         onNodeWithText("plain one").assertDoesNotExist()
+    }
+
+    private val timeline = Comment("tl", "Timeline\n0:00 Intro\n1:00 Middle\n2:00 End", CreatorRef("UC1", "@alice"), likes = 9)
+    private val plain = Comment("pl", "love 1:30 so much", CreatorRef("UC2", "@bob"))
+
+    @Composable
+    private fun Chapters(comments: List<Comment>, onSeek: (Long) -> Unit = {}) {
+        var using by remember { mutableStateOf<CommentChapters?>(null) }
+        val feed = mapOf<String?, Page<Comment>>(null to Page(comments))
+        Page {
+            CommentsBelow(
+                threads(testLibrary()) { feed.getValue(it) }, item, onSeek, it, chapters = using,
+                onUseChapters = { c, list -> using = CommentChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = { using = null },
+            )
+        }
+    }
+
+    private fun ComposeUiTest.rightClick(text: String) {
+        waitUntil { runCatching { onNodeWithText(text, substring = true).assertExists() }.isSuccess }
+        onNodeWithText(text, substring = true).performMouseInput { rightClick() }
+    }
+
+    @Test fun rightClickOpensTheMenuWithChaptersJumpsAndCopy() = runComposeUiTest {
+        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline)) } }
+        rightClick("0:00 Intro")
+        onNodeWithText("Use as chapters (3)").assertIsEnabled()
+        onNodeWithText("Jump to 0:00").assertExists()
+        onNodeWithText("Jump to 1:00").assertExists()
+        onNodeWithText("Jump to 2:00").assertExists()
+        onNodeWithText("Copy text").assertExists()
+    }
+
+    @Test fun aLongPressOpensTheSameMenu() = runComposeUiTest {
+        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline)) } }
+        waitUntil { runCatching { onNodeWithText("0:00 Intro", substring = true).assertExists() }.isSuccess }
+        onNodeWithText("0:00 Intro", substring = true).performTouchInput { longClick() }
+        onNodeWithText("Use as chapters (3)").assertExists()
+    }
+
+    @Test fun withoutATimelineUseAsChaptersIsDisabled() = runComposeUiTest {
+        setContent { TestHost(testLibrary()) { Chapters(listOf(plain)) } }
+        rightClick("love")
+        onNodeWithText("Use as chapters (no timeline found)").assertIsNotEnabled()
+        onNodeWithText("Jump to 1:30").assertExists()
+        onNodeWithText("Use 3 chapters").assertDoesNotExist()
+    }
+
+    @Test fun jumpToSeeksToTheTimestamp() = runComposeUiTest {
+        val seeks = mutableListOf<Long>()
+        setContent { TestHost(testLibrary()) { Chapters(listOf(plain)) { seeks += it } } }
+        rightClick("love")
+        onNodeWithText("Jump to 1:30").performClick()
+        assertEquals(listOf(90_000L), seeks)
+    }
+
+    @Test fun usingFromTheMenuShowsTheBannerAndUndoRemovesIt() = runComposeUiTest {
+        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline)) } }
+        rightClick("0:00 Intro")
+        onNodeWithText("Use as chapters (3)").performClick()
+        onNodeWithText("3 chapters from @alice").assertExists()
+        onNodeWithText("Stop using chapters").assertExists()
+        onNodeWithText("Undo").performClick()
+        onNodeWithText("3 chapters from @alice").assertDoesNotExist()
+        onNodeWithText("Use 3 chapters").assertExists()
+    }
+
+    @Test fun theButtonUnderAChapterListUsesAndStops() = runComposeUiTest {
+        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline, plain)) } }
+        waitUntil { runCatching { onNodeWithText("Use 3 chapters").assertExists() }.isSuccess }
+        onNodeWithText("Use 3 chapters").performClick()
+        onNodeWithText("3 chapters from @alice").assertExists()
+        onNodeWithText("Use 3 chapters").assertDoesNotExist()
+        onNodeWithText("Stop using chapters").performClick()
+        onNodeWithText("3 chapters from @alice").assertDoesNotExist()
+        onNodeWithText("Use 3 chapters").assertExists()
     }
 }

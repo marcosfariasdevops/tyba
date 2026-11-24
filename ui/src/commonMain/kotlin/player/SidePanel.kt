@@ -126,7 +126,7 @@ internal fun SidePanel(
     val entries by player.library.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     val queueFeedback = LocalQueueFeedback.current
-    val chapters = n.detail?.chapters.orEmpty()
+    val chapters = n.chapters
     val upNext = rememberUpNext(n.detail, n.item.source)
     val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
