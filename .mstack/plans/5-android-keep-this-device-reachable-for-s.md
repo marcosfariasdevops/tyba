@@ -1,7 +1,7 @@
 # Android: keep this device reachable for sync and relay
 
-Issue: #73 (https://gitlab.com/marcosFariasDev/tyba/-/work_items/73)
-Branch: `feat/73-android-reachable`
+Issue: #5 (http://localhost:3000/marcosfariasdev/tyba/issues/5)
+Branch: `feat/5-android-reachable`
 
 ## Goal
 An Android device can stay a live member of the sync group (and a relay, ADR 0037) while the app is in the background.
