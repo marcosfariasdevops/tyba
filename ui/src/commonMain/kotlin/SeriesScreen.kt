@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.OpensIn
+import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.SeriesInfo
@@ -142,9 +143,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         val width = maxWidth
         // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
-        val scroll = rememberBarScroll(BarKind.Medium)
+        val seriesDensity by remember { library.density(LayoutScreen.SERIES) }.collectAsState(null)
+        val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
+            // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
+            AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
+                if (!body.comic) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                 sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                 OverflowAction { close -> OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true } }
             }
@@ -162,7 +166,6 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             (series?.poster ?: route.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                         }
                         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                            Text(series?.title ?: route.title.orEmpty(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             listOfNotNull(series?.year?.toString(), series?.genres?.joinToString(", ")?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -195,8 +198,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
-                // why: entries are always rows, so the page has no View button
-                val layout = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
+                val layout = if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
@@ -262,13 +264,20 @@ internal class SeriesBody(
     private val library: Library,
     val source: String,
     val info: SeriesInfo?,
+    /** The series opens in the reader (a comic): every section shows under its own header, with portrait cards. */
+    val comic: Boolean,
     val sections: List<Section>,
     val section: Section?,
     val terms: Terms,
     private val pages: MutableMap<String, SectionPage>,
     val progress: Map<String, HistoryEntry>,
     val select: (String) -> Unit,
+    /** Fetches section [Section]'s first page unless this reload already has it. */
+    val load: suspend (Section) -> Unit,
 ) {
+    /** What is loaded of section [id]; null until its first page arrives. */
+    fun pageOf(id: String): SectionPage? = pages[id]
+
     /** The open section's entries so far; null until they first load. */
     internal val page: SectionPage? get() = section?.let { pages[it.id] }
 
@@ -336,11 +345,13 @@ internal fun rememberSeriesBody(
     }
     val loadedIds = sections.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
     val progress by remember(source, loadedIds) { library.seriesProgress(source, loadedIds) }.collectAsState(emptyMap())
-    return SeriesBody(library, source, info, sections, section, terms, pages, progress) { savedSection = it }
+    val comic = (series?.type ?: fallbackType)?.opensIn == OpensIn.READER
+    return SeriesBody(library, source, info, comic, sections, section, terms, pages, progress, { savedSection = it }) { s -> series?.let { fetch(it, s) } }
 }
 
-/** [b]'s section tabs and entries, as rows of a [MediaGrid]; entries are always rows. */
+/** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic lists every section instead ([comicSections]). */
 internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
+    if (b.comic) return comicSections(b, layout, open)
     val sections = b.sections
     val section = b.section
     val page = b.page
@@ -385,6 +396,59 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (
             if (more != null && section != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                 LaunchedEffect(more) { b.more(section.id) }
+                Box(Modifier.fillMaxWidth().height(48.dp))
+            }
+        }
+    }
+}
+
+/** The grid of a comic's chapters: portrait cards about [COMIC_CARD] wide, at least two across. */
+@Composable
+internal fun comicLayout(width: Dp): GridLayout =
+    GridLayout(FeedDensity.AUTO, width, margin = LocalGridMargin.current, fixedColumns = (width / COMIC_CARD).toInt().coerceAtLeast(2))
+
+private val COMIC_CARD = 120.dp
+
+/**
+ * A comic's sections one after another, each under its header, its chapters as portrait cards. A section's first page is fetched once its
+ * place in the grid comes into view, and its next pages as its end does, so a long series loads as it is read down.
+ */
+private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
+    val terms = b.terms
+    val sections = b.sections
+    if (b.info == null) return loadingSkeletons(layout, layout.columns * 2)
+    if (sections.isEmpty()) return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+        EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+    }
+    sections.forEachIndexed { i, s ->
+        if (sections.size > 1) sectionHeader("section/${s.id}", layout) { s.title.ifBlank { sectionName(terms.section, s.number ?: i + 1) } }
+        val page = b.pageOf(s.id)
+        if (page == null) {
+            item(key = "load/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                LaunchedEffect(s.id) { b.load(s) }
+                Box(Modifier.fillMaxWidth().height(1.dp))
+            }
+            items(layout.columns, key = { "skeleton/${s.id}/$it" }, contentType = { "skeleton" }) { SkeletonCard() }
+            return@forEachIndexed
+        }
+        page.error?.let { msg ->
+            item(key = "error/${s.id}", span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+            }
+        }
+        items(page.items, key = { "${s.id}/${it.itemId}" }, contentType = { "entry" }) { play ->
+            val seen = b.progress[play.itemId]
+            MediaEntry(
+                play, { open(play) }, layout,
+                meta = listOfNotNull(play.entry?.let { entryLabel(terms, null, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
+                progress = seen?.let { it.progress.fraction },
+                creatorLink = false,
+                portrait = true,
+            )
+        }
+        page.next?.let { more ->
+            item(key = "more/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                LaunchedEffect(more) { b.more(s.id) }
                 Box(Modifier.fillMaxWidth().height(48.dp))
             }
         }

@@ -60,6 +60,7 @@ private val LayoutScreen.catalogueEntry: Setting
         LayoutScreen.PLAYLIST -> Setting.appearanceScreenPlaylist
         LayoutScreen.SUBSCRIPTIONS -> Setting.appearanceScreenSubscriptions
         LayoutScreen.GROUPS -> Setting.appearanceScreenGroups
+        LayoutScreen.SERIES -> Setting.appearanceScreenSeries
     }
 
 @Composable
