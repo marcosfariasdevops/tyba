@@ -40,7 +40,7 @@ Some sources publish works made of images: manga, manhwa and webtoons, comics. A
   - Tall pages (taller than about 2.5 times their width) are cut into slices of at most 4096 px, each decoded at the column width. Coil alone squashes an 800x30000 strip to 109x4096, which cannot be read.
 
 ### Left for later
-- Chapter downloads (N images per chapter, a new download kind) get their own issue.
+- Chapter downloads (N images per chapter) got their own issue and are done: see [0079](0079-comic-chapter-downloads.md).
 - Animated GIF and WebP show their first frame on desktop, where Coil only animates on Android.
 - AVIF and JPEG XL do not decode on desktop (Skiko 0.150.2). Such a page shows "This image format is not supported here".
 
@@ -55,3 +55,6 @@ Some sources publish works made of images: manga, manhwa and webtoons, comics. A
 - A new dependency: zoomimage and its core modules. The reader is the only screen that uses it.
 - Every `when` over `ContentType` handles `COMIC`: type filters, icons, rows, and opening an item.
 - Android is checked on a device during the reader work. The spike ran on desktop only.
+
+## Addendum 2026-11-24: chapter downloads
+- Chapters now download for offline reading, and `chapterPages` reads the downloaded pages first. See [0079](0079-comic-chapter-downloads.md).

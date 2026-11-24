@@ -155,3 +155,7 @@ _Avoid_: capabilities, type flags
 **Section walk**:
 Moving through a series' entries across pages and sections: the loaded entries, the next page, the next and previous entry, and whether an entry is the last. The player, the series page and the reader share one.
 _Avoid_: episode pager, season cursor
+
+**Chapter download**:
+A comic chapter saved for offline reading: a folder of page files with a `pages.json`, tracked by one manual download row with pages done and page count. The reader reads it before the network (ADR 0079).
+_Avoid_: chapter archive, page cache
