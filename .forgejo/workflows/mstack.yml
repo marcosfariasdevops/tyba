@@ -66,6 +66,8 @@ jobs:
           else
             mstack check --all
           fi
+      - name: desktop-libs
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 >/dev/null
       - name: gradle
         run: ./gradlew check
 
