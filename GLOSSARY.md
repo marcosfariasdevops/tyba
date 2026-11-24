@@ -32,20 +32,20 @@ _Avoid_: priority, channel rank
 The ready-to-draw result of a Watch stats period: bar buckets (days or months), the average, the top-5-plus-Other breakdown and percentages that sum to 100.
 _Avoid_: stats model
 
-**Linked creator**:
-One person or channel followed on several sources: two or more subscriptions the user linked (by hand or from a Suggested link), shown as one row and one page. Each member stays a subscription.
-_Avoid_: merged subscription, channel group
+**Media link**:
+Two or more channels or series, on any sources and of any types, followed or not, that the user joined into one row and one page: a creator's channels, a series and its comic adaptation, one work on two sources. Each member stays what it was; a member can be in several media links.
+_Avoid_: linked creator, merged subscription, franchise, bundle, collection
 
 **Copy**:
-One of a Linked creator's uploads of the same video on different sources (similar title, duration within 2 s, published within 3 days). The Feed shows one copy, from the Preferred source.
+One of a Media link's uploads of the same thing on different sources: a video with a similar title, duration within 2 s and published within 3 days, or an entry with the same number in two series of the same type. The Feed shows one copy, from the Preferred source. An adaptation is not a copy.
 _Avoid_: duplicate, mirror
 
 **Preferred source**:
-The source a Linked creator's copies play from: the creator's own pick, else the first in the Source order.
+The source a Media link's copies play from: the media link's own pick, else the first in the Source order.
 _Avoid_: main source, default source
 
 **Suggested link**:
-Two subscriptions on different sources with similar names and 3 or more matching videos, offered for the user to link or dismiss; never linked by itself.
+Two subscriptions offered for the user to join into a Media link or dismiss: channels on different sources with similar names and 3 or more matching videos, or series with similar titles. Never linked by itself.
 _Avoid_: auto-link, match
 
 **Upload cadence**:
