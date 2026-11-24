@@ -82,6 +82,14 @@ class ItemActionsTest {
         assertTrue(itemActions(item(ContentType.COMIC), menu, ItemState(downloadKnown = true)).none { it is Download })
     }
 
+    @Test fun anUnavailableChapterOffersOnlyWhatWorksOnItsPage() {
+        val unavailable = item(ContentType.COMIC).copy(unavailable = "Removed")
+        assertEquals(
+            listOf(ItemAction.HideChannel) + off() + listOf(ItemAction.SaveToPlaylist, ItemAction.OpenInBrowser),
+            itemActions(unavailable, menu, ItemState(canHide = true)),
+        )
+    }
+
     @Test fun downloadedItemOffersNoDownloadInTheMenu() {
         for (s in listOf(DownloadStatus.DONE, DownloadStatus.QUEUED, DownloadStatus.FAILED)) {
             assertTrue(itemActions(item(), menu, ItemState(download = row(s))).none { it is Download }, "$s")

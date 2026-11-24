@@ -10,4 +10,9 @@
     <string name="series_open">前往剧集</string>
     <string name="series_read_first">阅读 %1$s</string>
     <string name="series_read">阅读</string>
+    <string name="series_views">%1$s 次浏览</string>
+    <string name="series_likes">%1$s 个赞</string>
+    <string name="series_comments">%1$s 条评论</string>
+    <string name="series_unavailable">不可用</string>
+    <string name="series_unavailable_reason">不可用：%1$s</string>
 </resources>

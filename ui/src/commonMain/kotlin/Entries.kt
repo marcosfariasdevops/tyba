@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.defaultEntryTerm
@@ -108,3 +109,26 @@ internal fun pageProgress(e: HistoryEntry?): String? {
     val label = e?.progress?.pageLabel ?: return null
     return stringResource(Res.string.reader_page_progress, label.page, label.count)
 }
+
+/** The counts a source shows for an entry, as one line: "1.2K views · 34 likes · 12 comments"; null when it shows none (API 1.29.0). */
+@Composable
+internal fun entryStats(stats: ItemStats?): String? {
+    if (stats == null) return null
+    return listOfNotNull(
+        stats.views?.let { stringResource(Res.string.series_views, compactCount(it)) },
+        stats.likes?.let { stringResource(Res.string.series_likes, compactCount(it)) },
+        stats.comments?.let { stringResource(Res.string.series_comments, compactCount(it)) },
+    ).joinToString(" · ").ifEmpty { null }
+}
+
+/**
+ * The line under an entry's title: why the source cannot open it, then the counts it shows (API 1.29.0). Null when it has neither.
+ * The item stays listed; the app tells the reason when a tap is refused.
+ */
+@Composable
+internal fun entryStatus(item: PlayItem): String? = listOfNotNull(
+    item.unavailable?.let { reason ->
+        if (reason.isBlank()) stringResource(Res.string.series_unavailable) else stringResource(Res.string.series_unavailable_reason, reason)
+    },
+    entryStats(item.stats),
+).joinToString(" · ").ifEmpty { null }

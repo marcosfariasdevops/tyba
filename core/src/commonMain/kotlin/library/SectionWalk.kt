@@ -50,40 +50,63 @@ public class SectionWalk(private val library: Library, public val source: String
         return SectionWalk(library, source, ref, items + page.items, page.nextCursor)
     }
 
-    /** The entry after [id]: the loaded list, else the next page, else the first entry of the next non-empty section. Null at the end or when [id] is not loaded. */
+    /**
+     * The entry after [id]: the loaded list, else the next page, else the first entry of the next non-empty section. Entries the source lists
+     * unavailable are passed over (API 1.29.0), so the reader and the player never land on one. Null at the end or when [id] is not loaded.
+     */
     public suspend fun next(id: String): Item? {
         val at = items.indexOfFirst { it.id == id }
         if (at < 0) return null
-        items.getOrNull(at + 1)?.let { return it }
         // why: the entry ended the last page read, so the next one is first on the page after it, not in the next section
-        if (cursor != null) return more().items.getOrNull(at + 1)
+        var from = this
+        var pages = 0
+        while (true) {
+            from.items.drop(at + 1).firstOrNull { it.openable }?.let { return it }
+            if (from.cursor == null || ++pages >= WALK_MAX_PAGES) break
+            from = from.more()
+        }
         val sections = sections()
         val here = sections.indexOfFirst { it.id == sectionId }
         if (here < 0) return null
         for (s in sections.drop(here + 1)) {
-            neighbour(s.id, s.number).fetch { false }.items.firstOrNull()?.let { return it }
+            var walk = neighbour(s.id, s.number).fetch { false }
+            var page = 0
+            while (true) {
+                walk.items.firstOrNull { it.openable }?.let { return it }
+                if (walk.cursor == null || ++page >= WALK_MAX_PAGES) break
+                walk = walk.more()
+            }
         }
         return null
     }
 
-    /** The entry before [id]: the loaded list, else the last entry of the previous non-empty section. Null at the start or when [id] is not loaded. */
+    /**
+     * The entry before [id]: the loaded list, else the last entry of the previous non-empty section, passing over unavailable entries.
+     * Null at the start or when [id] is not loaded.
+     */
     public suspend fun previous(id: String): Item? {
         val at = items.indexOfFirst { it.id == id }
         if (at < 0) return null
-        if (at > 0) return items[at - 1]
+        items.take(at).lastOrNull { it.openable }?.let { return it }
         val sections = sections()
         val here = sections.indexOfFirst { it.id == sectionId }
         if (here < 0) return null
         for (s in sections.take(here).asReversed()) {
-            neighbour(s.id, s.number).fetch { false }.items.lastOrNull()?.let { return it }
+            var walk = neighbour(s.id, s.number).fetch { false }
+            var page = 0
+            while (true) {
+                walk.items.lastOrNull { it.openable }?.let { return it }
+                if (walk.cursor == null || ++page >= WALK_MAX_PAGES) break
+                walk = walk.more()
+            }
         }
         return null
     }
 
-    /** True when [id] is the last loaded entry, nothing more is paged, and the section is the series' last. */
+    /** True when nothing openable follows [id], nothing more is paged, and the section is the series' last. */
     public suspend fun isLast(id: String): Boolean {
         val at = items.indexOfFirst { it.id == id }
-        return at >= 0 && at == items.lastIndex && cursor == null && sections().lastOrNull()?.id.let { it == null || it == sectionId }
+        return at >= 0 && items.drop(at + 1).none { it.openable } && cursor == null && sections().lastOrNull()?.id.let { it == null || it == sectionId }
     }
 
     private suspend fun sections() = library.seriesInfo(source, ref.seriesId).series.sections
@@ -93,6 +116,9 @@ public class SectionWalk(private val library: Library, public val source: String
 
 // why: a source may leave the entry out of its items; the section's ref stands in, and a source's own is never overwritten
 internal fun Item.withEntry(ref: EntryRef): Item = if (entry != null) this else copy(entry = ref)
+
+/** Whether the source can open this entry (API 1.29.0): an unavailable one is listed but skipped by navigation. */
+internal val Item.openable: Boolean get() = unavailable == null
 
 /**
  * The entry after [currentId] in the section [ref] names, else the first entry of the next section in [io.gitlab.marcosfariasdev.tyba.extensionapi.Series.sections]

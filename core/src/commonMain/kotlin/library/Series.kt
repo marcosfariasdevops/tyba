@@ -80,7 +80,8 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
 internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
     val series = known ?: rt.series(sub.creatorId).also { keepSeriesDetails(sub, it) }
     val section = series.sections.lastOrNull() ?: return emptyList()
-    return rt.section(series.id, section.id).items.map {
+    // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
+    return rt.section(series.id, section.id).items.filter { it.unavailable == null }.map {
         it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
     }
 }

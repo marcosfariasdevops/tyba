@@ -65,6 +65,16 @@ class ReaderRoutingTest {
         assertTrue(ui.expanded)
     }
 
+    @Test fun anUnavailableChapterOpensNothingAndKeepsItsReason() {
+        val ui = testPlayerUi(testLibrary())
+        val unavailable = chapter.copy(unavailable = "Removed by the source")
+        ui.open(unavailable)
+        assertNull(ui.reading)
+        assertFalse(ui.expanded)
+        assertNull(ui.controller.nowPlaying.value)
+        assertEquals(unavailable, ui.blocked)
+    }
+
     private val series = PlayItem("s", "sr1", ContentType.VIDEO, "A series", "u", thumbnail = "art", kind = ItemKind.SERIES)
 
     @Test fun aSeriesCardOpensItsPageAndPlaysNothing() {

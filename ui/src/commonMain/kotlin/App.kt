@@ -177,6 +177,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val reduce = reduceMotion()
         val scope = rememberCoroutineScope()
         val notices = remember { Notices(SnackbarHostState(), scope) }
+        // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (ADR 0069)
+        LaunchedEffect(player.blocked) {
+            val item = player.blocked ?: return@LaunchedEffect
+            player.blocked = null
+            val reason = item.unavailable?.takeIf { it.isNotBlank() }
+            notices.show(if (reason != null) getString(Res.string.series_unavailable_reason, reason) else getString(Res.string.series_unavailable))
+        }
         val queueFeedback = remember { QueueFeedback() }
         val search = remember { BrowseSession(library, scope) }
         LaunchedEffect(library) { library.start { name, bytes -> writeAutoBackup(library, name, bytes) } }
