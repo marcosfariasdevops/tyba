@@ -295,4 +295,15 @@ class LinkSuggestionsTest {
         )
         assertEquals(listOf("Zeta", "Alpha"), lib.linkSuggestions().first().map { it.a.name })
     }
+
+    @Test fun aSeriesTypeIsItsFeedItemsMostCommonTypeElseNone() = runTest {
+        val lib = testLibrary()
+        val manga = series("hub", "manga-1")
+        val bare = series("hub", "empty-1")
+        lib.db.subscriptions().insertIgnore(listOf(manga, bare, ytAlice))
+        lib.storeFeed(listOf(entryItem(manga, "m1", 1.0, ContentType.COMIC), entryItem(manga, "m2", 2.0, ContentType.COMIC), entryItem(manga, "v1", 3.0, ContentType.VIDEO)))
+        assertEquals(ContentType.COMIC, lib.seriesTypeOf(manga.memberKey))
+        assertNull(lib.seriesTypeOf(bare.memberKey))
+        assertNull(lib.seriesTypeOf(ytAlice.memberKey))
+    }
 }

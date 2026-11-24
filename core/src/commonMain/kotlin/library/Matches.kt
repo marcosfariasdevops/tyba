@@ -291,6 +291,16 @@ private fun Library.feedChanges(): Flow<Int> = flow {
     emitAll(db.feed().observeCount().debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
 }
 
+/**
+ * Series [key]'s content type, as [seriesType] reads it: the most common type of its stored feed items, else the type cached on its
+ * member rows; null for a channel, a reference member, or a series nothing is known of.
+ */
+public suspend fun Library.seriesTypeOf(key: MemberKey): ContentType? {
+    if (key.kind != SubscriptionKind.SERIES || key.isReference) return null
+    return db.feed().recent(key.source, key.refId, SUGGEST_ITEMS).groupingBy { it.type }.eachCount().maxByOrNull { it.value }?.key
+        ?: db.mediaLinks().membersFor(key.source, key.refId).firstNotNullOfOrNull { m -> m.type.takeIf { m.kind == key.kind } }
+}
+
 /** Never suggests [s]'s pair again. */
 public suspend fun Library.dismissLinkSuggestion(s: LinkSuggestion) {
     set(DismissedLinksPref, prefValue(DismissedLinksPref) + s.key)
