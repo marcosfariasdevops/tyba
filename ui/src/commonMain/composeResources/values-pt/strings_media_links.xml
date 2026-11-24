@@ -18,14 +18,9 @@
     <string name="media_link_failed">Não foi possível vincular: %1$s</string>
     <string name="media_link_open">Abrir vínculo de mídia</string>
     <string name="media_link_part_of">No vínculo de mídia %1$s</string>
-    <string name="media_link_sources">%1$d fontes</string>
     <string name="media_link_kind_channel">Canal</string>
     <string name="media_link_member_label">%1$s, %2$s em %3$s</string>
-    <string name="media_link_open_member">Abrir página</string>
-    <string name="media_link_use_avatar">Usar esta foto</string>
     <string name="media_link_avatar">Foto</string>
-    <string name="media_link_avatar_title">Mostrar a foto de</string>
-    <string name="media_link_preferred">Fonte preferida</string>
     <string name="media_link_unlink">Remover do vínculo de mídia</string>
     <string name="media_link_unlink_title">Remover %1$s deste vínculo de mídia?</string>
     <string name="media_link_unlink_body">Seguir ou não continua igual. Um vínculo de mídia com um só membro é removido.</string>
@@ -33,7 +28,6 @@
     <string name="media_link_name">Nome</string>
     <string name="media_link_gone">Este vínculo de mídia não existe mais.</string>
     <string name="media_link_edit_members">Editar membros</string>
-    <string name="media_link_members">Membros</string>
     <string name="media_link_follow">Seguir</string>
     <string name="media_link_unfollow">Deixar de seguir</string>
     <string name="media_link_not_followed">Não seguido</string>

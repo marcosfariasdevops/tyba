@@ -18,14 +18,9 @@
     <string name="media_link_failed">Could not link: %1$s</string>
     <string name="media_link_open">Open media link</string>
     <string name="media_link_part_of">In media link %1$s</string>
-    <string name="media_link_sources">%1$d sources</string>
     <string name="media_link_kind_channel">Channel</string>
     <string name="media_link_member_label">%1$s, %2$s on %3$s</string>
-    <string name="media_link_open_member">Open page</string>
-    <string name="media_link_use_avatar">Use this avatar</string>
     <string name="media_link_avatar">Avatar</string>
-    <string name="media_link_avatar_title">Show the avatar of</string>
-    <string name="media_link_preferred">Preferred source</string>
     <string name="media_link_unlink">Remove from media link</string>
     <string name="media_link_unlink_title">Remove %1$s from this media link?</string>
     <string name="media_link_unlink_body">Following it does not change. A media link with one member left is removed.</string>
@@ -33,7 +28,6 @@
     <string name="media_link_name">Name</string>
     <string name="media_link_gone">This media link no longer exists.</string>
     <string name="media_link_edit_members">Edit members</string>
-    <string name="media_link_members">Members</string>
     <string name="media_link_follow">Follow</string>
     <string name="media_link_unfollow">Unfollow</string>
     <string name="media_link_not_followed">Not followed</string>

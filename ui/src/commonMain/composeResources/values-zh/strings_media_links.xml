@@ -18,14 +18,9 @@
     <string name="media_link_failed">无法关联：%1$s</string>
     <string name="media_link_open">打开媒体关联</string>
     <string name="media_link_part_of">在媒体关联 %1$s 中</string>
-    <string name="media_link_sources">%1$d 个来源</string>
     <string name="media_link_kind_channel">频道</string>
     <string name="media_link_member_label">%1$s，%3$s 上的%2$s</string>
-    <string name="media_link_open_member">打开页面</string>
-    <string name="media_link_use_avatar">使用此头像</string>
     <string name="media_link_avatar">头像</string>
-    <string name="media_link_avatar_title">显示谁的头像</string>
-    <string name="media_link_preferred">首选来源</string>
     <string name="media_link_unlink">从媒体关联中移除</string>
     <string name="media_link_unlink_title">将 %1$s 从此媒体关联中移除？</string>
     <string name="media_link_unlink_body">关注状态不变。只剩一个成员的媒体关联会被移除。</string>
@@ -33,7 +28,6 @@
     <string name="media_link_name">名称</string>
     <string name="media_link_gone">此媒体关联已不存在。</string>
     <string name="media_link_edit_members">编辑成员</string>
-    <string name="media_link_members">成员</string>
     <string name="media_link_follow">关注</string>
     <string name="media_link_unfollow">取消关注</string>
     <string name="media_link_not_followed">未关注</string>
