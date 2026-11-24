@@ -10,4 +10,9 @@
     <string name="series_open">Go to series</string>
     <string name="series_read_first">Read %1$s</string>
     <string name="series_read">Read</string>
+    <string name="series_views">%1$s views</string>
+    <string name="series_likes">%1$s likes</string>
+    <string name="series_comments">%1$s comments</string>
+    <string name="series_unavailable">Unavailable</string>
+    <string name="series_unavailable_reason">Unavailable: %1$s</string>
 </resources>

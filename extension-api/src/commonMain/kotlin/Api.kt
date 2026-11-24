@@ -10,7 +10,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.28.0"
+public const val API_VERSION: String = "1.29.0"
 
 @Serializable
 public enum class Capability {
@@ -262,9 +262,21 @@ public fun Series.sectionTerm(): SectionTerm = SectionTerm.entries.firstOrNull {
 public fun Series.entryTerm(): EntryTerm = EntryTerm.entries.firstOrNull { it.key == entryLabel } ?: type.defaultEntryTerm()
 
 /**
+ * The counts a source shows for an item (API 1.29.0), e.g. a chapter's views on MangaDex. A null field is a count the source does not show.
+ */
+@Serializable
+public data class ItemStats(
+    val views: Long? = null,
+    val likes: Long? = null,
+    val comments: Long? = null,
+)
+
+/**
  * One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [entry] (API 1.25.0, `episode` before) is set when it is one entry of a series.
  * API 1.28.0: [language] is the language tag of the item's text or audio (a translated chapter: its translation's); [group] is who released this
  * version (a scanlation or fansub group), so one entry number can come several times; [contentRating] is null when the source does not rate it.
+ * API 1.29.0: [stats] are the counts the source shows for the item; [unavailable] says why the source lists it but cannot open it (an empty string
+ * means unavailable without a reason), and a null value means it can open. The host keeps an unavailable entry in the list, marks it and never opens it.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -286,6 +298,8 @@ public data class Item(
     val language: String? = null,
     val group: String? = null,
     val contentRating: ContentRating? = null,
+    val stats: ItemStats? = null,
+    val unavailable: String? = null,
 )
 
 @Serializable

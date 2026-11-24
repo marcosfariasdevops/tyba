@@ -76,7 +76,10 @@
     const section = comic.sections.find((x) => x.id === sectionId);
     return { id: comic.id + "-c" + n, type: "comic", title: "Chapter " + n, url: BASE + "comic/" + comic.id + "/" + n, creator: FC,
       thumbnail: COMIC + "page-1.png", publishedAtMillis: T0 - (50 - n) * HOUR,
-      entry: { seriesId: comic.id, seriesTitle: comic.title, sectionId, section: section.number, number: n } };
+      entry: { seriesId: comic.id, seriesTitle: comic.title, sectionId, section: section.number, number: n },
+      // API 1.29.0: one chapter shows counts, one is listed but cannot open
+      ...(comic.id === "cm1" && n === 1 ? { stats: { views: 1200, likes: 34, comments: 5 } } : {}),
+      ...(comic.id === "cm2" && n === 2 ? { unavailable: "Licensed elsewhere" } : {}) };
   };
   const comicCard = (comic) => ({ id: comic.id, type: "comic", kind: "series", title: comic.title, url: BASE + "comic/" + comic.id, thumbnail: COMIC + "page-1.png", creator: FC });
   // page images by name: page-N 1000x1500, small 900x1400, spread 2000x1500 (a double-page scan), strip 800x12000, tail 800x1600

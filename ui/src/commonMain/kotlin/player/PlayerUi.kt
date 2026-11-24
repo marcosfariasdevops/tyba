@@ -21,6 +21,8 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     var reading by mutableStateOf<PlayItem?>(null)
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}
+    /** The last entry an open was refused for because its source lists it unavailable; the app tells why and clears it. */
+    var blocked: PlayItem? by mutableStateOf(null)
     init {
         // why: a queue or a handoff that reaches a comic in core comes back here, so the reader opens the same way as from a tap
         controller.unplayable = UnplayableSink { open(it) }
@@ -32,6 +34,7 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             // why: the reader covers the app full screen, so the sound of a video or song left playing would run under it
             Opening.Read -> { expanded = false; controller.engine.pause(); reading = item }
             is Opening.SeriesPage -> showSeries(opening)
+            Opening.Unavailable -> blocked = item
         }
     }
     /** Claimed links, cached for the session (ADR 0016). */

@@ -115,16 +115,18 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
         // why: a series card is not playable, so only what applies to a page is offered (ADR 0066)
         is ItemContext.Menu -> if (item.kind == ItemKind.SERIES) add(ItemAction.OpenInBrowser) else {
             val live = item.type == ContentType.LIVE
+            // why: an entry the source cannot open is not playable, so only the actions that work on its page are offered (API 1.29.0)
+            val unavailable = item.unavailable != null
             if (context.channel && item.creatorId != null && state.canHide) add(ItemAction.HideChannel)
             addAll(builtins)
             add(ItemAction.SaveToPlaylist)
-            if (!live) add(ItemAction.Watched(state.watched))
-            if (context.queue) {
+            if (!live && !unavailable) add(ItemAction.Watched(state.watched))
+            if (context.queue && !unavailable) {
                 add(ItemAction.PlayNext)
                 add(ItemAction.Queue(state.queued))
             }
             // why: the menu has no retry or progress entry, so it offers only a fresh download; a comic chapter has no download kind yet (ADR 0069)
-            if (item.type.downloadable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
+            if (item.type.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
                 add(ItemAction.Download(DownloadOffer.AVAILABLE))
                 add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
             }

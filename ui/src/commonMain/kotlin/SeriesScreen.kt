@@ -281,8 +281,8 @@ internal class SeriesBody(
     /** The open section's entries so far; null until they first load. */
     internal val page: SectionPage? get() = section?.let { pages[it.id] }
 
-    /** The first entry of the first section, what Play starts with nothing to continue. */
-    val first: PlayItem? get() = sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull()
+    /** The first openable entry of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
+    val first: PlayItem? get() = sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
 
     /** Loads section [sectionId]'s next page; a failure keeps what was loaded and shows its error. */
     suspend fun more(sectionId: String) {
@@ -388,8 +388,11 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (
                 MediaEntry(
                     play, { open(play) }, layout,
                     meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
+                    status = entryStatus(play),
+                    statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     progress = seen?.let { it.progress.fraction },
                     creatorLink = false,
+                    badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
                 )
             }
             val more = page.next
@@ -442,9 +445,12 @@ private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, open:
                 play, { open(play) }, layout,
                 // why: the section header above the cards already names the section, so the card carries only the entry's number
                 meta = listOfNotNull(play.entry?.let { entryLabel(terms, null, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
+                status = entryStatus(play),
+                statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 progress = seen?.let { it.progress.fraction },
                 creatorLink = false,
                 portrait = true,
+                badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
             )
         }
         page.next?.let { more ->

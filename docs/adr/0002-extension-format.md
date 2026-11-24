@@ -246,3 +246,13 @@ const contentLanguage: string;
 // SourceSpec gains: languages?: string[] | null; nsfw?: boolean | null
 // new globals: declare const readingLanguages: readonly string[]; declare const contentRatings: readonly ContentRating[]
 ```
+
+## API 1.29.0 (additive)
+- `Item.stats?` (`ItemStats`: `views?`, `likes?`, `comments?`): the counts the source shows for the entry, e.g. a chapter's views on MangaDex. The host shows them on the series page; a null count is not shown.
+- `Item.unavailable?`: why the source lists an entry it cannot open (a removed or licensed chapter), or an empty string when it gives no reason; null means it can open. The host keeps it listed, marks it and tells the reason when it is tapped, never opens it, and skips it when moving to the next or previous entry. A followed series' feed leaves it out.
+- No capability and no `minApi` bump: an older host ignores both fields.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: interface ItemStats { views?: number | null; likes?: number | null; comments?: number | null }
+// Item gains: stats?: ItemStats | null; unavailable?: string | null
+```
