@@ -18,6 +18,11 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.DragToResizeState
+import androidx.compose.material3.adaptive.layout.PaneExpansionState
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.PaneScaffoldScope
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldScope
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
@@ -82,45 +87,88 @@ internal val SidePaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
 )
 
-private val HeaderBesideValue = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
+private val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
+
+/** The drag handle between two panes (ADR 0048), tagged "$tag-pane-handle"; every pane scaffold that can be resized draws this one. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
+@Composable
+internal fun ThreePaneScaffoldScope.PaneDragHandle(state: PaneExpansionState, tag: String) {
+    val interaction = remember { MutableInteractionSource() }
+    VerticalDragHandle(
+        Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("$tag-pane-handle"),
+        interactionSource = interaction,
+    )
+}
+
+/**
+ * The one supporting-pane scaffold (ADR 0048, 0059): [main] with [side] beside it as a pane, snapping to [SidePaneAnchors] and resized by
+ * [PaneDragHandle]. The caller picks the [directive] and the [value] that decides which panes show; [value] also keys the expansion state. Panes are
+ * tagged "$tag-main-pane" and [sideTag] (none when null). [sideModifier] sizes the side pane (default [Sizes.sidePanel] wide) and [sideDragToResize]
+ * draws a sheet handle when the caller levitates it.
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
+@Composable
+internal fun SidePaneScaffold(
+    directive: PaneScaffoldDirective,
+    value: ThreePaneScaffoldValue,
+    tag: String,
+    sideTag: String?,
+    modifier: Modifier = Modifier,
+    sideModifier: @Composable PaneScaffoldScope.() -> Modifier = { Modifier.preferredWidth(Sizes.sidePanel) },
+    sideDragToResize: (@Composable (DragToResizeState) -> Unit)? = null,
+    main: @Composable () -> Unit,
+    side: @Composable () -> Unit,
+) {
+    SupportingPaneScaffold(
+        directive = directive,
+        value = value,
+        modifier = modifier,
+        mainPane = { AnimatedPane(Modifier.testTag("$tag-main-pane")) { main() } },
+        supportingPane = {
+            AnimatedPane(sideModifier().then(if (sideTag != null) Modifier.testTag(sideTag) else Modifier), dragToResizeHandle = sideDragToResize) { side() }
+        },
+        paneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = SidePaneAnchors),
+        paneExpansionDragHandle = { state -> PaneDragHandle(state, tag) },
+    )
+}
+
+/**
+ * A supporting pane that the pane's own [width] decides (ADR 0051), not the window's, as the page can sit in a detail pane: from an expanded
+ * width [side] is beside [main], else there is one pane and this draws [fallback]. [main] and [side] get their pane's width; [main] also gets
+ * whether [side] is beside it. Panes are tagged "$tag-main-pane" and [sideTag].
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+internal fun SidePane(
+    width: Dp,
+    tag: String,
+    sideTag: String,
+    fallback: @Composable () -> Unit,
+    main: @Composable (mainWidth: Dp) -> Unit,
+    side: @Composable (sideWidth: Dp) -> Unit,
+) {
+    if (!paneSizeClass(width).atLeastExpanded) return fallback()
+    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
+    SidePaneScaffold(
+        directive, SidePaneBeside, tag, sideTag,
+        main = { BoxWithConstraints(Modifier.fillMaxSize()) { main(maxWidth) } },
+        side = { BoxWithConstraints(Modifier.fillMaxSize()) { side(maxWidth) } },
+    )
+}
 
 /**
  * A page with a header (about, actions) over a grid, laid out as Material's supporting pane (ADR 0059): once the page's own [width] is expanded,
  * [header] is a supporting pane beside the grid, given its inset and width; narrower, there is one pane and the page draws the header as the grid's first row.
  * [content] gets the main pane's width and whether the header is beside it. [tag] names the panes for tests.
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
-internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp, width: Dp) -> Unit, content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit) {
-    if (!paneSizeClass(width).atLeastExpanded) return content(width, false)
-    // why: the page can be a detail pane, so Material's directive is asked about the page's width, not the window's
-    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
-    SupportingPaneScaffold(
-        directive = directive,
-        value = remember { HeaderBesideValue },
-        mainPane = {
-            AnimatedPane(Modifier.testTag("$tag-main-pane")) {
-                BoxWithConstraints(Modifier.fillMaxSize()) { content(maxWidth, true) }
-            }
-        },
-        supportingPane = {
-            AnimatedPane(Modifier.preferredWidth(Sizes.sidePanel).testTag("$tag-header-pane")) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val paneWidth = maxWidth
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { header(Spacing.md, paneWidth) }
-                }
-            }
-        },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = HeaderBesideValue, anchors = SidePaneAnchors),
-        paneExpansionDragHandle = { state ->
-            val interaction = remember { MutableInteractionSource() }
-            VerticalDragHandle(
-                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("$tag-pane-handle"),
-                interactionSource = interaction,
-            )
-        },
+internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp, width: Dp) -> Unit, content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit) =
+    SidePane(
+        width, tag, "$tag-header-pane",
+        fallback = { content(width, false) },
+        main = { content(it, true) },
+        side = { paneWidth -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { header(Spacing.md, paneWidth) } },
     )
-}
 
 /** What a pane of [ListDetail] is given: its own [width], whether both panes show, and the way back to the list (null on two panes). */
 internal class ListDetailPane(val width: Dp, val twoPane: Boolean, val back: (() -> Unit)?)
@@ -187,13 +235,7 @@ internal fun <K : Any> ListDetail(
             }
         },
         paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = anchors),
-        paneExpansionDragHandle = { state ->
-            val interaction = remember { MutableInteractionSource() }
-            VerticalDragHandle(
-                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("$tag-pane-handle"),
-                interactionSource = interaction,
-            )
-        },
+        paneExpansionDragHandle = { state -> PaneDragHandle(state, tag) },
         modifier = modifier,
     )
 }
