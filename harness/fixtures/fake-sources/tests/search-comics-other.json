@@ -1,0 +1,11 @@
+{
+    "call": "search",
+    "args": [
+        "cats"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": []
+    },
+    "sourceId": "comics"
+}

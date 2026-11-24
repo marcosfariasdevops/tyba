@@ -68,7 +68,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 
 Finding handles: after any `shot`, `grep -n "Text = \|ContentDescription = " build/verify/<run>/NN-<label>.tree.txt` lists what you can click. Starter journeys are in `journeys/`, and `features/` lists, per feature, the paths and the seed data they rely on.
 
-Seed data (`seed showcase`, from `testing/src/jvmMain/kotlin/Showcase.kt`): subscriptions such as "Retro Bytes", "Linus Tech Notes" and "Fake Channel"; groups "Retro", "Podcasts" and "Night shift"; and feed, history, bookmarks, queue, downloads and playlists, including "Retro computing", "Synced starters", "Liked" and "Disliked". The fake-channel extension answers Browse searches: `cats` returns "cats 1…4", made by the unsubscribed channel "Shorts Only".
+Seed data (`seed showcase`, from `testing/src/jvmMain/kotlin/Showcase.kt`): subscriptions such as "Retro Bytes", "Linus Tech Notes" and "Fake Channel"; groups "Retro", "Podcasts" and "Night shift"; and feed, history, bookmarks, queue, downloads and playlists, including "Retro computing", "Synced starters", "Liked" and "Disliked". The fake-channel extension answers Browse searches: `cats` returns "cats 1…4", made by the unsubscribed channel "Shorts Only". For media links it also holds three works titled "Fixture Comic" (comic `cm1` and video series `sr2` in fake-channel, the mirror comic `fs-cm1` in the fake-sources source "Fake Comics"; searching `Fixture Comic` finds all three) and the unsubscribed channel "Fake Channel Clips" (`fc-clips`, videos "Clip 1…4", found by searching `clips`).
 
 Steps run on the Swing event thread, as the App does, because zoomimage (the comic reader's zoom) refuses any other thread on desktop.
 

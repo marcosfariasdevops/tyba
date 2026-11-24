@@ -22,6 +22,7 @@ Preconditions:
 - `seed showcase` (installs the fake-channel extension, which answers `cats`).
 
 - **Search.** Open Browse and search. Commands: `click Browse`, `submit cats`, `expect-card cats 1`, `shot results`. Shows the "Channels" row with "Shorts Only" and cards "cats 1" to "cats 4", including `[live]` and `[videos]` variants.
+- **Media-link fixture data.** Commands: `click Browse`, `submit Fixture Comic`. Shows three cards titled "Fixture Comic": the comic (fake-channel `cm1`, chapters 1, 2, 3, 10, 10.5, 11), the video series (fake-channel `sr2`, Season 1 Episodes 1-3, Season 2 Episodes 1-2, type video) and the mirror comic (fake-sources source "Fake Comics", series `fs-cm1`, chapters 1, 3, 4, 10, 10.5, 12 in "Arc 1" 1 and 3, "Arc 2" 4 and 10, "Arc 3" 10.5 and 12, so chapters 2 and 11 exist only in `cm1` and 4 and 12 only in the mirror). `submit clips` shows the clips channel "Fake Channel Clips" (`fc-clips`) with "Clip 1" to "Clip 4"; the same clips are in Sections, "Clips", and `sr2` is in Sections, "Shows". Other queries (`cats`) do not touch the comics source.
 - **Result menu.** Commands: `desc More`, `shot more-menu`. The menu headed "cats 1 / Shorts Only" lists "Subscribe to Shorts Only".
 - **Open a result.** `card cats 1` opens the player (see player.md).
 - **Proof.** `journeys/browse-subscribe.journey` covers search and menu, and goes on to subscribe.
