@@ -23,6 +23,7 @@ Preconditions:
 - **Spreads, right to left, resume, next chapter.** Commands: `journeys/reader-paged-desktop.journey`: `key Left` turns forward, `desc Close the reader` leaves, `click Continue Vol. 1 Ch. 1` comes back, `key End` then `key Left` goes past the last page. Must show: the cover alone, the spread with page 4 on the left of page 5 drawn reversed, the same spread after Continue, `Vol. 1 Ch. 2` in the top bar.
 - **One page per screen.** Commands: `journeys/reader-paged-phone.journey`.
 - **Vertical.** Commands: `journeys/reader-vertical.journey`: `desc Reading settings`, `click Vertical`, `desc Close sheet`, `key PageDown`, then the gap.
+- **Downloaded chapter, offline.** Commands: `journeys/reader-chapter-download.journey` with `seed showcase+chapter` (a finished 3-page copy of Fixture Comic ch 1, the source has 6): `library Downloads`, `expect-card 3 pages`, `more Chapter 1`, `card Chapter 1`. Must show: the row "Fixture Comic · Vol. 1 Ch. 1" with "3 pages · N MB" and no Pin in its menu, the reader on the noise-textured pages reading `p. 2/3` at the end.
 - **Proof in the DB.** `python3 -I scripts/sql.py build/verify/<run> "SELECT itemId, positionMillis, durationMillis, finished FROM history WHERE type='COMIC'"`.
 
 ## Gotchas
