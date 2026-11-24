@@ -9,16 +9,17 @@ import android.os.Build
 import android.provider.Settings
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.core.sync.MdnsDiscovery
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost
 
 public fun openLibrary(context: Context): Library {
     val app = context.applicationContext
-    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba()).withNetwork().also {
-        trackMetered(app, it)
-        it.syncDiscovery = androidDiscovery(app)
-        it.platformDeviceName = Settings.Global.getString(app.contentResolver, "device_name")?.takeIf { n -> n.isNotBlank() } ?: Build.MODEL
-        it.platformDescription = "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}"
-        it.appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
-    }
+    val host = SyncHost(
+        androidDiscovery(app),
+        Settings.Global.getString(app.contentResolver, "device_name")?.takeIf { n -> n.isNotBlank() } ?: Build.MODEL,
+        "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}",
+        runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull(),
+    )
+    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba(), cacheDir = app.cacheDir, syncHost = host).withNetwork().also { trackMetered(app, it) }
 }
 
 // why: Android drops multicast packets unless an app holds a multicast lock, and mDNS is multicast

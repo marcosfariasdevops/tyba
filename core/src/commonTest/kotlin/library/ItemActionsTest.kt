@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction.Builtin
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction.Download
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -68,9 +69,17 @@ class ItemActionsTest {
         )
     }
 
+    @Test fun aSeriesCardOffersOnlyOpenInBrowser() {
+        assertEquals(listOf(ItemAction.OpenInBrowser), itemActions(item().copy(kind = ItemKind.SERIES), menu, ItemState(canHide = true)))
+    }
+
     @Test fun liveOffersNoMarkWatchedNorDownload() {
         assertTrue(itemActions(item(ContentType.LIVE), menu, ItemState()).none { it is ItemAction.Watched || it is Download })
         assertTrue(itemActions(item(), player(live = true), ItemState()).none { it is Download })
+    }
+
+    @Test fun aComicChapterOffersNoDownload() {
+        assertTrue(itemActions(item(ContentType.COMIC), menu, ItemState(downloadKnown = true)).none { it is Download })
     }
 
     @Test fun downloadedItemOffersNoDownloadInTheMenu() {

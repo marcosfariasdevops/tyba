@@ -1,0 +1,13 @@
+<resources>
+    <string name="series_badge">剧集</string>
+    <string name="series_follow">关注</string>
+    <string name="series_following">已关注</string>
+    <string name="series_follow_title">关注 %1$s</string>
+    <string name="series_continue">继续 %1$s</string>
+    <string name="series_continue_plain">继续观看</string>
+    <string name="series_play_first">播放 %1$s</string>
+    <string name="series_failed">无法加载剧集：%1$s</string>
+    <string name="series_open">前往剧集</string>
+    <string name="series_read_first">阅读 %1$s</string>
+    <string name="series_read">阅读</string>
+</resources>

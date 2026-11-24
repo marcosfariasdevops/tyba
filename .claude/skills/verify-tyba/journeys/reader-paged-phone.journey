@@ -1,0 +1,16 @@
+# ADR 0069: on a compact window the paged modes show one page per screen, right to left for Fixture Comic.
+size phone
+seed showcase
+click Browse
+click Sections
+click Comics
+card Fixture Comic
+click Read Vol. 1 Ch. 1
+wait 1500
+shot one-page
+key Left
+wait 1000
+shot page-2
+key Left
+wait 1000
+shot wide-scan

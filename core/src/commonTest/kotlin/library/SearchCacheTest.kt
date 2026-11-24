@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private fun item(id: String) = """{ id: "$id", type: "video", title: "$id", url: "https://e/$id" }"""
@@ -84,5 +85,20 @@ class SearchCacheTest {
         val l = library("yt.ext" to VIDEO, "ytm.ext" to MUSIC, idSpace = "youtube")
         val page = l.searchScoped(SearchCache({ 0L }), "q", listOf("yt.ext", "ytm.ext"))
         assertEquals(listOf("ytm.ext"), page.items.map { it.source })
+    }
+
+    @Test fun keepsOnlyTheEntriesUsedLast() {
+        val cache = SearchCache({ 0L })
+        repeat(SEARCH_CACHE_ENTRIES + 1) { cache.put("q$it", "a.ext", emptyList(), null) }
+        assertTrue(!cache.isFresh("q0", "a.ext"))
+        assertTrue(cache.isFresh("q$SEARCH_CACHE_ENTRIES", "a.ext"))
+    }
+
+    @Test fun anEntryStampedInTheFutureIsNotFresh() {
+        var now = 1_000L
+        val c = SearchCache({ now })
+        c.put("q", "a.ext", emptyList(), null)
+        now = 990
+        assertFalse(c.isFresh("q", "a.ext"))
     }
 }

@@ -1,0 +1,32 @@
+{
+    "call": "series",
+    "args": [
+        "cm2"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "cm2",
+        "title": "Fixture Webtoon",
+        "url": "https://fake-channel.example.com/comic/cm2",
+        "poster": "https://fake-channel.example.com/comic/page-1.png",
+        "description": "A fixture webtoon: one section, one tall strip per chapter.",
+        "genres": [
+            "Fixture"
+        ],
+        "year": 2025,
+        "ongoing": true,
+        "creator": {
+            "id": "fc-full",
+            "name": "Fake Channel"
+        },
+        "type": "comic",
+        "sections": [
+            {
+                "id": "w1",
+                "title": "Season 1",
+                "number": 1,
+                "entryCount": 2
+            }
+        ]
+    }
+}

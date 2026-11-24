@@ -58,13 +58,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.key
 import io.gitlab.marcosfariasdev.tyba.core.download.acceptArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
@@ -73,10 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedView
 import io.gitlab.marcosfariasdev.tyba.core.library.feedView
 import io.gitlab.marcosfariasdev.tyba.core.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.core.library.LibraryScope
-import io.gitlab.marcosfariasdev.tyba.core.library.feedFilterOf
-import io.gitlab.marcosfariasdev.tyba.core.library.saved
-import io.gitlab.marcosfariasdev.tyba.core.library.scopeChoices
-import io.gitlab.marcosfariasdev.tyba.core.library.within
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -111,6 +105,7 @@ internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.LIVE -> Res.string.type_live
     ContentType.PODCAST -> Res.string.type_podcast
     ContentType.MUSIC -> Res.string.type_music
+    ContentType.COMIC -> Res.string.type_comic
 }
 
 internal fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
@@ -122,16 +117,12 @@ internal fun duration(s: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
-internal val FeedFilterSaver = listSaver<FeedFilter, Any?>(save = { it.saved() }, restore = ::feedFilterOf)
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSources: (String) -> Unit = {}) {
     val search = rememberBarSearch()
-    var selection by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
-    val choices by remember { library.scopeChoices() }.collectAsState(null)
-    val filter = selection.within(choices)
-    if (filter.selection != selection) selection = filter.selection
+    val scopeState = rememberLibraryScope(library)
+    val filter = scopeState.scope
     val scope = rememberCoroutineScope()
     // why: the limit survives recreation, so the scroll position does too
     val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
@@ -206,7 +197,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
             AppBar(
                 stringResource(Res.string.nav_feed),
                 scroll = scroll,
-                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter, FeedNarrowing(sources, installed, filter.selection.sources, { selection = filter.toggleSource(it) }, hideWatched.value, hideWatched::set)) { selection = it } },
+                filters = { if (subs == null) ChipBarSkeleton() else if (!subs.isNullOrEmpty()) FilterBar(filter, FeedNarrowing(sources, installed, filter.selection.sources, { scopeState.set(filter.toggleSource(it)) }, hideWatched.value, hideWatched::set)) { scopeState.set(it) } },
                 search = search.spec(
                     stringResource(Res.string.feed_search),
                     trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
@@ -248,7 +239,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty())
                         EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
                     else
-                        EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { selection = FeedFilter() })
+                        EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { scopeState.set(FeedFilter()) })
                     FeedView.ALL_WATCHED ->
                         EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
                     FeedView.NO_ITEMS ->
@@ -265,7 +256,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                     val extras = copyExtras(item, matches, installed, icons)
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
-                                        meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
                                         actions = extras.actions,
                                         source = extras.source,
                                         creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
@@ -306,7 +297,7 @@ private fun SourceMenuChip(n: FeedNarrowing) = Box {
         leadingIcon = if (picked.isNotEmpty()) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
-    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+    DropdownMenu(open, { open = false }) {
         n.sources.forEach { s ->
             val on = s in n.picked
             DropdownMenuItem(
@@ -343,7 +334,7 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (
             RowChip("type/$t", on) {
                 FilterChip(
                     on, { onChange(scope.toggleType(t)) }, { Text(stringResource(typeLabel(t))) },
-                    leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+                    leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
                 )
             }
         },
@@ -375,7 +366,7 @@ private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFreq
         RowChip("frequency/$f", on) {
             FilterChip(
                 on, { onToggle(f) }, { Text(stringResource(f.label)) },
-                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
             )
         }
     },

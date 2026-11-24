@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -88,20 +90,19 @@ public sealed interface Message {
 /** An item as it travels in a [RemotePlayback]. */
 @Serializable
 public data class WireItem(
-    val source: String,
-    val itemId: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
-)
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
+    @SerialName("episode") override val entry: EntryRef? = null,
+) : ItemRow
 
-public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
-
-public fun WireItem.toPlayItem(): PlayItem = PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry)
 
 /** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the sender's clock. */
 @Serializable

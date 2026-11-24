@@ -73,7 +73,7 @@ internal object Tables {
             SyncRole.Synced(SyncType.EXTENSIONS, "R.url != 'local:'")),
         Table("extensions", BackupRole.Left("code is reinstalled from the trusted repos"), SyncRole.Synced(SyncType.EXTENSIONS, "R.repoUrl != 'local:'")),
         Table("grants", BackupRole.Mapped(setOf("extensionId", "domain")), SyncRole.Synced(SyncType.EXTENSIONS)),
-        Table("subscriptions", BackupRole.Mapped(setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify"),
+        Table("subscriptions", BackupRole.Mapped(setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind"),
             mapOf("lastRefreshMillis" to REFRESH, "lastError" to REFRESH, "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it",
                 "description" to DETAILS, "tags" to DETAILS)),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS)),
@@ -102,7 +102,7 @@ internal object Tables {
         Table("playlist_folder_members", BackupRole.Mapped(emptySet(),
             mapOf("folderId" to "travels as BPlaylist.folders, indexes into Backup.folders", "playlistId" to "travels inside BPlaylist")),
             SyncRole.Synced(SyncType.PLAYLISTS), refs = listOf(Ref("playlist_folders", "folderId"), Ref("playlists", "playlistId"))),
-        Table("playlist_items", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis"),
+        Table("playlist_items", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "position", "addedAtMillis", "episode"),
             mapOf("playlistId" to "re-linked to the restored playlist")),
             SyncRole.Synced(SyncType.PLAYLISTS), refs = listOf(Ref("playlists", "playlistId"))),
         Table("smart_exclusions", BackupRole.Mapped(setOf("source", "itemId"), mapOf("playlistId" to "travels inside BPlaylist.excluded")),
@@ -110,7 +110,9 @@ internal object Tables {
         Table("bookmarks", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "positionMillis", "note", "createdAtMillis"),
             mapOf("id" to NEW_IDS)),
             SyncRole.Synced(SyncType.PLAYLISTS), IdPolicy.Random),
-        Table("history", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName")),
+        Table("history", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode")),
+            SyncRole.Synced(SyncType.HISTORY)),
+        Table("tracked", BackupRole.Mapped(setOf("source", "seriesId", "type", "title", "url", "poster", "status", "score", "progress", "total", "ongoing", "repeats", "startedOn", "finishedOn", "notes", "addedAtMillis", "updatedAtMillis")),
             SyncRole.Synced(SyncType.HISTORY)),
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY)),
@@ -123,7 +125,7 @@ internal object Tables {
             refs = listOf(Ref("linked_creators", "linkId"))),
 
         Table("downloads", BackupRole.Mapped(
-            setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis"),
+            setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode"),
             mapOf(
                 "status" to "derived on restore: DONE when the file exists, else MISSING",
                 "downloadedBytes" to "transfer progress", "totalBytes" to "transfer progress",

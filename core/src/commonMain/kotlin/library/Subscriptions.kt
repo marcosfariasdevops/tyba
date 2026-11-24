@@ -33,26 +33,29 @@ public class Subscriptions internal constructor(private val library: Library) {
      * ([setGroupsOfAll]: an unticked group whose rule matches bans the channel) in one transaction, then starts the uploads fetch. Returns the created group ids.
      */
     public suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long> {
-        val created = db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                val ids = newGroups.map { library.createGroupNamed(it) }
-                if (db.subscriptions().get(source, creator.id) == null) {
-                    db.subscriptions().upsert(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()))
-                }
-                library.applyTicks(library.groupModel(), listOf(SubKey(source, creator.id)), groupIds + ids)
-                ids
-            }
-        }
+        val created = add(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()), groupIds, newGroups)
         library.subscribe(source, creator)
         return created
     }
 
-    /** Feed items and memberships go with the row through the foreign-key cascade; a creator left with one subscription goes too. */
+    /** The write half of [subscribe] for any kind: creates [newGroups], writes [row] when missing and ticks the groups, in one transaction. */
+    internal suspend fun add(row: Subscription, groupIds: Set<Long>, newGroups: List<String>): List<Long> =
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                val ids = newGroups.map { library.createGroupNamed(it) }
+                if (db.subscriptions().get(row.source, row.creatorId) == null) db.subscriptions().upsert(row)
+                library.applyTicks(library.groupModel(), listOf(row.key), groupIds + ids)
+                ids
+            }
+        }
+
+    /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; a creator left with one subscription goes too. */
     public suspend fun remove(source: String, creatorId: String) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val link = db.creators().listMembers().firstOrNull { it.source == source && it.creatorId == creatorId }?.linkId
                 db.subscriptions().delete(source, creatorId)
+                db.channelCache().deleteChannel(source, creatorId)
                 db.creators().prune()
                 link?.let { library.rematchCreators(listOf(it)) }
             }

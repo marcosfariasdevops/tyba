@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -19,4 +20,5 @@ public fun testLibrary(
     now: Long = 1_000_000L,
     db: TybaDatabase = testDatabase(),
     clock: () -> Long = { now },
-): Library = Library(db, http, extensionHttp, CoroutineScope(Dispatchers.Unconfined), clock)
+    syncHost: SyncHost = SyncHost(),
+): Library = Library(db, http, extensionHttp, CoroutineScope(Dispatchers.Unconfined), clock, syncHost = syncHost)

@@ -8,9 +8,19 @@ dir="${XDG_CACHE_HOME:-$HOME/.cache}/aot"
 key=$(cat /app/tyba/lib/app/tyba.cfg /app/tyba/lib/runtime/release | sha256sum | cut -c1-16)
 cache="$dir/$key.aot"
 user_opts="${JAVA_TOOL_OPTIONS:-}"
+# why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (ADR 0063)
+nmt=
+if [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/tyba/diagnostics/native-tracking" ]; then
+  nmt=1
+  user_opts="-XX:NativeMemoryTracking=summary $user_opts"
+fi
 
 if [ -f "$cache" ]; then
   JAVA_TOOL_OPTIONS="-XX:AOTCache=$cache $user_opts" exec "$app" "$@"
+fi
+# why: JDK 25 crashes in the NMT summary while it records AOT training data, so a session with tracking on trains nothing
+if [ -n "$nmt" ]; then
+  JAVA_TOOL_OPTIONS="$user_opts" exec "$app" "$@"
 fi
 
 mkdir -p "$dir"

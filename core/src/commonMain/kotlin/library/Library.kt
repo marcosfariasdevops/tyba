@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
@@ -36,6 +37,10 @@ public class Library(
     public val pacers: Pacers = Pacers(),
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.core.sync.RelayPeers? = null,
+    /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
+    public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
+    /** The platform's facts for device sync; read by [deviceSync]. */
+    public val syncHost: io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost(),
 ) {
     /** Which sources go through a paired device now (ADR 0037). */
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay by lazy {
@@ -48,7 +53,7 @@ public class Library(
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
         combine(db.history().observe(), db.downloads().observe()) { history, downloads ->
             val done = downloads.filter { it.status == DownloadStatus.DONE }.map { "${it.source}/${it.itemId}" }.toSet()
-            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.finished, watchProgress(it.finished, it.positionMillis, it.durationMillis)) }
+            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.progress.finished, it.progress.fraction) }
             (byKey.keys + done).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done) }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
@@ -60,7 +65,7 @@ public class Library(
     // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     internal val storeWrites: Channel<suspend () -> Unit> by lazy {
         Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
-            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() } }.invokeOnCompletion { ch.close() }
+            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() }.onFailure { CrashReports.error("extension-store", it) } }.invokeOnCompletion { ch.close() }
         }
     }
     internal val refreshing: Refresh by lazy { Refresh(this) }
@@ -73,21 +78,10 @@ public class Library(
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
     @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
-    /** How this platform finds other devices and what they call this one; set before [deviceSync] is first used. */
-    @Volatile public var syncDiscovery: io.gitlab.marcosfariasdev.tyba.core.sync.Discovery = io.gitlab.marcosfariasdev.tyba.core.sync.NoDiscovery
-    @Volatile public var platformDeviceName: String = "tyba"
-    /** This device's system as its peers show it, "Android 16 · Google Pixel 8"; the platform sets it. */
-    @Volatile public var platformDescription: String? = null
-    /** This build's version as its peers show it; the platform sets it. */
-    @Volatile public var appVersion: String? = null
     /** Device sync (ADR 0028). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
-        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, syncDiscovery, platformDeviceName, onApplied = { rematchAfterSync(it) })
+        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
     }
-    // why: the platform sets it (Android: only on an unmetered network, ADR 0037); while false the device offers no relay and refuses tunnels
-    public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
-    // why: Android turns this off a while after the app leaves the screen, since Doze would cut the connections anyway
-    public val deviceSyncAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
     internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
 }

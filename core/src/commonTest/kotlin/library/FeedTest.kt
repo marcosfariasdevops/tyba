@@ -162,11 +162,21 @@ class FeedTest {
 
     @Test fun refreshPrunesOldItems() = runBlocking<Unit> {
         val day = 86_400_000L
-        val l = testLibrary(now = 200 * day)
-        l.db.subscriptions().upsert(Subscription("a", "c1", "c1"))
-        l.db.feed().upsertAll(listOf(item("old").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh").copy(fetchedAtMillis = 200 * day - 1 * day)))
+        val l = testLibrary(HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, now = 200 * day)
+        l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://h/good", "Good"))
+        l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 1 * day)))
         l.refresh()
-        assertEquals(listOf("fresh"), l.db.feed().observe().first().map { it.itemId })
+        assertTrue("old" !in l.db.feed().observe().first().map { it.itemId })
+        assertTrue("fresh" in l.db.feed().observe().first().map { it.itemId })
+    }
+
+    @Test fun refreshWhereEveryFetchFailsKeepsOldItems() = runBlocking<Unit> {
+        val day = 86_400_000L
+        val l = testLibrary(HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }) { expectSuccess = true }, now = 200 * day)
+        l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))
+        l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/bad").copy(fetchedAtMillis = 200 * day - 91 * day)))
+        l.refresh()
+        assertEquals(listOf("old"), l.db.feed().observe().first().map { it.itemId })
     }
 
     @Test fun refreshWritesInBatchesNotPerSubscription() = runBlocking<Unit> {

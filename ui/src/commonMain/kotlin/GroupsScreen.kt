@@ -92,7 +92,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -122,7 +121,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.moveGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.selected
@@ -137,16 +135,16 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
     var deleting by remember { mutableStateOf<Group?>(null) }
     // why: ADR 0060, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
-    var dirty by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    fun closeEditor() { selected = null; dirty = false }
-    fun discardingDraft(go: () -> Unit) { if (dirty) pending = go else go() }
+    fun closeEditor() { selected = null }
+    val draft = selected?.let { id -> key(id) { rememberSaveable(saver = GroupDraft.Saver) { GroupDraft(id.takeIf { it != NEW_GROUP }) } } }
+    fun discardingDraft(go: () -> Unit) { if (draft != null && draft.isDirty) pending = go else go() }
     fun leaveEditor() = discardingDraft { closeEditor() }
     BackHandler(enabled = selected != null) { leaveEditor() }
 
-    when (val id = selected) {
+    when (selected) {
         null -> GroupsList(library, onBack, onEdit = { selected = it ?: NEW_GROUP }, onDelete = { deleting = it })
-        else -> key(id) { GroupEditorScreen(library, id.takeIf { it != NEW_GROUP }, onDone = ::closeEditor, onLeave = ::leaveEditor, onDirty = { dirty = it }) }
+        else -> if (draft != null) GroupEditor(library, draft, onDone = ::closeEditor, onLeave = ::leaveEditor)
     }
 
     deleting?.let { g ->
@@ -164,7 +162,7 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
             title = stringResource(Res.string.groups_discard_title),
             confirmLabel = stringResource(Res.string.groups_discard_confirm),
             destructive = true,
-            onConfirm = { pending = null; dirty = false; go() },
+            onConfirm = { pending = null; go() },
             onDismiss = { pending = null },
         )
     }
@@ -418,117 +416,41 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
     )
 }
 
-private val TypesSaver = listSaver<Set<ContentType>, String>({ it.map(ContentType::name) }, { it.map(ContentType::valueOf).toSet() })
-private val StringsSaver = listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })
-private val KeysSaver = listSaver<Set<SubKey>, String>({ it.flatMap { k -> listOf(k.source, k.creatorId) } }, { it.chunked(2).map { (s, c) -> SubKey(s, c) }.toSet() })
-
-private val FieldsSaver = listSaver<Set<RuleField>, String>({ it.map(RuleField::name) }, { it.map(RuleField::valueOf).toSet() })
-private val IdsSaver = listSaver<Set<Long>, Long>({ it.toList() }, { it.toSet() })
-private val FiltersSaver = listSaver<Set<ChannelFilter>, String>({ it.map(ChannelFilter::name) }, { it.map(ChannelFilter::valueOf).toSet() })
-
-/** Which kinds of channel the editor's list shows, combined; channels in none of them (the ones to add from) always show. */
-private enum class ChannelFilter(val label: StringResource) {
-    MATCHED(Res.string.groups_filter_matched), ADDED(Res.string.groups_filter_added), BANNED(Res.string.groups_filter_banned),
+/** The editor of group [groupId] (a new one when null) with a draft of its own; [onDone] runs after saving, [onLeave] is the back arrow. */
+@Composable
+fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone) {
+    val draft = rememberSaveable(saver = GroupDraft.Saver) { GroupDraft(groupId) }
+    GroupEditor(library, draft, onDone, onLeave)
 }
 
-/**
- * The detail pane of the Groups list-detail layout: edits the group [groupId] (a new one when null).
- * [onDone] is after saving, [onLeave] the back arrow (none when the list is beside it), and [onDirty] says whether there are unsaved changes, so the screen can ask before dropping them.
- */
+/** The editor of [draft]; [GroupsScreen] keeps the draft so it can ask before dropping unsaved changes. */
 @Composable
-fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone, onDirty: (Boolean) -> Unit = {}) {
+internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone) {
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     // why: the preview needs item categories even before a saved rule asks for them
     val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
-    val title = stringResource(if (groupId == null) Res.string.groups_new else Res.string.groups_edit)
+    val title = stringResource(if (draft.groupId == null) Res.string.groups_new else Res.string.groups_edit)
     val model = grouped
-    if (model == null) {
+    LaunchedEffect(model, categories) { if (model != null) draft.load(model.copy(channelCategories = categories)) }
+    if (model == null || !draft.ready) {
         Column(Modifier.fillMaxSize()) { AppBar(title, onLeave) }
         return
     }
     val allSubs = model.subscriptions
     val installed = model.extensions
-    val links = model.links
-
-    // why: remembered, so "unsaved changes" compares against the group as it was opened
-    val start = remember { model.groups.firstOrNull { it.id == groupId } ?: Group(name = "", position = model.groups.size) }
-    val startAdded = remember { model.members.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet() }
-    val startBanned = remember { model.bans.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet() }
-    val startExcluded = remember { groupId?.let(model::excludesOf).orEmpty() }
-    val startFields = start.ruleFields.ifEmpty { setOf(RuleField.NAME) }
     val scope = rememberCoroutineScope()
-    var name by rememberSaveable { mutableStateOf(start.name) }
-    var types by rememberSaveable(stateSaver = TypesSaver) { mutableStateOf(start.types) }
-    var sources by rememberSaveable(stateSaver = StringsSaver) { mutableStateOf(start.sources) }
-    var all by rememberSaveable { mutableStateOf(start.allChannels) }
-    var fields by rememberSaveable(stateSaver = FieldsSaver) { mutableStateOf(startFields) }
-    var ruleText by rememberSaveable { mutableStateOf(start.ruleText) }
-    var regex by rememberSaveable { mutableStateOf(start.ruleRegex) }
-    var added by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startAdded) }
-    var banned by rememberSaveable(stateSaver = KeysSaver) { mutableStateOf(startBanned) }
-    var excluded by rememberSaveable(stateSaver = IdsSaver) { mutableStateOf(startExcluded) }
-    var filters by rememberSaveable(stateSaver = FiltersSaver) { mutableStateOf(setOf(ChannelFilter.MATCHED, ChannelFilter.ADDED)) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    val rule = GroupRule(fields, ruleText, regex).takeIf { it.isActive }
-    val dirty = name != start.name || types != start.types || sources != start.sources || all != start.allChannels ||
-        rule != start.rule || added != startAdded || banned != startBanned || excluded != startExcluded
-    LaunchedEffect(dirty) { onDirty(dirty) }
-    DisposableEffect(Unit) { onDispose { onDirty(false) } }
-    val withCategories = remember(model, categories) { model.copy(channelCategories = categories) }
-    val ruleMatched = remember(withCategories, rule) { rule?.let(withCategories::matching).orEmpty() }
-    fun siblings(key: SubKey) = links.siblings(key)
-    // why: the groups a rule can leave out (ADR 0042); each left-out match names the groups that hold it
-    val others = model.userGroups.filter { !it.allChannels && it.id != groupId }
-    val leftOutIn = remember(model, excluded, rule != null) {
-        if (rule == null) emptyMap()
-        else others.filter { it.id in excluded }.flatMap { g -> model.baseOf(g.id).flatMap { links.siblings(it) }.distinct().map { it to g.name } }.groupBy({ it.first }, { it.second })
-    }
-    val matched = ruleMatched - leftOutIn.keys
-    val addedAll = added.flatMap(::siblings).toSet()
-    val bannedAll = banned.flatMap(::siblings).toSet()
-    fun inSources(key: SubKey) = sources.isEmpty() || key.source in sources
-    fun isMember(key: SubKey) = (key in matched || key in addedAll) && key !in bannedAll && inSources(key)
-    // why: the same as ticking in the Groups dialog (ADR 0033), and a creator's subscriptions go together (ADR 0027)
-    fun toggle(key: SubKey) {
-        val sibs = siblings(key)
-        if (isMember(key)) {
-            added = added - sibs
-            if (key in matched) banned = banned + key
-        } else {
-            banned = banned - sibs
-            if (key !in matched) added = added + key
-        }
-    }
-    val members = allSubs.filter { isMember(it.key) }
-    fun leftOut(key: SubKey) = key in ruleMatched && key in leftOutIn && inSources(key)
-    fun listed(key: SubKey) = when {
-        key in bannedAll -> false
-        isMember(key) -> (ChannelFilter.MATCHED in filters && key in matched) || (ChannelFilter.ADDED in filters && key in addedAll)
-        leftOut(key) -> ChannelFilter.MATCHED in filters
-        else -> true
-    }
-    val shown = allSubs.filter { listed(it.key) }
-    val bannedSubs = if (ChannelFilter.BANNED in filters) allSubs.filter { it.key in bannedAll } else emptyList()
+    val groupId = draft.groupId
+    val members = draft.members
     // why: sorting 1000+ channels on every keystroke elsewhere in the form would stutter; only these inputs change the list
-    val rows = remember(shown, members, query) { val picked = members.mapTo(HashSet()) { it.key }; pickerRows(shown, { it in picked }, query) }
-    val bannedRows = remember(bannedSubs, query) { pickerRows(bannedSubs, { false }, query) }
+    val rows = remember(draft.listed, members, draft.query) { val picked = members.mapTo(HashSet()) { it.key }; pickerRows(draft.listed, { it in picked }, draft.query) }
+    val bannedRows = remember(draft.bannedListed, draft.query) { pickerRows(draft.bannedListed, { false }, draft.query) }
     val shell = LocalShell.current
     val margin = shell.window.windowMargin
-    val open = { sub: Subscription -> shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
-
+    val open = { sub: Subscription -> shell.nav.openSubscription(sub) }
     Column(Modifier.fillMaxSize()) {
         AppBar(title, onLeave) {
             ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
-                scope.launch {
-                    try {
-                        if (groupId == null) library.createGroup(name, types, sources, all, added, if (all) null else rule, banned, excluded)
-                        else library.updateGroup(start.copy(name = name, types = types, sources = sources, allChannels = all).withRule(if (all) null else rule), added, banned, excluded)
-                        onDone()
-                    } catch (e: IllegalArgumentException) {
-                        error = e.errorText()
-                    }
-                }
+                scope.launch { if (draft.save(library)) onDone() }
             })
         }
         // why: the editor is one column on every window; the pane scaffold gives it its width, and the list pane its neighbour
@@ -536,10 +458,10 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
             val formItems: LazyListScope.() -> Unit = {
                 item {
                     OutlinedTextField(
-                        name, { name = it; error = null }, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
+                        draft.name, { draft.name = it }, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
                         label = { Text(stringResource(Res.string.groups_name)) },
-                        isError = error != null,
-                        supportingText = error?.let { { Text(it) } },
+                        isError = draft.error != null,
+                        supportingText = draft.error?.let { { Text(it) } },
                         singleLine = true,
                     )
                 }
@@ -547,7 +469,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
                     SectionHeader(stringResource(Res.string.groups_content_types))
                     FormChips {
                         ContentType.entries.forEach { t ->
-                            FilterChip(t in types, { types = if (t in types) types - t else types + t }, { Text(stringResource(typeLabel(t))) })
+                            FilterChip(t in draft.types, { draft.types = if (t in draft.types) draft.types - t else draft.types + t }, { Text(stringResource(typeLabel(t))) })
                         }
                     }
                 }
@@ -556,7 +478,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
                     SectionHeader(stringResource(Res.string.groups_sources))
                     FormChips {
                         available.forEach { s ->
-                            FilterChip(s in sources, { sources = if (s in sources) sources - s else sources + s }, { Text(sourceLabel(s, installed)) })
+                            FilterChip(s in draft.sources, { draft.sources = if (s in draft.sources) draft.sources - s else draft.sources + s }, { Text(sourceLabel(s, installed)) })
                         }
                     }
                 }
@@ -566,14 +488,14 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                item { ModeRow(all) { all = it } }
-                if (!all) item {
-                    RuleSection(fields, { fields = it }, ruleText, { ruleText = it }, regex, { regex = it }, GroupRule(fields, ruleText, regex).error, matched.count { inSources(it) })
-                    if (rule != null && others.isNotEmpty()) ExclusionChips(others, excluded) { excluded = it }
+                item { ModeRow(draft.allChannels) { draft.allChannels = it } }
+                if (!draft.allChannels) item {
+                    RuleSection(draft.fields, { draft.fields = it }, draft.ruleText, { draft.ruleText = it }, draft.regex, { draft.regex = it }, GroupRule(draft.fields, draft.ruleText, draft.regex).error, draft.matchedInSources())
+                    if (draft.rule != null && draft.others.isNotEmpty()) ExclusionChips(draft.others, draft.excluded) { draft.excluded = it }
                 }
             }
             val channelItems: LazyListScope.() -> Unit = {
-                if (!all) {
+                if (!draft.allChannels) {
                     item {
                         Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(stringResource(Res.string.groups_channels)) }
@@ -583,16 +505,16 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
                             )
                         }
                         OutlinedTextField(
-                            query, { query = it }, Modifier.testTag("channel-search").fillMaxWidth().padding(horizontal = Spacing.gutter),
+                            draft.query, { draft.query = it }, Modifier.testTag("channel-search").fillMaxWidth().padding(horizontal = Spacing.gutter),
                             placeholder = { Text(stringResource(Res.string.groups_channel_search)) },
                             leadingIcon = { Icon(Icons.Default.Search, null) },
-                            trailingIcon = if (query.isEmpty()) null else { { IconButton({ query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } } },
+                            trailingIcon = if (draft.query.isEmpty()) null else { { IconButton({ draft.query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } } },
                             singleLine = true,
                         )
                         FormChips {
                             ChannelFilter.entries.forEach { f ->
                                 FilterChip(
-                                    f in filters, { filters = if (f in filters) filters - f else filters + f }, { Text(stringResource(f.label)) },
+                                    f in draft.filters, { draft.filters = if (f in draft.filters) draft.filters - f else draft.filters + f }, { Text(stringResource(f.label)) },
                                     Modifier.testTag("filter-${f.name.lowercase()}"), leadingIcon = { Icon(f.icon, null, Modifier.size(18.dp)) },
                                 )
                             }
@@ -601,11 +523,11 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
                     if (rows.isEmpty() && bannedRows.isEmpty()) item { Hint(stringResource(Res.string.groups_channels_none)) }
                     items(rows, key = { "${it.source}/${it.creatorId}" }) { sub ->
                         val key = sub.key
-                        val member = isMember(key)
+                        val member = draft.isMember(key)
                         ChannelRow(
-                            sub, sourceLabel(sub.source, installed), member, key in ruleMatched && (member || leftOut(key)), key in addedAll && member,
-                            model.alsoIn(key, groupId) - leftOutIn[key].orEmpty().toSet(), if (member) emptyList() else leftOutIn[key].orEmpty(), { open(sub) },
-                        ) { toggle(key) }
+                            sub, sourceLabel(sub.source, installed), member, key in draft.ruleMatched && (member || draft.leftOut(key)), draft.isAdded(key) && member,
+                            model.alsoIn(key, groupId) - draft.leftOutIn[key].orEmpty().toSet(), if (member) emptyList() else draft.leftOutIn[key].orEmpty(), { open(sub) },
+                        ) { draft.toggle(key) }
                     }
                     items(bannedRows, key = { "banned/${it.source}/${it.creatorId}" }) { sub ->
                         Row(
@@ -615,7 +537,7 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
                             Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
                             Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val label = stringResource(Res.string.groups_unban_a11y, sub.name)
-                            TextButton({ banned = banned - siblings(sub.key) }, Modifier.semantics { contentDescription = label }) { Text(stringResource(Res.string.groups_unban)) }
+                            TextButton({ draft.unban(sub.key) }, Modifier.semantics { contentDescription = label }) { Text(stringResource(Res.string.groups_unban)) }
                             OpenChannelButton(sub) { open(sub) }
                         }
                     }
@@ -631,6 +553,12 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLe
             }
         }
     }
+}
+
+private val ChannelFilter.label: StringResource get() = when (this) {
+    ChannelFilter.MATCHED -> Res.string.groups_filter_matched
+    ChannelFilter.ADDED -> Res.string.groups_filter_added
+    ChannelFilter.BANNED -> Res.string.groups_filter_banned
 }
 
 private val ChannelFilter.icon: ImageVector get() = when (this) {

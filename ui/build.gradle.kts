@@ -27,7 +27,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)
-            // why: :android and :desktop draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
+            // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(compose.foundation)
             implementation(libs.material3)
             implementation(libs.material3.navigation.suite)
@@ -43,6 +43,7 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
+            implementation(libs.zoomimage.compose.coil3)
             implementation(libs.compose.ui.backhandler)
             implementation(libs.navigationevent.compose)
             implementation(libs.aboutlibraries.compose.m3)
@@ -61,6 +62,9 @@ kotlin {
         }
     }
 }
+
+// why: zoomimage brings coroutines-swing, which makes Swing the Main of every :ui test and breaks the navigation tests' teardown; the desktop App brings its own
+configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
 
 compose.resources {
     packageOfResClass = "io.gitlab.marcosfariasdev.tyba.ui.resources"

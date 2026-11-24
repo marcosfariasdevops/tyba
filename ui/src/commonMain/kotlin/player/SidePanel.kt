@@ -51,6 +51,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.queue
 import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.ui.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.ui.queueBounce
+import io.gitlab.marcosfariasdev.tyba.ui.Terms
+import io.gitlab.marcosfariasdev.tyba.ui.titleRes
+import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
@@ -74,7 +77,7 @@ internal data class PanelTabs(val row: List<PanelTab>, val enabled: List<PanelTa
 
 /**
  * The tabs for an item. CHAT (chat or time-synced comments) and PARTS are drawn only when they have content, BOOKMARKS only when
- * [bookmarked] (the item has some), UP_NEXT unless [upNextHidden]; the other drawn tabs show disabled when empty.
+ * [bookmarked] (the item has some), UP_NEXT unless [upNextHidden]. The panel draws the tabs of [PanelTabs.row] that are [PanelTabs.enabled].
  */
 internal fun panelTabs(
     chapters: Boolean,
@@ -126,26 +129,25 @@ internal fun SidePanel(
     val chapters = n.detail?.chapters.orEmpty()
     val upNext = rememberUpNext(n.detail, n.item.source)
     val related = upNext.items
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null, upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     LaunchedEffect(requestedTab) { requestedTab?.let { picked = it; onTabShown() } }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
-        // why: every tab stays in place, greyed out when this item has none (CHAT is drawn only for chat-capable live items), so the panel looks the same from video to video
-        val row = tabs.row
+        // why: ADR 0058, a connected group holds few choices, so a tab this item has nothing in is left out rather than greyed
+        val row = tabs.row.filter { it in tabs.enabled }
         ConnectedTabs(
             row.map { tab ->
                 ConnectedTab(
                     stringResource(tabLabel(tab, n)),
                     when (tab) {
                         PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
-                        PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
+                        PanelTab.PARTS -> if (isEpisodesTab(n)) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
                         PanelTab.CHAPTERS, PanelTab.TRANSCRIPT -> Icons.AutoMirrored.Filled.List
                         PanelTab.BOOKMARKS -> Icons.Default.Flag
                         PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
                         PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
                     },
-                    enabled = tab in tabs.enabled,
                     labelModifier = if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier,
                 )
             },
@@ -155,23 +157,27 @@ internal fun SidePanel(
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
             PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content) else CommentsList(comments.track, positionMillis, onSeek, content)
-            PanelTab.PARTS -> {
+            PanelTab.PARTS -> if (showsEntries(n)) {
+                val ids = remember(n.entries) { n.entries.map { it.id } }
+                val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
+                EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
+            } else {
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)
             }
-            PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, positionMillis, durationMillis, onSeek, content)
+            PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, n.item.type, positionMillis, durationMillis, onSeek, content)
             PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
             PanelTab.BOOKMARKS -> BookmarksPanel(player.library, bookmarks, positionMillis, !isLive(n), onAddBookmark, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
-                    MediaRow(play, { player.controller.open(play) }, thumbnail = thumbnail)
+                    MediaRow(play, { player.open(play) }, thumbnail = thumbnail)
                 }
             }
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
                 playing = n.item,
-                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let(player.controller::open) } },
+                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let { q -> player.open(q) } } },
                 modifier = content,
                 thumbnail = thumbnail,
             )
@@ -179,8 +185,10 @@ internal fun SidePanel(
     }
 }
 
+private fun isEpisodesTab(n: NowPlaying): Boolean = n.detail?.partsKind == PartsKind.EPISODES || showsEntries(n)
+
 private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
-    PanelTab.PARTS -> if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.player_episodes else Res.string.player_parts
+    PanelTab.PARTS -> if (showsEntries(n)) Terms.of(n.item.type).entry.titleRes() else if (isEpisodesTab(n)) Res.string.player_episodes else Res.string.player_parts
     PanelTab.CHAT -> if (isLive(n)) Res.string.player_chat else Res.string.player_comments
     PanelTab.CHAPTERS -> Res.string.player_chapters
     PanelTab.TRANSCRIPT -> Res.string.player_transcript
@@ -197,6 +205,7 @@ internal fun chapterEndMillis(chapters: List<Chapter>, i: Int, durationMillis: L
 private fun ChapterList(
     chapters: List<Chapter>,
     fallbackThumbnail: String?,
+    type: ContentType,
     positionMillis: Long,
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
@@ -225,7 +234,7 @@ private fun ChapterList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    c.thumbnail ?: fallbackThumbnail, ContentType.VIDEO, Modifier.width(Sizes.chapterThumbnail),
+                    c.thumbnail ?: fallbackThumbnail, type, Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = end?.let { (it - start) / 1000 }, progress = progress, shape = MaterialTheme.shapes.small,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {

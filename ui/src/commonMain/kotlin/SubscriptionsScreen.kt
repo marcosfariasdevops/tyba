@@ -88,14 +88,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.setNotify
 import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.core.library.scopeChoices
-import io.gitlab.marcosfariasdev.tyba.core.library.within
+import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionsOnScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.core.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.core.library.includes
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
@@ -119,12 +119,10 @@ import org.jetbrains.compose.resources.stringResource
 fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded by remember { library.subscriptions.all() }.collectAsState(null)
-    var selection by rememberSaveable(stateSaver = FeedFilterSaver) { mutableStateOf(FeedFilter()) }
-    val choices by remember { library.scopeChoices() }.collectAsState(null)
-    val filter = selection.within(choices)
-    if (filter.selection != selection) selection = filter.selection
+    val scopeState = rememberLibraryScope(library)
+    val filter = scopeState.scope
     val groups = filter.groups
-    val categoryMode = choices?.categoryMode ?: CategoryMode.OFF
+    val categoryMode = scopeState.choices?.categoryMode ?: CategoryMode.OFF
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
@@ -149,13 +147,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
-            val onScreen = keys.toSet()
-            library.fetchAvatarsOnScreen(latestRows.filter { it.key in onScreen }.flatMap { r ->
-                when (r) {
-                    is SubscriptionRow.Single -> listOf(r.subscription)
-                    is SubscriptionRow.Linked -> r.creator.members
-                }
-            })
+            library.fetchAvatarsOnScreen(subscriptionsOnScreen(latestRows, keys.toSet()))
         }
     }
 
@@ -170,8 +162,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             filters = {
                 if (!groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
                     listOfNotNull(
-                        if (groups.isNullOrEmpty()) null else groupSegment(groups, selection.groupId, stringResource(Res.string.groups_title)) { selection = filter.selectGroup(it) },
-                        categorySegment(filter.categories, selection.categories, stringResource(Res.string.groups_categories)) { selection = filter.toggleCategory(it) },
+                        if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title)) { scopeState.set(filter.selectGroup(it)) },
+                        categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories)) { scopeState.set(filter.toggleCategory(it)) },
                     ),
                 )
             },
@@ -199,10 +191,11 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                         when (row) {
                             is SubscriptionRow.Single -> {
                                 val sub = row.subscription
-                                val label = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                                val status = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
                                     ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
                                     sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                                val open = { shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+                                val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
+                                val open = { shell.nav.openSubscription(sub) }
                                 val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
                                 Box {
                                     if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], gestures)
@@ -306,7 +299,8 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             { dismiss(); onGroups() },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
         )
-        DropdownMenuItem(
+        // why: a series is never part of a linked creator (ADR 0066)
+        if (sub.kind != SubscriptionKind.SERIES) DropdownMenuItem(
             { Text(stringResource(Res.string.creator_link_menu)) },
             { dismiss(); onLink() },
             leadingIcon = { Icon(Icons.Default.Link, null) },

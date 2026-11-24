@@ -27,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.core.library.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.core.library.MeteredQualityPref
@@ -35,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ReuseHeadersPref
+import io.gitlab.marcosfariasdev.tyba.core.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
@@ -105,6 +109,8 @@ internal class Setting private constructor(
         val historySourceRecord = add(SettingsSection.HISTORY, Res.string.history_source_record, Res.string.history_source_record_hint)
         val historySourceKeep = add(SettingsSection.HISTORY, Res.string.history_source_keep, Res.string.history_keep_hint)
         val historySourceClear = add(SettingsSection.HISTORY, Res.string.history_source_clear)
+        val trackingAuto = add(SettingsSection.HISTORY, Res.string.tracking_auto, Res.string.tracking_auto_hint, pref = TrackSeriesPref)
+        val trackingScale = add(SettingsSection.HISTORY, Res.string.tracking_scale, Res.string.tracking_scale_hint, pref = ScoreScalePref)
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
@@ -166,6 +172,8 @@ internal class Setting private constructor(
         val autoloadChannel = add(SettingsSection.AUTOLOAD, Res.string.autoload_channel, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.CHANNEL))
         val autoloadExplore = add(SettingsSection.AUTOLOAD, Res.string.autoload_explore, searchOnly = Res.string.autoload_hint, pref = autoloadPref(AutoloadList.EXPLORE))
         val updatesChannels = add(SettingsSection.UPDATES_SMART, Res.string.updates_channels, Res.string.updates_channels_hint)
+        val cacheReusePages = add(SettingsSection.UPDATES_SMART, Res.string.cache_reuse_pages, Res.string.cache_reuse_pages_hint, pref = ReusePagesPref)
+        val cacheReuseHeaders = add(SettingsSection.UPDATES_SMART, Res.string.cache_reuse_headers, Res.string.cache_reuse_headers_hint, pref = ReuseHeadersPref)
         val updatesRateLimit = add(SettingsSection.UPDATES_SMART, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint)
 
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
@@ -255,6 +263,6 @@ internal class Setting private constructor(
         val aboutLicense = add(SettingsSection.ABOUT, Res.string.about_license, Res.string.about_license_hint)
         val aboutLibraries = add(SettingsSection.ABOUT, Res.string.about_libraries, Res.string.about_libraries_hint)
         val aboutSource = add(SettingsSection.ABOUT, Res.string.about_source)
-        val crashReports = add(SettingsSection.ABOUT, Res.string.crash_reports, Res.string.crash_reports_hint)
+        val diagnostics = add(SettingsSection.ABOUT, Res.string.diagnostics, Res.string.diagnostics_hint)
     }
 }

@@ -8,15 +8,16 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
 
 
-private const val MAX_BYTES = 16 * 1024 * 1024
+internal const val MAX_BYTES = 16 * 1024 * 1024
 
 public class UnsignedExtension(public val manifest: Manifest, public val manifestBytes: ByteArray, public val bundleBytes: ByteArray)
 
 public fun parseUnsignedExtension(manifest: ByteArray, bundle: ByteArray): UnsignedExtension {
     if (bundle.isEmpty()) throw ExtensionRejected("empty bundle")
-    val m = runCatching { lenientJson.decodeFromString<Manifest>(manifest.decodeToString()) }
+    val m = runCatching { lenientJson.decodeFromString<Manifest>(strictUtf8(manifest)) }
         .getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") }
     requireLoadable(m)
+    strictUtf8(bundle)
     return UnsignedExtension(m, manifest, bundle)
 }
 
@@ -26,7 +27,7 @@ public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension {
         bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> untar(GZIPInputStream(ByteArrayInputStream(bytes)).readLimited())
         bytes.size >= 262 && bytes.copyOfRange(257, 262).decodeToString() == "ustar" -> untar(bytes)
         else -> throw ExtensionRejected("not a .zip, .jar, .tar or .tar.gz")
-    }.filterKeys { "__MACOSX" !in it }
+    }.filterKeys { "__MACOSX" !in it && !it.substringAfterLast('/').startsWith("._") }
     fun depth(path: String) = path.count { it == '/' }
     val manifests = files.keys.filter { it.substringAfterLast('/') == "manifest.json" }
     val shallowest = manifests.minOfOrNull(::depth) ?: throw ExtensionRejected("no manifest.json in the archive")

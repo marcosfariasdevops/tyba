@@ -42,7 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val SOURCE_URL = "https://gitlab.com/marcosFariasDev/tyba"
 
-// why: the Gradle library list sees only :ui's dependencies, not what the Flatpak builds natively or what only :android/:desktop link
+// why: the Gradle library list sees only :ui's dependencies, not what the Flatpak builds natively or what only :androidApp/:desktopApp link
 private val NativeProjects = listOf(
     Triple("mpv", "GPL-2.0-or-later", "https://mpv.io"),
     Triple("FFmpeg", "LGPL-2.1-or-later, GPL-2.0-or-later", "https://ffmpeg.org"),
@@ -53,7 +53,7 @@ private val NativeProjects = listOf(
     Triple("OpenJDK", "GPL-2.0 with Classpath Exception", "https://openjdk.org"),
 )
 
-private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, CRASHES }
+private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 
 @Composable
 private fun aboutFile(name: String): String? =
@@ -74,7 +74,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
         SettingRow(Setting.aboutChangelog, onClick = { page = AboutPage.CHANGELOG }) { chevron() }
         SettingRow(Setting.aboutLicense, onClick = { page = AboutPage.LICENSE }) { chevron() }
         SettingRow(Setting.aboutLibraries, onClick = { page = AboutPage.LIBRARIES }) { chevron() }
-        SettingRow(Setting.crashReports, onClick = { page = AboutPage.CRASHES }) { chevron() }
+        SettingRow(Setting.diagnostics, onClick = { page = AboutPage.DIAGNOSTICS }) { chevron() }
         SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -97,7 +97,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }
-        AboutPage.CRASHES -> CrashReportsPage { page = null }
+        AboutPage.DIAGNOSTICS -> DiagnosticsPage { page = null }
         null -> {}
     }
 }

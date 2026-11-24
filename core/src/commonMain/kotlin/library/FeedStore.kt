@@ -8,7 +8,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short,
+    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry,
 )
 
 // why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item

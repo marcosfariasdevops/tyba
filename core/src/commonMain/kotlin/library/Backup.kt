@@ -1,12 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
+import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.core.extension.RestoreRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.core.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -29,7 +33,7 @@ private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 public class BackupRejected(message: String) : Exception(message)
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
-@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null, val notify: Boolean = true, val notifyMode: String? = null)
+@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null, val notify: Boolean = true, val notifyMode: String? = null, val kind: String? = null)
 @Serializable internal data class BGroup(
     val name: String,
     val position: Int,
@@ -68,6 +72,7 @@ public class BackupRejected(message: String) : Exception(message)
     val partsKind: String? = null,
     val deviceId: String? = null,
     val deviceName: String? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 @Serializable internal data class BPartProgress(
     val source: String,
@@ -91,6 +96,25 @@ public class BackupRejected(message: String) : Exception(message)
     val positionMillis: Long,
     val note: String? = null,
     val createdAtMillis: Long,
+)
+@Serializable internal data class BTracked(
+    val source: String,
+    val seriesId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String = "",
+    val poster: String? = null,
+    val status: String,
+    val score: Int? = null,
+    val progress: Int = 0,
+    val total: Int? = null,
+    val ongoing: Boolean? = null,
+    val repeats: Int = 0,
+    val startedOn: String? = null,
+    val finishedOn: String? = null,
+    val notes: String = "",
+    val addedAtMillis: Long,
+    val updatedAtMillis: Long,
 )
 @Serializable internal data class BWatchSession(
     val source: String,
@@ -125,6 +149,7 @@ public class BackupRejected(message: String) : Exception(message)
     val subtitlesJson: String? = null,
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 @Serializable internal data class BPlaylistItem(
     val source: String,
@@ -138,6 +163,7 @@ public class BackupRejected(message: String) : Exception(message)
     val durationSeconds: Long? = null,
     val position: Int,
     val addedAtMillis: Long,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 @Serializable internal data class BPlaylist(
     val name: String,
@@ -177,12 +203,14 @@ public class BackupRejected(message: String) : Exception(message)
     val watchSessions: List<BWatchSession>? = null,
     /** Null in backups made before bookmarks existed. */
     val bookmarks: List<BBookmark>? = null,
+    /** Null in backups made before tracking lists existed (ADR 0070). */
+    val tracked: List<BTracked>? = null,
     /** Linked creators; empty in backups before version 2. */
     val creators: List<BCreator> = emptyList(),
 )
 
-internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name)
-internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER)
+internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name)
+internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL)
 
 internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList()) = BGroup(
     name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) },
@@ -214,6 +242,13 @@ internal fun BBookmark.toEntity() = Bookmark(
     durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis,
 )
 
+internal fun TrackedWork.toWire() = BTracked(
+    source, seriesId, type, title, url, poster, status.name, score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis,
+)
+internal fun BTracked.toEntity() = TrackedWork(
+    source, seriesId, type, title, url, poster, Converters().toTrackStatus(status), score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis,
+)
+
 internal fun WatchSession.toWire() = BWatchSession(
     source = source, itemId = itemId, type = type, title = title, creatorId = creatorId, creatorName = creatorName,
     startedAtMillis = startedAtMillis, endedAtMillis = endedAtMillis, watchedMillis = watchedMillis, deviceId = deviceId, deviceName = deviceName,
@@ -226,12 +261,12 @@ internal fun BWatchSession.toEntity() = WatchSession(
 internal fun HistoryEntry.toWire() = BHistory(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry,
 )
 internal fun BHistory.toEntity() = HistoryEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry,
 )
 
 internal fun PartProgress.toWire() = BPartProgress(source = source, itemId = itemId, partId = partId, positionMillis = positionMillis, durationMillis = durationMillis, finished = finished, updatedAtMillis = updatedAtMillis)
@@ -240,12 +275,12 @@ internal fun BPartProgress.toEntity() = PartProgress(source = source, itemId = i
 internal fun DownloadEntry.toWire() = BDownload(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry,
 )
 internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, status = status, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis,
+    detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry,
 )
 
 internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
@@ -262,11 +297,11 @@ internal fun BPlaylist.toEntity() = Playlist(
 
 internal fun PlaylistEntry.toWire() = BPlaylistItem(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
 )
 internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     playlistId = playlistId, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
 )
 
 internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedMember>): List<BCreator> {
@@ -284,7 +319,13 @@ internal fun creatorsToWire(creators: List<LinkedCreator>, members: List<LinkedM
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-public suspend fun Library.exportBackup(): ByteArray {
+/** The library as a gzip backup; throws [BackupRejected] when it is larger than a restore accepts. */
+public suspend fun Library.exportBackup(): ByteArray = encodeBackup(readBackup(), MAX_BACKUP_BYTES)
+
+// why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
+private suspend fun Library.readBackup(): Backup = db.useReaderConnection { tx -> tx.deferredTransaction { readBackupTables() } }
+
+private suspend fun Library.readBackupTables(): Backup {
     val members = db.groups().listMembers().groupBy { it.groupId }
     val bans = db.groups().listBans().groupBy { it.groupId }
     val groups = db.groups().list()
@@ -295,7 +336,7 @@ public suspend fun Library.exportBackup(): ByteArray {
     val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
     val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { folderIndex.getValue(it.folderId) })
     val excluded = db.playlists().listExclusions().groupBy { it.playlistId }
-    val backup = Backup(
+    return Backup(
         version = BACKUP_VERSION,
         createdAtMillis = clock(),
         subscriptions = db.subscriptions().list().map { it.toWire() },
@@ -310,10 +351,16 @@ public suspend fun Library.exportBackup(): ByteArray {
         folders = folders.map { BFolder(it.name, it.createdAtMillis) },
         watchSessions = db.watchSessions().list().map { it.toWire() },
         bookmarks = db.bookmarks().list().map { it.toWire() },
+        tracked = db.tracked().list().map { it.toWire() },
         creators = creatorsToWire(db.creators().list(), db.creators().listMembers()),
     )
+}
+
+internal fun encodeBackup(backup: Backup, maxBytes: Int): ByteArray {
+    val bytes = json.encodeToString(Backup.serializer(), backup).encodeToByteArray()
+    if (bytes.size > maxBytes) throw BackupRejected("Backup is too large")
     val out = ByteArrayOutputStream()
-    GZIPOutputStream(out).use { it.write(json.encodeToString(Backup.serializer(), backup).encodeToByteArray()) }
+    GZIPOutputStream(out).use { it.write(bytes) }
     return out.toByteArray()
 }
 
@@ -359,10 +406,11 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
     var dropped = 0
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            db.subscriptions().deleteAll()
-            db.groups().deleteAll()
-            db.subscriptions().insertIgnore(b.subscriptions.map { it.toEntity() })
             val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
+            // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
+            db.subscriptions().list().filter { it.key !in present }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
+            db.groups().deleteAll()
+            b.subscriptions.forEach { db.subscriptions().upsert(it.toEntity()) }
             val restored = mutableListOf<Pair<Long, BGroup>>()
             for (g in b.groups) {
                 val id = db.groups().insert(g.toEntity())
@@ -398,6 +446,10 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
             if (b.bookmarks != null) {
                 db.bookmarks().deleteAll()
                 db.bookmarks().insertAll(b.bookmarks.map { it.toEntity() })
+            }
+            if (b.tracked != null) {
+                db.tracked().deleteAll()
+                db.tracked().insertAll(b.tracked.map { it.toEntity() })
             }
             val local = db.downloads().list().map { it.source to it.itemId }.toSet()
             db.downloads().insertAll(b.downloads.filter { (it.source to it.itemId) !in local }.map {

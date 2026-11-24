@@ -1,0 +1,113 @@
+package io.gitlab.marcosfariasdev.tyba.notify
+
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import io.gitlab.marcosfariasdev.tyba.MainActivity
+import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.NEW_UPLOADS_SHOWN
+import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.refresh
+import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
+
+/** New-upload notifications: a periodic refresh while they are on, and the notifications that refresh rounds announce. */
+object AndroidUploads {
+    const val CHANNEL = "uploads"
+    const val EXTRA_SOURCE = "tyba.source"
+    const val EXTRA_ITEM = "tyba.itemId"
+    private const val WORK = "uploads"
+    private const val GROUP = "tyba.uploads"
+    private const val SUMMARY_ID = 1
+
+    /** The activity is on screen: the feed shows the new items, so nothing is posted. */
+    @Volatile var inForeground: Boolean = false
+
+    fun attach(context: Context, lib: Library) {
+        val app = context.applicationContext
+        lib.onNewUploads = { items -> if (!inForeground) post(app, items) }
+        MainScope().launch {
+            combine(lib.pref(NewUploadsPref), lib.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
+                val wm = WorkManager.getInstance(app)
+                if (!on) return@collect wm.cancelUniqueWork(WORK).let {}
+                val request = PeriodicWorkRequestBuilder<UploadsWorker>(every.minutes, TimeUnit.MINUTES)
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+                wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
+            }
+        }
+    }
+
+    private fun post(context: Context, items: List<FeedItem>) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = NotificationManagerCompat.from(context)
+        if (Build.VERSION.SDK_INT >= 26) context.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.uploads_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        for (item in items.take(NEW_UPLOADS_SHOWN)) {
+            val n = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_more)
+                .setContentTitle(item.creatorName)
+                .setContentText(item.title)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(item.title))
+                .setGroup(GROUP)
+                .setAutoCancel(true)
+                .setContentIntent(open(context, item))
+                .build()
+            nm.notify("${item.source}/${item.itemId}".hashCode(), n)
+        }
+        val summary = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_notify_more)
+            .setContentTitle(context.getString(R.string.uploads_summary, items.size))
+            .setGroup(GROUP)
+            .setGroupSummary(true)
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .build()
+        nm.notify(SUMMARY_ID, summary)
+    }
+
+    private fun open(context: Context, item: FeedItem): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction("tyba.open/${item.source}/${item.itemId}")
+            .putExtra(EXTRA_SOURCE, item.source).putExtra(EXTRA_ITEM, item.itemId)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+}
+
+/** One smart refresh round; the round's new uploads reach [AndroidUploads] through the library. */
+class UploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val lib = AndroidDownloads.library(applicationContext)
+        // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
+        if (lib.prefValue(SyncOnPref)) runCatching { lib.deviceSync.start() }
+        lib.refresh(RefreshMode.SMART)
+        if ((!lib.syncHost.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
+        return Result.success()
+    }
+}

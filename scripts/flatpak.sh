@@ -7,7 +7,7 @@ APP=io.gitlab.marcosfariasdev.tyba
 export PATH="$HOME/.local/bin:$PATH"
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local/bin/java")")")}"
 
-./gradlew :desktop:createDistributable
+./gradlew :desktopApp:createReleaseDistributable
 mkdir -p build/release && sh scripts/metainfo.sh > build/release/$APP.metainfo.xml
 flatpak run --user org.flatpak.Builder --user --force-clean --install --repo=build/repo \
   --state-dir=build/.flatpak-builder build/flatpak-app "packaging/flatpak/$APP.yml"

@@ -50,11 +50,13 @@ public fun Library.start(
     scope.launch {
         while (true) {
             attempt { pruneHistory() }
+            attempt { pruneCaches() }
             delay(1.days)
         }
     }
     scope.launch {
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        attempt { seedTrackingOnce() }
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
@@ -72,7 +74,7 @@ public fun Library.start(
 
 /** Keeps device sync running while it is on and the platform allows it. */
 internal suspend fun Library.runDeviceSync() {
-    combine(pref(SyncOnPref), deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun).distinctUntilChanged().collect { run ->
+    combine(pref(SyncOnPref), syncHost.deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun).distinctUntilChanged().collect { run ->
         attempt { if (run) deviceSync.start() else deviceSync.stop() }
     }
 }

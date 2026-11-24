@@ -67,9 +67,9 @@ private fun editDistance(a: String, b: String): Int {
 /** Whether two channel names are the same name: equal without spaces, one a whole-word prefix of the other, or [NAME_SIMILARITY] alike. */
 public fun similarNames(a: String, b: String): Boolean = similarNormalizedNames(normalizeText(a), normalizeText(b))
 
-private fun similarNormalizedNames(x: String, y: String): Boolean {
+private fun similarNormalizedNames(x: String, y: String, compactX: String = x.replace(" ", ""), compactY: String = y.replace(" ", "")): Boolean {
     if (x.isEmpty() || y.isEmpty()) return false
-    if (x.replace(" ", "") == y.replace(" ", "")) return true
+    if (compactX == compactY) return true
     val (short, long) = if (x.length <= y.length) x to y else y to x
     if (short.length >= PREFIX_MIN_LENGTH && long.startsWith("$short ")) return true
     // why: the distance is at least the length difference, so a pair that cannot reach the threshold skips the full comparison
@@ -197,14 +197,17 @@ public fun linkPairKey(a: SubKey, b: SubKey): String {
  */
 public fun nameCandidates(subscriptions: List<Subscription>, links: CreatorLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
     val bySub = subscriptions.associateBy { it.key }
-    val names = subscriptions.map { normalizeText(it.name) }
+    // why: a series is not a creator; only channels are matched across sources
+    val channels = subscriptions.filter { it.kind == SubscriptionKind.CHANNEL }
+    val names = channels.map { normalizeText(it.name) }
+    val compact = names.map { it.replace(" ", "") }
     val sourcesOf = HashMap<SubKey, Set<String>>()
     fun sources(k: SubKey) = sourcesOf.getOrPut(k) { links.siblings(k).mapNotNull { bySub[it]?.source }.toSet() + k.source }
     val out = ArrayList<Pair<Subscription, Subscription>>()
-    for (i in subscriptions.indices) for (j in i + 1 until subscriptions.size) {
-        val a = subscriptions[i]
-        val b = subscriptions[j]
-        if (a.source == b.source || !similarNormalizedNames(names[i], names[j])) continue
+    for (i in channels.indices) for (j in i + 1 until channels.size) {
+        val a = channels[i]
+        val b = channels[j]
+        if (a.source == b.source || !similarNormalizedNames(names[i], names[j], compact[i], compact[j])) continue
         if (b.key in links.siblings(a.key) || sources(a.key).any { it in sources(b.key) }) continue
         if (linkPairKey(a.key, b.key) in dismissed) continue
         out += a to b

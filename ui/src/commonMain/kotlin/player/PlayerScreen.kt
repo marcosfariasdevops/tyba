@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.RectangleShape
 import io.gitlab.marcosfariasdev.tyba.ui.LocalKeymap
+import io.gitlab.marcosfariasdev.tyba.ui.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
@@ -40,25 +41,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.DockedEdge
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberDragToResizeState
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -109,15 +103,10 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.GraphicEq
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
-import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.core.player.SleepState
-import androidx.compose.material.icons.filled.HighQuality
+import io.gitlab.marcosfariasdev.tyba.core.player.OptionId
+import io.gitlab.marcosfariasdev.tyba.core.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Headphones
@@ -128,7 +117,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material.icons.filled.ClosedCaptionOff
-import androidx.compose.material.icons.filled.RecordVoiceOver
 import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.core.player.controlState
@@ -169,15 +157,14 @@ import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.SpeakerNotesOff
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
-import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.ui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.ViewSidebar
@@ -185,8 +172,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.ui.semantics.onClick
-import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.SLEEP_MINUTES
 import io.gitlab.marcosfariasdev.tyba.core.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.ui.compactCount
@@ -405,51 +390,42 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     if (framed && railWidth > 0.dp) Box(Modifier.width(railWidth).padding(start = Spacing.xl)) { back() }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (framed && railWidth == 0.dp) Box(Modifier.padding(start = Spacing.xs)) { back() }
-                        SupportingPaneScaffold(
+                        SidePaneScaffold(
                             directive = directive,
                             value = paneValue,
+                            tag = "player",
+                            sideTag = null,
                             modifier = if (framed) Modifier.padding(start = if (railWidth > 0.dp) 0.dp else Spacing.sm, end = Spacing.sm, bottom = Spacing.sm) else Modifier,
-                            mainPane = {
-                                AnimatedPane(Modifier.testTag("player-main-pane")) {
-                                    // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
-                                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                                        if (fullscreen) video(Modifier.fillMaxSize())
-                                        else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
-                                            val inner = Spacing.md
-                                            val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
-                                            // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
-                                            val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
-                                            SideEffect { sheetHeight = below }
-                                            val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
-                                            Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
-                                                if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
-                                            }
+                            sideModifier = {
+                                if (!multiPane) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
+                                else Modifier.preferredWidth(Sizes.sidePanel)
+                            },
+                            sideDragToResize = if (!multiPane) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
+                            main = {
+                                // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
+                                BoxWithConstraints(Modifier.fillMaxSize()) {
+                                    if (fullscreen) video(Modifier.fillMaxSize())
+                                    else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
+                                        val inner = Spacing.md
+                                        val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
+                                        // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
+                                        val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
+                                        SideEffect { sheetHeight = below }
+                                        val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
+                                        Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
+                                            if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
                                         }
                                     }
                                 }
                             },
-                            supportingPane = {
+                            side = {
                                 val levitated = !multiPane
-                                AnimatedPane(
-                                    if (levitated) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
-                                    else Modifier.preferredWidth(Sizes.sidePanel),
-                                    dragToResizeHandle = if (levitated) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
-                                ) {
-                                    Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
-                                        BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
-                                            if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
-                                        }
+                                Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
+                                    BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
+                                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
                                     }
                                 }
-                            },
-                            paneExpansionState = rememberPaneExpansionState(keyProvider = paneValue, anchors = PlayerPaneAnchors),
-                            paneExpansionDragHandle = { state ->
-                                val interaction = remember { MutableInteractionSource() }
-                                VerticalDragHandle(
-                                    Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("player-pane-handle"),
-                                    interactionSource = interaction,
-                                )
                             },
                         )
                     }
@@ -470,12 +446,6 @@ private val MainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAda
 private val PanelClosed = listOf(ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Main))
 private val PanelOpen = PanelClosed + ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Supporting)
 
-// why: the side panel's width snaps to its narrowest, a middle width, or its widest
-private val PlayerPaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
-    PaneExpansionAnchor.Offset.fromEnd(480.dp),
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
-)
 
 // why: a timestamp tapped in the description or a comment sits far below the video, so the page returns to it
 private fun seekAndScrollTop(seek: (Long) -> Unit, page: ScrollState, scope: CoroutineScope, reduce: Boolean): (Long) -> Unit = { ms ->
@@ -536,8 +506,7 @@ private fun Controls(
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val loop by controller.loop.collectAsState()
     val sleep by controller.sleepTimer.state.collectAsState()
-    val skipSilence by remember(library) { library.pref(SkipSilencePref) }.collectAsState(false)
-    val normalize by remember(library) { library.pref(NormalizeVolumePref) }.collectAsState(false)
+    val options = controller.options.collectAsState().value.orEmpty()
     val sleepLabel = when (val st = sleep) {
         SleepState.Off -> stringResource(Res.string.player_sleep_off)
         is SleepState.Counting -> formatTime(st.remainingMillis)
@@ -545,13 +514,9 @@ private fun Controls(
         SleepState.Fading -> formatTime(0)
     }
     val sleepDescription = stringResource(Res.string.player_sleep_timer)
-    val audio = c.audio.map { ch ->
-        AudioOption(ch.id, ch.label ?: if (ch.original) stringResource(Res.string.player_audio_original, languageLabel(ch.language)) else languageLabel(ch.language))
-    }
     val translations = c.translations
     val heights = c.qualityHeights
     val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(Res.string.pickers_auto)
-    val normalSpeed = stringResource(Res.string.pickers_normal)
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
             // why: ADR 0051, the bar's own width class: compact moves captions and options up beside the title and drops volume (a phone has its buttons), medium shows the mute button, expanded adds the slider
@@ -561,28 +526,26 @@ private fun Controls(
             val volumeSlider = barClass.atLeastExpanded
             // why: ADR 0056, the bar keeps what a viewer reaches for while watching; every other setting is one row of the options menu, a sheet on touch and on a compact bar
             val optionRows = buildList {
-                if (c.qualityMenu) add(OptRow.Sub(Icons.Default.HighQuality, stringResource(Res.string.player_quality), qualityLabel,
-                    listOf(OptRow.Choice(stringResource(Res.string.pickers_auto), n.quality == Quality.Auto) { controller.setQuality(Quality.Auto) }) +
-                        heights.sortedDescending().map { h -> OptRow.Choice("${h}p", n.quality == Quality.Max(h)) { controller.setQuality(Quality.Max(h)) } }))
-                if (c.speedMenu) add(OptRow.Sub(Icons.Default.Speed, stringResource(Res.string.player_speed), c.speedLabel,
-                    SPEEDS.map { sp -> OptRow.Choice(if (sp == 1f) normalSpeed else speedLabel(sp), sp == es.speed) { controller.setSpeed(sp) } }))
-                // why: before a pick the source's original audio plays, so it is the one shown as chosen
-                val audioId = n.audioLanguage ?: c.audio.firstOrNull { it.original }?.id
-                if (c.audioMenu) add(OptRow.Sub(Icons.Default.RecordVoiceOver, stringResource(Res.string.player_audio_language), audio.firstOrNull { it.id == audioId }?.label.orEmpty(),
-                    audio.map { o -> OptRow.Choice(o.label, o.id == audioId) { controller.setAudioLanguage(o.id.ifEmpty { null }) } }))
-                if (comments.available) add(OptRow.Sub(Icons.AutoMirrored.Filled.Comment, stringResource(Res.string.player_comments), stringResource(commentsModeLabel(comments.mode)),
-                    CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == comments.mode) { saveCommentsMode(scope, library, m) } }))
-                add(OptRow.Sub(Icons.Default.Bedtime, stringResource(Res.string.player_sleep_timer), sleepLabel, buildList {
-                    add(OptRow.Choice(stringResource(Res.string.player_sleep_off), sleep == SleepState.Off) { controller.sleepTimer.cancel() })
-                    SLEEP_MINUTES.forEach { m -> add(OptRow.Choice(stringResource(Res.string.player_sleep_minutes, m), false) { controller.sleepTimer.start(m) }) }
-                    add(OptRow.Choice(stringResource(Res.string.player_sleep_end_of_item), sleep == SleepState.EndOfItem) { controller.sleepTimer.endOfItem() })
-                    if (sleep is SleepState.Counting) add(OptRow.Choice(stringResource(Res.string.player_sleep_extend, SLEEP_EXTEND_MINUTES), false) { controller.sleepTimer.extend(SLEEP_EXTEND_MINUTES) })
-                }))
-                add(OptRow.Divider)
-                add(OptRow.Toggle(Icons.Default.Headphones, stringResource(Res.string.player_audio_only), n.audioOnly) { controller.setAudioOnly(!n.audioOnly) })
-                add(OptRow.Toggle(Icons.Default.GraphicEq, stringResource(Res.string.player_skip_silence), skipSilence) { controller.setSkipSilence(!skipSilence) })
-                add(OptRow.Toggle(Icons.Default.Equalizer, stringResource(Res.string.player_normalize_volume), normalize) { controller.setNormalizeVolume(!normalize) })
-                if (c.loopMenu) add(OptRow.Toggle(Icons.Default.Repeat, stringResource(Res.string.player_loop), loop) { controller.setLoop(!loop) })
+                options.forEach { row ->
+                    if (row.id == OptionId.AUDIO_ONLY) add(OptRow.Divider)
+                    if (row.id == OptionId.SLEEP_TIMER && comments.available) add(OptRow.Sub(Icons.AutoMirrored.Filled.Comment, stringResource(Res.string.player_comments), stringResource(commentsModeLabel(comments.mode)),
+                        CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == comments.mode) { saveCommentsMode(scope, library, m) } }))
+                    when (row) {
+                        is OptionRow.Menu -> {
+                            val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command), ch.checked) { controller.perform(ch.command) } }
+                            val value = when (row.id) {
+                                OptionId.QUALITY -> qualityLabel
+                                OptionId.SPEED -> c.speedLabel
+                                OptionId.SLEEP_TIMER -> sleepLabel
+                                else -> choices.firstOrNull { it.selected }?.label.orEmpty()
+                            }
+                            add(OptRow.Sub(optionIcon(row.id), optionTitle(row.id), value, choices))
+                        }
+                        is OptionRow.Toggle -> {
+                            add(OptRow.Toggle(optionIcon(row.id), optionTitle(row.id), row.on) { controller.perform(row.command) })
+                        }
+                    }
+                }
                 if (wide && !fullscreen) add(OptRow.Toggle(Icons.Default.Crop169, stringResource(Res.string.player_theater), theater) { onTheater() })
                 add(OptRow.Divider)
                 if (!c.live) add(OptRow.Act(Icons.Default.Flag, stringResource(Res.string.bookmarks_add), onBookmark))
@@ -621,12 +584,12 @@ private fun Controls(
             }
             // why: on touch the bar's buttons are small targets, so play and pause also sit in the middle, where the thumb taps; the spinner takes that spot while loading
             if (centerPlay && !failed && !n.loading && !es.buffering) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ scope.launch { controller.previous() } }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(36.dp)) }
+                IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(36.dp)) }
                 IconButton({ controller.togglePlay() }, Modifier.padding(horizontal = 24.dp).size(72.dp).background(Color(0x66000000), CircleShape)) {
                     if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), Modifier.size(48.dp))
                     else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), Modifier.size(48.dp))
                 }
-                IconButton({ scope.launch { controller.next() } }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(36.dp)) }
+                IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(36.dp)) }
             }
             if (!failed) Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -644,12 +607,12 @@ private fun Controls(
                     marks = bookmarks.map { it.positionMillis },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ scope.launch { controller.previous() } }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
+                    IconButton({ controller.perform(PlayerAction.Previous) }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
                     IconButton({ controller.togglePlay() }) {
                         if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
                         else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
                     }
-                    IconButton({ scope.launch { controller.next() } }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
+                    IconButton({ controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
                     if (showVolume) VolumeControl(c, controller, slider = volumeSlider)
                     if (c.live) {
                         FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(Res.string.player_live)) }, Modifier.padding(start = 8.dp))
@@ -765,6 +728,7 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
     Column(modifier.padding(top = Spacing.md)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ?: entryLabel(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val d = n.detail
         // why: ADR 0058, views, date and category sit under the channel's name, so the description card holds only the description

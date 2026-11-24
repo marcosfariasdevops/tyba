@@ -64,7 +64,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L,
-    val creatorId: String? = null, val creatorName: String? = null, val creatorAvatar: String? = null)
+    val creatorId: String? = null, val creatorName: String? = null, val creatorAvatar: String? = null) : PushedRoute
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
@@ -113,7 +113,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                         val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
                         val play: (Boolean) -> Unit = { shuffle ->
                             val all = loaded.map { it.toPlayItem(route.source) }
-                            scope.launch { playAll(library, if (shuffle) all.shuffled() else all, player::open) }
+                            scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
                         }
                         PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
                             OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
@@ -155,7 +155,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                         }
                         else -> items(list, key = { it.id }, contentType = { "item" }) {
                             val play = it.toPlayItem(route.source)
-                            MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: play.creatorName)
+                            MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
                         }
                     }
                     if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {

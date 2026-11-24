@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
@@ -171,6 +173,23 @@ class SyncStoreTest {
         assertEquals(1, r.rejected)
     }
 
+    @Test fun aPeerCannotReplaceOrDeleteAManualInstall() = runBlocking<Unit> {
+        val keys = Keys()
+        val m = Json.encodeToString(manifest()).encodeToByteArray()
+        val code = "globalThis.extension = {}".encodeToByteArray()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(InstalledExtension("test.ext", "https://repo", "T", "1", m.decodeToString(), code.decodeToString(), keys.sign(m, code)))
+        b.library.installUnsigned(parseUnsignedExtension(m, code), approved = setOf("example.org"))
+        val r = pull(b, a)
+        assertEquals("local:", b.library.db.extensions().installed("test.ext")?.repoUrl)
+        assertEquals(1, r.rejected)
+        val d = b.store.apply(listOf(Change("extensions", """["test.ext"]""", 6, "a", true, null)))
+        assertEquals(1, d.rejected)
+        assertEquals("local:", b.library.db.extensions().installed("test.ext")?.repoUrl)
+    }
+
     @Test fun aRepoWithAnotherKeyIsNotTaken() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
@@ -179,6 +198,28 @@ class SyncStoreTest {
         a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(Keys().public))))
         pull(b, a)
         assertEquals(pinned, b.library.db.extensions().repo("https://repo")?.publicKey)
+    }
+
+    @Test fun aRowWhoseKeyDiffersFromItsClaimedKeyIsRejected() = runBlocking<Unit> {
+        val b = device("b")
+        val local = boolPref("device.sync.relay", PrefScope.DEVICE, false)
+        b.library.db.extensions().insertRepos(listOf(Repo("https://repo", "pinned")))
+        val r = b.store.apply(listOf(
+            Change("settings", """["theme"]""", 5, "a", false, """{"key":"device.sync.relay","value":"true"}"""),
+            Change("repos", """["https://evil/x"]""", 5, "a", false, """{"url":"https://repo","publicKey":"other","addedAtMillis":0}"""),
+        ))
+        assertEquals(2, r.rejected)
+        assertEquals(false, b.library.prefValue(local))
+        assertEquals("pinned", b.library.db.extensions().repo("https://repo")?.publicKey)
+    }
+
+    @Test fun aChangeTimedFarInTheFutureIsRejected() = runBlocking<Unit> {
+        val b = device("b")
+        val before = b.store.lastSeq()
+        val r = b.store.apply(listOf(Change("subscriptions", """["yt","c1"]""", Long.MAX_VALUE, "a", false, """{"source":"yt","channelId":"c1","name":"N"}""")))
+        assertEquals(1, r.rejected)
+        assertEquals(before, b.store.lastSeq())
+        assertNull(b.library.db.subscriptions().get("yt", "c1"))
     }
 
     @Test fun aChangeNeverComesBackAsNewer() = runBlocking<Unit> {

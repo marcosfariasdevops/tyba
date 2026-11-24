@@ -12,6 +12,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.gitlab.marcosfariasdev.tyba.core.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.SLEEP_MINUTES
 import io.gitlab.marcosfariasdev.tyba.core.player.SleepState
@@ -51,9 +53,6 @@ private fun PickerMenu(
 /** An audio track as the options menu lists it. */
 data class AudioOption(val id: String, val label: String)
 
-/** How many minutes the sleep timer's Extend adds. */
-internal const val SLEEP_EXTEND_MINUTES = 5
-
 /** [onTranslate]: opens the machine-translation languages; null when the source offers none. */
 @Composable
 fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, selected: String?, onPick: (String?) -> Unit, onTranslate: (() -> Unit)? = null) {
@@ -83,11 +82,8 @@ fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<Stri
 }
 
 @Composable
-fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, speeds: List<Float>, current: Float, onPick: (Float) -> Unit) {
-    val normal = stringResource(Res.string.pickers_normal)
-    PickerMenu(
-        expanded, onDismiss,
-        speeds.map { s -> Triple(if (s == 1f) normal else "${s.toString().removeSuffix(".0")}×", s == current) { onPick(s) } },
-    )
+fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, row: OptionRow.Menu, onPick: (PlayerCommand) -> Unit) {
+    PickerMenu(expanded, onDismiss, row.choices.map { Triple(choiceLabel(it.command), it.checked) { onPick(it.command) } })
 }
+
 

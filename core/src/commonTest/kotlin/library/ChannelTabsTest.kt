@@ -26,10 +26,31 @@ private class Fixture(scope: TestScope, val cache: Map<CreatorTab, TabPage> = em
     val calls = mutableListOf<Pair<CreatorTab, String?>>()
     val distractions = MutableStateFlow(Distractions())
     var busy = false
-    val tabs = ChannelTabs(scope.backgroundScope, { cache[it] }, { t, c -> calls += t to c; fetcher(t, c) }, distractions, busy = { busy })
+    var fresh = false
+    val tabs = ChannelTabs(scope.backgroundScope, { cache[it]?.let { p -> Cached(p, fresh) } }, { t, c -> calls += t to c; fetcher(t, c) }, distractions, busy = { busy })
 }
 
 class ChannelTabsTest {
+    @Test fun aFreshCachedPageStandsInForTheSourceAndKeepsItsCursor() = runTest {
+        val f = Fixture(this, mapOf(VIDEOS to list("a", cursor = "n"))) { _, _ -> list("b") }
+        f.fresh = true
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        assertEquals(list("a", cursor = "n"), f.tabs.state(VIDEOS).value.page)
+        assertEquals(emptyList<Pair<CreatorTab, String?>>(), f.calls)
+        f.tabs.loadMore()
+        runCurrent()
+        assertEquals(listOf<Pair<CreatorTab, String?>>(VIDEOS to "n"), f.calls)
+    }
+
+    @Test fun aStaleCachedPageIsShownThenReplaced() = runTest {
+        val f = Fixture(this, mapOf(VIDEOS to list("a"))) { _, _ -> list("b") }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        assertEquals(list("b"), f.tabs.state(VIDEOS).value.page)
+        assertEquals(listOf<Pair<CreatorTab, String?>>(VIDEOS to null), f.calls)
+    }
+
     @Test fun aBusyChannelSourcePausesTheSelectedTab() = runTest {
         val f = Fixture(this) { _, c -> if (c == null) list("a", cursor = "n") else list("b") }
         f.tabs.setTabs(listOf(VIDEOS))

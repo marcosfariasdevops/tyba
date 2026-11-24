@@ -30,6 +30,6 @@ internal suspend fun Library.recordUpdates(items: List<FeedItem>, roundAt: Long)
     db.updates().deleteBefore(clock() - UPDATES_KEEP_MILLIS)
     if (items.isEmpty()) return
     db.updates().insertIgnore(items.map {
-        UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt)
+        UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry)
     })
 }

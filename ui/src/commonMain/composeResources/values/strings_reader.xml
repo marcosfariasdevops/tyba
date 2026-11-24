@@ -1,0 +1,37 @@
+<resources>
+    <string name="reader_page_progress">p. %1$d/%2$d</string>
+    <string name="reader_page_of">Page %1$d of %2$d</string>
+    <string name="reader_page_n">Page %1$d</string>
+    <string name="reader_pages_n">Pages %1$d and %2$d</string>
+    <string name="reader_close">Close the reader</string>
+    <string name="reader_previous_chapter">Previous chapter</string>
+    <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_settings">Reading settings</string>
+    <string name="reader_mode">Reading mode</string>
+    <string name="reader_mode_hint">For this work</string>
+    <string name="reader_mode_vertical">Vertical</string>
+    <string name="reader_mode_ltr">Left to right</string>
+    <string name="reader_mode_rtl">Right to left</string>
+    <string name="reader_gap">Page gap</string>
+    <string name="reader_gap_none">None</string>
+    <string name="reader_gap_small">Small</string>
+    <string name="reader_gap_large">Large</string>
+    <string name="reader_per_screen">Pages per screen</string>
+    <string name="reader_per_screen_auto">Auto</string>
+    <string name="reader_per_screen_one">One</string>
+    <string name="reader_per_screen_two">Two</string>
+    <string name="reader_fit">Fit</string>
+    <string name="reader_fit_screen">Screen</string>
+    <string name="reader_fit_width">Width</string>
+    <string name="reader_fit_height">Height</string>
+    <string name="reader_first_alone">First page alone</string>
+    <string name="reader_first_alone_hint">Shifts the pairs so spreads match the printed book</string>
+    <string name="reader_page_failed">This page did not load</string>
+    <string name="reader_retry">Retry</string>
+    <string name="reader_format_unsupported">This image format is not supported here</string>
+    <string name="reader_cannot_open">This source cannot open chapters</string>
+    <string name="reader_chapter_failed">The chapter did not load: %1$s</string>
+    <string name="reader_next_up">Next: %1$s</string>
+    <string name="reader_end">You have reached the end</string>
+    <string name="reader_end_hint">There are no more chapters for now.</string>
+</resources>

@@ -186,7 +186,7 @@ internal class Refresh(private val lib: Library) {
 private suspend fun Library.rssUploads(sub: Subscription): List<FeedItem> = fetchFeed(sub.creatorId).items
 
 private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> =
-    rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
+    if (sub.kind == SubscriptionKind.SERIES) seriesFeed(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
 
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
 private class SourceLimited : Exception()
@@ -328,7 +328,8 @@ private class Round(
             )
             t?.retryAt?.let { retryAt(source, it) }
         }
-        lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
+        // why: a round where nothing was fetched (offline after a long break) must not age out the whole feed
+        if (tallies.values.any { it.attempted > it.failed }) lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         lib.rematchAll()
         lib.storeAllUploadGaps()
         lib.categorizeLater()

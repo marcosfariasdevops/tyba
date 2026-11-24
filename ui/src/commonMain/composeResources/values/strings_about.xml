@@ -26,4 +26,26 @@
     <string name="crash_prompt_share">Share report</string>
     <string name="crash_prompt_save">Save report</string>
     <string name="crash_prompt_dismiss">Dismiss</string>
+    <string name="diagnostics">Diagnostics</string>
+    <string name="diagnostics_hint">Crash reports and memory history, kept on this device</string>
+    <string name="crash_reports_count">%1$d saved</string>
+    <string name="memory_title">Memory</string>
+    <string name="memory_now_hint">%1$s MB in use now</string>
+    <string name="memory_empty">No samples yet</string>
+    <string name="memory_copy">Copy report</string>
+    <string name="memory_copied">Report copied</string>
+    <string name="memory_mark">Add marker</string>
+    <string name="memory_clear">Clear history</string>
+    <string name="memory_clear_body">Deletes the memory history from this device.</string>
+    <string name="memory_now">In use now</string>
+    <string name="memory_peak">Peak this run</string>
+    <string name="memory_heap">Java heap</string>
+    <string name="memory_threads">Threads</string>
+    <string name="memory_markers">Markers</string>
+    <string name="memory_environment">Setup</string>
+    <string name="memory_legend_total">Total</string>
+    <string name="memory_chart">Memory this run: %1$s MB now, peak %2$s MB</string>
+    <string name="memory_native_tracking">Track native memory</string>
+    <string name="memory_native_tracking_hint">Splits memory outside the Java heap by part of the runtime. Costs a little memory and speed</string>
+    <string name="memory_native_tracking_restart">Takes effect the next time tyba starts</string>
 </resources>

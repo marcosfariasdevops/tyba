@@ -1,0 +1,37 @@
+<resources>
+    <string name="reader_page_progress">第 %1$d/%2$d 页</string>
+    <string name="reader_page_of">第 %1$d 页，共 %2$d 页</string>
+    <string name="reader_page_n">第 %1$d 页</string>
+    <string name="reader_pages_n">第 %1$d 和 %2$d 页</string>
+    <string name="reader_close">关闭阅读器</string>
+    <string name="reader_previous_chapter">上一章</string>
+    <string name="reader_next_chapter">下一章</string>
+    <string name="reader_settings">阅读设置</string>
+    <string name="reader_mode">阅读模式</string>
+    <string name="reader_mode_hint">仅限这部作品</string>
+    <string name="reader_mode_vertical">纵向</string>
+    <string name="reader_mode_ltr">从左到右</string>
+    <string name="reader_mode_rtl">从右到左</string>
+    <string name="reader_gap">页间距</string>
+    <string name="reader_gap_none">无</string>
+    <string name="reader_gap_small">小</string>
+    <string name="reader_gap_large">大</string>
+    <string name="reader_per_screen">每屏页数</string>
+    <string name="reader_per_screen_auto">自动</string>
+    <string name="reader_per_screen_one">一页</string>
+    <string name="reader_per_screen_two">两页</string>
+    <string name="reader_fit">适应</string>
+    <string name="reader_fit_screen">屏幕</string>
+    <string name="reader_fit_width">宽度</string>
+    <string name="reader_fit_height">高度</string>
+    <string name="reader_first_alone">首页单独显示</string>
+    <string name="reader_first_alone_hint">调整配对，使跨页与印刷版一致</string>
+    <string name="reader_page_failed">此页未能加载</string>
+    <string name="reader_retry">重试</string>
+    <string name="reader_format_unsupported">此处不支持这种图片格式</string>
+    <string name="reader_cannot_open">此来源无法打开章节</string>
+    <string name="reader_chapter_failed">章节未能加载：%1$s</string>
+    <string name="reader_next_up">下一章：%1$s</string>
+    <string name="reader_end">已经读到最后</string>
+    <string name="reader_end_hint">暂时没有更多章节。</string>
+</resources>

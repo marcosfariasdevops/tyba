@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 private const val PODCAST = """<?xml version="1.0"?>
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
@@ -26,9 +27,11 @@ private const val ATOM = """<feed xmlns="http://www.w3.org/2005/Atom" xmlns:medi
 <published>2023-01-02T10:00:00+00:00</published>
 <media:group><media:thumbnail url="https://yt.example/t.jpg"/></media:group></entry></feed>"""
 
+private const val NOW = 2_000_000_000_000L
+
 class RssTest {
     @Test fun podcast() {
-        val f = parseFeed("https://pod.example/feed", PODCAST, 5)
+        val f = parseFeed("https://pod.example/feed", PODCAST, NOW)
         assertEquals("Pod", f.title)
         assertEquals("https://pod.example/c.jpg", f.image)
         val (a, b) = f.items
@@ -42,8 +45,13 @@ class RssTest {
         assertEquals(1_672_653_600_000L + 8 * 3_600_000L, b.publishedAtMillis)
     }
 
+    @Test fun futureDatesAreClampedToNow() {
+        val xml = PODCAST.replace("Mon, 02 Jan 2023 10:00:00 GMT", "Fri, 02 Jan 2099 10:00:00 GMT")
+        assertEquals(1_000L, parseFeed("https://pod.example/feed", xml, 1_000).items.first().publishedAtMillis)
+    }
+
     @Test fun atomVideo() {
-        val f = parseFeed("https://yt.example/feed", ATOM, 5)
+        val f = parseFeed("https://yt.example/feed", ATOM, NOW)
         assertEquals("https://yt.example/c", f.link)
         val i = f.items.single()
         assertEquals(ContentType.VIDEO, i.type)
@@ -59,6 +67,14 @@ class RssTest {
     @Test fun normalize() {
         assertEquals("https://a.com/x", normalizeFeedUrl(" a.com/x "))
         assertFailsWith<IllegalArgumentException> { normalizeFeedUrl("ftp://a.com") }
+    }
+
+    @Test fun failedStatusAndHugeBodyAreRejected() = runTest {
+        val down = testLibrary(HttpClient(MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }))
+        assertTrue(assertFailsWith<IllegalArgumentException> { down.fetchFeed("https://h/f") }.message!!.contains("404"))
+        val huge = "x".repeat(8 * 1024 * 1024 + 1)
+        val big = testLibrary(HttpClient(MockEngine { respond(huge) }))
+        assertTrue(assertFailsWith<IllegalArgumentException> { big.fetchFeed("https://h/f") }.message!!.contains("8 MB"))
     }
 
     @Test fun addsFeed() = runTest {

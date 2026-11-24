@@ -45,7 +45,11 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun SubscribeDialog(library: Library, source: String, creator: CreatorRef, onDismiss: () -> Unit, onSubscribed: () -> Unit = {}) {
+/** [follow]: what confirming does when it is not a channel subscription (a series, ADR 0066); it gets the ticked group ids and the new group names. */
+internal fun SubscribeDialog(
+    library: Library, source: String, creator: CreatorRef, onDismiss: () -> Unit,
+    follow: (suspend (Set<Long>, List<String>) -> Unit)? = null, onSubscribed: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     val model by remember(library) { library.groupedSubscriptions() }.collectAsState(null)
     val groups = model?.userGroups.orEmpty()
@@ -62,7 +66,7 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
     fun add() { if (canAdd) { pending += trimmed; name = "" } }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.subscribe_title, creator.name), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(if (follow != null) Res.string.series_follow_title else Res.string.subscribe_title, creator.name), Modifier.semantics { heading() }) },
         text = {
             Column {
                 Text(stringResource(Res.string.subscribe_groups), style = MaterialTheme.typography.labelLarge)
@@ -96,7 +100,10 @@ internal fun SubscribeDialog(library: Library, source: String, creator: CreatorR
         },
         confirmButton = {
             ConfirmButton(stringResource(Res.string.subscribe_confirm), Icons.Default.Check, {
-                scope.launch { library.subscriptions.subscribe(source, creator, ticked, pending.toList()); onSubscribed(); onDismiss() }
+                scope.launch {
+                    if (follow != null) follow(ticked, pending.toList()) else library.subscriptions.subscribe(source, creator, ticked, pending.toList())
+                    onSubscribed(); onDismiss()
+                }
             })
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.subscribe_cancel)) } },

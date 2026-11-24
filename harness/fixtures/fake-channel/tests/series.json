@@ -1,0 +1,39 @@
+{
+    "call": "series",
+    "args": [
+        "sr1"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "sr1",
+        "title": "Fixture Show",
+        "url": "https://fake-channel.example.com/show/sr1",
+        "poster": "https://fake-channel.example.com/thumb/sr1.jpg",
+        "banner": "https://fake-channel.example.com/banner.jpg",
+        "description": "A fixture series with two seasons.",
+        "genres": [
+            "Comedy",
+            "Fixture"
+        ],
+        "year": 2025,
+        "ongoing": true,
+        "creator": {
+            "id": "fc-full",
+            "name": "Fake Channel"
+        },
+        "sections": [
+            {
+                "id": "s1",
+                "title": "Season 1",
+                "number": 1,
+                "entryCount": 4
+            },
+            {
+                "id": "s2",
+                "title": "Season 2",
+                "number": 2,
+                "entryCount": 3
+            }
+        ]
+    }
+}

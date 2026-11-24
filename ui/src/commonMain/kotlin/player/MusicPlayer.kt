@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.rememberUpNext
+import io.gitlab.marcosfariasdev.tyba.core.player.OptionId
+import io.gitlab.marcosfariasdev.tyba.core.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
@@ -96,7 +99,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.core.player.SPEEDS
 import io.gitlab.marcosfariasdev.tyba.core.player.controlState
 import io.gitlab.marcosfariasdev.tyba.ui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
@@ -194,16 +196,17 @@ private fun Progress(es: EngineState, n: NowPlaying, timesBeside: Boolean) {
 @Composable
 private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
     val controller = LocalPlayerUi.current.controller
-    val scope = rememberCoroutineScope()
-    val loop by controller.loop.collectAsState()
+    val options = controller.options.collectAsState().value.orEmpty()
+    val loopRow = options.filterIsInstance<OptionRow.Toggle>().firstOrNull { it.id == OptionId.LOOP }
+    val speedRow = options.filterIsInstance<OptionRow.Menu>().firstOrNull { it.id == OptionId.SPEED }
     var speedMenu by remember { mutableStateOf(false) }
     val skip = if (large) 56.dp else 48.dp
     val skipIcon = if (large) 36.dp else 28.dp
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-        IconButton({ controller.setLoop(!loop) }) {
-            Icon(if (loop) Icons.Default.RepeatOn else Icons.Default.Repeat, stringResource(Res.string.player_loop), tint = if (loop) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+        if (loopRow != null) IconButton({ controller.perform(loopRow.command) }) {
+            Icon(if (loopRow.on) Icons.Default.RepeatOn else Icons.Default.Repeat, stringResource(Res.string.player_loop), tint = if (loopRow.on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
         }
-        IconButton({ scope.launch { controller.previous() } }, Modifier.size(skip)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(skipIcon)) }
+        IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(skip)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(skipIcon)) }
         FilledIconButton({ controller.togglePlay() }, Modifier.size(if (large) 72.dp else 52.dp)) {
             Icon(
                 if (es.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -211,13 +214,13 @@ private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
                 Modifier.size(if (large) 40.dp else 28.dp),
             )
         }
-        IconButton({ scope.launch { controller.next() } }, Modifier.size(skip)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(skipIcon)) }
-        Box {
+        IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(skip)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(skipIcon)) }
+        if (speedRow != null) Box {
             val label = stringResource(Res.string.player_speed)
             TextButton({ speedMenu = true }, Modifier.semantics { contentDescription = label }) {
                 Text(c.speedLabel, color = LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
             }
-            SpeedMenu(speedMenu, { speedMenu = false }, SPEEDS, es.speed) { controller.setSpeed(it); speedMenu = false }
+            SpeedMenu(speedMenu, { speedMenu = false }, speedRow) { controller.perform(it); speedMenu = false }
         }
     }
 }
@@ -248,7 +251,7 @@ private fun rememberQueue(): List<Queued> {
 private fun rememberPlayQueued(): (Queued) -> Unit {
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    return { q -> scope.launch { player.library.playFromQueue(q.id)?.let(player.controller::open) } }
+    return { q -> scope.launch { player.library.playFromQueue(q.id)?.let(player::open) } }
 }
 
 @Composable
@@ -289,7 +292,8 @@ private fun About(n: NowPlaying) {
 
 @Composable
 private fun ColumnScope.QueueTabs(n: NowPlaying) {
-    val controller = LocalPlayerUi.current.controller
+    val player = LocalPlayerUi.current
+    val controller = player.controller
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val (related, upNextHidden) = relatedOf(n)
     val labels = listOf(stringResource(Res.string.music_queue_count, rememberQueue().size), stringResource(Res.string.queue_up_next), stringResource(Res.string.music_about))
@@ -301,7 +305,7 @@ private fun ColumnScope.QueueTabs(n: NowPlaying) {
     val body = Modifier.weight(1f).fillMaxWidth()
     when (tab) {
         0 -> QueueList(body)
-        1 -> LazyColumn(body) { items(related, key = { it.itemId }) { TrackRow(it, null) { controller.open(it) } } }
+        1 -> LazyColumn(body) { items(related, key = { it.itemId }) { TrackRow(it, null) { player.open(it) } } }
         else -> Column(body.verticalScroll(rememberScrollState()).padding(Spacing.md)) { About(n) }
     }
 }
@@ -402,7 +406,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                     Text(stringResource(Res.string.music_more_like_this), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         items(related, key = { it.itemId }) { r ->
-                            Column(Modifier.width(112.dp).clickable { player.controller.open(r) }) {
+                            Column(Modifier.width(112.dp).clickable { player.open(r) }) {
                                 AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                                 Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }

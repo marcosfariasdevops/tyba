@@ -1,0 +1,72 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.download
+
+import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.core.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.core.sync.RelayContext
+import kotlinx.coroutines.flow.StateFlow
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class DesktopDownloadHost(
+    private val dataDir: File,
+    private val metered: StateFlow<Boolean>,
+    private val ffmpeg: String = "ffmpeg",
+    private val ffprobe: String = "ffprobe",
+) : DownloadHost {
+    override fun locations() = listOf(
+        DownloadLocation(File(dataDir, "downloads").absolutePath),
+        // shortcut: assumes ~/Videos like the screenshot path; a localized XDG_VIDEOS_DIR is not read, upgrade if users ask
+        DownloadLocation(File(System.getProperty("user.home"), "Videos/tyba").absolutePath),
+    )
+
+    override fun unmetered() = !metered.value
+
+    override val muxExtension = "mkv"
+
+    override suspend fun mux(video: File, audio: File, out: File) {
+        run(ffmpeg, muxArgs(video.path, audio.path, out.path))
+    }
+
+    override val manifests = ManifestFetcher { url, headers, maxHeight, audioOnly, out, onProgress ->
+        val streams = parseProbe(run(ffprobe, probeArgs(url, headers)))
+        val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
+        if (indexes.isEmpty()) throw IOException("no streams in manifest")
+        run(ffmpeg, manifestArgs(url, headers, indexes, out.path)) { line -> progressBytes(line)?.let(onProgress) }
+    }
+
+    /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
+    private suspend fun run(cmd: String, args: List<String>, onLine: (String) -> Unit = {}): String {
+        val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: ProxyBridge.shared.url()
+        return withContext(Dispatchers.IO) {
+            val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
+            coroutineScope {
+                // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion
+                val killer = launch { try { awaitCancellation() } finally { if (p.isAlive) p.destroyForcibly() } }
+                val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
+                val sb = StringBuilder()
+                p.inputStream.bufferedReader().forEachLine { sb.appendLine(it); onLine(it) }
+                val code = p.waitFor()
+                killer.cancel()
+                val tail = err.await()
+                if (code != 0) throw IOException("$cmd exited $code: $tail")
+                sb.toString()
+            }
+        }
+    }
+}
+
+// why: ffmpeg reads http_proxy for http and https alike; the environment keeps the proxy's password out of the process list
+private fun MutableMap<String, String>.throughProxy(url: String?) {
+    url ?: return
+    listOf("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY").forEach { put(it, url) }
+    listOf("no_proxy", "NO_PROXY").forEach { remove(it) }
+}

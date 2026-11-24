@@ -105,7 +105,7 @@ public suspend fun Library.searchAll(query: String, sources: List<String>, curso
 }
 
 public fun Item.toPlayItem(source: String, sourceId: String? = null): PlayItem =
-    PlayItem(source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly, sourceId = sourceId)
+    PlayItem(source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly, sourceId = sourceId, entry = entry, kind = kind)
 
 // why: without fetching uploads now, a new subscription shows nothing in the feed until the next full refresh
 public suspend fun Library.subscribe(source: String, creator: CreatorRef) {

@@ -4,16 +4,20 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
 import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
 import io.gitlab.marcosfariasdev.tyba.ui.player.partPosition
+import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.player.shownTab
+import io.gitlab.marcosfariasdev.tyba.ui.player.showsEntries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PartsTest {
     private fun np(parts: Int, index: Int?) = NowPlaying(
@@ -44,6 +48,22 @@ class PartsTest {
         assertEquals(listOf(PanelTab.QUEUE), empty.enabled)
         assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), empty.row)
         assertEquals(PanelTab.UP_NEXT, shownTab(panelTabs(false, true, false).enabled, null))
+    }
+
+    @Test fun entriesTabNeedsTwoEntriesAndNoParts() {
+        val ref = EntryRef("sr", "Show", "s1", 1)
+        fun ep(i: Int) = Item("e$i", ContentType.VIDEO, "E$i", "u", entry = ref)
+        val one = NowPlaying(PlayItem("s", "e1", ContentType.VIDEO, "t", "u"), entryRef = ref, entries = listOf(ep(1)))
+        assertFalse(showsEntries(one))
+        val two = one.copy(entries = listOf(ep(1), ep(2)))
+        assertTrue(showsEntries(two))
+        assertEquals(0, two.entryIndex)
+        assertFalse(showsEntries(np(3, 0).copy(entries = two.entries)))
+    }
+
+    @Test fun entryNumbers() {
+        assertEquals("5", entryNumberText(5.0))
+        assertEquals("12.5", entryNumberText(12.5))
     }
 
     @Test fun position() {

@@ -1,0 +1,265 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.verify
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
+import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.core.library.start
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.ShotsPlatform
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.card
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.click
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.clickDesc
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectCard
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectText
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.library
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.openSubscriptions
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.pickChip
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.scrollToText
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.settings
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.settle
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.tap
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.type
+import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
+import io.gitlab.marcosfariasdev.tyba.testing.plus
+import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainCoroutineDispatcher
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.setMain
+import java.io.File
+import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
+import kotlin.test.Test
+
+/**
+ * Main for a journey whose steps run on the Swing event thread: work started there runs at once, as Unconfined did (lifecycle's
+ * main-thread check blocks on Main from that thread); work resumed from a worker (Coil's results, which zoomimage handles) waits in [queue],
+ * on the test clock, and runs on the event thread when the clock moves, since zoomimage refuses any other thread (ADR 0069).
+ */
+private class EventThreadMain(private val queue: CoroutineDispatcher) : MainCoroutineDispatcher() {
+    override val immediate: MainCoroutineDispatcher get() = this
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = !SwingUtilities.isEventDispatchThread()
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (SwingUtilities.isEventDispatchThread()) block.run() else queue.dispatch(context, block)
+    }
+}
+
+/**
+ * Runs one journey file against the real App, the way a user moves through it: see .claude/skills/verify-tyba/SKILL.md for the
+ * commands. Writes transcript.txt, a PNG and a semantics tree per `shot`, and keeps the journey's library as library.db.
+ * Run with `.claude/skills/verify-tyba/scripts/journey.sh <file>` (the :desktopApp:journey task; excluded from `check`).
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class Journey {
+    private val file = File(checkNotNull(System.getProperty("journey.file")) { "journey.file is not set: run through the :desktopApp:journey task" })
+    private val out = File(checkNotNull(System.getProperty("journey.out"))).apply { mkdirs() }
+    private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")))
+    private val transcript = File(out, "transcript.txt")
+    private var shots = 0
+
+    private fun log(line: String) { println("journey: $line"); transcript.appendText(line + "\n") }
+
+    private class Size(val w: Int, val h: Int, val density: Float, val desktop: Boolean)
+    private val sizes = mapOf("phone" to Size(411, 891, 2f, false), "tablet" to Size(840, 1100, 1f, false), "desktop" to Size(1440, 900, 1f, true))
+
+    // why: the shots' scripted chat, so a live item's chat fills without a socket
+    private val scriptedChat = ChatConnector {
+        val lines = File(fixtures, "fake-channel/chat-frames.txt").readLines().filter { it.isNotBlank() }
+        val ch = Channel<String>(Channel.UNLIMITED).also { c -> lines.forEach { c.trySend(it) } }
+        object : ChatConnection {
+            override val frames: ReceiveChannel<String> = ch
+            override suspend fun send(frame: String) {}
+            override suspend fun close() {}
+        }
+    }
+
+    @Test
+    fun run() {
+        transcript.writeText("")
+        val steps = file.readLines().mapIndexed { i, l -> i + 1 to l.substringBefore(" #").trim() }.filter { (_, l) -> l.isNotEmpty() && !l.startsWith("#") }
+        val header = steps.takeWhile { (_, l) -> l.startsWith("size ") || l.startsWith("seed ") }.associate { (_, l) -> l.substringBefore(' ') to l.substringAfter(' ').trim() }
+        val size = sizes[header["size"] ?: "desktop"] ?: error("size must be one of ${sizes.keys}")
+        val seed = header["seed"] ?: "showcase"
+        require(seed == "showcase" || seed == "empty") { "seed must be showcase or empty" }
+        log("journey ${file.path} size=${header["size"] ?: "desktop"} seed=$seed")
+
+        val scheduler = TestCoroutineScheduler()
+        val composition = UnconfinedTestDispatcher(scheduler)
+        Dispatchers.setMain(EventThreadMain(StandardTestDispatcher(scheduler)))
+        val work = File(out, ".work").apply { mkdirs() }
+        val dbFile = File(out, "library.db").apply { delete(); File(path + "-wal").delete(); File(path + "-shm").delete() }
+        val db = Room.databaseBuilder<TybaDatabase>(dbFile.path).setDriver(BundledSQLiteDriver()).build()
+        val platform = ShotsPlatform()
+        val fixture = AppFixture(
+            db, platform.engine, FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat) },
+        )
+        if (seed == "showcase") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
+        // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
+        fixture.library.start(CoroutineScope(Job().apply { cancel() })) { _, _ -> }
+        val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
+        var failure: Throwable? = null
+        try {
+            onEventThread { runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt(), effectContext = composition) {
+                val owner = object : LifecycleOwner {
+                    val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+                    override val lifecycle: Lifecycle get() = reg
+                }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { App(fixture.library, ui, desktop = size.desktop) } }
+                settle()
+                for ((n, line) in steps.drop(header.size)) {
+                    val t0 = System.currentTimeMillis()
+                    try {
+                        step(line)
+                        log("ok    line $n: $line (${System.currentTimeMillis() - t0} ms)")
+                    } catch (t: Throwable) {
+                        log("FAIL  line $n: $line: ${t.message?.lineSequence()?.firstOrNull()}")
+                        runCatching { capture("FAILED-line-$n") }
+                        throw t
+                    }
+                }
+                capture("final")
+            } }
+        } catch (t: Throwable) {
+            failure = t
+        } finally {
+            runBlocking { fixture.close() }
+            work.deleteRecursively()
+        }
+        log(if (failure == null) "PASS" else "FAILED")
+        failure?.let { throw it }
+    }
+
+    /**
+     * Runs [block] on the Swing event thread, where the App runs: zoomimage, which the comic reader zooms with, refuses any other thread
+     * on desktop (ADR 0069). Coroutines still run, since Main is Unconfined here and the test clock drives the frames.
+     */
+    private fun onEventThread(block: () -> Unit) {
+        var failure: Throwable? = null
+        SwingUtilities.invokeAndWait { try { block() } catch (t: Throwable) { failure = t } }
+        failure?.let { throw it }
+    }
+
+    private fun ComposeUiTest.capture(name: String) {
+        settle(1000)
+        val base = if (name == "final" || name.startsWith("FAILED")) name else "%02d-%s".format(++shots, name)
+        ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$base.png"))
+        File(out, "$base.tree.txt").writeText(onAllNodes(isRoot()).printToString(Int.MAX_VALUE))
+        log("      shot $base.png, $base.tree.txt")
+    }
+
+    private val keys = mapOf(
+        "Right" to Key.DirectionRight, "Left" to Key.DirectionLeft, "Down" to Key.DirectionDown, "Up" to Key.DirectionUp,
+        "PageDown" to Key.PageDown, "PageUp" to Key.PageUp, "Space" to Key.Spacebar, "Home" to Key.MoveHome, "End" to Key.MoveEnd, "Escape" to Key.Escape,
+    )
+
+    private fun ComposeUiTest.absent(t: String) {
+        settle()
+        val n = onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes().size + onAllNodes(hasContentDescription(t, substring = true)).fetchSemanticsNodes().size
+        check(n == 0) { "\"$t\" is still on screen ($n nodes)" }
+    }
+
+    private fun ComposeUiTest.step(line: String) {
+        val cmd = line.substringBefore(' ')
+        val arg = line.substringAfter(' ', "").trim()
+        fun need() = arg.ifEmpty { error("$cmd needs an argument") }
+        when (cmd) {
+            "click" -> click(need())
+            "desc" -> clickDesc(need())
+            "card" -> card(need())
+            "tag" -> tap(hasTestTag(need()) and hasClickAction(), true)
+            "type" -> type(need())
+            "submit" -> type(need(), submit = true)
+            "settings" -> settings(arg.ifEmpty { null })
+            "library" -> library(need())
+            "subscriptions" -> openSubscriptions()
+            "chip" -> pickChip(need())
+            "scroll" -> scrollToText(need())
+            "expect" -> expectText(need())
+            "expect-card", "expect-desc" -> expectCard(need())
+            "absent" -> absent(need())
+            "ctrl-k" -> {
+                onAllNodes(isRoot()).onFirst().performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.K); keyUp(Key.CtrlLeft) }
+                settle()
+            }
+            // why: dragging has no journey command, so a reorderable row's Move up and Move down actions stand in for it: custom <testTag> <label part>
+            "custom" -> {
+                val tag = need().substringBefore(' ')
+                val label = need().substringAfter(' ')
+                settle()
+                val actions = onNode(hasTestTag(tag)).performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+                val action = actions.firstOrNull { it.label.contains(label) } ?: error("no action containing \"$label\" on $tag: ${actions.map { it.label }}")
+                runOnUiThread { action.action() }
+                settle()
+            }
+            // why: a journey cannot drag; slide <testTag> <value> sets a slider through its accessibility action, as a screen reader or the arrow keys would
+            "slide" -> {
+                val tag = need().substringBefore(' ')
+                val value = need().substringAfter(' ').toFloat()
+                settle()
+                onNode(hasTestTag(tag)).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+                settle()
+            }
+            // why: the player hides its controls while playing; moving the mouse over the window brings them back, as it does for a user
+            "hover" -> {
+                onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); moveBy(Offset(5f, 5f)) }
+                settle()
+            }
+            // why: the reader turns pages with the keyboard: key <name>, one of the names in [keys]
+            "key" -> {
+                val k = keys[need()] ?: error("key must be one of ${keys.keys}")
+                onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(k) }
+                settle()
+            }
+            "wait" -> settle(need().toLong())
+            "shot" -> capture(need())
+            else -> error("unknown command \"$cmd\"")
+        }
+    }
+}

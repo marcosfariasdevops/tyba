@@ -9,9 +9,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Speed
+import io.gitlab.marcosfariasdev.tyba.core.player.OptionId
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerCommand
+import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.core.player.speedLabel
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenu
@@ -78,18 +91,60 @@ internal fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean,
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ sub = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_settings)) }
+                IconButton({ sub = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) }
                 Text(s.label, style = MaterialTheme.typography.titleMedium)
             }
-            s.choices.forEach { c ->
+            Column(Modifier.selectableGroup()) { s.choices.forEach { c ->
                 ListItem(
                     headlineContent = { Text(c.label) }, leadingContent = { RadioButton(c.selected, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.selectable(c.selected, role = Role.RadioButton) { c.pick(); onDismiss() },
                 )
-            }
+            } }
         }
     }
     if (sheet) ModalBottomSheet(onDismiss) { Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl), content = body) }
-    else DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { Column(Modifier.width(320.dp), content = body) }
+    // why: Material's menu is at most 280dp wide and keeps its own shape
+    else DropdownMenu(true, onDismiss) { Column(Modifier.width(280.dp), content = body) }
 }
 
+
+/** What a menu row shows for [command]: "Auto", "720p", "Normal", "1.25×", the audio name, "Off", "10 minutes", "End of item", "+5 minutes". */
+@Composable
+internal fun choiceLabel(command: PlayerCommand): String = when (command) {
+    is PlayerCommand.SetQuality -> when (val q = command.quality) {
+        Quality.Auto -> stringResource(Res.string.pickers_auto)
+        is Quality.Max -> "${q.height}p"
+    }
+    is PlayerCommand.SetSpeed -> if (command.speed == 1f) stringResource(Res.string.pickers_normal) else speedLabel(command.speed)
+    is PlayerCommand.SetAudio -> command.choice.let { ch ->
+        ch.label ?: if (ch.original) stringResource(Res.string.player_audio_original, languageLabel(ch.language)) else languageLabel(ch.language)
+    }
+    PlayerCommand.SleepOff -> stringResource(Res.string.player_sleep_off)
+    is PlayerCommand.SleepIn -> stringResource(Res.string.player_sleep_minutes, command.minutes)
+    PlayerCommand.SleepAtEnd -> stringResource(Res.string.player_sleep_end_of_item)
+    is PlayerCommand.SleepExtend -> stringResource(Res.string.player_sleep_extend, command.minutes)
+    is PlayerCommand.SetAudioOnly, is PlayerCommand.SetSkipSilence, is PlayerCommand.SetNormalizeVolume, is PlayerCommand.SetLoop -> ""
+}
+
+internal fun optionIcon(id: OptionId): ImageVector = when (id) {
+    OptionId.QUALITY -> Icons.Default.HighQuality
+    OptionId.SPEED -> Icons.Default.Speed
+    OptionId.AUDIO_LANGUAGE -> Icons.Default.RecordVoiceOver
+    OptionId.SLEEP_TIMER -> Icons.Default.Bedtime
+    OptionId.AUDIO_ONLY -> Icons.Default.Headphones
+    OptionId.SKIP_SILENCE -> Icons.Default.GraphicEq
+    OptionId.NORMALIZE_VOLUME -> Icons.Default.Equalizer
+    OptionId.LOOP -> Icons.Default.Repeat
+}
+
+@Composable
+internal fun optionTitle(id: OptionId): String = stringResource(when (id) {
+    OptionId.QUALITY -> Res.string.player_quality
+    OptionId.SPEED -> Res.string.player_speed
+    OptionId.AUDIO_LANGUAGE -> Res.string.player_audio_language
+    OptionId.SLEEP_TIMER -> Res.string.player_sleep_timer
+    OptionId.AUDIO_ONLY -> Res.string.player_audio_only
+    OptionId.SKIP_SILENCE -> Res.string.player_skip_silence
+    OptionId.NORMALIZE_VOLUME -> Res.string.player_normalize_volume
+    OptionId.LOOP -> Res.string.player_loop
+})

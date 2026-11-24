@@ -28,6 +28,8 @@ jna = "5.19.1"
 # why: the version FileKit already brings, so the tray and the file dialogs share one dbus-java
 dbus-java = "5.2.2"
 coil = "3.6.3"
+# why: ADR 0069, the paged comic reader's zoom, pan and pager handoff (Apache-2.0); the spike passed on 1.7.0
+zoomimage = "1.7.0"
 work = "2.12.0"
 # why: ADR 0017, the last stable line; 1.4.0 is still a release candidate
 biometric = "1.1.0"
@@ -90,6 +92,7 @@ dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = 
 dbus-java-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
+zoomimage-compose-coil3 = { module = "io.github.panpf.zoomimage:zoomimage-compose-coil3", version.ref = "zoomimage" }
 compose-ui-backhandler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutlibraries" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }

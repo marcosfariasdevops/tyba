@@ -49,7 +49,7 @@ public val ChannelInfo?.uploads: ChannelUploads get() = when {
 /** The tabs of one channel page, already filtered by Distractions: hidden tabs are not listed and hidden items are not in a page. Not thread-safe: call from one dispatcher (the UI's). */
 public class ChannelTabs(
     private val scope: CoroutineScope,
-    private val cached: suspend (CreatorTab) -> TabPage?,
+    private val cached: suspend (CreatorTab) -> Cached<TabPage>?,
     private val fetch: suspend (tab: CreatorTab, cursor: String?) -> TabPage,
     distractions: Flow<Distractions> = flowOf(Distractions()),
     autoload: Flow<Boolean> = flowOf(true),
@@ -142,12 +142,16 @@ public class ChannelTabs(
         load(tab, more = true)
     }
 
-    // why: the cached first page is drawn at once, then replaced in place by the fetch
+    // why: the cached first page is drawn at once, then replaced in place by the fetch; a fresh one is kept, with its cursor, and the source is not asked
     private fun start(tab: CreatorTab) {
         if (!started.add(tab)) return
         scope.launch {
-            val page = cached(tab)
-            change(tab) { it.copy(page = page) }
+            val c = cached(tab)
+            if (c != null && c.fresh) {
+                change(tab) { it.copy(page = c.value, cursor = c.value.nextCursor) }
+                return@launch
+            }
+            change(tab) { it.copy(page = c?.value) }
             load(tab, more = false)
         }
     }
@@ -177,4 +181,6 @@ public class ChannelTabs(
 }
 
 public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
-    ChannelTabs(scope, { cachedTab(source, creatorId, it) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) })
+    ChannelTabs(
+        scope, { read(CacheEntry.channelTab(source, creatorId, it)) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) },
+    )

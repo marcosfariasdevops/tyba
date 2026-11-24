@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
@@ -70,6 +71,20 @@ private const val PARTS_BUNDLE = """globalThis.extension = {
   detail(id, src) { return { item: { id, type: "video", title: "D", url: "https://e/" + id },
     parts: id === "v1" ? [{ id: "p1", title: "A" }, { id: "p2", title: "B" }, { id: "p3", title: "C" }] : [] }; },
   streams(id, src) { return { streams: [{ url: "https://e/" + id + "@" + src, kind: "progressive", height: 720 }] }; } };"""
+
+// why: s1 has two entries, s2 one; ids are e<section><number>, and streams() echoes the id so a test sees which entry loaded
+private const val SERIES_BUNDLE = """const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n, url: "https://e/e" + s + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }, { id: "s2", title: "Section 2", number: 2 }] }; },
+  section(seriesId, sectionId) { return sectionId === "s1" ? { items: [ep(1, 1), ep(1, 2)] } : { items: [ep(2, 1)] }; },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
+// why: one section over two pages, e11 and e12 then e13
+private const val PAGED_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type: "video", title: "E" + n, url: "https://e/e1" + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }] }; },
+  section(seriesId, sectionId, cursor) { return cursor === "p2" ? { items: [ep(3)] } : { items: [ep(1), ep(2)], nextCursor: "p2" }; },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
 private const val LANG_BUNDLE = """globalThis.extension = {
   streams(id) { return {
@@ -199,6 +214,29 @@ class ControllerTest {
         c.previous() // b is at ~0 s
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+    }
+
+    @Test fun theQueueStopsBeforeAComicAndHandsItToTheSink() = runTest {
+        val (l, _, c) = setup()
+        val handed = mutableListOf<String>()
+        c.unplayable = UnplayableSink { handed += it.itemId }
+        l.enqueue(rss("comic", ContentType.COMIC))
+        c.play(rss("a"))
+        c.next()
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertEquals(listOf("comic"), handed)
+    }
+
+    @Test fun openingAComicNeverReachesTheEngine() = runTest {
+        val (_, e, c) = setup()
+        val handed = mutableListOf<String>()
+        c.unplayable = UnplayableSink { handed += it.itemId }
+        c.open(rss("comic", ContentType.COMIC))
+        c.play(rss("comic2", ContentType.COMIC))
+        c.prepare(rss("comic3", ContentType.COMIC))
+        assertEquals(listOf("comic", "comic2", "comic3"), handed)
+        assertNull(c.nowPlaying.value)
+        assertFalse(e.state.value.playing)
     }
 
     @Test fun nextAndPreviousWalkThePersistedQueue() = runTest {
@@ -354,6 +392,78 @@ class ControllerTest {
             assertNull(c.nowPlaying.value!!.subtitleTranslation)
             assertEquals(loads, fake.loaded.size)
         } finally { realScope.cancel() }
+    }
+
+    @Test fun reloadKeepsTheSessionSpeed() = runTest {
+        val (l, e, c) = setup()
+        l.set(SpeedPref, 1.25f)
+        c.play(rss("a"))
+        assertEquals(1.25f, e.state.value.speed)
+        c.setSpeed(1.5f)
+        c.setAudioOnly(true)
+        assertEquals(2, e.loaded.size)
+        assertEquals(1.5f, e.state.value.speed)
+        c.play(rss("live", ContentType.LIVE))
+        assertEquals(1f, e.state.value.speed)
+        e.setSpeed(2f)
+        c.setAudioOnly(false)
+        assertEquals(1f, e.state.value.speed)
+    }
+
+    @Test fun reloadKeepsTheRelay() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        c.setAudioOnly(true)
+        assertEquals(2, e.loaded.size)
+        assertEquals(e.loaded.first().relay, e.loaded.last().relay)
+        assertEquals(c.nowPlaying.value?.relay, e.loaded.last().relay)
+    }
+
+    @Test fun eachLoadAppliesTheCaptionsPickAgain() = runTest {
+        val (_, e, c) = setup()
+        val tracks = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de-DE"))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        c.setAudioOnly(true)
+        assertEquals(2, e.loaded.size)
+        assertNull(e.state.value.selectedSubtitle)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        c.setAudioOnly(false)
+        e.state.update { it.copy(subtitleTracks = tracks, selectedSubtitle = null) }
+        c.onState(e.state.value)
+        assertEquals("2", e.state.value.selectedSubtitle)
+    }
+
+    @Test fun aNewItemStartsAFreshSession() = runTest {
+        var now = 1_000_000L
+        val l = testLibrary(clock = { now })
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
+            val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
+            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            for (i in 0..12) { c.onState(playing); now += 1_000 }
+            assertEquals(1, e.seeks.size)
+            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v2", ContentType.VIDEO, "t", "https://e/v2")) }
+            assertEquals(listOf("v1"), l.db.watchSessions().list().map { it.itemId })
+            for (i in 0..12) { c.onState(playing); now += 1_000 }
+            assertEquals(2, e.seeks.size)
+            withContext(Dispatchers.Default) { c.close() }
+            assertEquals(listOf("v1", "v2"), l.db.watchSessions().list().map { it.itemId }.sorted())
+        } finally { realScope.cancel() }
+    }
+
+    @Test fun closeEndsTheSession() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("a"))
+        c.close()
+        c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 9_000, durationMillis = 60_000))
+        c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 9_000, durationMillis = 60_000))
+        assertEquals(0, l.row("a")?.positionMillis)
     }
 
     @Test fun captionLanguageCarriesToNextItem() = runTest {
@@ -647,5 +757,172 @@ class ControllerTest {
             assertEquals("https://e/plain@vid", e.loaded.last().url)
             assertNull(c.nowPlaying.value!!.partIndex)
         } finally { realScope.cancel() }
+    }
+
+    private fun entry(id: String, section: Int) =
+        PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
+
+    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
+        val l = testLibrary()
+        val e = FakeEngine()
+        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            val keys = Keys()
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            val mb = lenientJson.encodeToString(
+                manifest(minApi = "1.24.0").copy(id = "se.ext", capabilities = setOf(Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
+            )
+            l.db.extensions().upsertInstalled(
+                InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+            )
+            withContext(Dispatchers.Default) { block(l, e, c) }
+        } finally { realScope.cancel() }
+    }
+
+    private fun FakeEngine.end() = state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
+
+    @Test fun anEntryLoadsItsSectionsEntries() = runTest {
+        withSeries { _, e, c ->
+            c.play(entry("e12", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            val np = c.nowPlaying.value!!
+            assertEquals(listOf("e11", "e12"), np.entries.map { it.id })
+            assertEquals(1, np.entryIndex)
+            assertEquals("s1", np.entryRef?.sectionId)
+            assertTrue(np.entries.all { it.entry?.seriesId == "sr" })
+            assertEquals("https://e/e12", e.loaded.last().url)
+            assertFalse(np.lastEntry) // section 2 follows
+            c.play(entry("e21", 2))
+            until { c.nowPlaying.value?.let { it.item.itemId == "e21" && it.entries.isNotEmpty() } == true }
+            assertTrue(c.nowPlaying.value!!.lastEntry)
+        }
+    }
+
+    @Test fun theEntriesTabLoadsTheRestOfTheSectionPageByPage() = runTest {
+        withSeries(PAGED_SERIES_BUNDLE) { _, _, c ->
+            c.play(entry("e11", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            assertEquals("p2", c.nowPlaying.value!!.entriesCursor)
+            c.loadMoreEntries()
+            until { c.nowPlaying.value?.entries?.size == 3 }
+            val np = c.nowPlaying.value!!
+            assertEquals(listOf("e11", "e12", "e13"), np.entries.map { it.id })
+            assertNull(np.entriesCursor)
+            assertFalse(np.lastEntry)
+            c.loadMoreEntries()
+            assertEquals(3, c.nowPlaying.value!!.entries.size, "nothing more to load")
+        }
+    }
+
+    @Test fun anEntryOnALaterPageIsTheLastOnceThatPageEndsTheSeries() = runTest {
+        withSeries(PAGED_SERIES_BUNDLE) { _, _, c ->
+            c.play(entry("e11", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            c.play(entry("e13", 1))
+            until { c.nowPlaying.value?.let { it.item.itemId == "e13" && it.entries.size == 3 } == true }
+            assertTrue(c.nowPlaying.value!!.lastEntry)
+        }
+    }
+
+    @Test fun aPlainItemHasNoEntries() = runTest {
+        withSeries { _, _, c ->
+            c.play(PlayItem("se.ext", "plain", ContentType.VIDEO, "t", "u"))
+            assertNull(c.nowPlaying.value!!.entryRef)
+            assertTrue(c.nowPlaying.value!!.entries.isEmpty())
+        }
+    }
+
+    @Test fun theNextEntryPlaysWithinASectionAndAcrossSections() = runTest {
+        withSeries { l, e, c ->
+            c.play(entry("e11", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://e/e12", e.loaded.last().url)
+            assertEquals(true, l.db.history().get("se.ext", "e11")!!.finished)
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://e/e21", e.loaded.last().url)
+            assertEquals("s2", c.nowPlaying.value!!.entryRef?.sectionId)
+        }
+    }
+
+    @Test fun theQueueWinsOverTheNextEntry() = runTest {
+        withSeries { l, e, c ->
+            c.play(entry("e11", 1))
+            l.enqueue(rss("q"))
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://x/q.mp3", e.loaded.last().url)
+        }
+    }
+
+    @Test fun nothingPlaysAfterTheLastEntry() = runTest {
+        withSeries { _, e, c ->
+            c.play(entry("e21", 2))
+            until { c.nowPlaying.value?.entries?.isNotEmpty() == true }
+            val before = e.loaded.size
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals(before, e.loaded.size)
+            assertEquals("e21", c.nowPlaying.value!!.item.itemId)
+            assertNull(c.nowPlaying.value!!.error)
+        }
+    }
+
+    @Test fun previousGoesToTheEarlierEntry() = runTest {
+        withSeries { _, e, c ->
+            c.play(entry("e12", 1))
+            until { c.nowPlaying.value?.entries?.size == 2 }
+            e.state.update { it.copy(positionMillis = 1_000) }
+            c.previous()
+            assertEquals("https://e/e11", e.loaded.last().url)
+        }
+    }
+
+    private fun PlayerController.row(id: OptionId) = options.value!!.first { it.id == id }
+    private fun PlayerController.on(id: OptionId) = (row(id) as OptionRow.Toggle).on
+
+    @Test fun optionsFollowThePlayer() = runTest {
+        val (_, e, c) = setup()
+        runCurrent()
+        assertNull(c.options.value)
+        c.play(rss("a"))
+        runCurrent()
+        assertEquals(false, c.on(OptionId.LOOP))
+        c.perform(PlayerCommand.SetLoop(true))
+        runCurrent()
+        assertEquals(true, c.on(OptionId.LOOP))
+        c.perform(PlayerCommand.SetSpeed(1.5f))
+        runCurrent()
+        assertEquals(1.5f, e.state.value.speed)
+        assertEquals(listOf<PlayerCommand>(PlayerCommand.SetSpeed(1.5f)), (c.row(OptionId.SPEED) as OptionRow.Menu).choices.filter { it.checked }.map { it.command })
+        c.perform(PlayerCommand.SetSkipSilence(true))
+        until { c.options.value?.let { (it.first { r -> r.id == OptionId.SKIP_SILENCE } as OptionRow.Toggle).on } == true }
+        c.perform(PlayerCommand.SleepIn(10))
+        runCurrent()
+        assertTrue(c.sleepTimer.state.value is SleepState.Counting)
+        c.perform(PlayerCommand.SleepOff)
+        runCurrent()
+        assertEquals(SleepState.Off, c.sleepTimer.state.value)
+    }
+
+    @Test fun liveHasNoLoopOrSpeed() = runTest {
+        val (_, _, c) = setup()
+        c.play(rss("live", ContentType.LIVE))
+        runCurrent()
+        val ids = c.options.value!!.map { it.id }
+        assertEquals(false, OptionId.LOOP in ids); assertEquals(false, OptionId.SPEED in ids)
+    }
+
+    @Test fun nextIsNonSuspendingAtTheSeam() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        until { e.navigation == (false to true) }
+        c.play(rss("a"))
+        c.perform(PlayerAction.Next)
+        until { c.nowPlaying.value?.item?.itemId == "b" }
     }
 }

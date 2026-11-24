@@ -1,23 +1,23 @@
 {
-  "android/build.gradle.kts": [
+  "androidApp/build.gradle.kts": [
     "TODO: signingConfig from a CI variable (keystore + passwords); unsigned…"
   ],
-  "android/src/main/kotlin/MainActivity.kt": [
+  "androidApp/src/main/kotlin/MainActivity.kt": [
     "without the permission downloads still run; only the notification is hi…"
   ],
-  "android/src/main/kotlin/download/AndroidDownloadHost.kt": [
+  "androidApp/src/main/kotlin/download/AndroidDownloadHost.kt": [
     "getSampleSize needs API 28 (minSdk 26): start from the tracks' declared…"
   ],
-  "android/src/main/kotlin/download/DownloadWorker.kt": [
+  "androidApp/src/main/kotlin/download/DownloadWorker.kt": [
     "after a process death this recreates the manager, whose start() resumes…"
   ],
-  "android/src/main/kotlin/player/AndroidPlayerPlatform.kt": [
+  "androidApp/src/main/kotlin/player/AndroidPlayerPlatform.kt": [
     "shortcut: pre-Android-10 screenshots stay in app storage, add WRITE_EXT…"
   ],
-  "android/src/main/kotlin/player/Media3Engine.kt": [
+  "androidApp/src/main/kotlin/player/Media3Engine.kt": [
     "shortcut: approximate, Media3 has no frame step; exact stepping needs a…"
   ],
-  "android/src/main/kotlin/player/PlaybackService.kt": [
+  "androidApp/src/main/kotlin/player/PlaybackService.kt": [
     "not the player: the engine is process-wide"
   ],
   "core/src/commonMain/kotlin/download/Artifact.kt": [
@@ -285,18 +285,18 @@
   "core/src/commonTest/kotlin/player/TimedCommentsTest.kt": [
     "6 comments"
   ],
-  "desktop/build.gradle.kts": [
+  "desktopApp/build.gradle.kts": [
     "-Pshots=feed-* renders only the shots whose name matches the glob",
     "scripts/portable.sh: the app's jars for another OS, with that OS's Skia…"
   ],
-  "desktop/src/jvmMain/kotlin/Metered.kt": [
+  "desktopApp/src/main/kotlin/Metered.kt": [
     "shortcut: polls every 30 s instead of subscribing to the portal's \"chan…"
   ],
-  "desktop/src/jvmMain/kotlin/download/DesktopDownloadHost.kt": [
+  "desktopApp/src/main/kotlin/download/DesktopDownloadHost.kt": [
     "shortcut: assumes ~/Videos like the screenshot path; a localized XDG_VI…",
     "Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancellin…"
   ],
-  "desktop/src/jvmMain/kotlin/download/Ffmpeg.kt": [
+  "desktopApp/src/main/kotlin/download/Ffmpeg.kt": [
     "`-user_agent` and `-headers` input options for [headers] (User-Agent ma…",
     "ffmpeg args that join [video] and [audio] into [out] (Matroska, stream …",
     "ffprobe args listing the streams of [url] as `[STREAM]` blocks of key=v…",
@@ -305,28 +305,28 @@
     "ffmpeg args that save [url] (HLS/DASH) into [out] (Matroska, stream cop…",
     "The byte count of a `-progress` line (\"total_size=12345\"), else null."
   ],
-  "desktop/src/jvmMain/kotlin/player/DesktopPlayerPlatform.kt": [
+  "desktopApp/src/main/kotlin/player/DesktopPlayerPlatform.kt": [
     "shortcut: assumes ~/Pictures; a localized XDG_PICTURES_DIR is not read,…"
   ],
-  "desktop/src/jvmMain/kotlin/player/MpvArgs.kt": [
+  "desktopApp/src/main/kotlin/player/MpvArgs.kt": [
     "The User-Agent value (key matched ignoring case) and the other headers …",
     "mpv command-line quoting."
   ],
-  "desktop/src/jvmMain/kotlin/player/MpvEngine.kt": [
+  "desktopApp/src/main/kotlin/player/MpvEngine.kt": [
     "a seek back from the end (loop) arms Ended again",
     "shortcut: mpv has no ABR, so \"Auto\" pins the highest video track; upgra…"
   ],
-  "desktop/src/jvmMain/kotlin/player/MpvPort.kt": [
+  "desktopApp/src/main/kotlin/player/MpvPort.kt": [
     "What MpvEngine needs from libmpv; tests replace it.",
     "The real one: owns Mpv, LocalMpvPlayer and the renderer; initializes la…"
   ],
-  "desktop/src/jvmTest/kotlin/player/MpvEngineContractTest.kt": [
+  "desktopApp/src/test/kotlin/player/MpvEngineContractTest.kt": [
     "A libmpv stand-in: properties in a map; mute and volume persist across …"
   ],
-  "desktop/src/jvmTest/kotlin/shots/ShotsPlatform.kt": [
+  "desktopApp/src/test/kotlin/shots/ShotsPlatform.kt": [
     "Where the shots' player sits; a shot sets it before opening an item."
   ],
-  "desktop/src/jvmTest/kotlin/shots/UiShots.kt": [
+  "desktopApp/src/test/kotlin/shots/UiShots.kt": [
     "not started: queued downloads stay as seeded rows and nothing touches t…",
     "virtual time: transitions and menu animations finish without wall-clock…",
     "Waits until the frame stops changing: DB flows and Coil thumbnails land…",

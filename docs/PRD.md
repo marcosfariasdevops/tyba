@@ -4,7 +4,7 @@ Status: agreed 2026-11-17 (design interview). Decisions with trade-offs live in 
 
 ## What it is
 
-A content aggregator for **video, live and podcasts**, with the data model open to more types later. Public release targets the **Android APK** and **Flatpak** on Linux desktop. The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts and comics** (manga, webtoon, comics), with the data model open to more types later. Public release targets the **Android APK** and **Flatpak** on Linux desktop. The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 
@@ -26,6 +26,8 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 ### Extensions
 - Capabilities: search, home feed, creator page (info, tabs: videos, shorts, live, playlists, community posts; members-only flag), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
 - An optional icon in the manifest, shown on search results; suggested items with the detail (API 1.3.0); chapter thumbnails and like counts (API 1.4.0); named feed sections such as Trending or Recent, shown on Browse (API 1.5.0).
+- Series with seasons (API 1.24.0): each episode is its own item, a series page lists seasons and watched episodes, and a series can be followed like a channel ([ADR 0066](adr/0066-series-and-seasons.md)). Continue carries on from the last watched episode, and every list names an episode's series ([ADR 0067](adr/0067-series-continue-from-history.md)). A series names its own terms (season and episode, volume and chapter, …) ([ADR 0068](adr/0068-series-in-generic-terms.md)).
+- Image sources (API 1.26.0): a comic work is a series of chapters made of page images, read in a reader with vertical, left-to-right and right-to-left modes, one page or a two-page spread by window size, and the page remembered ([ADR 0069](adr/0069-image-sources-and-the-reader.md)).
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
 - Later: comments, live chat, login.
 
@@ -35,6 +37,7 @@ A content aggregator for **video, live and podcasts**, with the data model open 
 - User-created groups: all channels, or an optional rule (terms or a regex over the channel's name, description, tags or item categories; new subscriptions that match join on their own) plus channels added by hand, minus channels banned; a rule can leave out the channels of other groups ([ADR 0042](adr/0042-group-exclusions.md)); optionally narrowed by type and source ([ADR 0033](adr/0033-group-rules.md)). OPML export writes a rule group's current channels as a plain folder. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips. ([decisions](features/library/grill.md))
 - Auto categories (Settings > Data > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them. A one-off split kept every group the user had edited as their own group. ([#6](https://gitlab.com/marcosFariasDev/tyba/-/work_items/6))
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
+- Tracking lists for series (and comics): In progress, Planned, Completed, On hold, Dropped and Again, named by type (Watching, Reading), with a score, progress, rewatch count and start and finish dates, kept up to date by what is watched; the statuses head Library's list, the series page has one Add to library button, and Statistics reads them. Built to sync with MyAnimeList, AniList and Trakt later ([ADR 0070](adr/0070-tracking-lists.md)).
 - Playlist folders as tags, and smart playlists that collect matching items from the subscriptions' feed by channel, type, title and duration ([ADR 0023](adr/0023-playlist-folders-and-smart-playlists.md)).
 - One subscription per platform; the user can link subscriptions on different platforms into one creator, shown as one row with a page of their merged uploads, one channel in watch stats, and kept together in groups. Linking is never silent: the app suggests pairs with similar names and matching videos for the user to confirm or dismiss ([ADR 0027](adr/0027-linked-creators.md), [ADR 0040](adr/0040-linked-creator-matching.md)). A video a linked creator posts on several sources shows, notifies and counts as watched once, played from the preferred source.
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export.

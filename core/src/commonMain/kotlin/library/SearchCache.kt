@@ -2,15 +2,19 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 public const val SEARCH_CACHE_TTL_MILLIS: Long = 10 * 60 * 1000L
 
+/** Result lists kept per (query, source), and merges kept; the ones used last stay (#134). */
+public const val SEARCH_CACHE_ENTRIES: Int = 64
+public const val SEARCH_CACHE_MERGES: Int = 16
+
 internal class SearchEntry(val fetchedAtMillis: Long, var items: List<SourcedItem>, var nextCursor: String?)
 
 /** Search results per (query, source key). Not thread-safe: use it from one coroutine context (the UI's). */
 public class SearchCache(private val now: () -> Long, private val ttlMillis: Long = SEARCH_CACHE_TTL_MILLIS) {
-    private val entries = HashMap<Pair<String, String>, SearchEntry>()
-    private val merged = HashMap<Pair<String, List<String>>, List<SourcedItem>>()
+    private val entries = lruMap<Pair<String, String>, SearchEntry>(SEARCH_CACHE_ENTRIES)
+    private val merged = lruMap<Pair<String, List<String>>, List<SourcedItem>>(SEARCH_CACHE_MERGES)
 
     public fun isFresh(query: String, source: String): Boolean =
-        entries[query to source]?.let { now() - it.fetchedAtMillis < ttlMillis } == true
+        entries[query to source]?.let { isFresh(it.fetchedAtMillis, now(), ttlMillis) } == true
 
     public fun clear() {
         entries.clear()

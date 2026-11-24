@@ -57,7 +57,7 @@ internal class AdmittedPeers(
     val pauseRequests: StateFlow<Long> = paused.asStateFlow()
     private val open = AtomicInteger()
     private val offer: Flow<Message.Offer> =
-        combine(library.pref(RelayOnPref), library.relayAllowed, library.pref(ProxyPref), library.db.extensions().observeInstalled(), port) { on, allowed, proxy, exts, p ->
+        combine(library.pref(RelayOnPref), library.syncHost.relayAllowed, library.pref(ProxyPref), library.db.extensions().observeInstalled(), port) { on, allowed, proxy, exts, p ->
             Message.Offer(on && allowed && proxy == null, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
     private val session = SyncSession(store, dao, library.clock, local, offer, onApplied = onApplied)
@@ -93,7 +93,7 @@ internal class AdmittedPeers(
         val member = dao.device(peerId) != null
         if (member) admit()
         val on = library.prefValue(RelayOnPref)
-        val allowed = library.relayAllowed.value
+        val allowed = library.syncHost.relayAllowed.value
         val proxySet = library.prefValue(ProxyPref) != null
         // why: the slot is taken only if the rules still allow it at that moment, so two requests cannot both take the last one
         while (true) {

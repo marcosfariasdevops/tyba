@@ -47,7 +47,11 @@ public fun interface ChatConnector {
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
-public class KtorChatConnector(client: () -> HttpClient = { appHttpClient { install(WebSockets) } }) : ChatConnector {
+public class KtorChatConnector(client: () -> HttpClient = { appHttpClient {
+    // why: a redirect could carry the socket off the manifest domains the URL was checked against
+    followRedirects = false
+    install(WebSockets)
+} }) : ChatConnector {
     private val client by lazy(client)
 
     override suspend fun connect(url: String): ChatConnection = connect(url, false)

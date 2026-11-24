@@ -44,4 +44,17 @@
     <string name="autoload_explore">探索</string>
     <string name="autoload_hint">开启：接近列表末尾时自动加载下一页。关闭：点击“加载更多”按钮加载。来源繁忙（拒绝或放慢请求）时，其列表仍显示按钮。</string>
     <string name="autoload_busy">来源繁忙，已暂停自动加载。加载更多</string>
+    <string name="cache_reuse_pages">页面复用时长</string>
+    <string name="cache_reuse_pages_hint">在此时间内打开过的频道标签页和探索页面（在本设备或已同步的设备上）会直接显示，不再请求来源。手动刷新仍会请求。</string>
+    <string name="cache_reuse_headers">频道头部复用时长</string>
+    <string name="cache_reuse_headers_hint">频道头部和探索分区，很少变化。</string>
+    <string name="cache_reuse_never">从不</string>
+    <plurals name="cache_reuse_days">
+        <item quantity="one">%1$d 天</item>
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="cache_reuse_weeks">
+        <item quantity="one">%1$d 周</item>
+        <item quantity="other">%1$d 周</item>
+    </plurals>
 </resources>

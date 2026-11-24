@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -253,7 +256,7 @@ internal fun AppBar(
 internal fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     BarAction(Icons.Default.MoreVert, stringResource(Res.string.common_more_options), { open = true })
-    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) { items { open = false } }
+    DropdownMenu(open, { open = false }) { items { open = false } }
 }
 
 /** One row of an [OverflowAction] menu. */
@@ -287,13 +290,29 @@ internal fun IconAction(
     enabled: Boolean = true,
     tint: Color = LocalContentColor.current,
 ) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip { Text(label) } },
-        state = rememberTooltipState(),
-    ) {
+    Tip(label, TooltipAnchorPosition.Below) {
         IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled) { Icon(icon, label, tint = if (enabled) tint else LocalContentColor.current) }
     }
+}
+
+/** Material's plain tooltip of [label] over [content], for a button that shows no label of its own; with [show] false, [content] alone. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Tip(label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, show: Boolean = true, content: @Composable () -> Unit) {
+    if (!show) return content()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
+}
+
+/** The trailing arrow of a split button: Material's chevron, turned up while its menu is [open]. */
+@Composable
+internal fun SplitArrow(open: Boolean) {
+    val turn by animateFloatAsState(if (open) 180f else 0f)
+    Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer { rotationZ = turn })
 }
 
 @Composable

@@ -35,8 +35,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class Node(name: String, greetingTimeoutMillis: Int = 15_000) {
-    val library: Library = testLibrary(clock = { System.currentTimeMillis() })
+private class Node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name)) {
+    val library: Library = testLibrary(clock = { System.currentTimeMillis() }, syncHost = host)
     val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
@@ -67,7 +67,7 @@ private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity
 
 class SyncServiceTest {
     private val nodes = mutableListOf<Node>()
-    private fun node(name: String, greetingTimeoutMillis: Int = 15_000) = Node(name, greetingTimeoutMillis).also { nodes += it }
+    private fun node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name)) = Node(name, greetingTimeoutMillis, host).also { nodes += it }
 
     @AfterTest fun stop() = runBlocking { nodes.forEach { it.sync.stop() } }
 
@@ -103,7 +103,6 @@ class SyncServiceTest {
         val a = node("Desktop")
         val b = node("Phone")
         pair(a, b)
-        a.library.platformDeviceName = "Desktop"
         val item = PlayItem("yt", "v", ContentType.VIDEO, "V", "u")
         // why: the library's own service reads the identity the node's service stored, so both name the same device
         assertEquals(a.id(), a.library.deviceSync.identity().id)
@@ -346,9 +345,7 @@ class SyncServiceTest {
 
     @Test fun aPeersDetailsArriveWithItsConnectionAndStayAfter() = runBlocking<Unit> {
         val a = node("Desktop")
-        val b = node("Phone")
-        b.library.platformDescription = "Android 16 · Google Pixel 8"
-        b.library.appVersion = "0.14.2"
+        val b = node("Phone", host = SyncHost(deviceName = "Phone", description = "Android 16 · Google Pixel 8", appVersion = "0.14.2"))
         b.sync.selection.setSyncs(SyncType.QUEUE, false)
         pair(a, b)
         b.library.db.subscriptions().upsert(Subscription("yt", "s", "From the phone"))

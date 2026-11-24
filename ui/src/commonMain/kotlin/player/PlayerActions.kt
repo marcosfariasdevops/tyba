@@ -14,9 +14,12 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Headphones
 import io.gitlab.marcosfariasdev.tyba.ui.ItemMenu
+import io.gitlab.marcosfariasdev.tyba.ui.SplitArrow
+import io.gitlab.marcosfariasdev.tyba.ui.Tip
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -173,35 +176,53 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             // why: the actions scroll sideways when even their narrow forms do not fit, and the item menu stays pinned at the end
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                    like?.let { a ->
-                        val label = stringResource(if (a.on) Res.string.playlists_liked else Res.string.playlists_like)
-                        ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }, shapes = ButtonGroupDefaults.connectedLeadingButtonShapes()) {
-                            Icon(if (a.on) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp, null, Modifier.size(ButtonDefaults.IconSize))
-                            if (!narrow || likeCount != null) { Spacer(Modifier.width(ButtonDefaults.IconSpacing)); Text(likeCount ?: label) }
+                val votes = listOfNotNull(like, dislike)
+                if (votes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                    votes.forEachIndexed { i, a ->
+                        val liked = a.playlist == BuiltinPlaylist.LIKED
+                        val label = stringResource(
+                            when {
+                                liked -> if (a.on) Res.string.playlists_liked else Res.string.playlists_like
+                                else -> if (a.on) Res.string.playlists_disliked else Res.string.playlists_dislike
+                            },
+                        )
+                        val count = if (liked) likeCount else dislikeCount
+                        // why: Like keeps its word on a wide bar; otherwise a vote shows its count, or its icon alone with a tooltip
+                        val shown = count ?: label.takeIf { liked && !narrow }
+                        val shapes = when {
+                            votes.size == 1 -> ToggleButtonDefaults.shapes()
+                            i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         }
-                    }
-                    dislike?.let { a ->
-                        val label = stringResource(if (a.on) Res.string.playlists_disliked else Res.string.playlists_dislike)
-                        ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }, shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()) {
-                            Icon(if (a.on) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown, null, Modifier.size(ButtonDefaults.IconSize))
-                            dislikeCount?.let { Spacer(Modifier.width(ButtonDefaults.IconSpacing)); Text(it) }
+                        Tip(label, show = shown == null) {
+                            ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }, shapes = shapes) {
+                                val icon = when {
+                                    liked -> if (a.on) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp
+                                    else -> if (a.on) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown
+                                }
+                                Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+                                // why: the description already says the label; only a count adds to it
+                                shown?.let { Spacer(Modifier.width(ButtonDefaults.IconSpacing)); Text(it, if (count == null) Modifier.clearAndSetSemantics {} else Modifier) }
+                            }
                         }
                     }
                 }
                 later?.let { a ->
                     val label = stringResource(if (a.on) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add)
-                    ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }) {
-                        Icon(if (a.on) Icons.Default.WatchLater else Icons.Outlined.WatchLater, null, Modifier.size(ButtonDefaults.IconSize))
-                        if (!narrow) { Spacer(Modifier.width(ButtonDefaults.IconSpacing)); Text(stringResource(Res.string.playlists_watch_later)) }
+                    Tip(label, show = narrow) {
+                        ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }) {
+                            Icon(if (a.on) Icons.Default.WatchLater else Icons.Outlined.WatchLater, null, Modifier.size(ButtonDefaults.IconSize))
+                            if (!narrow) { Spacer(Modifier.width(ButtonDefaults.IconSpacing)); Text(stringResource(Res.string.playlists_watch_later), Modifier.clearAndSetSemantics {}) }
+                        }
                     }
                 }
                 save?.let { a ->
-                    if (narrow) FilledTonalIconButton({ perform(a) }) { Icon(Icons.Default.BookmarkAdd, stringResource(Res.string.player_save)) }
+                    val text = stringResource(Res.string.player_save)
+                    if (narrow) Tip(text) { FilledTonalIconButton({ perform(a) }) { Icon(Icons.Default.BookmarkAdd, text) } }
                     else FilledTonalButton({ perform(a) }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                         Icon(Icons.Default.BookmarkAdd, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(Res.string.player_save))
+                        Text(text)
                     }
                 }
                 download?.let { d ->
@@ -213,7 +234,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                     }
                     val text = stringResource(label)
                     if (d.enabled && !d.audioOnly) DownloadSplit(text, icon, narrow, { perform(d) }, { perform(ItemOffer.Download(d.offer, audioOnly = true)) })
-                    else if (narrow) FilledTonalIconButton({ perform(d) }, enabled = d.enabled) { Icon(icon, text) }
+                    else if (narrow) Tip(text) { FilledTonalIconButton({ perform(d) }, enabled = d.enabled) { Icon(icon, text) } }
                     else FilledTonalButton({ perform(d) }, enabled = d.enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                         Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
@@ -235,24 +256,27 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
 private fun DownloadSplit(text: String, icon: ImageVector, narrow: Boolean, onFull: () -> Unit, onAudio: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val moreText = stringResource(Res.string.item_menu_more_downloads)
-    Box {
-        SplitButtonLayout(
-            leadingButton = {
-                SplitButtonDefaults.TonalLeadingButton(onFull, Modifier.semantics { contentDescription = text }) {
+    SplitButtonLayout(
+        leadingButton = {
+            Tip(text, show = narrow) {
+                SplitButtonDefaults.TonalLeadingButton(onFull, if (narrow) Modifier.semantics { contentDescription = text } else Modifier) {
                     Icon(icon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
                     if (!narrow) { Spacer(Modifier.width(ButtonDefaults.IconSpacing)); Text(text, maxLines = 1) }
                 }
-            },
-            trailingButton = {
-                SplitButtonDefaults.TonalTrailingButton(open, { open = it }, Modifier.semantics { contentDescription = moreText }) {
-                    Icon(Icons.Default.ArrowDropDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize))
+            }
+        },
+        trailingButton = {
+            // why: the menu is anchored under the arrow that opens it
+            Box {
+                Tip(moreText) {
+                    SplitButtonDefaults.TonalTrailingButton(open, { open = it }, Modifier.semantics { contentDescription = moreText }) { SplitArrow(open) }
                 }
-            },
-        )
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text(stringResource(Res.string.item_menu_audio_only)) }, { open = false; onAudio() }, leadingIcon = { Icon(Icons.Default.Headphones, null) })
-        }
-    }
+                DropdownMenu(open, { open = false }) {
+                    DropdownMenuItem({ Text(stringResource(Res.string.item_menu_audio_only)) }, { open = false; onAudio() }, leadingIcon = { Icon(Icons.Default.Headphones, null) })
+                }
+            }
+        },
+    )
 }
 
 private fun List<ItemOffer>.builtin(p: BuiltinPlaylist) = firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as ItemOffer.Builtin?
