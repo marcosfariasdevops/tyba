@@ -254,9 +254,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         // why: the bar's field opens the search view, whose own field takes the text
         shot("library-history-search") { library("History"); onAllNodes(hasSetTextAction()).onLast().performClick(); settle(); type("build") }
         shot("library-history-item-menu") { library("History"); clickDesc("More") }
-        shot("library-history-stats") { library("History"); click("Stats") }
-        shot("library-history-stats-month") { library("History"); click("Stats"); click("30 days") }
-        shot("library-history-stats-year") { library("History"); click("Stats"); click("1 year") }
+        shot("library-history-stats") { library("History"); clickDesc("Stats") }
+        shot("library-history-stats-month") { library("History"); clickDesc("Stats"); click("30 days") }
+        shot("library-history-stats-year") { library("History"); clickDesc("Stats"); click("1 year") }
         shot("library-bookmarks") { library("Bookmarks"); expectCard("Retro Bytes") }
         shot("library-bookmarks-all") { library("Bookmarks"); click("All"); expectText("Best explanation of the idea") }
         shot("library-bookmarks-channel") { library("Bookmarks"); card("Retro Bytes"); expectText("Play all") }
