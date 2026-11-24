@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+sdk=${ANDROID_HOME:?set ANDROID_HOME to where the SDK lives}
+tools=commandlinetools-linux-15859902_latest.zip
+if [ ! -d "$sdk/platforms/android-37.0" ]; then
+  if ! command -v unzip >/dev/null || ! command -v curl >/dev/null; then
+    apt-get update -qq && apt-get install -y -qq unzip curl >/dev/null
+  fi
+  rm -rf /tmp/ct "$sdk/cmdline-tools/latest"
+  mkdir -p "$sdk/cmdline-tools"
+  curl -sSLo /tmp/ct.zip "https://dl.google.com/android/repository/$tools"
+  unzip -q /tmp/ct.zip -d /tmp/ct
+  mv /tmp/ct/cmdline-tools "$sdk/cmdline-tools/latest"
+  # why: yes dies of SIGPIPE once sdkmanager stops reading, which set -e would treat as a failure
+  (yes || true) | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+  "$sdk/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" >/dev/null
+fi
+echo "sdk.dir=$sdk" > local.properties
