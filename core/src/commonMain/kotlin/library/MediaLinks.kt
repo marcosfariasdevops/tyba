@@ -173,6 +173,8 @@ public interface MediaLinkDao {
     public suspend fun setAvatar(id: Long, source: String?, kind: SubscriptionKind?, refId: String?)
     @Query("DELETE FROM media_link_members WHERE linkId = :id AND source = :source AND kind = :kind AND refId = :refId")
     public suspend fun removeMember(id: Long, source: String, kind: SubscriptionKind, refId: String)
+    @Query("UPDATE media_link_members SET name = :name, avatar = :avatar WHERE source = :source AND kind = :kind AND refId = :refId")
+    public suspend fun setMemberDetails(source: String, kind: SubscriptionKind, refId: String, name: String, avatar: String?)
     @Query("DELETE FROM media_links WHERE id = :id") public suspend fun delete(id: Long)
     @Query("DELETE FROM media_links") public suspend fun deleteAll()
     @Query(
