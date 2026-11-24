@@ -37,6 +37,16 @@ internal class ReaderLayout(val screens: List<List<Int>>) {
 }
 
 /**
+ * Where the pager has to go when the screens are re-paired from [old] to [new] while it shows or turns to screen [shown] of [old]:
+ * the screen of [new] that holds the same page, or null when it is already there (the screens are the same, or that page did not move)
+ * or [shown] is the end page past the last screen.
+ */
+internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int): Int? {
+    if (old.screens == new.screens || shown >= old.screens.size) return null
+    return new.screenOf(old.pageOf(shown)).takeIf { it != shown }
+}
+
+/**
  * Pairs [sizes] (null while a page's size is unknown; such a page pairs like a portrait one) into screens. Without [spread] every page is
  * its own screen. With it, two portrait pages share a screen; a wide page stands alone and the pairing starts again after it;
  * [firstPageAlone] keeps the first page alone so the pairs match the printed book.
