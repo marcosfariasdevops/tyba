@@ -7,6 +7,8 @@ plugins {
 }
 
 kotlin {
+    // why: :core is the shared library every module compiles against, so public is a rule and not a convention
+    explicitApi()
     jvmToolchain(25)
     jvm()
     android {

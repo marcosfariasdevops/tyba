@@ -1,6 +1,6 @@
 # 0001: Kotlin + Compose Multiplatform, Android and Linux
 
-Status: accepted, 2026-11-17. Desktop player confirmed by the step 1 spike (below).
+Status: accepted, 2026-11-17. Desktop player confirmed by the step 1 spike (below). The Koin bullet is superseded by [0078](0078-no-di-framework-the-library-is-passed-down.md).
 
 ## Context
 The app has to run on Android and Linux, and must not be Electron/web. One consistent UI is preferred over platform looks. Material 3 and the KDE look are liked, but not required.
@@ -14,7 +14,7 @@ The app has to run on Android and Linux, and must not be Electron/web. One consi
   - `:desktop`
   - `:extension-api`: the typed contract, Apache-2.0
 - Libraries:
-  - Koin, Room, Coil 3, JetBrains navigation, DataStore
+  - Room, Coil 3, JetBrains navigation, DataStore
   - WorkManager (Android downloads)
   - Ktor (HTTP, also the allowlist enforcement point)
   - quickjs-kt (JS engine)

@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -187,7 +188,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = true, window = controls, lock = lock, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests)
+                App(library, player, desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests), lock = lock)
                 if (controls != null) ResizeEdges(state)
             }
         }

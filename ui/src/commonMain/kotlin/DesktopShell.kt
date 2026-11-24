@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
@@ -141,6 +142,14 @@ interface WindowControls {
     /** Drag moves the window, double-click toggles maximize; children that consume the press (buttons, fields) keep working. */
     @Composable fun DragArea(modifier: Modifier, content: @Composable () -> Unit)
 }
+
+/** What only a desktop entry point can provide; null on Android. */
+data class DesktopUi(
+    val window: WindowControls? = null,
+    val tray: Boolean = false,
+    val openFeed: Flow<Unit>? = null,
+    val openDevices: Flow<DevicesRequest>? = null,
+)
 
 internal val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }
 

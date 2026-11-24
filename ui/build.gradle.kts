@@ -36,6 +36,8 @@ kotlin {
             implementation(libs.adaptive.navigation)
             implementation(libs.materialkolor)
             implementation(compose.components.resources)
+            // why: @Preview in commonMain, rendered by the IDE from the jvm target
+            implementation(compose.components.uiToolingPreview)
             implementation(libs.navigation.compose)
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
@@ -82,7 +83,7 @@ public data class SourceSpec(
 public enum class ContentRating { SAFE, SUGGESTIVE, EROTICA, PORNOGRAPHIC }
 
 public object ContentRatingSerializer : KSerializer<ContentRating> {
-    override val descriptor = PrimitiveSerialDescriptor("ContentRating", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentRating", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ContentRating): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): ContentRating =
         decoder.decodeString().let { s -> ContentRating.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC }
@@ -112,7 +113,7 @@ public const val SETTING_TOGGLE: String = "toggle"
 public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC }
 
 public object ContentTypeSerializer : KSerializer<ContentType> {
-    override val descriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ContentType): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): ContentType =
         decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
@@ -123,7 +124,7 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
 public enum class PartsKind { PARTS, EPISODES }
 
 public object PartsKindSerializer : KSerializer<PartsKind> {
-    override val descriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: PartsKind): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): PartsKind =
         decoder.decodeString().let { s -> PartsKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: PartsKind.PARTS }
@@ -159,7 +160,7 @@ public data class CreatorRef(
 public enum class ItemKind { MEDIA, SERIES }
 
 public object ItemKindSerializer : KSerializer<ItemKind> {
-    override val descriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ItemKind): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): ItemKind =
         decoder.decodeString().let { s -> ItemKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ItemKind.MEDIA }
@@ -501,7 +502,7 @@ public data class PlaylistRef(
 public enum class UrlKind { ITEM, CREATOR, PLAYLIST, SERIES, OTHER }
 
 public object UrlKindSerializer : KSerializer<UrlKind> {
-    override val descriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: UrlKind): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): UrlKind =
         decoder.decodeString().let { s -> UrlKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: UrlKind.OTHER }
@@ -540,7 +541,7 @@ public data class Post(
 public enum class CommentPosition { SCROLL, TOP, BOTTOM }
 
 public object CommentPositionSerializer : KSerializer<CommentPosition> {
-    override val descriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: CommentPosition): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): CommentPosition =
         decoder.decodeString().let { s -> CommentPosition.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: CommentPosition.SCROLL }

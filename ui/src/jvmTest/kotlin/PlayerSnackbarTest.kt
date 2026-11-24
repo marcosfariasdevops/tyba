@@ -20,7 +20,7 @@ class PlayerSnackbarTest {
     @Test fun theAppsOneSnackbarShowsWhileThePlayerIsExpanded() = runDesktopComposeUiTest(1000, 800) {
         val library = testLibrary()
         val ui = testPlayerUi(library)
-        setContent { App(library, ui, desktop = true) }
+        setContent { App(library, ui, desktop = DesktopUi()) }
         ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
         ui.expanded = true
         waitForIdle()

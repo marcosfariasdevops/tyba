@@ -164,7 +164,7 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: WindowControls? = null, lock: AppLock? = null, osAuth: OsAuth? = null, tray: Boolean = false, openFeed: Flow<Unit>? = null, openDevices: Flow<DevicesRequest>? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
+fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) { AppLanguage(library) {
     DataSaverImageLoader(library)
     val look by remember(library) { library.appearance() }.collectAsState(Appearance())
@@ -190,14 +190,14 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {
-            if (desktop) PipOverlay(player, window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+            if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
             return@TybaTheme
         }
         val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }
         val lockState = lock?.state?.collectAsState()?.value ?: LockState.OPEN
         // why: ADR 0017, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
         if (lockUi != null && lockState != LockState.OPEN) {
-            CompositionLocalProvider(LocalWindowControls provides window) {
+            CompositionLocalProvider(LocalWindowControls provides desktop?.window) {
                 if (lockState == LockState.LOCKED) LockScreen(library, lockUi) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
             }
             return@TybaTheme
@@ -228,12 +228,12 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
         val keymap = rememberPref(library, ShortcutsPref).value
         if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
-        if (openFeed != null) LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } }
+        desktop?.openFeed?.let { openFeed -> LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } } }
         // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
         var pairFromTray by remember { mutableStateOf(false) }
-        if (openDevices != null) LaunchedEffect(openDevices) {
+        desktop?.openDevices?.let { openDevices -> LaunchedEffect(openDevices) {
             openDevices.collect { requestedDevicePage.value = it.deviceId; navigator.openSettings(SettingsCategory.DEVICES); if (it.pair) pairFromTray = true }
-        }
+        } }
         if (pairFromTray) PairDialog(library) { pairFromTray = false }
         // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
         val scanned = pairLink?.collectAsState()?.value
@@ -328,7 +328,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
                 }
             }
-            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides window, LocalLock provides lockUi) {
+            CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
                 val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                 NavigationSuiteScaffold(
                     navigationItems = {
@@ -361,7 +361,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                         val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
                         // why: ADR 0045, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
                         Column(Modifier.fillMaxSize()) {
-                            if (window != null) WindowButtonStrip()
+                            if (desktop?.window != null) WindowButtonStrip()
                             else Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
                             Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
                         }
@@ -372,7 +372,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 }
                 if (player.expanded && nowPlaying != null) {
                     BackHandler(enabled = true) { overlays.closeAll() }
-                    ExpandedPlayer(player, window != null)
+                    ExpandedPlayer(player, desktop?.window != null)
                     // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
                 }

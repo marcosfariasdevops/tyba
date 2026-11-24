@@ -108,7 +108,7 @@ public data class SyncOverview(
     val logSize: Long,
 ) {
     /** [peer]'s state as this device shows it: [PeerState.PAUSED] while sync is paused here. */
-    fun stateOf(peer: PeerOverview): PeerState = if (paused) PeerState.PAUSED else peer.state
+    public fun stateOf(peer: PeerOverview): PeerState = if (paused) PeerState.PAUSED else peer.state
 }
 
 private const val READ_TIMEOUT_MILLIS = 90_000
