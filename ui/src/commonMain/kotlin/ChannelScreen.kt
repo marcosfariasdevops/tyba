@@ -93,6 +93,7 @@ import androidx.compose.material.icons.filled.Link
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannelsPref
@@ -168,7 +169,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val scope = rememberCoroutineScope()
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
-    var linking by remember { mutableStateOf<Subscription?>(null) }
+    var linking by remember { mutableStateOf(false) }
     val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
     val shell = LocalShell.current
     var expanded by remember(route) { mutableStateOf(false) }
@@ -196,8 +197,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
                 sub?.let { s -> NotifyBellAction(library, s) }
-                sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.media_link_menu), { linking = s }) }
                 ViewAction(library, LayoutScreen.CHANNEL, density, width)
+                OverflowAction { close -> OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true } }
             }
             LoadingBar(state?.loading == true)
             val d = density ?: return@Column
@@ -267,7 +268,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         }
     }
 
-    linking?.let { s -> LinkCreatorDialog(library, s) { linking = null } }
+    if (linking) AddToMediaLinkPicker(library, sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { linking = false }
     if (subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { subscribing = false })
     if (confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()

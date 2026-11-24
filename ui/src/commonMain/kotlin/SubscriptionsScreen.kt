@@ -105,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionRow
 import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
 import io.gitlab.marcosfariasdev.tyba.core.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.core.library.linkSuggestions
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -229,7 +230,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     }
     }
 
-    linkFor?.let { sub -> LinkCreatorDialog(library, sub) { linkFor = null } }
+    linkFor?.let { sub -> AddToMediaLinkPicker(library, sub.asMember()) { linkFor = null } }
     if (suggesting) SuggestedLinksDialog(library, suggestions) { suggesting = false }
 
     groupsFor?.let { keys ->
@@ -283,7 +284,7 @@ private fun CategoryIcons(categories: Set<String>) {
 // why: right-click and long-press open the menu; a plain click opens the channel
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.menuGestures(key: String, onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
+internal fun Modifier.menuGestures(key: String, onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
     .pointerInput(key) {
         awaitEachGesture {
             val e = awaitPointerEvent(PointerEventPass.Initial)

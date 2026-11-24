@@ -100,65 +100,6 @@ internal fun SourceIcons(library: Library, sources: List<String>, size: Dp = 16.
     }
 }
 
-/** Picks a subscription to link [sub] with: added to [sub]'s media link, else to the picked one's, else a new one. */
-@Composable
-internal fun LinkCreatorDialog(library: Library, sub: Subscription, onDismiss: () -> Unit) {
-    val subs by remember { library.subscriptions.all() }.collectAsState(null)
-    val links by remember { library.mediaLinks() }.collectAsState(null)
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
-    val scope = rememberCoroutineScope()
-    var error by remember { mutableStateOf<String?>(null) }
-    val all = subs
-    val l = links
-    val mine = l?.of(sub.memberKey)?.firstOrNull()
-    val candidates = if (all == null || l == null) null
-    else all.filter { it.memberKey != sub.memberKey && mine?.keys?.contains(it.memberKey) != true }.sortedBy { it.name.lowercase() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.media_link_title, sub.name), Modifier.semantics { heading() }) },
-        text = {
-            Column {
-                Text(stringResource(Res.string.media_link_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-                when {
-                    candidates == null -> {}
-                    candidates.isEmpty() -> Text(stringResource(Res.string.media_link_none), Modifier.padding(top = Spacing.md))
-                    else -> LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 360.dp)) {
-                        items(candidates, key = { it.source + "\u0000" + it.creatorId }) { c ->
-                            val partOf = l?.of(c.memberKey)?.firstOrNull()
-                            Row(
-                                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) {
-                                    scope.launch {
-                                        try {
-                                            when {
-                                                mine != null -> library.addToMediaLink(mine.id, c.asMember())
-                                                partOf != null -> library.addToMediaLink(partOf.id, sub.asMember())
-                                                else -> library.newMediaLink(sub.asMember(), c.asMember())
-                                            }
-                                            onDismiss()
-                                        } catch (e: IllegalArgumentException) {
-                                            error = e.errorText()
-                                        }
-                                    }
-                                }.padding(vertical = Spacing.sm, horizontal = Spacing.xs),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar) }
-                                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                                    Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    val line = sourceLabel(c.source, extensions) + partOf?.let { " · " + stringResource(Res.string.media_link_part_of, it.name) }.orEmpty()
-                                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
-    )
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: () -> Unit) {
@@ -223,7 +164,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
                                     }
                                 }
                             }
-                            SectionHeader(stringResource(Res.string.media_link_channels), inset = 0.dp)
+                            SectionHeader(stringResource(Res.string.media_link_members), inset = 0.dp)
                             c.members.forEach { m ->
                                 MemberRow(library, m, sourceLabel(m.key.source, extensions), m.key == c.avatarMember,
                                     onOpen = {
@@ -235,7 +176,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
                                     onUnlink = { unlinkFor = m },
                                 )
                             }
-                            SectionHeader(stringResource(Res.string.media_link_all_uploads), inset = 0.dp)
+                            SectionHeader(stringResource(Res.string.media_link_recent), inset = 0.dp)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 sources.forEach { s ->
                                     val label = sourceLabel(s, extensions)
@@ -253,7 +194,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
                     when {
                         list == null -> loadingSkeletons(layout)
                         list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_empty), Modifier.heightIn(max = 320.dp))
+                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_recent_empty), Modifier.heightIn(max = 320.dp))
                         }
                         else -> items(list, key = { it.source + "\u0000" + it.itemId }, contentType = { "item" }) { item ->
                             val play = item.toPlayItem()
@@ -299,7 +240,7 @@ private fun MemberRow(library: Library, m: MemberView, source: String, isAvatar:
     var menu by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.media_link_open_channel), role = Role.Button, onClick = onOpen),
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.media_link_open_member), role = Role.Button, onClick = onOpen),
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 SourceIcons(library, listOf(m.key.source), 14.dp)
@@ -311,7 +252,7 @@ private fun MemberRow(library: Library, m: MemberView, source: String, isAvatar:
             Box {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true })
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text(stringResource(Res.string.media_link_open_channel)) }, { menu = false; onOpen() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
+                    DropdownMenuItem({ Text(stringResource(Res.string.media_link_open_member)) }, { menu = false; onOpen() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
                     if (!isAvatar && m.avatar != null) DropdownMenuItem({ Text(stringResource(Res.string.media_link_use_avatar)) }, { menu = false; onAvatar() }, leadingIcon = { Icon(Icons.Default.AccountCircle, null) })
                     DropdownMenuItem({ Text(stringResource(Res.string.media_link_unlink)) }, { menu = false; onUnlink() }, leadingIcon = { Icon(Icons.Default.LinkOff, null) })
                 }

@@ -1,8 +1,8 @@
 <resources>
     <string name="match_suggested_title">Suggested links</string>
     <string name="match_suggested_entry">Suggested links: %1$d</string>
-    <string name="match_suggested_entry_hint">Subscriptions on different sources that look like one creator</string>
-    <string name="match_suggested_body">These subscriptions have similar names and post the same videos. Link a pair to make one media link, or dismiss it to stop suggesting it.</string>
+    <string name="match_suggested_entry_hint">Subscriptions that look like one creator or one work</string>
+    <string name="match_suggested_body">These subscriptions look like one creator on two sources, or one work on two sources or in two types. Link a pair to put them in a media link, or dismiss it to stop suggesting it.</string>
     <string name="match_suggested_matches">%1$d matching videos</string>
     <string name="match_suggested_show">Show the matching videos</string>
     <string name="match_suggested_hide">Hide the matching videos</string>
@@ -19,4 +19,9 @@
     <string name="source_order_hint">A video that the channels of a media link post on several sources shows once and plays from the first of them in this list.</string>
     <string name="source_order_up">Move %1$s up</string>
     <string name="source_order_down">Move %1$s down</string>
+    <string name="match_similar_titles">Similar titles</string>
+    <string name="match_shared_episode">Similar titles · %1$d shared episodes</string>
+    <string name="match_shared_chapter">Similar titles · %1$d shared chapters</string>
+    <string name="match_shared_issue">Similar titles · %1$d shared issues</string>
+    <string name="match_shared_track">Similar titles · %1$d shared tracks</string>
 </resources>

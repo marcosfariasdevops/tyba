@@ -33,6 +33,26 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 private val Vinyl = Color(0xFF141416)
 private const val RecordLabelFraction = 0.5f
@@ -71,4 +91,37 @@ internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, 
 internal fun PulsingLiveDot() {
     val pulse = if (reduceMotion()) 1f else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse)).value
     Box(Modifier.clearAndSetSemantics {}.size(6.dp).alpha(pulse).background(OnScrim, CircleShape))
+}
+
+/** The icon for a media link member's kind and type: a person for a channel, the content type for a series. */
+internal fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVector = when {
+    kind == SubscriptionKind.CHANNEL -> Icons.Outlined.AccountCircle
+    else -> when (type ?: ContentType.VIDEO) {
+        ContentType.VIDEO -> Icons.Default.Movie
+        ContentType.LIVE -> Icons.Default.Sensors
+        ContentType.PODCAST -> Icons.Default.Mic
+        ContentType.MUSIC -> Icons.Default.MusicNote
+        ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
+    }
+}
+
+/** What [memberTypeIcon] shows, in words: "Channel", or the series' content type. */
+@Composable
+internal fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String =
+    if (kind == SubscriptionKind.CHANNEL) stringResource(Res.string.media_link_kind_channel) else stringResource(typeLabel(type ?: ContentType.VIDEO))
+
+/** Each member's source icon with its type icon beside it; a reference member (ADR 0072) shows a globe. Each icon is labelled. */
+@Composable
+internal fun MemberIcons(library: Library, members: List<Pair<MemberKey, ContentType?>>, size: Dp = 16.dp) {
+    val icons = rememberExtensionIcons(library)
+    val extensions by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        members.forEach { (key, type) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (key.isReference) Icon(Icons.Default.Public, stringResource(Res.string.media_link_reference), Modifier.size(size), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                else ExtensionIcon(sourceLabel(key.source, extensions), icons[key.source], size, label = true)
+                Icon(memberTypeIcon(key.kind, type), memberTypeLabel(key.kind, type), Modifier.size(size), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

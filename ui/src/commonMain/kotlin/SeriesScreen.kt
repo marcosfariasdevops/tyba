@@ -62,6 +62,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.core.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.core.library.NewMember
+import androidx.compose.material.icons.filled.Link
 import io.gitlab.marcosfariasdev.tyba.core.library.cachedSectionEntries
 import io.gitlab.marcosfariasdev.tyba.core.library.followSeries
 import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScalePref
@@ -116,6 +119,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val scope = rememberCoroutineScope()
     var following by remember { mutableStateOf(false) }
     var confirmUnfollow by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf(false) }
     val tracked by remember(route) { library.trackedWork(route.source, route.seriesId) }.collectAsState(null)
     val scale = rememberPref(library, ScoreScalePref).value
     var editing by remember { mutableStateOf(false) }
@@ -142,6 +146,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
                 sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
+                OverflowAction { close -> OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true } }
             }
             LoadingBar(refreshing)
             val header: @Composable (Dp, Dp, Boolean) -> Unit = { inset, headerWidth, compact ->
@@ -202,6 +207,13 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         }
     }
 
+    if (linking) {
+        val s = series
+        val member = NewMember(
+            MemberKey(route.source, SubscriptionKind.SERIES, route.seriesId), s?.title ?: route.title ?: route.seriesId, s?.poster ?: route.poster, s?.url, s?.type ?: tracked?.type,
+        )
+        AddToMediaLinkPicker(library, member) { linking = false }
+    }
     if (following) series?.let { s ->
         SubscribeDialog(
             library, route.source, CreatorRef(s.id, s.title, s.poster), { following = false },
