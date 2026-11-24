@@ -130,6 +130,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }
+    // why: a media link row ticks the media link itself in the groups (ADR 0071), not its members one by one
+    var groupsLink by remember { mutableStateOf<Long?>(null) }
     var linkFor by remember { mutableStateOf<Subscription?>(null) }
     val links by remember { library.mediaLinks() }.collectAsState(null)
     val suggestions by remember { library.linkSuggestions() }.collectAsState(emptyList())
@@ -200,7 +202,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                 Box {
                                     if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], gestures)
                                     else ChannelCell(sub, label, categoriesOf[sub.key], gestures)
-                                    ChannelMenu(menu, { menu = false }, sub, { groupsFor = listOf(sub.key) }, { linkFor = sub }, { unsubFor = sub }, library)
+                                    ChannelMenu(menu, { menu = false }, sub, { groupsLink = null; groupsFor = listOf(sub.key) }, { linkFor = sub }, { unsubFor = sub }, library)
                                 }
                             }
                             is SubscriptionRow.Linked -> {
@@ -212,7 +214,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                         DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
                                         DropdownMenuItem(
                                             { Text(stringResource(Res.string.subs_groups_menu)) },
-                                            { menu = false; groupsFor = c.followed.map { it.key } },
+                                            { menu = false; groupsLink = c.id; groupsFor = emptyList() },
                                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
                                         )
                                     }
@@ -233,7 +235,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     groupsFor?.let { keys ->
         val model = grouped
         fun matches(g: Group) = model != null && keys.any { k -> k in model.matchedOf(g.id) && g.includes(k.source, true) }
-        var selected by remember(keys) { mutableStateOf(keys.flatMap { k -> memberships[k].orEmpty().map { it.id } }.toSet()) }
+        val link = groupsLink
+        var selected by remember(keys, link) {
+            mutableStateOf(if (link != null) model?.groupsOfMediaLink(link).orEmpty().map { it.id }.toSet() else keys.flatMap { k -> memberships[k].orEmpty().map { it.id } }.toSet())
+        }
         AlertDialog(
             onDismissRequest = { groupsFor = null },
             title = { Text(stringResource(Res.string.subs_groups_title), Modifier.semantics { heading() }) },
@@ -246,7 +251,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                 }
             },
             confirmButton = {
-                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.setGroupsOfAll(keys, selected) }; groupsFor = null })
+                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.setGroupsOfAll(keys, selected, listOfNotNull(link)) }; groupsFor = null })
             },
             dismissButton = { TextButton({ groupsFor = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )

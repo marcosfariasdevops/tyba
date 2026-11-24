@@ -16,7 +16,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.core.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.setGroupMediaLinks
 import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.renameMediaLink
@@ -142,6 +145,28 @@ class SyncSessionTest {
         connect(a, b, again)
         b.awaitCaughtUp()
         assertTrue(b.library.mediaLinks().first().isEmpty())
+        again.cut()
+    }
+
+    @Test fun aGroupsTickedMediaLinkReachesTheOtherDeviceAndLeavesWithTheLink() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add("s0", "s1")
+        val s0 = Subscription("yt", "s0", "s0")
+        val s1 = Subscription("yt", "s1", "s1")
+        val link = a.library.newMediaLink(s0.asMember(), s1.asMember())
+        val group = a.library.createGroup("G")
+        a.library.setGroupMediaLinks(group, setOf(link))
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        assertEquals(setOf(s0.key, s1.key), b.library.groupedSubscriptions().first().membersOf(group).map { it.key }.toSet())
+        first.cut()
+
+        a.library.setGroupMediaLinks(group, emptySet())
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(emptyList(), b.library.groupedSubscriptions().first().membersOf(group))
         again.cut()
     }
 

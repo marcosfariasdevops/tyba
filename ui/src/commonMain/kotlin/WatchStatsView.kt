@@ -113,7 +113,7 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
     val shell = LocalShell.current
     // why: a media link's row opens the media link's page, any other the channel's; items without a channel have nowhere to go
     fun open(c: ChannelStats): (() -> Unit)? {
-        val linked = c.linkedCreatorId
+        val linked = c.mediaLinkId
         val channel = c.creatorId
         return when {
             linked != null -> { { shell.nav.openCreator(CreatorRoute(linked, c.name)) } }
@@ -313,7 +313,7 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
 @Composable
 private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long, onClick: (() -> Unit)?) {
     val click = if (onClick == null) Modifier else Modifier.clip(MaterialTheme.shapes.small).clickable(
-        onClickLabel = stringResource(if (c.linkedCreatorId != null) Res.string.media_link_open else Res.string.channel_open), role = Role.Button, onClick = onClick,
+        onClickLabel = stringResource(if (c.mediaLinkId != null) Res.string.media_link_open else Res.string.channel_open), role = Role.Button, onClick = onClick,
     )
     Row(Modifier.fillMaxWidth().then(click).padding(vertical = Spacing.sm).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).background(color, CircleShape))

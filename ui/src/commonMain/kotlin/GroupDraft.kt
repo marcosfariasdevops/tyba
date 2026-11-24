@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.core.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -35,11 +36,12 @@ private class Opened(
     val banned: Set<SubKey>,
     val excluded: Set<Long>,
     val group: Group,
+    val mediaLinks: Set<Long> = emptySet(),
 )
 
 /**
  * The group editor's draft of the user group [groupId] (null: a new one): the fields being edited, the group as it was opened, and the
- * rules the channel list and the save follow (ADR 0033 ticks, ADR 0042 groups left out, ADR 0027 a creator's subscriptions go together).
+ * rules the channel list and the save follow (ADR 0033 ticks, ADR 0042 groups left out, ADR 0071 media links ticked on their own).
  * Plain snapshot state, so the editor renders it and [GroupsScreen] asks [isDirty] before dropping it. Nothing reads [model] until [load].
  */
 @Stable
@@ -71,6 +73,9 @@ internal class GroupDraft(val groupId: Long?) {
     var banned by mutableStateOf<Set<SubKey>>(emptySet())
         private set
     var excluded by mutableStateOf<Set<Long>>(emptySet())
+    /** The ids of the ticked media links; changed only by [toggleMediaLink]. */
+    var mediaLinks by mutableStateOf<Set<Long>>(emptySet())
+        private set
     var filters by mutableStateOf(setOf(ChannelFilter.MATCHED, ChannelFilter.ADDED))
     var query by mutableStateOf("")
     /** The last save's refusal, shown under the name; null when none. */
@@ -89,6 +94,7 @@ internal class GroupDraft(val groupId: Long?) {
         val startAdded = model.members.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet()
         val startBanned = model.bans.filter { groupId != null && it.groupId == groupId }.map { SubKey(it.source, it.creatorId) }.toSet()
         val startExcluded = groupId?.let(model::excludesOf).orEmpty()
+        val startLinks = groupId?.let(model::groupMediaLinks).orEmpty()
         nameState = start.name
         types = start.types
         sources = start.sources
@@ -99,7 +105,8 @@ internal class GroupDraft(val groupId: Long?) {
         added = startAdded
         banned = startBanned
         excluded = startExcluded
-        opened = Opened(start.name, start.types, start.sources, start.allChannels, start.rule, startAdded, startBanned, startExcluded, start)
+        mediaLinks = startLinks
+        opened = Opened(start.name, start.types, start.sources, start.allChannels, start.rule, startAdded, startBanned, startExcluded, start, startLinks)
     }
 
     /** The rule the fields make, null while it cannot match anything. */
@@ -110,7 +117,7 @@ internal class GroupDraft(val groupId: Long?) {
         get() {
             val o = opened ?: return false
             return name != o.name || types != o.types || sources != o.sources || allChannels != o.allChannels ||
-                rule != o.rule || added != o.added || banned != o.banned || excluded != o.excluded
+                rule != o.rule || added != o.added || banned != o.banned || excluded != o.excluded || mediaLinks != o.mediaLinks
         }
 
     private val hasRule by derivedStateOf { rule != null }
@@ -131,43 +138,58 @@ internal class GroupDraft(val groupId: Long?) {
     private val leftOutInState by derivedStateOf {
         val m = model
         if (m == null || !hasRule) emptyMap()
-        else others.filter { it.id in excluded }.flatMap { g -> m.baseOf(g.id).flatMap { m.links.siblings(it) }.distinct().map { it to g.name } }.groupBy({ it.first }, { it.second })
+        else others.filter { it.id in excluded }.flatMap { g -> m.baseOf(g.id).map { it to g.name } }.groupBy({ it.first }, { it.second })
     }
 
     /** Left-out match to the names of the excluded groups holding it; empty without a rule. */
     val leftOutIn: Map<SubKey, List<String>> get() = leftOutInState
 
     private val matched by derivedStateOf { ruleMatched - leftOutIn.keys }
-    private val addedAll by derivedStateOf { added.flatMap { model?.links?.siblings(it) ?: setOf(it) }.toSet() }
-    private val bannedAll by derivedStateOf { banned.flatMap { model?.links?.siblings(it) ?: setOf(it) }.toSet() }
+    private val linkedState by derivedStateOf { model?.followedOf(mediaLinks).orEmpty() }
 
     /** The matches that count in the editor's tally: in the group's sources, once groups left out are gone. */
     fun matchedInSources(): Int = matched.count { inSources(it) }
 
-    private fun siblings(key: SubKey) = model?.links?.siblings(key) ?: setOf(key)
     private fun inSources(key: SubKey) = sources.isEmpty() || key.source in sources
 
-    fun isMember(key: SubKey): Boolean = (key in matched || key in addedAll) && key !in bannedAll && inSources(key)
+    /** The followed members of the ticked media links, before bans. */
+    val linked: Set<SubKey> get() = linkedState
 
-    /** The same as ticking in the Groups dialog (ADR 0033): a member leaves (a match is banned), else it joins (a non-match is added). */
+    /** In the group: matched, added or in a ticked media link, not banned (a ban wins over a media link), in the group's sources. */
+    fun isMember(key: SubKey): Boolean = (key in matched || key in added || key in linked) && key !in banned && inSources(key)
+
+    /**
+     * The same as ticking in the Groups dialog (ADR 0033): a member leaves (a match or a ticked media link's member is banned), else it joins
+     * (a ban is lifted, and it is added unless the rule or a ticked media link already takes it). Only [key] changes, never its media links.
+     */
     fun toggle(key: SubKey) {
-        val sibs = siblings(key)
         if (isMember(key)) {
-            added = added - sibs
-            if (key in matched) banned = banned + key
+            added = added - key
+            if (key in matched || key in linked) banned = banned + key
         } else {
-            banned = banned - sibs
-            if (key !in matched) added = added + key
+            banned = banned - key
+            if (key !in matched && key !in linked) added = added + key
         }
     }
 
-    /** Takes [key] and its linked subscriptions off the ban list. */
-    fun unban(key: SubKey) { banned = banned - siblings(key) }
+    /** Ticks or unticks media link [id]: its followed members join or leave with it (ADR 0071). */
+    fun toggleMediaLink(id: Long) { mediaLinks = if (id in mediaLinks) mediaLinks - id else mediaLinks + id }
+
+    /** Takes [key] off the ban list. */
+    fun unban(key: SubKey) { banned = banned - key }
 
     fun leftOut(key: SubKey): Boolean = key in ruleMatched && key in leftOutIn && inSources(key)
 
-    /** Whether [key] is added by hand (or linked with one that is). */
-    fun isAdded(key: SubKey): Boolean = key in addedAll
+    /** Whether [key] is added by hand or through a ticked media link. */
+    fun isAdded(key: SubKey): Boolean = key in added || key in linked
+
+    private val linkRowsState by derivedStateOf {
+        val q = query.trim()
+        model?.links?.links.orEmpty().filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
+    }
+
+    /** The media link rows the editor lists, filtered by [query] on their name. */
+    val listedMediaLinks: List<MediaLinkView> get() = linkRowsState
 
     private val membersState by derivedStateOf { model?.subscriptions.orEmpty().filter { isMember(it.key) } }
 
@@ -175,8 +197,8 @@ internal class GroupDraft(val groupId: Long?) {
     val members: List<Subscription> get() = membersState
 
     private fun isListed(key: SubKey) = when {
-        key in bannedAll -> false
-        isMember(key) -> (ChannelFilter.MATCHED in filters && key in matched) || (ChannelFilter.ADDED in filters && key in addedAll)
+        key in banned -> false
+        isMember(key) -> (ChannelFilter.MATCHED in filters && key in matched) || (ChannelFilter.ADDED in filters && isAdded(key))
         leftOut(key) -> ChannelFilter.MATCHED in filters
         else -> true
     }
@@ -187,7 +209,7 @@ internal class GroupDraft(val groupId: Long?) {
     val listed: List<Subscription> get() = listedState
 
     private val bannedListedState by derivedStateOf {
-        if (ChannelFilter.BANNED in filters) model?.subscriptions.orEmpty().filter { it.key in bannedAll } else emptyList()
+        if (ChannelFilter.BANNED in filters) model?.subscriptions.orEmpty().filter { it.key in banned } else emptyList()
     }
 
     /** The banned subscriptions, when [ChannelFilter.BANNED] is on; else empty. */
@@ -198,10 +220,10 @@ internal class GroupDraft(val groupId: Long?) {
         val o = checkNotNull(opened) { "save before load" }
         val saved = if (allChannels) null else rule
         try {
-            if (groupId == null) library.createGroup(name, types, sources, allChannels, added, saved, banned, excluded)
+            if (groupId == null) library.createGroup(name, types, sources, allChannels, added, saved, banned, excluded, mediaLinks)
             else {
                 val base = model?.groups?.firstOrNull { it.id == groupId } ?: o.group
-                library.updateGroup(base.copy(name = name, types = types, sources = sources, allChannels = allChannels).withRule(saved), added, banned, excluded)
+                library.updateGroup(base.copy(name = name, types = types, sources = sources, allChannels = allChannels).withRule(saved), added, banned, excluded, mediaLinks)
             }
             return true
         } catch (e: IllegalArgumentException) {
@@ -229,10 +251,10 @@ internal class GroupDraft(val groupId: Long?) {
                     // why: the opened group's row is rebuilt from its saved parts, which are all a save and the dirty check read
                     if (o == null) emptyList<Any>() else listOf(
                         o.name, o.types.map { it.name }, o.sources.toList(), o.allChannels, ruleList(o.rule), keys(o.added), keys(o.banned), o.excluded.toList(),
-                        o.group.id, o.group.position, o.group.autoCategory.orEmpty(), o.group.autoCategory != null,
+                        o.group.id, o.group.position, o.group.autoCategory.orEmpty(), o.group.autoCategory != null, o.mediaLinks.toList(),
                     ),
                     d.name, d.types.map { it.name }, d.sources.toList(), d.allChannels, d.fields.map { it.name }, d.ruleText, d.regex,
-                    keys(d.added), keys(d.banned), d.excluded.toList(), d.filters.map { it.name }, d.query,
+                    keys(d.added), keys(d.banned), d.excluded.toList(), d.filters.map { it.name }, d.query, d.mediaLinks.toList(),
                 )
             },
             restore = { raw ->
@@ -250,7 +272,7 @@ internal class GroupDraft(val groupId: Long?) {
                         ).let { if (rule == null) it else it.withRule(rule) }
                         d.opened = Opened(
                             o[0] as String, types, sources, o[3] as Boolean, rule, keysOf(o[5] as List<String>), keysOf(o[6] as List<String>),
-                            (o[7] as List<Long>).toSet(), group,
+                            (o[7] as List<Long>).toSet(), group, (o[12] as List<Long>).toSet(),
                         )
                     }
                     d.nameState = l[2] as String
@@ -265,6 +287,7 @@ internal class GroupDraft(val groupId: Long?) {
                     d.excluded = (l[11] as List<Long>).toSet()
                     d.filters = (l[12] as List<String>).map(ChannelFilter::valueOf).toSet()
                     d.query = l[13] as String
+                    d.mediaLinks = (l[14] as List<Long>).toSet()
                 }
             },
         )

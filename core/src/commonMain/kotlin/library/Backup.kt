@@ -50,6 +50,8 @@ public class BackupRejected(message: String) : Exception(message)
     val banned: List<BKey> = emptyList(),
     // why: names, since ids are new on restore and user group names are unique (ADR 0042)
     val excludes: List<String> = emptyList(),
+    /** The ticked media links (ADR 0071), indexes into [Backup.mediaLinks]. */
+    val mediaLinks: List<Int> = emptyList(),
 )
 @Serializable internal data class BRepo(val url: String, val publicKey: String)
 @Serializable internal data class BGrant(val extensionId: String, val domain: String)
@@ -231,10 +233,10 @@ public class BackupRejected(message: String) : Exception(message)
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name)
 internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL)
 
-internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList()) = BGroup(
+internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList(), mediaLinks: List<Int> = emptyList()) = BGroup(
     name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) },
     autoCategory = autoCategory, ruleFields = ruleFields.map { it.name }.toSet(), ruleText = ruleText, ruleRegex = ruleRegex, banned = bans.map { BKey(source = it.source, creatorId = it.creatorId) },
-    excludes = excludes,
+    excludes = excludes, mediaLinks = mediaLinks,
 )
 internal fun BGroup.toEntity(): Group {
     val legacy = ruleText.isEmpty() && nameTerms.isNotEmpty()
@@ -350,6 +352,9 @@ private suspend fun Library.readBackupTables(): Backup {
     val groups = db.groups().list()
     val groupNames = groups.associate { it.id to it.name }
     val excludes = db.groups().listExclusions().groupBy({ it.groupId }, { groupNames.getValue(it.excludedGroupId) })
+    val links = db.mediaLinks().list()
+    val linkIndex = links.withIndex().associate { (i, l) -> l.id to i }
+    val groupLinks = db.groups().listMediaLinks().groupBy({ it.groupId }, { linkIndex.getValue(it.linkId) })
     val entries = db.playlists().listEntries().groupBy { it.playlistId }
     val folders = db.playlists().listFolders()
     val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
@@ -359,7 +364,7 @@ private suspend fun Library.readBackupTables(): Backup {
         version = BACKUP_VERSION,
         createdAtMillis = clock(),
         subscriptions = db.subscriptions().list().map { it.toWire() },
-        groups = groups.map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty(), excludes[it.id].orEmpty()) },
+        groups = groups.map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty(), excludes[it.id].orEmpty(), groupLinks[it.id].orEmpty().sorted()) },
         repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
         grants = db.extensions().listGrants().map { it.toWire() },
         settings = db.settings().list().filter { PrefScope.of(it.key) == PrefScope.SYNCED }.associate { it.key to it.value },
@@ -371,7 +376,7 @@ private suspend fun Library.readBackupTables(): Backup {
         watchSessions = db.watchSessions().list().map { it.toWire() },
         bookmarks = db.bookmarks().list().map { it.toWire() },
         tracked = db.tracked().list().map { it.toWire() },
-        mediaLinks = mediaLinksToWire(db.mediaLinks().list(), db.mediaLinks().listMembers()),
+        mediaLinks = mediaLinksToWire(links, db.mediaLinks().listMembers()),
         externalIds = db.externalIds().list().map { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
     )
 }
@@ -443,7 +448,8 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
                 db.groups().addExclusions(g.excludes.mapNotNull { byName[it.lowercase()] }.filter { it != id }.distinct().map { GroupExclusion(id, it) })
             }
             db.mediaLinks().deleteAll()
-            for (l in b.mediaLinks) {
+            val linkIds = arrayOfNulls<Long>(b.mediaLinks.size)
+            for ((index, l) in b.mediaLinks.withIndex()) {
                 // why: members need no subscription (ADR 0071), but a link keeps each member once and needs two of them
                 val members = l.members.distinctBy { Triple(it.source, it.kind, it.refId) }
                 if (members.size < 2) continue
@@ -451,6 +457,11 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
                     MediaLink(name = l.name, avatarSource = l.avatar?.source, avatarKind = l.avatar?.kind, avatarRefId = l.avatar?.refId, createdAtMillis = l.createdAtMillis, preferredSource = l.preferredSource),
                 )
                 db.mediaLinks().addMembers(members.mapIndexed { i, m -> MediaLinkMember(id, m.source, m.kind, m.refId, m.name, m.avatar, m.url, m.type, i) })
+                linkIds[index] = id
+            }
+            for ((id, g) in restored) {
+                if (g.allChannels || g.autoCategory != null) continue
+                db.groups().addMediaLinks(g.mediaLinks.mapNotNull { linkIds.getOrNull(it) }.distinct().map { GroupMediaLink(id, it) })
             }
             db.externalIds().deleteAll()
             db.externalIds().putAll(b.externalIds.map { ExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed, b.createdAtMillis) })

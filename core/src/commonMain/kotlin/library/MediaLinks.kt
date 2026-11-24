@@ -135,9 +135,6 @@ public class MediaLinks(public val links: List<MediaLinkView>) {
 
     public fun byId(id: Long): MediaLinkView? = byId[id]
 
-    /** [key] and the followed members of every media link it is in; groups take them together until they hold media links (step 4 of #149). */
-    public fun siblings(key: SubKey): Set<SubKey> = of(key).flatMap { l -> l.followed.map { it.key } }.toSet() + key
-
     public fun isEmpty(): Boolean = links.isEmpty()
 
     public companion object {

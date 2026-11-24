@@ -53,7 +53,7 @@ class GroupExclusionsTest {
         assertEquals(setOf(lofi.key, both.key), lib.members(chill))
     }
 
-    @Test fun aMediaLinkIsLeftOutWhole() = runTest {
+    @Test fun leavingOutASubscriptionDoesNotLeaveOutItsMediaLinkMembers() = runTest {
         val lib = testLibrary()
         val pod = Subscription(RSS_SOURCE, "https://p/feed", "The lofi podcast")
         lib.db.subscriptions().insertIgnore(listOf(lofi, pod))
@@ -61,7 +61,7 @@ class GroupExclusionsTest {
         lib.renameMediaLink(link, "Person")
         val yt = lib.createGroup("YT", members = listOf(lofi.key), sources = setOf(YOUTUBE_SOURCE))
         val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(yt))
-        assertEquals(emptySet(), lib.members(chill))
+        assertEquals(setOf(pod.key), lib.members(chill))
     }
 
     @Test fun onlyARuleGroupKeepsExclusionsOfOtherUserGroupsAndDeletingAGroupDropsThem() = runTest {

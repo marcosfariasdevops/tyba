@@ -51,7 +51,7 @@ class ReadModelsTest {
         assertTrue(model.alsoIn(n.key, null).isEmpty())
     }
 
-    @Test fun nameMatchGroupTakesTheFollowedMembersOfALinkedOne() {
+    @Test fun nameMatchGroupLooksAtSubscriptionsNotAtTheirMediaLinks() {
         val m = Subscription(YOUTUBE_SOURCE, "m", "Lofi Girl")
         val p = Subscription(RSS_SOURCE, "p", "Her podcast")
         val q = Subscription(RSS_SOURCE, "q", "Other")
@@ -63,7 +63,7 @@ class ReadModelsTest {
             listOf(m, p, q, s),
         )
         val model = GroupedSubscriptions(listOf(Group(1, "L", 0, ruleFields = setOf(RuleField.NAME), ruleText = "lofi")), emptyList(), listOf(m, p, q, s), emptyList(), links)
-        assertEquals(listOf(m, p, q, s), model.membersOf(1))
+        assertEquals(listOf(m), model.membersOf(1))
     }
 
     @Test fun unknownGroupIsEmpty() {
