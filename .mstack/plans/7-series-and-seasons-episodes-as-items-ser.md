@@ -1,4 +1,4 @@
-# Plan #141: series and seasons
+# Plan #7: series and seasons
 
 Decisions: [ADR 0066](../../docs/adr/0066-series-and-seasons.md), API in [ADR 0002 § 1.24.0](../../docs/adr/0002-extension-format.md). Extensions are not ported here (later, in tyba-extensions).
 
