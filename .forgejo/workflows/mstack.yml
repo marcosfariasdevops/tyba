@@ -39,6 +39,8 @@ jobs:
       - name: android-sdk
         run: sh scripts/ci-android-sdk.sh
       - name: check
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           tools="${MSTACK_CI_TOOLS:-$HOME/.mstack-ci}"
           if grep -qs '^name = "mstack"$' crates/mstack-cli/Cargo.toml; then
@@ -62,7 +64,7 @@ jobs:
             rustup component add rustfmt clippy
           fi
           if [ '${{ github.event_name }}' = pull_request ]; then
-            mstack check --base 'origin/${{ github.base_ref }}'
+            mstack check --base "origin/$BASE_REF"
           else
             mstack check --all
           fi
