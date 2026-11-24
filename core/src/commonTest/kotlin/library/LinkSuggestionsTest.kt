@@ -197,7 +197,9 @@ class LinkSuggestionsTest {
         lib.storeFeed(listOf(entryItem(anime, "a1", 1.0, ContentType.VIDEO), entryItem(manga, "m1", 1.0, ContentType.COMIC)))
         val found = lib.linkSuggestions().first()
         assertEquals(setOf(setOf(anime.key, manga.key)), pairs(found))
-        assertEquals(SuggestionEvidence.SimilarTitles(null), found.single().evidence)
+        val evidence = found.single().evidence as SuggestionEvidence.SimilarTitles
+        assertEquals(null, evidence.sharedNumbers)
+        assertEquals(setOf(ContentType.VIDEO, ContentType.COMIC), setOf(evidence.typeA, evidence.typeB))
     }
 
     @Test fun twoCopiesOfOneTypeOnTwoSourcesAreSuggestedWithTheSharedNumbers() = runTest {
@@ -211,7 +213,7 @@ class LinkSuggestionsTest {
         )
         val found = lib.linkSuggestions().first()
         assertEquals(setOf(setOf(a.key, b.key)), pairs(found))
-        assertEquals(SuggestionEvidence.SimilarTitles(2), found.single().evidence)
+        assertEquals(SuggestionEvidence.SimilarTitles(2, ContentType.COMIC, ContentType.COMIC), found.single().evidence)
     }
 
     @Test fun sameTitleOnDifferentSourcesIsSuggestedEvenWithoutSharedNumbers() = runTest {
@@ -220,7 +222,7 @@ class LinkSuggestionsTest {
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
         lib.storeFeed(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b7", 7.0, ContentType.COMIC)))
-        assertEquals(SuggestionEvidence.SimilarTitles(0), lib.linkSuggestions().first().single().evidence)
+        assertEquals(SuggestionEvidence.SimilarTitles(0, ContentType.COMIC, ContentType.COMIC), lib.linkSuggestions().first().single().evidence)
     }
 
     @Test fun sameSourceAndSameTypeIsNotSuggested() = runTest {
@@ -292,5 +294,16 @@ class LinkSuggestionsTest {
                 listOf(entryItem(a1, "a1-1", 1.0, ContentType.COMIC), entryItem(a2, "a2-1", 1.0, ContentType.COMIC)),
         )
         assertEquals(listOf("Zeta", "Alpha"), lib.linkSuggestions().first().map { it.a.name })
+    }
+
+    @Test fun aSeriesTypeIsItsFeedItemsMostCommonTypeElseNone() = runTest {
+        val lib = testLibrary()
+        val manga = series("hub", "manga-1")
+        val bare = series("hub", "empty-1")
+        lib.db.subscriptions().insertIgnore(listOf(manga, bare, ytAlice))
+        lib.storeFeed(listOf(entryItem(manga, "m1", 1.0, ContentType.COMIC), entryItem(manga, "m2", 2.0, ContentType.COMIC), entryItem(manga, "v1", 3.0, ContentType.VIDEO)))
+        assertEquals(ContentType.COMIC, lib.seriesTypeOf(manga.memberKey))
+        assertNull(lib.seriesTypeOf(bare.memberKey))
+        assertNull(lib.seriesTypeOf(ytAlice.memberKey))
     }
 }

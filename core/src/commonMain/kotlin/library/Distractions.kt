@@ -63,7 +63,7 @@ public enum class Surface(internal val hidesSwitches: Boolean, internal val hide
     EXPLORE(true, true, true),
     UP_NEXT(true, true, true),
     CHANNEL_PAGE(true, false, false),
-    CREATOR_PAGE(true, false, false),
+    MEDIA_LINK_PAGE(true, false, false),
 }
 
 /** What the rules look at in an item, whatever type it comes in: [source] is the source key, [creatorId] null when the item has no creator. */

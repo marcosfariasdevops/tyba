@@ -116,7 +116,7 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
         val linked = c.mediaLinkId
         val channel = c.creatorId
         return when {
-            linked != null -> { { shell.nav.openCreator(CreatorRoute(linked, c.name)) } }
+            linked != null -> { { shell.nav.openMediaLink(MediaLinkRoute(linked, c.name)) } }
             channel != null -> { { shell.nav.openChannel(ChannelRoute(c.source, channel, c.name)) } }
             else -> null
         }

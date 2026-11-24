@@ -77,6 +77,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelUploads
 import io.gitlab.marcosfariasdev.tyba.core.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.core.library.TabState
+import io.gitlab.marcosfariasdev.tyba.core.library.ChannelTabs
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import io.gitlab.marcosfariasdev.tyba.core.library.TabView
 import io.gitlab.marcosfariasdev.tyba.core.library.uploads
 import io.gitlab.marcosfariasdev.tyba.core.library.view
@@ -90,6 +93,7 @@ import androidx.compose.material.icons.filled.Link
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannelsPref
@@ -115,7 +119,7 @@ internal fun compactCount(n: Long): String {
     return if (tenths % 10 == 0L) "${tenths / 10}$unit" else "${tenths / 10}.${tenths % 10}$unit"
 }
 
-private class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
+internal class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
 
 @Composable
 private fun CreatorTab.label() = stringResource(
@@ -165,32 +169,20 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val scope = rememberCoroutineScope()
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
-    var linking by remember { mutableStateOf<Subscription?>(null) }
+    var linking by remember { mutableStateOf(false) }
     val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
     val shell = LocalShell.current
     var expanded by remember(route) { mutableStateOf(false) }
     var descriptionOverflows by remember(route) { mutableStateOf(false) }
-    var savedTab by rememberSaveable(route) { mutableStateOf<String?>(null) }
-    val holder = remember(route) { library.channelTabs(scope, route.source, route.creatorId) }
-    val tabsEnd by holder.end.collectAsState()
-    val uploads = info.uploads
-    val remote = uploads == ChannelUploads.REMOTE
-    val tabs by holder.tabs.collectAsState()
-    LaunchedEffect(holder, info) {
-        info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
-    }
-    val tab = if (!remote) null else holder.selected.collectAsState().value
-    val state = tab?.let { holder.state(it).collectAsState().value }
-    val local by remember(route, info) {
-        if (uploads != ChannelUploads.LOCAL) flowOf(null)
-        else library.visibleLocalChannelItems(route.source, route.creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
-    }.collectAsState(null)
+    val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
+    val remote = body.remote
+    val state = body.state
 
     var refreshingLocal by remember(route) { mutableStateOf(false) }
     val refreshing = if (remote) state?.loading == true && state.loadingMore.not() else refreshingLocal
     // why: a channel with its own tabs refetches the open tab; one that shows the stored feed refreshes its subscription, which a channel not subscribed to has none of
     val refresh: () -> Unit = {
-        if (remote) holder.refresh()
+        if (remote) body.holder.refresh()
         else if (sub != null && !refreshingLocal) scope.launch {
             refreshingLocal = true
             try { library.refreshSubscription(route.source, route.creatorId) } finally { refreshingLocal = false }
@@ -205,8 +197,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
                 sub?.let { s -> NotifyBellAction(library, s) }
-                sub?.let { s -> BarAction(Icons.Default.Link, stringResource(Res.string.media_link_menu), { linking = s }) }
                 ViewAction(library, LayoutScreen.CHANNEL, density, width)
+                OverflowAction { close -> OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true } }
             }
             LoadingBar(state?.loading == true)
             val d = density ?: return@Column
@@ -244,7 +236,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                     linkedIn?.let { l ->
                                         Text(
                                             stringResource(Res.string.media_link_part_of, l.name),
-                                            Modifier.clickable(onClickLabel = stringResource(Res.string.media_link_open), role = Role.Button) { shell.nav.openCreator(CreatorRoute(l.id, l.name)) },
+                                            Modifier.clickable(onClickLabel = stringResource(Res.string.media_link_open), role = Role.Button) { shell.nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                                         )
                                     }
@@ -266,93 +258,17 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             }
             HeaderBeside(width, "channel", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
             val layout = gridLayout(d, mainWidth)
-            // why: a list is capped per column, a card grid only loses its edge padding
-            val gridWidth = if (layout.list) minOf(mainWidth, Sizes.listMax * layout.columns) else mainWidth - Spacing.sm * 2
-            val postColumns = ((gridWidth - layout.inset * 2) / Sizes.postColumn).toInt().coerceIn(1, 3)
             RefreshBox(refreshing, refresh) {
                 MediaGrid(layout) {
                     if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
-                    when {
-                        uploads == ChannelUploads.UNKNOWN -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
-                            Row(Modifier.height(48.dp).padding(horizontal = layout.inset), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                                repeat(3) { SkeletonBox(Modifier.size(width = 72.dp, height = 24.dp).clip(CircleShape)) }
-                            }
-                        }
-                        uploads == ChannelUploads.LOCAL -> sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
-                        tabs.size > 1 -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
-                            PrimaryScrollableTabRow(
-                                tabs.indexOf(tab).coerceAtLeast(0), minTabWidth = 0.dp,
-                                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
-                            ) {
-                                tabs.forEach { t ->
-                                    Tab(t == tab, { savedTab = t.name; holder.select(t) }, Modifier.height(48.dp)) {
-                                        Text(t.label(), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall,
-                                            color = if (t == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                        }
-                        else -> tabs.firstOrNull()?.let { only -> sectionHeader("tab", layout) { only.label() } }
-                    }
-                    state?.error?.let { msg ->
-                        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                    if (tab == null) {
-                        val list = local
-                        when {
-                            list == null -> if (info != null) loadingSkeletons(layout)
-                            list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
-                            }
-                            else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
-                                MediaEntry(c.play, { player.open(c.play) }, layout, meta = c.publishedAtMillis?.let { relativeTime(it) }, creatorLink = false)
-                            }
-                        }
-                    } else if (state != null) {
-                        val page = state.page ?: TabPage()
-                        when (state.view(tab)) {
-                            TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                                    repeat(postColumns) { SkeletonBox(Modifier.weight(1f).height(160.dp)) }
-                                }
-                            } else loadingSkeletons(layout)
-                            TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(
-                                    Icons.Outlined.VideoLibrary,
-                                    stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else Res.string.channel_tab_empty),
-                                    Modifier.heightIn(max = 320.dp),
-                                )
-                            }
-                            TabView.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
-                                RemotePlaylistCard(library, route.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(route.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: route.creatorId, creatorName = ref.creator?.name ?: info?.name ?: route.name, creatorAvatar = ref.creator?.avatar ?: info?.avatar ?: route.avatar)) }
-                            }
-                            TabView.POSTS -> if (postColumns > 1) items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
-                                Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                                    row.forEach { PostCard(it, route.source, Modifier.weight(1f)) }
-                                    repeat(postColumns - row.size) { Spacer(Modifier.weight(1f)) }
-                                }
-                            } else items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
-                                Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
-                                    PostCard(post, route.source, Modifier.widthIn(max = Sizes.listMax))
-                                }
-                            }
-                            TabView.ITEMS -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
-                                val play = it.toPlayItem(route.source)
-                                MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
-                            }
-                        }
-                        if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
-                        else if (tabsEnd != ListEnd.NONE) pagedFooter(holder, Res.string.channel_load_more)
-                    }
+                    channelBody(body, layout, mainWidth, library, { player.open(it) }, onOpenPlaylist)
                 }
             }
             }
         }
     }
 
-    linking?.let { s -> LinkCreatorDialog(library, s) { linking = null } }
+    if (linking) AddToMediaLinkPicker(library, sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { linking = false }
     if (subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { subscribing = false })
     if (confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()
@@ -364,6 +280,131 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.creatorId) } },
             onDismiss = { confirmUnsub = false },
         )
+    }
+}
+
+/** What a channel's uploads show: its own tabs from the source, or the stored feed for a channel whose source lists none. The channel page and a media link's channel tab both use it. */
+internal class ChannelBody(
+    val source: String,
+    val creatorId: String,
+    val name: String?,
+    val avatar: String?,
+    val info: ChannelInfo?,
+    val holder: ChannelTabs,
+    val tabs: List<CreatorTab>,
+    val tab: CreatorTab?,
+    val state: TabState?,
+    internal val local: List<ChannelItem>?,
+    val end: ListEnd,
+    val select: (CreatorTab) -> Unit,
+) {
+    val uploads: ChannelUploads get() = info.uploads
+    val remote: Boolean get() = uploads == ChannelUploads.REMOTE
+}
+
+/** The [ChannelBody] of channel [creatorId] on [source] once [info] is known; the picked tab survives recreation. */
+@Composable
+internal fun rememberChannelBody(library: Library, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?): ChannelBody {
+    val scope = rememberCoroutineScope()
+    var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
+    val holder = remember(source, creatorId) { library.channelTabs(scope, source, creatorId) }
+    val end by holder.end.collectAsState()
+    val tabs by holder.tabs.collectAsState()
+    val uploads = info.uploads
+    LaunchedEffect(holder, info) {
+        info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
+    }
+    val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsState().value
+    val state = tab?.let { holder.state(it).collectAsState().value }
+    val local by remember(source, creatorId, info) {
+        if (uploads != ChannelUploads.LOCAL) flowOf(null)
+        else library.visibleLocalChannelItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
+    }.collectAsState(null)
+    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end) { t -> savedTab = t.name; holder.select(t) }
+}
+
+/** [b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide. */
+internal fun LazyGridScope.channelBody(
+    b: ChannelBody, layout: GridLayout, mainWidth: Dp, library: Library, open: (PlayItem) -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit,
+) {
+    // why: a list is capped per column, a card grid only loses its edge padding
+    val gridWidth = if (layout.list) minOf(mainWidth, Sizes.listMax * layout.columns) else mainWidth - Spacing.sm * 2
+    val postColumns = ((gridWidth - layout.inset * 2) / Sizes.postColumn).toInt().coerceIn(1, 3)
+    when {
+        b.uploads == ChannelUploads.UNKNOWN -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
+            Row(Modifier.height(48.dp).padding(horizontal = layout.inset), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                repeat(3) { SkeletonBox(Modifier.size(width = 72.dp, height = 24.dp).clip(CircleShape)) }
+            }
+        }
+        b.uploads == ChannelUploads.LOCAL -> sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
+        b.tabs.size > 1 -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
+            PrimaryScrollableTabRow(
+                b.tabs.indexOf(b.tab).coerceAtLeast(0), minTabWidth = 0.dp,
+                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
+            ) {
+                b.tabs.forEach { t ->
+                    Tab(t == b.tab, { b.select(t) }, Modifier.height(48.dp)) {
+                        Text(t.label(), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall,
+                            color = if (t == b.tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        else -> b.tabs.firstOrNull()?.let { only -> sectionHeader("tab", layout) { only.label() } }
+    }
+    b.state?.error?.let { msg ->
+        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    val tab = b.tab
+    val state = b.state
+    if (tab == null) {
+        val list = b.local
+        when {
+            list == null -> if (b.info != null) loadingSkeletons(layout)
+            list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
+            }
+            else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
+                MediaEntry(c.play, { open(c.play) }, layout, meta = c.publishedAtMillis?.let { relativeTime(it) }, creatorLink = false)
+            }
+        }
+    } else if (state != null) {
+        val page = state.page ?: TabPage()
+        when (state.view(tab)) {
+            TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    repeat(postColumns) { SkeletonBox(Modifier.weight(1f).height(160.dp)) }
+                }
+            } else loadingSkeletons(layout)
+            TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(
+                    Icons.Outlined.VideoLibrary,
+                    stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else Res.string.channel_tab_empty),
+                    Modifier.heightIn(max = 320.dp),
+                )
+            }
+            TabView.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
+                RemotePlaylistCard(library, b.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(b.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: b.creatorId, creatorName = ref.creator?.name ?: b.info?.name ?: b.name, creatorAvatar = ref.creator?.avatar ?: b.info?.avatar ?: b.avatar)) }
+            }
+            TabView.POSTS -> if (postColumns > 1) items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+                    row.forEach { PostCard(it, b.source, Modifier.weight(1f)) }
+                    repeat(postColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            } else items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
+                Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
+                    PostCard(post, b.source, Modifier.widthIn(max = Sizes.listMax))
+                }
+            }
+            TabView.ITEMS -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
+                val play = it.toPlayItem(b.source)
+                MediaEntry(play, { open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
+            }
+        }
+        if (state.loadingMore && tab != CreatorTab.COMMUNITY) moreSkeletons(layout)
+        else if (b.end != ListEnd.NONE) pagedFooter(b.holder, Res.string.channel_load_more)
     }
 }
 

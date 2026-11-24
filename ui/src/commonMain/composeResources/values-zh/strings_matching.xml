@@ -1,8 +1,8 @@
 <resources>
     <string name="match_suggested_title">建议的关联</string>
     <string name="match_suggested_entry">建议的关联：%1$d</string>
-    <string name="match_suggested_entry_hint">不同来源上看起来是同一创作者的订阅</string>
-    <string name="match_suggested_body">这些订阅名称相似，并发布相同的视频。关联一对即可组成一个媒体关联，或忽略它以不再建议。</string>
+    <string name="match_suggested_entry_hint">看起来是同一创作者或同一作品的订阅</string>
+    <string name="match_suggested_body">这些订阅看起来是两个来源上的同一创作者，或两个来源、两种类型中的同一作品。关联一对即可将它们放入媒体关联，或忽略它以不再建议。</string>
     <string name="match_suggested_matches">%1$d 个相同视频</string>
     <string name="match_suggested_show">显示相同的视频</string>
     <string name="match_suggested_hide">隐藏相同的视频</string>
@@ -19,4 +19,9 @@
     <string name="source_order_hint">媒体关联的频道在多个来源发布的同一视频只显示一次，并从此列表中排在最前的来源播放。</string>
     <string name="source_order_up">上移 %1$s</string>
     <string name="source_order_down">下移 %1$s</string>
+    <string name="match_similar_titles">标题相似</string>
+    <string name="match_shared_episode">标题相似 · %1$d 个相同的集</string>
+    <string name="match_shared_chapter">标题相似 · %1$d 个相同的章节</string>
+    <string name="match_shared_issue">标题相似 · %1$d 个相同的期</string>
+    <string name="match_shared_track">标题相似 · %1$d 个相同的曲目</string>
 </resources>

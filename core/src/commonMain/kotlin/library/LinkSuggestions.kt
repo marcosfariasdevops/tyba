@@ -186,8 +186,11 @@ public sealed interface SuggestionEvidence {
     /** A channel pair's same videos on each ([LinkSuggestion.a]'s item first), newest first (ADR 0040). */
     public data class SameVideos(val matches: List<Pair<FeedItem, FeedItem>>) : SuggestionEvidence
 
-    /** A series pair's similar titles; [sharedNumbers] is how many entry numbers both have when they are of one type, null when not. */
-    public data class SimilarTitles(val sharedNumbers: Int?) : SuggestionEvidence
+    /**
+     * A series pair's similar titles; [sharedNumbers] is how many entry numbers both have when they are of one type, null when not.
+     * [typeA] and [typeB] are the content types of [LinkSuggestion.a]'s and [LinkSuggestion.b]'s entries, null when not known.
+     */
+    public data class SimilarTitles(val sharedNumbers: Int?, val typeA: ContentType? = null, val typeB: ContentType? = null) : SuggestionEvidence
 }
 
 /** A pair of subscriptions that look like one channel or one work on two sources or in two types, with its [evidence] (ADR 0040, 0071). */
@@ -294,5 +297,5 @@ public fun seriesSuggestion(
     } else {
         null
     }
-    return LinkSuggestion(a, b, SuggestionEvidence.SimilarTitles(shared))
+    return LinkSuggestion(a, b, SuggestionEvidence.SimilarTitles(shared, typeA, typeB))
 }

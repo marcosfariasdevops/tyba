@@ -95,7 +95,7 @@ private fun page(
         val items = when {
             m.key.isReference -> emptyList()
             m.followed -> bySub[m.key.subKey].orEmpty()
-            else -> fetched[m.key]?.items.orEmpty().filterNot { d.hides(Surface.CREATOR_PAGE, it.candidate()) }
+            else -> fetched[m.key]?.items.orEmpty().filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) }
         }
         MemberItems(m.key, m.member.type, items)
     }

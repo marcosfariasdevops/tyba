@@ -53,6 +53,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import kotlinx.coroutines.flow.first
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.start
@@ -192,6 +195,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private fun prefs(vararg s: Scenario): Steps = { e -> e.seed(*s); settle() }
     private fun <T> setting(p: Pref<T>, v: T) = Scenario { it.library.set(p, v) }
     private val byChannel = setting(AutoCategoryPref, true) + setting(VideoCategoriesPref, false)
+
+    /** A media link of Retro Bytes and Fake Channel, named after Retro Bytes (ADR 0071). */
+    private fun linkTwo(e: Env) = runBlocking {
+        val subs = e.library.subscriptions.all().first()
+        e.library.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
+    }
     private val audioOnly = setting(AudioOnlyPref, true)
     // why: the language Pref is internal to :ui
     private fun language(tag: String) = Scenario { it.db.settings().put(Setting("device.language", tag)) }
@@ -229,6 +238,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("subscriptions-group") { openSubscriptions(); click("Retro") }
         shot("subscriptions-channel-menu") { openSubscriptions(); click("Retro Bytes") }
         shot("groups") { openGroups() }
+        shot("media-link") { e -> linkTwo(e); openSubscriptions(); click("Retro Bytes") }
+        shot("media-link-edit") { e -> linkTwo(e); openSubscriptions(); click("Retro Bytes"); click("Edit members") }
+        shot("media-link-picker") { channel(); clickDesc("More options"); click("Add to media link…") }
         shot("groups-categories") { e -> prefs(byChannel)(this, e); openGroups() }
         shot("groups-category-channels") { e -> prefs(byChannel)(this, e); openGroups(); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
         shot("groups-item-menu") { openGroups(); clickDesc("More") }
