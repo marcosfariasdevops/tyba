@@ -1,0 +1,63 @@
+{
+    "call": "search",
+    "args": [
+        "clips"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "ck1",
+                "type": "video",
+                "title": "Clip 1",
+                "url": "https://fake-channel.example.com/watch/ck1",
+                "creator": {
+                    "id": "fc-clips",
+                    "name": "Fake Channel Clips"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/ck1.jpg",
+                "durationSeconds": 361,
+                "publishedAtMillis": 1763296400000
+            },
+            {
+                "id": "ck2",
+                "type": "video",
+                "title": "Clip 2",
+                "url": "https://fake-channel.example.com/watch/ck2",
+                "creator": {
+                    "id": "fc-clips",
+                    "name": "Fake Channel Clips"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/ck2.jpg",
+                "durationSeconds": 422,
+                "publishedAtMillis": 1763292800000
+            },
+            {
+                "id": "ck3",
+                "type": "video",
+                "title": "Clip 3",
+                "url": "https://fake-channel.example.com/watch/ck3",
+                "creator": {
+                    "id": "fc-clips",
+                    "name": "Fake Channel Clips"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/ck3.jpg",
+                "durationSeconds": 483,
+                "publishedAtMillis": 1763289200000
+            },
+            {
+                "id": "ck4",
+                "type": "video",
+                "title": "Clip 4",
+                "url": "https://fake-channel.example.com/watch/ck4",
+                "creator": {
+                    "id": "fc-clips",
+                    "name": "Fake Channel Clips"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/ck4.jpg",
+                "durationSeconds": 544,
+                "publishedAtMillis": 1763285600000
+            }
+        ]
+    }
+}

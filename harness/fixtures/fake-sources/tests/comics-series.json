@@ -1,0 +1,45 @@
+{
+    "call": "series",
+    "args": [
+        "fs-cm1"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "fs-cm1",
+        "title": "Fixture Comic",
+        "url": "https://fake-sources.example.com/comic/fs-cm1",
+        "poster": "https://fake-sources.example.com/comic/page-1.png",
+        "description": "A mirror of the fixture comic: other sections, some chapters missing.",
+        "genres": [
+            "Fixture"
+        ],
+        "year": 2025,
+        "ongoing": true,
+        "creator": {
+            "id": "fs-mirror",
+            "name": "Fake Comics"
+        },
+        "type": "comic",
+        "sections": [
+            {
+                "id": "a1",
+                "title": "Arc 1",
+                "number": 1,
+                "entryCount": 2
+            },
+            {
+                "id": "a2",
+                "title": "Arc 2",
+                "number": 2,
+                "entryCount": 2
+            },
+            {
+                "id": "a3",
+                "title": "Arc 3",
+                "number": 3,
+                "entryCount": 2
+            }
+        ]
+    },
+    "sourceId": "comics"
+}

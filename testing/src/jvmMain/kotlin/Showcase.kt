@@ -19,6 +19,9 @@ private const val HOUR = 3_600_000L
 /** The prefix of the page image URLs in the fake-channel bundle; [Showcase.fixtureExtensions] swaps it for the generated files. */
 internal const val COMIC_PAGES_URL = "https://fake-channel.example.com/comic/"
 
+/** The same for the fake-sources "comics" mirror. */
+internal const val MIRROR_PAGES_URL = "https://fake-sources.example.com/comic/"
+
 /** Eight gradient thumbnails and their square crops, written into [dir] so cards and covers render without the network. */
 public class Thumbs(public val dir: File) {
     init {
@@ -212,7 +215,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         suspend fun install(id: String, name: String, repoUrl: String) {
             val dir = File(fixtures, id)
             val manifest = File(dir, "manifest.json").readBytes()
-            val bundle = File(dir, "dist/index.js").readText().replace(COMIC_PAGES_URL, comics).toByteArray()
+            val bundle = File(dir, "dist/index.js").readText().replace(COMIC_PAGES_URL, comics).replace(MIRROR_PAGES_URL, comics).toByteArray()
             val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
             val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
             val msg = signedMessage(manifest, bundle)
