@@ -101,6 +101,7 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.core.library.Group
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
@@ -446,7 +447,7 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
     val bannedRows = remember(draft.bannedListed, draft.query) { pickerRows(draft.bannedListed, { false }, draft.query) }
     val shell = LocalShell.current
     val margin = shell.window.windowMargin
-    val open = { sub: Subscription -> shell.nav.openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) }
+    val open = { sub: Subscription -> shell.nav.openSubscription(sub) }
     Column(Modifier.fillMaxSize()) {
         AppBar(title, onLeave) {
             ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
@@ -520,6 +521,12 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
                             }
                         }
                     }
+                    val linkRows = draft.listedMediaLinks
+                    if (linkRows.isNotEmpty()) item("media-links") {
+                        SectionHeader(stringResource(Res.string.groups_media_links))
+                        Hint(stringResource(Res.string.groups_media_links_hint))
+                    }
+                    items(linkRows, key = { "link/${it.id}" }) { l -> MediaLinkTickRow(library, l, l.id in draft.mediaLinks) { draft.toggleMediaLink(l.id) } }
                     if (rows.isEmpty() && bannedRows.isEmpty()) item { Hint(stringResource(Res.string.groups_channels_none)) }
                     items(rows, key = { "${it.source}/${it.creatorId}" }) { sub ->
                         val key = sub.key
@@ -681,6 +688,19 @@ private fun ChannelRow(
                 Checkbox(checked, null)
             }
         },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+/** A media link the group can tick (ADR 0071): its avatar, name and each member's source and type icons. Ticking it ticks none of its members. */
+@Composable
+private fun MediaLinkTickRow(library: Library, link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(link.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.testTag("media-link-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
+        supportingContent = { MemberIcons(library, link.members.map { it.key to it.member.type }, 14.dp) },
+        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar) } },
+        trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

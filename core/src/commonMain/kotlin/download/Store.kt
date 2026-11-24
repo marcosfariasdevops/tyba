@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import java.io.File
 
 /** Where downloads live. Never deletes or moves a file outside every download location (a restored backup can carry any path). */
@@ -33,9 +34,18 @@ internal class DownloadStore(private val library: Library, private val host: Dow
     /** Copies a DONE row's managed file and managed sidecars into [target], calls [save] with the updated row, then deletes the old copies. False when there is no managed file to move. */
     suspend fun move(e: DownloadEntry, target: File, save: suspend (DownloadEntry) -> Unit): Boolean {
         val old = e.path?.takeIf(::managed)?.let(::File)?.takeIf { it.exists() } ?: return false
-        val moved = old.copyTo(File(target, old.name), overwrite = true)
+        val copied = mutableListOf<File>()
+        fun copy(f: File) = File(target, f.name).also { copied += it; f.copyTo(it, overwrite = true) }
         val subs = decodeSubtitles(e.subtitlesJson)
-        val newSubs = subs.map { s -> File(s.url).takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = f.copyTo(File(target, f.name), overwrite = true).path) } ?: s }
+        val moved: File
+        val newSubs: List<Subtitle>
+        try {
+            moved = copy(old)
+            newSubs = subs.map { s -> File(s.url).takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = copy(f).path) } ?: s }
+        } catch (t: Throwable) {
+            copied.forEach { it.delete() }
+            throw t
+        }
         save(e.copy(path = moved.path, subtitlesJson = encodeSubtitles(newSubs)))
         old.delete()
         subs.zip(newSubs).forEach { (o, n) -> if (o.url != n.url) File(o.url).delete() }

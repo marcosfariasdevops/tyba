@@ -30,6 +30,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.core.player.freeScreenshotName
 import io.gitlab.marcosfariasdev.tyba.core.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
@@ -138,7 +139,8 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         val bmp = withContext(Dispatchers.Main) { surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.bitmap } ?: return null
         return withContext(Dispatchers.IO) {
             runCatching {
-                val name = screenshotName(System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                val name = screenshotName(now)
                 val png = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
                 if (Build.VERSION.SDK_INT >= 29) {
                     val r = context.contentResolver
@@ -155,7 +157,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
                 } else {
                     // shortcut: pre-Android-10 screenshots stay in app storage, add WRITE_EXTERNAL_STORAGE if users ask
                     val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "tyba").apply { mkdirs() }
-                    File(dir, name).also { it.writeBytes(png) }.path
+                    File(dir, freeScreenshotName(now) { File(dir, it).exists() }).also { it.writeBytes(png) }.path
                 }
             }.getOrNull()
         }

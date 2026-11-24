@@ -49,6 +49,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertFails
 import kotlin.test.assertTrue
 
 // Room flows run on real time, outside the test scheduler.
@@ -170,6 +171,15 @@ class ManagerTest {
         assertFalse(t.m.runNext())
         t.lib.set(ArchiveWifiOnlyPref, false)
         assertTrue(t.m.runNext())
+    }
+
+    @Test fun pendingIgnoresAnArchiveWaitingForWifi() = runTest {
+        val t = Env()
+        t.host.metered = true
+        t.m.archive(item("a"), null, false)
+        assertFalse(t.m.pending().first())
+        t.dao.upsert(item("m").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(retryAtMillis = t.now + 60_000))
+        assertTrue(t.m.pending().first())
     }
 
     @Test fun eviction() = runTest {
@@ -303,6 +313,36 @@ class ManagerTest {
         assertEquals(emptyList(), t.lib.prefValue(RemovedDownloadsPref))
     }
 
+    @Test fun downloadQueuesAFailedArchiveRowAndAPausedOne() = runTest {
+        val t = Env()
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.FAILED, attempts = 9, error = "x"))
+        t.m.download(item("1"))
+        assertEquals(DownloadKind.MANUAL, t.row("1").kind)
+        assertEquals(DownloadStatus.QUEUED, t.row("1").status)
+        t.m.pause("ext", "1")
+        t.m.download(item("1"))
+        assertEquals(DownloadStatus.QUEUED, t.row("1").status)
+    }
+
+    @Test fun removedListKeepsOnlyTheNewest() = runTest {
+        val t = Env()
+        t.lib.set(RemovedDownloadsPref, List(600) { RemovedDownload("old", "$it") })
+        t.m.download(item("1"))
+        t.m.delete("ext", "1")
+        val removed = t.lib.prefValue(RemovedDownloadsPref)
+        assertEquals(500, removed.size)
+        assertEquals("ext/1", removed.first().key)
+    }
+
+    @Test fun lateProgressDoesNotTouchAFinishedRow() = runTest {
+        val t = Env()
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val done = t.row("1")
+        t.dao.setProgress("ext", "1", 1, 2)
+        assertEquals(done, t.row("1"))
+    }
+
     @Test fun removedListReadsTheOldOneKeyPerLineValue() {
         assertEquals(listOf(RemovedDownload("ext", "a/b"), RemovedDownload("rss", "x")), RemovedDownloadsPref.decode("ext/a/b\nrss/x\n"))
     }
@@ -368,6 +408,18 @@ class ManagerTest {
         assertEquals(File(t.dir, "b").path, File(p).parent)
         assertTrue(File(p).exists()); assertFalse(File(old).exists())
         assertEquals(t.m.locations()[1], t.m.currentLocation())
+    }
+
+    @Test fun failedMoveStillRequeuesRunningRows() = runTest {
+        val t = Env()
+        t.m.download(item("1")); t.m.runNext()
+        t.dao.upsert(item("2").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.RUNNING))
+        val blocked = File(t.dir, "b").apply { writeText("not a directory") }
+        assertFails { t.m.moveTo(DownloadLocation(blocked.path)) }
+        assertEquals(DownloadStatus.QUEUED, t.row("2").status)
+        assertEquals(DownloadStatus.DONE, t.row("1").status)
+        assertTrue(File(t.row("1").path!!).exists())
+        assertTrue(t.m.runNext())
     }
 
     @Test fun startRecovers() = runTest {

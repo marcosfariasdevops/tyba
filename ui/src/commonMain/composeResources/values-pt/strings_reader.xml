@@ -1,0 +1,37 @@
+<resources>
+    <string name="reader_page_progress">p. %1$d/%2$d</string>
+    <string name="reader_page_of">Página %1$d de %2$d</string>
+    <string name="reader_page_n">Página %1$d</string>
+    <string name="reader_pages_n">Páginas %1$d e %2$d</string>
+    <string name="reader_close">Fechar o leitor</string>
+    <string name="reader_previous_chapter">Capítulo anterior</string>
+    <string name="reader_next_chapter">Próximo capítulo</string>
+    <string name="reader_settings">Opções de leitura</string>
+    <string name="reader_mode">Modo de leitura</string>
+    <string name="reader_mode_hint">Para esta obra</string>
+    <string name="reader_mode_vertical">Vertical</string>
+    <string name="reader_mode_ltr">Da esquerda para a direita</string>
+    <string name="reader_mode_rtl">Da direita para a esquerda</string>
+    <string name="reader_gap">Espaço entre páginas</string>
+    <string name="reader_gap_none">Nenhum</string>
+    <string name="reader_gap_small">Pequeno</string>
+    <string name="reader_gap_large">Grande</string>
+    <string name="reader_per_screen">Páginas por tela</string>
+    <string name="reader_per_screen_auto">Automático</string>
+    <string name="reader_per_screen_one">Uma</string>
+    <string name="reader_per_screen_two">Duas</string>
+    <string name="reader_fit">Ajuste</string>
+    <string name="reader_fit_screen">Tela</string>
+    <string name="reader_fit_width">Largura</string>
+    <string name="reader_fit_height">Altura</string>
+    <string name="reader_first_alone">Primeira página sozinha</string>
+    <string name="reader_first_alone_hint">Desloca os pares para as páginas duplas baterem com o livro impresso</string>
+    <string name="reader_page_failed">Esta página não carregou</string>
+    <string name="reader_retry">Tentar de novo</string>
+    <string name="reader_format_unsupported">Este formato de imagem não é suportado aqui</string>
+    <string name="reader_cannot_open">Esta fonte não abre capítulos</string>
+    <string name="reader_chapter_failed">O capítulo não carregou: %1$s</string>
+    <string name="reader_next_up">A seguir: %1$s</string>
+    <string name="reader_end">Você chegou ao fim</string>
+    <string name="reader_end_hint">Não há mais capítulos por enquanto.</string>
+</resources>

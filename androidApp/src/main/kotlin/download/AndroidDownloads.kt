@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.openLibrary
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.reach.Reachable
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** Process singletons shared by the activity and (004.5) the download worker. */
@@ -44,8 +45,8 @@ object AndroidDownloads {
         it.start()
         // why: a foreground worker keeps downloads alive in the background and resumes them after process death
         MainScope().launch {
-            it.busy.collect { busy ->
-                if (busy) WorkManager.getInstance(context.applicationContext).enqueueUniqueWork("downloads", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DownloadWorker>().build())
+            merge(it.pending(), it.busy).collect { pending ->
+                if (pending) WorkManager.getInstance(context.applicationContext).enqueueUniqueWork("downloads", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DownloadWorker>().build())
             }
         }
         // why: Wi-Fi-only archives wait for an unmetered network; re-check on every change

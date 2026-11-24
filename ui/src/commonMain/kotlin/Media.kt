@@ -39,12 +39,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -65,11 +65,14 @@ import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.VideoLibrary
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.core.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.core.library.QueueChange
@@ -92,11 +95,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -228,6 +226,7 @@ internal fun Thumbnail(
     badge: String? = null,
     source: SourceBadge? = null,
     membersOnly: Boolean = false,
+    series: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
@@ -236,12 +235,13 @@ internal fun Thumbnail(
             type == ContentType.PODCAST -> Icons.Default.Mic
             type == ContentType.MUSIC -> Icons.Default.MusicNote
             type == ContentType.LIVE -> Icons.Default.Sensors
+            type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
             else -> Icons.Default.PlayArrow
         }
         // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
         if (url == null || failed) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
         val artAlpha = if (watched) 0.4f else 1f
-        val squareArt = type == ContentType.PODCAST || type == ContentType.MUSIC
+        val squareArt = type.squareArt
         // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
         if (url != null && !failed && squareArt) AsyncImage(
             url, null, Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
@@ -257,7 +257,7 @@ internal fun Thumbnail(
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (source != null) {
                 ExtensionIcon(source.name, source.icon, 20.dp, label = true)
-                source.alsoOn.forEach { ExtensionIcon(stringResource(Res.string.match_also_on, it.name), it.icon, 14.dp, label = true) }
+                source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(Res.string.match_also_on, it.name)) }
             }
             if (membersOnly) MembersOnlyBadge()
             if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
@@ -274,6 +274,11 @@ internal fun Thumbnail(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PulsingLiveDot()
                 Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
+            }
+        } else if (series) Badge(Alignment.BottomEnd) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                BadgeIcon(Icons.Outlined.VideoLibrary, null)
+                Text(stringResource(Res.string.series_badge), style = MaterialTheme.typography.labelSmall, color = OnScrim)
             }
         } else if (durationSeconds != null) Badge(Alignment.BottomEnd) {
             Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
@@ -292,10 +297,16 @@ internal class ItemAction(val label: String, val icon: ImageVector, val enabled:
 
 @Composable
 internal fun creatorLink(item: PlayItem): (() -> Unit)? {
-    val id = item.creatorId ?: return null
     val shell = LocalShell.current
+    // why: an entry's creator line names its series, so that is where it leads
+    item.entry?.let { ref -> return { shell.nav.openSeries(SeriesRoute(item.source, ref.seriesId, ref.seriesTitle)) } }
+    val id = item.creatorId ?: return null
     return { shell.nav.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
+
+/** The words for [creatorLink]: the series for an entry, else the channel. */
+@Composable
+private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.entry != null) Res.string.series_open else Res.string.channel_open)
 
 /** The app's core [ItemActions], over its Library and downloads. */
 @Composable
@@ -460,7 +471,7 @@ private fun ItemMenuBody(
                     val open = channel
                     Text(
                         name,
-                        if (open != null) Modifier.clickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button) { onDismiss(); open() } else Modifier,
+                        if (open != null) Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) { onDismiss(); open() } else Modifier,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                         color = if (open != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -473,7 +484,7 @@ private fun ItemMenuBody(
         VoteAndDownload(offered, run)
         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
         extra.forEach { x -> MenuRow(x.label, x.icon, x.enabled) { onDismiss(); x.onClick() } }
-        if (channel != null && item.creatorName == null) MenuRow(stringResource(Res.string.channel_open), Icons.Default.AccountCircle) { onDismiss(); channel() }
+        if (channel != null && item.creatorName == null) MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) { onDismiss(); channel() }
         offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
             val (label, icon) = offerLook(a)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
@@ -501,12 +512,7 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (votes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            val colors = ToggleButtonDefaults.toggleButtonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+            val colors = ToggleButtonDefaults.tonalToggleButtonColors()
             votes.forEachIndexed { i, v ->
                 val (label, icon) = offerLook(v)
                 val shapes = when {
@@ -515,11 +521,7 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
                     else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                 }
                 val description = stringResource(label)
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                    tooltip = { PlainTooltip { Text(description) } },
-                    state = rememberTooltipState(),
-                ) {
+                Tip(description) {
                     ToggleButton(
                         v.on, { run(v) }, Modifier.height(ActionHeight).semantics { contentDescription = description },
                         shapes = shapes, colors = colors, contentPadding = PaddingValues(horizontal = Spacing.md),
@@ -533,7 +535,7 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
             else -> (full ?: audio)?.let { d ->
                 val (label, icon) = offerLook(d)
                 val text = stringResource(label)
-                FilledTonalButton({ run(d) }, weight.height(ActionHeight).semantics { contentDescription = text }, enabled = d.enabled) {
+                FilledTonalButton({ run(d) }, weight.height(ActionHeight), enabled = d.enabled) {
                     Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(text, maxLines = 1)
@@ -548,29 +550,33 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
 @Composable
 private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, modifier: Modifier, run: (ItemOffer) -> Unit) {
     var more by remember { mutableStateOf(false) }
-    val (fullLabel, fullIcon) = offerLook(full)
-    val fullText = stringResource(fullLabel)
+    val (_, fullIcon) = offerLook(full)
     val (_, audioIcon) = offerLook(audio)
     val moreText = stringResource(Res.string.item_menu_more_downloads)
     Box(modifier) {
         SplitButtonLayout(
             leadingButton = {
-                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight).semantics { contentDescription = fullText }, enabled = full.enabled) {
+                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight), enabled = full.enabled) {
                     Icon(fullIcon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(Res.string.dlmenu_download), maxLines = 1)
                 }
             },
             trailingButton = {
-                SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
-                    Icon(Icons.Default.ArrowDropDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize))
+                // why: the menu is anchored under the arrow that opens it
+                Box {
+                    Tip(moreText) {
+                        SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
+                            SplitArrow(more)
+                        }
+                    }
+                    DropdownMenu(more, { more = false }) {
+                        MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) { more = false; run(audio) }
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        DropdownMenu(more, { more = false }) {
-            MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) { more = false; run(audio) }
-        }
     }
 }
 
@@ -657,7 +663,7 @@ private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean
 private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
     val cleared = clearAndSetSemantics {}
     val open = (if (enabled) creatorLink(item) else null) ?: return cleared
-    return cleared.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = open)
+    return cleared.clickable(onClickLabel = creatorLinkLabel(item), onClick = open)
 }
 
 @Composable
@@ -680,9 +686,9 @@ internal fun mediaDescription(title: String, meta: String?, durationSeconds: Lon
 
 @Composable
 private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean): Modifier {
-    val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status)
+    val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(Res.string.series_badge) else null)
     val channel = if (creatorLink) creatorLink(item) else null
-    val channelLabel = stringResource(Res.string.channel_open)
+    val channelLabel = creatorLinkLabel(item)
     val moreLabel = stringResource(Res.string.a11y_media_more)
     return semantics(mergeDescendants = true) {
         contentDescription = description
@@ -700,7 +706,7 @@ internal fun MediaCard(
     item: PlayItem,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    meta: String? = item.creatorName,
+    meta: String? = creatorLine(item),
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     compact: Boolean = false,
@@ -717,12 +723,13 @@ internal fun MediaCard(
     creatorAvatar: CreatorAvatar? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
+    val tap = onClick
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
@@ -754,7 +761,7 @@ internal fun MediaRow(
     item: PlayItem,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    meta: String? = item.creatorName,
+    meta: String? = creatorLine(item),
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     progress: Float? = null,
@@ -771,15 +778,16 @@ internal fun MediaRow(
     creatorAvatar: CreatorAvatar? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    val tap = onClick
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, onClick).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, onClick != null, creatorLink)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly)
+            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -905,7 +913,7 @@ internal fun MediaEntry(
     item: PlayItem,
     onClick: (() -> Unit)?,
     layout: GridLayout,
-    meta: String? = item.creatorName,
+    meta: String? = creatorLine(item),
     compactMeta: String? = meta,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,

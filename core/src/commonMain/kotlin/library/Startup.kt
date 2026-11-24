@@ -56,6 +56,7 @@ public fun Library.start(
     }
     scope.launch {
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        attempt { seedTrackingOnce() }
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }

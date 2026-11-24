@@ -3,9 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlin.reflect.KMutableProperty0
 
 internal object Routes {
     const val FEED = "feed"
@@ -37,12 +38,12 @@ internal interface NavStack {
 
 /**
  * Where the app is and how it moves: the selected destination, the back-stack rules for the pages pushed over it,
- * Settings as the last item of the navigation, and collapsing the expanded player whenever a page opens.
+ * Settings as the last item of the navigation, and closing the overlays (the player, the reader) whenever a page opens.
  * Screens call it through [Shell]; whatever moves the stack without it (system back) is reported with [onStackChanged].
  */
 internal class Navigator(
     private val stack: NavStack,
-    private val playerExpanded: KMutableProperty0<Boolean>,
+    private val overlays: Overlays,
     lastDestination: Destination = Destination.Feed,
     settingsSection: SettingsSection? = null,
 ) {
@@ -69,7 +70,7 @@ internal class Navigator(
     fun select(d: Destination) {
         val leavingSettings = inSettings
         // why: otherwise restoreState would bring a channel page back when switching destinations
-        while (stack.top.let { it is ChannelRoute || it is CreatorRoute || it is RemotePlaylistRoute }) stack.pop()
+        while (stack.top is PushedRoute) stack.pop()
         // why: leaving Settings through the nav drops it from the stack, or it would be saved and restored as part of the destination under it
         if (leavingSettings) stack.pop()
         val at = stack.top as? String
@@ -100,36 +101,40 @@ internal class Navigator(
     fun openGroups() = open(Routes.GROUPS)
     fun openFailedSubscriptions() = open(Routes.FAILED_SUBSCRIPTIONS, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
-    fun openCreator(r: CreatorRoute) = open(r)
+    fun openSeries(r: SeriesRoute) = open(r)
+    /** A followed channel's page, or a followed series' (ADR 0066). */
+    fun openSubscription(sub: Subscription) =
+        if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))
+    fun openMediaLink(r: MediaLinkRoute) = open(r)
     fun openPlaylist(r: RemotePlaylistRoute) = open(r)
 
     fun back() { stack.pop(); onStackChanged() }
 
     private fun open(route: Any, singleTop: Boolean = false) = collapsing { stack.navigate(route, singleTop); onStackChanged() }
 
-    private inline fun collapsing(go: () -> Unit) { playerExpanded.set(false); go() }
+    private inline fun collapsing(go: () -> Unit) { overlays.closeAll(); go() }
 
     private sealed interface Forward {
         data class Page(val route: Any) : Forward
-        data object Player : Forward
+        data class Reopen(val overlay: Overlay) : Forward
     }
     private val forward = ArrayDeque<Forward>()
     // why: forward is only meaningful while the user is still where mouse-back left them
     private var landedOn: Any? = null
-    private var landedExpanded = false
+    private var landedOverlay: Overlay? = null
 
-    private fun stillLanded() = stack.topId == landedOn && playerExpanded.get() == landedExpanded
-    private fun land() { landedOn = stack.topId; landedExpanded = playerExpanded.get(); onStackChanged() }
+    private fun stillLanded() = stack.topId == landedOn && overlays.open === landedOverlay
+    private fun land() { landedOn = stack.topId; landedOverlay = overlays.open; onStackChanged() }
 
     /** The mouse's back button: [systemBack] runs the same back handlers as Esc and the ← buttons, and [mouseForward] can undo it. */
     fun mouseBack(systemBack: () -> Unit) {
         if (!stillLanded()) forward.clear()
-        val wasExpanded = playerExpanded.get()
+        val wasOpen = overlays.open
         val route = stack.top
         val id = stack.topId
         systemBack()
         when {
-            wasExpanded && !playerExpanded.get() -> forward.addLast(Forward.Player)
+            wasOpen != null && wasOpen.reopenable && !wasOpen.isOpen -> forward.addLast(Forward.Reopen(wasOpen))
             id != null && stack.topId != id && route != null -> forward.addLast(Forward.Page(route))
         }
         land()
@@ -139,7 +144,7 @@ internal class Navigator(
     fun mouseForward() {
         if (!stillLanded()) { forward.clear(); return }
         when (val f = forward.removeLastOrNull() ?: return) {
-            Forward.Player -> playerExpanded.set(true)
+            is Forward.Reopen -> f.overlay.reopen()
             is Forward.Page -> stack.navigate(f.route, singleTop = f.route is String)
         }
         land()

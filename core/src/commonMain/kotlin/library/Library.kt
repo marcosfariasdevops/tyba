@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
@@ -52,7 +53,7 @@ public class Library(
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
         combine(db.history().observe(), db.downloads().observe()) { history, downloads ->
             val done = downloads.filter { it.status == DownloadStatus.DONE }.map { "${it.source}/${it.itemId}" }.toSet()
-            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.finished, watchProgress(it.finished, it.positionMillis, it.durationMillis)) }
+            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.progress.finished, it.progress.fraction) }
             (byKey.keys + done).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done) }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
@@ -64,7 +65,7 @@ public class Library(
     // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     internal val storeWrites: Channel<suspend () -> Unit> by lazy {
         Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
-            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() } }.invokeOnCompletion { ch.close() }
+            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() }.onFailure { CrashReports.error("extension-store", it) } }.invokeOnCompletion { ch.close() }
         }
     }
     internal val refreshing: Refresh by lazy { Refresh(this) }

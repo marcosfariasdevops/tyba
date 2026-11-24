@@ -13,27 +13,45 @@ public const val RESUME_MIN_MILLIS: Long = 10_000
 public const val FINISHED_FRACTION: Double = 0.95
 
 public fun isFinished(positionMillis: Long, durationMillis: Long?): Boolean =
-    durationMillis != null && durationMillis > 0 && positionMillis >= durationMillis * FINISHED_FRACTION
+    Progress.reached(ContentType.VIDEO, positionMillis, durationMillis)
 
-public fun resumePositionOf(entry: HistoryEntry?): Long =
-    if (entry == null || entry.finished || entry.positionMillis <= RESUME_MIN_MILLIS) 0 else entry.positionMillis
+public fun resumePositionOf(entry: HistoryEntry?): Long = entry?.progress?.resumeMillis ?: 0
 
 public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
 
 /** Upserts the row for [item] and its other copies (ADR 0040); no-op while history is paused or off for the source. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
-    if (!recordsHistory(item.source)) return
     val pos = if (live) 0 else positionMillis
+    writeProgress(item, pos, durationMillis, !live && isFinished(pos, durationMillis))
+}
+
+/**
+ * Records that [pageIndex] (0-based) of the [pageCount] pages of the comic chapter [item] was seen: the row's position and duration hold the
+ * page and the count ([HistoryEntry.pageIndex]), and the chapter is finished once its last page has been seen. Same rules as [recordProgress].
+ */
+public suspend fun Library.recordPageProgress(item: PlayItem, pageIndex: Int, pageCount: Int) {
+    val last = pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    writeProgress(item, last.toLong(), pageCount.toLong(), pageCount > 0 && Progress.reached(ContentType.COMIC, last.toLong(), pageCount.toLong()))
+}
+
+/** The page to open [item] on: the last one seen, or 0 for a chapter never opened or already finished. */
+public suspend fun Library.resumePage(item: PlayItem): Int =
+    db.history().get(item.source, item.itemId)?.progress?.resumePage ?: 0
+
+private suspend fun Library.writeProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, finished: Boolean) {
+    if (!recordsHistory(item.source)) return
     val (id, name) = thisDevice()
     val entry = HistoryEntry(
         item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-        pos, durationMillis, clock(), !live && isFinished(pos, durationMillis), deviceId = id, deviceName = name,
+        positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry,
     )
+    val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
     db.history().upsert(entry)
     shareWithCopies(entry)
+    trackAfterHistory(item, entry.finished && !wasFinished)
 }
 
-/** Where an item's parts stand: [index] (1-based, as in "Part 3 of 12") of [count], kind "parts"/"episodes". */
+/** Where an item's parts stand: [index] (1-based, as in "Part 3 of 12") of [count], kind "parts"/"entries". */
 public data class PartRef(val id: String, val index: Int, val count: Int, val kind: String)
 
 /** No-op while history is paused or off for the source. Upserts the part's row and the item's history row (partId/index/count/kind set;
@@ -43,14 +61,16 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
     val done = isFinished(positionMillis, durationMillis)
     val now = clock()
     val (id, name) = thisDevice()
+    val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
     db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))
     db.history().upsert(
         HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, now, done && part.index == part.count,
-            part.id, part.index, part.count, part.kind, id, name,
+            part.id, part.index, part.count, part.kind, id, name, item.entry,
         ),
     )
+    trackAfterHistory(item, done && part.index == part.count && !wasFinished)
 }
 
 /** partId -> progress for one item. */
@@ -75,7 +95,7 @@ public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): L
 }
 
 public suspend fun Library.resumePosition(item: PlayItem): Long =
-    if (item.type == ContentType.LIVE) 0 else resumePositionOf(db.history().get(item.source, item.itemId))
+    (db.history().get(item.source, item.itemId)?.progress ?: Progress.none(item.type)).resumeMillis
 
 // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
 /** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (ADR 0039). */
@@ -108,19 +128,35 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
 /** Marked by hand, so it counts even while history is paused: the item's row and its other copies' read finished, and the resume point goes. */
 public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
-    val duration = row?.durationMillis ?: item.durationSeconds?.let { it * 1000 }
+    val comic = item.type.paged
+    // why: a comic's duration column is its page count (ADR 0069), never a length in seconds, and its position is the last page
+    val duration = row?.durationMillis ?: if (comic) null else item.durationSeconds?.let { it * 1000 }
+    val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
     val (id, name) = thisDevice()
-    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock()))
-        .copy(positionMillis = duration ?: 0, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
+    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry))
+        .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
     db.history().upsert(entry)
     shareWithCopies(entry)
+    trackAfterHistory(item, row?.finished != true)
 }
 
-/** Takes the item and its other copies out of history and drops their resume points; the watch time stays in Stats. */
+/**
+ * Takes the item and its video copies out of history and drops their resume points; an entry copy (ADR 0071) only loses its finished mark
+ * and keeps its own position. The watch time stays in Stats.
+ */
 public suspend fun Library.markUnwatched(source: String, itemId: String) {
-    for (key in listOf(ItemKey(source, itemId)) + db.matches().copiesOf(source, itemId).map { ItemKey(it.source, it.itemId) }) {
+    val copies = db.matches().copiesOf(source, itemId)
+    for (key in listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }) {
+        val series = db.history().get(key.source, key.itemId)?.entry?.seriesId
         db.history().delete(key.source, key.itemId)
         db.partProgress().deleteForItem(key.source, key.itemId)
+        if (series != null) recountTracked(key.source, series)
+    }
+    for (c in copies) {
+        val ref = c.entry ?: continue
+        val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
+        db.history().upsert(row.copy(finished = false))
+        recountTracked(c.source, ref.seriesId)
     }
 }
 

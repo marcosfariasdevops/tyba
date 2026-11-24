@@ -1,8 +1,8 @@
 <resources>
     <string name="match_suggested_title">Vínculos sugeridos</string>
     <string name="match_suggested_entry">Vínculos sugeridos: %1$d</string>
-    <string name="match_suggested_entry_hint">Inscrições em fontes diferentes que parecem o mesmo criador</string>
-    <string name="match_suggested_body">Estas inscrições têm nomes parecidos e publicam os mesmos vídeos. Vincule um par para ver um só criador, ou dispense-o para não sugeri-lo mais.</string>
+    <string name="match_suggested_entry_hint">Inscrições que parecem o mesmo criador ou a mesma obra</string>
+    <string name="match_suggested_body">Estas inscrições parecem o mesmo criador em duas fontes, ou a mesma obra em duas fontes ou em dois tipos. Vincule um par para colocá-lo num vínculo de mídia, ou dispense-o para não sugeri-lo mais.</string>
     <string name="match_suggested_matches">%1$d vídeos em comum</string>
     <string name="match_suggested_show">Mostrar os vídeos em comum</string>
     <string name="match_suggested_hide">Ocultar os vídeos em comum</string>
@@ -16,7 +16,12 @@
     <string name="match_prefer">Preferir %1$s</string>
     <string name="match_follow_order">Seguir a ordem global</string>
     <string name="source_order_title">Ordem das fontes</string>
-    <string name="source_order_hint">Um vídeo que um criador vinculado publica em várias fontes aparece uma vez e é reproduzido da primeira delas nesta lista.</string>
+    <string name="source_order_hint">Um vídeo que os canais de um vínculo de mídia publicam em várias fontes aparece uma vez e é reproduzido da primeira delas nesta lista.</string>
     <string name="source_order_up">Mover %1$s para cima</string>
     <string name="source_order_down">Mover %1$s para baixo</string>
+    <string name="match_similar_titles">Títulos parecidos</string>
+    <string name="match_shared_episode">Títulos parecidos · %1$d episódios em comum</string>
+    <string name="match_shared_chapter">Títulos parecidos · %1$d capítulos em comum</string>
+    <string name="match_shared_issue">Títulos parecidos · %1$d edições em comum</string>
+    <string name="match_shared_track">Títulos parecidos · %1$d faixas em comum</string>
 </resources>

@@ -72,7 +72,7 @@ internal fun testShell(
     stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
     val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
     val info = when { large -> windowInfo(1400, 900); rail || expanded -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
-    return Shell(Navigator(stack, PlayerSheet()::expanded), suite, info)
+    return Shell(Navigator(stack, Overlays(PlayerSheet())), suite, info)
 }
 
 /** Material's V2 window classes for a window of [widthDp] by [heightDp], as `currentWindowAdaptiveInfoV2` computes them. */

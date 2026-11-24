@@ -39,16 +39,22 @@ private fun keyOf(xmlUrl: String) = youtubeChannelFromFeedUrl(xmlUrl)?.let { Sub
 
 public suspend fun Library.importOpml(xml: String): ImportResult {
     val opml = parseOpml(xml)
-    val subs = opml.feeds.map { f ->
-        val k = keyOf(f.xmlUrl)
+    val urls = opml.feeds.map { it.xmlUrl }.toSet().associateWith { runCatching { normalizeFeedUrl(it) }.getOrNull() }
+    val valid = opml.feeds.filter { urls[it.xmlUrl] != null }
+    val subs = valid.map { f ->
+        val k = keyOf(urls.getValue(f.xmlUrl)!!)
         Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
     }
-    return subscriptions.importAll(subs, opml.folders.map { (name, urls) -> name to urls.map(::keyOf) })
+    val groups = opml.folders.map { (name, xs) -> name to xs.mapNotNull { urls[it] }.map(::keyOf) }
+    return subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
 }
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-/** [membersOf]: a group's channels as it holds them now; a rule group is written as a plain folder of them (ADR 0033), all-channels groups not at all. */
+/**
+ * [membersOf]: a group's channels as it holds them now, each once, a ticked media link's followed members among them (ADR 0071); a rule group
+ * is written as a plain folder of them (ADR 0033), all-channels groups not at all.
+ */
 public fun writeOpml(subs: List<Subscription>, groups: List<Group>, membersOf: (Long) -> List<Subscription>): String {
     fun feedUrl(s: Subscription) = when (s.source) {
         RSS_SOURCE -> s.creatorId

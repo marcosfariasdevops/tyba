@@ -11,8 +11,9 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class DesktopDownloadHost(
@@ -44,16 +45,17 @@ class DesktopDownloadHost(
 
     /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
     private suspend fun run(cmd: String, args: List<String>, onLine: (String) -> Unit = {}): String {
-        val job = currentCoroutineContext().job
         val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: ProxyBridge.shared.url()
         return withContext(Dispatchers.IO) {
             val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
-            job.invokeOnCompletion { if (p.isAlive) p.destroyForcibly() }
             coroutineScope {
+                // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion
+                val killer = launch { try { awaitCancellation() } finally { if (p.isAlive) p.destroyForcibly() } }
                 val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
                 val sb = StringBuilder()
                 p.inputStream.bufferedReader().forEachLine { sb.appendLine(it); onLine(it) }
                 val code = p.waitFor()
+                killer.cancel()
                 val tail = err.await()
                 if (code != 0) throw IOException("$cmd exited $code: $tail")
                 sb.toString()

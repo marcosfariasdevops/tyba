@@ -1,0 +1,19 @@
+# 0073: The player's back arrow sits in the video's bar; Description and Comments show from the start
+
+Status: accepted, 2026-11-23. Supersedes the Frame and Back points of [0058](0058-player-page-in-the-feed-frame.md).
+
+## Context
+ADR 0058 kept a column as wide as the rail on the player page, holding only the back arrow. The tester found it wasted width: the rail disappears when the player opens, yet its space stayed. The Description | Comments group also showed each button only once its content had loaded, so the buttons popped in one after the other.
+
+## Decision
+- **Frame:** the page sits on the chrome under the window buttons, with no rail column. The panes take the whole width, inset as the content card is.
+- **Back:** the back arrow sits on the video's top bar, before the title, and hides with the controls. In fullscreen it is the collapse arrow.
+- **Details:** Description and Comments show as soon as the page opens. Each card shows a loading indicator until its content arrives; a video with no description says so. Comments disappear only once the source is known not to offer them.
+
+## Alternatives
+- **Keep the column, narrower.** Still a strip holding one button.
+- **Back arrow on its own row above the panes.** Costs a row of video height.
+
+## Consequences
+- The video and details are wider by the rail's width.
+- The page's back arrow is out of sight while the controls are hidden; Escape and the system back still collapse the player.

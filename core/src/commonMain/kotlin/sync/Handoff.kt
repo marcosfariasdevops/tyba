@@ -2,13 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
+import io.gitlab.marcosfariasdev.tyba.core.library.seeksByTime
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -34,6 +35,8 @@ public sealed interface HandoffEvent {
 }
 
 public const val HANDOFF_WINDOW_MILLIS: Long = 6 * 60 * 60 * 1000L
+// why: atMillis is the sender's clock, so a peer slightly ahead of this device must not look like it played in the future
+private const val CLOCK_SKEW_MILLIS = 5 * 60 * 1000L
 private const val PUBLISH_STEP_MILLIS = 5_000L
 private const val STORE_EVERY_MILLIS = 15_000L
 private const val CATCH_UP_MILLIS = 3_000L
@@ -78,7 +81,7 @@ public class Handoff(private val library: Library, private val controller: Playe
         if (p != null && np?.item?.key() == p.key && playing) {
             prepared = null
             val there = expected(p.from)
-            if (np.item.type != ContentType.LIVE && abs(there - position) > CATCH_UP_MILLIS) controller.seekTo(there)
+            if (np.item.type.seeksByTime && abs(there - position) > CATCH_UP_MILLIS) controller.seekTo(there)
         }
         if (prepared != null) return
         if (np == null || np.loading || np.error != null) return publish(null)
@@ -105,7 +108,7 @@ public class Handoff(private val library: Library, private val controller: Playe
     private suspend fun takeUp(candidates: List<RemotePlayback>): String? {
         val me = sync.identity().id
         val now = library.clock()
-        val newest = candidates.filter { it.deviceId != me && now - it.atMillis in 0..HANDOFF_WINDOW_MILLIS }.maxByOrNull { it.atMillis } ?: return null
+        val newest = candidates.filter { it.deviceId != me && now - it.atMillis in -CLOCK_SKEW_MILLIS..HANDOFF_WINDOW_MILLIS }.maxByOrNull { it.atMillis } ?: return null
         val np = controller.nowPlaying.value
         val p = prepared
         val idle = np == null || (p != null && np.item.key() == p.key && !controller.engine.state.value.playing)
@@ -116,7 +119,8 @@ public class Handoff(private val library: Library, private val controller: Playe
             return null
         }
         prepared = Prepared(key, newest)
-        val start = if (newest.item.type == ContentType.LIVE) null else expected(newest)
+        // why: a comic has no time to seek to; the reader resumes its page from history
+        val start = if (newest.item.type.seeksByTime) expected(newest) else null
         controller.prepare(newest.item.toPlayItem(), start)
         return newest.deviceName
     }

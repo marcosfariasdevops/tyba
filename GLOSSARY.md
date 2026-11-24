@@ -4,6 +4,14 @@ A media app that plays and organizes content from extension sources.
 
 ## Language
 
+**Tracked work**:
+A series or comic in the user's tracking lists, with its status, score, progress, rewatch count and start and finish dates. Separate from following it.
+_Avoid_: shelf item, list entry
+
+**Tracking status**:
+Which list a tracked work is in: In progress, Planned, Completed, On hold, Dropped or Again; named Watching, Reading or Listening by the work's type.
+_Avoid_: state, category
+
 **Color correction**:
 The accessibility setting that shifts the colors a color-vision deficiency confuses into colors it can tell apart.
 _Avoid_: color-blind theme, color filter, daltonism mode
@@ -24,20 +32,32 @@ _Avoid_: priority, channel rank
 The ready-to-draw result of a Watch stats period: bar buckets (days or months), the average, the top-5-plus-Other breakdown and percentages that sum to 100.
 _Avoid_: stats model
 
-**Linked creator**:
-One person or channel followed on several sources: two or more subscriptions the user linked (by hand or from a Suggested link), shown as one row and one page. Each member stays a subscription.
-_Avoid_: merged subscription, channel group
+**Media link**:
+Two or more channels or series, on any sources and of any types, followed or not, that the user joined into one row and one page: a creator's channels, a series and its comic adaptation, one work on two sources. Each member stays what it was; a member can be in several media links.
+_Avoid_: linked creator, merged subscription, franchise, bundle, collection
+
+**Media graph**:
+The optional service of ADR 0072: an open catalogue of works, entries, people, organisations and creators with their relations and coverage, plus a tracker account. It suggests media links. It never receives source or extension ids.
+_Avoid_: the server, the cloud, the database
+
+**External id**:
+A reference to one thing in another catalogue or platform (`scheme:id`, such as `youtube:UC…` or `mal:123`), used to tell that two records are the same thing. Never a source of data.
+_Avoid_: canonical source, foreign key, tracker id
+
+**Coverage**:
+Which entries of one work an entry of another covers, as ranges: an episode covers chapters 1 to 3, or part of chapter 5.
+_Avoid_: mapping, episode guide
 
 **Copy**:
-One of a Linked creator's uploads of the same video on different sources (similar title, duration within 2 s, published within 3 days). The Feed shows one copy, from the Preferred source.
+One of a Media link's uploads of the same thing on different sources: a video with a similar title, duration within 2 s and published within 3 days, or an entry with the same number in two series of the same type. The Feed shows one copy, from the Preferred source. An adaptation is not a copy.
 _Avoid_: duplicate, mirror
 
 **Preferred source**:
-The source a Linked creator's copies play from: the creator's own pick, else the first in the Source order.
+The source a Media link's copies play from: the media link's own pick, else the first in the Source order.
 _Avoid_: main source, default source
 
 **Suggested link**:
-Two subscriptions on different sources with similar names and 3 or more matching videos, offered for the user to link or dismiss; never linked by itself.
+Two subscriptions offered for the user to join into a Media link or dismiss: channels on different sources with similar names and 3 or more matching videos, or series with similar titles. Never linked by itself.
 _Avoid_: auto-link, match
 
 **Upload cadence**:
@@ -119,3 +139,19 @@ _Avoid_: always-on mode, background sync
 **Settings catalogue**:
 The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it. An entry that edits exactly one Pref carries it, so a switch or choice row renders from the entry alone.
 _Avoid_: settings index, search index
+
+**Opening**:
+How an item opens when the user (or the queue, or a Handoff) picks it: Play in the player, Read in the reader, or the Series page for a card that stands for a whole series. Decided in one place from the item's kind and type; "Open in browser" is a menu action, not an Opening.
+_Avoid_: tap action, route, launch
+
+**Progress**:
+How far the user got in one item, read from its history row: finished, the fraction for a bar, and where to resume. Time for video, music and podcasts; the page and page count for a comic. Nothing outside it reads the stored position as time or pages.
+_Avoid_: watch progress, position
+
+**Item traits**:
+What a content type can do: resume, download, seek by time, be archived, open in the player or the reader. One table answers it for every type, so a new type is one row.
+_Avoid_: capabilities, type flags
+
+**Section walk**:
+Moving through a series' entries across pages and sections: the loaded entries, the next page, the next and previous entry, and whether an entry is the last. The player, the series page and the reader share one.
+_Avoid_: episode pager, season cursor

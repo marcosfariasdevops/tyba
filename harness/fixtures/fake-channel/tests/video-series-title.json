@@ -1,0 +1,37 @@
+{
+    "call": "series",
+    "args": [
+        "sr2"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "sr2",
+        "title": "Fixture Comic",
+        "url": "https://fake-channel.example.com/show/sr2",
+        "poster": "https://fake-channel.example.com/thumb/sr2.jpg",
+        "description": "A fixture video series that shares its title with the comic.",
+        "genres": [
+            "Fixture"
+        ],
+        "year": 2025,
+        "ongoing": true,
+        "creator": {
+            "id": "fc-full",
+            "name": "Fake Channel"
+        },
+        "sections": [
+            {
+                "id": "s1",
+                "title": "Season 1",
+                "number": 1,
+                "entryCount": 3
+            },
+            {
+                "id": "s2",
+                "title": "Season 2",
+                "number": 2,
+                "entryCount": 2
+            }
+        ]
+    }
+}

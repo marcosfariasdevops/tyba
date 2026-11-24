@@ -17,10 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.takeWhile
-import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(FlowPreview::class)
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -28,9 +26,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // after a process death this recreates the manager, whose start() resumes queued rows
         val m = AndroidDownloads.get(applicationContext)
         setForeground(info(emptyList()))
-        withTimeoutOrNull(10_000) { m.busy.first { it } }
         // why: sample throttles to one notification update per second
-        combine(m.downloads(), m.busy) { d, b -> d to b }.takeWhile { it.second }.sample(1000).collect { setForeground(info(it.first)) }
+        combine(m.downloads(), m.pending()) { d, p -> d to p }.takeWhile { it.second }.sample(1000).collect { setForeground(info(it.first)) }
         return Result.success()
     }
 

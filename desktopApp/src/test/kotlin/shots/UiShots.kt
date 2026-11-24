@@ -53,12 +53,16 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Setting
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import kotlinx.coroutines.flow.first
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.start
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -184,13 +188,19 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     }
 
     private fun item(s: String, id: String) = PlayItem(s, id, ContentType.VIDEO, "Playing now: a fairly long title that should wrap", "https://x/$id", "c1", "Linus Tech Notes", thumbs.thumb(3))
-    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO) =
-        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel")
+    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) =
+        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e -> runBlocking { e.library.setDensity(screen, d) }; settle() }
     private fun prefs(vararg s: Scenario): Steps = { e -> e.seed(*s); settle() }
     private fun <T> setting(p: Pref<T>, v: T) = Scenario { it.library.set(p, v) }
     private val byChannel = setting(AutoCategoryPref, true) + setting(VideoCategoriesPref, false)
+
+    /** A media link of Retro Bytes and Fake Channel, named after Retro Bytes (ADR 0071). */
+    private fun linkTwo(e: Env) = runBlocking {
+        val subs = e.library.subscriptions.all().first()
+        e.library.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
+    }
     private val audioOnly = setting(AudioOnlyPref, true)
     // why: the language Pref is internal to :ui
     private fun language(tag: String) = Scenario { it.db.settings().put(Setting("device.language", tag)) }
@@ -228,6 +238,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("subscriptions-group") { openSubscriptions(); click("Retro") }
         shot("subscriptions-channel-menu") { openSubscriptions(); click("Retro Bytes") }
         shot("groups") { openGroups() }
+        shot("media-link") { e -> linkTwo(e); openSubscriptions(); click("Retro Bytes") }
+        shot("media-link-edit") { e -> linkTwo(e); openSubscriptions(); click("Retro Bytes"); click("Edit members") }
+        shot("media-link-picker") { channel(); clickDesc("More options"); click("Add to media link…") }
         shot("groups-categories") { e -> prefs(byChannel)(this, e); openGroups() }
         shot("groups-category-channels") { e -> prefs(byChannel)(this, e); openGroups(); onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Music")); click("Music") }
         shot("groups-item-menu") { openGroups(); clickDesc("More") }
@@ -241,9 +254,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         // why: the bar's field opens the search view, whose own field takes the text
         shot("library-history-search") { library("History"); onAllNodes(hasSetTextAction()).onLast().performClick(); settle(); type("build") }
         shot("library-history-item-menu") { library("History"); clickDesc("More") }
-        shot("library-history-stats") { library("History"); click("Stats") }
-        shot("library-history-stats-month") { library("History"); click("Stats"); click("30 days") }
-        shot("library-history-stats-year") { library("History"); click("Stats"); click("1 year") }
+        shot("library-history-stats") { library("History"); clickDesc("Stats") }
+        shot("library-history-stats-month") { library("History"); clickDesc("Stats"); click("30 days") }
+        shot("library-history-stats-year") { library("History"); clickDesc("Stats"); click("1 year") }
         shot("library-bookmarks") { library("Bookmarks"); expectCard("Retro Bytes") }
         shot("library-bookmarks-all") { library("Bookmarks"); click("All"); expectText("Best explanation of the idea") }
         shot("library-bookmarks-channel") { library("Bookmarks"); card("Retro Bytes"); expectText("Play all") }
@@ -256,6 +269,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("browse-explore-source-menu") { click("Browse"); chooseSources() }
         shot("browse-explore-section-menu") { click("Browse"); click("Sections") }
         shot("browse-explore-recent") { click("Browse"); click("Sections"); click("Recent") }
+        // the fake-channel series card (kind "series") and season 2's episodes
+        shot("browse-explore-episodes") { click("Browse"); click("Sections"); click("Latest episodes"); expectCard("Fixture Show") }
+        shot("series") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); expectText("Season 2") }
+        shot("series-season-2") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); click("Season 2"); expectCard("Episode 3") }
         // why: picking a section narrows the scope to its source, which shows the source chip and the sections inline
         shot("browse-explore-one-source") { click("Browse"); click("Sections"); click("Trending") }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
@@ -363,6 +380,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         fun ComposeUiTest.drift() { mainClock.autoAdvance = false; settle(3000) }
         shot("player-parts") { e -> fcOpen(e, "pt1"); expectText("Parts") }
         shot("player-episodes") { e -> fcOpen(e, "ep1"); expectText("Episodes") }
+        shot("player-series-episode") { e ->
+            e.ui.open(fcItem("sr1-s2e2", "Episode 2", entry = EntryRef("sr1", "Fixture Show", "s2", 2, 2.0)))
+            expectText("Fixture Show · S2 E2")
+            if (sizeName != "phone") { click("Episodes"); expectText("2. Episode 2") }
+        }
         // why: from here on the player sits at 2:00, where the comments and chat overlays have something to show
         val atTwo = 120_000L
         shot("player-comments-panel") { e -> fcOpen(e, "up1", CommentsMode.PANEL, atTwo); expectText("Comments") }

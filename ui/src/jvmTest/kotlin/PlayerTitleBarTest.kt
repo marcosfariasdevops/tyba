@@ -71,6 +71,6 @@ class PlayerTitleBarTest {
 
     @Test fun theDescriptionTabShowsBeforeTheDetailLoads() = runDesktopComposeUiTest(1600, 900) {
         player()
-        onNodeWithText("Description").assertExists()
+        onNodeWithContentDescription("Description").assertExists()
     }
 }

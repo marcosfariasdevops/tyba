@@ -66,13 +66,13 @@ Not in scope: `core/.../library/LibraryScope.kt` and `LibraryScopeTest.kt` (the 
 6. Tests.
    - New `ui/src/jvmTest/kotlin/LibraryScopeStateTest.kt`, plain `@Test` (no compose rule): `picksSurviveUntilTheChoicesLoad` (state from a saved selection with group 1 and categories: `scope.selection` keeps them while `choices` is null); `aGroupNoLongerOfferedDropsForGood` (`offer(ScopeChoices(listOf(music)))` drops group 1; `offer` again with group 1 back: still dropped); `categoryModeOffDropsCategories`; `setDropsWhatIsNotOffered` (`set(FeedFilter(groupId = 9))` with choices lacking 9 gives null); `setKeepsWhatIsOffered`; `saverRoundTrip` (`with(LibraryScopeState.Saver) { SaverScope { true }.save(s) }` then `restore`: same selection, choices null).
    - `CreatorsTest.kt`: `subscriptionsOnScreenFlattensRows`: rows [Single(a), Linked(creator of b, c), Single(d)], keys {a's key, creator's key, "suggested"}: result [a, b, c] (members in the creator's order); empty keys -> empty.
-   - `FeedChipsTest`, `FeedFrequencyFilterTest`, `FeedPagingTest`, `FeedScrollTest`, `SubscriptionsNavTest`, `LinkedCreatorMatchingTest`, `GroupRulesUiTest`, `LibraryScopeTest` must pass unchanged.
+   - `FeedChipsTest`, `FeedFrequencyFilterTest`, `FeedPagingTest`, `FeedScrollTest`, `SubscriptionsNavTest`, `MediaLinkMatchingTest`, `GroupRulesUiTest`, `LibraryScopeTest` must pass unchanged.
 7. Run the acceptance commands; fix; commit.
 
 ## Acceptance
 ```sh
 flock /tmp/tyba-gradle.lock ./gradlew :core:jvmTest --tests '*CreatorsTest*' --tests '*LibraryScopeTest*' --tests '*AvatarsTest*'
-flock /tmp/tyba-gradle.lock ./gradlew :ui:jvmTest --tests '*LibraryScopeStateTest*' --tests '*Feed*' --tests '*Subscriptions*' --tests '*LinkedCreatorMatchingTest*' --tests '*GroupRulesUiTest*' --tests '*LayoutSectionsTest*'
+flock /tmp/tyba-gradle.lock ./gradlew :ui:jvmTest --tests '*LibraryScopeStateTest*' --tests '*Feed*' --tests '*Subscriptions*' --tests '*MediaLinkMatchingTest*' --tests '*GroupRulesUiTest*' --tests '*LayoutSectionsTest*'
 flock /tmp/tyba-gradle.lock ./gradlew check
 flock /tmp/tyba-gradle.lock ./gradlew :androidApp:compileDebugKotlin
 test -f ui/src/commonMain/kotlin/LibraryScopeState.kt

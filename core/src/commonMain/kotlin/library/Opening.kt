@@ -1,0 +1,27 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+
+/**
+ * How an item opens, decided in one place (ADR 0066, ADR 0069): every surface that opens an item asks [of] and the app runs the answer,
+ * so a new kind of item is one more case here and not an edit at every caller.
+ */
+public sealed interface Opening {
+    /** The player loads the item. */
+    public data object Play : Opening
+
+    /** The reader opens the chapter on its saved page. */
+    public data object Read : Opening
+
+    /** The page of the series the card stands for; nothing plays. */
+    public data class SeriesPage(val source: String, val seriesId: String, val title: String, val poster: String?) : Opening
+
+    public companion object {
+        /** What opening [item] does. */
+        public fun of(item: PlayItem): Opening = when {
+            item.kind == ItemKind.SERIES -> SeriesPage(item.source, item.itemId, item.title, item.thumbnail)
+            item.type.opensIn == OpensIn.READER -> Read
+            else -> Play
+        }
+    }
+}

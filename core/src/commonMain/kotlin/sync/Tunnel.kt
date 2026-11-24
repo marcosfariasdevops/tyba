@@ -37,9 +37,20 @@ public fun isPublicAddress(a: InetAddress): Boolean {
         is Inet4Address -> {
             val x = b[0].toInt() and 0xff
             val y = b[1].toInt() and 0xff
-            !(x == 0 || x >= 224 || (x == 100 && y in 64..127))
+            val z = b[2].toInt() and 0xff
+            !(x == 0 || x >= 224 || (x == 100 && y in 64..127) || (x == 198 && y in 18..19) || (x == 192 && y == 0 && z == 0))
         }
-        is Inet6Address -> (b[0].toInt() and 0xfe) != 0xfc
+        is Inet6Address -> {
+            val u = b.map { it.toInt() and 0xff }
+            // why: NAT64 (64:ff9b::/96) and 6to4 (2002::/16) carry an IPv4 address that a gateway would dial
+            val nat64 = u[0] == 0x00 && u[1] == 0x64 && u[2] == 0xff && u[3] == 0x9b && u.subList(4, 12).all { it == 0 }
+            val embedded = when {
+                nat64 -> b.copyOfRange(12, 16)
+                u[0] == 0x20 && u[1] == 0x02 -> b.copyOfRange(2, 6)
+                else -> null
+            }
+            if (embedded != null) isPublicAddress(InetAddress.getByAddress(embedded)) else (u[0] and 0xfe) != 0xfc
+        }
         else -> false
     }
 }

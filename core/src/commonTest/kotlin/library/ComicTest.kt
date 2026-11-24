@@ -1,0 +1,195 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SOURCE = "test.ext"
+
+// why: pages() asks the fake http so a test can count the real calls; v1 has chapters 1 and 2, v2 has 10 and 10.5
+private const val COMIC_BUNDLE = """
+const ch = (s, n) => ({ id: "c" + n, type: "comic", title: "Chapter " + n, url: "https://example.org/c" + n,
+  entry: { seriesId: "cm", seriesTitle: "Comic", sectionId: "v" + s, section: s, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Comic", url: "https://example.org/cm", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 }, { id: "v2", title: "Volume 2", number: 2 } ] }; },
+  async section(seriesId, sectionId) { return { items: sectionId === "v1" ? [ch(1, 1), ch(1, 2)] : [ch(2, 10), ch(2, 10.5)] }; },
+  async pages(itemId) {
+    await http.get("https://example.org/pages/" + itemId);
+    return { images: [{ url: "https://example.org/" + itemId + "/1.png", width: 800, height: 1200 }, { url: "https://example.org/" + itemId + "/2.png" }], headers: { Referer: "https://example.org/" } };
+  } };"""
+
+private const val NO_PAGES_BUNDLE = """globalThis.extension = { async series(id) { return { id, title: "S", url: "u", sections: [] }; } };"""
+
+class ComicTest {
+    private val keys = Keys()
+    private val calls = AtomicInteger()
+    private val now = AtomicLong(1_000_000L)
+
+    private fun library(bundle: String = COMIC_BUNDLE): Library {
+        val l = Library(
+            testDatabase(),
+            extensionHttp = HttpFetcher { calls.incrementAndGet(); HttpResponse(it.url, 200, emptyMap(), "{}") },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            clock = { now.incrementAndGet() },
+        )
+        val mb = lenientJson.encodeToString(manifest())
+        runBlocking {
+            l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+            )
+        }
+        return l
+    }
+
+    private fun ref(section: Int, number: Double) = EntryRef("cm", "Comic", "v$section", section, number)
+    private fun chapter(id: String, section: Int, number: Double) = PlayItem(SOURCE, id, ContentType.COMIC, "Chapter $number", "u", entry = ref(section, number))
+
+    private val expected = Pages(listOf(PageImage("https://example.org/c1/1.png", 800, 1200), PageImage("https://example.org/c1/2.png")), mapOf("Referer" to "https://example.org/"))
+
+    @Test fun chapterPagesAreCachedAndReusedWhileFresh() = runBlocking<Unit> {
+        val l = library()
+        assertEquals(expected, l.chapterPages(SOURCE, "c1"))
+        assertEquals(1, calls.get())
+        assertEquals(expected, l.chapterPages(SOURCE, "c1"), "a hit")
+        assertEquals(1, calls.get(), "no second call to the source")
+        l.chapterPages(SOURCE, "c2")
+        assertEquals(2, calls.get(), "another chapter is a miss")
+        l.scope.cancel()
+    }
+
+    @Test fun chapterPagesAreFetchedAgainOnceStale() = runBlocking<Unit> {
+        val l = library()
+        l.chapterPages(SOURCE, "c1")
+        now.addAndGet(ReusePages.MIN_30.minutes * 60_000 + 1)
+        l.chapterPages(SOURCE, "c1")
+        assertEquals(2, calls.get())
+        l.set(ReusePagesPref, ReusePages.OFF)
+        l.chapterPages(SOURCE, "c1")
+        assertEquals(3, calls.get(), "reuse off always asks")
+        l.scope.cancel()
+    }
+
+    @Test fun aSourceWithoutPagesIsRefusedAndNothingIsCached() = runBlocking<Unit> {
+        val l = library(NO_PAGES_BUNDLE)
+        assertFailsWith<PagesUnsupported> { l.chapterPages(SOURCE, "c1") }
+        assertNull(l.db.channelCache().get(SOURCE, "c1", "pages"))
+        l.scope.cancel()
+    }
+
+    @Test fun pageProgressRoundTripsThroughHistory() = runBlocking<Unit> {
+        val l = library()
+        val c1 = chapter("c1", 1, 1.0)
+        assertEquals(0, l.resumePage(c1))
+        l.recordPageProgress(c1, 3, 20)
+        val row = l.db.history().get(SOURCE, "c1")!!
+        assertEquals(3 to 20, row.pageIndex to row.pageCount)
+        assertEquals(3L to 20L, row.positionMillis to row.durationMillis)
+        assertFalse(row.finished)
+        assertEquals(ref(1, 1.0), row.entry)
+        assertEquals(ContentType.COMIC, row.type)
+        assertEquals(3, l.resumePage(c1))
+        l.recordPageProgress(c1, 7, 20)
+        assertEquals(7, l.resumePage(c1), "the latest page wins")
+        l.scope.cancel()
+    }
+
+    @Test fun theLastPageSeenFinishesTheChapter() = runBlocking<Unit> {
+        val l = library()
+        val c1 = chapter("c1", 1, 1.0)
+        l.recordPageProgress(c1, 18, 20)
+        assertFalse(l.db.history().get(SOURCE, "c1")!!.finished, "a page near the end is not the end")
+        l.recordPageProgress(c1, 19, 20)
+        assertTrue(l.db.history().get(SOURCE, "c1")!!.finished)
+        assertEquals(0, l.resumePage(c1), "a finished chapter reopens at the start")
+        l.recordPageProgress(chapter("c2", 1, 2.0), 0, 1)
+        assertTrue(l.db.history().get(SOURCE, "c2")!!.finished, "a one-page chapter is finished at once")
+        l.scope.cancel()
+    }
+
+    @Test fun pageProgressIsNotRecordedWhileHistoryIsPaused() = runBlocking<Unit> {
+        val l = library()
+        l.set(HistoryPausedPref, true)
+        l.recordPageProgress(chapter("c1", 1, 1.0), 2, 10)
+        assertNull(l.db.history().get(SOURCE, "c1"))
+        l.scope.cancel()
+    }
+
+    @Test fun continueResumesAnUnfinishedChapterAtItsPage() = runBlocking<Unit> {
+        val l = library()
+        l.recordPageProgress(chapter("c1", 1, 1.0), 4, 20)
+        val next = l.seriesContinue(SOURCE, "cm").first()!!
+        assertEquals("c1" to true, next.item.itemId to next.resume)
+        assertEquals(ContentType.COMIC, next.item.type)
+        assertEquals(4, l.resumePage(next.item))
+        l.scope.cancel()
+    }
+
+    @Test fun continueMovesToTheNextChapterOnceTheLastPageWasSeen() = runBlocking<Unit> {
+        val l = library()
+        l.recordPageProgress(chapter("c1", 1, 1.0), 19, 20)
+        assertEquals("c2", l.seriesContinue(SOURCE, "cm").first()!!.item.itemId)
+        l.recordPageProgress(chapter("c2", 1, 2.0), 5, 5)
+        val across = l.seriesContinue(SOURCE, "cm").first()!!
+        assertEquals("c10", across.item.itemId, "into the next volume")
+        assertEquals(2, across.item.entry?.section)
+        l.recordPageProgress(chapter("c10", 2, 10.0), 8, 8)
+        assertEquals("c10.5", l.seriesContinue(SOURCE, "cm").first()!!.item.itemId, "chapter 10.5 follows 10")
+        l.recordPageProgress(chapter("c10.5", 2, 10.5), 3, 3)
+        assertNull(l.seriesContinue(SOURCE, "cm").first(), "the last chapter was read to its end")
+        l.scope.cancel()
+    }
+
+    @Test fun nextEntryWalksTheChaptersInOrder() = runBlocking<Unit> {
+        val l = library()
+        assertEquals("c2", l.nextEntry(SOURCE, ref(1, 1.0), "c1")!!.id)
+        assertEquals("c10", l.nextEntry(SOURCE, ref(1, 2.0), "c2")!!.id)
+        assertEquals("c10.5", l.nextEntry(SOURCE, ref(2, 10.0), "c10")!!.id)
+        l.scope.cancel()
+    }
+
+    @Test fun readingModeFollowsPerWorkThenSourceThenGlobal() {
+        val pick = ReadingMode.VERTICAL
+        val hint = ReadingMode.PAGED_RTL
+        val global = ReadingMode.PAGED_LTR
+        assertEquals(pick, effectiveReadingMode(pick, hint, global))
+        assertEquals(hint, effectiveReadingMode(null, hint, global))
+        assertEquals(global, effectiveReadingMode(null, null, global))
+        assertEquals(pick, effectiveReadingMode(pick, null, global))
+    }
+
+    @Test fun readingModeFlowReactsToThePrefs() = runBlocking<Unit> {
+        val l = library()
+        assertEquals(ReadingModePref.default, l.readingMode(SOURCE, "cm", null).first())
+        assertEquals(ReadingMode.PAGED_RTL, l.readingMode(SOURCE, "cm", ReadingMode.PAGED_RTL).first())
+        l.set(ReadingModePref, ReadingMode.VERTICAL)
+        assertEquals(ReadingMode.VERTICAL, l.readingMode(SOURCE, "cm", null).first())
+        assertEquals(ReadingMode.PAGED_RTL, l.readingMode(SOURCE, "cm", ReadingMode.PAGED_RTL).first(), "the source's hint beats the global default")
+        l.set(workReadingModePref(SOURCE, "cm"), ReadingMode.PAGED_LTR)
+        assertEquals(ReadingMode.PAGED_LTR, l.readingMode(SOURCE, "cm", ReadingMode.PAGED_RTL).first(), "the work's own pick beats the hint")
+        assertEquals(ReadingMode.VERTICAL, l.readingMode(SOURCE, "other", null).first(), "another work keeps the global default")
+        l.scope.cancel()
+    }
+}

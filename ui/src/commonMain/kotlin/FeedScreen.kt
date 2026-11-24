@@ -63,7 +63,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.download.key
 import io.gitlab.marcosfariasdev.tyba.core.download.acceptArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
@@ -106,6 +105,7 @@ internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.LIVE -> Res.string.type_live
     ContentType.PODCAST -> Res.string.type_podcast
     ContentType.MUSIC -> Res.string.type_music
+    ContentType.COMIC -> Res.string.type_comic
 }
 
 internal fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
@@ -256,7 +256,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                     val extras = copyExtras(item, matches, installed, icons)
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
-                                        meta = metaLine(item.creatorName, item.publishedAtMillis), compactMeta = item.creatorName,
+                                        meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
                                         actions = extras.actions,
                                         source = extras.source,
                                         creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
@@ -297,7 +297,7 @@ private fun SourceMenuChip(n: FeedNarrowing) = Box {
         leadingIcon = if (picked.isNotEmpty()) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
-    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+    DropdownMenu(open, { open = false }) {
         n.sources.forEach { s ->
             val on = s in n.picked
             DropdownMenuItem(
@@ -334,7 +334,7 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (
             RowChip("type/$t", on) {
                 FilterChip(
                     on, { onChange(scope.toggleType(t)) }, { Text(stringResource(typeLabel(t))) },
-                    leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+                    leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
                 )
             }
         },
@@ -366,7 +366,7 @@ private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFreq
         RowChip("frequency/$f", on) {
             FilterChip(
                 on, { onToggle(f) }, { Text(stringResource(f.label)) },
-                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
             )
         }
     },

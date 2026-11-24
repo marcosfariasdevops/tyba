@@ -28,7 +28,7 @@ class BackupTest {
         val g2 = lib.db.groups().insert(Group(name = "Two", position = 1))
         lib.db.groups().insert(Group(name = "All", position = 2, allChannels = true))
         lib.db.groups().addMembers(listOf(GroupMember(g1, a.source, a.creatorId), GroupMember(g2, a.source, a.creatorId), GroupMember(g2, b.source, b.creatorId)))
-        lib.db.extensions().insertRepos(listOf(Repo("http://repo", VALID_KEY)))
+        lib.db.extensions().insertRepos(listOf(Repo("https://repo/index.json", VALID_KEY)))
         lib.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         lib.db.settings().put(Setting("theme", "dark"))
         lib.db.settings().put(Setting("device.x", "1"))
@@ -81,27 +81,47 @@ class BackupTest {
         assertEquals("dark", dst.db.settings().get("theme"))
     }
 
-    @Test fun linkedCreatorsTravelAndOldBackupsHaveNone() = runTest {
+    @Test fun mediaLinksTravelWithFollowedAndUnfollowedMembers() = runTest {
         val src = testLibrary()
         fill(src)
-        val id = src.linkCreators(b.key, a.key)
-        src.renameCreator(id, "Both")
+        val gone = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "manga-av", url = "http://m", type = ContentType.COMIC)
+        val id = src.newMediaLink(b.asMember(), a.asMember())
+        src.addToMediaLink(id, gone)
+        src.renameMediaLink(id, "Both")
+        src.setMediaLinkAvatar(id, gone.key)
+        src.setPreferredSource(id, RSS_SOURCE)
         val bytes = src.exportBackup()
         val dst = testLibrary()
         dst.restoreBackup(bytes)
-        val c = dst.creatorLinks().first().creators.single()
-        assertEquals("Both", c.name)
-        assertEquals(listOf(b.key, a.key), c.keys)
-        assertEquals(b.key, c.avatarMember)
-        dst.restoreBackup(gzip("""{"version":1,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"},{"source":"rss","creatorId":"http://b","name":"B"}],"groups":[],"repos":[],"grants":[],"settings":{}}"""))
-        assertTrue(dst.db.creators().list().isEmpty())
+        val v = dst.mediaLinks().first().links.single()
+        assertEquals("Both", v.name)
+        assertEquals(listOf(b.memberKey, a.memberKey, gone.key), v.keys)
+        assertEquals(gone.key, v.avatarMember)
+        assertEquals(RSS_SOURCE, v.link.preferredSource)
+        assertEquals(listOf(true, true, false), v.members.map { it.followed })
+        val m = v.members[2].member
+        assertEquals(listOf("The manga", "manga-av", "http://m", ContentType.COMIC), listOf(m.name, m.avatar, m.url, m.type))
+        assertEquals(src.mediaLinks().first().links.single().link.createdAtMillis, v.link.createdAtMillis)
     }
 
-    @Test fun restoreDropsCreatorsWithoutTwoMembers() = runTest {
+    @Test fun backupFormatIsThree() = runTest {
+        assertEquals(3, BACKUP_VERSION)
+    }
+
+    @Test fun aLinkWithAMemberWhoseSubscriptionIsNotInTheBackupStillRestoresWhole() = runTest {
+        val dst = testLibrary()
+        dst.restoreBackup(gzip("""{"version":3,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"}],"groups":[],"repos":[],"grants":[],"settings":{},
+            "mediaLinks":[{"name":"X","createdAtMillis":4,"members":[{"source":"youtube","kind":"CHANNEL","refId":"UCa","name":"A"},{"source":"rss","kind":"CHANNEL","refId":"gone","name":"Gone"}]}]}"""))
+        val v = dst.mediaLinks().first().links.single()
+        assertEquals(listOf(true, false), v.members.map { it.followed })
+        assertEquals(2, v.members.size)
+    }
+
+    @Test fun format2CreatorsAreNotRead() = runTest {
         val dst = testLibrary()
         dst.restoreBackup(gzip("""{"version":2,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"},{"source":"rss","creatorId":"http://b","name":"B"}],"groups":[],"repos":[],"grants":[],"settings":{},
-            "creators":[{"name":"X","members":[{"source":"youtube","creatorId":"UCa"},{"source":"rss","creatorId":"gone"}]},{"name":"Y","members":[{"source":"youtube","creatorId":"UCa"},{"source":"rss","creatorId":"http://b"}]}]}"""))
-        assertEquals(listOf("Y"), dst.creatorLinks().first().creators.map { it.name })
+            "creators":[{"name":"Y","members":[{"source":"youtube","creatorId":"UCa"},{"source":"rss","creatorId":"http://b"}]}]}"""))
+        assertTrue(dst.mediaLinks().first().isEmpty())
     }
 
     @Test fun restoresBackupWithoutHistoryKey() = runTest {
@@ -172,6 +192,27 @@ class BackupTest {
         assertEquals(setOf("A", "B"), dst.db.subscriptions().list().map { it.name }.toSet())
         assertEquals(listOf("One", "Two", "All"), dst.db.groups().list().map { it.name })
         assertNull(dst.db.settings().get("stale"))
+    }
+
+    @Test fun restoreKeepsFeedItemsOfKeptSubscriptions() = runTest {
+        val src = testLibrary()
+        src.db.subscriptions().insertIgnore(listOf(a.copy(name = "Renamed")))
+        val dst = testLibrary()
+        dst.db.subscriptions().insertIgnore(listOf(a, b))
+        dst.db.feed().upsertAll(listOf(
+            FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
+            FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
+        ))
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })
+        assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
+    }
+
+    @Test fun encodeRefusesWhatRestoreWouldRefuse() = runTest {
+        val lib = testLibrary()
+        fill(lib)
+        val backup = lib.previewRestore(lib.exportBackup()).backup
+        assertFailsWith<BackupRejected> { encodeBackup(backup, maxBytes = 10) }
     }
 
     @Test fun rejectsBadInput() = runTest {

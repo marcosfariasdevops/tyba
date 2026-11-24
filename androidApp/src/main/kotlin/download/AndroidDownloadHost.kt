@@ -82,11 +82,11 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
                 muxer.writeSampleData(tracks[i], buf, info)
                 e.advance()
             }
+            muxer.stop()
         } catch (t: Throwable) {
             out.delete()
             throw t
         } finally {
-            runCatching { muxer?.stop() }
             runCatching { muxer?.release() }
             ex.forEach { it.release() }
         }

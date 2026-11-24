@@ -1,0 +1,42 @@
+# ADR 0069: a comic opens in the reader from its series page. Fixture Comic hints right to left; on a wide window the paged modes pair
+# pages into spreads (the cover and the wide scan alone, the earlier page on the right). Leave, Continue lands on the same screen;
+# past the last page the next chapter opens.
+size desktop
+seed showcase
+click Browse
+click Sections
+click Comics
+card Fixture Comic
+expect Read Vol. 1 Ch. 1
+shot series-page
+click Read Vol. 1 Ch. 1
+wait 1500
+shot cover-alone
+key Left           # right to left: the left arrow turns forward
+wait 1000
+shot page-2
+key Left
+wait 1000
+shot wide-scan-alone
+key Left
+wait 1000
+shot spread-rtl
+desc Close the reader
+wait 1000
+expect Continue Vol. 1 Ch. 1
+shot series-continue
+click Continue Vol. 1 Ch. 1
+wait 1500
+shot resumed-on-the-spread
+key End
+wait 1000
+shot last-page
+key Left           # past the last page
+wait 2000
+shot next-chapter
+key Left
+wait 1000
+desc Close the reader
+library History
+expect-card Chapter 2
+shot history-page-progress   # the rows read "Fixture Comic · Vol. 1 Ch. 2 · p. 2/4"

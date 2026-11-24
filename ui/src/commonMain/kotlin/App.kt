@@ -71,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,7 +83,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.toRoute
 import androidx.navigation.compose.NavHost
@@ -104,6 +104,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.ui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreen
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,13 +143,7 @@ private val Destination.label: StringResource get() = when (this) {
 /** [NavStack] over the app's `NavController`. */
 private class NavControllerStack(private val nav: NavHostController) : NavStack {
     override val top: Any? get() = nav.currentBackStackEntry?.let { e ->
-        val d = e.destination
-        when {
-            d.hasRoute<ChannelRoute>() -> e.toRoute<ChannelRoute>()
-            d.hasRoute<CreatorRoute>() -> e.toRoute<CreatorRoute>()
-            d.hasRoute<RemotePlaylistRoute>() -> e.toRoute<RemotePlaylistRoute>()
-            else -> d.route
-        }
+        pushedKinds.firstNotNullOfOrNull { it.routeOf(e) } ?: e.destination.route
     }
     override val topId: Any? get() = nav.currentBackStackEntry?.id
 
@@ -201,17 +196,22 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             return@TybaTheme
         }
         val nowPlaying by player.controller.nowPlaying.collectAsState()
+        val overlays = remember(player) { Overlays(player) }
         val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
         val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
         val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
         val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
         // why: recomposes on every back-stack change, which the navigator hears about below
         nav.currentBackStackEntryAsState().value
-        val navigator = rememberSaveable(nav, player, saver = listSaver(
+        val navigator = rememberSaveable(nav, overlays, saver = listSaver(
             save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-            restore = { Navigator(NavControllerStack(nav), player::expanded, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf)) },
-        )) { Navigator(NavControllerStack(nav), player::expanded) }
+            restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf)) },
+        )) { Navigator(NavControllerStack(nav), overlays) }
         navigator.onStackChanged()
+        DisposableEffect(player, navigator) {
+            player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
+            onDispose { player.showSeries = {} }
+        }
         // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
         val screen = nav.currentBackStackEntry?.destination?.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')?.removeSuffix("Route")?.replaceFirstChar { it.lowercaseChar() }
         LaunchedEffect(screen) { if (screen != null) Diagnostics.mark("screen $screen") }
@@ -244,15 +244,15 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                 if (KeyRecording.active) return@onPreviewKeyEvent false
                 // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
                 if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
-                    player.expanded = false
+                    overlays.closeAll()
                     navigator.select(Destination.Browse)
                     search.requestFocus()
                     return@onPreviewKeyEvent true
                 }
-                val action = e.appShortcut(typing || player.expanded, keymap) ?: return@onPreviewKeyEvent false
-                val go = { d: Destination -> player.expanded = false; navigator.select(d) }
+                val action = e.appShortcut(typing || overlays.anyOpen, keymap) ?: return@onPreviewKeyEvent false
+                val go = { d: Destination -> overlays.closeAll(); navigator.select(d) }
                 when (action) {
-                    AppShortcut.OpenSettings -> { player.expanded = false; navigator.openSettings() }
+                    AppShortcut.OpenSettings -> { overlays.closeAll(); navigator.openSettings() }
                     AppShortcut.GoFeed -> go(Destination.Feed)
                     AppShortcut.GoLibrary -> go(Destination.Library)
                     AppShortcut.GoBrowse -> go(Destination.Browse)
@@ -307,17 +307,18 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                                 composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
                                 composable(Routes.BROWSE) { BrowseScreen(library, search) }
                                 composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                                composable<CreatorRoute> { entry -> CreatorScreen(library, entry.toRoute(), onBack = back) }
+                                composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
+                                composable<MediaLinkRoute> { entry -> MediaLinkScreen(library, entry.toRoute(), onBack = back) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
                                 composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
                             }
                         }
-                        // why: the app's one snackbar sits above the mini-player and the bottom bar; while the player is expanded it is drawn above the player instead
-                        if (!player.expanded) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
+                        // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
+                        if (!overlays.anyOpen) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
                         if (floatingPlayer) FloatingPlayer(player, Modifier)
                     }
-                    if (!floatingPlayer && nowPlaying != null && !player.expanded) MiniPlayer(player)
+                    if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
                 }
             }
             CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides desktop, LocalTray provides tray, LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides window, LocalLock provides lockUi) {
@@ -363,11 +364,13 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
                     }
                 }
                 if (player.expanded && nowPlaying != null) {
-                    BackHandler(enabled = true) { player.expanded = false }
+                    BackHandler(enabled = true) { overlays.closeAll() }
                     ExpandedPlayer(player, window != null)
                     // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
                 }
+                // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
+                ReaderScreen(player)
             }
         }
     }

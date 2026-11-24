@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.RectangleShape
 import io.gitlab.marcosfariasdev.tyba.ui.LocalKeymap
+import io.gitlab.marcosfariasdev.tyba.ui.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
@@ -44,25 +45,20 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.DockedEdge
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import io.gitlab.marcosfariasdev.tyba.ui.SidePaneAnchors
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberDragToResizeState
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -168,6 +164,7 @@ import androidx.compose.material.icons.filled.SpeakerNotesOff
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.ui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -392,59 +389,51 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
             // why: the width the panel was dragged to stays for the next video and the next session
             val panelWidth = rememberPref(player.library, PlayerPanelWidthPref)
-            val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = PlayerPaneAnchors, initialAnchoredIndex = panelWidth.value.coerceIn(PlayerPaneAnchors.indices))
+            val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = SidePaneAnchors, initialAnchoredIndex = panelWidth.value.coerceIn(SidePaneAnchors.indices))
             LaunchedEffect(expansion) {
-                snapshotFlow { expansion.currentAnchor }.collect { a -> PlayerPaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set) }
+                snapshotFlow { expansion.currentAnchor }.collect { a -> SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set) }
             }
-            // why: ADR 0066, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
+            // why: ADR 0073, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
             val framed = !fullscreen
             Column(Modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
                 if (framed) { if (titleBar) WindowButtonStrip() else Spacer(Modifier.height(Spacing.sm)) }
-                SupportingPaneScaffold(
+                SidePaneScaffold(
                     directive = directive,
                     value = paneValue,
+                    tag = "player",
+                    sideTag = null,
                     modifier = Modifier.weight(1f).then(if (framed) Modifier.padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm) else Modifier),
-                    mainPane = {
-                        AnimatedPane(Modifier.testTag("player-main-pane")) {
-                            // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
-                            BoxWithConstraints(Modifier.fillMaxSize()) {
-                                if (fullscreen) video(Modifier.fillMaxSize())
-                                else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
-                                    val inner = Spacing.md
-                                    val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
-                                    // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
-                                    val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
-                                    SideEffect { sheetHeight = below }
-                                    val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
-                                    Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
-                                        if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
-                                    }
+                    expansion = expansion,
+                    sideModifier = {
+                        if (!multiPane) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
+                        else Modifier.preferredWidth(Sizes.sidePanel)
+                    },
+                    sideDragToResize = if (!multiPane) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
+                    main = {
+                        // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            if (fullscreen) video(Modifier.fillMaxSize())
+                            else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
+                                val inner = Spacing.md
+                                val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
+                                // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
+                                val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
+                                SideEffect { sheetHeight = below }
+                                val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
+                                Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
+                                    if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
                                 }
                             }
                         }
                     },
-                    supportingPane = {
+                    side = {
                         val levitated = !multiPane
-                        AnimatedPane(
-                            if (levitated) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
-                            else Modifier.preferredWidth(Sizes.sidePanel),
-                            dragToResizeHandle = if (levitated) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
-                        ) {
-                            Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
-                                BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
-                                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
-                                }
+                        Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
+                            BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
+                                if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
                             }
                         }
-                    },
-                    paneExpansionState = expansion,
-                    paneExpansionDragHandle = { state ->
-                        val interaction = remember { MutableInteractionSource() }
-                        VerticalDragHandle(
-                            Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("player-pane-handle"),
-                            interactionSource = interaction,
-                        )
                     },
                 )
             }
@@ -463,12 +452,6 @@ private val MainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAda
 private val PanelClosed = listOf(ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Main))
 private val PanelOpen = PanelClosed + ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Supporting)
 
-// why: the side panel's width snaps to its narrowest, a middle width, or its widest
-private val PlayerPaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanel),
-    PaneExpansionAnchor.Offset.fromEnd(480.dp),
-    PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
-)
 
 // why: a timestamp tapped in the description or a comment sits far below the video, so the page returns to it
 private fun seekAndScrollTop(seek: (Long) -> Unit, page: ScrollState, scope: CoroutineScope, reduce: Boolean): (Long) -> Unit = { ms ->
@@ -599,7 +582,7 @@ private fun Controls(
                     .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // why: ADR 0066, the back arrow sits before the title on the video's bar; in fullscreen it is the collapse arrow, as the page is not in sight
+                // why: ADR 0073, the back arrow sits before the title on the video's bar; in fullscreen it is the collapse arrow, as the page is not in sight
                 IconButton(onCollapse) {
                     if (fullscreen) Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
                     else Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
@@ -754,6 +737,7 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
     Column(modifier.padding(top = Spacing.md)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ?: entryLabel(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val d = n.detail
         // why: ADR 0058, views, date and category sit under the channel's name, so the description card holds only the description
@@ -773,7 +757,7 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
         ) else if (facts.isNotEmpty()) Text(facts, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
         val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
-        // why: ADR 0066, both tabs show from the start and fill in as their content arrives, so the buttons never pop in late
+        // why: ADR 0073, both tabs show from the start and fill in as their content arrives, so the buttons never pop in late
         val descriptionPending = d == null && n.error == null
         val below = comments.below
         val tabs = listOfNotNull(DetailsTab.DESCRIPTION, DetailsTab.COMMENTS.takeIf { below != null || comments.belowPending })

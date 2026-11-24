@@ -5,6 +5,7 @@
   const BASE = "https://fake-channel.example.com/";
   const T0 = 1763300000000, HOUR = 3600000;
   const FC = { id: "fc-full", name: "Fake Channel" };
+  const FCC = { id: "fc-clips", name: "Fake Channel Clips" };
   const MEMBERS = "Join this channel to get access to members-only content";
 
   const video = (id, title, i, extra) => Object.assign({
@@ -12,6 +13,8 @@
     thumbnail: BASE + "thumb/" + id + ".jpg", durationSeconds: 300 + i * 61, publishedAtMillis: T0 - i * HOUR,
   }, extra || {});
 
+  // why: a clips channel with its own uploads, so a media link can group it with another channel
+  const clips = () => [1, 2, 3, 4].map((n) => video("ck" + n, "Clip " + n, n, { creator: FCC }));
   const uploads = (cursor) => cursor === "p2"
     ? { items: [7, 8, 9].map((n) => video("up" + n, "Upload " + n, n)) }
     : { items: [1, 2, 3, 4, 5, 6].map((n) => video("up" + n, "Upload " + n, n, n === 2 || n === 5 ? { membersOnly: true } : {})), nextCursor: "p2" };
@@ -34,12 +37,71 @@
 
   const creators = {
     "fc-full": { id: "fc-full", name: "Fake Channel", url: BASE + "c/fc-full", avatar: BASE + "avatar.jpg", banner: BASE + "banner.jpg",
-      description: "A fixture channel with every tab.", subscribers: 1250000, tabs: ["videos", "shorts", "live", "playlists", "community"] },
+      description: "A fixture channel with every tab.", subscribers: 1250000, tabs: ["videos", "shorts", "live", "playlists", "community"],
+      externalIds: { youtube: "UCfixture0000000000000001" } },
     "fc-plain": { id: "fc-plain", name: "Plain Channel", url: BASE + "c/fc-plain", avatar: BASE + "avatar.jpg", description: "No tabs reported.", subscribers: 1000 },
+    "fc-clips": { id: "fc-clips", name: "Fake Channel Clips", url: BASE + "c/fc-clips", avatar: BASE + "avatar.jpg", description: "Short clips from Fake Channel.", subscribers: 2500 },
     "fc-shorts": { id: "fc-shorts", name: "Shorts Only", url: BASE + "c/fc-shorts", avatar: BASE + "avatar.jpg", subscribers: 5000, tabs: ["shorts"] },
   };
 
+  // Video series: sr1 is the show; sr2 is titled exactly like the comic cm1 below, so media links can group a video series with a comic.
+  const SHOWS = {
+    sr1: { id: "sr1", title: "Fixture Show", description: "A fixture series with two seasons.", genres: ["Comedy", "Fixture"], banner: true,
+      sections: [{ id: "s1", title: "Season 1", number: 1, entryCount: 4 }, { id: "s2", title: "Season 2", number: 2, entryCount: 3 }] },
+    sr2: { id: "sr2", title: "Fixture Comic", description: "A fixture video series that shares its title with the comic.", genres: ["Fixture"],
+      sections: [{ id: "s1", title: "Season 1", number: 1, entryCount: 3 }, { id: "s2", title: "Season 2", number: 2, entryCount: 2 }] },
+  };
+  const SHOW = SHOWS.sr1;
+  const episode = (show, s, e) => video(show.id + "-s" + s + "e" + e, "Episode " + e, (2 - s) * 10 + (5 - e), {
+    entry: { seriesId: show.id, seriesTitle: show.title, sectionId: "s" + s, section: s, number: e },
+  });
+  const sectionEntries = (show, sectionId) => {
+    const section = show.sections.find((x) => x.id === sectionId);
+    if (!section) throw new Error("fake-channel: no section " + sectionId);
+    return Array.from({ length: section.entryCount }, (_, i) => episode(show, section.number, i + 1));
+  };
+  const showCard = (show) => ({ id: show.id, type: "video", kind: "series", title: show.title, url: BASE + "show/" + show.id, thumbnail: BASE + "thumb/" + show.id + ".jpg", creator: FC });
+
+  // Comics: two works. cm1 is paged right to left with two volumes; cm2 sets no readingMode (the host default) and is one long strip.
+  // COMIC is the one prefix the screenshot seed rewrites to the local page images it generates (testing/ComicPages.kt); keep it a literal.
+  const COMIC = "https://fake-channel.example.com/comic/";
+  const COMICS = {
+    cm1: { id: "cm1", title: "Fixture Comic", readingMode: "paged-rtl", externalIds: { mal: "1" }, description: "A fixture comic: two volumes, a double-page spread, chapter 10.5.",
+      sections: [{ id: "v1", title: "Volume 1", number: 1, entryCount: 3 }, { id: "v2", title: "Volume 2", number: 2, entryCount: 3 }],
+      chapters: { v1: [1, 2, 3], v2: [10, 10.5, 11] } },
+    cm2: { id: "cm2", title: "Fixture Webtoon", description: "A fixture webtoon: one section, one tall strip per chapter.",
+      sections: [{ id: "w1", title: "Season 1", number: 1, entryCount: 2 }], chapters: { w1: [1, 2] } },
+  };
+  const comicChapter = (comic, sectionId, n) => {
+    const section = comic.sections.find((x) => x.id === sectionId);
+    return { id: comic.id + "-c" + n, type: "comic", title: "Chapter " + n, url: BASE + "comic/" + comic.id + "/" + n, creator: FC,
+      thumbnail: COMIC + "page-1.png", publishedAtMillis: T0 - (50 - n) * HOUR,
+      entry: { seriesId: comic.id, seriesTitle: comic.title, sectionId, section: section.number, number: n } };
+  };
+  const comicCard = (comic) => ({ id: comic.id, type: "comic", kind: "series", title: comic.title, url: BASE + "comic/" + comic.id, thumbnail: COMIC + "page-1.png", creator: FC });
+  // page images by name: page-N 1000x1500, small 900x1400, spread 2000x1500 (a double-page scan), strip 800x12000, tail 800x1600
+  const IMG = { "page-1": [1000, 1500], "page-2": [1000, 1500], "page-3": [1000, 1500], "page-4": [1000, 1500], "page-5": [1000, 1500], "page-6": [1000, 1500],
+    small: [900, 1400], spread: [2000, 1500], strip: [800, 12000], tail: [800, 1600] };
+  const PAGES = {
+    "cm1-c1": ["page-1", "page-2", "spread", "page-3", "small", "page-4"],
+    "cm1-c2": ["page-5", "page-6", "page-1", "page-2"],
+    "cm1-c3": ["page-3", "spread", "page-4"],
+    "cm1-c10": ["page-1", "page-2", "page-3"],
+    "cm1-c10.5": ["page-4", "page-5"],
+    "cm1-c11": ["page-6", "small", "page-1"],
+    "cm2-c1": ["strip", "tail"],
+    "cm2-c2": ["strip", "strip", "tail"],
+  };
+
   const find = (id) => {
+    const ch = /^(cm\d+)-c([\d.]+)$/.exec(id);
+    if (ch && COMICS[ch[1]]) {
+      const comic = COMICS[ch[1]], sectionId = Object.keys(comic.chapters).find((k) => comic.chapters[k].includes(Number(ch[2])));
+      if (sectionId) return comicChapter(comic, sectionId, Number(ch[2]));
+    }
+    const ep = /^(sr\d+)-s(\d+)e(\d+)$/.exec(id);
+    if (ep && SHOWS[ep[1]]) return episode(SHOWS[ep[1]], Number(ep[2]), Number(ep[3]));
+    if (/^ck\d+$/.test(id)) return video(id, "Clip " + id.slice(2), Number(id.slice(2)), { creator: FCC });
     const m = /^(up|sh|lv|pv|rel|search)(\d+)$/.exec(id);
     return m ? video(id, "Item " + id, Number(m[2])) : video(id, "Item " + id, 1);
   };
@@ -86,7 +148,7 @@
       if (!creators[id]) throw new Error("gone");
       return creators[id];
     },
-    uploads: (id, cursor) => uploads(cursor),
+    uploads: (id, cursor) => id === "fc-clips" ? { items: clips() } : uploads(cursor),
     tabItems(id, tab, cursor) {
       if (tab === "shorts") return { items: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => video("sh" + n, "Short " + n, n, { durationSeconds: 15 + n * 5 })) };
       if (tab === "live") {
@@ -103,11 +165,20 @@
     }) }),
     playlist: (id, cursor) => ({ items: [1, 2, 3].map((n) => video("pv" + n, "Playlist video " + n, n, n === 2 ? { membersOnly: true } : {})) }),
     posts: (id, cursor) => posts(cursor),
-    feeds: () => [{ id: "trending", title: "Trending" }, { id: "recent", title: "Recent" }, { id: "views", title: "Most viewed" }],
-    feed: (cursor, section) => cursor === "p2"
+    feeds: () => [{ id: "trending", title: "Trending" }, { id: "recent", title: "Recent" }, { id: "views", title: "Most viewed" }, { id: "episodes", title: "Latest episodes" }, { id: "comics", title: "Comics" }, { id: "shows", title: "Shows" }, { id: "clips", title: "Clips" }],
+    feed: (cursor, section) => section === "episodes"
+      ? { items: [showCard(SHOW), ...sectionEntries(SHOW, "s2").reverse()] }
+      : section === "shows"
+      ? { items: [showCard(SHOWS.sr2)] }
+      : section === "clips"
+      ? { items: clips() }
+      : section === "comics"
+      ? { items: [comicCard(COMICS.cm1), comicCard(COMICS.cm2)] }
+      : cursor === "p2"
       ? { items: [7, 8, 9].map((n) => video(section + n, "More " + section + " " + n, n)) }
       : { items: [1, 2, 3, 4, 5, 6].map((n) => video(section + n, (section === "recent" ? "New upload " : section === "views" ? "Most viewed " : "Trending ") + n, n)), nextCursor: "p2" },
-    search: (query, cursor) => ({ items: [1, 2, 3, 4].map((n) => video("search" + n, query + " " + n, n, {
+    // why: "clips" finds the clips channel, "Fixture Comic" finds three works with one title (comic, video series, and the mirror in fake-sources)
+    search: (query, cursor) => /clips/i.test(query) ? { items: clips() } : /fixture comic/i.test(query) ? { items: [comicCard(COMICS.cm1), showCard(SHOWS.sr2)] } : ({ items: [1, 2, 3, 4].map((n) => video("search" + n, query + " " + n, n, {
       creator: { id: "fc-shorts", name: "Shorts Only" }, membersOnly: n === 3,
     })) }),
     detail: (id) => ({
@@ -115,6 +186,31 @@
       chapters: [{ title: "Intro", startSeconds: 0 }, { title: "Main part", startSeconds: 95 }, { title: "Wrap-up", startSeconds: 380 }],
       related: [1, 2, 3, 4, 5, 6].map((n) => video("rel" + n, "Related video " + n, n, n === 4 || n === 5 ? { creator: { id: "fc-shorts", name: "Shorts Only" } } : {})).filter((v) => v.id !== id),
     }),
+    series(id) {
+      if (COMICS[id]) {
+        const c = COMICS[id];
+        return Object.assign({ id: c.id, title: c.title, url: BASE + "comic/" + c.id, poster: COMIC + "page-1.png", description: c.description,
+          genres: ["Fixture"], year: 2025, ongoing: true, creator: FC, type: "comic", sections: c.sections }, c.readingMode ? { readingMode: c.readingMode } : {},
+          c.externalIds ? { externalIds: c.externalIds } : {});
+      }
+      const show = SHOWS[id];
+      if (!show) throw new Error("fake-channel: no series " + id);
+      return Object.assign({ id: show.id, title: show.title, url: BASE + "show/" + show.id, poster: BASE + "thumb/" + show.id + ".jpg" }, show.banner ? { banner: BASE + "banner.jpg" } : {},
+        { description: show.description, genres: show.genres, year: 2025, ongoing: true, creator: FC, sections: show.sections });
+    },
+    section(seriesId, sectionId, cursor) {
+      if (COMICS[seriesId]) {
+        const comic = COMICS[seriesId];
+        if (!comic.chapters[sectionId]) throw new Error("fake-channel: no section " + sectionId);
+        return { items: comic.chapters[sectionId].map((n) => comicChapter(comic, sectionId, n)) };
+      }
+      if (!SHOWS[seriesId]) throw new Error("fake-channel: no series " + seriesId);
+      return { items: sectionEntries(SHOWS[seriesId], sectionId) };
+    },
+    pages(itemId) {
+      if (!PAGES[itemId]) throw new Error("fake-channel: no pages for " + itemId);
+      return { images: PAGES[itemId].map((name) => ({ url: COMIC + name + ".png", width: IMG[name][0], height: IMG[name][1] })), headers: { Referer: BASE } };
+    },
     // a sponsor block across the Intro/Main part boundary (95 s): the seek bar colours it in both chapters
     segments: (source, itemId, url) => [{ startSeconds: 80, endSeconds: 140, category: "sponsor" }],
     chat(id) {

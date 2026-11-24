@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.extension
 
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.QuickJsException
+import com.dokar.quickjs.QuickJsInterruptedException
 import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
@@ -15,14 +16,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
+import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -126,9 +130,14 @@ public class ExtensionRuntime private constructor(
     public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
 
     private suspend fun implements(fn: String): Boolean = withContext(dispatcher) {
-        js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+        try {
+            js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+        } catch (e: QuickJsInterruptedException) {
+            throw ExtensionRejected("${manifest.id}.$fn timed out")
+        }
     }
-    public suspend fun creator(id: String): Creator = call("creator", JsonPrimitive(id))
+    public suspend fun creator(id: String): Creator =
+        call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
     public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
     public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {
         require(tab == CreatorTab.SHORTS || tab == CreatorTab.LIVE) { "tabItems: $tab is not a paged item tab" }
@@ -151,6 +160,16 @@ public class ExtensionRuntime private constructor(
         else call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
     // why: extensions before API 1.20.0 lack suggestions; they offer none
     public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
+    // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
+    public suspend fun hasSeries(): Boolean = implements("series")
+    public suspend fun series(id: String): Series =
+        call<Series>("series", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null): Page<Item> =
+        call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js())
+    // why: extensions before API 1.26.0 lack pages; their items have no page images
+    public suspend fun hasPages(): Boolean = implements("pages")
+    /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
+    public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
@@ -181,6 +200,9 @@ public class ExtensionRuntime private constructor(
             withTimeoutOrNull(callTimeoutMillis) {
                 try {
                     js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+                } catch (e: QuickJsInterruptedException) {
+                    // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
+                    throw ExtensionRejected("${manifest.id}.$fn timed out")
                 } catch (e: QuickJsException) {
                     if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
                     throw e
@@ -223,6 +245,7 @@ public class ExtensionRuntime private constructor(
             val responses = PendingResponses()
             try {
                 js.memoryLimit = MEMORY_LIMIT
+                js.evaluationTimeoutMillis = callTimeoutMillis
                 js.define("__host") {
                     asyncFunction("fetch") { args ->
                         responses.put(lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))))
@@ -236,7 +259,11 @@ public class ExtensionRuntime private constructor(
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
-                js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                try {
+                    js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                } catch (e: QuickJsInterruptedException) {
+                    throw ExtensionRejected("${ext.manifest.id}: load timed out")
+                }
                 return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images)
             } catch (e: Throwable) {
                 js.close()

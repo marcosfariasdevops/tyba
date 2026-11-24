@@ -1,0 +1,42 @@
+# ADR 0070: add a series to the library from its page, mark an episode watched (progress and status follow), see it in Library's lists and Statistics.
+size phone
+seed showcase
+click Library
+desc Back
+expect Tracking
+shot library-empty-lists
+click Browse
+click Sections
+click Latest episodes
+card Fixture Show
+expect Add to library
+shot series-add
+click Add to library
+expect Score
+shot dialog
+slide score-slider 8
+expect Very good
+click Save
+expect Follow Fixture Show
+click Subscribe
+expect Plan to watch · 0/7 · Following
+shot series-tracked
+desc More
+shot episode-menu
+click Mark as watched
+expect Watching · 1/7 · Following
+shot series-progress
+click Watching · 1/7 · Following
+click Watching
+click Watched
+shot dialog-watched
+click Save
+expect Watched · 1/7 · Following
+click Library
+click Watched
+expect-card Fixture Show
+shot library-watched
+desc Statistics
+expect Mean score
+expect Lists
+shot stats

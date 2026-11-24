@@ -63,6 +63,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.searching
 import io.gitlab.marcosfariasdev.tyba.core.library.view
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import androidx.compose.material.icons.filled.Link
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CoroutineScope
@@ -270,15 +272,18 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 internal fun LazyGridScope.sourcedItems(
     list: List<SourcedItem>, layout: GridLayout, subs: List<Subscription>, names: Map<String, String>, icons: Map<String, ByteArray>,
     onSubscribe: (Pair<String, CreatorRef>) -> Unit,
-) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { (source, item, sourceId) ->
+) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
+    val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
     val player = LocalPlayerUi.current
+    var linking by remember { mutableStateOf(false) }
+    val seriesMember = if (item.kind == ItemKind.SERIES) sourced.asMember() else null
     val creator = item.creator
     val subscribed = creator != null && subs.any { it.source == source && it.creatorId == creator.id }
     val play = remember(item, source, sourceId) { item.toPlayItem(source, sourceId) }
     MediaEntry(
         play, { player.open(play) }, layout,
-        meta = metaLine(creator?.name, item.publishedAtMillis), compactMeta = creator?.name,
+        meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
         actions = listOfNotNull(
             creator?.let {
                 ItemAction(
@@ -287,8 +292,10 @@ internal fun LazyGridScope.sourcedItems(
                     enabled = !subscribed,
                 ) { onSubscribe(source to it) }
             },
+            seriesMember?.let { ItemAction(stringResource(Res.string.media_link_menu), Icons.Default.Link) { linking = true } },
         ),
         source = SourceBadge(names[key] ?: source, icons[key]),
         creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
     )
+    if (linking && seriesMember != null) AddToMediaLinkPicker(player.library, seriesMember) { linking = false }
 }

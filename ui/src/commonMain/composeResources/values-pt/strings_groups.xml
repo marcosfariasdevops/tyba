@@ -66,4 +66,6 @@
     <string name="groups_channel_search">Buscar canais</string>
     <string name="groups_selected_count">%1$d selecionados</string>
     <string name="groups_channels_none">Nenhum canal encontrado</string>
+    <string name="groups_media_links">Links de mídia</string>
+    <string name="groups_media_links_hint">Marcar um coloca no grupo os membros que você segue</string>
 </resources>

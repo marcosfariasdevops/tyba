@@ -149,6 +149,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 .sortedWith(compareBy<Change>({ Tables.applyRank(it.table) }, { it.seq }))
             rejected += changes.size - known.size
             for (ch in ordered) {
+                if (ch.ts > clock() + MAX_FUTURE_MILLIS) { rejected++; continue }
                 val cols = columns(this, ch.table)
                 val pk = runCatching { normalizedPk(this, cols, ch.pk) }.getOrNull()
                 if (pk == null) { rejected++; continue }
@@ -158,6 +159,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     continue
                 }
                 if (!accepts(this, ch, pk)) { rejected++; continue }
+                // why: accepts() vets the claimed key, but the upsert writes the key columns from the row, so the two must agree
+                if (!ch.deleted && rowKey(this, cols, ch.row ?: "{}") != pk) { rejected++; continue }
                 val row = if (ch.deleted) {
                     usePrepared("DELETE FROM ${quoted(ch.table)} WHERE ${pkMatch(cols, prefix = "")}") { st -> st.bindText(1, pk); st.step() }
                     null
@@ -194,6 +197,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         return c.usePrepared("SELECT json_array(" + cols.pk.indices.joinToString { "json_extract(?1, '$[$it]')" } + ")") { st -> st.bindText(1, pk); st.step(); st.getText(0) }
     }
 
+    private suspend fun rowKey(c: PooledConnection, cols: Columns, row: String): String? =
+        c.usePrepared("SELECT json_array(" + cols.pk.joinToString { "json_extract(?1, '$.${quoted(it)}')" } + ")") { st -> st.bindText(1, row); st.step(); st.getText(0) }
+
     private suspend fun removeOrphans(c: PooledConnection): Int {
         val orphans = c.usePrepared("PRAGMA foreign_key_check") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
         orphans.distinct().forEach { (table, rowid) -> c.usePrepared("DELETE FROM ${quoted(table)} WHERE rowid = ?1") { st -> st.bindLong(1, rowid); st.step() } }
@@ -212,7 +218,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val pinned = repoKey(c, url) ?: return true
                 pinned == ch.row?.let { rowParser.parseToJsonElement(it).jsonObject["publicKey"]?.jsonPrimitive?.contentOrNull }
             }
-            "extensions" -> ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true
+            "extensions" -> {
+                // why: a manual install stays on its device (ADR 0028), so a peer's row or deletion for its id is ignored
+                val local = c.usePrepared("SELECT 1 FROM extensions WHERE id = ?1 AND repoUrl = ?2") { st -> st.bindText(1, key[0].jsonPrimitive.content); st.bindText(2, io.gitlab.marcosfariasdev.tyba.core.extension.LOCAL_REPO); st.step() }
+                !local && (ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true)
+            }
             else -> true
         }
     }
@@ -236,5 +246,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     internal suspend fun logged(table: String, pk: String): SyncLogEntry? = dao.entry(table, pk)
 }
+
+// why: a peer's timestamp raises this device's clock for good, so one far in the future would make every later local edit lose
+internal const val MAX_FUTURE_MILLIS: Long = 24L * 60 * 60 * 1000
 
 public const val TOMBSTONE_MAX_AGE_MILLIS: Long = 90L * 24 * 60 * 60 * 1000

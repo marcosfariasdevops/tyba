@@ -1,0 +1,125 @@
+{
+    "call": "detail",
+    "args": [
+        "sr1-s2e1"
+    ],
+    "exchanges": [],
+    "output": {
+        "item": {
+            "id": "sr1-s2e1",
+            "type": "video",
+            "title": "Episode 1",
+            "url": "https://fake-channel.example.com/watch/sr1-s2e1",
+            "creator": {
+                "id": "fc-full",
+                "name": "Fake Channel"
+            },
+            "thumbnail": "https://fake-channel.example.com/thumb/sr1-s2e1.jpg",
+            "durationSeconds": 544,
+            "publishedAtMillis": 1763285600000,
+            "entry": {
+                "seriesId": "sr1",
+                "seriesTitle": "Fixture Show",
+                "sectionId": "s2",
+                "section": 2,
+                "number": 1.0
+            }
+        },
+        "description": "Fixture item",
+        "views": 1234,
+        "chapters": [
+            {
+                "title": "Intro",
+                "startSeconds": 0.0
+            },
+            {
+                "title": "Main part",
+                "startSeconds": 95.0
+            },
+            {
+                "title": "Wrap-up",
+                "startSeconds": 380.0
+            }
+        ],
+        "related": [
+            {
+                "id": "rel1",
+                "type": "video",
+                "title": "Related video 1",
+                "url": "https://fake-channel.example.com/watch/rel1",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel1.jpg",
+                "durationSeconds": 361,
+                "publishedAtMillis": 1763296400000
+            },
+            {
+                "id": "rel2",
+                "type": "video",
+                "title": "Related video 2",
+                "url": "https://fake-channel.example.com/watch/rel2",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel2.jpg",
+                "durationSeconds": 422,
+                "publishedAtMillis": 1763292800000
+            },
+            {
+                "id": "rel3",
+                "type": "video",
+                "title": "Related video 3",
+                "url": "https://fake-channel.example.com/watch/rel3",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel3.jpg",
+                "durationSeconds": 483,
+                "publishedAtMillis": 1763289200000
+            },
+            {
+                "id": "rel4",
+                "type": "video",
+                "title": "Related video 4",
+                "url": "https://fake-channel.example.com/watch/rel4",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel4.jpg",
+                "durationSeconds": 544,
+                "publishedAtMillis": 1763285600000
+            },
+            {
+                "id": "rel5",
+                "type": "video",
+                "title": "Related video 5",
+                "url": "https://fake-channel.example.com/watch/rel5",
+                "creator": {
+                    "id": "fc-shorts",
+                    "name": "Shorts Only"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel5.jpg",
+                "durationSeconds": 605,
+                "publishedAtMillis": 1763282000000
+            },
+            {
+                "id": "rel6",
+                "type": "video",
+                "title": "Related video 6",
+                "url": "https://fake-channel.example.com/watch/rel6",
+                "creator": {
+                    "id": "fc-full",
+                    "name": "Fake Channel"
+                },
+                "thumbnail": "https://fake-channel.example.com/thumb/rel6.jpg",
+                "durationSeconds": 666,
+                "publishedAtMillis": 1763278400000
+            }
+        ]
+    }
+}

@@ -2,7 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,13 +28,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.core.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.core.library.progress
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.ui.Terms
+import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
+import io.gitlab.marcosfariasdev.tyba.ui.playRes
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -43,6 +53,52 @@ internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) -
     stringResource(if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.episodes_position else Res.string.parts_position, i, c)
 }
 
+/** True when the side panel lists a section's entries: an entry with no parts whose section has 2+ of them. */
+internal fun showsEntries(n: NowPlaying): Boolean = partPosition(n) == null && n.entries.size >= 2
+
+@Composable
+internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier) {
+    val playLabel = stringResource(Terms.of(n.item.type).entry.playRes())
+    val list = rememberLazyListState()
+    // why: opening the tab lands on the entry playing now, not the first one
+    LaunchedEffect(Unit) { n.entryIndex?.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
+    LazyColumn(modifier, list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
+        itemsIndexed(n.entries, key = { _, e -> e.id }) { i, e ->
+            val current = i == n.entryIndex
+            val done = progress[e.id]
+            val fraction = done?.progress?.fraction
+            val number = e.entry?.number?.let(::entryNumberText)
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                    .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .clickable(onClickLabel = playLabel, role = Role.Button) { onPick(e) }
+                    .semantics { selected = current }
+                    .padding(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Thumbnail(
+                    e.thumbnail ?: n.item.thumbnail, n.item.type, Modifier.width(Sizes.chapterThumbnail),
+                    durationSeconds = e.durationSeconds, progress = fraction.takeIf { done?.finished != true },
+                    watched = done?.finished == true, shape = MaterialTheme.shapes.small,
+                )
+                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                    Text(
+                        if (number != null) "$number. ${e.title}" else e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        n.entriesCursor?.let { cursor ->
+            item(key = "more", contentType = "more") {
+                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                LaunchedEffect(cursor) { onMore() }
+                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPick: (Int) -> Unit, modifier: Modifier) {
     val playLabel = stringResource(Res.string.a11y_part_play)
@@ -53,7 +109,7 @@ internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPic
         itemsIndexed(n.parts, key = { _, p -> p.id }) { i, p ->
             val current = i == n.partIndex
             val done = progress[p.id]
-            val fraction = done?.durationMillis?.takeIf { it > 0 }?.let { (done.positionMillis.toFloat() / it).coerceIn(0f, 1f) }
+            val fraction = done?.progress(n.item.type)?.fraction
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
                     .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -63,7 +119,7 @@ internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPic
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    p.thumbnail ?: n.item.thumbnail, ContentType.VIDEO, Modifier.width(Sizes.chapterThumbnail),
+                    p.thumbnail ?: n.item.thumbnail, n.item.type, Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = p.durationSeconds, progress = fraction.takeIf { done?.finished != true },
                     watched = done?.finished == true, shape = MaterialTheme.shapes.small,
                 )

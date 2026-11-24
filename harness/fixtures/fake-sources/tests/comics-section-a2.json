@@ -1,0 +1,51 @@
+{
+    "call": "section",
+    "args": [
+        "fs-cm1",
+        "a2"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "fs-cm1-c4",
+                "type": "comic",
+                "title": "Chapter 4",
+                "url": "https://fake-sources.example.com/comic/fs-cm1/4",
+                "creator": {
+                    "id": "fs-mirror",
+                    "name": "Fake Comics"
+                },
+                "thumbnail": "https://fake-sources.example.com/comic/page-1.png",
+                "publishedAtMillis": 1763134400000,
+                "entry": {
+                    "seriesId": "fs-cm1",
+                    "seriesTitle": "Fixture Comic",
+                    "sectionId": "a2",
+                    "section": 2,
+                    "number": 4.0
+                }
+            },
+            {
+                "id": "fs-cm1-c10",
+                "type": "comic",
+                "title": "Chapter 10",
+                "url": "https://fake-sources.example.com/comic/fs-cm1/10",
+                "creator": {
+                    "id": "fs-mirror",
+                    "name": "Fake Comics"
+                },
+                "thumbnail": "https://fake-sources.example.com/comic/page-1.png",
+                "publishedAtMillis": 1763156000000,
+                "entry": {
+                    "seriesId": "fs-cm1",
+                    "seriesTitle": "Fixture Comic",
+                    "sectionId": "a2",
+                    "section": 2,
+                    "number": 10.0
+                }
+            }
+        ]
+    },
+    "sourceId": "comics"
+}

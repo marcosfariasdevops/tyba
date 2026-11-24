@@ -8,7 +8,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short,
+    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry,
 )
 
 // why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
@@ -26,7 +26,7 @@ internal class FlushRule(private val size: Int = WRITE_BATCH, private val every:
  * 1. upserts [items] into the feed;
  * 2. appends the matching ones to every smart playlist ([collectSmart], ADR 0023);
  * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
- * 4. rebuilds the match groups of the linked creators in [items] ([rematchFor], ADR 0040).
+ * 4. rebuilds the match groups of the media links in [items] ([rematchFor], ADR 0040).
  * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
  */
 internal suspend fun Library.storeFeed(items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {

@@ -1,6 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,16 +67,26 @@ internal fun ChannelStrip(channels: List<ChannelRoute>, onSeeAll: () -> Unit) = 
     HorizontalDivider(Modifier.padding(top = Spacing.md, bottom = Spacing.sm))
 }
 
+/** A channel of the results: a click opens its page, a long press or right click its menu (Add to media link…). */
 @Composable
 internal fun ChannelBubble(channel: ChannelRoute, size: Dp) {
     val shell = LocalShell.current
+    val library = LocalPlayerUi.current.library
     val name = channel.name ?: channel.creatorId
-    Column(
-        Modifier.width(size + 24.dp).clip(MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = name, role = Role.Button) { shell.nav.openChannel(channel) }.padding(vertical = Spacing.xs),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Avatar(name, channel.avatar, size)
-        Text(name, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    var menu by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf(false) }
+    Box {
+        Column(
+            Modifier.width(size + 24.dp).clip(MaterialTheme.shapes.medium)
+                .menuGestures("${channel.source}/${channel.creatorId}", { menu = true }) { shell.nav.openChannel(channel) }.padding(vertical = Spacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Avatar(name, channel.avatar, size)
+            Text(name, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem({ Text(stringResource(Res.string.media_link_menu)) }, { menu = false; linking = true }, leadingIcon = { Icon(Icons.Default.Link, null) })
+        }
     }
+    if (linking) AddToMediaLinkPicker(library, channel.asMember()) { linking = false }
 }

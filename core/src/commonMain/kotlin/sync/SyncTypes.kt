@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 /** A kind of data each device syncs or keeps to itself (ADR 0031); each covers whole synced tables, as the table registry says. */
 public enum class SyncType {
     SETTINGS,
-    /** Subscriptions, groups and linked creators. */
+    /** Subscriptions, groups and media links. */
     SUBSCRIPTIONS,
     /** Playlists with their folders, entries and exclusions, and bookmarks. */
     PLAYLISTS,

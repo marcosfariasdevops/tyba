@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 
 /** The space a list leaves at its end so its last row can scroll clear of a screen's FAB. */
@@ -56,12 +58,13 @@ internal fun BoxScope.CreateFab(label: String, onClick: () -> Unit, icon: ImageV
 internal fun BoxScope.CreateFabMenu(label: String, items: List<FabItem>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = expanded) { expanded = false }
+    val close = stringResource(Res.string.common_close)
     FloatingActionButtonMenu(
         expanded = expanded,
         button = {
             ToggleFloatingActionButton(
                 checked = expanded, onCheckedChange = { expanded = it },
-                modifier = Modifier.testTag("create-fab").semantics { contentDescription = label },
+                modifier = Modifier.testTag("create-fab").semantics { contentDescription = if (expanded) close else label },
             ) {
                 Icon(if (checkedProgress > 0.5f) Icons.Default.Close else Icons.Default.Add, null, Modifier.animateIcon({ checkedProgress }))
             }

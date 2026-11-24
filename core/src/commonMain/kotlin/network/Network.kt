@@ -12,6 +12,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.engine.okhttp.OkHttpConfig
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readByteArray
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -227,6 +233,13 @@ internal fun isLocalName(host: String): Boolean {
 public fun appHttpClient(block: HttpClientConfig<OkHttpConfig>.() -> Unit = {}): HttpClient = HttpClient(OkHttp) {
     engine { preconfigured = AppNetwork.client }
     block()
+}
+
+/** GETs [url] and reads at most [max] bytes: null when the body is larger, [IllegalArgumentException] on a status other than 2xx. */
+internal suspend fun HttpClient.getCapped(url: String, max: Long): ByteArray? = prepareGet(url).execute { res ->
+    require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
+    if ((res.contentLength() ?: 0) > max) return@execute null
+    res.bodyAsChannel().readRemaining(max + 1).readByteArray().takeIf { it.size <= max }
 }
 
 /** Reads the stored settings into [AppNetwork] once; call before the first request. */

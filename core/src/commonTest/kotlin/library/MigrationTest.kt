@@ -42,7 +42,7 @@ class MigrationTest {
         val file = fileAt(1) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf("A"), db.subscriptions().list().map { it.name })
         db.history().upsert(HistoryEntry("rss", "i", ContentType.PODCAST, "t", "u", lastWatchedAtMillis = 2))
         assertEquals(1, db.history().list().size)
@@ -55,7 +55,7 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
             execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'PODCAST', 't', 'u', 5, 2, 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf<Long?>(null), db.subscriptions().list().map { it.alwaysArchiveSinceMillis })
         assertEquals(1, db.history().list().size)
         db.downloads().upsert(DownloadEntry("rss", "i", ContentType.PODCAST, "t", "u", kind = DownloadKind.ARCHIVE, createdAtMillis = 3))
@@ -69,7 +69,7 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'https://a/feed', 'A', 'PODCAST', 't', 'u', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf(false), db.feed().observe().first().map { it.membersOnly })
         val entry = ChannelCacheEntry("rss", "https://a/feed", "creator", "{}", 7)
         db.channelCache().put(entry)
@@ -83,7 +83,7 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('youtube', 'UCa', 'A', 1)")
             execSQL("INSERT INTO user_groups (name, position, types, sources, allChannels) VALUES ('G', 0, '', '', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf(null), db.subscriptions().list().map { it.category })
         assertEquals(listOf(null), db.groups().list().map { it.autoCategory })
         db.close()
@@ -94,7 +94,7 @@ class MigrationTest {
         val file = fileAt(6) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, category) VALUES ('youtube', 'UCa', 'A', 1, 'Music')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf("Music"), db.subscriptions().list().map { it.category })
         db.itemCategories().put(ItemCategory("youtube", "v", "Gaming"))
         assertEquals("Gaming", db.itemCategories().get("youtube", "v"))
@@ -106,7 +106,7 @@ class MigrationTest {
         val file = fileAt(8) {
             execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 5, 2, 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val row = db.history().get("rss", "i")!!
         assertEquals(listOf(null, null, null, null), listOf(row.partId, row.partIndex, row.partCount, row.partsKind))
         db.partProgress().upsert(PartProgress("rss", "i", "p1", 7, 9, false, 3))
@@ -120,7 +120,7 @@ class MigrationTest {
             execSQL("INSERT INTO playlists (id, name, createdAtMillis, remoteSource, remoteId, syncedAtMillis) VALUES (1, 'P', 1, 'yt', 'PL1', 2)")
             execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'yt', 'v', 'VIDEO', 't', 'u', 0, 3)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         // why: database 20 moves ids (ADR 0028); a synced playlist's id comes from its source and remote id
         val p = db.playlists().get(remotePlaylistId("yt", "PL1"))!!
         assertEquals(listOf(null, null, null), listOf(p.remoteCreatorId, p.remoteCreatorName, p.remoteCreatorAvatar))
@@ -135,7 +135,7 @@ class MigrationTest {
         val file = fileAt(10) {
             execSQL("INSERT INTO queue (id, position, source, itemId, type, title, url) VALUES (1, 0, 'rss', 'a', 'VIDEO', 't', 'u')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val rows = db.queue().list()
         assertEquals(listOf("a"), rows.map { it.itemId })
         assertEquals(false, rows.single().current)
@@ -149,7 +149,7 @@ class MigrationTest {
         val file = fileAt(12) {
             execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'Mix', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val p = db.playlists().list().single()
         assertEquals(false, p.smart)
         val folder = db.playlists().insertFolder(PlaylistFolder(name = "F"))
@@ -163,7 +163,7 @@ class MigrationTest {
         val file = fileAt(20) {
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels) VALUES (5, 'G', 0, '', '', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals("", db.groups().get(5)!!.ruleText)
         db.close()
         file.delete()
@@ -177,7 +177,7 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'd', 'Other', 1)")
             execSQL("INSERT INTO group_members (groupId, source, creatorId) VALUES (6, 'yt', 'd')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val lofi = db.groups().get(5)!!
         assertEquals(GroupRule(setOf(RuleField.NAME), "lofi,chill"), lofi.rule)
         assertEquals(null, db.groups().get(6)!!.rule)
@@ -196,7 +196,7 @@ class MigrationTest {
                 execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 5, 2, 0)")
                 execSQL("INSERT INTO watch_sessions (source, itemId, type, title, startedAtMillis, endedAtMillis, watchedMillis) VALUES ('rss', 'i', 'VIDEO', 't', 1, 2, 20000)")
             }
-            val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+            val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
             assertEquals(null to null, db.history().get("rss", "i")!!.let { it.deviceId to it.deviceName }, "from $version")
             assertEquals(null to null, db.watchSessions().list().single().let { it.deviceId to it.deviceName }, "from $version")
             assertEquals(listOf(SeenDevice(null, null, 2)), db.history().observeDevices().first(), "from $version")
@@ -210,13 +210,80 @@ class MigrationTest {
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, ruleFields, ruleText) VALUES (5, 'Chill', 0, '', '', 0, 'NAME', 'lofi')")
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels) VALUES (6, 'Study', 1, '', '', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf(5L, 6L), db.groups().list().map { it.id })
         assertEquals(emptyList(), db.groups().listExclusions())
         db.groups().addExclusions(listOf(GroupExclusion(5, 6)))
         db.groups().delete(6)
         assertEquals(emptyList(), db.groups().listExclusions())
         db.close()
+        file.delete()
+    }
+
+    @Test fun v27To28GivesListRowsTheEpisodeOfTheirItem() = runBlocking<Unit> {
+        val ref = """{"seriesId":"sr","seriesTitle":"Show","seasonId":"s2","season":2,"number":5.0}"""
+        val file = fileAt(27) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, notify, tags, kind) VALUES ('pt', 'sr', 'Show', 1, 1, '', 'SERIES')")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis, membersOnly, short, episode) VALUES ('pt', 'e25', 'sr', 'Show', 'VIDEO', 't', 'u', 1, 0, 0, '$ref')")
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished, episode) VALUES ('pt', 'e24', 'VIDEO', 't', 'u', 0, 1, 1, '$ref')")
+            execSQL("INSERT INTO queue (position, source, itemId, type, title, url) VALUES (0, 'pt', 'e25', 'VIDEO', 't', 'u')")
+            execSQL("INSERT INTO queue (position, source, itemId, type, title, url) VALUES (1, 'yt', 'plain', 'VIDEO', 't', 'u')")
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis) VALUES ('pt', 'e25', 'sr', 'Show', 'VIDEO', 't', 'u', 1)")
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'Mix', 1)")
+            execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'pt', 'e24', 'VIDEO', 't', 'u', 0, 1)")
+            execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e24', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 0, 0, 0, 0, 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val queue = db.queue().list().associateBy { it.itemId }
+        assertEquals(5.0, queue.getValue("e25").entry?.number)
+        assertEquals(null, queue.getValue("plain").entry)
+        assertEquals("sr", db.updates().list().single().entry?.seriesId)
+        assertEquals("sr", db.playlists().entries(1).single().entry?.seriesId)
+        assertEquals("sr", db.downloads().get("pt", "e24")?.entry?.seriesId)
+        db.close()
+        file.delete()
+    }
+
+    // why: the manual part of 29 to 30 reaches the database through the shared builder step, so this opens the file as the app does
+    @Test fun v29To30MovesLinkedCreatorsIntoMediaLinks() = runBlocking<Unit> {
+        val file = fileAt(29) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, url, avatar, addedAtMillis, kind) VALUES ('youtube', 'UCa', 'Alice YT', 'https://yt/a', 'yt-av', 1, 'CHANNEL')")
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, url, avatar, addedAtMillis, kind) VALUES ('peertube', 'alice@pt', 'Alice PT', NULL, NULL, 2, 'CHANNEL')")
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, url, avatar, addedAtMillis, kind) VALUES ('rss', 'http://b', 'Blog', 'http://b', 'b-av', 3, 'CHANNEL')")
+            execSQL("INSERT INTO linked_creators (id, name, avatarSource, avatarCreatorId, createdAtMillis, preferredSource) VALUES (7, 'Alice', 'peertube', 'alice@pt', 11, 'peertube')")
+            execSQL("INSERT INTO linked_creators (id, name, avatarSource, avatarCreatorId, createdAtMillis, preferredSource) VALUES (8, 'Blogger', NULL, NULL, 12, NULL)")
+            execSQL("INSERT INTO linked_members (linkId, source, creatorId, position) VALUES (7, 'youtube', 'UCa', 0)")
+            execSQL("INSERT INTO linked_members (linkId, source, creatorId, position) VALUES (7, 'peertube', 'alice@pt', 1)")
+            execSQL("INSERT INTO linked_members (linkId, source, creatorId, position) VALUES (8, 'rss', 'http://b', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(3, db.subscriptions().list().size)
+        db.close()
+        fun query(sql: String): List<List<String?>> {
+            val c = BundledSQLiteDriver().open(file.path)
+            try {
+                val st = c.prepare(sql)
+                try {
+                    val rows = mutableListOf<List<String?>>()
+                    while (st.step()) rows += (0 until st.getColumnCount()).map { if (st.isNull(it)) null else st.getText(it) }
+                    return rows
+                } finally { st.close() }
+            } finally { c.close() }
+        }
+        assertEquals(
+            listOf(listOf("7", "Alice", "peertube", "CHANNEL", "alice@pt", "11", "peertube"), listOf("8", "Blogger", null, null, null, "12", null)),
+            query("SELECT id, name, avatarSource, avatarKind, avatarRefId, createdAtMillis, preferredSource FROM media_links ORDER BY id"),
+        )
+        assertEquals(
+            listOf(
+                listOf("7", "youtube", "CHANNEL", "UCa", "Alice YT", "yt-av", "https://yt/a", null, "0"),
+                listOf("7", "peertube", "CHANNEL", "alice@pt", "Alice PT", null, null, null, "1"),
+                listOf("8", "rss", "CHANNEL", "http://b", "Blog", "b-av", "http://b", null, "0"),
+            ),
+            query("SELECT linkId, source, kind, refId, name, avatar, url, type, position FROM media_link_members ORDER BY linkId, position"),
+        )
+        assertEquals(emptyList(), query("SELECT name FROM sqlite_master WHERE name IN ('linked_creators', 'linked_members')"))
+        assertEquals(listOf(listOf("3")), query("SELECT COUNT(*) FROM subscriptions"))
         file.delete()
     }
 
@@ -232,7 +299,7 @@ class MigrationTest {
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, autoCategory) VALUES (1, 'Music', 0, '', '', 0, 'Music')")
             execSQL("INSERT INTO group_members (groupId, source, creatorId) VALUES (1, 'yt', 'c')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val byName = db.playlists().list().associateBy { it.name }
         assertEquals(builtinPlaylistId(BuiltinPlaylist.WATCH_LATER), byName.getValue("Watch later").id)
         assertEquals(remotePlaylistId("yt", "PL1"), byName.getValue("Remote").id)

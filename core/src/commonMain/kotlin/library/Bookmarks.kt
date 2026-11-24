@@ -14,19 +14,19 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "bookmarks", indices = [Index("source", "itemId", "positionMillis"), Index("createdAtMillis")])
 public data class Bookmark(
     @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),
-    val source: String,
-    val itemId: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
     val positionMillis: Long,
     val note: String? = null,
     val createdAtMillis: Long,
-)
+) : ItemRow
 
 @Dao
 public interface BookmarkDao {
@@ -46,9 +46,9 @@ public const val BOOKMARK_NOTE_MAX: Int = 200
 
 internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOTE_MAX)?.takeIf { it.isNotEmpty() }
 
-/** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. */
+/** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic has no time to save: nothing is stored and the result is -1. */
 public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long =
-    db.bookmarks().insert(
+    if (item.type.paged) -1 else db.bookmarks().insert(
         Bookmark(
             source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
             creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
@@ -96,6 +96,3 @@ public val BookmarkGroup.spanMillis: Long
         val duration = (item.durationSeconds ?: 0L) * 1000
         return if (duration > 0 && duration >= last) duration else maxOf(last + last / 10, 60_000L)
     }
-
-public fun Bookmark.toPlayItem(): PlayItem =
-    PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds)

@@ -141,6 +141,28 @@ class ManualTest {
         assertTrue(dao.grantsOf("test.ext").isEmpty())
     }
 
+    @Test fun appleDoubleEntriesAreIgnored() {
+        val ext = readExtensionArchive(tar("manifest.json" to m, "main.js" to CODE, "._main.js" to "binary", "._manifest.json" to "binary"))
+        assertEquals(CODE, ext.bundleBytes.decodeToString())
+    }
+
+    @Test fun invalidUtf8IsRejectedAtInstall() {
+        assertFailsWith<ExtensionRejected> { parseUnsignedExtension(manifestBytes, byteArrayOf(0xff.toByte(), 0xfe.toByte())) }
+        assertFailsWith<ExtensionRejected> { parseUnsignedExtension(manifestBytes + 0xff.toByte(), CODE.encodeToByteArray()) }
+        val keys = Keys()
+        val bad = CODE.encodeToByteArray() + 0xc3.toByte()
+        assertFailsWith<ExtensionRejected> { verifyExtension(keys.public, manifestBytes, bad, keys.sign(manifestBytes, bad)) }
+    }
+
+    @Test fun anExtensionStoreHasATotalCap() = runBlocking<Unit> {
+        val store = DbExtensionStore("test.ext", emptyList(), testLibrary())
+        val chunk = "a".repeat(1024 * 1024)
+        repeat(7) { store.set("k$it", chunk) }
+        assertFailsWith<ExtensionRejected> { repeat(3) { store.set("j$it", chunk) } }
+        store.set("k0", null)
+        store.set("again", chunk)
+    }
+
     @Test fun zipTotalIsCapped() {
         val big = "a".repeat(9 shl 20)
         assertFailsWith<ExtensionRejected> { readExtensionArchive(zip("manifest.json" to m, "a.txt" to big, "b.txt" to big, "index.js" to CODE)) }

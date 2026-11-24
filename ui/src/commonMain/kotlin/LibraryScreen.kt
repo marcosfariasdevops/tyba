@@ -3,22 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.ui
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.VerticalDragHandle
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +27,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import io.gitlab.marcosfariasdev.tyba.core.library.TrackStatus
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
@@ -88,6 +77,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
+    /** ADR 0070: the tracking lists; which status shows is the screen's own state. */
+    TRACKING(Res.string.tracking_title, Icons.Outlined.CollectionsBookmark),
     UPDATES(Res.string.updates_tab, Icons.Default.Notifications),
     HISTORY(Res.string.history_title, Icons.Default.History),
     QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
@@ -111,6 +102,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     // why: null until the start section is read, so the screen never opens on one section and then jumps
     val start by remember { library.pref(StartSectionPref) }.collectAsState(null as LibrarySection?)
     var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
+    var trackStatus by rememberSaveable { mutableStateOf(TrackStatus.CURRENT) }
     val section = picked ?: start
     if (section == null) {
         Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
@@ -134,7 +126,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             list = {
                 Column(Modifier.fillMaxSize()) {
                     AppBar(stringResource(Res.string.nav_library))
-                    SectionList(section, margin, select)
+                    SectionList(library, section, trackStatus, margin, select) { trackStatus = it; select(LibrarySection.TRACKING) }
                 }
             },
             detail = { key, pane ->
@@ -143,6 +135,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
                 val width = pane.width
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
+                        LibrarySection.TRACKING -> TrackingSection(library, trackStatus, width, SectionBar(bar.title, pane.back))
                         LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
                         LibrarySection.QUEUE -> QueueSection(library, width, bar)
                         LibrarySection.HISTORY -> HistorySection(library, onPlay, width, bar)
@@ -163,12 +156,13 @@ private val LibraryPaneAnchors = listOf(
 )
 
 @Composable
-private fun SectionList(selected: LibrarySection, margin: Dp, onSelect: (LibrarySection) -> Unit) {
+private fun SectionList(library: Library, selected: LibrarySection, trackStatus: TrackStatus, margin: Dp, onSelect: (LibrarySection) -> Unit, onTrack: (TrackStatus) -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        LibrarySection.entries.forEach { s ->
+        TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, onTrack)
+        LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
             NavigationDrawerItem(
                 label = { Text(stringResource(s.label)) }, selected = s == selected, onClick = { onSelect(s) },
                 icon = { Icon(s.icon, null) }, modifier = Modifier.semantics { role = Role.RadioButton },
@@ -176,8 +170,6 @@ private fun SectionList(selected: LibrarySection, margin: Dp, onSelect: (Library
         }
     }
 }
-
-private val NowPlayingBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 
 
 @Composable
@@ -240,45 +232,31 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                     queueRows(l, upNextRows, dim = false)
                 }
                 // why: the Queue sits inside Library's detail pane, and Material's directive reads the window, so the pane's own width decides whether now playing is a supporting pane beside the queue or a row in it
-                if (current != null && paneSizeClass(width).atLeastExpanded) {
-                    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
-                    SupportingPaneScaffold(
-                        directive = directive,
-                        value = remember { NowPlayingBeside },
-                        mainPane = {
-                            AnimatedPane(Modifier.testTag("queue-main-pane")) {
-                                BoxWithConstraints(Modifier.fillMaxSize()) {
-                                    val l = gridLayout(FeedDensity.LIST, maxWidth, multiColumnList = false)
-                                    MediaGrid(l, gridState) { played(l); upNext(l) }
-                                }
-                            }
-                        },
-                        supportingPane = {
-                            AnimatedPane(Modifier.preferredWidth(Sizes.sidePanel).testTag("queue-now-playing-pane")) {
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
-                                    SectionHeader(stringResource(Res.string.queue_now_playing))
-                                    MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
-                                }
-                            }
-                        },
-                        paneExpansionState = rememberPaneExpansionState(keyProvider = NowPlayingBeside, anchors = SidePaneAnchors),
-                        paneExpansionDragHandle = { state ->
-                            val interaction = remember { MutableInteractionSource() }
-                            VerticalDragHandle(
-                                Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("queue-pane-handle"),
-                                interactionSource = interaction,
+                if (current != null) SidePane(
+                    width, "queue", "queue-now-playing-pane",
+                    fallback = { MediaGrid(layout, gridState) {
+                        played(layout)
+                        item(key = "now") {
+                            MediaRow(
+                                current, { player.expanded = true },
+                                status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
+                                thumbnail = layout.thumbnail, large = layout.cardRows,
                             )
-                        },
-                    )
-                } else MediaGrid(layout, gridState) {
+                        }
+                        upNext(layout)
+                    } },
+                    main = { mainWidth ->
+                        val l = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
+                        MediaGrid(l, gridState) { played(l); upNext(l) }
+                    },
+                    side = {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
+                            SectionHeader(stringResource(Res.string.queue_now_playing))
+                            MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
+                        }
+                    },
+                ) else MediaGrid(layout, gridState) {
                     played(layout)
-                    if (current != null) item(key = "now") {
-                        MediaRow(
-                            current, { player.expanded = true },
-                            status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
-                            thumbnail = layout.thumbnail, large = layout.cardRows,
-                        )
-                    }
                     upNext(layout)
                 }
             }
