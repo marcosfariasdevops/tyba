@@ -56,7 +56,7 @@ public class Subscriptions internal constructor(private val library: Library) {
                 val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()
                 db.subscriptions().delete(source, creatorId)
                 db.channelCache().deleteChannel(source, creatorId)
-                library.rematchCreators(links)
+                library.rematchMediaLinks(links)
             }
         }
     }

@@ -140,13 +140,23 @@ public suspend fun Library.markWatched(item: PlayItem) {
     trackAfterHistory(item, row?.finished != true)
 }
 
-/** Takes the item and its other copies out of history and drops their resume points; the watch time stays in Stats. */
+/**
+ * Takes the item and its video copies out of history and drops their resume points; an entry copy (ADR 0071) only loses its finished mark
+ * and keeps its own position. The watch time stays in Stats.
+ */
 public suspend fun Library.markUnwatched(source: String, itemId: String) {
-    for (key in listOf(ItemKey(source, itemId)) + db.matches().copiesOf(source, itemId).map { ItemKey(it.source, it.itemId) }) {
+    val copies = db.matches().copiesOf(source, itemId)
+    for (key in listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }) {
         val series = db.history().get(key.source, key.itemId)?.entry?.seriesId
         db.history().delete(key.source, key.itemId)
         db.partProgress().deleteForItem(key.source, key.itemId)
         if (series != null) recountTracked(key.source, series)
+    }
+    for (c in copies) {
+        val ref = c.entry ?: continue
+        val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
+        db.history().upsert(row.copy(finished = false))
+        recountTracked(c.source, ref.seriesId)
     }
 }
 
