@@ -759,7 +759,7 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DetailsTab.COMMENTS -> if (below != null) {
-                    CommentsBelow(below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort)
+                    CommentsBelow(below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered)
                 } else DetailsLoading()
             }
         }

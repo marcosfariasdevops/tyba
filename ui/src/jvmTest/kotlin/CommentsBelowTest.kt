@@ -6,15 +6,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.autoload
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -35,7 +32,8 @@ import kotlin.test.assertEquals
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentOrder
+import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalTestApi::class)
 class CommentsBelowTest {
@@ -63,9 +61,8 @@ class CommentsBelowTest {
         setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
         waitUntil { runCatching { onNodeWithText("second page comment").assertExists() }.isSuccess }
         onNodeWithText("@alice").assertExists()
-        onNodeWithText("Pinned").assertExists()
+        onNodeWithContentDescription("Pinned").assertExists()
         onNodeWithText("1.2K", substring = true, useUnmergedTree = true).assertExists()
-        onNodeWithText("Creator").assertExists()
         onNodeWithText("2 replies").performClick()
         waitUntil { runCatching { onNodeWithText("a reply").assertExists() }.isSuccess }
         onNodeWithText("Hide replies").performClick()
@@ -79,11 +76,11 @@ class CommentsBelowTest {
         waitUntil { runCatching { onNodeWithText("1 reply").assertExists() }.isSuccess }
     }
 
-    @Test fun likesShowAsAPillThatIsNotAButton() = runComposeUiTest {
+    @Test fun likesShowInTheMetaRowAndTheCommentsHeadingIsGone() = runComposeUiTest {
         setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
-        onNodeWithText("1.2K", substring = true, useUnmergedTree = true).assertExists()
-        onAllNodes(hasClickAction() and hasText("1.2K", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        onNodeWithText("1.2K likes").assertExists()
+        onNodeWithText("Comments").assertDoesNotExist()
     }
 
     @Test fun withAutoloadOffTheNextPageWaitsForTheButton() = runComposeUiTest {
@@ -107,19 +104,34 @@ class CommentsBelowTest {
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
     }
 
-    @Test fun theSortSwitchShowsOnlyWithTwoOrdersAndReportsTheChoice() = runComposeUiTest {
-        val picked = mutableListOf<CommentSort>()
-        var sorts by mutableStateOf(listOf(CommentSort.TOP, CommentSort.NEWEST))
+    @Test fun theThreeOrdersShowAndReportTheChoice() = runComposeUiTest {
+        val picked = mutableListOf<CommentOrder>()
         setContent {
             TestHost(testLibrary()) {
-                Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, sorts = sorts, sort = CommentSort.TOP, onSort = { s -> picked += s }) }
+                Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, order = CommentOrder.LIKED, onOrder = { o -> picked += o }) }
             }
         }
-        onNodeWithText("Top").assertExists()
-        onNodeWithText("Newest").performClick()
-        assertEquals(listOf(CommentSort.NEWEST), picked)
-        sorts = emptyList()
+        onNodeWithText("Most liked").assertExists()
+        onNodeWithText("Most recent").assertExists()
+        onNodeWithText("Hearted by creator").performClick()
+        assertEquals(listOf(CommentOrder.HEARTED), picked)
+    }
+
+    @Test fun heartedByCreatorShowsOnlyHeartedComments() = runComposeUiTest {
+        val hearted = mapOf<String?, Page<Comment>>(null to Page(listOf(
+            Comment("a", "plain one", CreatorRef("UC1", "@alice")),
+            Comment("b", "loved one", CreatorRef("UC2", "@bob"), hearted = true),
+        )))
+        setContent {
+            TestHost(testLibrary()) {
+                var order by remember { mutableStateOf(CommentOrder.LIKED) }
+                Page { CommentsBelow(threads(testLibrary()) { hearted.getValue(it) }, item, {}, it, order = order, onOrder = { o -> order = o }) }
+            }
+        }
+        waitUntil { runCatching { onNodeWithText("plain one").assertExists() }.isSuccess }
+        onNodeWithText("Hearted by creator").performClick()
         waitForIdle()
-        onNodeWithText("Newest").assertDoesNotExist()
+        onNodeWithText("loved one").assertExists()
+        onNodeWithText("plain one").assertDoesNotExist()
     }
 }

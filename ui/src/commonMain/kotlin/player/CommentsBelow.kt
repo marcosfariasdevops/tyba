@@ -14,15 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,14 +35,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentOrder
+import io.gitlab.marcosfariasdev.tyba.core.player.orderThreads
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThread
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
@@ -71,9 +66,9 @@ private val PREFETCH_DISTANCE = 600.dp
 @Composable
 internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Long) -> Unit, page: ScrollState,
     modifier: Modifier = Modifier,
-    sorts: List<CommentSort> = emptyList(),
-    sort: CommentSort? = null,
-    onSort: (CommentSort) -> Unit = {},
+    order: CommentOrder = CommentOrder.LIKED,
+    onOrder: (CommentOrder) -> Unit = {},
+    offered: List<CommentSort> = emptyList(),
 ) {
     val state by threads.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -86,15 +81,13 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     }
     val context = LinkContext(item.source, item.sourceId)
     Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Text(stringResource(Res.string.player_comments_below), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        if (sorts.size > 1) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                sorts.forEachIndexed { i, s ->
-                    SegmentedButton(s == sort, { onSort(s) }, SegmentedButtonDefaults.itemShape(i, sorts.size)) { Text(stringResource(sortName(s))) }
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            CommentOrder.entries.forEach { o ->
+                FilterChip(o == order, { onOrder(o) }, { Text(stringResource(orderName(o))) })
             }
         }
-        state.threads.forEach { t ->
+        val shown = orderThreads(state.threads, order, offered)
+        shown.forEach { t ->
             key(t.comment.id) {
                 ThreadView(t, context, item, onSeek, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
             }
@@ -103,6 +96,7 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
             loading = state.loading,
             failed = state.failed,
             empty = state.end && state.threads.isEmpty(),
+            noneHearted = state.end && order == CommentOrder.HEARTED && state.threads.isNotEmpty() && shown.isEmpty(),
             more = end == ListEnd.BUTTON || end == ListEnd.BUSY,
             paused = end == ListEnd.BUSY,
             onRetry = threads::loadMore,
@@ -110,13 +104,14 @@ internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Lon
     }
 }
 
-private fun sortName(s: CommentSort) = when (s) {
-    CommentSort.TOP -> Res.string.comments_sort_top
-    CommentSort.NEWEST -> Res.string.comments_sort_newest
+private fun orderName(o: CommentOrder) = when (o) {
+    CommentOrder.LIKED -> Res.string.comments_order_liked
+    CommentOrder.RECENT -> Res.string.comments_order_recent
+    CommentOrder.HEARTED -> Res.string.comments_order_hearted
 }
 
 @Composable
-private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, more: Boolean, paused: Boolean, onRetry: () -> Unit) {
+private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, noneHearted: Boolean, more: Boolean, paused: Boolean, onRetry: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
         when {
             loading -> LoadingIndicator()
@@ -125,6 +120,7 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, more: Bool
                 TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
             }
             empty -> Text(stringResource(Res.string.comments_below_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            noneHearted && !more -> Text(stringResource(Res.string.comments_order_hearted_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             more -> TextButton(onRetry) { Text(stringResource(if (paused) Res.string.autoload_busy else Res.string.comments_load_more)) }
         }
     }
@@ -136,7 +132,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
         CommentView(t.comment, context, item, onSeek)
         val count = t.comment.replies
         if (t.comment.repliesCursor != null) {
-            TextButton(onToggle, Modifier.padding(start = Spacing.xl)) {
+            TextButton(onToggle, Modifier.padding(start = 44.dp)) {
                 Text(
                     if (t.expanded) stringResource(Res.string.comments_hide_replies)
                     else if (count == null) stringResource(Res.string.comments_more_replies)
@@ -145,7 +141,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
             }
         }
         if (t.expanded) {
-            Column(Modifier.padding(start = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(Modifier.padding(start = 44.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 t.replies.forEach { CommentView(it, context, item, onSeek, reply = true) }
                 when {
                     t.loadingReplies -> LoadingIndicator(Modifier.size(32.dp))
@@ -160,53 +156,36 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
 @Composable
 private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, reply: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val name = c.author?.name.orEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        val name = c.author?.name.orEmpty()
-        Avatar(name, c.author?.avatar, if (reply) 24.dp else 32.dp)
-        Column(Modifier.weight(1f)) {
-            if (c.pinned) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Icon(Icons.Outlined.PushPin, null, Modifier.size(14.dp), tint = muted)
-                    Text(stringResource(Res.string.comments_pinned), style = MaterialTheme.typography.labelSmall, color = muted)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(
-                    name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (c.byCreator) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                if (c.byCreator) Text(stringResource(Res.string.comments_by_creator), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1) }
-            }
-            var expanded by remember(c.id) { mutableStateOf(false) }
-            var overflow by remember(c.id) { mutableStateOf(false) }
-            LinkedText(
-                c.text, context, style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES, overflow = TextOverflow.Ellipsis,
-                current = item, onSeek = onSeek,
-                onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
-            )
-            if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(Res.string.comments_read_more)) }
-            Row(Modifier.padding(top = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                c.likes?.let { likes ->
-                    val label = stringResource(Res.string.channel_post_likes, compactCount(likes))
-                    VotePill(Modifier.clearAndSetSemantics { contentDescription = label }) {
-                        Icon(Icons.Default.ThumbUp, null, Modifier.size(14.dp))
-                        Text(compactCount(likes), style = MaterialTheme.typography.labelMedium)
+        Avatar(name, c.author?.avatar, if (reply) 28.dp else 36.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Surface(
+                shape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
+                color = if (c.byCreator) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (c.byCreator) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(Modifier.widthIn(min = 120.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (c.pinned) Icon(Icons.Outlined.PushPin, stringResource(Res.string.comments_pinned), Modifier.size(14.dp))
                     }
-                    // why: sources give no dislike count and the app has no login, so this pill only completes the pair and is hidden from accessibility
-                    VotePill(Modifier.clearAndSetSemantics {}) { Icon(Icons.Default.ThumbDown, null, Modifier.size(14.dp)) }
+                    var expanded by remember(c.id) { mutableStateOf(false) }
+                    var overflow by remember(c.id) { mutableStateOf(false) }
+                    LinkedText(
+                        c.text, context, style = MaterialTheme.typography.bodyMedium,
+                        maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES, overflow = TextOverflow.Ellipsis,
+                        current = item, onSeek = onSeek,
+                        onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
+                    )
+                    if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(Res.string.comments_read_more)) }
                 }
-                if (c.hearted) Icon(Icons.Default.Favorite, stringResource(Res.string.comments_hearted), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
+            }
+            Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.labelSmall, color = muted) }
+                c.likes?.let { Text(stringResource(Res.string.channel_post_likes, compactCount(it)), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = muted) }
+                if (c.hearted) Icon(Icons.Default.Favorite, stringResource(Res.string.comments_hearted), Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
             }
         }
-    }
-}
-
-/** A filled tonal pill for a comment's votes; not clickable, since votes are display only. */
-@Composable
-private fun VotePill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
     }
 }
