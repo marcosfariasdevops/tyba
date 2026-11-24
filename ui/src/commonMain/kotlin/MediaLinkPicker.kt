@@ -100,26 +100,31 @@ internal fun linkChoices(links: List<MediaLinkView>, member: NewMember, other: N
 /**
  * Add to media link… (ADR 0071 "Making one"): the media links [member] can join, filtered, and New media link, which picks the other member
  * from the subscriptions or a search of the sources. With [other] (an accepted suggestion) the pair is preselected. A new media link's page
- * opens. An M3 dialog from medium width, a bottom sheet on compact, as the playlist picker.
+ * opens. [onLinked] runs once a link is made or joined. An M3 dialog from medium width, a bottom sheet on compact, as the playlist picker.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddToMediaLinkPicker(
-    library: Library, member: NewMember, other: NewMember? = null, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit,
+    library: Library,
+    member: NewMember,
+    other: NewMember? = null,
+    wide: Boolean = LocalShell.current.window.atLeastMedium,
+    onLinked: () -> Unit = {},
+    onDismiss: () -> Unit,
 ) {
     if (wide) {
         BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                PickerSteps(library, member, other, onDismiss, Modifier.padding(Spacing.xl))
+                PickerSteps(library, member, other, onLinked, onDismiss, Modifier.padding(Spacing.xl))
             }
         }
     } else {
-        ModalBottomSheet(onDismiss) { PickerSteps(library, member, other, onDismiss, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
+        ModalBottomSheet(onDismiss) { PickerSteps(library, member, other, onLinked, onDismiss, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
     }
 }
 
 @Composable
-private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, onDismiss: () -> Unit, modifier: Modifier) {
+private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var creating by remember { mutableStateOf(false) }
@@ -129,6 +134,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
             try {
                 val id = library.newMediaLink(a, b)
                 onDismiss()
+                onLinked()
                 shell.nav.openMediaLink(MediaLinkRoute(id, a.name))
             } catch (e: IllegalArgumentException) {
                 error = e.errorText()
@@ -140,6 +146,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
             try {
                 library.addToMediaLink(id, m)
                 onDismiss()
+                onLinked()
             } catch (e: IllegalArgumentException) {
                 error = e.errorText()
             }

@@ -197,7 +197,9 @@ class LinkSuggestionsTest {
         lib.storeFeed(listOf(entryItem(anime, "a1", 1.0, ContentType.VIDEO), entryItem(manga, "m1", 1.0, ContentType.COMIC)))
         val found = lib.linkSuggestions().first()
         assertEquals(setOf(setOf(anime.key, manga.key)), pairs(found))
-        assertEquals(SuggestionEvidence.SimilarTitles(null), found.single().evidence)
+        val evidence = found.single().evidence as SuggestionEvidence.SimilarTitles
+        assertEquals(null, evidence.sharedNumbers)
+        assertEquals(setOf(ContentType.VIDEO, ContentType.COMIC), setOf(evidence.typeA, evidence.typeB))
     }
 
     @Test fun twoCopiesOfOneTypeOnTwoSourcesAreSuggestedWithTheSharedNumbers() = runTest {
@@ -211,7 +213,7 @@ class LinkSuggestionsTest {
         )
         val found = lib.linkSuggestions().first()
         assertEquals(setOf(setOf(a.key, b.key)), pairs(found))
-        assertEquals(SuggestionEvidence.SimilarTitles(2), found.single().evidence)
+        assertEquals(SuggestionEvidence.SimilarTitles(2, ContentType.COMIC, ContentType.COMIC), found.single().evidence)
     }
 
     @Test fun sameTitleOnDifferentSourcesIsSuggestedEvenWithoutSharedNumbers() = runTest {
@@ -220,7 +222,7 @@ class LinkSuggestionsTest {
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
         lib.storeFeed(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b7", 7.0, ContentType.COMIC)))
-        assertEquals(SuggestionEvidence.SimilarTitles(0), lib.linkSuggestions().first().single().evidence)
+        assertEquals(SuggestionEvidence.SimilarTitles(0, ContentType.COMIC, ContentType.COMIC), lib.linkSuggestions().first().single().evidence)
     }
 
     @Test fun sameSourceAndSameTypeIsNotSuggested() = runTest {

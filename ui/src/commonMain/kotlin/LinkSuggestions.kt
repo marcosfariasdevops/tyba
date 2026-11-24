@@ -51,7 +51,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.dismissLinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.key
 import io.gitlab.marcosfariasdev.tyba.core.library.asMember
-import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.core.library.SuggestionEvidence
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.core.library.matchIndex
 import io.gitlab.marcosfariasdev.tyba.core.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceOrder
@@ -96,34 +99,22 @@ internal fun SuggestedLinksEntry(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** The pairs [suggestions] holds, each with its matching videos as evidence, to link or dismiss (ADR 0040). */
+/** The pairs [suggestions] holds, each with its evidence (the same videos, or similar titles), to link through the picker or dismiss (ADR 0040, 0071). */
 @Composable
 internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSuggestion>, onDismiss: () -> Unit) {
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
-    var error by remember { mutableStateOf<String?>(null) }
+    var accepting by remember { mutableStateOf<LinkSuggestion?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.match_suggested_title), Modifier.semantics { heading() }) },
         text = {
             Column {
                 Text(stringResource(Res.string.match_suggested_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 if (suggestions.isEmpty()) Text(stringResource(Res.string.match_suggested_none), Modifier.padding(top = Spacing.md))
                 else LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 420.dp)) {
                     items(suggestions, key = { it.key }) { s ->
-                        SuggestionRow(library, s, extensions,
-                            onLink = {
-                                scope.launch {
-                                    try {
-                                        library.newMediaLink(s.a.asMember(), s.b.asMember())
-                                    } catch (e: IllegalArgumentException) {
-                                        error = e.errorText()
-                                    }
-                                }
-                            },
-                            onDismiss = { scope.launch { library.dismissLinkSuggestion(s) } },
-                        )
+                        SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.dismissLinkSuggestion(s) } })
                         HorizontalDivider()
                     }
                 }
@@ -131,20 +122,47 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
     )
+    accepting?.let { s ->
+        val (a, b) = s.members()
+        AddToMediaLinkPicker(library, a, b, onLinked = onDismiss) { accepting = null }
+    }
+}
+
+/** The pair as members to link, each with its content type when the evidence knows it. */
+internal fun LinkSuggestion.members(): Pair<NewMember, NewMember> {
+    val titles = evidence as? SuggestionEvidence.SimilarTitles
+    return a.asMember(titles?.typeA) to b.asMember(titles?.typeB)
+}
+
+/** What makes [s] likely, in words: "Similar titles", "Similar titles · 12 shared chapters"; null for a channel pair, which lists its videos. */
+@Composable
+internal fun evidenceText(s: LinkSuggestion): String? {
+    val e = s.evidence as? SuggestionEvidence.SimilarTitles ?: return null
+    val shared = e.sharedNumbers ?: return stringResource(Res.string.match_similar_titles)
+    val res = when (Terms.of(e.typeA ?: e.typeB ?: ContentType.VIDEO).entry) {
+        EntryTerm.EPISODE -> Res.string.match_shared_episode
+        EntryTerm.CHAPTER -> Res.string.match_shared_chapter
+        EntryTerm.ISSUE -> Res.string.match_shared_issue
+        EntryTerm.TRACK -> Res.string.match_shared_track
+    }
+    return stringResource(res, shared)
 }
 
 @Composable
 private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<InstalledExtension>, onLink: () -> Unit, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.sm)) {
-        listOf(s.a, s.b).forEach { sub ->
+    val (ma, mb) = s.members()
+    Column(Modifier.testTag("suggestion").fillMaxWidth().padding(vertical = Spacing.sm)) {
+        listOf(s.a to ma, s.b to mb).forEach { (sub, m) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SourceIcons(library, listOf(sub.source))
+                MemberIcons(library, listOf(m.key to m.type))
                 Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(sourceLabel(sub.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
-        TextButton({ open = !open }) {
+        val evidence = evidenceText(s)
+        if (evidence != null) Text(evidence, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else TextButton({ open = !open }) {
             Text(stringResource(Res.string.match_suggested_matches, s.matches.size) + " · " +
                 stringResource(if (open) Res.string.match_suggested_hide else Res.string.match_suggested_show))
         }
@@ -190,7 +208,7 @@ internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
     }
 }
 
-/** The creator page's choice of where its copies play: the source order, or one of its members' sources. */
+/** The media link page's choice of where its copies play: the source order, or one of its members' sources. */
 @Composable
 internal fun preferenceLabel(preferred: String?, installed: List<InstalledExtension>): String =
     if (preferred == null) stringResource(Res.string.match_plays_from_order) else stringResource(Res.string.match_plays_from, sourceLabel(preferred, installed))
