@@ -266,11 +266,8 @@ public fun Series.entryTerm(): EntryTerm = EntryTerm.entries.firstOrNull { it.ke
  */
 @Serializable
 public data class ItemStats(
-    /** Views, reads or plays, as the source counts them. */
     val views: Long? = null,
-    /** Likes, as the source counts them. */
     val likes: Long? = null,
-    /** Comments or replies, as the source counts them. */
     val comments: Long? = null,
 )
 
