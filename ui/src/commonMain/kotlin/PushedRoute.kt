@@ -10,11 +10,20 @@ import kotlin.reflect.KClass
 internal sealed interface PushedRoute
 
 /** How the back stack's entry of one [PushedRoute] type is recognised and read back as its route object. */
-internal class PushedKind<T : PushedRoute>(val type: KClass<T>, private val matches: (NavDestination) -> Boolean, private val read: (NavBackStackEntry) -> T) {
+internal class PushedKind<T : PushedRoute>(val type: KClass<T>, val name: String, private val matches: (NavDestination) -> Boolean, private val read: (NavBackStackEntry) -> T) {
+    fun matches(destination: NavDestination): Boolean = matches.invoke(destination)
     fun routeOf(entry: NavBackStackEntry): T? = if (matches(entry.destination)) read(entry) else null
 }
 
-private inline fun <reified T : PushedRoute> kind() = PushedKind(T::class, { it.hasRoute<T>() }, { it.toRoute<T>() })
+/** [name] is what diagnostics record for the page: the route's name, never its ids. */
+private inline fun <reified T : PushedRoute> kind(name: String) = PushedKind(T::class, name, { it.hasRoute<T>() }, { it.toRoute<T>() })
 
 /** The one list of pushed routes: a new [PushedRoute] needs an entry here, and `PushedRoutesTest` fails until it has one. */
-internal val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>(), kind<SeriesRoute>(), kind<MediaLinkRoute>(), kind<RemotePlaylistRoute>())
+internal val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>("channel"), kind<SeriesRoute>("series"), kind<MediaLinkRoute>("mediaLink"), kind<RemotePlaylistRoute>("remotePlaylist"))
+
+/** The page's name for diagnostics: a pushed kind's own name, else the top-level route's. Never carries an id or a title. */
+internal fun screenName(destination: NavDestination?): String? =
+    destination?.let { d -> pushedKinds.firstOrNull { it.matches(d) }?.name ?: d.route?.let(::topLevelScreenName) }
+
+/** A top-level route's first segment, so `feed/subscriptions` is `feed`. */
+internal fun topLevelScreenName(route: String): String = route.substringBefore('/').substringBefore('?')
