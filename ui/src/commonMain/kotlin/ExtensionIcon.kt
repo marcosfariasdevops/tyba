@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.adultSourcesShown
 import io.gitlab.marcosfariasdev.tyba.core.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.core.extension.pngDataUriBytes
@@ -43,8 +45,11 @@ internal fun rememberExtensionIcons(library: Library): Map<String, ByteArray> =
 
 /** Every Browse entry of the installed extensions; null until loaded. */
 @Composable
-internal fun rememberBrowseSources(library: Library): List<BrowseSource>? =
-    remember(library) { library.installedExtensions().map { list -> list.flatMap { it.browseSources() } } }.collectAsState(null).value
+internal fun rememberBrowseSources(library: Library): List<BrowseSource>? {
+    val max = rememberPref(library, MaxContentRatingPref).value
+    val all = remember(library) { library.installedExtensions().map { list -> list.flatMap { it.browseSources() } } }.collectAsState(null).value
+    return remember(all, max) { all?.filter { !it.adult || adultSourcesShown(max) } }
+}
 
 /** Icon bytes by source key: each source's, and the extension's own under its plain id (items listed without a source id). */
 @Composable

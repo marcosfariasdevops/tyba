@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.core.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.HideMembersOnlyPref
@@ -24,8 +25,16 @@ internal fun DistractionsSettings(library: Library, shown: SettingsSection?) {
         PrefSwitch(library, "hide-explore", Setting.distractionsExplore)
         PrefSwitch(library, "hide-members-only", Setting.distractionsMembersOnly)
         PrefSwitch(library, "comments-below", Setting.distractionsComments)
+        Box(Modifier.testTag("age-rating")) { ChoiceRow(Setting.ageRating, library, ContentRating.entries.map { it to stringResource(it.label) }) }
         HiddenWordsSettings(library)
     }
+}
+
+internal val ContentRating.label get() = when (this) {
+    ContentRating.SAFE -> Res.string.rating_safe
+    ContentRating.SUGGESTIVE -> Res.string.rating_suggestive
+    ContentRating.EROTICA -> Res.string.rating_erotica
+    ContentRating.PORNOGRAPHIC -> Res.string.rating_pornographic
 }
 
 @Composable

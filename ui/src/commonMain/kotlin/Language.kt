@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.core.extension.TitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
 import androidx.compose.runtime.Composable
@@ -105,5 +107,18 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
         val options = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original)) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
         ChoiceRow(Setting.titlesLanguage, options, titles.value.ifEmpty { APP_LANGUAGE }) { titles.set(it) }
+    }
+    Section(SettingsSection.READING, shown) {
+        val reading = rememberPref(library, ReadingLanguagesPref)
+        val picked = readingLanguagesFor(reading.value, java.util.Locale.getDefault().toLanguageTag())
+        SettingRow(Setting.readingLanguages)
+        // why: the picked languages first, in the order the source is asked for them, then the rest by name
+        val rest = CAPTION_LANGUAGES.filter { it !in picked }.sortedBy { displayLanguage(it) }
+        for (code in picked + rest) {
+            val on = code in picked
+            SwitchRow(displayLanguage(code), checked = on, enabled = !(on && picked.size == 1)) { now ->
+                reading.set((if (now) picked + code else picked - code).joinToString(","))
+            }
+        }
     }
 }
