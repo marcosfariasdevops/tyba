@@ -18,6 +18,9 @@
             "live",
             "playlists",
             "community"
-        ]
+        ],
+        "externalIds": {
+            "youtube": "UCfixture0000000000000001"
+        }
     }
 }

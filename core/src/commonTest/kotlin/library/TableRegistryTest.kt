@@ -137,7 +137,7 @@ class TableRegistryTest {
         assertTrue(entry("feed_matches").refs.any { it.table == "media_links" && it.column == "linkId" })
         assertTrue(entry("feed_matches").sync is SyncRole.Local)
         assertTrue(entry("group_media_links").backup is BackupRole.Left)
-        assertTrue(entry("external_ids").backup is BackupRole.Left)
+        assertTrue(entry("external_ids").backup is BackupRole.Mapped)
         assertTrue("linked_creators" !in schema && "linked_members" !in schema)
         assertEquals(setOf("linkId", "source", "kind", "refId"), schema.getValue("media_link_members").pk.toSet())
         assertEquals(setOf("linkId", "source", "itemId"), schema.getValue("feed_matches").pk.toSet())

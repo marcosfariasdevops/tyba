@@ -34,7 +34,8 @@
 
   const creators = {
     "fc-full": { id: "fc-full", name: "Fake Channel", url: BASE + "c/fc-full", avatar: BASE + "avatar.jpg", banner: BASE + "banner.jpg",
-      description: "A fixture channel with every tab.", subscribers: 1250000, tabs: ["videos", "shorts", "live", "playlists", "community"] },
+      description: "A fixture channel with every tab.", subscribers: 1250000, tabs: ["videos", "shorts", "live", "playlists", "community"],
+      externalIds: { youtube: "UCfixture0000000000000001" } },
     "fc-plain": { id: "fc-plain", name: "Plain Channel", url: BASE + "c/fc-plain", avatar: BASE + "avatar.jpg", description: "No tabs reported.", subscribers: 1000 },
     "fc-shorts": { id: "fc-shorts", name: "Shorts Only", url: BASE + "c/fc-shorts", avatar: BASE + "avatar.jpg", subscribers: 5000, tabs: ["shorts"] },
   };
@@ -55,7 +56,7 @@
   // COMIC is the one prefix the screenshot seed rewrites to the local page images it generates (testing/ComicPages.kt); keep it a literal.
   const COMIC = "https://fake-channel.example.com/comic/";
   const COMICS = {
-    cm1: { id: "cm1", title: "Fixture Comic", readingMode: "paged-rtl", description: "A fixture comic: two volumes, a double-page spread, chapter 10.5.",
+    cm1: { id: "cm1", title: "Fixture Comic", readingMode: "paged-rtl", externalIds: { mal: "1" }, description: "A fixture comic: two volumes, a double-page spread, chapter 10.5.",
       sections: [{ id: "v1", title: "Volume 1", number: 1, entryCount: 3 }, { id: "v2", title: "Volume 2", number: 2, entryCount: 3 }],
       chapters: { v1: [1, 2, 3], v2: [10, 10.5, 11] } },
     cm2: { id: "cm2", title: "Fixture Webtoon", description: "A fixture webtoon: one section, one tall strip per chapter.",
@@ -173,7 +174,8 @@
       if (COMICS[id]) {
         const c = COMICS[id];
         return Object.assign({ id: c.id, title: c.title, url: BASE + "comic/" + c.id, poster: COMIC + "page-1.png", description: c.description,
-          genres: ["Fixture"], year: 2025, ongoing: true, creator: FC, type: "comic", sections: c.sections }, c.readingMode ? { readingMode: c.readingMode } : {});
+          genres: ["Fixture"], year: 2025, ongoing: true, creator: FC, type: "comic", sections: c.sections }, c.readingMode ? { readingMode: c.readingMode } : {},
+          c.externalIds ? { externalIds: c.externalIds } : {});
       }
       if (id !== SHOW.id) throw new Error("fake-channel: no series " + id);
       return { id: SHOW.id, title: SHOW.title, url: BASE + "show/sr1", poster: BASE + "thumb/sr1.jpg", banner: BASE + "banner.jpg",

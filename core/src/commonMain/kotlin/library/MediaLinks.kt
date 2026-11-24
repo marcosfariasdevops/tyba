@@ -221,6 +221,8 @@ public suspend fun Library.newMediaLink(a: NewMember, b: NewMember): Long = db.u
             MediaLink(name = a.name, avatarSource = a.key.source, avatarKind = a.key.kind, avatarRefId = a.key.refId, createdAtMillis = clock()),
         )
         db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
+        rememberUrlId(a.key, a.url)
+        rememberUrlId(b.key, b.url)
         rematchMediaLinks(listOf(id))
         id
     }
@@ -234,6 +236,7 @@ public suspend fun Library.addToMediaLink(id: Long, member: NewMember) {
             val members = db.mediaLinks().members(id)
             if (members.any { it.key == member.key }) return@immediateTransaction
             db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
+            rememberUrlId(member.key, member.url)
             rematchMediaLinks(listOf(id))
         }
     }

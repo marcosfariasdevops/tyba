@@ -98,6 +98,7 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
         val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
         write(entry, c)
         if (sub != null) storeDetails(source, creatorId, c)
+        else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) rememberCreatorIds(source, c, creatorId)
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e

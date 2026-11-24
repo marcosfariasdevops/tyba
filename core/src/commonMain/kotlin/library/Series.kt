@@ -31,6 +31,7 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
     return try {
         val s = callSource(source) { it.series(seriesId) }
         write(entry, s)
+        if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) rememberSeriesIds(source, s, seriesId)
         SeriesInfo(source, s, sub != null)
     } catch (e: CancellationException) {
         throw e
@@ -58,6 +59,7 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
     )
     val created = subscriptions.add(row, groupIds, newGroups)
     val sub = db.subscriptions().get(source, series.id) ?: return created
+    rememberSeriesIds(source, series)
     val now = clock()
     val error = try {
         callSource(source) { rt -> storeFeed(seriesFeed(rt, sub, now, series)) }
@@ -86,6 +88,7 @@ internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription,
 /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
 private suspend fun Library.keepSeriesDetails(sub: Subscription, series: Series) {
     write(CacheEntry.series(sub.source, sub.creatorId), series)
+    rememberSeriesIds(sub.source, series, sub.creatorId)
     val next = sub.copy(
         name = series.title.ifBlank { sub.name },
         avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,

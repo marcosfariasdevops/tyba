@@ -43,7 +43,10 @@ public class Subscriptions internal constructor(private val library: Library) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val ids = newGroups.map { library.createGroupNamed(it) }
-                if (db.subscriptions().get(row.source, row.creatorId) == null) db.subscriptions().upsert(row)
+                if (db.subscriptions().get(row.source, row.creatorId) == null) {
+                    db.subscriptions().upsert(row)
+                    library.rememberUrlId(row.memberKey, row.url)
+                }
                 library.applyTicks(library.groupModel(), listOf(row.key), groupIds + ids)
                 ids
             }
@@ -71,7 +74,9 @@ public class Subscriptions internal constructor(private val library: Library) {
             val now = library.clock()
             val unique = subs.distinctBy { it.key }
             // why: one millisecond apart, so the refresh round (oldest added first among equals) follows the import file's order
-            val added = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) }).count { it != -1L }
+            val inserted = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) })
+            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) -> library.rememberUrlId(s.memberKey, s.url) }
+            val added = inserted.count { it != -1L }
             val subscribed = db.subscriptions().list().map { it.key }.toSet()
             var touched = 0
             for ((name, keys) in groups) {

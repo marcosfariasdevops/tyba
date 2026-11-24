@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
+import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -135,7 +136,8 @@ public class ExtensionRuntime private constructor(
             throw ExtensionRejected("${manifest.id}.$fn timed out")
         }
     }
-    public suspend fun creator(id: String): Creator = call("creator", JsonPrimitive(id))
+    public suspend fun creator(id: String): Creator =
+        call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
     public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
     public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {
         require(tab == CreatorTab.SHORTS || tab == CreatorTab.LIVE) { "tabItems: $tab is not a paged item tab" }
@@ -160,7 +162,8 @@ public class ExtensionRuntime private constructor(
     public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
     // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
     public suspend fun hasSeries(): Boolean = implements("series")
-    public suspend fun series(id: String): Series = call("series", JsonPrimitive(id))
+    public suspend fun series(id: String): Series =
+        call<Series>("series", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
     public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null): Page<Item> =
         call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js())
     // why: extensions before API 1.26.0 lack pages; their items have no page images

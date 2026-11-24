@@ -200,6 +200,7 @@ public class BackupRejected(message: String) : Exception(message)
     val avatar: BMemberKey? = null,
     val members: List<BMember> = emptyList(),
 )
+@Serializable internal data class BExternalId(val localKey: String, val scheme: String, val id: String, val origin: ExternalIdOrigin, val confirmed: Boolean = false)
 @Serializable internal data class BFolder(val name: String, val createdAtMillis: Long = 0)
 @Serializable internal data class Backup(
     val version: Int,
@@ -223,6 +224,8 @@ public class BackupRejected(message: String) : Exception(message)
     val tracked: List<BTracked>? = null,
     /** Media links; empty in backups before version 3. */
     val mediaLinks: List<BMediaLink> = emptyList(),
+    /** External ids (ADR 0072); empty in backups made before them. */
+    val externalIds: List<BExternalId> = emptyList(),
 )
 
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name)
@@ -369,6 +372,7 @@ private suspend fun Library.readBackupTables(): Backup {
         bookmarks = db.bookmarks().list().map { it.toWire() },
         tracked = db.tracked().list().map { it.toWire() },
         mediaLinks = mediaLinksToWire(db.mediaLinks().list(), db.mediaLinks().listMembers()),
+        externalIds = db.externalIds().list().map { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
     )
 }
 
@@ -416,7 +420,7 @@ public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = de
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
 
-/** Replaces subscriptions, groups, media links, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, media links, external ids, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
     val b = preview.backup
     var dropped = 0
@@ -448,6 +452,8 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
                 )
                 db.mediaLinks().addMembers(members.mapIndexed { i, m -> MediaLinkMember(id, m.source, m.kind, m.refId, m.name, m.avatar, m.url, m.type, i) })
             }
+            db.externalIds().deleteAll()
+            db.externalIds().putAll(b.externalIds.map { ExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed, b.createdAtMillis) })
             dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
             db.settings().deleteSynced()
             for ((k, v) in b.settings) if (PrefScope.of(k) == PrefScope.SYNCED) db.settings().put(Setting(k, v))
