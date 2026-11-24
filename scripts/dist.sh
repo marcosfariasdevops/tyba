@@ -33,7 +33,7 @@ apksigner=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner
 for apk in androidApp/build/outputs/apk/release/androidApp-*-release-unsigned.apk; do
   abi=$(basename "$apk" | sed 's/^androidApp-//; s/-release-unsigned.apk$//')
   name="tyba-$VERSION-android-$abi.apk"; [ "$abi" = universal ] && name="tyba-$VERSION-android.apk"
-  "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:androidApp --key-pass pass:androidApp --out "$OUT/$name" "$apk"
+  "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out "$OUT/$name" "$apk"
   rm -f "$OUT/$name.idsig"
 done
 
