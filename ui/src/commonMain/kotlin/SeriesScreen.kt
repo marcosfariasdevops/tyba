@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.runtime.rememberUpdatedState
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
@@ -91,7 +94,7 @@ import org.jetbrains.compose.resources.stringResource
 internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
 /** What the page knows of one section's entries: the pages loaded so far, in order, and where it was last fetched. */
-private class SectionPage(
+internal class SectionPage(
     val walk: SectionWalk,
     /** The [reload] count this was fetched at; -1 for a copy from the cache. */
     val generation: Int = -1,
@@ -119,51 +122,17 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var confirmRemove by remember { mutableStateOf(false) }
     var expanded by remember(route) { mutableStateOf(false) }
     var descriptionOverflows by remember(route) { mutableStateOf(false) }
-    var savedSection by rememberSaveable(route) { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
 
     val series = info?.series
-    val sections = series?.sections.orEmpty()
-    val terms = series?.let { Terms.of(it) } ?: Terms.of(tracked?.type ?: ContentType.VIDEO)
-    val section = sections.firstOrNull { it.id == savedSection } ?: sections.firstOrNull()
-    val pages = remember(route) { mutableStateMapOf<String, SectionPage>() }
-    val inFlight = remember(route) { mutableSetOf<String>() }
+    val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type) { refreshing = false }
+    val sections = body.sections
+    val terms = body.terms
 
-    // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many effects ask
-    suspend fun fetch(s: Series, section: Section) {
-        if (pages[section.id]?.generation == reload || !inFlight.add(section.id)) return
-        val generation = reload
-        try {
-            val empty = SectionWalk(library, route.source, EntryRef(s.id, s.title, section.id, section.number))
-            if (pages[section.id] == null) library.cachedSectionEntries(route.source, route.seriesId, section.id)?.let { c ->
-                pages[section.id] = SectionPage(SectionWalk(library, route.source, empty.ref, c.items, c.nextCursor))
-            }
-            pages[section.id] = try {
-                SectionPage(empty.load(), generation)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                SectionPage(pages[section.id]?.walk ?: empty, generation, e.errorText())
-            }
-        } finally {
-            inFlight -= section.id
-        }
-    }
-
-    LaunchedEffect(series?.id, section?.id, reload) {
-        try { if (series != null && section != null) fetch(series, section) } finally { refreshing = false }
-    }
-    // why: with nothing to continue, Play starts the first section, which may not be the one on screen
-    LaunchedEffect(series?.id, sections.firstOrNull()?.id) {
-        val first = sections.firstOrNull()
-        if (series != null && first != null) fetch(series, first)
-    }
     val continuing by remember(route) { library.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
 
-    val loadedIds = sections.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
-    val progress by remember(route, loadedIds) { library.seriesProgress(route.source, loadedIds) }.collectAsState(emptyMap())
     val resume = continuing != null
-    val target = continuing?.item ?: sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull()
+    val target = continuing?.item ?: body.first
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -223,63 +192,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
                 // why: entries are always rows, so the page has no View button
                 val layout = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
-                val page = section?.let { pages[it.id] }
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
-                        if (sections.size > 1) item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
-                            PrimaryScrollableTabRow(
-                                sections.indexOf(section).coerceAtLeast(0), minTabWidth = 0.dp,
-                                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
-                            ) {
-                                sections.forEach { s ->
-                                    Tab(s == section, { savedSection = s.id }, Modifier.height(48.dp)) {
-                                        Text(
-                                            s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) }, Modifier.padding(horizontal = Spacing.md),
-                                            maxLines = 1, style = MaterialTheme.typography.titleSmall,
-                                            color = if (s == section) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        page?.error?.let { msg ->
-                            item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                                Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                        when {
-                            info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
-                            section == null || page?.items?.isEmpty() == true -> if (page?.error == null) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
-                            }
-                            else -> {
-                                items(page!!.items, key = { it.itemId }, contentType = { "entry" }) { play ->
-                                    val seen = progress[play.itemId]
-                                    MediaEntry(
-                                        play, { player.open(play) }, layout,
-                                        meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
-                                        progress = seen?.let { it.progress.fraction },
-                                        creatorLink = false,
-                                    )
-                                }
-                                val more = page.next
-                                if (more != null && section != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                                    // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                                    LaunchedEffect(more) {
-                                        val cur = pages[section.id] ?: return@LaunchedEffect
-                                        try {
-                                            pages[section.id] = SectionPage(cur.walk.more(), cur.generation)
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (e: Exception) {
-                                            pages[section.id] = SectionPage(SectionWalk(library, route.source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText())
-                                        }
-                                    }
-                                    Box(Modifier.fillMaxWidth().height(48.dp))
-                                }
-                            }
-                        }
+                        seriesBody(body, layout) { player.open(it) }
                     }
                 }
             }
@@ -327,4 +243,138 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.seriesId) } },
         onDismiss = { confirmUnfollow = false },
     )
+}
+
+/** A series' sections and entries as the series page lists them; the series page and a media link's series tab both use it. */
+internal class SeriesBody(
+    private val library: Library,
+    val source: String,
+    val info: SeriesInfo?,
+    val sections: List<Section>,
+    val section: Section?,
+    val terms: Terms,
+    private val pages: MutableMap<String, SectionPage>,
+    val progress: Map<String, HistoryEntry>,
+    val select: (String) -> Unit,
+) {
+    /** The open section's entries so far; null until they first load. */
+    internal val page: SectionPage? get() = section?.let { pages[it.id] }
+
+    /** The first entry of the first section, what Play starts with nothing to continue. */
+    val first: PlayItem? get() = sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull()
+
+    /** Loads section [sectionId]'s next page; a failure keeps what was loaded and shows its error. */
+    suspend fun more(sectionId: String) {
+        val cur = pages[sectionId] ?: return
+        try {
+            pages[sectionId] = SectionPage(cur.walk.more(), cur.generation)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            pages[sectionId] = SectionPage(SectionWalk(library, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText())
+        }
+    }
+}
+
+/**
+ * The [SeriesBody] of series [seriesId] on [source] once [info] is known: the open section's entries are fetched again whenever
+ * [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown.
+ */
+@Composable
+internal fun rememberSeriesBody(
+    library: Library, source: String, seriesId: String, info: SeriesInfo?, reload: Int, fallbackType: ContentType?, onSettled: () -> Unit = {},
+): SeriesBody {
+    var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
+    val series = info?.series
+    val sections = series?.sections.orEmpty()
+    val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
+    val section = sections.firstOrNull { it.id == savedSection } ?: sections.firstOrNull()
+    val pages = remember(source, seriesId) { mutableStateMapOf<String, SectionPage>() }
+    val inFlight = remember(source, seriesId) { mutableSetOf<String>() }
+    val settled by rememberUpdatedState(onSettled)
+
+    // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many effects ask
+    suspend fun fetch(s: Series, section: Section) {
+        if (pages[section.id]?.generation == reload || !inFlight.add(section.id)) return
+        val generation = reload
+        try {
+            val empty = SectionWalk(library, source, EntryRef(s.id, s.title, section.id, section.number))
+            if (pages[section.id] == null) library.cachedSectionEntries(source, seriesId, section.id)?.let { c ->
+                pages[section.id] = SectionPage(SectionWalk(library, source, empty.ref, c.items, c.nextCursor))
+            }
+            pages[section.id] = try {
+                SectionPage(empty.load(), generation)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SectionPage(pages[section.id]?.walk ?: empty, generation, e.errorText())
+            }
+        } finally {
+            inFlight -= section.id
+        }
+    }
+
+    LaunchedEffect(series?.id, section?.id, reload) {
+        try { if (series != null && section != null) fetch(series, section) } finally { settled() }
+    }
+    // why: with nothing to continue, Play starts the first section, which may not be the one on screen
+    LaunchedEffect(series?.id, sections.firstOrNull()?.id) {
+        val first = sections.firstOrNull()
+        if (series != null && first != null) fetch(series, first)
+    }
+    val loadedIds = sections.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
+    val progress by remember(source, loadedIds) { library.seriesProgress(source, loadedIds) }.collectAsState(emptyMap())
+    return SeriesBody(library, source, info, sections, section, terms, pages, progress) { savedSection = it }
+}
+
+/** [b]'s section tabs and entries, as rows of a [MediaGrid]; entries are always rows. */
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
+    val sections = b.sections
+    val section = b.section
+    val page = b.page
+    val terms = b.terms
+    if (sections.size > 1) item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
+        PrimaryScrollableTabRow(
+            sections.indexOf(section).coerceAtLeast(0), minTabWidth = 0.dp,
+            edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
+        ) {
+            sections.forEach { s ->
+                Tab(s == section, { b.select(s.id) }, Modifier.height(48.dp)) {
+                    Text(
+                        s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) }, Modifier.padding(horizontal = Spacing.md),
+                        maxLines = 1, style = MaterialTheme.typography.titleSmall,
+                        color = if (s == section) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+    page?.error?.let { msg ->
+        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    when {
+        b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
+        section == null || page?.items?.isEmpty() == true -> if (page?.error == null) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+            EmptyState(Icons.Outlined.VideoLibrary, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+        }
+        else -> {
+            items(page!!.items, key = { it.itemId }, contentType = { "entry" }) { play ->
+                val seen = b.progress[play.itemId]
+                MediaEntry(
+                    play, { open(play) }, layout,
+                    meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
+                    progress = seen?.let { it.progress.fraction },
+                    creatorLink = false,
+                )
+            }
+            val more = page.next
+            if (more != null && section != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                LaunchedEffect(more) { b.more(section.id) }
+                Box(Modifier.fillMaxWidth().height(48.dp))
+            }
+        }
+    }
 }
