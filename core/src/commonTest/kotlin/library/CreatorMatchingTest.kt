@@ -141,11 +141,12 @@ class CreatorMatchingTest {
 
     @Test fun nameCandidatesFollowTheLinkRulesAndDismissals() {
         val subs = listOf(ytAlice, ptAlice, ptBob, ytAlice2)
-        assertEquals(setOf(linkPairKey(ytAlice.key, ptAlice.key), linkPairKey(ytAlice2.key, ptAlice.key)), nameCandidates(subs, CreatorLinks.EMPTY, emptySet()).map { linkPairKey(it.first.key, it.second.key) }.toSet())
+        assertEquals(setOf(linkPairKey(ytAlice.key, ptAlice.key), linkPairKey(ytAlice2.key, ptAlice.key)), nameCandidates(subs, MediaLinks.EMPTY, emptySet()).map { linkPairKey(it.first.key, it.second.key) }.toSet())
         val dismissed = setOf(linkPairKey(ptAlice.key, ytAlice.key))
-        assertEquals(listOf(ptAlice.key to ytAlice2.key), nameCandidates(subs, CreatorLinks.EMPTY, dismissed).map { it.first.key to it.second.key })
-        val linked = creatorLinks(listOf(LinkedCreator(7, "Alice")), listOf(LinkedMember(7, "yt", "c-yt", 0), LinkedMember(7, "pt", "c-pt", 1)), subs)
-        assertEquals(emptyList(), nameCandidates(subs, linked, emptySet()))
+        assertEquals(listOf(ptAlice.key to ytAlice2.key), nameCandidates(subs, MediaLinks.EMPTY, dismissed).map { it.first.key to it.second.key })
+        val link = MediaLink(7, "Alice")
+        val linked = mediaLinks(listOf(link), listOf(ytAlice, ptAlice).mapIndexed { i, s -> MediaLinkMember(7, s.source, SubscriptionKind.CHANNEL, s.creatorId, s.name, position = i) }, subs)
+        assertEquals(setOf(linkPairKey(ytAlice2.key, ptAlice.key)), nameCandidates(subs, linked, emptySet()).map { linkPairKey(it.first.key, it.second.key) }.toSet())
     }
 
     @Test fun pairKeyIgnoresOrder() {

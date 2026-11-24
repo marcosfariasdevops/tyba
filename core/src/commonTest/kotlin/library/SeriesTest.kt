@@ -359,18 +359,18 @@ class SeriesTest {
         l.scope.cancel()
     }
 
-    @Test fun matchingAndLinkingSkipSeries() = runBlocking<Unit> {
+    // why: step 2 of #149 only joins members by hand; suggestions for series pairs come with step 3
+    @Test fun channelSuggestionsSkipSeriesButAMediaLinkTakesBoth() = runBlocking<Unit> {
         val channel = Subscription("yt", "c1", "Alice")
         val series = Subscription("pt", "sr", "Alice", kind = SubscriptionKind.SERIES)
         val other = Subscription("pt", "c2", "Alice")
-        assertEquals(emptyList(), nameCandidates(listOf(channel, series), CreatorLinks.EMPTY, emptySet()))
-        assertEquals(1, nameCandidates(listOf(channel, other), CreatorLinks.EMPTY, emptySet()).size)
-        assertEquals(listOf(other.key), linkCandidates(channel.key, listOf(channel, series, other), CreatorLinks.EMPTY).map { it.key })
+        assertEquals(emptyList(), nameCandidates(listOf(channel, series), MediaLinks.EMPTY, emptySet()))
+        assertEquals(1, nameCandidates(listOf(channel, other), MediaLinks.EMPTY, emptySet()).size)
 
         val l = library()
         l.db.subscriptions().insertIgnore(listOf(channel, series))
-        val failure = runCatching { l.linkCreators(channel.key, series.key) }.exceptionOrNull()
-        assertTrue(failure is IllegalArgumentException, "linking a series is refused: $failure")
+        val id = l.newMediaLink(channel.asMember(), series.asMember())
+        assertEquals(listOf(channel.memberKey, series.memberKey), l.mediaLinks().first().byId(id)!!.keys)
         l.scope.cancel()
     }
 }

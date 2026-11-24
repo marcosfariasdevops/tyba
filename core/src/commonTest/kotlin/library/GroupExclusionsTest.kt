@@ -53,12 +53,12 @@ class GroupExclusionsTest {
         assertEquals(setOf(lofi.key, both.key), lib.members(chill))
     }
 
-    @Test fun aLinkedCreatorIsLeftOutWhole() = runTest {
+    @Test fun aMediaLinkIsLeftOutWhole() = runTest {
         val lib = testLibrary()
         val pod = Subscription(RSS_SOURCE, "https://p/feed", "The lofi podcast")
         lib.db.subscriptions().insertIgnore(listOf(lofi, pod))
-        val link = lib.db.creators().insert(LinkedCreator(name = "Person", createdAtMillis = 1))
-        lib.db.creators().putMembers(listOf(LinkedMember(link, lofi.source, lofi.creatorId, 0), LinkedMember(link, pod.source, pod.creatorId, 1)))
+        val link = lib.newMediaLink(lofi.asMember(), pod.asMember())
+        lib.renameMediaLink(link, "Person")
         val yt = lib.createGroup("YT", members = listOf(lofi.key), sources = setOf(YOUTUBE_SOURCE))
         val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(yt))
         assertEquals(emptySet(), lib.members(chill))

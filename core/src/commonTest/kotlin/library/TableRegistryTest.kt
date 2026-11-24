@@ -124,4 +124,22 @@ class TableRegistryTest {
             }
         }
     }
+
+    @Test fun mediaLinkTablesSyncWithSubscriptionsAndMatchesStayLocal() {
+        fun entry(name: String) = Tables.all.single { it.name == name }
+        for (t in listOf("media_links", "media_link_members", "group_media_links", "external_ids")) {
+            assertTrue(t in Tables.byType.getValue(SyncType.SUBSCRIPTIONS), "$t syncs with subscriptions and groups")
+        }
+        assertEquals(IdPolicy.Random, entry("media_links").ids)
+        assertTrue(entry("media_link_members").refs.any { it.table == "media_links" && it.column == "linkId" })
+        assertTrue(entry("group_media_links").refs.any { it.table == "user_groups" && it.column == "groupId" })
+        assertTrue(entry("group_media_links").refs.any { it.table == "media_links" && it.column == "linkId" })
+        assertTrue(entry("feed_matches").refs.any { it.table == "media_links" && it.column == "linkId" })
+        assertTrue(entry("feed_matches").sync is SyncRole.Local)
+        assertTrue(entry("group_media_links").backup is BackupRole.Left)
+        assertTrue(entry("external_ids").backup is BackupRole.Left)
+        assertTrue("linked_creators" !in schema && "linked_members" !in schema)
+        assertEquals(setOf("linkId", "source", "kind", "refId"), schema.getValue("media_link_members").pk.toSet())
+        assertEquals(setOf("linkId", "source", "itemId"), schema.getValue("feed_matches").pk.toSet())
+    }
 }

@@ -27,7 +27,7 @@ class MatchesTest {
     private suspend fun linked(vararg extra: Subscription): Pair<Library, Long> {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, bob) + extra)
-        val id = lib.linkCreators(yt.key, pt.key)
+        val id = lib.newMediaLink(yt.asMember(), pt.asMember())
         lib.setSourceOrder(listOf(YOUTUBE_SOURCE, "peertube"))
         return lib to id
     }
@@ -39,46 +39,46 @@ class MatchesTest {
         lib.storeFeed(listOf(ytA, ptA, ytB, bobA))
         assertEquals(setOf("ya", "yb", "ba"), lib.feedKeys())
         assertEquals(setOf("pa", "ba"), lib.feedKeys(FeedFilter(sources = setOf("peertube"))))
-        lib.setCreatorPreference(id, "peertube")
+        lib.setPreferredSource(id, "peertube")
         assertEquals(setOf("pa", "yb", "ba"), lib.feedKeys())
-        lib.setCreatorPreference(id, null)
+        lib.setPreferredSource(id, null)
         lib.setSourceOrder(listOf("peertube"))
         assertEquals(setOf("pa", "yb", "ba"), lib.feedKeys())
     }
 
-    @Test fun indexListsTheOtherCopiesAndTheCreatorPageKeepsOne() = runTest {
+    @Test fun indexListsTheOtherCopiesAndTheMediaLinkPageKeepsOne() = runTest {
         val (lib, id) = linked()
         lib.storeFeed(listOf(ytA, ptA, ytB))
         val index = lib.matchIndex().first()
         assertEquals(listOf(ptA), index.otherCopies(ItemKey(ytA.source, ytA.itemId)))
         assertEquals(listOf(ytA), index.otherCopies(ItemKey(ptA.source, ptA.itemId)))
         assertEquals(emptyList(), index.otherCopies(ItemKey(ytB.source, ytB.itemId)))
-        val uploads = lib.creatorUploads(id).first()
+        val uploads = lib.mediaLinkUploads(id).first()
         assertEquals(listOf("yb", "ya"), oneCopyEach(uploads, index).map { it.itemId })
         assertEquals(listOf("pa"), oneCopyEach(uploads.filter { it.source == "peertube" }, index, setOf("peertube")).map { it.itemId })
     }
 
-    @Test fun matchingStaysInsideOneCreator() = runTest {
+    @Test fun matchingStaysInsideOneMediaLink() = runTest {
         val (lib, _) = linked()
         lib.storeFeed(listOf(ytA, bobA))
         assertTrue(lib.db.matches().list().isEmpty())
     }
 
-    @Test fun groupsFollowLinkingAndUnlinking() = runTest {
+    @Test fun groupsFollowLinkingAndLeavingTheLink() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt))
         lib.storeFeed(listOf(ytA, ptA))
         assertTrue(lib.db.matches().list().isEmpty())
-        lib.linkCreators(yt.key, pt.key)
+        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
         assertEquals(2, lib.db.matches().list().size)
-        lib.unlinkCreator(pt.key)
+        lib.removeFromMediaLink(link, pt.memberKey)
         assertTrue(lib.db.matches().list().isEmpty())
         assertEquals(setOf("ya", "pa"), lib.feedKeys())
     }
 
     @Test fun unsubscribingTheShownCopyShowsAnother() = runTest {
         val (lib, id) = linked(od)
-        lib.linkCreators(yt.key, od.key)
+        lib.addToMediaLink(id, od.asMember())
         val odA = item(od, "oa", "Rockets explained", at = t0 + day)
         lib.storeFeed(listOf(ytA, ptA, odA))
         assertEquals(setOf("ya"), lib.feedKeys())
@@ -124,7 +124,7 @@ class MatchesTest {
         lib.dismissLinkSuggestion(s)
         assertEquals(emptyList(), lib.linkSuggestions().first())
         lib.set(DismissedLinksPref, emptySet())
-        lib.linkCreators(s.a.key, s.b.key)
+        lib.newMediaLink(s.a.asMember(), s.b.asMember())
         assertEquals(emptyList(), lib.linkSuggestions().first())
     }
 
@@ -142,13 +142,50 @@ class MatchesTest {
         assertEquals(listOf("peertube", RSS_SOURCE), lib.sourceOrder().first())
     }
 
-    @Test fun backupKeepsTheCreatorPreference() = runTest {
+    @Test fun backupKeepsThePreferredSource() = runTest {
         val (lib, id) = linked()
-        lib.setCreatorPreference(id, "peertube")
+        lib.setPreferredSource(id, "peertube")
         val bytes = lib.exportBackup()
         val other = testLibrary()
         other.restoreBackup(bytes)
-        assertEquals("peertube", other.db.creators().list().single().preferredSource)
+        assertEquals("peertube", other.mediaLinks().first().links.single().link.preferredSource)
         assertEquals(listOf(YOUTUBE_SOURCE, "peertube"), other.prefValue(SourceOrderPref))
+    }
+
+    @Test fun membersOnTheSameSourceNeverMatch() = runTest {
+        val lib = testLibrary()
+        val yt3 = Subscription(YOUTUBE_SOURCE, "UCc", "Alice clips")
+        lib.db.subscriptions().insertIgnore(listOf(yt, yt3))
+        lib.newMediaLink(yt.asMember(), yt3.asMember())
+        lib.storeFeed(listOf(ytA, item(yt3, "yc", "Rockets explained", at = t0 + day)))
+        assertTrue(lib.db.matches().list().isEmpty())
+    }
+
+    @Test fun anUnfollowedMemberIsNotMatched() = runTest {
+        val (lib, _) = linked()
+        lib.storeFeed(listOf(ytA, ptA))
+        assertEquals(2, lib.db.matches().list().size)
+        lib.subscriptions.remove(pt.source, pt.creatorId)
+        assertTrue(lib.db.matches().list().isEmpty())
+    }
+
+    @Test fun anItemInTwoLinksIsMatchedInEachAndHiddenWhenEitherPrefersAnotherCopy() = runTest {
+        val (lib, a) = linked(od)
+        val b = lib.newMediaLink(yt.asMember(), od.asMember())
+        val odA = item(od, "oa", "Rockets explained", at = t0 + day)
+        lib.storeFeed(listOf(ytA, ptA, odA))
+        assertEquals(2, lib.db.matches().list().count { it.linkId == a })
+        assertEquals(2, lib.db.matches().list().count { it.linkId == b })
+        assertEquals(setOf("ya"), lib.feedKeys())
+        lib.setPreferredSource(b, "odysee")
+        assertEquals(setOf("oa"), lib.feedKeys())
+    }
+
+    @Test fun removingTheLinkRemovesItsMatches() = runTest {
+        val (lib, id) = linked()
+        lib.storeFeed(listOf(ytA, ptA))
+        lib.removeFromMediaLink(id, pt.memberKey)
+        assertTrue(lib.db.matches().list().isEmpty())
+        assertEquals(setOf("ya", "pa"), lib.feedKeys())
     }
 }
