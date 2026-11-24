@@ -18,6 +18,7 @@
     <string name="series_download_volume">Baixar volume</string>
     <string name="series_download_all">Baixar todos os capítulos</string>
     <string name="series_download_nothing">Nada novo para baixar</string>
+    <string name="series_download_failed">Não foi possível enfileirar os capítulos: %1$s</string>
     <plurals name="series_download_queued">
         <item quantity="one">%1$d capítulo na fila</item>
         <item quantity="other">%1$d capítulos na fila</item>

@@ -18,6 +18,7 @@
     <string name="series_download_volume">Download volume</string>
     <string name="series_download_all">Download all chapters</string>
     <string name="series_download_nothing">Nothing new to download</string>
+    <string name="series_download_failed">Could not queue the chapters: %1$s</string>
     <plurals name="series_download_queued">
         <item quantity="one">%1$d chapter queued</item>
         <item quantity="other">%1$d chapters queued</item>

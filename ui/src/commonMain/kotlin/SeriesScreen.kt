@@ -143,8 +143,15 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val downloadSection: (Section) -> Unit = { section ->
         val s = series
         if (s != null) scope.launch {
-            val n = downloads.downloadSection(route.source, EntryRef(s.id, s.title, section.id, section.number))
-            notices.show(if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n))
+            val text = try {
+                val n = downloads.downloadSection(route.source, EntryRef(s.id, s.title, section.id, section.number))
+                if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                getString(Res.string.series_download_failed, e.errorText())
+            }
+            notices.show(text)
         }
     }
 
