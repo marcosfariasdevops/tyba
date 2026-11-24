@@ -49,12 +49,12 @@ public suspend fun downloadSection(source: String, ref: EntryRef): Int
 
 ## Steps
 
-- [ ] **Docs**: ADR 0079, addenda in 0004 and 0069, GLOSSARY (chapter download).
-- [ ] **Core, TDD** (`test-writer` then `implementer`): DB 32 and fields, traits, store directory delete/move with the guard, `localMedia` guard; chapter fetch in `Manager.process`; `localPages` and `chapterPages(forDownload)`; `downloadSection`; menu without audio-only for comics; backup fields.
-- [ ] **UI**: Downloads rows for chapters ("p. 3/20", "20 pages · 34 MB", progress by pages, work + chapter label, no Pin); "Download volume" on section headers and "Download all chapters" in the comic overflow; strings in every locale.
-- [ ] **Android**: the download notification averages per-row fractions instead of summing bytes.
-- [ ] **Verify** with verify-tyba: a seeded downloaded chapter shows in Downloads and opens offline in the reader.
-- [ ] STATE.md, gate (`sh scripts/check.sh`, `mstack check`).
+- [x] **Docs**: ADR 0079, addenda in 0004 and 0069, GLOSSARY (chapter download).
+- [x] **Core, TDD** (`test-writer` then `implementer`): DB 32 and fields, traits, store directory delete/move with the guard, `localMedia` guard; chapter fetch in `Manager.process`; `localPages` and `chapterPages(forDownload)`; `downloadSection`; menu without audio-only for comics; backup fields.
+- [x] **UI**: Downloads rows for chapters ("p. 3/20", "20 pages · 34 MB", progress by pages, work + chapter label, no Pin); "Download volume" on section headers and "Download all chapters" in the comic overflow; strings in every locale.
+- [x] **Android**: the download notification averages per-row fractions instead of summing bytes.
+- [x] **Verify** with verify-tyba: a seeded downloaded chapter shows in Downloads and opens offline in the reader.
+- [x] STATE.md, gate (`sh scripts/check.sh`, `mstack check`).
 
 ## Acceptance
 
