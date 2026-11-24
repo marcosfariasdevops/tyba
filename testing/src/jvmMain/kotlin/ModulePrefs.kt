@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
@@ -30,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
@@ -166,7 +164,6 @@ private val samples: Map<String, Any> by lazy {
         AutoBackupFolderPref.key to "abc",
         AutoBackupLastPref.key to "123",
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
-        commentSortPref(SAMPLE_ID, null).key to CommentSort.NEWEST,
         workReadingModePref(SAMPLE_ID, SAMPLE_ID).key to ReadingMode.VERTICAL,
         DeviceNamePref.key to "Desk",
         "device.sync.refetch" to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),

@@ -51,7 +51,9 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentOrder
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentOrderPref
+import io.gitlab.marcosfariasdev.tyba.core.player.sourceSortFor
 import io.gitlab.marcosfariasdev.tyba.core.player.commentSorts
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import kotlinx.coroutines.CoroutineScope
@@ -69,10 +71,10 @@ internal class CommentsUi(
     val track: TimedCommentsTrack?,
     // why: comments below the video do not depend on [mode], which only picks how timed comments and chat are drawn
     val below: CommentThreads? = null,
-    /** The orders the source offers when it offers more than one, else empty; [sort] is the one in use. */
-    val sorts: List<CommentSort> = emptyList(),
-    val sort: CommentSort? = null,
-    val onSort: (CommentSort) -> Unit = {},
+    /** The order the list is shown in, and the sorts the source offers (what [order] can ask of it). */
+    val order: CommentOrder = CommentOrder.LIKED,
+    val onOrder: (CommentOrder) -> Unit = {},
+    val offered: List<CommentSort> = emptyList(),
     /** True while it is not yet known whether the item has comments below, or their orders are still loading. */
     val belowPending: Boolean = false,
 ) {
@@ -98,10 +100,9 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val sorts by produceState<List<CommentSort>?>(null, library, source, sourceId, belowOn) {
         value = if (source != null && belowOn) library.commentSorts(source, sourceId) else emptyList()
     }
-    val pref = remember(source, sourceId) { commentSortPref(source.orEmpty(), sourceId) }
-    val picked by remember(library, pref) { library.pref(pref) }.collectAsState(null)
+    val order by remember(library) { library.pref(CommentOrderPref) }.collectAsState(CommentOrder.LIKED)
     val offered = sorts.orEmpty()
-    val sort = offered.firstOrNull { it == picked } ?: offered.firstOrNull()
+    val sort = sourceSortFor(order, offered)
     val setScope = rememberCoroutineScope()
     // why: each item's threads get their own scope, so their autoload collector stops when the item changes; a new order starts a new list at the first page, and the list waits for the orders so it loads once
     val below = n?.item?.takeIf { belowOn && sorts != null }?.let { i ->
@@ -112,7 +113,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     }
     return CommentsUi(
         chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below,
-        sorts = offered.takeIf { it.size > 1 }.orEmpty(), sort = sort, onSort = { s -> setScope.launch { library.set(pref, s) } },
+        order = order, onOrder = { o -> setScope.launch { library.set(CommentOrderPref, o) } }, offered = offered,
         belowPending = n != null && (known == null || (belowOn && sorts == null)),
     )
 }

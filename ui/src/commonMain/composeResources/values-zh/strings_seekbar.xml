@@ -1,3 +1,6 @@
 <resources>
     <string name="seekbar_description">进度条</string>
+    <plurals name="seekbar_moment">
+        <item quantity="other">%1$s · %2$d 条评论</item>
+    </plurals>
 </resources>

@@ -24,3 +24,8 @@ Posting, liking and translating comments. Sorting was out of scope at first and 
 - The host passes the order as a third argument of `comments`, before `source`, only when the manifest lists orders; older extensions keep `comments(id, cursor, source?)` and get no switch.
 - The Comments section shows a Top/Newest switch when a source lists more than one order. Changing it starts a new list at the first page (cursors belong to one order). The last pick is remembered per source as a device-only setting; no pick or one the source no longer lists uses the first listed order.
 - tyba-extensions implements it (#44); until then no source lists orders and nothing shows.
+
+## Amendment 2026-11-24: the comment order is host-side and global (#131)
+- The Top/Newest pick per source above is replaced by one global, synced setting `player.commentOrder`: Most liked, Most recent, Hearted by creator. Why: the bubbles sort the loaded comments by likes, recency or heart on the host, so an order chosen per source no longer applies. The per-source `device.ext.*.commentSort` pref is removed; a stored value is ignored.
+- `commentSorts` stays in the manifest and the API unchanged. The host no longer shows a switch for it: it maps the chosen order to a source order (Most recent asks for `newest`, the others ask for `top`) and passes it only when the source lists that order, else the first listed one. A source with no `commentSorts` is asked for nothing, and the host sorts the loaded comments itself (stable, missing values last, pinned threads first). A source that gives the order is kept as it came.
+- Hearted by creator filters only the pages loaded so far; it grows as more pages load.

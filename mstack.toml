@@ -39,6 +39,17 @@ since = "2026-11-19"
 [agent]
 marketplaces = { m-stack = "https://gitlab.com/project-mstack/m-stack.git", caveman = "JuliusBrussee/caveman", ponytail = "DietrichGebert/ponytail" }
 plugins = ["mstack@m-stack", "mattpocock-skills@claude-plugins-official", "caveman@caveman", "ponytail@ponytail"]
+agents = ["Explore", "test-writer", "implementer", "reviewer"]
+
+[agent.tdd]
+tests = ["**/tests/**", "**/test/**", "**/__tests__/**", "**/*_test.*", "**/*.test.*", "**/*_spec.*", "**/*.spec.*", "**/test_*.py", "**/*Test.kt", "**/*Test.java", "**/src/*Test/**", "testing/**"]
+code = ["**/src/**", "**/lib/**", "**/app/**"]
 
 [comments]
 marker = "why:"
+
+[review]
+required = "always"
+auto_merge = "low"
+sensitive = ["mstack.toml", ".forgejo/**", "scripts/**", "packaging/**", "gradle/**", "**/*.gradle.kts", "gradle.properties", "extension-api/**"]
+max_lines = 400
