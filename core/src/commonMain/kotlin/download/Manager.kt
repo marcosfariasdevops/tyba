@@ -119,8 +119,11 @@ public class DownloadManager(
     /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
     public suspend fun downloadSection(source: String, ref: EntryRef): Int {
         var walk = SectionWalk(library, source, ref).load()
+        // why: a source whose cursors cycle would otherwise walk forever
+        val seen = mutableSetOf<String>()
         while (true) {
             val from = walk.cursor ?: break
+            if (!seen.add(from)) break
             val next = walk.more()
             if (next.cursor == from) break
             walk = next
