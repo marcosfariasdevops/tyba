@@ -1,7 +1,7 @@
 [project]
 default_branch = "master"
 integration_branch = "dev"
-forge = "gitlab"
+forge = "forgejo"
 stale_after_days = 30
 
 [checks]
