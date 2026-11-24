@@ -313,4 +313,20 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
+        val file = fileAt(31) {
+            execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val row = db.downloads().get("pt", "e1")!!
+        assertEquals(DownloadStatus.DONE, row.status)
+        assertEquals(5, row.sizeBytes)
+        assertEquals(0, row.pagesDone)
+        assertEquals(null, row.pageCount)
+        db.downloads().upsert(row.copy(itemId = "ch", type = ContentType.COMIC, pagesDone = 2, pageCount = 9))
+        assertEquals(2 to 9, db.downloads().get("pt", "ch")!!.let { it.pagesDone to it.pageCount })
+        db.close()
+        file.delete()
+    }
 }

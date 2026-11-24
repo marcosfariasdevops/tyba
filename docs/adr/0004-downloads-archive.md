@@ -24,3 +24,6 @@ The app needs manual downloads, plus "archive as you go": keep files for what th
 - The yt-dlp option is deferred to its own ADR.
 - No onboarding screen: the toggle is offered once as a card on the feed, and lives in Settings › Downloads.
 - HLS/DASH manifests download on desktop only (ffmpeg); on Android a manifest-only item is "Download unavailable".
+
+## Addendum 2026-11-24: comic chapters
+- A comic chapter downloads as a folder of page files, as a manual download that is never archived. See [0079](0079-comic-chapter-downloads.md).

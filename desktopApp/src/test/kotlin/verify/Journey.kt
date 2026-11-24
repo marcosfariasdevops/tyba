@@ -38,8 +38,13 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.core.library.start
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.ShotsPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.card
@@ -77,6 +82,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.setMain
 import java.io.File
+import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.test.Test
@@ -123,6 +129,35 @@ class Journey {
         }
     }
 
+    /**
+     * A finished download of Fixture Comic chapter 1 under [location]: three pages (the source has six, so the reader showing three proves
+     * it read the folder) and its pages.json, the layout the download manager leaves (ADR 0079).
+     */
+    private suspend fun seedChapterDownload(db: TybaDatabase, location: File) {
+        val dir = File(location, "Fixture Comic - Ch 1").apply { deleteRecursively(); mkdirs() }
+        val names = (1..3).map { "%03d.png".format(it) }
+        names.forEachIndexed { i, name ->
+            val img = BufferedImage(1000, 1500, BufferedImage.TYPE_INT_RGB)
+            val g = img.createGraphics()
+            g.paint = java.awt.Color(40 + i * 30, 90, 160 - i * 30)
+            g.fillRect(0, 0, 1000, 1500)
+            // why: noise keeps the PNG a few MB, so the row reads a real size and not "0 MB"
+            val noise = java.util.Random(i.toLong())
+            for (y in 300 until 1500) for (x in 0 until 1000) if (noise.nextInt(3) == 0) img.setRGB(x, y, noise.nextInt(0x1000000))
+            g.color = java.awt.Color.WHITE
+            for (b in 0..i) g.fillRect(60 + b * 90, 60, 50, 200)
+            g.dispose()
+            ImageIO.write(img, "png", File(dir, name))
+        }
+        File(dir, "pages.json").writeText("""{"pages":[${names.joinToString(",") { """{"file":"$it","width":1000,"height":1500}""" }}]}""")
+        val size = dir.listFiles().sumOf { it.length() }
+        db.downloads().upsert(DownloadEntry(
+            "fake-channel", "cm1-c1", ContentType.COMIC, "Chapter 1", "https://fake-channel.example.com/comic/cm1-c1", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE,
+            path = dir.path, sizeBytes = size, pagesDone = 3, pageCount = 3, createdAtMillis = System.currentTimeMillis(), completedAtMillis = System.currentTimeMillis(),
+            entry = EntryRef("cm1", "Fixture Comic", null, 1, 1.0),
+        ))
+    }
+
     @Test
     fun run() {
         transcript.writeText("")
@@ -130,7 +165,7 @@ class Journey {
         val header = steps.takeWhile { (_, l) -> l.startsWith("size ") || l.startsWith("seed ") }.associate { (_, l) -> l.substringBefore(' ') to l.substringAfter(' ').trim() }
         val size = sizes[header["size"] ?: "desktop"] ?: error("size must be one of ${sizes.keys}")
         val seed = header["seed"] ?: "showcase"
-        require(seed == "showcase" || seed == "empty") { "seed must be showcase or empty" }
+        require(seed in setOf("showcase", "showcase+chapter", "empty")) { "seed must be showcase, showcase+chapter or empty" }
         log("journey ${file.path} size=${header["size"] ?: "desktop"} seed=$seed")
 
         val scheduler = TestCoroutineScheduler()
@@ -147,7 +182,8 @@ class Journey {
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat) },
         )
-        if (seed == "showcase") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
+        if (seed != "empty") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
+        if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
         fixture.library.start(CoroutineScope(Job().apply { cancel() })) { _, _ -> }
         val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)

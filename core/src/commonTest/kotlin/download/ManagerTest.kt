@@ -256,16 +256,18 @@ class ManagerTest {
         assertEquals(DownloadKind.MANUAL, t.row("1").kind)
     }
 
-    @Test fun comicsAndSeriesCardsAreNeverDownloadedOrArchived() = runTest {
+    @Test fun comicsAreDownloadableButNeverArchivedAndSeriesCardsAreNeither() = runTest {
         val t = Env()
         t.lib.set(ArchivePref, true)
         val comic = item("c", ContentType.COMIC)
-        t.m.download(comic)
         t.m.archive(comic, 480, false)
+        assertNull(t.dao.get("ext", "c"))
+        t.m.download(comic)
+        assertEquals(DownloadKind.MANUAL, t.row("c").kind)
+        assertEquals(ContentType.COMIC, t.row("c").type)
         val series = item("s").copy(kind = ItemKind.SERIES)
         t.m.download(series)
         t.m.archive(series, 480, false)
-        assertNull(t.dao.get("ext", "c"))
         assertNull(t.dao.get("ext", "s"))
         assertNull(t.lib.archivePlan(comic, 480, false))
     }

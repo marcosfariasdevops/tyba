@@ -22,7 +22,7 @@ private fun ContentType.traits(): Traits = when (this) {
     ContentType.LIVE -> Traits(resumes = false, paged = false, downloadable = false, archivable = false, squareArt = false)
     ContentType.PODCAST -> Traits(resumes = true, paged = false, downloadable = true, archivable = true, squareArt = true)
     ContentType.MUSIC -> Traits(resumes = true, paged = false, downloadable = true, archivable = true, squareArt = true)
-    ContentType.COMIC -> Traits(resumes = true, paged = true, downloadable = false, archivable = false, squareArt = false)
+    ContentType.COMIC -> Traits(resumes = true, paged = true, downloadable = true, archivable = false, squareArt = false)
 }
 
 /** Whether history keeps a place to come back to: a live stream has none; a comic keeps a page. */
@@ -37,7 +37,7 @@ public val ContentType.hasDuration: Boolean get() = !paged
 /** Whether the player seeks this type by time: not a live stream, and not pages. */
 public val ContentType.seeksByTime: Boolean get() = resumes && !paged
 
-/** Whether an item of this type can be saved for offline use. Comic chapters have no download kind yet (ADR 0069). */
+/** Whether an item of this type can be saved for offline use. A comic chapter downloads as a folder of pages (ADR 0079). */
 public val ContentType.downloadable: Boolean get() = traits().downloadable
 
 /** Whether archive rules may pick this type (ADR 0036). */

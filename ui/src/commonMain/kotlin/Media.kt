@@ -875,8 +875,8 @@ internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGr
     LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
 }
 
-internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, text: @Composable () -> String) =
-    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset) }
+internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, trailing: (@Composable () -> Unit)? = null, text: @Composable () -> String) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset, trailing = trailing) }
 
 internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable () -> String) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "note") {

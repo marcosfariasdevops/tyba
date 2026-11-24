@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.download.localPages
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
@@ -9,9 +10,12 @@ import kotlinx.coroutines.flow.combine
 /** The source answers no `pages` call, so its chapters cannot be opened (API 1.26.0). */
 public class PagesUnsupported(public val source: String) : IllegalStateException("$source cannot open chapters")
 
-/** A chapter's page images, from the cache while fresh (ADR 0062, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`. */
-public suspend fun Library.chapterPages(source: String, itemId: String): Pages =
-    cachedOrFetch(CacheEntry.pages(source, itemId)) {
+/**
+ * A chapter's page images: the downloaded pages first (file URIs, ADR 0079) unless [forDownload], else from the cache while fresh
+ * (ADR 0062, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
+ */
+public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages =
+    (if (forDownload) null else localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
         callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
     }
 

@@ -130,7 +130,7 @@ internal object Tables {
             refs = listOf(Ref("media_links", "linkId"))),
 
         Table("downloads", BackupRole.Mapped(
-            setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode"),
+            setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "pagesDone", "pageCount", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode"),
             mapOf(
                 "status" to "derived on restore: DONE when the file exists, else MISSING",
                 "downloadedBytes" to "transfer progress", "totalBytes" to "transfer progress",

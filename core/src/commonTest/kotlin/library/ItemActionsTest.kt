@@ -78,8 +78,11 @@ class ItemActionsTest {
         assertTrue(itemActions(item(), player(live = true), ItemState()).none { it is Download })
     }
 
-    @Test fun aComicChapterOffersNoDownload() {
-        assertTrue(itemActions(item(ContentType.COMIC), menu, ItemState(downloadKnown = true)).none { it is Download })
+    @Test fun aComicChapterOffersOneDownloadWithoutAudioOnly() {
+        assertEquals(
+            listOf(Download(DownloadOffer.AVAILABLE)),
+            itemActions(item(ContentType.COMIC), menu, ItemState(downloadKnown = true)).filterIsInstance<Download>(),
+        )
     }
 
     @Test fun anUnavailableChapterOffersOnlyWhatWorksOnItsPage() {

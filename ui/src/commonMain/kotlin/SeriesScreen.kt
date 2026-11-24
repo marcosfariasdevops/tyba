@@ -22,9 +22,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -90,6 +93,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
@@ -133,6 +138,22 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type) { refreshing = false }
     val sections = body.sections
     val terms = body.terms
+    val downloads = LocalPlayerUi.current.downloads
+    val notices = LocalNotices.current
+    val downloadSection: (Section) -> Unit = { section ->
+        val s = series
+        if (s != null) scope.launch {
+            val text = try {
+                val n = downloads.downloadSection(route.source, EntryRef(s.id, s.title, section.id, section.number))
+                if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                getString(Res.string.series_download_failed, e.errorText())
+            }
+            notices.show(text)
+        }
+    }
 
     val continuing by remember(route) { library.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
 
@@ -150,7 +171,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
                 if (!body.comic) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                 sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
-                OverflowAction { close -> OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true } }
+                OverflowAction { close ->
+                    if (body.comic && sections.size == 1) OverflowItem(stringResource(Res.string.series_download_all), Icons.Default.Download) { close(); downloadSection(sections.single()) }
+                    OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true }
+                }
             }
             LoadingBar(refreshing)
             val header: @Composable (Dp, Dp, Boolean) -> Unit = { inset, headerWidth, compact ->
@@ -202,7 +226,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
-                        seriesBody(body, layout) { player.open(it) }
+                        seriesBody(body, layout, downloadSection) { player.open(it) }
                     }
                 }
             }
@@ -350,8 +374,8 @@ internal fun rememberSeriesBody(
 }
 
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic lists every section instead ([comicSections]). */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
-    if (b.comic) return comicSections(b, layout, open)
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, download: ((Section) -> Unit)? = null, open: (PlayItem) -> Unit) {
+    if (b.comic) return comicSections(b, layout, download, open)
     val sections = b.sections
     val section = b.section
     val page = b.page
@@ -416,7 +440,7 @@ private val COMIC_CARD = 120.dp
  * A comic's sections one after another, each under its header, its chapters as portrait cards. A section's first page is fetched once its
  * place in the grid comes into view, and its next pages as its end does, so a long series loads as it is read down.
  */
-private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
+private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, download: ((Section) -> Unit)?, open: (PlayItem) -> Unit) {
     val terms = b.terms
     val sections = b.sections
     if (b.info == null) return loadingSkeletons(layout, layout.columns * 2)
@@ -424,7 +448,15 @@ private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, open:
         EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
     }
     sections.forEachIndexed { i, s ->
-        if (sections.size > 1) sectionHeader("section/${s.id}", layout) { s.title.ifBlank { sectionName(terms.section, s.number ?: i + 1) } }
+        if (sections.size > 1) {
+            val trailing: (@Composable () -> Unit)? = download?.let { d ->
+                {
+                    val label = stringResource(Res.string.series_download_volume)
+                    IconButton({ d(s) }) { Icon(Icons.Default.Download, label) }
+                }
+            }
+            sectionHeader("section/${s.id}", layout, trailing) { s.title.ifBlank { sectionName(terms.section, s.number ?: i + 1) } }
+        }
         val page = b.pageOf(s.id)
         if (page == null) {
             item(key = "load/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {

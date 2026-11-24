@@ -138,4 +138,11 @@ class RulesTest {
         )
         assertEquals(12, keptBytes(all))
     }
+
+    @Test fun aDownloadedChapterIsKeptAndNeverEvicted() {
+        val chapter = DownloadEntry("s", "ch", ContentType.COMIC, "ch", "u", kind = DownloadKind.MANUAL, status = DONE, sizeBytes = 40, createdAtMillis = 1, completedAtMillis = 1)
+        val old = dl("old", size = 60, completed = 10)
+        assertEquals(40, keptBytes(listOf(chapter)))
+        assertEquals(listOf(old), evictionPlan(listOf(chapter, old), emptyMap(), 50))
+    }
 }

@@ -15,4 +15,11 @@
     <string name="series_comments">%1$s 条评论</string>
     <string name="series_unavailable">不可用</string>
     <string name="series_unavailable_reason">不可用：%1$s</string>
+    <string name="series_download_volume">下载本卷</string>
+    <string name="series_download_all">下载全部章节</string>
+    <string name="series_download_nothing">没有新内容可下载</string>
+    <string name="series_download_failed">无法加入下载队列：%1$s</string>
+    <plurals name="series_download_queued">
+        <item quantity="other">已将 %1$d 个章节加入队列</item>
+    </plurals>
 </resources>
