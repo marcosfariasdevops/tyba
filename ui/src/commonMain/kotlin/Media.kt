@@ -257,7 +257,7 @@ internal fun Thumbnail(
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (source != null) {
                 ExtensionIcon(source.name, source.icon, 20.dp, label = true)
-                source.alsoOn.forEach { ExtensionIcon(stringResource(Res.string.match_also_on, it.name), it.icon, 14.dp, label = true) }
+                source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(Res.string.match_also_on, it.name)) }
             }
             if (membersOnly) MembersOnlyBadge()
             if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }

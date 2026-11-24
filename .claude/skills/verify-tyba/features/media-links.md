@@ -1,0 +1,45 @@
+# Media links
+
+A media link (ADR 0071) joins channels and series from any source and of any type into one page: a header with the members as chips, a Continue row with one button per series that has history, Recent (every member's items, copies shown once from the preferred source), then one tab per member. Members can be followed or not; a group can tick a media link to take in its followed members.
+
+## Sub-features
+
+- `ml-suggest`: Subscriptions shows "Suggested links: N" for followed series with similar titles, on any sources and types.
+- `ml-new`: a suggestion's Link opens Add to media link… with the pair preselected ("New media link with … and …"), which opens the new page.
+- `ml-add-member`: More options, then Add member, searches the sources (prefilled with the name) or picks from the subscriptions; a found channel joins unfollowed.
+- `ml-recent`: Recent merges followed members' feed items with the fetched first page of unfollowed ones.
+- `ml-continue`: one Continue per series member with history ("Video · S1 E1", "Comic · Vol. 1 Ch. 1 · p. 2/6").
+- `ml-copies`: chapters with the same number on two comic members show once; the preference button ("Plays from …") picks the copy; Mark as watched marks both.
+- `ml-group`: the group editor lists media links under "Media links"; ticking one puts its followed members' items under that group's Feed chip.
+
+## How to get to it (user POV)
+
+- Feed, then `Subscriptions`, then `Suggested links: N`, then `Link`.
+- Subscriptions: a media link is one row (its members are not listed on their own); a click opens its page.
+- Menus of subscription rows, channel and series pages and Browse cards: `Add to media link…`.
+- Page: `More options` then `Add member`; header buttons `Rename`, `Avatar`, the preference button (tag `link-preference`) and `Edit members`.
+
+## Driving it with journey.sh
+
+Preconditions:
+
+- `seed showcase`. Searching `Fixture Comic` in Browse finds three works with that title: the comic `cm1` (Fake Channel, chapters 1, 2, 3, 10, 10.5, 11), the video series `sr2` (Fake Channel, S1 E1-3, S2 E1-2, Sections, Shows) and the mirror comic `fs-cm1` (Fake Sources, chapters 1, 3, 4, 10, 10.5, 12 in Arc 1-3; its card reads "Fixture Comic, Fake Comics"). `clips` finds the unfollowed channel "Fake Channel Clips" (`fc-clips`, Clip 1-4). Following a series stores only its latest section in the Feed (cm1: 10, 10.5, 11; fs-cm1: 10.5, 12; sr2: S2 E1-2), so the only copy is chapter 10.5.
+
+- **Follow.** Search the mirror first, because Sections narrows the search to Fake Channel. Commands: `submit Fixture Comic`, `card Fixture Comic, Fake Comics`, `click Add to library`, `click Save`, `click Subscribe`, `expect Plan to read · 0/6 · Following`; then `click Sections`, `click Shows` (sr2) and `click Comics` (cm1), each followed by `card Fixture Comic` and the same three clicks.
+- **Suggestion.** Commands: `subscriptions`, `click Suggested links: 3`, `expect Similar titles · 1 shared chapters`. The third pair is sr2 (Video) and cm1 (Comic), both on Fake Channel.
+- **Make the link.** Commands: `nth 3 Link`, `tag link-picker-new`, `expect Media link`.
+- **Unfollowed member.** Commands: `desc More options`, `click Add member`, `clear`, `submit clips`, `click Fake Channel Clips`, `expect-desc Fake Channel Clips, Channel on Fake Channel, Not followed`. The mirror: `click Add member` again, then `tag link-picker-sub` (the only subscription left that matches the name).
+- **Recent.** `expect-card Clip 1`, `expect-card Episode 2`, `expect-card Chapter 12`.
+- **Continue.** Commands: `tag link-tab-member 1` (sr2), `card Episode 1, S1 E1`, `hover`, `desc Pause`, `key Escape` (shrinks the player to the mini player), `expect Video · S1 E1`, `desc Close`; then `tag link-tab-member 2`, `card Chapter 1, Vol. 1 Ch. 1`, `key Left`, `desc Close the reader`, `expect Comic · Vol. 1 Ch. 1 · p. 2/6`.
+- **Copies.** Commands: `tag link-tab-recent`, `scroll Chapter 10.5`, `more Chapter 10.5`, `expect Play on Fake Sources`, `click Mark as watched`; the mirror's copy shows the watched mark under `tag link-tab-member 4`, `click Arc 3`. Then `tag link-preference`, `click Prefer Fake Sources`, `expect Plays from Fake Sources`: the single 10.5 card turns to "Vol. 3 Ch. 10.5" and its menu offers `Play on Fake Channel`. The Feed (`chip Comic`) follows the same preference.
+- **Group.** Commands: `subscriptions`, `desc Manage groups`, `tag create-fab`, `fill Name|Fixture`, `scroll Ticking one puts its followed members in the group`, `tag media-link-row`, `click Save`, `click Feed`, `chip Fixture`. Shows S2 E1-2 and chapters 10, 10.5 (once), 11 and 12, and no clips.
+- **Stored.** `media_link_members` has 4 rows (sr2 VIDEO, cm1 COMIC, fc-clips CHANNEL, fs-cm1 COMIC); `media_links.preferredSource` is `fake-sources`; `history` has `finished=1` for both `cm1-c10.5` and `fs-cm1-c10.5`; `feed_matches` holds the 10.5 pair with `preferred=1` on the mirror; `group_media_links` holds the Fixture group and `group_members` has no rows for it.
+- **Proof.** `journeys/media-links.journey` (PASS 2026-11-24, desktop).
+
+## Gotchas
+
+- Every work is titled "Fixture Comic", so tabs, chips and picker rows share that text. Use `tag link-tab-member <n>` (member order: sr2, cm1, clips, mirror), `nth` and `more`, not `click Fixture Comic`. On Subscriptions, though, `click Fixture Comic` opens the media link, because it is the only row with that name once all three works are members.
+- Add member's search field is prefilled with the link's name. `clear` empties it before `submit`.
+- A card's More menu stays open and swallows the next click. Spend that click on something harmless (`tag link-tab-recent`).
+- The source label differs by screen: Browse cards say "Fake Comics" (the source), while chips, Subscriptions and the preference menu say "Fake Sources" (the extension).
+- Playback is the fake engine. A claim about real playback belongs to the Flatpak test.
