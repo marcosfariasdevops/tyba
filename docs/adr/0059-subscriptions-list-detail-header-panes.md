@@ -6,7 +6,7 @@ Status: accepted, 2026-11-23. Continues [0046](0046-material3-adaptive-feed-firs
 Library, Settings, Groups, Bookmarks and the player followed Material's canonical layouts, but Subscriptions, Channel, Creator and Remote playlist still filled the window as single pages: a channel opened from Subscriptions replaced the list on every window, and a wide window showed a page's header as a band above its grid. The owner asked for the remaining screens to follow Material 3 Adaptive, keeping the collapsed rail (ADR 0057) and the Feed's View sheet or menu (ADR 0054).
 
 ## Decision
-- **Subscriptions is Material's list-detail layout**, as Groups is: the subscriptions are the list pane (360dp, resizable on the same anchors as Groups), the channel or linked creator opened from it is the detail pane, driven by `rememberListDetailPaneScaffoldNavigator`.
+- **Subscriptions is Material's list-detail layout**, as Groups is: the subscriptions are the list pane (360dp, resizable on the same anchors as Groups), the channel or media link (ADR 0071) opened from it is the detail pane, driven by `rememberListDetailPaneScaffoldNavigator`.
   - Two panes: the opened entry shows beside the list, with no Back arrow of its own; the list marks it as selected; with nothing opened the detail pane says to pick a channel. Back closes the detail.
   - One pane: the detail replaces the list and keeps its Back arrow; Back returns to the list.
   - The pane's content key is a string made from the route (`paneKey`), so it is saved with the screen.

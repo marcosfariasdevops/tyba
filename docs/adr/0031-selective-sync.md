@@ -11,7 +11,7 @@ ADR 0028 syncs everything between every member of the group. In use, some device
 - **Pause sync** stops every exchange on this device: it sends no change and no now-playing, and applies none. It stays connected, so the status still shows its peers. Unpausing goes on from the stored cursors; nothing is lost.
 - **One switch per data type**, each covering whole tables:
   - settings (synced keys);
-  - subscriptions and groups, with linked creators;
+  - subscriptions and groups, with media links (ADR 0071);
   - playlists and bookmarks, with folders and exclusions;
   - history and progress, with watch sessions;
   - the queue;

@@ -32,4 +32,4 @@ Videos are a feed with a history. A series (and, with #144, a manga or comic) is
 - Database 29 adds the `tracked` table; peers sync only at the same version.
 - Comic works (#144) get the reading names and chapter progress with no change here: the content type is already stored.
 - A series sampled for one episode is tracked as In progress; the setting turns that off, and Remove from library undoes it.
-- Merging the same work from two sources (as linked creators do) is not covered; each source's series is its own row until a tracker link joins them.
+- Merging the same work from two sources (as media links do, ADR 0071) is not covered; each source's series is its own row until a tracker link joins them.
