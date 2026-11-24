@@ -22,6 +22,7 @@
     <string name="appearance_screen_playlists">Suas playlists</string>
     <string name="appearance_screen_playlist">Conteúdo da playlist</string>
     <string name="appearance_screen_subscriptions">Inscrições</string>
+    <string name="appearance_screen_series">Episódios de séries</string>
     <string name="appearance_screen_groups">Grupos</string>
     <string name="appearance_interface">Interface</string>
     <string name="appearance_interface_hint">Automático mostra a barra inferior em celulares e tablets na vertical, e a navegação lateral ou superior em telas mais largas</string>
