@@ -13,5 +13,5 @@ ADR 0001 listed Koin. It was never added: the plan that first wired the database
 - **Add Koin now.** A service locator over a graph of one `Library`, with runtime resolution the compiler cannot check, plus a dependency to keep current.
 
 ## Consequences
-- `App` carries the union of what the entry points can provide (12 parameters today); defaults keep tests and the two entry points calling it.
+- `App` carries the union of what the entry points can provide (8 parameters today); defaults keep tests and the two entry points calling it.
 - What a screen uses is in its signature, not in a module-level graph.

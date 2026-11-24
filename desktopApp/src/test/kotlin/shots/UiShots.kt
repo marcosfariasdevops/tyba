@@ -76,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.ui.App
+import io.gitlab.marcosfariasdev.tyba.ui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -179,7 +180,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                 override val lifecycle: Lifecycle get() = reg
             }
-            setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = sizeName == "desktop") } }
+            setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = if (sizeName == "desktop") DesktopUi() else null) } }
             settle()
             fun capture(file: String) = ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$sizeName/$file.png").apply { parentFile.mkdirs() })
             try { steps(e) } catch (t: Throwable) { runCatching { capture("FAILED-$name") }; throw t }
