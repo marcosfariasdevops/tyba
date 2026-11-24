@@ -359,6 +359,8 @@ public data class DownloadEntry(
     val sizeBytes: Long = 0,
     val downloadedBytes: Long = 0,
     val totalBytes: Long? = null,
+    @ColumnInfo(defaultValue = "0") val pagesDone: Int = 0,
+    val pageCount: Int? = null,
     /** Failed attempts so far (retries use backoff). */
     val attempts: Int = 0,
     val retryAtMillis: Long = 0,

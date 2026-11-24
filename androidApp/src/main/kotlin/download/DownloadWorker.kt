@@ -43,9 +43,17 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             1 -> ctx.getString(R.string.download_notification_one, running[0].title)
             else -> ctx.getString(R.string.download_notification_title, running.size)
         }
-        val known = running.isNotEmpty() && running.all { (it.totalBytes ?: 0) > 0 }
-        val total = if (known) running.sumOf { it.totalBytes ?: 0 } else 0L
-        val done = running.sumOf { it.downloadedBytes }
+        // why: a chapter has no byte total up front, so each row gives a fraction (pages or bytes) and the bar shows their mean
+        val fractions = running.map {
+            val pages = it.pageCount
+            when {
+                pages != null && pages > 0 -> it.pagesDone.toDouble() / pages
+                (it.totalBytes ?: 0) > 0 -> it.downloadedBytes.toDouble() / it.totalBytes!!
+                else -> null
+            }
+        }
+        val known = running.isNotEmpty() && fractions.all { it != null }
+        val fraction = if (known) fractions.filterNotNull().average() else 0.0
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
@@ -53,7 +61,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .setProgress(if (known) 1000 else 0, if (known) (done * 1000 / total).toInt().coerceIn(0, 1000) else 0, !known)
+            .setProgress(if (known) 1000 else 0, if (known) (fraction * 1000).toInt().coerceIn(0, 1000) else 0, !known)
             .build()
         return ForegroundInfo(NOTIFICATION_ID, n, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
     }
