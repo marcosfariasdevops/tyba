@@ -75,7 +75,7 @@ jobs:
     if: github.event_name == 'pull_request' && !startsWith(github.event.pull_request.title, 'WIP:')
     runs-on: docker
     container:
-      image: eclipse-temurin:25-jdk-noble
+      image: node:lts
     steps:
       - name: checkout
         run: |
