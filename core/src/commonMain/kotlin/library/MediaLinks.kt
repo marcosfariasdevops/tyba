@@ -187,6 +187,12 @@ public interface MediaLinkDao {
             "JOIN subscriptions s ON s.source = l.source AND s.creatorId = l.refId AND s.kind = l.kind WHERE l.linkId = :id AND l.kind = 'CHANNEL'",
     )
     public suspend fun channelUploads(id: Long): List<FeedItem>
+    /** The feed items of the link's followed members of any kind, the ones copies are matched among (ADR 0071). */
+    @Query(
+        "SELECT f.* FROM feed_items f JOIN media_link_members l ON l.source = f.source AND l.refId = f.creatorId " +
+            "JOIN subscriptions s ON s.source = l.source AND s.creatorId = l.refId AND s.kind = l.kind WHERE l.linkId = :id",
+    )
+    public suspend fun followedUploads(id: Long): List<FeedItem>
     /** A media link needs two members: drops the ones a removal left with fewer. */
     @Query("DELETE FROM media_links WHERE id NOT IN (SELECT linkId FROM media_link_members GROUP BY linkId HAVING COUNT(*) >= 2)") public suspend fun prune()
 }
@@ -217,7 +223,7 @@ public suspend fun Library.newMediaLink(a: NewMember, b: NewMember): Long = db.u
         db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
         rememberUrlId(a.key, a.url)
         rememberUrlId(b.key, b.url)
-        rematchCreators(listOf(id))
+        rematchMediaLinks(listOf(id))
         id
     }
 }
@@ -231,7 +237,7 @@ public suspend fun Library.addToMediaLink(id: Long, member: NewMember) {
             if (members.any { it.key == member.key }) return@immediateTransaction
             db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
             rememberUrlId(member.key, member.url)
-            rematchCreators(listOf(id))
+            rematchMediaLinks(listOf(id))
         }
     }
 }
@@ -242,7 +248,7 @@ public suspend fun Library.removeFromMediaLink(id: Long, key: MemberKey) {
         tx.immediateTransaction {
             db.mediaLinks().removeMember(id, key.source, key.kind, key.refId)
             db.mediaLinks().prune()
-            rematchCreators(listOf(id))
+            rematchMediaLinks(listOf(id))
         }
     }
 }

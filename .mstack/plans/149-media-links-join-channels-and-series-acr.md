@@ -49,7 +49,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
    - `Library.externalIds(key)`, `setExternalId` (user, confirmed) and `removeExternalId`. 0070's planned tracker link table is not created; it uses this one.
    - `hashPrefix(scheme, id)` (first 5 hex of SHA-256), as a pure function with a test vector, ready for #150.
    - Tests: URL extraction, extension-declared ids stored with their origin, sync and backup round trip, and that nothing in this step touches the network.
-3. [ ] **Core copies** (`feat/149-media-links-copies`).
+3. [x] **Core copies** (`feat/149-media-links-copies`).
    - `feed_matches` primary key `(linkId, source, itemId)`.
    - `rematchCreators` becomes `rematchMediaLinks`. Channel pairs keep 0040's video rule. Series pairs of the same type on different sources match by `EntryRef.number`, at most one per source per group. Members on the same source, and mixed kinds or types, never match.
    - The Feed query hides an item when any of its matches is not the preferred copy. Media link reads apply only their own link.
