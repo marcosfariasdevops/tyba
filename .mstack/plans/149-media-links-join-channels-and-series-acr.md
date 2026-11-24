@@ -100,7 +100,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
    - Subscriptions rows show members' source and type icons. Group editor rows for media links. Suggested links show series evidence.
    - Strings in every locale, including "Media link".
 8. [x] **Fixture** (`harness/fixtures/fake-channel`): a second source with a mirror of the comic work (overlapping chapter numbers, some missing on each side), a clips channel on the first source, and a video series titled like the comic work.
-9. [ ] **Verify** with verify-tyba:
+9. [x] **Verify** with verify-tyba:
    - make a media link of the series, its comic and the clips channel, one of them unfollowed
    - Recent shows all three
    - Continue per series
