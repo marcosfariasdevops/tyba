@@ -52,6 +52,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.core.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.TitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.core.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.SpeedPref
@@ -92,7 +94,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID), commentSortPref(SAMPLE_ID, null),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, ReadingLanguagesPref, MaxContentRatingPref,
         QualityPref, AudioQualityPref, CommentsModePref, MiniPlayerAnchorPref, ShortcutsPref,
         SyncOnPref, SyncReachablePref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
     ) +

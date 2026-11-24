@@ -8,7 +8,7 @@ import kotlin.test.assertFailsWith
 class ApiV22Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.22.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.28.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.29.0")) }
     }
 
     @Test fun aCreatorCarriesItsTags() {
