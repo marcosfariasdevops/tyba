@@ -13,7 +13,7 @@ Additive `Item.stats` and `Item.unavailable`, carried on `PlayItem`. `Opening.Un
 
 ## Steps
 
-- [ ] Fix the failing jvm checks of the WIP
-- [ ] Cover any scope the WIP misses (next/previous, feed, tap, fixture)
-- [ ] Tests: ApiV29Test, ChapterAvailabilityTest, EntryStatusTest, ReaderRoutingTest
-- [ ] Full gate and mstack check
+- [x] Fix the failing jvm checks of the WIP
+- [x] Cover any scope the WIP misses (next/previous, feed, tap, fixture)
+- [x] Tests: ApiV29Test, ChapterAvailabilityTest, EntryStatusTest, ReaderRoutingTest
+- [x] Full gate and mstack check
