@@ -50,6 +50,7 @@
 
 ## Known limits
 
+- CI runs on the local Forgejo runner: `mstack check` and `./gradlew check` on pull requests, `dev` and `master`, the Android SDK cached in the runner volume. The tag job that uploads the release APK to the Forgejo release has not run yet; the APK is unsigned, and the Flatpak bundle is built only locally (`scripts/flatpak.sh`).
 - Hidden words: the feed filters titles after SQL and reads up to 32 pages of rows to fill a page, so a very broad word can leave a short page; diacritic folding covers Latin letters only and regexes see the text as written; smart playlists keep what they collected before a word was added and do not backfill when it is removed; a hidden channel's entry stays when you subscribe (it just stops applying). Not run on Android or a device here.
 
 - Podcast chapters and transcripts: the best timed transcript wins (text/vtt, then application/x-subrip, then application/json); text/html has no timing and is never shown, and the next one that fetches is used. Chapters and transcript are fetched before playback starts, each capped at 8 s together, and not cached or downloaded: an offline or downloaded episode shows neither. The transcript track has language "und", so it is never picked by the caption-language preference; `itunes:episode`, `itunes:season` and `podcast:person` are not read.
