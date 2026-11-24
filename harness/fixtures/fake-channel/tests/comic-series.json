@@ -34,6 +34,9 @@
                 "entryCount": 3
             }
         ],
-        "readingMode": "paged-rtl"
+        "readingMode": "paged-rtl",
+        "externalIds": {
+            "mal": "1"
+        }
     }
 }

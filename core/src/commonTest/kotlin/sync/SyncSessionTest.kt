@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
+import io.gitlab.marcosfariasdev.tyba.core.library.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.core.library.externalIds
+import io.gitlab.marcosfariasdev.tyba.core.library.removeExternalId
+import io.gitlab.marcosfariasdev.tyba.core.library.setExternalId
 import io.gitlab.marcosfariasdev.tyba.core.library.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
@@ -138,6 +142,25 @@ class SyncSessionTest {
         connect(a, b, again)
         b.awaitCaughtUp()
         assertTrue(b.library.mediaLinks().first().isEmpty())
+        again.cut()
+    }
+
+    @Test fun anExternalIdSetOnOneDeviceReachesTheOtherAndItsRemovalToo() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.library.setExternalId("tracked|yt|s0", "mal", "42")
+        a.library.setExternalId("tracked|yt|s0", "anilist", "7")
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        assertEquals(listOf("anilist:7", "mal:42"), b.library.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
+        assertTrue(b.library.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
+        first.cut()
+
+        a.library.removeExternalId("tracked|yt|s0", "mal")
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(listOf("anilist"), b.library.externalIds("tracked|yt|s0").first().map { it.scheme })
         again.cut()
     }
 
