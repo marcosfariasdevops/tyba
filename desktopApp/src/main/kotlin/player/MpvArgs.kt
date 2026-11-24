@@ -50,6 +50,30 @@ internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPe
     return (under.maxByOrNull { it.bitsPerSecond!! } ?: pool.minBy { it.bitsPerSecond!! }).id
 }
 
+/** One entry of an HLS master playlist. */
+internal data class HlsVariant(val bandwidth: Long, val height: Int?)
+
+/** The variants of an HLS master playlist; empty for a media playlist. */
+internal fun hlsVariantsOf(master: String): List<HlsVariant> = master.lineSequence()
+    .map { it.trim() }
+    .filter { it.startsWith("#EXT-X-STREAM-INF:") }
+    .mapNotNull { line ->
+        val bandwidth = Regex("(?<![-A-Z])BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: return@mapNotNull null
+        HlsVariant(bandwidth, Regex("RESOLUTION=\\d+x(\\d+)").find(line)?.groupValues?.get(1)?.toIntOrNull())
+    }
+    .toList()
+
+/** The `hls-bitrate` value that opens the tallest variant under [maxHeight] (the shortest when none is under; the tallest for null). */
+internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
+    // why: mpv opens the variant with the highest BANDWIDTH at or under the value, so the pick's own bandwidth opens the pick even when
+    // a taller variant has a lower bandwidth (VP9 next to AVC); only another variant with the same bandwidth can open instead
+    val sized = variants.filter { it.height != null }
+    if (sized.isEmpty()) return "max"
+    val under = sized.filter { maxHeight == null || it.height!! <= maxHeight }
+    val height = under.maxOfOrNull { it.height!! } ?: sized.minOf { it.height!! }
+    return sized.filter { it.height == height }.maxOf { it.bandwidth }.toString()
+}
+
 /** mpv command-line quoting. */
 internal fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 

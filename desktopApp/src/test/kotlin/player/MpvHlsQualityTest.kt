@@ -1,0 +1,83 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.player
+
+import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** A libmpv stand-in that records each load with the `hls-bitrate` and `start` it was opened with. */
+private class OpensMpv : MpvPort {
+    val props = mutableMapOf("mute" to "no", "volume" to "100", "pause" to "no")
+    val loads = mutableListOf<Triple<String, String?, String?>>()
+    private var entry = 0
+    override fun get(name: String) = props[name]
+    override fun set(name: String, value: String) { props[name] = value }
+    override fun command(c: String) {}
+    override fun load(path: String) {
+        loads += Triple(path, props["hls-bitrate"], props["start"])
+        props["path"] = path
+        props["playlist/0/id"] = "${++entry}"
+        props.remove("time-pos")
+    }
+    override fun stop() {}
+    override fun close() {}
+
+    fun playing(seconds: Double, height: Int) {
+        props["time-pos"] = "$seconds"
+        props["core-idle"] = "no"
+        props["track-list/count"] = "1"
+        props["track-list/0/id"] = "9"
+        props["track-list/0/type"] = "video"
+        props["track-list/0/demux-h"] = "$height"
+    }
+}
+
+class MpvHlsQualityTest {
+    private val master = """
+        #EXTM3U
+        #EXT-X-STREAM-INF:BANDWIDTH=839101,CODECS="vp09.00.50.08",RESOLUTION=2560x1440
+        v1440.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=4000000,CODECS="avc1.640028",RESOLUTION=1920x1080
+        v1080.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=1500000,CODECS="avc1.64001f",RESOLUTION=1280x720
+        v720.m3u8
+    """.trimIndent()
+    private val mpv = OpensMpv()
+    private val engine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false, fetch = { _, _, _ -> master }, io = Dispatchers.Unconfined)
+    private val url = "https://h/master.m3u8"
+
+    @Test fun opensTheVariantUnderTheCapAndOffersEverySize() {
+        engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, title = "v"))
+        assertEquals(Triple(url, "4000000", ""), mpv.loads.single())
+        mpv.playing(1.0, 1080)
+        engine.poll()
+        assertEquals(listOf(1440, 1080, 720), engine.state.value.videoHeights)
+    }
+
+    @Test fun aNewCapReopensAtThePlayhead() {
+        engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, title = "v"))
+        mpv.playing(42.0, 1080)
+        engine.poll()
+        engine.setMaxHeight(720)
+        assertEquals(Triple(url, "1500000", "+42.0"), mpv.loads.last())
+        assertEquals(42_000, engine.state.value.positionMillis)
+        engine.setMaxHeight(720)
+        assertEquals(2, mpv.loads.size)
+    }
+
+    @Test fun aStreamThatIsNotHlsKeepsTheDefault() {
+        engine.load(MediaSource("https://h/v.mp4", StreamKind.PROGRESSIVE, maxHeight = 720, title = "v"))
+        assertEquals("max", mpv.loads.single().second)
+    }
+
+    @Test fun anUnreadableMasterFallsBackToTheTracks() {
+        val e = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false, fetch = { _, _, _ -> null }, io = Dispatchers.Unconfined)
+        e.load(MediaSource(url, StreamKind.HLS, maxHeight = 720, title = "v"))
+        assertEquals("max", mpv.loads.single().second)
+        mpv.playing(1.0, 1440)
+        e.poll()
+        assertEquals(listOf(1440), e.state.value.videoHeights)
+    }
+}
