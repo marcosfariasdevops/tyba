@@ -120,7 +120,7 @@ class MatchesTest {
         assertEquals(1, found.size)
         val s = found.single()
         assertEquals(setOf(yt.key, pt.key), setOf(s.a.key, s.b.key))
-        assertEquals(3, s.matches.size)
+        assertEquals(3, (s.evidence as SuggestionEvidence.SameVideos).matches.size)
         lib.dismissLinkSuggestion(s)
         assertEquals(emptyList(), lib.linkSuggestions().first())
         lib.set(DismissedLinksPref, emptySet())

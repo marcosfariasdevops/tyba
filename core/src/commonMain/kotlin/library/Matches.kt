@@ -9,6 +9,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -262,7 +263,10 @@ internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedIt
 // why: a suggestion compares only recent uploads; three matches among them are plenty of evidence
 private const val SUGGEST_ITEMS = 200
 
-/** Pairs of subscriptions that look like one creator on two sources (ADR 0040), the most matches first. */
+/**
+ * Pairs of subscriptions that look like one channel or one work (ADR 0040, 0071): channel pairs with matching videos and series pairs
+ * with similar titles, the most evidence first, then by the first one's name.
+ */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> =
     combine(db.subscriptions().observe(), linkRows(), pref(DismissedLinksPref), feedChanges()) { subs, (c, m), dismissed, _ ->
@@ -270,8 +274,13 @@ public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> =
     }.mapLatest { (subs, links, dismissed) ->
         val cache = HashMap<SubKey, List<FeedItem>>()
         suspend fun items(s: Subscription) = cache.getOrPut(s.key) { db.feed().recent(s.source, s.creatorId, SUGGEST_ITEMS) }
-        nameCandidates(subs, links, dismissed).mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
-            .sortedWith(compareByDescending<LinkSuggestion> { it.matches.size }.thenBy { it.a.name.lowercase() })
+        val channels = nameCandidates(subs, links, dismissed).mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
+        val types = HashMap<SubKey, ContentType?>()
+        suspend fun type(s: Subscription) = types.getOrPut(s.key) { seriesType(s, items(s), links) }
+        val series = seriesCandidates(subs, links, dismissed).mapNotNull { p ->
+            seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second))
+        }
+        (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
     }.flowOn(Dispatchers.Default)
 
 // why: every feed write emits the count; a refresh writes many times, and each emission reruns the pairing

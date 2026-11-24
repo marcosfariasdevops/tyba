@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import java.text.Normalizer
 
 /** Names this similar or more (edit distance over the longer length) are the same channel name (ADR 0040). */
@@ -180,9 +181,27 @@ public fun firstCopies(fresh: List<FeedItem>, known: List<FeedItem>, creatorOf: 
     }
 }
 
-/** A pair of subscriptions that look like one creator: similar names and [matches] (the same video on each, [a]'s item first). */
-public data class LinkSuggestion(val a: Subscription, val b: Subscription, val matches: List<Pair<FeedItem, FeedItem>>) {
+/** What makes a [LinkSuggestion] likely (ADR 0071). */
+public sealed interface SuggestionEvidence {
+    /** A channel pair's same videos on each ([LinkSuggestion.a]'s item first), newest first (ADR 0040). */
+    public data class SameVideos(val matches: List<Pair<FeedItem, FeedItem>>) : SuggestionEvidence
+
+    /** A series pair's similar titles; [sharedNumbers] is how many entry numbers both have when they are of one type, null when not. */
+    public data class SimilarTitles(val sharedNumbers: Int?) : SuggestionEvidence
+}
+
+/** A pair of subscriptions that look like one channel or one work on two sources or in two types, with its [evidence] (ADR 0040, 0071). */
+public data class LinkSuggestion(val a: Subscription, val b: Subscription, val evidence: SuggestionEvidence) {
     val key: String get() = linkPairKey(a.key, b.key)
+
+    /** The same videos of a channel pair; empty for a series pair. */
+    val matches: List<Pair<FeedItem, FeedItem>> get() = (evidence as? SuggestionEvidence.SameVideos)?.matches.orEmpty()
+
+    /** How much evidence there is, for ordering: matching videos, or shared entry numbers. */
+    val weight: Int get() = when (evidence) {
+        is SuggestionEvidence.SameVideos -> evidence.matches.size
+        is SuggestionEvidence.SimilarTitles -> evidence.sharedNumbers ?: 0
+    }
 }
 
 /** How a dismissed pair is remembered: both keys, the smaller first, so the order the pair was found in does not matter. */
@@ -192,23 +211,27 @@ public fun linkPairKey(a: SubKey, b: SubKey): String {
     return if (x <= y) x + Char(30) + y else y + Char(30) + x
 }
 
+/** Whether [a] and [b] already share a media link or the user dismissed their pair; either way they are not suggested. */
+private fun settled(a: Subscription, b: Subscription, links: MediaLinks, dismissed: Set<String>): Boolean {
+    val ofA = links.of(a.memberKey).map { it.id }.toSet()
+    return links.of(b.memberKey).any { it.id in ofA } || linkPairKey(a.key, b.key) in dismissed
+}
+
 /**
  * The pairs of channel [subscriptions] worth checking for a suggestion: different sources, [similarNames], not in one media link
  * already (ADR 0071) and not in [dismissed] ([linkPairKey]s).
  */
 public fun nameCandidates(subscriptions: List<Subscription>, links: MediaLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
-    // why: a series is not a creator; only channels are matched across sources
+    // why: a channel is never paired with a series; series pairs are [seriesCandidates]
     val channels = subscriptions.filter { it.kind == SubscriptionKind.CHANNEL }
     val names = channels.map { normalizeText(it.name) }
     val compact = names.map { it.replace(" ", "") }
-    val linksOf = channels.map { s -> links.of(s.memberKey).map { it.id }.toSet() }
     val out = ArrayList<Pair<Subscription, Subscription>>()
     for (i in channels.indices) for (j in i + 1 until channels.size) {
         val a = channels[i]
         val b = channels[j]
         if (a.source == b.source || !similarNormalizedNames(names[i], names[j], compact[i], compact[j])) continue
-        if (linksOf[i].any { it in linksOf[j] }) continue
-        if (linkPairKey(a.key, b.key) in dismissed) continue
+        if (settled(a, b, links, dismissed)) continue
         out += a to b
     }
     return out
@@ -222,5 +245,54 @@ public fun suggestion(pair: Pair<Subscription, Subscription>, itemsA: List<FeedI
         val y = g.firstOrNull { it.source == b.source && it.creatorId == b.creatorId }
         if (x != null && y != null) x to y else null
     }.sortedByDescending { it.first.publishedAtMillis }
-    return if (matches.size >= SUGGEST_MIN_MATCHES) LinkSuggestion(a, b, matches) else null
+    return if (matches.size >= SUGGEST_MIN_MATCHES) LinkSuggestion(a, b, SuggestionEvidence.SameVideos(matches)) else null
+}
+
+/**
+ * The pairs of series [subscriptions] worth checking for a suggestion (ADR 0071): [similarTitles] names, on any sources, not in one
+ * media link already and not in [dismissed]. Whether a same-source pair differs in type is [seriesSuggestion]'s to tell.
+ */
+public fun seriesCandidates(subscriptions: List<Subscription>, links: MediaLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
+    val series = subscriptions.filter { it.kind == SubscriptionKind.SERIES }
+    val titles = series.map { normalizeText(it.name) }
+    val out = ArrayList<Pair<Subscription, Subscription>>()
+    for (i in series.indices) for (j in i + 1 until series.size) {
+        val a = series[i]
+        val b = series[j]
+        if (!similarNormalizedTitles(titles[i], titles[j]) || settled(a, b, links, dismissed)) continue
+        out += a to b
+    }
+    return out
+}
+
+/**
+ * A series' content type: the most common type of its feed [items], else the type cached on its member rows in [links]; null when
+ * neither knows (Subscription has no type of its own).
+ */
+public fun seriesType(series: Subscription, items: List<FeedItem>, links: MediaLinks): ContentType? =
+    items.groupingBy { it.type }.eachCount().maxByOrNull { it.value }?.key
+        ?: links.of(series.memberKey).firstNotNullOfOrNull { l -> l.members.firstOrNull { it.key == series.memberKey }?.member?.type }
+
+/**
+ * [pair] (from [seriesCandidates]) as a suggestion, its types [typeA] and [typeB] ([seriesType]): on one source only when both types
+ * are known and differ; of one type, the evidence counts the entry numbers both [itemsA] and [itemsB] have.
+ */
+public fun seriesSuggestion(
+    pair: Pair<Subscription, Subscription>,
+    itemsA: List<FeedItem>,
+    itemsB: List<FeedItem>,
+    typeA: ContentType?,
+    typeB: ContentType?,
+): LinkSuggestion? {
+    val (a, b) = pair
+    val sameType = typeA != null && typeA == typeB
+    // why: on one source, two series of one type (or of a type not known) are two works, not one work twice
+    if (a.source == b.source && (typeA == null || typeB == null || sameType)) return null
+    val shared = if (sameType) {
+        val numbers = itemsA.mapNotNull { it.entry?.number }.toSet()
+        itemsB.mapNotNull { it.entry?.number }.toSet().count { it in numbers }
+    } else {
+        null
+    }
+    return LinkSuggestion(a, b, SuggestionEvidence.SimilarTitles(shared))
 }
