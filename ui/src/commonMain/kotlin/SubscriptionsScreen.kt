@@ -177,8 +177,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         RoundRefreshBox(library) {
             when {
                 loaded == null || rows == null -> {}
-                subs.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
-                shown.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
+                subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
+                rows.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
                 else -> {
                 // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
                 val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
@@ -365,14 +365,11 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
     trailing = categories?.let { { CategoryIcons(it) } },
 )
 
-/** A media link in the list: its avatar and name, and its members' source icons where a channel shows its source. */
+/** A media link in the list: its avatar and name, and each member's source and type icons where a channel shows its source. */
 @Composable
 private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, gestures: Modifier) {
     val line = @Composable {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            SourceIcons(library, c.sources)
-            Text(stringResource(Res.string.media_link_sources, c.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
+        Box(Modifier.testTag("link-member-icons")) { MemberIcons(library, c.members.map { it.key to it.member.type }) }
     }
     if (list) GridListItem(
         headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },

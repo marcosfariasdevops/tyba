@@ -526,7 +526,7 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
                         SectionHeader(stringResource(Res.string.groups_media_links))
                         Hint(stringResource(Res.string.groups_media_links_hint))
                     }
-                    items(linkRows, key = { "link/${it.id}" }) { l -> MediaLinkTickRow(l, l.id in draft.mediaLinks) { draft.toggleMediaLink(l.id) } }
+                    items(linkRows, key = { "link/${it.id}" }) { l -> MediaLinkTickRow(library, l, l.id in draft.mediaLinks) { draft.toggleMediaLink(l.id) } }
                     if (rows.isEmpty() && bannedRows.isEmpty()) item { Hint(stringResource(Res.string.groups_channels_none)) }
                     items(rows, key = { "${it.source}/${it.creatorId}" }) { sub ->
                         val key = sub.key
@@ -692,13 +692,13 @@ private fun ChannelRow(
     )
 }
 
-/** A media link the group can tick (ADR 0071): its avatar, name and how many sources its members are on. */
+/** A media link the group can tick (ADR 0071): its avatar, name and each member's source and type icons. Ticking it ticks none of its members. */
 @Composable
-private fun MediaLinkTickRow(link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
+private fun MediaLinkTickRow(library: Library, link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
     ListItem(
         headlineContent = { Text(link.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("media-link-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
-        supportingContent = { Text(stringResource(Res.string.media_link_sources, link.sources.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { MemberIcons(library, link.members.map { it.key to it.member.type }, 14.dp) },
         leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar) } },
         trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
