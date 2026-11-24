@@ -1,0 +1,269 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val REPO = "https://repo.test/index.json"
+
+// why: one bundle serves every fake source; DATA (keyed by creator or series id) is what a test wants the source to answer, and each call asks the fake http so a test can see what was really fetched
+private fun bundle(data: String) = """
+const DATA = $data;
+const entry = (id, e) => ({ seriesId: id, seriesTitle: DATA[id].title, sectionId: "s1", section: 1, number: e.n });
+globalThis.extension = {
+  async creator(id) {
+    await http.get("https://example.org/creator/" + id);
+    const d = DATA[id];
+    if (!d || d.fail) throw new Error("gone");
+    return { id, name: d.name, url: "https://example.org/c/" + id, avatar: d.avatar };
+  },
+  async uploads(id, cursor) {
+    await http.get("https://example.org/uploads/" + id);
+    const d = DATA[id];
+    if (!d || d.fail) throw new Error("gone");
+    return { items: d.items.map(i => ({ id: i.id, type: "video", title: i.title, url: "https://example.org/" + i.id, durationSeconds: i.dur, publishedAtMillis: i.at })) };
+  },
+  async series(id) {
+    await http.get("https://example.org/series/" + id);
+    const d = DATA[id];
+    if (!d || d.fail) throw new Error("gone");
+    return { id, title: d.title, url: "https://example.org/s/" + id, poster: d.poster, sections: [{ id: "s1", title: "S1", number: 1 }] };
+  },
+  async section(id, sectionId, cursor) {
+    await http.get("https://example.org/section/" + id);
+    const d = DATA[id];
+    return { items: d.entries.map(e => ({ id: e.id, type: "video", title: "Ep " + e.n, url: "https://example.org/" + e.id, durationSeconds: 1400, publishedAtMillis: e.at, entry: entry(id, e) })) };
+  } };"""
+
+/** The media link page read model (ADR 0071 "The page"): the merged recent list, copies, Continue per series, member state and following from the page. */
+class MediaLinkPageTest {
+    private val day = 24L * 60 * 60 * 1000
+    private val t0 = 1_700_000_000_000L
+
+    private val calls = CopyOnWriteArrayList<String>()
+
+    private val yt = Subscription("ch.yt", "UCa", "Alice")
+    private val ptKey = MemberKey("ch.pt", SubscriptionKind.CHANNEL, "alice")
+    private val pt = Subscription("ch.pt", "alice", "Alice")
+    private val seriesA = Subscription("se.a", "sa", "Show A", kind = SubscriptionKind.SERIES)
+    private val seriesB = Subscription("se.b", "sb", "Show B", kind = SubscriptionKind.SERIES)
+    private val seriesC = Subscription("se.c", "sc", "Show C", kind = SubscriptionKind.SERIES)
+
+    private fun quoted(s: String?) = if (s == null) "null" else "\"" + s + "\""
+
+    private fun chan(id: String, name: String = "Alice", avatar: String? = null, fail: Boolean = false, items: String = "[]"): String {
+        val a = quoted(avatar)
+        return """"$id": {"name": "$name", "avatar": $a, "fail": $fail, "items": $items}"""
+    }
+
+    private fun ser(id: String, title: String = "Show", poster: String? = null, fail: Boolean = false, entries: String = "[]"): String {
+        val p = quoted(poster)
+        return """"$id": {"title": "$title", "poster": $p, "fail": $fail, "entries": $entries}"""
+    }
+
+    private fun upload(id: String, title: String, at: Long, dur: Long = 600) = """{"id": "$id", "title": "$title", "at": $at, "dur": $dur}"""
+    private fun episode(id: String, n: Int, at: Long) = """{"id": "$id", "n": $n, "at": $at}"""
+
+    private suspend fun library(vararg data: String): Library {
+        val keys = Keys()
+        val l = testLibrary(extensionHttp = HttpFetcher { calls.add(it.url); HttpResponse(it.url, 200, emptyMap(), "{}") })
+        l.db.extensions().insertRepos(listOf(Repo(REPO, Base64.encode(keys.public))))
+        val code = bundle(data.joinToString(prefix = "{", postfix = "}"))
+        for (id in listOf("ch.yt", "ch.pt", "se.a", "se.b", "se.c")) {
+            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.CREATOR)))
+            l.db.extensions().upsertInstalled(InstalledExtension(id, REPO, id, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())))
+        }
+        return l
+    }
+
+    private fun video(sub: Subscription, id: String, title: String, at: Long, duration: Long = 600) =
+        FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://example.org/$id", durationSeconds = duration, publishedAtMillis = at)
+
+    private fun episodeItem(sub: Subscription, id: String, n: Double, at: Long) = FeedItem(
+        sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, "Ep $n", "https://example.org/$id", durationSeconds = 1400, publishedAtMillis = at,
+        entry = EntryRef(sub.creatorId, sub.name, "s1", 1, n),
+    )
+
+    /** A page whose unfollowed members are done loading (the fetch happens once per collection, so this waits for it). */
+    private suspend fun Library.settled(id: Long, until: (MediaLinkPage) -> Boolean = { true }): MediaLinkPage =
+        withTimeout(10_000) { mediaLinkPage(id).filterNotNull().first { p -> p.members.none { it.loading } && until(p) } }
+
+    private fun MediaLinkPage.ids() = recent.map { it.item.itemId }
+
+    private fun watch(sub: Subscription, id: String, n: Double) = PlayItem(
+        sub.source, id, ContentType.VIDEO, "Ep $n", "https://example.org/$id", entry = EntryRef(sub.creatorId, sub.name, "s1", 1, n),
+    )
+
+    @Test fun aMissingLinkIsNull() = runBlocking<Unit> {
+        assertNull(withTimeout(10_000) { library().mediaLinkPage(9_999).first() })
+    }
+
+    @Test fun recentMergesAFollowedMembersFeedAndAnUnfollowedMembersFirstPageNewestFirst() = runBlocking<Unit> {
+        val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
+        lib.db.subscriptions().insertIgnore(listOf(yt))
+        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0), video(yt, "y2", "Gamma", t0 + 2 * day)))
+        val page = lib.settled(id)
+        assertEquals(listOf("y2", "p1", "y1"), page.ids())
+        assertEquals(ptKey, page.recent.first { it.item.itemId == "p1" }.member)
+        assertEquals(yt.memberKey, page.recent.first { it.item.itemId == "y1" }.member)
+        // why: an unfollowed member's page is shown, never written to the feed
+        assertTrue(lib.db.feed().observeByCreator(pt.source, pt.creatorId).first().isEmpty())
+        assertEquals(listOf(ptKey), page.members.filter { !it.view.followed }.map { it.view.key })
+    }
+
+    @Test fun copiesOfAFollowedAndAnUnfollowedChannelShowOnceWithTheOtherInOtherCopies() = runBlocking<Unit> {
+        val lib = library(chan("alice", items = "[" + upload("p1", "Rockets explained", t0 + day, 601) + "]"))
+        lib.db.subscriptions().insertIgnore(listOf(yt))
+        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        lib.setSourceOrder(listOf("ch.yt", "ch.pt"))
+        lib.storeFeed(listOf(video(yt, "y1", "Rockets explained", t0)))
+        val page = lib.settled(id)
+        assertEquals(listOf("y1"), page.ids())
+        assertEquals(listOf("p1"), page.recent.single().otherCopies.map { it.itemId })
+        lib.setPreferredSource(id, "ch.pt")
+        val other = lib.settled(id)
+        assertEquals(listOf("p1"), other.ids())
+        assertEquals(listOf("y1"), other.recent.single().otherCopies.map { it.itemId })
+        assertEquals(ptKey, other.recent.single().member)
+    }
+
+    @Test fun copiesOfAFollowedAndAnUnfollowedSeriesMatchByEntryNumber() = runBlocking<Unit> {
+        val lib = library(ser("sb", "Show B", entries = "[" + episode("b1", 1, t0 + day) + "," + episode("b2", 2, t0 + 2 * day) + "]"))
+        lib.db.subscriptions().insertIgnore(listOf(seriesA))
+        val id = lib.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
+        lib.setSourceOrder(listOf("se.a", "se.b"))
+        lib.storeFeed(listOf(episodeItem(seriesA, "a1", 1.0, t0)))
+        val page = lib.settled(id)
+        assertEquals(listOf("b2", "a1"), page.ids())
+        assertEquals(listOf("b1"), page.recent.last().otherCopies.map { it.itemId })
+    }
+
+    @Test fun continueGivesOneEntryPerSeriesMemberWithHistoryAndNoneForOneWithout() = runBlocking<Unit> {
+        val lib = library(
+            ser("sa", entries = "[" + episode("a1", 1, t0) + "]"),
+            ser("sb", entries = "[" + episode("b1", 1, t0) + "]"),
+            ser("sc", entries = "[" + episode("c1", 1, t0) + "]"),
+        )
+        lib.db.subscriptions().insertIgnore(listOf(seriesA, seriesC))
+        val id = lib.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesC.memberKey, "Show C", type = ContentType.VIDEO))
+        lib.addToMediaLink(id, NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
+        lib.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
+        lib.recordProgress(watch(seriesB, "b1", 1.0), 30_000, 60_000, live = false)
+        val page = lib.settled(id) { it.continues.size == 2 }
+        assertEquals(listOf(seriesA.memberKey, seriesB.memberKey), page.continues.map { it.key })
+        assertEquals(listOf("a1", "b1"), page.continues.map { it.next.item.itemId })
+        assertEquals(listOf(ContentType.VIDEO, ContentType.VIDEO), page.continues.map { it.type })
+        assertTrue(page.continues.all { it.next.resume })
+    }
+
+    @Test fun aFailingUnfollowedMemberShowsItsErrorAndTheOthersItemsStillShow() = runBlocking<Unit> {
+        val lib = library(chan("alice", fail = true))
+        lib.db.subscriptions().insertIgnore(listOf(yt))
+        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
+        val page = lib.settled(id)
+        assertEquals(listOf("y1"), page.ids())
+        assertNotNull(page.members.first { it.view.key == ptKey }.error)
+        assertNull(page.members.first { it.view.key == yt.memberKey }.error)
+        assertEquals(listOf(yt.memberKey, ptKey), page.members.map { it.view.key })
+    }
+
+    @Test fun openingThePageUpdatesAnUnfollowedMembersCachedNameAndAvatar() = runBlocking<Unit> {
+        val lib = library(
+            chan("alice", name = "Fresh Alice", avatar = "https://example.org/alice.png"),
+            ser("sa", title = "Fresh Show", poster = "https://example.org/sa.png"),
+        )
+        val id = lib.newMediaLink(
+            NewMember(ptKey, "Old Alice", type = ContentType.VIDEO),
+            NewMember(seriesA.memberKey, "Old Show", type = ContentType.VIDEO),
+        )
+        lib.settled(id) { p -> p.link.members.all { it.name.startsWith("Fresh") } }
+        val rows = lib.db.mediaLinks().members(id).associateBy { it.key }
+        assertEquals("Fresh Alice", rows.getValue(ptKey).name)
+        assertEquals("https://example.org/alice.png", rows.getValue(ptKey).avatar)
+        assertEquals("Fresh Show", rows.getValue(seriesA.memberKey).name)
+        assertEquals("https://example.org/sa.png", rows.getValue(seriesA.memberKey).avatar)
+    }
+
+    @Test fun followMemberSubscribesAChannelAndASeriesAndUnfollowMemberKeepsTheMember() = runBlocking<Unit> {
+        val lib = library(
+            chan("alice", name = "Fresh Alice", avatar = "https://example.org/alice.png"),
+            ser("sb", title = "Show B", poster = "https://example.org/sb.png", entries = "[" + episode("b1", 1, t0) + "]"),
+        )
+        val id = lib.newMediaLink(NewMember(ptKey, "Alice", type = ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
+        lib.followMember(id, ptKey)
+        lib.followMember(id, seriesB.memberKey)
+        val channel = lib.db.subscriptions().get("ch.pt", "alice")
+        assertNotNull(channel)
+        assertEquals(SubscriptionKind.CHANNEL, channel.kind)
+        val series = lib.db.subscriptions().get("se.b", "sb")
+        assertNotNull(series)
+        assertEquals(SubscriptionKind.SERIES, series.kind)
+        assertEquals(listOf(true, true), lib.settled(id).members.map { it.view.followed })
+        lib.unfollowMember(id, ptKey)
+        lib.unfollowMember(id, seriesB.memberKey)
+        assertNull(lib.db.subscriptions().get("ch.pt", "alice"))
+        assertNull(lib.db.subscriptions().get("se.b", "sb"))
+        assertEquals(setOf(ptKey, seriesB.memberKey), lib.db.mediaLinks().members(id).map { it.key }.toSet())
+        assertEquals(1, lib.db.mediaLinks().list().size)
+    }
+
+    @Test fun followMemberRefusesAReferenceMember() = runBlocking<Unit> {
+        val lib = library()
+        val ref = MemberKey.reference(SubscriptionKind.CHANNEL, "youtube:abc")
+        lib.db.subscriptions().insertIgnore(listOf(yt))
+        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ref, "Not on your sources"))
+        assertFailsWith<IllegalArgumentException> { lib.followMember(id, ref) }
+    }
+
+    @Test fun followedAndReferenceMembersAreNeverFetched() = runBlocking<Unit> {
+        val lib = library(chan("UCa"), ser("sa", entries = "[" + episode("a1", 1, t0) + "]"))
+        lib.db.subscriptions().insertIgnore(listOf(yt, seriesA))
+        val ref = MemberKey.reference(SubscriptionKind.CHANNEL, "youtube:abc")
+        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), seriesA.asMember(ContentType.VIDEO))
+        lib.addToMediaLink(id, NewMember(ref, "Not on your sources"))
+        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
+        lib.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
+        val page = lib.settled(id) { it.continues.size == 1 }
+        assertEquals(listOf("y1"), page.ids())
+        val refState = page.members.first { it.view.key == ref }
+        assertNull(refState.error)
+        assertEquals(false, refState.loading)
+        assertTrue(calls.isEmpty(), "fetched: $calls")
+    }
+
+    @Test fun theUnfollowedFetchHappensOncePerCollectionNotOnEveryEmission() = runBlocking<Unit> {
+        val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
+        lib.db.subscriptions().insertIgnore(listOf(yt))
+        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
+        withTimeout(10_000) {
+            var emissions = 0
+            lib.mediaLinkPage(id).filterNotNull().first { p ->
+                if (p.members.any { it.loading }) return@first false
+                if (++emissions == 1) lib.storeFeed(listOf(video(yt, "y2", "Gamma", t0 + 2 * day)))
+                p.ids().contains("y2")
+            }
+        }
+        assertEquals(1, calls.count { it.contains("/uploads/alice") }, "fetched: $calls")
+    }
+}
