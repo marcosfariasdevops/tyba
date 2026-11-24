@@ -5,6 +5,8 @@ plugins {
 }
 
 kotlin {
+    // why: the extension contract is what third-party code compiles against (ADR 0002), so the style the guide only asks for is a build rule here
+    explicitApi()
     jvmToolchain(25)
     jvm()
     android {
