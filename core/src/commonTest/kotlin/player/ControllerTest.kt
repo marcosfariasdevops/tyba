@@ -478,6 +478,22 @@ class ControllerTest {
         } finally { realScope.cancel() }
     }
 
+    @Test fun commentChaptersReplaceTheItemsOwnUntilTheItemChanges() = runTest {
+        val (_, _, c) = setup()
+        c.play(rss("a"))
+        assertEquals(emptyList(), c.nowPlaying.value!!.chapters)
+        c.useCommentChapters("c1", "@alice", listOf(Chapter("Two", 60.0), Chapter("One", 0.0)))
+        val np = c.nowPlaying.value!!
+        assertEquals(listOf("One", "Two"), np.chapters.map { it.title })
+        assertEquals("@alice", np.commentChapters?.author)
+        c.clearCommentChapters()
+        assertEquals(emptyList(), c.nowPlaying.value!!.chapters)
+        c.useCommentChapters("c1", "@alice", listOf(Chapter("One", 0.0)))
+        c.play(rss("b"))
+        assertNull(c.nowPlaying.value!!.commentChapters)
+        assertEquals(emptyList(), c.nowPlaying.value!!.chapters)
+    }
+
     @Test fun closeEndsTheSession() = runTest {
         val (l, e, c) = setup()
         c.play(rss("a"))

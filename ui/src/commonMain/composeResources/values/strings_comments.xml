@@ -6,7 +6,6 @@
     <string name="comments_none">No comments yet</string>
     <string name="comments_failed">Comments could not be loaded</string>
     <string name="comments_seek">Jump to this moment</string>
-    <string name="player_comments_below">Comments</string>
     <string name="comments_below_none">No comments</string>
     <string name="comments_below_failed">Comments could not be loaded</string>
     <plurals name="comments_replies">
@@ -19,6 +18,22 @@
     <string name="comments_hearted">Loved by the creator</string>
     <string name="comments_by_creator">Creator</string>
     <string name="comments_read_more">Read more</string>
-    <string name="comments_sort_top">Top</string>
-    <string name="comments_sort_newest">Newest</string>
+    <string name="comments_order_liked">Most liked</string>
+    <string name="comments_order_recent">Most recent</string>
+    <string name="comments_order_hearted">Hearted by creator</string>
+    <string name="comments_order_hearted_none">No comments hearted by the creator</string>
+    <string name="comments_use_chapters">Use as chapters (%1$d)</string>
+    <string name="comments_use_chapters_none">Use as chapters (no timeline found)</string>
+    <string name="comments_stop_chapters">Stop using chapters</string>
+    <string name="comments_jump_to">Jump to %1$s</string>
+    <string name="comments_copy_text">Copy text</string>
+    <plurals name="comments_use_n_chapters">
+        <item quantity="one">Use %1$d chapter</item>
+        <item quantity="other">Use %1$d chapters</item>
+    </plurals>
+    <plurals name="comments_chapters_from">
+        <item quantity="one">%1$d chapter from %2$s</item>
+        <item quantity="other">%1$d chapters from %2$s</item>
+    </plurals>
+    <string name="comments_chapter_numbered">Chapter %1$d</string>
 </resources>
