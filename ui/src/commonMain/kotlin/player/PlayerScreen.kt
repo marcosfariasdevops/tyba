@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.ui.levitatedSheet
 import io.gitlab.marcosfariasdev.tyba.ui.windowMargin
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
@@ -93,9 +92,7 @@ import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -358,24 +355,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                     if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
-                    n?.error?.let { err ->
-                        Column(
-                            Modifier.align(Alignment.Center).widthIn(max = 480.dp)
-                                .padding(horizontal = Spacing.lg, vertical = 48.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            if (n.item.membersOnly) {
-                                Icon(Icons.Default.Lock, null, tint = Color.White)
-                                Text(stringResource(Res.string.members_only_player), style = MaterialTheme.typography.titleSmall, color = Color.White)
-                                Text(
-                                    shortError(err), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                                )
-                            } else Text(shortError(err), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            Button({ controller.open(n.item) }) { Text(stringResource(Res.string.player_retry)) }
-                        }
-                    }
+                    n?.error?.let { err -> PlaybackError(err, n.item.membersOnly, n.item.url, { controller.open(n.item) }, Modifier.fillMaxSize()) }
                 }
             }
             // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view

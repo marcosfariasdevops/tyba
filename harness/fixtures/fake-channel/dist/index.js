@@ -238,6 +238,7 @@
     },
     streams(id) {
       if (id === "up2" || id === "up5" || id === "pv2" || id === "search3") throw new Error(MEMBERS);
+      if (id === "bot1") throw new Error("Sign in to confirm you're not a bot. This helps protect our community.\nyoutube: LOGIN_REQUIRED");
       const out = { streams: [{ url: BASE + id + ".mp4", kind: "progressive", height: 720 }] };
       if (id === "up1") out.subtitles = [
         { url: BASE + "up1.en.vtt", language: "en", label: "English" },

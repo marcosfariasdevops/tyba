@@ -418,6 +418,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-extensions-pt-br") { e -> prefs(language("pt-BR"))(this, e); settings("Extensões", label = "Configurações"); expectText("Instalar manualmente") }
         shot("settings-language-switch") { settings("Language"); click("System default"); click("简体中文"); settle(); expectText("语言") }
         shot("feed-members-only", steps = density(FeedDensity(columns = 2)))
+        shot("player-error-bot") { e -> e.ui.open(fcItem("bot1", "Bot check")); expectText("Blocked by a bot check") }
+        shot("player-error-bot-details") { e -> e.ui.open(fcItem("bot1", "Bot check")); onAllNodes(hasText("Details") or hasContentDescription("Details")).onFirst().performClick(); settle() }
         shot("player-members-only") { e -> e.platform.position = atTwo; e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
         failures.forEach { println("SHOT FAILED $it") }
         work.deleteRecursively()

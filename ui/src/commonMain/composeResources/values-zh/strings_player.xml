@@ -76,4 +76,18 @@
     <string name="player_description">简介</string>
     <string name="player_no_description">暂无简介</string>
     <string name="player_open_chapters">打开章节</string>
+    <string name="player_error_bot">被机器人验证拦截</string>
+    <string name="player_error_bot_hint">它正在限制来自你网络的请求。请等几分钟后重试、在浏览器中打开，或让一台提供中转的已配对设备替你加载（设置 › 设备）。</string>
+    <string name="player_error_age">年龄限制</string>
+    <string name="player_error_age_hint">来源要求登录以确认年龄，而 Tyba 不登录。请在浏览器中打开观看。</string>
+    <string name="player_error_members">仅限会员</string>
+    <string name="player_error_region">你所在的地区无法观看</string>
+    <string name="player_error_region_hint">来源在此设备所在地区屏蔽了它。另一地区提供中转的已配对设备可以替你加载（设置 › 设备）。</string>
+    <string name="player_error_unavailable">此视频不可用</string>
+    <string name="player_error_unavailable_hint">它可能是私享视频，或已被上传者或来源移除。</string>
+    <string name="player_error_network">无法连接到来源</string>
+    <string name="player_error_network_hint">请检查网络连接后重试。</string>
+    <string name="player_error_other">无法播放</string>
+    <string name="player_error_details">详情</string>
+    <string name="player_error_hide_details">隐藏详情</string>
 </resources>
