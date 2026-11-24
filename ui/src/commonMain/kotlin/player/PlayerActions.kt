@@ -281,4 +281,5 @@ private fun DownloadSplit(text: String, icon: ImageVector, narrow: Boolean, onFu
 
 private fun List<ItemOffer>.builtin(p: BuiltinPlaylist) = firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as ItemOffer.Builtin?
 
+// why: a content-fit width, where the labelled action buttons stop fitting in a row, not a window size class
 private val ACTIONS_LABELLED = 480.dp

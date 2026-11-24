@@ -213,7 +213,7 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             onDispose { player.showSeries = {} }
         }
         // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
-        val screen = nav.currentBackStackEntry?.destination?.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')?.removeSuffix("Route")?.replaceFirstChar { it.lowercaseChar() }
+        val screen = screenName(nav.currentBackStackEntry?.destination)
         LaunchedEffect(screen) { if (screen != null) Diagnostics.mark("screen $screen") }
         val inSettings = navigator.inSettings
         var showHelp by remember { mutableStateOf(false) }

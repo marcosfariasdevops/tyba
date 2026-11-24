@@ -440,6 +440,7 @@ private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, open:
             val seen = b.progress[play.itemId]
             MediaEntry(
                 play, { open(play) }, layout,
+                // why: the section header above the cards already names the section, so the card carries only the entry's number
                 meta = listOfNotNull(play.entry?.let { entryLabel(terms, null, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
                 progress = seen?.let { it.progress.fraction },
                 creatorLink = false,

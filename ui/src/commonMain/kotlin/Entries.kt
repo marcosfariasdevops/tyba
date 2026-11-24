@@ -96,7 +96,7 @@ internal fun entryMeta(ref: EntryRef, terms: Terms): String = listOfNotNull(ref.
 
 /** "Series title · S2 E5" for a playing entry, else null. */
 @Composable
-internal fun entryLabel(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
+internal fun nowPlayingEntryLine(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
 
 /** The line under an item's title: an entry names its series and place, anything else its creator. */
 @Composable

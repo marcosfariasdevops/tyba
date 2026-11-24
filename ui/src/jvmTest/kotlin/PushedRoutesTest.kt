@@ -20,6 +20,18 @@ class PushedRoutesTest {
         assertEquals(registered, samples().map { it::class }.toSet())
     }
 
+    @Test fun diagnosticsNamesAreTheRouteNamesWithoutIds() {
+        assertEquals(
+            mapOf("ChannelRoute" to "channel", "SeriesRoute" to "series", "MediaLinkRoute" to "mediaLink", "RemotePlaylistRoute" to "remotePlaylist"),
+            pushedKinds.associate { it.type.simpleName.orEmpty() to it.name },
+        )
+    }
+
+    @Test fun topLevelScreensAreNamedByTheirFirstSegment() {
+        val named = listOf(Routes.FEED, Routes.SUBSCRIPTIONS, Routes.GROUPS, Routes.LIBRARY, Routes.BROWSE, Routes.SETTINGS, Routes.FAILED_SUBSCRIPTIONS).map(::topLevelScreenName)
+        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings"), named)
+    }
+
     @Test fun selectingADestinationPopsEveryPushedRoute() {
         for (route in samples()) {
             val stack = ListStack()
