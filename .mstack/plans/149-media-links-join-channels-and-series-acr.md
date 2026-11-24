@@ -79,7 +79,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
      - two copies with shared numbers are suggested with that evidence
      - a dismissed pair is not suggested again
      - same source and same type is not suggested
-6. [ ] **Core page read model** (`feat/149-media-links-page`).
+6. [x] **Core page read model** (`feat/149-media-links-page`).
    - `Library.mediaLinkPage(id): Flow<MediaLinkPage>` with:
      - `continues` (one per series member with history, through the 0067 path)
      - `recent` (followed members' feed items, plus the first page of each unfollowed member fetched through `channelInfo`/`seriesInfo` caches, deduped with the same pure match function, Distractions applied)
