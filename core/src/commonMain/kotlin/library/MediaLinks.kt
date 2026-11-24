@@ -320,4 +320,4 @@ public fun subscriptionsOnScreen(rows: List<SubscriptionRow>, onScreen: Set<Any?
 
 /** The feed items of media link [id]'s followed members, of any kind, newest first, Distractions applied. */
 public fun Library.mediaLinkUploads(id: Long): Flow<List<FeedItem>> =
-    combine(db.mediaLinks().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(Surface.CREATOR_PAGE, it.candidate()) } }
+    combine(db.mediaLinks().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }

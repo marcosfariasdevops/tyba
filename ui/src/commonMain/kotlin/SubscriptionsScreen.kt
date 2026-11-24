@@ -207,9 +207,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                             }
                             is SubscriptionRow.Linked -> {
                                 val c = row.link
-                                val open = { shell.nav.openCreator(CreatorRoute(c.id, c.name)) }
+                                val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
                                 Box {
-                                    CreatorEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
+                                    MediaLinkEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
                                     DropdownMenu(menu, { menu = false }) {
                                         DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
                                         DropdownMenuItem(
@@ -366,7 +366,7 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
 
 /** A media link in the list: its avatar and name, and its members' source icons where a channel shows its source. */
 @Composable
-private fun CreatorEntry(library: Library, c: MediaLinkView, list: Boolean, gestures: Modifier) {
+private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, gestures: Modifier) {
     val line = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             SourceIcons(library, c.sources)
@@ -375,11 +375,11 @@ private fun CreatorEntry(library: Library, c: MediaLinkView, list: Boolean, gest
     }
     if (list) GridListItem(
         headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.testTag("creator-row").then(gestures),
+        modifier = Modifier.testTag("link-row").then(gestures),
         supporting = line,
         leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
     ) else Column(
-        Modifier.testTag("creator-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+        Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }

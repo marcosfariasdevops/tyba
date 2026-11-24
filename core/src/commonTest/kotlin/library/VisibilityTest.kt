@@ -25,7 +25,7 @@ class VisibilityTest {
     }
 
     private fun expected(s: Surface, c: Case): Boolean = when (c) {
-        Case.TITLE_WORD, Case.CHANNEL_NAME_WORD -> s != Surface.CHANNEL_PAGE && s.name != "CREATOR_PAGE" && s.name != "MEDIA_LINK_PAGE"
+        Case.TITLE_WORD, Case.CHANNEL_NAME_WORD -> s != Surface.CHANNEL_PAGE && s != Surface.MEDIA_LINK_PAGE
         Case.CHANNEL_NAME_WORD_NOT_MATCHED, Case.HIDDEN_SUBSCRIBED_CHANNEL -> false
         Case.HIDDEN_CHANNEL -> s == Surface.SEARCH || s == Surface.EXPLORE || s == Surface.UP_NEXT
         Case.SHORT, Case.LIVE -> s != Surface.SMART_PLAYLIST

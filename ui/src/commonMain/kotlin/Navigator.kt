@@ -105,7 +105,7 @@ internal class Navigator(
     /** A followed channel's page, or a followed series' (ADR 0066). */
     fun openSubscription(sub: Subscription) =
         if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))
-    fun openCreator(r: CreatorRoute) = open(r)
+    fun openMediaLink(r: MediaLinkRoute) = open(r)
     fun openPlaylist(r: RemotePlaylistRoute) = open(r)
 
     fun back() { stack.pop(); onStackChanged() }

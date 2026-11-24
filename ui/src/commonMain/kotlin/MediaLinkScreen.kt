@@ -88,7 +88,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** A media link's page (ADR 0071). */
 @Serializable
-internal data class CreatorRoute(val id: Long, val name: String? = null) : PushedRoute
+internal data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
 
 /** The members' source icons side by side, each labelled with its source's name. */
 @Composable
@@ -161,7 +161,7 @@ internal fun LinkCreatorDialog(library: Library, sub: Subscription, onDismiss: (
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> Unit) {
+internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: () -> Unit) {
     val loaded by remember(route.id) { library.mediaLink(route.id) }.collectAsState(Unit)
     val creator = loaded as? MediaLinkView
     val uploads by remember(route.id) { library.mediaLinkUploads(route.id) }.collectAsState(null)
@@ -213,7 +213,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                                         Text(stringResource(Res.string.media_link_sources, sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Box {
-                                        TextButton({ preferring = true }, Modifier.testTag("creator-preference")) {
+                                        TextButton({ preferring = true }, Modifier.testTag("link-preference")) {
                                             Text(preferenceLabel(c.link.preferredSource, extensions), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Icon(Icons.Default.ArrowDropDown, null)
                                         }
@@ -244,7 +244,7 @@ internal fun CreatorScreen(library: Library, route: CreatorRoute, onBack: () -> 
                             }
                         }
             }
-            HeaderBeside(width, "creator", { inset, _ -> header(inset) }) { mainWidth, beside ->
+            HeaderBeside(width, "link", { inset, _ -> header(inset) }) { mainWidth, beside ->
             val layout = gridLayout(d, mainWidth)
             RefreshBox(refreshing, refresh) {
                 MediaGrid(layout) {

@@ -17,4 +17,4 @@ internal class PushedKind<T : PushedRoute>(val type: KClass<T>, private val matc
 private inline fun <reified T : PushedRoute> kind() = PushedKind(T::class, { it.hasRoute<T>() }, { it.toRoute<T>() })
 
 /** The one list of pushed routes: a new [PushedRoute] needs an entry here, and `PushedRoutesTest` fails until it has one. */
-internal val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>(), kind<SeriesRoute>(), kind<CreatorRoute>(), kind<RemotePlaylistRoute>())
+internal val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>(), kind<SeriesRoute>(), kind<MediaLinkRoute>(), kind<RemotePlaylistRoute>())
