@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.download
 
+import io.gitlab.marcosfariasdev.tyba.core.library.archivable
+import io.gitlab.marcosfariasdev.tyba.core.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
@@ -16,8 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.Quality
 import io.gitlab.marcosfariasdev.tyba.core.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.core.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.core.player.resolveMedia
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -91,7 +93,7 @@ public class DownloadManager(
 
     /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
     public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
-        if (item.type == ContentType.LIVE) return
+        if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
         library.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         val e = dao.get(item.source, item.itemId)
         when {
@@ -107,7 +109,7 @@ public class DownloadManager(
 
     /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0036). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
-        if (item.type == ContentType.LIVE || dao.get(item.source, item.itemId) != null) return
+        if (!item.type.archivable || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
         if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
         val plan = library.archivePlan(item, height, audioOnly) ?: return

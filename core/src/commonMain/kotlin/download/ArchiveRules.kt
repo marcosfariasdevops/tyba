@@ -5,7 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.archivable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -52,4 +54,4 @@ public val ArchiveRulesPref: Pref<List<ArchiveRule>> = Pref(
 ) { runCatching { Json.decodeFromString(rulesCodec, it) }.getOrNull() }
 
 internal suspend fun Library.archivePlan(item: PlayItem, height: Int?, audioOnly: Boolean): ArchivePlan? =
-    prefValue(ArchiveRulesPref).plan(item, height, audioOnly)
+    if (!item.type.archivable || item.kind == ItemKind.SERIES) null else prefValue(ArchiveRulesPref).plan(item, height, audioOnly)

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -28,6 +29,13 @@ class BookmarksTest {
         assertEquals(BOOKMARK_NOTE_MAX, lib.db.bookmarks().list().single().note!!.length)
         lib.deleteBookmark(id)
         assertEquals(emptyList(), lib.db.bookmarks().list())
+    }
+
+    @Test fun aBookmarkKeepsTheEntryOfItsItem() = runTest {
+        val lib = testLibrary()
+        val ref = EntryRef("sr", "Show", "s1", 1, 3.0)
+        lib.addBookmark(item("a").copy(entry = ref), 5_000)
+        assertEquals(ref, lib.db.bookmarks().list().single().toPlayItem().entry)
     }
 
     @Test fun blankNoteAndNegativePositionAreNormalized() = runTest {

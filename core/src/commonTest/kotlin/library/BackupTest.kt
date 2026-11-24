@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -159,6 +160,15 @@ class BackupTest {
         fill(dst)
         dst.restoreBackup(src.exportBackup())
         assertEquals(listOf("x"), dst.db.bookmarks().list().map { it.itemId })
+    }
+
+    @Test fun backupKeepsTheEntryOfABookmark() = runTest {
+        val src = testLibrary()
+        val ref = EntryRef("sr", "Show", "s1", 1, 3.0)
+        src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x", entry = ref), 1_000)
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(ref, dst.db.bookmarks().list().single().entry)
     }
 
     @Test fun restoreMarksMissingFiles() = runTest {

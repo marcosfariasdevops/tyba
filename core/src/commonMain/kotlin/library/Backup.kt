@@ -98,6 +98,7 @@ public class BackupRejected(message: String) : Exception(message)
     val positionMillis: Long,
     val note: String? = null,
     val createdAtMillis: Long,
+    @SerialName("episode") val entry: EntryRef? = null,
 )
 @Serializable internal data class BTracked(
     val source: String,
@@ -256,11 +257,11 @@ internal fun BGrant.toEntity() = Grant(extensionId = extensionId, domain = domai
 
 internal fun Bookmark.toWire() = BBookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry,
 )
 internal fun BBookmark.toEntity() = Bookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry,
 )
 
 internal fun TrackedWork.toWire() = BTracked(
