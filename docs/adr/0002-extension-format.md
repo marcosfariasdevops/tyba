@@ -232,3 +232,17 @@ const contentLanguage: string;
 // Creator gains: externalIds?: Record<string, string>
 // Series gains: externalIds?: Record<string, string>
 ```
+
+## API 1.28.0 (additive)
+- `Item.language?` (BCP 47), `Item.group?` (who released this version: a scanlation or fansub group) and `Item.contentRating?`. `Series.languages` and `Series.contentRating?`. Ratings: `"safe" | "suggestive" | "erotica" | "pornographic"`; an unknown one reads as `pornographic`.
+- `Manifest.languages`, `Manifest.nsfw`; `SourceSpec.languages?` and `SourceSpec.nsfw?` override them (null: the manifest's).
+- Globals `readingLanguages` (tags, the user's order) and `contentRatings` (allowed ratings, least adult first). The host also drops listed items above the user's rating and entries in languages they do not read. Details in [ADR 0075](0075-content-languages-and-age-ratings.md).
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: type ContentRating = "safe" | "suggestive" | "erotica" | "pornographic"
+// Item gains: language?: string | null; group?: string | null; contentRating?: ContentRating | null
+// Series gains: languages?: string[]; contentRating?: ContentRating | null
+// Manifest gains: languages?: string[]; nsfw?: boolean
+// SourceSpec gains: languages?: string[] | null; nsfw?: boolean | null
+// new globals: declare const readingLanguages: readonly string[]; declare const contentRatings: readonly ContentRating[]
+```
