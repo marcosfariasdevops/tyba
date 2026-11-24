@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
@@ -14,7 +16,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -117,7 +119,7 @@ private fun sortName(s: CommentSort) = when (s) {
 private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, more: Boolean, paused: Boolean, onRetry: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
         when {
-            loading -> CircularProgressIndicator(Modifier.size(24.dp))
+            loading -> LoadingIndicator()
             failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(Res.string.comments_below_failed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
@@ -146,7 +148,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
             Column(Modifier.padding(start = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 t.replies.forEach { CommentView(it, context, item, onSeek, reply = true) }
                 when {
-                    t.loadingReplies -> CircularProgressIndicator(Modifier.size(20.dp).padding(Spacing.xs))
+                    t.loadingReplies -> LoadingIndicator(Modifier.size(32.dp))
                     t.repliesFailed -> TextButton(onMore) { Text(stringResource(Res.string.player_retry)) }
                     t.repliesNext != null -> TextButton(onMore) { Text(stringResource(Res.string.comments_more_replies)) }
                 }

@@ -73,6 +73,8 @@ internal class CommentsUi(
     val sorts: List<CommentSort> = emptyList(),
     val sort: CommentSort? = null,
     val onSort: (CommentSort) -> Unit = {},
+    /** True while it is not yet known whether the item has comments below, or their orders are still loading. */
+    val belowPending: Boolean = false,
 ) {
     /** The control on the bar: only for items with chat or time-synced comments. */
     val available get() = chatOn || timedOn
@@ -86,7 +88,8 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val source = n?.item?.source
     val sourceId = n?.item?.sourceId
     val live = n != null && isLive(n)
-    val surfaces by remember(library, source, sourceId, live) { source?.let { library.commentSurfaces(it, sourceId, live) } ?: flowOf(CommentSurfaces()) }.collectAsState(CommentSurfaces())
+    val known by remember(library, source, sourceId, live) { source?.let { library.commentSurfaces(it, sourceId, live) } ?: flowOf(CommentSurfaces()) }.collectAsState(null)
+    val surfaces = known ?: CommentSurfaces()
     val chatOn = surfaces.chat.on
     val timedOn = surfaces.timed.on
     val belowOn = surfaces.below.on
@@ -110,6 +113,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     return CommentsUi(
         chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below,
         sorts = offered.takeIf { it.size > 1 }.orEmpty(), sort = sort, onSort = { s -> setScope.launch { library.set(pref, s) } },
+        belowPending = n != null && (known == null || (belowOn && sorts == null)),
     )
 }
 
