@@ -90,7 +90,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
      - Recent merges a followed and an unfollowed member
      - Continue per series
      - a failing unfollowed member shows its error without hiding the rest
-7. [ ] **UI** (`feat/149-media-links-ui`, M3 adaptive, same pattern as the other list-detail pages).
+7. [x] **UI** (`feat/149-media-links-ui`, M3 adaptive, same pattern as the other list-detail pages).
    - **Add to media link…** in the menus of subscription rows, channel pages, series pages and Browse channel and series cards. The picker is a filterable list of media links plus *New media link*. The new flow picks from subscriptions or searches across sources, prefilled with the title.
    - The media link page replaces `CreatorScreen`:
      - a header with member chips and actions
