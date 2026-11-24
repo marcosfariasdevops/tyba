@@ -71,7 +71,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
      - a ticked subscription does not pull its media link
      - a ban wins
      - stats percentages sum to 100 with a subscription in two media links
-5. [ ] **Core suggestions** (`feat/149-media-links-suggest`).
+5. [x] **Core suggestions** (`feat/149-media-links-suggest`).
    - `CreatorMatching.kt` becomes `LinkSuggestions`. Channel pairs stay as 0040. Series pairs are followed series with similar titles (0040's title rule), on any sources, and of different types when on the same source. Same-type evidence counts the shared entry numbers.
    - Dismissed pairs keep their pref. A pair whose two members already share a media link is not suggested.
    - Tests:
