@@ -15,9 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,8 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.core.library.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.core.library.DeviceFilter
@@ -84,8 +82,15 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
 
     val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
-        AppBar(bar.title, bar.onBack, search = if (showStats) null else search.spec(stringResource(Res.string.history_search)), scroll = scroll) {
-            if (!showStats) ViewAction(library, LayoutScreen.HISTORY, density, width)
+        // why: stats is a page under History, as in Tracking: its icon opens it and Back returns to the list
+        AppBar(
+            if (showStats) stringResource(Res.string.history_tab_stats) else bar.title, if (showStats) ({ showStats = false }) else bar.onBack,
+            search = if (showStats) null else search.spec(stringResource(Res.string.history_search)), scroll = scroll,
+        ) {
+            if (!showStats) {
+                ViewAction(library, LayoutScreen.HISTORY, density, width)
+                IconAction(Icons.Outlined.Insights, stringResource(Res.string.history_tab_stats), { showStats = true })
+            }
             OverflowAction { close ->
                 OverflowItem(stringResource(Res.string.history_clear), Icons.Default.DeleteSweep, enabled = !entries.isNullOrEmpty()) { close(); confirmClear = true }
             }
@@ -94,7 +99,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             stringResource(Res.string.history_paused_notice), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        HistoryViewChips(showStats, { showStats = it }, period, { period = it })
+        if (showStats) PeriodChips(period) { period = it }
         if (devices.isNotEmpty()) DeviceChips(devices, filter) { device = it }
         if (showStats) {
             WatchStatsView(library, period, filter)
@@ -136,17 +141,12 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
 }
 
 @Composable
-private fun HistoryViewChips(showStats: Boolean, onShowStats: (Boolean) -> Unit, period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
+private fun PeriodChips(period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilterChip(!showStats, { onShowStats(false) }, { Text(stringResource(Res.string.history_tab_items)) })
-        FilterChip(showStats, { onShowStats(true) }, { Text(stringResource(Res.string.history_tab_stats)) })
-        if (showStats) {
-            VerticalDivider(Modifier.height(24.dp))
-            StatsPeriod.entries.forEach { p -> FilterChip(p == period, { onPeriod(p) }, { Text(stringResource(p.label)) }) }
-        }
+        StatsPeriod.entries.forEach { p -> FilterChip(p == period, { onPeriod(p) }, { Text(stringResource(p.label)) }) }
     }
 }
 

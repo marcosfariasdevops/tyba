@@ -1,5 +1,4 @@
 <resources>
-    <string name="history_tab_items">Assistidos</string>
     <string name="history_tab_stats">Estatísticas</string>
     <string name="stats_period_week">7 dias</string>
     <string name="stats_period_month">30 dias</string>

@@ -1,5 +1,4 @@
 <resources>
-    <string name="history_tab_items">已观看</string>
     <string name="history_tab_stats">统计</string>
     <string name="stats_period_week">7 天</string>
     <string name="stats_period_month">30 天</string>
