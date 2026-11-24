@@ -1,0 +1,47 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  apk:
+    runs-on: docker
+    container:
+      image: eclipse-temurin:25-jdk
+    env:
+      ANDROID_HOME: /ci-cache/android-sdk
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - name: checkout
+        run: |
+          command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git curl)
+          server='${{ github.server_url }}'
+          git init -q .
+          git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git checkout -q --detach '${{ github.sha }}'
+      - name: android-sdk
+        run: sh scripts/ci-android-sdk.sh
+      - name: build
+        run: ./gradlew :androidApp:assembleRelease
+      - name: upload
+        run: |
+          api='${{ github.server_url }}/api/v1/repos/${{ github.repository }}'
+          auth='Authorization: token ${{ github.token }}'
+          tag='${{ github.ref_name }}'
+          release_id() { curl -sf -H "$auth" "$api/releases/tags/$tag" | grep -o '"id":[0-9]*' | head -n 1 | cut -d: -f2; }
+          id=
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            id=$(release_id || true)
+            [ -n "$id" ] && break
+            sleep 30
+          done
+          if [ -z "$id" ]; then
+            curl -sf -X POST -H "$auth" -H 'Content-Type: application/json' -d "{\"tag_name\":\"$tag\",\"name\":\"$tag\"}" "$api/releases" >/dev/null
+            id=$(release_id)
+          fi
+          for apk in androidApp/build/outputs/apk/release/*.apk; do
+            curl -sf -X POST -H "$auth" -F "attachment=@$apk" "$api/releases/$id/assets?name=tyba-$tag.apk" >/dev/null
+            echo "uploaded $apk to release $tag"
+          done
