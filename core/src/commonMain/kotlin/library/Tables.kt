@@ -112,7 +112,7 @@ internal object Tables {
             SyncRole.Synced(SyncType.PLAYLISTS), refs = listOf(Ref("playlists", "playlistId"))),
         Table("smart_exclusions", BackupRole.Mapped(setOf("source", "itemId"), mapOf("playlistId" to "travels inside BPlaylist.excluded")),
             SyncRole.Synced(SyncType.PLAYLISTS), refs = listOf(Ref("playlists", "playlistId"))),
-        Table("bookmarks", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "positionMillis", "note", "createdAtMillis"),
+        Table("bookmarks", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "durationSeconds", "positionMillis", "note", "createdAtMillis", "episode"),
             mapOf("id" to NEW_IDS)),
             SyncRole.Synced(SyncType.PLAYLISTS), IdPolicy.Random),
         Table("history", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode")),
