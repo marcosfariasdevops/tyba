@@ -36,6 +36,18 @@ _Avoid_: stats model
 Two or more channels or series, on any sources and of any types, followed or not, that the user joined into one row and one page: a creator's channels, a series and its comic adaptation, one work on two sources. Each member stays what it was; a member can be in several media links.
 _Avoid_: linked creator, merged subscription, franchise, bundle, collection
 
+**Media graph**:
+The optional service of ADR 0072: an open catalogue of works, entries, people, organisations and creators with their relations and coverage, plus a tracker account. It suggests media links. It never receives source or extension ids.
+_Avoid_: the server, the cloud, the database
+
+**External id**:
+A reference to one thing in another catalogue or platform (`scheme:id`, such as `youtube:UC…` or `mal:123`), used to tell that two records are the same thing. Never a source of data.
+_Avoid_: canonical source, foreign key, tracker id
+
+**Coverage**:
+Which entries of one work an entry of another covers, as ranges: an episode covers chapters 1 to 3, or part of chapter 5.
+_Avoid_: mapping, episode guide
+
 **Copy**:
 One of a Media link's uploads of the same thing on different sources: a video with a similar title, duration within 2 s and published within 3 days, or an entry with the same number in two series of the same type. The Feed shows one copy, from the Preferred source. An adaptation is not a copy.
 _Avoid_: duplicate, mirror

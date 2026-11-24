@@ -2,7 +2,7 @@
 
 Issue: #149 (https://gitlab.com/marcosFariasDev/tyba/-/work_items/149)
 Branch: `feat/149-media-links` (docs), then one branch per step below.
-Decisions: [ADR 0071](../../docs/adr/0071-media-links.md) (supersedes 0027, amends 0040, 0066, 0070). Glossary: Media link, Copy, Suggested link.
+Decisions: [ADR 0071](../../docs/adr/0071-media-links.md) (supersedes 0027, amends 0040, 0066, 0070), and [ADR 0072](../../docs/adr/0072-media-graph-service.md) for the external ids this plan adds and the optional service that builds on them (#150, its own plan). Glossary: Media link, Copy, Suggested link, External id.
 
 ## Goal
 The user joins channels and series of any source and type, followed or not, into one media link with one row in Subscriptions and one page: a Continue per series, a Recent tab merged by date, and a tab per member. Copies (the same video, or the same entry number in two series of one type) show, notify and count once.
@@ -22,7 +22,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
 1. [x] **ADR 0071, glossary, PRD** (this branch).
 2. [ ] **Core model** (`feat/149-media-links-core`).
    - Rename `LinkedCreator`/`LinkedMember`/`CreatorView`/`CreatorDao` to `MediaLink`/`MediaLinkMember`/`MediaLinkView`/`MediaLinkDao`, and `Creators.kt` to `MediaLinks.kt`.
-   - Member key `MemberKey(source, kind: SubscriptionKind, refId)`. The member row caches `name`, `avatar`, `url` and `type`, and has no FK to `subscriptions`. `MediaLinkView.members: List<MemberView>`, where `MemberView` is the member plus `subscription: Subscription?` (null means not followed).
+   - Member key `MemberKey(source, kind: SubscriptionKind, refId)`. Leave room for a **reference member** (0072): no source, keyed by an external id, with a cached name, shown as "not on your sources" and never fetched. In this step only the type allows it; the service creates such members. The member row caches `name`, `avatar`, `url` and `type`, and has no FK to `subscriptions`. `MediaLinkView.members: List<MemberView>`, where `MemberView` is the member plus `subscription: Subscription?` (null means not followed).
    - API:
      - `Library.mediaLinks(): Flow<MediaLinks>` and `mediaLink(id)`.
      - `newMediaLink(a, b): Long`, `addToMediaLink(id, member)`, `removeFromMediaLink(id, key)`, `moveMember(id, key, to)`, `rename`, `setAvatar` and `setPreferredSource`.
@@ -41,6 +41,13 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
      - migration from 29 (or the current version)
      - backup round trip
      - sync of a new media link between two libraries
+2b. [ ] **External ids** (`feat/149-external-ids`, 0072).
+   - `external_ids(localKey, scheme, id, origin: URL|EXTENSION|USER|SERVICE, confirmed)`. Local keys cover a media link member, a tracked work (0070) and an entry. It syncs with *Subscriptions and groups* and is in backup.
+   - Ids from official URLs: a pure function from an item or channel URL to `scheme:id`, for YouTube channel and Twitch login first. Tests cover each URL shape.
+   - API, the version after 1.26.0 (`extension-api`, beta: merge request): optional `Creator.externalIds` and `Series.externalIds` (`Map<String, String>`), runtime parsing, a harness call, and fake-channel declaring some.
+   - `Library.externalIds(key)`, `setExternalId` (user, confirmed) and `removeExternalId`. 0070's planned tracker link table is not created; it uses this one.
+   - `hashPrefix(scheme, id)` (first 5 hex of SHA-256), as a pure function with a test vector, ready for #150.
+   - Tests: URL extraction, extension-declared ids stored with their origin, sync and backup round trip, and that nothing in this step touches the network.
 3. [ ] **Core copies** (`feat/149-media-links-copies`).
    - `feed_matches` primary key `(linkId, source, itemId)`.
    - `rematchCreators` becomes `rematchMediaLinks`. Channel pairs keep 0040's video rule. Series pairs of the same type on different sources match by `EntryRef.number`, at most one per source per group. Members on the same source, and mixed kinds or types, never match.
@@ -110,4 +117,5 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
 - Mapping progress across an adaptation (anime episode to manga chapter).
 - Joining the tracked rows of two copies (left to a tracker link, 0070).
 - Next entry across copies (the player stays on the playing series' source).
-- Member roles (main, clips, adaptation) as labels.
+- Member roles (main, clips, adaptation) as labels. With #150 they come from the service's typed relations.
+- Everything that talks to the media graph service (lookups, search, the tracker account, proposals, coverage, people pages): #150.

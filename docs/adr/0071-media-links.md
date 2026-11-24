@@ -1,6 +1,6 @@
 # 0071: Media links join channels and series across sources and types
 
-Status: accepted, 2026-11-23. Issue #149. Supersedes [0027](0027-linked-creators.md) and amends [0040](0040-linked-creator-matching.md), [0066](0066-series-and-seasons.md) (series are no longer left out of linking) and [0070](0070-tracking-lists.md). Syncs as [0028](0028-device-sync.md) and [0031](0031-selective-sync.md) describe.
+Status: accepted, 2026-11-23. Issue #149. Supersedes [0027](0027-linked-creators.md) and amends [0040](0040-linked-creator-matching.md), [0066](0066-series-and-seasons.md) (series are no longer left out of linking) and [0070](0070-tracking-lists.md). Syncs as [0028](0028-device-sync.md) and [0031](0031-selective-sync.md) describe. Amended by [0072](0072-media-graph-service.md) (external ids, service suggestions, coverage).
 
 ## Context
 Linked creators (0027, 0040) join channels of one person on different sources: one subscription per source, channels only, each subscription in one creator. Followed things are more varied now. A series has a comic adaptation ([0069](0069-image-sources-and-the-reader.md)). A creator has a main channel and a clips channel on the same platform, and streams on a third. The same manga is published on two sources, each missing some chapters. The user wants to join any of these into one view, including things they do not follow, and the app is in alpha, so the old model need not survive.
