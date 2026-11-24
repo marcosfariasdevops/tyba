@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.upNext
 import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.prepareSubtitles
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -111,7 +112,11 @@ public data class NowPlaying(
     val lastEntry: Boolean = false,
     /** Where the next page of [entries] starts; null once the whole section is loaded. */
     val entriesCursor: String? = null,
+    /** Chapters a comment gave this item for this playback only; every new load of an item starts without them. */
+    val commentChapters: CommentChapters? = null,
 ) {
+    /** What the seek bar, the controls and the chapters tab show: the comment's chapters while one is in use, else the item's own. */
+    val chapters: List<Chapter> get() = commentChapters?.chapters ?: detail?.chapters.orEmpty()
     /** 0-based index of the playing entry in [entries], or null. */
     val entryIndex: Int? get() = entries.indexOfFirst { it.id == item.itemId }.takeIf { it >= 0 }
     val parts: List<Part> get() = detail?.parts.orEmpty()
@@ -497,6 +502,13 @@ public class PlayerController(
     }
 
     public fun setLoop(on: Boolean) { _loop.value = on }
+
+    /** Shows [chapters] from a comment in place of the item's own, until [clearCommentChapters] or the next item; nothing is saved. */
+    public fun useCommentChapters(commentId: String, author: String, chapters: List<Chapter>) {
+        _nowPlaying.update { np -> np?.takeIf { !it.loading && chapters.isNotEmpty() }?.copy(commentChapters = CommentChapters(commentId, author, chapters.sortedBy { it.startSeconds })) ?: np }
+    }
+
+    public fun clearCommentChapters() { _nowPlaying.update { it?.copy(commentChapters = null) } }
 
     /** Shows captions [trackId] (null: off) and remembers its language for the next items. */
     public fun selectSubtitle(trackId: String?) {

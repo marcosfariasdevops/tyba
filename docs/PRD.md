@@ -100,7 +100,7 @@ Casting comes later.
 
 ## Infrastructure
 - Private GitLab repos `tyba` and `tyba-extensions` until the first public release. Rename or move `tyba-extensions` to a separate group before going public, so the app project is shielded from takedowns.
-- GitLab CI builds the APK and Flatpak on tags. The APK signing key lives in a CI secret, with an offline backup.
+- Forgejo Actions builds the APK on tags; the Flatpak bundle is built locally with `scripts/flatpak.sh`. The APK signing key lives in a CI secret, with an offline backup.
 - Extension repo CI builds, signs and publishes `index.json` to GitLab Pages, which stays private until release. Dev builds can load a repo from a local file or localhost.
 
 ## Build order

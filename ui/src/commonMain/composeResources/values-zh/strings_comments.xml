@@ -6,7 +6,6 @@
     <string name="comments_none">暂无弹幕</string>
     <string name="comments_failed">弹幕加载失败</string>
     <string name="comments_seek">跳转到此时刻</string>
-    <string name="player_comments_below">评论</string>
     <string name="comments_below_none">暂无评论</string>
     <string name="comments_below_failed">评论加载失败</string>
     <plurals name="comments_replies">
@@ -18,6 +17,20 @@
     <string name="comments_hearted">创作者已点赞</string>
     <string name="comments_by_creator">创作者</string>
     <string name="comments_read_more">展开</string>
-    <string name="comments_sort_top">热门</string>
-    <string name="comments_sort_newest">最新</string>
+    <string name="comments_order_liked">最多赞</string>
+    <string name="comments_order_recent">最新</string>
+    <string name="comments_order_hearted">创作者点赞</string>
+    <string name="comments_order_hearted_none">没有创作者点赞的评论</string>
+    <string name="comments_use_chapters">用作章节 (%1$d)</string>
+    <string name="comments_use_chapters_none">用作章节 (未找到时间轴)</string>
+    <string name="comments_stop_chapters">停止使用章节</string>
+    <string name="comments_jump_to">跳到 %1$s</string>
+    <string name="comments_copy_text">复制文本</string>
+    <plurals name="comments_use_n_chapters">
+        <item quantity="other">使用 %1$d 个章节</item>
+    </plurals>
+    <plurals name="comments_chapters_from">
+        <item quantity="other">来自 %2$s 的 %1$d 个章节</item>
+    </plurals>
+    <string name="comments_chapter_numbered">第 %1$d 章</string>
 </resources>

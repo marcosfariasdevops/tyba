@@ -14,6 +14,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -421,6 +423,31 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("player-error-bot") { e -> e.ui.open(fcItem("bot1", "Bot check")); expectText("Blocked by a bot check") }
         shot("player-error-bot-details") { e -> e.ui.open(fcItem("bot1", "Bot check")); onAllNodes(hasText("Details") or hasContentDescription("Details")).onFirst().performClick(); settle() }
         shot("player-members-only") { e -> e.platform.position = atTwo; e.ui.open(PlayItem("fake-channel", "up2", ContentType.VIDEO, "Upload 2", "https://fake-channel.example.com/watch/up2", "fc-full", "Fake Channel", thumbs.thumb(2), 422, membersOnly = true)) }
+        if (sizeName == "desktop") shot("player-comments-below") { e ->
+            fcOpen(e, "up1", CommentsMode.PANEL, atTwo)
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().any { it.boundsInRoot.top > 400 } }
+            val tab = onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().first { it.boundsInRoot.top > 400 }.boundsInRoot.center
+            onAllNodes(isRoot()).onFirst().performMouseInput { click(tab) }
+            settle(); expectText("Most liked"); click("2 replies"); settle()
+            onNodeWithText("Same here lol", substring = true).performScrollTo(); settle()
+        }
+        if (sizeName == "desktop") shot("player-seek-heat") { e ->
+            fcOpen(e, "up1", CommentsMode.PANEL, atTwo)
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().any { it.boundsInRoot.top > 400 } }
+            settle(1000)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(500f, 300f)) }; settle(300)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(117f, 533f)) }; settle(400)
+        }
+        if (sizeName == "desktop") shot("player-comment-chapters") { e ->
+            fcOpen(e, "up1", CommentsMode.PANEL, atTwo)
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().any { it.boundsInRoot.top > 400 } }
+            val tab = onAllNodes(hasText("Comments"), useUnmergedTree = true).fetchSemanticsNodes().first { it.boundsInRoot.top > 400 }.boundsInRoot.center
+            onAllNodes(isRoot()).onFirst().performMouseInput { click(tab) }
+            settle(); expectText("Use 8 chapters"); click("Use 8 chapters"); settle()
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(500f, 600f)); scroll(-5000f) }; settle(500)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(500f, 300f)) }; settle(300)
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(300f, 533f)) }; settle(400)
+        }
         failures.forEach { println("SHOT FAILED $it") }
         work.deleteRecursively()
         check(failures.isEmpty()) { "${failures.size} shots failed" }

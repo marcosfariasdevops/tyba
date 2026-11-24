@@ -1,6 +1,26 @@
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentMoment
+import io.gitlab.marcosfariasdev.tyba.core.player.commentHeat
+import io.gitlab.marcosfariasdev.tyba.core.player.commentMoments
+import io.gitlab.marcosfariasdev.tyba.core.player.smoothHeat
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.ui.Avatar
+import org.jetbrains.compose.resources.pluralStringResource
+import kotlin.math.abs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -42,6 +62,53 @@ import io.gitlab.marcosfariasdev.tyba.ui.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+private val HEAT_HEIGHT = 38.dp
+private val HEAT_REACH = 12.dp
+private const val HEAT_BINS = 160
+private const val HEAT_SLOTS = 120
+private const val HEAT_MILLIS = 150
+private const val HEAT_PLAYED_ALPHA = 0.55f
+private val CARD_MAX_WIDTH = 320.dp
+
+/** The moment whose place on the bar (of [widthPx]) is within [reachPx] of [fraction], the closest one; [frac] gives a time's fraction of the bar. */
+internal fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float, reachPx: Float, frac: (Long) -> Float): CommentMoment? =
+    moments.minByOrNull { abs(frac(it.ms) - fraction) * widthPx }?.takeIf { abs(frac(it.ms) - fraction) * widthPx <= reachPx }
+
+/** What [moment]'s comments say, above the bar in place of the time label: its time and count, then up to 3 comments. */
+@Composable
+private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val maxWidth = with(density) { CARD_MAX_WIDTH.roundToPx() }
+    val lift = with(density) { (HEAT_HEIGHT - 10.dp).roundToPx() }
+    Surface(
+        modifier.testTag("seek-moment").layout { measurable, constraints ->
+            // why: the bar is 32 dp tall; the card opens above it and takes the height its comments need
+            val card = measurable.measure(constraints.copy(minWidth = 0, maxWidth = minOf(maxWidth, widthPx), minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+            layout(widthPx, 0) {
+                val x = (fraction * widthPx - card.width / 2f).roundToInt().coerceIn(0, (widthPx - card.width).coerceAtLeast(0))
+                card.place(x, -card.height - lift)
+            }
+        },
+        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 6.dp,
+    ) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                pluralStringResource(Res.plurals.seekbar_moment, moment.comments.size, formatTime(moment.ms), moment.comments.size),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+            )
+            moment.comments.take(3).forEach { c ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Avatar(c.author?.name.orEmpty(), c.author?.avatar, 20.dp)
+                    Column {
+                        Text(c.author?.name.orEmpty(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(c.text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
 
 internal fun formatTime(ms: Long): String {
     val s = (ms.coerceAtLeast(0) / 1000)
@@ -98,6 +165,8 @@ fun SeekBar(
     compact: Boolean = false,
     segmentColors: Map<SegmentCategory, Long> = emptyMap(),
     marks: List<Long> = emptyList(),
+    /** The item's comments: while the bar is hovered or dragged, the times they name rise out of the track as a heat curve. Ignored when [compact]. */
+    comments: List<Comment> = emptyList(),
 ) {
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
@@ -114,9 +183,19 @@ fun SeekBar(
     val buffered = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
     val played = MaterialTheme.colorScheme.primary
     val markColor = MaterialTheme.colorScheme.tertiary
-    val accessibility = LocalAccessibility.current
     val desc = stringResource(Res.string.seekbar_description)
     val state = stringResource(Res.string.a11y_sr_seek_state, formatTime(positionMillis - seekableStartMillis), formatTime(range))
+
+    val accessibility = LocalAccessibility.current
+    val density = LocalDensity.current
+    val reachPx = with(density) { HEAT_REACH.toPx() }
+    val heat = remember(comments, end, compact, enabled) {
+        if (compact || !enabled) null else smoothHeat(commentHeat(comments, end, HEAT_BINS)).takeIf { h -> h.any { it > 0f } }
+    }
+    val moments = remember(comments, end, heat != null) { if (heat == null) emptyList() else commentMoments(comments, end, HEAT_SLOTS) }
+    val using = dragFraction != null || hoverFraction != null
+    val rise by animateFloatAsState(if (using && heat != null) 1f else 0f, tween(if (accessibility.reduceMotion) 0 else HEAT_MILLIS), label = "seek heat")
+    fun near(f: Float, widthPx: Float) = nearestMoment(moments, f, widthPx, reachPx, ::frac)
 
     var m = modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)
     if (!compact) {
@@ -128,8 +207,12 @@ fun SeekBar(
             )
             setProgress { target -> if (enabled) onSeek(seekableStartMillis + target.toLong().coerceIn(0, range)); enabled }
         }
-            .pointerInput(enabled) {
-                if (enabled) detectTapGestures { onSeek(msAt(it.x / size.width)) }
+            .pointerInput(enabled, moments) {
+                // why: a mouse that sees the heat clicks near a peak to land on it; a touch tap has no heat shown, so it lands where it hit
+                if (enabled) detectTapGestures {
+                    val f = it.x / size.width
+                    onSeek((if (hoverFraction != null) near(f, size.width.toFloat())?.ms else null) ?: msAt(f))
+                }
             }
             // why: desktop has no drag to preview with, so hovering shows the same time and chapter label
             .pointerInput(enabled) {
@@ -145,10 +228,10 @@ fun SeekBar(
                     }
                 }
             }
-            .pointerInput(enabled) {
+            .pointerInput(enabled, moments) {
                 if (enabled) detectHorizontalDragGestures(
                     onDragStart = { dragFraction = (it.x / size.width).coerceIn(0f, 1f) },
-                    onDragEnd = { dragFraction?.let { f -> onSeek(msAt(f)) }; dragFraction = null },
+                    onDragEnd = { dragFraction?.let { f -> onSeek(near(f, size.width.toFloat())?.ms ?: msAt(f)) }; dragFraction = null },
                     onDragCancel = { dragFraction = null },
                 ) { change, delta ->
                     change.consume()
@@ -164,6 +247,21 @@ fun SeekBar(
             val hover = dragFraction ?: hoverFraction
             val spans = if (enabled) chapterSpans(chapters.map { frac((it.startSeconds * 1000).toLong()) }) else listOf(0f to 1f)
             val gapPx = 4.dp.toPx()
+            // why: the curve stands on the track's resting top edge and is drawn first, so the track covers its foot and the heat grows out of it
+            if (heat != null && rise > 0.001f) {
+                val top = maxOf(1f, heat.max())
+                val step = w / (heat.size - 1)
+                val base = size.height / 2 - 2.dp.toPx()
+                val amp = HEAT_HEIGHT.toPx() * rise
+                val curve = Path().apply {
+                    moveTo(0f, base)
+                    heat.forEachIndexed { i, v -> lineTo(i * step, base - v / top * amp) }
+                    lineTo(w, base)
+                    close()
+                }
+                drawPath(curve, inactive.copy(alpha = inactive.alpha * rise))
+                clipRect(0f, -HEAT_HEIGHT.toPx() - 2.dp.toPx(), shown * w, size.height) { drawPath(curve, played.copy(alpha = HEAT_PLAYED_ALPHA * rise)) }
+            }
             spans.forEachIndexed { i, (a, b) ->
                 // why: the hovered chapter grows, so the span a click lands in is plain before it is clicked
                 val h = (if (compact) 2.dp else if (hover != null && hover >= a && hover <= b) 8.dp else 4.dp).toPx()
@@ -196,7 +294,10 @@ fun SeekBar(
             if (enabled && !compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
         }
         val d = dragFraction ?: hoverFraction
-        if (d != null && widthPx > 0) {
+        val card = if (d != null && heat != null && rise > 0.5f) near(d, widthPx.toFloat()) else null
+        if (card != null && widthPx > 0) {
+            MomentCard(card, frac(card.ms), widthPx, Modifier.align(Alignment.TopStart))
+        } else if (d != null && widthPx > 0) {
             val ms = msAt(d)
             val parts = listOfNotNull(
                 formatTime(ms),

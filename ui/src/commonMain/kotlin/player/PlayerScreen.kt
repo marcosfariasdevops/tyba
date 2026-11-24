@@ -195,6 +195,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsState
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import androidx.compose.material.icons.filled.Flag
 import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.core.library.bookmarksOf
@@ -402,7 +405,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                                 val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
                                 Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
                                     video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
-                                    if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
+                                    if (n != null) Details(n, comments, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
                                 }
                             }
                         }
@@ -486,11 +489,15 @@ private fun Controls(
     centerPlay: Boolean,
     onChapters: () -> Unit,
 ) {
-    val chapters = n.detail?.chapters.orEmpty()
+    val chapters = n.chapters
     val library = LocalPlayerUi.current.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val loop by controller.loop.collectAsState()
+    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
+    // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only when the Comments tab opens
+    LaunchedEffect(comments.below) { comments.below?.nearEnd() }
+    val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
     val sleep by controller.sleepTimer.state.collectAsState()
     val options = controller.options.collectAsState().value.orEmpty()
     val sleepLabel = when (val st = sleep) {
@@ -594,6 +601,7 @@ private fun Controls(
                         controller.seekTo(ms)
                     }, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
                     marks = bookmarks.map { it.positionMillis },
+                    comments = if (c.live) emptyList() else timedBelow,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ controller.perform(PlayerAction.Previous) }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
@@ -710,7 +718,7 @@ private enum class DetailsTab { DESCRIPTION, COMMENTS }
  * over one card. Comments sit in the page's own scroll ([page]), which loads their pages.
  */
 @Composable
-private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit, page: ScrollState, modifier: Modifier) {
+private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit, onUseChapters: (String, String, List<Chapter>) -> Unit, onStopChapters: () -> Unit, page: ScrollState, modifier: Modifier) {
     val library = LocalPlayerUi.current.library
     val subs by remember(library) { library.subscriptions.all() }.collectAsState(emptyList())
     var picked by remember(n.item) { mutableStateOf(DetailsTab.DESCRIPTION) }
@@ -759,7 +767,8 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DetailsTab.COMMENTS -> if (below != null) {
-                    CommentsBelow(below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort)
+                    CommentsBelow(below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
+                        chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters)
                 } else DetailsLoading()
             }
         }
