@@ -160,7 +160,7 @@ internal fun SidePanel(
             PanelTab.PARTS -> if (showsEntries(n)) {
                 val ids = remember(n.entries) { n.entries.map { it.id } }
                 val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
-                EntriesList(n, progress, { player.controller.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
+                EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)

@@ -4,9 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import kotlinx.coroutines.flow.map
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
-import io.gitlab.marcosfariasdev.tyba.core.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.opensIn
+import io.gitlab.marcosfariasdev.tyba.core.library.Opening
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.core.library.cachedSectionEntries
@@ -127,6 +126,14 @@ public sealed interface PlayerNotice {
     public data class Failed(val message: String) : PlayerNotice
 }
 
+/**
+ * Where the engine sends an item it must not play (a comic chapter, ADR 0069): the app opens it its own way, and the reader resumes the page from history.
+ * Only the app knows the screens, so core hands the item over instead of loading it.
+ */
+public fun interface UnplayableSink {
+    public fun handOver(item: PlayItem)
+}
+
 private const val PLAYED_CAP = 50
 private const val RECORD_EVERY_MILLIS = 5_000L
 private const val RESTART_MILLIS = 5_000L
@@ -160,6 +167,15 @@ public class PlayerController(
     public val loop: StateFlow<Boolean> = _loop.asStateFlow()
     /** Names the machine-translated track by its language tag; the UI sets it to a localised label. */
     public var translatedLabel: (String) -> String = { it }
+
+    /** Receives every item the engine refuses to play; the app sets it to its opener. Until then such an item is dropped. */
+    public var unplayable: UnplayableSink = UnplayableSink { }
+
+    /** Whether [item] goes to [unplayable] instead of the engine, which it then does. */
+    private fun handedOver(item: PlayItem): Boolean {
+        if (Opening.of(item) != Opening.Play) { unplayable.handOver(item); return true }
+        return false
+    }
 
     /** Pauses after a while or at the end of the item; the player's menu drives it. */
     public val sleepTimer: SleepTimer = SleepTimer(engine, scope, library.clock)
@@ -270,12 +286,18 @@ public class PlayerController(
     }
 
     /** Starts [item]; [startMillis] overrides the resume point (a bookmark). */
-    public fun open(item: PlayItem, startMillis: Long? = null) { launchLoad { start(item, push = true, startMillis = startMillis) } }
+    public fun open(item: PlayItem, startMillis: Long? = null) {
+        if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis) }
+    }
 
-    public suspend fun play(item: PlayItem, startMillis: Long? = null): Unit = launchLoad { start(item, push = true, startMillis = startMillis) }.join()
+    public suspend fun play(item: PlayItem, startMillis: Long? = null) {
+        if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis) }.join()
+    }
 
     /** Loads [item] paused at [startMillis] (or its resume point), ready to play: what another device played (handoff, ADR 0028). */
-    public fun prepare(item: PlayItem, startMillis: Long? = null) { launchLoad { start(item, push = true, startMillis = startMillis, autoplay = false) } }
+    public fun prepare(item: PlayItem, startMillis: Long? = null) {
+        if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis, autoplay = false) }
+    }
 
     private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null, autoplay: Boolean = true) {
         val current = _nowPlaying.value
@@ -518,7 +540,7 @@ public class PlayerController(
             val np = _nowPlaying.value
             val target = library.advanceQueue() ?: np?.let { nextEntryItem(it) }
             // why: a comic opens in the reader, which the UI owns; the player stops before it
-            target?.takeIf { it.type.opensIn == OpensIn.PLAYER }?.let { start(it, push = true) }
+            target?.let { if (!handedOver(it)) start(it, push = true) }
         }.join()
     }
 

@@ -74,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -210,6 +211,10 @@ fun App(library: Library, player: PlayerUi, desktop: Boolean = false, window: Wi
             restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf)) },
         )) { Navigator(NavControllerStack(nav), overlays) }
         navigator.onStackChanged()
+        DisposableEffect(player, navigator) {
+            player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
+            onDispose { player.showSeries = {} }
+        }
         // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
         val screen = nav.currentBackStackEntry?.destination?.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')?.removeSuffix("Route")?.replaceFirstChar { it.lowercaseChar() }
         LaunchedEffect(screen) { if (screen != null) Diagnostics.mark("screen $screen") }

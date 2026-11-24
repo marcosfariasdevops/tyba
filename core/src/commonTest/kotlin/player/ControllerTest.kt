@@ -216,12 +216,27 @@ class ControllerTest {
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
     }
 
-    @Test fun theQueueStopsBeforeAComic() = runTest {
+    @Test fun theQueueStopsBeforeAComicAndHandsItToTheSink() = runTest {
         val (l, _, c) = setup()
+        val handed = mutableListOf<String>()
+        c.unplayable = UnplayableSink { handed += it.itemId }
         l.enqueue(rss("comic", ContentType.COMIC))
         c.play(rss("a"))
         c.next()
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertEquals(listOf("comic"), handed)
+    }
+
+    @Test fun openingAComicNeverReachesTheEngine() = runTest {
+        val (_, e, c) = setup()
+        val handed = mutableListOf<String>()
+        c.unplayable = UnplayableSink { handed += it.itemId }
+        c.open(rss("comic", ContentType.COMIC))
+        c.play(rss("comic2", ContentType.COMIC))
+        c.prepare(rss("comic3", ContentType.COMIC))
+        assertEquals(listOf("comic", "comic2", "comic3"), handed)
+        assertNull(c.nowPlaying.value)
+        assertFalse(e.state.value.playing)
     }
 
     @Test fun nextAndPreviousWalkThePersistedQueue() = runTest {

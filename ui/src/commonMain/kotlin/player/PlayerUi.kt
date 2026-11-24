@@ -8,9 +8,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.LinkResolver
+import io.gitlab.marcosfariasdev.tyba.core.library.Opening
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.core.player.UnplayableSink
 
 class PlayerUi(val library: Library, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
@@ -18,12 +19,20 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     var floatingLift by mutableStateOf(0.dp)
     /** The comic chapter open in the reader, which covers the app while it is set (ADR 0069). */
     var reading by mutableStateOf<PlayItem?>(null)
-    /** Opens [item] where it belongs: a comic chapter in the reader, anything else in the player. */
+    /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
+    var showSeries: (Opening.SeriesPage) -> Unit = {}
+    init {
+        // why: a queue or a handoff that reaches a comic in core comes back here, so the reader opens the same way as from a tap
+        controller.unplayable = UnplayableSink { open(it) }
+    }
+    /** The one way anything opens, as [Opening] decides: a chapter in the reader, a series card on its page, anything else in the player. */
     fun open(item: PlayItem, startMillis: Long? = null) {
-        // why: the reader covers the app full screen, so the sound of a video or song left playing would run under it
-        if (item.type == ContentType.COMIC) { expanded = false; controller.engine.pause(); reading = item; return }
-        controller.open(item, startMillis)
-        expanded = true
+        when (val opening = Opening.of(item)) {
+            Opening.Play -> { controller.open(item, startMillis); expanded = true }
+            // why: the reader covers the app full screen, so the sound of a video or song left playing would run under it
+            Opening.Read -> { expanded = false; controller.engine.pause(); reading = item }
+            is Opening.SeriesPage -> showSeries(opening)
+        }
     }
     /** Claimed links, cached for the session (ADR 0016). */
     val links: LinkResolver by lazy { LinkResolver(library) }

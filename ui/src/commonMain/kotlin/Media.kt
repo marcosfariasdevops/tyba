@@ -308,14 +308,6 @@ internal fun creatorLink(item: PlayItem): (() -> Unit)? {
 @Composable
 private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.entry != null) Res.string.series_open else Res.string.channel_open)
 
-/** What a tap on [item] does: a series card opens its page and plays nothing, anything else runs [onClick]; null stays null (not tappable). */
-@Composable
-private fun tapAction(item: PlayItem, onClick: (() -> Unit)?): (() -> Unit)? {
-    if (item.kind != ItemKind.SERIES || onClick == null) return onClick
-    val shell = LocalShell.current
-    return { shell.nav.openSeries(SeriesRoute(item.source, item.itemId, item.title, item.thumbnail)) }
-}
-
 /** The app's core [ItemActions], over its Library and downloads. */
 @Composable
 internal fun rememberItemActions(): ItemActions {
@@ -731,7 +723,7 @@ internal fun MediaCard(
     creatorAvatar: CreatorAvatar? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
-    val tap = tapAction(item, onClick)
+    val tap = onClick
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
@@ -786,7 +778,7 @@ internal fun MediaRow(
     creatorAvatar: CreatorAvatar? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    val tap = tapAction(item, onClick)
+    val tap = onClick
     val shown = rememberBranded(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }

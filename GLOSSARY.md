@@ -127,3 +127,19 @@ _Avoid_: always-on mode, background sync
 **Settings catalogue**:
 The one list of every setting row with its section, title and hint; the Settings page, its search and the jump to a row all read it. An entry that edits exactly one Pref carries it, so a switch or choice row renders from the entry alone.
 _Avoid_: settings index, search index
+
+**Opening**:
+How an item opens when the user (or the queue, or a Handoff) picks it: Play in the player, Read in the reader, or the Series page for a card that stands for a whole series. Decided in one place from the item's kind and type; "Open in browser" is a menu action, not an Opening.
+_Avoid_: tap action, route, launch
+
+**Progress**:
+How far the user got in one item, read from its history row: finished, the fraction for a bar, and where to resume. Time for video, music and podcasts; the page and page count for a comic. Nothing outside it reads the stored position as time or pages.
+_Avoid_: watch progress, position
+
+**Item traits**:
+What a content type can do: resume, download, seek by time, be archived, open in the player or the reader. One table answers it for every type, so a new type is one row.
+_Avoid_: capabilities, type flags
+
+**Section walk**:
+Moving through a series' entries across pages and sections: the loaded entries, the next page, the next and previous entry, and whether an entry is the last. The player, the series page and the reader share one.
+_Avoid_: episode pager, season cursor
