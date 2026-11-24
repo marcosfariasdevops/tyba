@@ -51,9 +51,8 @@ internal class ExtensionTexts(private val manifests: Map<String, Manifest>, priv
 
 internal val LocalExtensionTexts = compositionLocalOf { ExtensionTexts(emptyMap(), "en") }
 
-internal expect object LocalAppLocale {
-    @Composable infix fun provides(tag: String?): ProvidedValue<*>
-}
+@Composable
+internal expect fun appLocale(tag: String?): ProvidedValue<*>
 
 internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING, PrefScope.DEVICE)
 
@@ -63,7 +62,7 @@ internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
     val manifests by remember(library) {
         library.installedExtensions().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
     }.collectAsState(emptyMap())
-    CompositionLocalProvider(LocalAppLocale provides tag) {
+    CompositionLocalProvider(appLocale(tag)) {
         // why: Compose resources read the locale once per composition, so a new language needs a fresh tree
         key(tag) {
             val texts = remember(manifests) { ExtensionTexts(manifests, tag ?: Locale.current.toLanguageTag()) }
