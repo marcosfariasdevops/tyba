@@ -1,6 +1,6 @@
 # 0027: One creator across sources is linked by hand, above its subscriptions
 
-Status: accepted, 2026-11-20. Amended by [0040](0040-linked-creator-matching.md).
+Status: superseded by [0071](0071-media-links.md), 2026-11-23. Was accepted 2026-11-20, amended by [0040](0040-linked-creator-matching.md).
 
 ## Context
 The PRD kept one subscription per platform and left merging a creator across platforms for later (#40). A creator who posts on YouTube and PeerTube showed as two rows in Subscriptions and two rows in watch stats, and a group had to list both.
