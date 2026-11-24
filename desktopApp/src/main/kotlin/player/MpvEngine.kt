@@ -46,6 +46,7 @@ class MpvEngine internal constructor(
 
     @Volatile private var source: MediaSource? = null
     @Volatile private var maxHeight: Int? = null
+    private var loggedTracks: String? = null
     @Volatile private var endedEmitted = false
     @Volatile private var capApplied = false
     @Volatile private var skipSilence = false
@@ -103,6 +104,7 @@ class MpvEngine internal constructor(
         maxHeight = source.maxHeight
         endedEmitted = false
         capApplied = false
+        loggedTracks = null
         hasVideo = !source.audioOnly
         applyFilters()
         val (ua, others) = headerArgs(source.headers)
@@ -165,6 +167,16 @@ class MpvEngine internal constructor(
             applyFilters()
             src.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, src.audioLanguage, cap)?.let { set("aid", it) } }
             applyCap(tracks)
+        }
+        val trackKey = tracks.joinToString { it.id + it.type + it.height }
+        if (trackKey != loggedTracks) {
+            loggedTracks = trackKey
+            tracks.forEachIndexed { i, t ->
+                if (t.type == "video" || t.type == "audio") {
+                    trace("track ${t.type} id=${t.id} h=${t.height} w=${prop("track-list/$i/demux-w")} bps=${t.bitsPerSecond} " +
+                        "codec=${prop("track-list/$i/codec")} lang=${t.lang} title=${t.title} selected=${prop("track-list/$i/selected")}")
+                }
+            }
         }
         val rawPos = secs("time-pos")
         val w = window.takeIf { src.live }
