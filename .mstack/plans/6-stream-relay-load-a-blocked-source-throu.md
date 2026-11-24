@@ -1,7 +1,7 @@
 # Stream relay: load a blocked source through a paired device
 
-Issue: #74 (https://gitlab.com/marcosFariasDev/tyba/-/work_items/74)
-Branch: `feat/74-stream-relay`
+Issue: #6 (http://localhost:3000/marcosfariasdev/tyba/issues/6)
+Branch: `feat/6-stream-relay`
 
 ## Goal
 A source that blocks one device loads, plays and downloads through another paired device that is not blocked.
