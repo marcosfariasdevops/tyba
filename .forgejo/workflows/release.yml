@@ -8,7 +8,7 @@ jobs:
   apk:
     runs-on: docker
     container:
-      image: eclipse-temurin:25-jdk
+      image: eclipse-temurin:25-jdk-noble
     env:
       ANDROID_HOME: /ci-cache/android-sdk
       GRADLE_OPTS: -Dorg.gradle.daemon=false

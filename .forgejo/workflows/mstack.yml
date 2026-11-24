@@ -9,7 +9,7 @@ jobs:
   check:
     runs-on: docker
     container:
-      image: eclipse-temurin:25-jdk
+      image: eclipse-temurin:25-jdk-noble
     env:
       ANDROID_HOME: /ci-cache/android-sdk
       GRADLE_OPTS: -Dorg.gradle.daemon=false
@@ -73,7 +73,7 @@ jobs:
     if: github.event_name == 'pull_request' && !startsWith(github.event.pull_request.title, 'WIP:')
     runs-on: docker
     container:
-      image: eclipse-temurin:25-jdk
+      image: eclipse-temurin:25-jdk-noble
     steps:
       - name: checkout
         run: |
