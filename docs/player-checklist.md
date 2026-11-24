@@ -4,7 +4,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 
 ## How to run
 
-- Desktop: `mst flatpak` (or `sh scripts/flatpak.sh`).
+- Desktop: `sh scripts/flatpak.sh`.
 - Android: `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew :androidApp:installDebug`.
 - Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; the public test streams named in `spikes/desktop-player-mpv/src/main/kotlin/Main.kt` (GPAC separate A/V, Akamai DASH, Unified Streaming live HLS), reached through a dev extension or a local fixture.
 

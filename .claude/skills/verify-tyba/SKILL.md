@@ -1,6 +1,6 @@
 ---
 name: verify-tyba
-description: Drive the Tyba desktop app (Compose Multiplatform, Linux) the way a user does and capture proof. Use it to show that a UI change works in the real App, to reproduce a UI bug, or to check a feature end to end before mst finish. Main path is a scripted journey offscreen (real App, seeded fixture library, PNG, semantics tree and library DB as evidence). A second path opens the real Flatpak window on a throwaway data dir, for the window frame, tray and mpv playback.
+description: Drive the Tyba desktop app (Compose Multiplatform, Linux) the way a user does and capture proof. Use it to show that a UI change works in the real App, to reproduce a UI bug, or to check a feature end to end before `mstack pr open`. Main path is a scripted journey offscreen (real App, seeded fixture library, PNG, semantics tree and library DB as evidence). A second path opens the real Flatpak window on a throwaway data dir, for the window frame, tray and mpv playback.
 ---
 
 # Verify Tyba
