@@ -390,7 +390,7 @@ private fun LazyGridScope.recentItems(
         val play = item.toPlayItem()
         val also = r.otherCopies.map { SourceBadge(sourceLabel(it.source, extensions), icons[it.source]) }
         val actions = r.otherCopies.mapIndexed { i, copy -> ItemAction(stringResource(Res.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem()) } }
-        val meta = listOfNotNull(memberTypeLabel(r.member.kind, item.type), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
+        val meta = listOfNotNull(creatorLine(play), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
         MediaEntry(play, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
     }
 }
