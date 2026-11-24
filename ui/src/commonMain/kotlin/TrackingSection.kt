@@ -230,7 +230,7 @@ internal fun TrackingSection(library: Library, status: TrackStatus, width: Dp, b
             rows == null -> Unit
             shown.isEmpty() -> EmptyState(Icons.Outlined.CollectionsBookmark, stringResource(Res.string.tracking_empty))
             else -> LazyVerticalGrid(
-                GridCells.Adaptive(if (width < 600.dp) 104.dp else 144.dp), Modifier.fillMaxSize(), grid,
+                GridCells.Adaptive(if (!paneSizeClass(width).atLeastMedium) 104.dp else 144.dp), Modifier.fillMaxSize(), grid,
                 contentPadding = PaddingValues(start = margin - Spacing.xs, end = margin - Spacing.xs, top = Spacing.sm, bottom = Spacing.xxl),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
