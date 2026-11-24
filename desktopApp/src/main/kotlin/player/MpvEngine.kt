@@ -47,6 +47,9 @@ class MpvEngine internal constructor(
     @Volatile private var source: MediaSource? = null
     @Volatile private var maxHeight: Int? = null
     private var loggedTracks: String? = null
+    // why: mpv lists only the HLS variant it opened, so the sizes on offer come from the master playlist and a size change reopens the stream
+    @Volatile private var variants: List<HlsVariant> = emptyList()
+    @Volatile private var hlsRate = "max"
     @Volatile private var endedEmitted = false
     @Volatile private var capApplied = false
     @Volatile private var skipSilence = false
@@ -122,11 +125,29 @@ class MpvEngine internal constructor(
         val path = if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url
         loadedPath = path
         staleEntry = prop("playlist/0/id")
-        port.load(path)
-        if (rewindable(source)) scope.launch(io) {
-            val w = runCatching { hlsWindowOf(source.url) { fetch(it, source.headers, source.relay?.okHttp) } }.getOrNull()
-            trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
-            if (this@MpvEngine.source === source) window = w
+        variants = emptyList()
+        hlsRate = "max"
+        if (source.kind != StreamKind.HLS || source.audioUrl != null) {
+            set("hls-bitrate", hlsRate)
+            port.load(path)
+            return
+        }
+        val generation = loadGeneration
+        scope.launch(io) {
+            val master = runCatching { fetch(source.url, source.headers, source.relay?.okHttp) }.getOrNull()
+            synchronized(stateLock) {
+                if (generation != loadGeneration) return@launch
+                if (!source.audioOnly) variants = master?.let(::hlsVariantsOf).orEmpty()
+                hlsRate = hlsRateOf(variants, maxHeight)
+                trace("hls variants ${variants.joinToString { "${it.height}p@${it.bandwidth}" }.ifEmpty { "none" }} open $hlsRate")
+                set("hls-bitrate", hlsRate)
+                port.load(path)
+            }
+            if (rewindable(source)) {
+                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay?.okHttp) } }.getOrNull()
+                trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
+                if (this@MpvEngine.source === source) window = w
+            }
         }
     }
 
@@ -139,20 +160,38 @@ class MpvEngine internal constructor(
     private fun liveStart(w: HlsWindow) = elapsedMillis() + 2 * w.segmentMillis
 
     private fun reopen(back: Int, target: Long) {
-        val path = loadedPath ?: return
         trace("live reopen $back segments back for ${target}ms")
+        restart(target) {
+            openBack = back
+            openElapsedMillis = elapsedMillis()
+            set("demuxer-lavf-o", "live_start_index=-$back")
+        }
+    }
+
+    /** Opens the loaded file again with the playhead at [target]; [prepare] sets what the new open needs. */
+    private fun restart(target: Long, prepare: () -> Unit) {
+        val path = loadedPath ?: return
         synchronized(stateLock) {
             loadGeneration++
             started = false
             loadedAtNanos = System.nanoTime()
             pendingMillis = target
-            openBack = back
-            openElapsedMillis = elapsedMillis()
             staleEntry = prop("playlist/0/id")
             _state.value = _state.value.copy(started = false, buffering = true, positionMillis = target)
+            prepare()
         }
-        set("demuxer-lavf-o", "live_start_index=-$back")
         port.load(path)
+    }
+
+    private fun reopenAtSize() {
+        val src = source ?: return
+        val w = window
+        val at = _state.value.positionMillis
+        when {
+            w != null && rewindable(src) -> reopen(((liveEdge(w) - at + w.segmentMillis - 1) / w.segmentMillis).toInt().coerceIn(DEFAULT_LIVE_BACK, w.segments - 1), at)
+            src.live -> restart(at) {}
+            else -> restart(at) { set("start", "+${at / 1000.0}") }
+        }
     }
 
     internal fun poll() {
@@ -168,13 +207,13 @@ class MpvEngine internal constructor(
             src.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, src.audioLanguage, cap)?.let { set("aid", it) } }
             applyCap(tracks)
         }
-        val trackKey = tracks.joinToString { it.id + it.type + it.height }
+        val trackKey = tracks.filter { it.type == "video" || it.type == "audio" }.joinToString { it.id + it.type + it.height }
         if (trackKey != loggedTracks) {
             loggedTracks = trackKey
             tracks.forEachIndexed { i, t ->
                 if (t.type == "video" || t.type == "audio") {
                     trace("track ${t.type} id=${t.id} h=${t.height} w=${prop("track-list/$i/demux-w")} bps=${t.bitsPerSecond} " +
-                        "codec=${prop("track-list/$i/codec")} lang=${t.lang} title=${t.title} selected=${prop("track-list/$i/selected")}")
+                        "codec=${prop("track-list/$i/codec")} lang=${t.lang} title=${t.title}")
                 }
             }
         }
@@ -241,7 +280,7 @@ class MpvEngine internal constructor(
             seekableStartMillis = w?.let { liveStart(it) } ?: 0,
             // why: the default open already sits DEFAULT_LIVE_BACK segments behind the playlist's last one
             atLiveEdge = src.live && (duration ?: 0) - posMs < LIVE_EDGE_MILLIS + (w?.let { DEFAULT_LIVE_BACK * it.segmentMillis } ?: 0),
-            videoHeights = v.mapNotNull { it.height }.distinct().sortedDescending(),
+            videoHeights = (variants.mapNotNull { it.height }.ifEmpty { v.mapNotNull { it.height } }).distinct().sortedDescending(),
             audioTracks = tracksOf("audio").map { Track(it.id, it.title, it.lang) },
             selectedAudio = prop("aid")?.takeIf { it != "no" },
             subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
@@ -258,7 +297,7 @@ class MpvEngine internal constructor(
 
     private fun secs(name: String): Long? = prop(name)?.toDoubleOrNull()?.let { (it * 1000).toLong() }
 
-    // shortcut: mpv has no ABR, so "Auto" pins the highest video track; upgrade if adaptive switching is needed.
+    // shortcut: mpv has no ABR, so "Auto" pins the tallest video track or HLS variant; upgrade if adaptive switching is needed.
     private fun applyCap(tracks: List<MpvTrack>) {
         if (tracks.count { it.type == "video" } < 2) return
         pickVideoTrack(tracks, maxHeight)?.let { set("vid", it) }
@@ -325,7 +364,13 @@ class MpvEngine internal constructor(
 
     override fun setMaxHeight(height: Int?) {
         maxHeight = height
-        applyCap(parseTracks(::prop))
+        if (variants.isEmpty()) return applyCap(parseTracks(::prop))
+        val rate = hlsRateOf(variants, height)
+        if (rate == hlsRate) return
+        hlsRate = rate
+        trace("hls reopen at $rate for max ${height}p")
+        set("hls-bitrate", rate)
+        reopenAtSize()
     }
     override fun selectAudio(trackId: String) = set("aid", trackId)
     override fun selectSubtitle(trackId: String?) = set("sid", trackId ?: "no")
