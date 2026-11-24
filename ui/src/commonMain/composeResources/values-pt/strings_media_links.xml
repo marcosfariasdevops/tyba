@@ -39,4 +39,6 @@
     <string name="media_link_continue">Continuar</string>
     <string name="media_link_watched">%1$s assistidos</string>
     <string name="media_link_reference_note">Este membro é conhecido só pelo id em outro catálogo, então não há nada a mostrar aqui.</string>
+    <string name="media_link_add_member">Adicionar membro</string>
+    <string name="media_link_add_member_title">Adicionar um membro a %1$s</string>
 </resources>

@@ -39,4 +39,6 @@
     <string name="media_link_continue">Continue</string>
     <string name="media_link_watched">%1$s watched</string>
     <string name="media_link_reference_note">This member is known only by its id in another catalogue, so there is nothing to show here.</string>
+    <string name="media_link_add_member">Add member</string>
+    <string name="media_link_add_member_title">Add a member to %1$s</string>
 </resources>

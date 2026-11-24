@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.core.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
+import io.gitlab.marcosfariasdev.tyba.core.library.seriesTypeOf
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
@@ -112,14 +113,52 @@ internal fun AddToMediaLinkPicker(
     onLinked: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    PickerContainer(wide, onDismiss) { PickerSteps(library, member, other, onLinked, onDismiss, it) }
+}
+
+/**
+ * Add member (ADR 0071 "Making one", the page edits its members): the subscriptions and a search across the sources, prefilled with
+ * media link [link]'s name; the picked channel or series joins [link], followed or not.
+ */
+@Composable
+internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {
+    PickerContainer(wide, onDismiss) { modifier ->
+        val scope = rememberCoroutineScope()
+        var error by remember { mutableStateOf<String?>(null) }
+        Column(modifier) {
+            NewLinkStep(library, stringResource(Res.string.media_link_add_member_title, link.name), link.name, link.keys.toSet(), error, null) { m ->
+                scope.launch {
+                    try {
+                        library.addToMediaLink(link.id, library.typed(m))
+                        onDismiss()
+                    } catch (e: IllegalArgumentException) {
+                        error = e.errorText()
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+            }
+        }
+    }
+}
+
+/** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
+private suspend fun Library.typed(m: NewMember): NewMember =
+    if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
+
+// why: an M3 dialog from medium width and a bottom sheet on compact, as the playlist picker; the body draws its own title and buttons
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PickerContainer(wide: Boolean, onDismiss: () -> Unit, body: @Composable (Modifier) -> Unit) {
     if (wide) {
         BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                PickerSteps(library, member, other, onLinked, onDismiss, Modifier.padding(Spacing.xl))
+                body(Modifier.padding(Spacing.xl))
             }
         }
     } else {
-        ModalBottomSheet(onDismiss) { PickerSteps(library, member, other, onLinked, onDismiss, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
+        ModalBottomSheet(onDismiss) { body(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
     }
 }
 
@@ -132,7 +171,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
     val create: (NewMember, NewMember) -> Unit = { a, b ->
         scope.launch {
             try {
-                val id = library.newMediaLink(a, b)
+                val id = library.newMediaLink(library.typed(a), library.typed(b))
                 onDismiss()
                 onLinked()
                 shell.nav.openMediaLink(MediaLinkRoute(id, a.name))
@@ -144,7 +183,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
     val add: (Long, NewMember) -> Unit = { id, m ->
         scope.launch {
             try {
-                library.addToMediaLink(id, m)
+                library.addToMediaLink(id, library.typed(m))
                 onDismiss()
                 onLinked()
             } catch (e: IllegalArgumentException) {
@@ -153,7 +192,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
         }
     }
     Column(modifier) {
-        if (creating) NewLinkStep(library, member, error, { creating = false }) { create(member, it) }
+        if (creating) NewLinkStep(library, stringResource(Res.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
         else LinkStep(library, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
             TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
@@ -201,20 +240,20 @@ private fun LinkStep(library: Library, member: NewMember, other: NewMember?, err
 }
 
 @Composable
-private fun NewLinkStep(library: Library, member: NewMember, error: String?, onBack: () -> Unit, onPick: (NewMember) -> Unit) {
+private fun NewLinkStep(library: Library, title: String, prefill: String, exclude: Set<MemberKey>, error: String?, onBack: (() -> Unit)?, onPick: (NewMember) -> Unit) {
     val scope = rememberCoroutineScope()
     val subs by remember(library) { library.subscriptions.all() }.collectAsState(null)
-    var query by remember { mutableStateOf(member.name) }
+    var query by remember { mutableStateOf(prefill) }
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
     val search = remember(library) { library.searchSession(scope) }
     val st by search.state.collectAsState()
     LaunchedEffect(keys) { search.setScope(keys) }
-    // why: the other member is most often the same work or person elsewhere, so the starting member's title is searched at once
-    LaunchedEffect(search) { search.submit(member.name) }
+    // why: the other member is most often the same work or person elsewhere, so the starting title is searched at once
+    LaunchedEffect(search) { search.submit(prefill) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
-        Text(stringResource(Res.string.media_link_new_title, member.name), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     Text(stringResource(Res.string.media_link_new_body), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
@@ -226,9 +265,9 @@ private fun NewLinkStep(library: Library, member: NewMember, error: String?, onB
     )
     LoadingBar(st.loading)
     val q = query.trim()
-    val mine = subs.orEmpty().filter { it.memberKey != member.key && (q.isEmpty() || it.name.contains(q, ignoreCase = true)) }.sortedBy { it.name.lowercase() }
+    val mine = subs.orEmpty().filter { it.memberKey !in exclude && (q.isEmpty() || it.name.contains(q, ignoreCase = true)) }.sortedBy { it.name.lowercase() }
     val followed = subs.orEmpty().map { it.memberKey }.toSet()
-    val found = st.results.orEmpty().mapNotNull { it.asMember() }.filter { it.key != member.key && it.key !in followed }.distinctBy { it.key }
+    val found = st.results.orEmpty().mapNotNull { it.asMember() }.filter { it.key !in exclude && it.key !in followed }.distinctBy { it.key }
     LazyColumn(Modifier.testTag("link-picker-others").padding(top = Spacing.sm).heightIn(max = 420.dp)) {
         if (mine.isNotEmpty()) item(key = "subs") { SectionHeader(stringResource(Res.string.media_link_subscriptions), inset = 0.dp) }
         items(mine, key = { "sub/" + it.source + "/" + it.creatorId }) { s ->

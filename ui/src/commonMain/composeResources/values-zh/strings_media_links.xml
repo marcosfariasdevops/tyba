@@ -39,4 +39,6 @@
     <string name="media_link_continue">继续</string>
     <string name="media_link_watched">已观看 %1$s</string>
     <string name="media_link_reference_note">此成员只通过其他目录中的 ID 识别，因此这里没有可显示的内容。</string>
+    <string name="media_link_add_member">添加成员</string>
+    <string name="media_link_add_member_title">向 %1$s 添加成员</string>
 </resources>

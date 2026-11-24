@@ -15,7 +15,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.addToMediaLink
@@ -120,5 +123,24 @@ class MediaLinkUiTest {
         onNodeWithTag("media-link-row").performSemanticsAction(SemanticsActions.OnClick)
         waitUntil(timeoutMillis = WAIT) { id in draft.mediaLinks }
         assertTrue(draft.added.isEmpty() && draft.banned.isEmpty())
+    }
+
+    @Test fun addMemberFromEditMembersAddsAPickedSubscriptionWithItsSeriesType() = runDesktopComposeUiTest(1000, 900) {
+        val manga = Subscription("hub", "manga-1", "Alpha manga", kind = SubscriptionKind.SERIES)
+        subs(alpha, clips, manga)
+        runBlocking {
+            db.feed().upsertAll(listOf(FeedItem("hub", "m1", "manga-1", "Alpha manga", ContentType.COMIC, "Chapter 1", "https://h/m1")))
+        }
+        val id = link(alpha, clips)
+        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-members"), WAIT)
+        onNodeWithTag("link-edit-members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-add-member"), WAIT)
+        onNodeWithTag("link-add-member").performClick()
+        // why: the search starts with the link's name, and the members already in it are not offered
+        awaitTag("link-picker-sub", 1)
+        onNodeWithTag("link-picker-sub").performClick()
+        waitUntil(timeoutMillis = WAIT) { manga.memberKey in links().byId(id)?.keys.orEmpty() }
+        assertEquals(ContentType.COMIC, links().byId(id)!!.members.first { it.key == manga.memberKey }.member.type)
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
@@ -142,6 +143,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     var tabKey by rememberSaveable(route.id) { mutableStateOf(RECENT) }
     var renaming by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var addingMember by remember { mutableStateOf(false) }
     var reload by remember(route.id) { mutableIntStateOf(0) }
     var refreshing by remember(route.id) { mutableStateOf(false) }
     val title = link?.name ?: route.name.orEmpty()
@@ -179,6 +181,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
                 if (link != null) OverflowAction { close ->
                     OverflowItem(stringResource(Res.string.media_link_rename), Icons.Default.Edit) { close(); renaming = true }
                     OverflowItem(stringResource(Res.string.media_link_edit_members), Icons.Default.Group) { close(); editing = true }
+                    OverflowItem(stringResource(Res.string.media_link_add_member), Icons.Default.PersonAdd) { close(); addingMember = true }
                 }
             }
             LoadingBar(page?.members?.any { it.loading } == true || channel?.state?.loading == true)
@@ -236,7 +239,8 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
             dismissButton = { TextButton({ renaming = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
-    if (editing && l != null) EditMembersDialog(library, l, page.members) { editing = false }
+    if (editing && l != null) EditMembersDialog(library, l, page.members, onAddMember = { addingMember = true }) { editing = false }
+    if (addingMember && l != null) AddMemberPicker(library, l) { addingMember = false }
     // why: removing members down to one removes the media link, so the page has nothing left to show
     LaunchedEffect(loaded) { if (loaded == null) onBack() }
 }
@@ -397,10 +401,10 @@ private fun LazyGridScope.recentItems(
 
 /**
  * Edit members: drag a member's grip, or use Move up and Move down, to reorder the tabs; Follow or Unfollow each one; remove one, which
- * removes the media link once one member is left (the page then closes).
+ * removes the media link once one member is left (the page then closes); [onAddMember] opens Add member.
  */
 @Composable
-private fun EditMembersDialog(library: Library, link: MediaLinkView, states: List<MemberState>, onDismiss: () -> Unit) {
+private fun EditMembersDialog(library: Library, link: MediaLinkView, states: List<MemberState>, onAddMember: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     var removing by remember { mutableStateOf<MemberView?>(null) }
@@ -462,6 +466,7 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+        dismissButton = { TextButton(onAddMember, Modifier.testTag("link-add-member")) { Text(stringResource(Res.string.media_link_add_member)) } },
     )
     removing?.let { m ->
         ConfirmDialog(
