@@ -95,7 +95,8 @@ internal object Tables {
             SyncRole.Synced(SyncType.SUBSCRIPTIONS), refs = listOf(Ref("media_links", "linkId"))),
         Table("group_media_links", BackupRole.Left("step 4 of #149"),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS), refs = listOf(Ref("user_groups", "groupId"), Ref("media_links", "linkId"))),
-        Table("external_ids", BackupRole.Left("step 2b of #149"), SyncRole.Synced(SyncType.SUBSCRIPTIONS)),
+        Table("external_ids", BackupRole.Mapped(setOf("localKey", "scheme", "id", "origin", "confirmed"),
+            mapOf("updatedAtMillis" to "set to the backup's createdAtMillis on restore")), SyncRole.Synced(SyncType.SUBSCRIPTIONS)),
         Table("playlists", BackupRole.Mapped(setOf("name", "builtin", "createdAtMillis", "remoteSource", "remoteId", "syncedAtMillis", "remoteCreatorId", "remoteCreatorName", "remoteCreatorAvatar", "rules"),
             mapOf("id" to NEW_IDS)),
             SyncRole.Synced(SyncType.PLAYLISTS), IdPolicy.Derived(listOf("builtin", "remoteSource", "remoteId")) { (builtin, source, remote) ->

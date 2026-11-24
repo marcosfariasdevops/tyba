@@ -42,7 +42,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
      - migration from 29 (or the current version)
      - backup round trip
      - sync of a new media link between two libraries
-2b. [ ] **External ids** (`feat/149-external-ids`, 0072).
+2b. [x] **External ids** (`feat/149-external-ids`, 0072).
    - `external_ids(localKey, scheme, id, origin: URL|EXTENSION|USER|SERVICE, confirmed)`. Local keys cover a media link member, a tracked work (0070) and an entry. It syncs with *Subscriptions and groups* and is in backup.
    - Ids from official URLs: a pure function from an item or channel URL to `scheme:id`, for YouTube channel and Twitch login first. Tests cover each URL shape.
    - API, the version after 1.26.0 (`extension-api`, beta: merge request): optional `Creator.externalIds` and `Series.externalIds` (`Map<String, String>`), runtime parsing, a harness call, and fake-channel declaring some.

@@ -52,6 +52,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun partProgress(): PartProgressDao
     public abstract fun watchSessions(): WatchSessionDao
     public abstract fun mediaLinks(): MediaLinkDao
+    public abstract fun externalIds(): ExternalIdDao
     public abstract fun bookmarks(): BookmarkDao
     public abstract fun updates(): UpdatesDao
     public abstract fun matches(): MatchDao
