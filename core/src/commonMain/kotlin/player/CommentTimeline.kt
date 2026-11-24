@@ -6,7 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 // why: CJK text often runs straight into a link with no space, so a URL stops at the first wide character
 /** A web link in free text: `http(s)://` or a bare `www.`, before trailing punctuation is trimmed. */
 public val URL_PATTERN: Regex = Regex("""(?<![\w./@-])(?:https?://|www\.)[^\s<>"　-￿]+""", RegexOption.IGNORE_CASE)
-private val timePattern = Regex("""(?<![\w:./])(?:(\d{1,2}):([0-5]\d)|(\d{1,2})):([0-5]\d)(?![\w:])""")
+private val timePattern = Regex("""(?<![\w:./])(?:(\d{1,2}):([0-5]\d)|(\d{1,3})):([0-5]\d)(?![\w:])""")
 
 /** A `m:ss` or `h:mm:ss` in text: where it sits ([start] until [end]) and the [seconds] it names. */
 public data class Timestamp(val start: Int, val end: Int, val seconds: Long)

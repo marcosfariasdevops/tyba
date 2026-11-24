@@ -16,6 +16,10 @@ class CommentTimelineTest {
         assertEquals(listOf(45L, 723L), commentTimes("0:45 and 12:03 and 0:45 again"))
     }
 
+    @Test fun minutesMayHaveThreeDigits() {
+        assertEquals(listOf(6330L), commentTimes("at 105:30"))
+    }
+
     @Test fun threeTimestampLinesAreChapters() {
         val text = """
             Timeline:
