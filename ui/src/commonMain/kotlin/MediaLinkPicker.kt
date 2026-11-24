@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -272,8 +273,10 @@ private fun NewLinkStep(library: Library, title: String, prefill: String, exclud
         if (mine.isNotEmpty()) item(key = "subs") { SectionHeader(stringResource(Res.string.media_link_subscriptions), inset = 0.dp) }
         items(mine, key = { "sub/" + it.source + "/" + it.creatorId }) { s ->
             val m = s.asMember()
+            // why: a subscription has no stored content type; a series takes the type of its feed items, as when it is added
+            val type by produceState(m.type, m.key) { value = library.typed(m).type }
             PickRow(s.name, null, Modifier.testTag("link-picker-sub"), leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar) } },
-                icons = { MemberIcons(library, listOf(m.key to m.type), 14.dp) }) { onPick(m) }
+                icons = { MemberIcons(library, listOf(m.key to type), 14.dp) }) { onPick(m) }
         }
         item(key = "found") { SectionHeader(stringResource(Res.string.media_link_found), inset = 0.dp) }
         st.error?.let { e -> item(key = "found-error") { Text(stringResource(Res.string.browse_failed, e), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
