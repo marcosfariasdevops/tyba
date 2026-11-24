@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.gitlab.marcosfariasdev.tyba.ui.player
 
 import io.gitlab.marcosfariasdev.tyba.ui.WindowButtonStrip
@@ -13,6 +15,8 @@ import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.ui.paneSizeClass
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.core.player.PlayerPanelWidthPref
+import androidx.compose.runtime.snapshotFlow
 import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
@@ -47,6 +51,8 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
 import androidx.compose.material3.adaptive.layout.DockedEdge
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import io.gitlab.marcosfariasdev.tyba.ui.SidePaneAnchors
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
@@ -201,7 +207,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false, railWidth: Dp = 0.dp) {
+fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
@@ -381,55 +387,55 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             var sheetHeight by remember { mutableStateOf(Dp.Unspecified) }
             val page = rememberScrollState()
             val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
-            val back: @Composable () -> Unit = { IconButton(s::collapse) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) } }
-            // why: ADR 0058, the page keeps the Feed's frame: window buttons only above, a back column as wide as the rail, the panes where the content card was
+            // why: the width the panel was dragged to stays for the next video and the next session
+            val panelWidth = rememberPref(player.library, PlayerPanelWidthPref)
+            val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = SidePaneAnchors, initialAnchoredIndex = panelWidth.value.coerceIn(SidePaneAnchors.indices))
+            LaunchedEffect(expansion) {
+                snapshotFlow { expansion.currentAnchor }.collect { a -> SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set) }
+            }
+            // why: ADR 0073, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
             val framed = !fullscreen
             Column(Modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
-                if (framed) { if (titleBar) WindowButtonStrip() else if (railWidth > 0.dp) Spacer(Modifier.height(Spacing.sm)) }
-                Row(Modifier.fillMaxWidth().weight(1f)) {
-                    if (framed && railWidth > 0.dp) Box(Modifier.width(railWidth).padding(start = Spacing.xl)) { back() }
-                    Column(Modifier.weight(1f).fillMaxHeight()) {
-                        if (framed && railWidth == 0.dp) Box(Modifier.padding(start = Spacing.xs)) { back() }
-                        SidePaneScaffold(
-                            directive = directive,
-                            value = paneValue,
-                            tag = "player",
-                            sideTag = null,
-                            modifier = if (framed) Modifier.padding(start = if (railWidth > 0.dp) 0.dp else Spacing.sm, end = Spacing.sm, bottom = Spacing.sm) else Modifier,
-                            sideModifier = {
-                                if (!multiPane) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
-                                else Modifier.preferredWidth(Sizes.sidePanel)
-                            },
-                            sideDragToResize = if (!multiPane) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
-                            main = {
-                                // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
-                                BoxWithConstraints(Modifier.fillMaxSize()) {
-                                    if (fullscreen) video(Modifier.fillMaxSize())
-                                    else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
-                                        val inner = Spacing.md
-                                        val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
-                                        // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
-                                        val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
-                                        SideEffect { sheetHeight = below }
-                                        val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
-                                        Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
-                                            if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
-                                        }
-                                    }
+                if (framed) { if (titleBar) WindowButtonStrip() else Spacer(Modifier.height(Spacing.sm)) }
+                SidePaneScaffold(
+                    directive = directive,
+                    value = paneValue,
+                    tag = "player",
+                    sideTag = null,
+                    modifier = Modifier.weight(1f).then(if (framed) Modifier.padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm) else Modifier),
+                    expansion = expansion,
+                    sideModifier = {
+                        if (!multiPane) Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
+                        else Modifier.preferredWidth(Sizes.sidePanel)
+                    },
+                    sideDragToResize = if (!multiPane) ({ BottomSheetDefaults.DragHandle(Modifier.testTag("player-panel-sheet-handle")) }) else null,
+                    main = {
+                        // why: one BoxWithConstraints around both call sites, as its content is a subcomposition and the movable video cannot leave one
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            if (fullscreen) video(Modifier.fillMaxSize())
+                            else Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
+                                val inner = Spacing.md
+                                val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
+                                // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
+                                val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
+                                SideEffect { sheetHeight = below }
+                                val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
+                                Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
+                                    if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
                                 }
-                            },
-                            side = {
-                                val levitated = !multiPane
-                                Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
-                                    BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
-                                        if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
+                            }
+                        }
+                    },
+                    side = {
+                        val levitated = !multiPane
+                        Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
+                            BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
+                                if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                            }
+                        }
+                    },
+                )
             }
         }
         val at = s.bookmarkAt
@@ -576,9 +582,12 @@ private fun Controls(
                     .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // why: ADR 0058, outside fullscreen the page's back arrow collapses the player, so the video's bar does not repeat it
-                if (fullscreen) IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
-                Text(rememberBranded(n.item).title, Modifier.weight(1f).padding(start = if (fullscreen) 0.dp else Spacing.md).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // why: ADR 0073, the back arrow sits before the title on the video's bar; in fullscreen it is the collapse arrow, as the page is not in sight
+                IconButton(onCollapse) {
+                    if (fullscreen) Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
+                    else Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
+                }
+                Text(rememberBranded(n.item).title, Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (fullscreen) PlayerActions(n, compact = true)
                 if (narrow && !failed) pickers()
             }
@@ -748,9 +757,10 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
         ) else if (facts.isNotEmpty()) Text(facts, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
         val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
+        // why: ADR 0073, both tabs show from the start and fill in as their content arrives, so the buttons never pop in late
+        val descriptionPending = d == null && n.error == null
         val below = comments.below
-        val tabs = listOfNotNull(DetailsTab.DESCRIPTION.takeIf { text != null }, DetailsTab.COMMENTS.takeIf { below != null })
-        if (tabs.isEmpty()) return@Column
+        val tabs = listOfNotNull(DetailsTab.DESCRIPTION, DetailsTab.COMMENTS.takeIf { below != null || comments.belowPending })
         val shown = picked.takeIf { it in tabs } ?: tabs.first()
         ConnectedTabs(
             tabs.map { tab ->
@@ -763,15 +773,22 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
         )
         Surface(Modifier.fillMaxWidth().padding(top = Spacing.md), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             when (shown) {
-                DetailsTab.DESCRIPTION -> text?.let {
-                    LinkedText(it, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
+                DetailsTab.DESCRIPTION -> when {
+                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
+                    descriptionPending -> DetailsLoading()
+                    else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                DetailsTab.COMMENTS -> below?.let {
-                    CommentsBelow(it, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort)
-                }
+                DetailsTab.COMMENTS -> if (below != null) {
+                    CommentsBelow(below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort)
+                } else DetailsLoading()
             }
         }
     }
+}
+
+@Composable
+private fun DetailsLoading() {
+    Box(Modifier.fillMaxWidth().padding(Spacing.lg).testTag("details-loading"), contentAlignment = Alignment.Center) { LoadingIndicator() }
 }
 
 private fun shortError(s: String) = s.lineSequence().first().trim().take(160)

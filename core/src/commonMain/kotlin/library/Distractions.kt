@@ -35,7 +35,7 @@ public data class Distractions(
 
     /**
      * Whether [item] is hidden on [surface] (ADR 0022, 0026): the Shorts and lives switches apply on every surface but smart playlist
-     * collection, hidden words on every surface but a channel or creator page, hidden channels only where [Surface.hidesChannels].
+     * collection, hidden words on every surface but a channel or media link page, hidden channels only where [Surface.hidesChannels].
      */
     public fun hides(surface: Surface, item: Candidate): Boolean =
         (hideMembersOnly && item.membersOnly) ||
@@ -63,7 +63,7 @@ public enum class Surface(internal val hidesSwitches: Boolean, internal val hide
     EXPLORE(true, true, true),
     UP_NEXT(true, true, true),
     CHANNEL_PAGE(true, false, false),
-    CREATOR_PAGE(true, false, false),
+    MEDIA_LINK_PAGE(true, false, false),
 }
 
 /** What the rules look at in an item, whatever type it comes in: [source] is the source key, [creatorId] null when the item has no creator. */

@@ -1,6 +1,6 @@
 # 0070: Tracking lists, an own tracker ready for MyAnimeList, AniList and Trakt
 
-Status: accepted, 2026-11-23. Issue #145. Builds on [0066](0066-series-and-seasons.md) and [0067](0067-series-continue-from-history.md); syncs as [0028](0028-device-sync.md) and [0031](0031-selective-sync.md) describe. Prototype: branch `proto/145-tracking-lists` (Library variant D, series page variant C won).
+Status: accepted, 2026-11-23, amended by [0071](0071-media-links.md) and [0072](0072-media-graph-service.md) (one external id table, write-only external trackers). Issue #145. Builds on [0066](0066-series-and-seasons.md) and [0067](0067-series-continue-from-history.md); syncs as [0028](0028-device-sync.md) and [0031](0031-selective-sync.md) describe. Prototype: branch `proto/145-tracking-lists` (Library variant D, series page variant C won).
 
 ## Context
 Videos are a feed with a history. A series (and, with #144, a manga or comic) is followed over weeks or years, and people keep it in lists: Watching, Plan to watch, Completed, On hold, Dropped, Rewatching, as MyAnimeList, AniList, Trakt and IMDb do, with a score and the dates they started and finished. Tyba only had Follow (new episodes in the Feed) and per-episode history, so a finished show, a show to watch some day and a show given up on all looked the same. The user wants an own tracker now and sync with those sites later, with what was tracked here sent to them retroactively.
@@ -32,4 +32,4 @@ Videos are a feed with a history. A series (and, with #144, a manga or comic) is
 - Database 29 adds the `tracked` table; peers sync only at the same version.
 - Comic works (#144) get the reading names and chapter progress with no change here: the content type is already stored.
 - A series sampled for one episode is tracked as In progress; the setting turns that off, and Remove from library undoes it.
-- Merging the same work from two sources (as linked creators do) is not covered; each source's series is its own row until a tracker link joins them.
+- Merging the same work from two sources (as media links do, ADR 0071) is not covered; each source's series is its own row until a tracker link joins them.

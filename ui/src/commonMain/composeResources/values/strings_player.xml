@@ -74,5 +74,6 @@
     <string name="player_through">Through %1$s</string>
     <string name="player_save">Save</string>
     <string name="player_description">Description</string>
+    <string name="player_no_description">No description</string>
     <string name="player_open_chapters">Open chapters</string>
 </resources>

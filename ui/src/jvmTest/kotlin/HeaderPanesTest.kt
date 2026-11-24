@@ -6,8 +6,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -15,7 +15,7 @@ import kotlin.test.Test
 /** ADR 0059: a page's header is a supporting pane beside its grid from an expanded page width, and the grid's first row below it. */
 @OptIn(ExperimentalTestApi::class)
 class HeaderPanesTest {
-    private fun creator(): Pair<io.gitlab.marcosfariasdev.tyba.core.library.Library, Long> {
+    private fun mediaLink(): Pair<io.gitlab.marcosfariasdev.tyba.core.library.Library, Long> {
         val db = testDatabase()
         val library = testLibrary(db)
         val id = runBlocking {
@@ -23,24 +23,24 @@ class HeaderPanesTest {
             val b = Subscription("other", "b", "Alpha too")
             db.subscriptions().upsert(a)
             db.subscriptions().upsert(b)
-            library.linkCreators(a.key, b.key)
+            library.newMediaLink(a.asMember(), b.asMember())
         }
         return library to id
     }
 
-    @Test fun onAWideWindowTheCreatorHeaderIsASupportingPane() = runDesktopComposeUiTest(1300, 900) {
-        val (library, id) = creator()
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { CreatorScreen(library, CreatorRoute(id), onBack = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("creator-preference"))
-        onNodeWithTag("creator-header-pane").assertExists()
-        onNodeWithTag("creator-main-pane").assertExists()
-        onNodeWithTag("creator-pane-handle").assertExists()
+    @Test fun onAWideWindowTheMediaLinkHeaderIsASupportingPane() = runDesktopComposeUiTest(1300, 900) {
+        val (library, id) = mediaLink()
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("link-preference"))
+        onNodeWithTag("link-header-pane").assertExists()
+        onNodeWithTag("link-main-pane").assertExists()
+        onNodeWithTag("link-pane-handle").assertExists()
     }
 
-    @Test fun onACompactWindowTheCreatorHeaderIsTheGridsFirstRow() = runDesktopComposeUiTest(400, 800) {
-        val (library, id) = creator()
-        setContent { TestHost(library, shell = testShell()) { CreatorScreen(library, CreatorRoute(id), onBack = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("creator-preference"))
-        onNodeWithTag("creator-header-pane").assertDoesNotExist()
+    @Test fun onACompactWindowTheMediaLinkHeaderIsTheGridsFirstRow() = runDesktopComposeUiTest(400, 800) {
+        val (library, id) = mediaLink()
+        setContent { TestHost(library, shell = testShell()) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("link-preference"))
+        onNodeWithTag("link-header-pane").assertDoesNotExist()
     }
 }

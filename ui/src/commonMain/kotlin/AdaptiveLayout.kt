@@ -104,7 +104,7 @@ internal fun ThreePaneScaffoldScope.PaneDragHandle(state: PaneExpansionState, ta
  * The one supporting-pane scaffold (ADR 0048, 0059): [main] with [side] beside it as a pane, snapping to [SidePaneAnchors] and resized by
  * [PaneDragHandle]. The caller picks the [directive] and the [value] that decides which panes show; [value] also keys the expansion state. Panes are
  * tagged "$tag-main-pane" and [sideTag] (none when null). [sideModifier] sizes the side pane (default [Sizes.sidePanel] wide) and [sideDragToResize]
- * draws a sheet handle when the caller levitates it.
+ * draws a sheet handle when the caller levitates it; [expansion] lets the caller keep the width it was dragged to.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -116,6 +116,7 @@ internal fun SidePaneScaffold(
     modifier: Modifier = Modifier,
     sideModifier: @Composable PaneScaffoldScope.() -> Modifier = { Modifier.preferredWidth(Sizes.sidePanel) },
     sideDragToResize: (@Composable (DragToResizeState) -> Unit)? = null,
+    expansion: PaneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = SidePaneAnchors),
     main: @Composable () -> Unit,
     side: @Composable () -> Unit,
 ) {
@@ -127,7 +128,7 @@ internal fun SidePaneScaffold(
         supportingPane = {
             AnimatedPane(sideModifier().then(if (sideTag != null) Modifier.testTag(sideTag) else Modifier), dragToResizeHandle = sideDragToResize) { side() }
         },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = SidePaneAnchors),
+        paneExpansionState = expansion,
         paneExpansionDragHandle = { state -> PaneDragHandle(state, tag) },
     )
 }

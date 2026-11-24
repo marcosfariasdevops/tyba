@@ -51,18 +51,19 @@ class ReadModelsTest {
         assertTrue(model.alsoIn(n.key, null).isEmpty())
     }
 
-    @Test fun nameMatchGroupTakesLinkedCreators() {
+    @Test fun nameMatchGroupLooksAtSubscriptionsNotAtTheirMediaLinks() {
         val m = Subscription(YOUTUBE_SOURCE, "m", "Lofi Girl")
         val p = Subscription(RSS_SOURCE, "p", "Her podcast")
         val q = Subscription(RSS_SOURCE, "q", "Other")
         val s = Subscription(YOUTUBE_SOURCE, "s", "Someone")
-        val links = creatorLinks(
-            listOf(LinkedCreator(1, "Lofi Girl", m.source, m.creatorId, 0), LinkedCreator(2, "Lofi Two", q.source, q.creatorId, 0)),
-            listOf(LinkedMember(1, m.source, m.creatorId, 0), LinkedMember(1, p.source, p.creatorId, 1), LinkedMember(2, q.source, q.creatorId, 0), LinkedMember(2, s.source, s.creatorId, 1)),
+        fun member(link: Long, x: Subscription, pos: Int) = MediaLinkMember(link, x.source, SubscriptionKind.CHANNEL, x.creatorId, x.name, position = pos)
+        val links = mediaLinks(
+            listOf(MediaLink(1, "Lofi Girl", m.source, SubscriptionKind.CHANNEL, m.creatorId), MediaLink(2, "Lofi Two", q.source, SubscriptionKind.CHANNEL, q.creatorId)),
+            listOf(member(1, m, 0), member(1, p, 1), member(2, q, 0), member(2, s, 1)),
             listOf(m, p, q, s),
         )
         val model = GroupedSubscriptions(listOf(Group(1, "L", 0, ruleFields = setOf(RuleField.NAME), ruleText = "lofi")), emptyList(), listOf(m, p, q, s), emptyList(), links)
-        assertEquals(listOf(m, p, q, s), model.membersOf(1))
+        assertEquals(listOf(m), model.membersOf(1))
     }
 
     @Test fun unknownGroupIsEmpty() {

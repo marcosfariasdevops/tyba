@@ -7,10 +7,10 @@ import kotlin.test.assertEquals
 class PushedRoutesTest {
     // why: an exhaustive `when` over the sealed marker, so a new PushedRoute stops this test compiling until it is listed
     private fun samples(): List<PushedRoute> = listOf(
-        ChannelRoute("s", "c"), SeriesRoute("s", "id"), CreatorRoute(1), RemotePlaylistRoute("s", "p", "t"),
+        ChannelRoute("s", "c"), SeriesRoute("s", "id"), MediaLinkRoute(1), RemotePlaylistRoute("s", "p", "t"),
     ).onEach { r ->
         when (r) {
-            is ChannelRoute, is SeriesRoute, is CreatorRoute, is RemotePlaylistRoute -> Unit
+            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute -> Unit
         }
     }
 

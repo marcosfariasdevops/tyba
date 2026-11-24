@@ -6,7 +6,7 @@ depends_on: []
 ---
 
 ## Goal
-`GroupEditorScreen` (`ui/src/commonMain/kotlin/GroupsScreen.kt:434-634`) holds 13 `rememberSaveable`/`remember` fields (`:460-472`), the 8-way dirty comparison (`:474-475`), the membership rules `siblings`/`isMember`/`toggle`/`leftOut`/`listed` (`:480-512`: rule matches, groups left out per ADR 0042, added, banned, Linked creator siblings per ADR 0027, source filter), and the save (create vs update, `IllegalArgumentException` to error text, `:522-532`). `GroupsScreen` learns `dirty` through `onDirty` + `LaunchedEffect` + `DisposableEffect` (`:140-150`, `:476-477`). Move all of it into a plain `GroupDraft` state holder (snapshot state, one `Saver`, no other Compose in its interface), unit-tested without a compose rule; the editor renders the draft and `GroupsScreen` reads `draft.isDirty`.
+`GroupEditorScreen` (`ui/src/commonMain/kotlin/GroupsScreen.kt:434-634`) holds 13 `rememberSaveable`/`remember` fields (`:460-472`), the 8-way dirty comparison (`:474-475`), the membership rules `siblings`/`isMember`/`toggle`/`leftOut`/`listed` (`:480-512`: rule matches, groups left out per ADR 0042, added, banned, media link siblings per ADR 0027 (superseded by ADR 0071), source filter), and the save (create vs update, `IllegalArgumentException` to error text, `:522-532`). `GroupsScreen` learns `dirty` through `onDirty` + `LaunchedEffect` + `DisposableEffect` (`:140-150`, `:476-477`). Move all of it into a plain `GroupDraft` state holder (snapshot state, one `Saver`, no other Compose in its interface), unit-tested without a compose rule; the editor renders the draft and `GroupsScreen` reads `draft.isDirty`.
 
 ## Scope
 In scope:
@@ -117,7 +117,7 @@ Not in scope:
    - `aNewDraftIsCleanUntilEdited`: new draft: `isDirty` false, `fields == setOf(NAME)`, `filters == setOf(MATCHED, ADDED)`; `name = "x"` -> dirty; `name = ""` -> clean again.
    - `anOpenedGroupStartsFromItsRow`: group with rule, sources, types, members, bans, exclusion: every field equals the row; not dirty; changing each of name, types, sources, allChannels, rule text, added (via toggle), banned (via toggle), excluded makes it dirty.
    - `toggleBansAMatchAndAddsAPick`: rule "lofi" on NAME over "Lofi beats" and "Alpha": Lofi is a member; `toggle(lofi)` -> not a member, in `banned`; `toggle(lofi)` again -> member, not banned; `toggle(alpha)` -> member, in `added`.
-   - `linkedSubscriptionsGoTogether`: link two subscriptions into one creator (as `LinkedCreatorMatchingTest` does); toggling one adds/bans for both (`isMember` of both flips).
+   - `linkedSubscriptionsGoTogether`: link two subscriptions into one media link (as `MediaLinkMatchingTest` does; ADR 0071 later removed this pull); toggling one adds/bans for both (`isMember` of both flips).
    - `sourcesNarrowMembership`: `sources = setOf("a.ext")`: a matched channel on another source is not a member and not in `members`.
    - `groupsLeftOutHideTheirChannels`: ADR 0042: group B holds X; editing A with a rule matching X and `excluded = {B.id}`: `leftOut(X)` true, `isMember(X)` false, `leftOutIn[X] == listOf("B")`, X listed only while `MATCHED in filters`.
    - `listedFollowsTheFilters`: banned channels are never in `listed` and are in `bannedListed` only with `BANNED`; a channel neither matched nor added is always listed.

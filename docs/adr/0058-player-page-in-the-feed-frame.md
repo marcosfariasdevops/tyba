@@ -1,6 +1,6 @@
 # 0058: The player page keeps the Feed's frame
 
-Status: accepted, 2026-11-23. Supersedes [0021](0021-player-title-bar-over-panel.md), the video-band and comments points of [0020](0020-full-width-player-page.md) and the Save point of [0056](0056-player-bar-and-details.md). Continues [0045](0045-feed-view-button-and-rail-card.md) and [0048](0048-browse-search-and-player-supporting-pane.md). Issue #130.
+Status: accepted, 2026-11-23; the Frame and Back points are superseded by [0073](0073-player-back-in-the-video-bar.md). Supersedes [0021](0021-player-title-bar-over-panel.md), the video-band and comments points of [0020](0020-full-width-player-page.md) and the Save point of [0056](0056-player-bar-and-details.md). Continues [0045](0045-feed-view-button-and-rail-card.md) and [0048](0048-browse-search-and-player-supporting-pane.md). Issue #130.
 
 ## Context
 Opening a video swapped the Feed's frame (rail, rounded content card, window buttons on the chrome) for a different page: a full-bleed video band, the window title bar over the side panel only, and a collapse arrow on the video. The jump read as leaving the app. Under the title, Save hid Watch later in a menu. A prototype (`proto/128-player-tab`) compared three layouts; the tester picked the one with rounded panes and button groups, then asked for the Feed's proportions.

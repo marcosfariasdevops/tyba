@@ -1,0 +1,25 @@
+{
+    "call": "pages",
+    "args": [
+        "fs-cm1-c4"
+    ],
+    "exchanges": [],
+    "output": {
+        "images": [
+            {
+                "url": "https://fake-sources.example.com/comic/page-5.png",
+                "width": 1000,
+                "height": 1500
+            },
+            {
+                "url": "https://fake-sources.example.com/comic/page-6.png",
+                "width": 1000,
+                "height": 1500
+            }
+        ],
+        "headers": {
+            "Referer": "https://fake-sources.example.com/"
+        }
+    },
+    "sourceId": "comics"
+}

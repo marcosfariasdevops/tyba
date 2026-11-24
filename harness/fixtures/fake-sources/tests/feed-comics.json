@@ -1,0 +1,25 @@
+{
+    "call": "feed",
+    "args": [
+        null,
+        "main"
+    ],
+    "exchanges": [],
+    "output": {
+        "items": [
+            {
+                "id": "fs-cm1",
+                "type": "comic",
+                "title": "Fixture Comic",
+                "url": "https://fake-sources.example.com/comic/fs-cm1",
+                "creator": {
+                    "id": "fs-mirror",
+                    "name": "Fake Comics"
+                },
+                "thumbnail": "https://fake-sources.example.com/comic/page-1.png",
+                "kind": "series"
+            }
+        ]
+    },
+    "sourceId": "comics"
+}

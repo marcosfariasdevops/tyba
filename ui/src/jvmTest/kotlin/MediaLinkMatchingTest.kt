@@ -8,8 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.rematchAll
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 
 /** Suggested links, one copy per video and the source order (ADR 0040). */
 @OptIn(ExperimentalTestApi::class)
-class LinkedCreatorMatchingTest {
+class MediaLinkMatchingTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
     private val day = 86_400_000L
     private val now = System.currentTimeMillis()
@@ -75,7 +75,7 @@ class LinkedCreatorMatchingTest {
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)
-            lib.linkCreators(yt.key, pt.key)
+            lib.newMediaLink(yt.asMember(), pt.asMember())
             lib.setSourceOrder(listOf("youtube"))
             lib.rematchAll()
         }

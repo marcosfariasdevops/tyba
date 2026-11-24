@@ -15,6 +15,14 @@ private suspend fun Library.cleanName(name: String, exceptId: Long): String {
 
 private fun members(id: Long, keys: Collection<SubKey>) = keys.distinct().map { GroupMember(id, it.source, it.creatorId) }
 private fun bans(id: Long, keys: Collection<SubKey>) = keys.distinct().map { GroupBan(id, it.source, it.creatorId) }
+private fun ticks(id: Long, linkIds: Collection<Long>) = linkIds.distinct().map { GroupMediaLink(id, it) }
+
+// why: a stale id (a media link removed meanwhile) would fail the foreign key
+private suspend fun Library.storeMediaLinks(groupId: Long, linkIds: Collection<Long>) {
+    if (linkIds.isEmpty()) return
+    val known = db.mediaLinks().list().mapTo(HashSet()) { it.id }
+    db.groups().addMediaLinks(ticks(groupId, linkIds.filter { it in known }))
+}
 
 // why: only a rule has matches to leave out, and an all-channels group or a category is never left out (ADR 0042)
 private suspend fun Library.storeExclusions(group: Group, excluded: Collection<Long>) {
@@ -25,7 +33,7 @@ private suspend fun Library.storeExclusions(group: Group, excluded: Collection<L
 
 /** What a group rule can look at (ADR 0033). */
 public enum class RuleField {
-    /** The subscription's name, or the name of the linked creator it belongs to. */
+    /** The subscription's name; a media link's name is never matched (ADR 0071). */
     NAME,
     DESCRIPTION,
     /** The source's tags for the channel. */
@@ -34,7 +42,7 @@ public enum class RuleField {
     CATEGORIES,
 }
 
-/** What a rule matches one subscription against; [names] holds its own name and its linked creator's. */
+/** What a rule matches one subscription against; [names] holds its own name. */
 public class ChannelFacts(
     public val names: List<String>,
     public val description: String? = null,
@@ -102,8 +110,8 @@ private fun checked(group: Group): Group {
 }
 
 /**
- * Creates a group: [members] (the channels added by hand) and [banned] are kept for a group that does not hold all channels; [excluded] (the ids
- * of the user groups whose channels the rule leaves out, ADR 0042) only with a rule.
+ * Creates a group: [members] (the channels added by hand), [banned] and [mediaLinks] (the ids of the ticked media links, ADR 0071) are kept
+ * for a group that does not hold all channels; [excluded] (the ids of the user groups whose channels the rule leaves out, ADR 0042) only with a rule.
  */
 public suspend fun Library.createGroup(
     name: String,
@@ -114,6 +122,7 @@ public suspend fun Library.createGroup(
     rule: GroupRule? = null,
     banned: Collection<SubKey> = emptyList(),
     excluded: Collection<Long> = emptyList(),
+    mediaLinks: Collection<Long> = emptyList(),
 ): Long = db.useWriterConnection { tx ->
     tx.immediateTransaction {
         val group = checked(Group(name = cleanName(name, 0), position = db.groups().nextPosition(), types = types, sources = sources, allChannels = allChannels).withRule(rule))
@@ -122,6 +131,7 @@ public suspend fun Library.createGroup(
             db.groups().addMembers(members(id, members))
             db.groups().addBans(bans(id, banned))
             storeExclusions(group.copy(id = id), excluded)
+            storeMediaLinks(id, mediaLinks)
         }
         id
     }
@@ -145,10 +155,16 @@ internal suspend fun Library.createGroupNamed(name: String): Long =
     db.groups().insert(Group(name = cleanName(name, 0), position = db.groups().nextPosition()))
 
 /**
- * Saves [group] (its rule in its columns) with [added], [banned] and [excluded] replacing what it had; an all-channels group keeps none, and a
- * group without a rule keeps no exclusions.
+ * Saves [group] (its rule in its columns) with [added], [banned], [excluded] and [mediaLinks] (ticked media link ids) replacing what it had;
+ * an all-channels group keeps none, and a group without a rule keeps no exclusions.
  */
-public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, banned: Collection<SubKey> = emptyList(), excluded: Collection<Long> = emptyList()) {
+public suspend fun Library.updateGroup(
+    group: Group,
+    added: Collection<SubKey>,
+    banned: Collection<SubKey> = emptyList(),
+    excluded: Collection<Long> = emptyList(),
+    mediaLinks: Collection<Long> = emptyList(),
+) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val current = db.groups().get(group.id) ?: return@immediateTransaction
@@ -157,10 +173,12 @@ public suspend fun Library.updateGroup(group: Group, added: Collection<SubKey>, 
             db.groups().clearMembers(group.id)
             db.groups().clearBans(group.id)
             db.groups().clearExclusions(group.id)
+            db.groups().clearMediaLinks(group.id)
             if (!updated.allChannels) {
                 db.groups().addMembers(members(group.id, added))
                 db.groups().addBans(bans(group.id, banned))
                 storeExclusions(updated, excluded)
+                storeMediaLinks(group.id, mediaLinks)
             }
         }
     }
@@ -195,28 +213,42 @@ public suspend fun Library.setGroupsOf(key: SubKey, groupIds: Set<Long>): Unit =
 
 /**
  * The Groups dialog (ADR 0033): for each user group that does not hold all channels, ticked ([groupIds]) lifts a ban on [keys] and adds them
- * unless the rule already matches; unticked drops the add and bans them when the rule matches. [keys] are one subscription or a
- * creator's members, and the linked subscriptions of each go along. Categories stay.
+ * unless the rule already matches; unticked drops the add and bans them when the rule matches. Ticking a subscription never pulls in the
+ * other members of its media links (ADR 0071). [mediaLinks] (media link ids, the dialog of a media link row) are ticked in the ticked groups
+ * and unticked in the others. Categories stay.
  */
-public suspend fun Library.setGroupsOfAll(keys: Collection<SubKey>, groupIds: Set<Long>) {
+public suspend fun Library.setGroupsOfAll(keys: Collection<SubKey>, groupIds: Set<Long>, mediaLinks: Collection<Long> = emptyList()) {
     db.useWriterConnection { tx ->
-        tx.immediateTransaction { applyTicks(groupModel(), keys, groupIds) }
+        tx.immediateTransaction { applyTicks(groupModel(), keys, groupIds, mediaLinks) }
     }
 }
 
 /** [setGroupsOfAll] against [model], inside the caller's transaction. */
-internal suspend fun Library.applyTicks(model: GroupedSubscriptions, keys: Collection<SubKey>, ticked: Set<Long>) {
-    val all = keys.flatMap { model.links.siblings(it) }.toSet()
+internal suspend fun Library.applyTicks(model: GroupedSubscriptions, keys: Collection<SubKey>, ticked: Set<Long>, mediaLinks: Collection<Long> = emptyList()) {
+    val all = keys.toSet()
     for (g in model.userGroups) {
         if (g.allChannels) continue
         val matched = model.matchedOf(g.id)
         val isMatched = all.any { it in matched && g.includes(it.source, true) }
         if (g.id in ticked) {
             all.forEach { db.groups().removeBan(g.id, it.source, it.creatorId) }
-            if (!isMatched) db.groups().addMembers(members(g.id, keys))
+            if (!isMatched) db.groups().addMembers(members(g.id, all))
+            storeMediaLinks(g.id, mediaLinks)
         } else {
             all.forEach { db.groups().removeMember(g.id, it.source, it.creatorId) }
-            if (isMatched) db.groups().addBans(bans(g.id, keys))
+            if (isMatched) db.groups().addBans(bans(g.id, all))
+            mediaLinks.forEach { db.groups().removeMediaLink(g.id, it) }
+        }
+    }
+}
+
+/** Replaces the media links ticked in group [groupId] with [linkIds] (ADR 0071); an all-channels group or a category keeps none. */
+public suspend fun Library.setGroupMediaLinks(groupId: Long, linkIds: Set<Long>) {
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val g = db.groups().get(groupId) ?: return@immediateTransaction
+            db.groups().clearMediaLinks(groupId)
+            if (!g.allChannels && !g.isCategory) storeMediaLinks(groupId, linkIds)
         }
     }
 }

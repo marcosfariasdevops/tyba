@@ -38,6 +38,25 @@ class ReaderLayoutTest {
         assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3), listOf(4)), screens(listOf(null, null, null, wide, null)), "a size that comes in re-pairs")
     }
 
+    @Test fun aSizeThatLeavesTheScreensAsTheyWereKeepsThePager() {
+        val before = readerLayout(listOf(null, null, null), spread = false, rtl = false, firstPageAlone = true)
+        val after = readerLayout(listOf(portrait, portrait, null), spread = false, rtl = false, firstPageAlone = true)
+        assertEquals(null, followScreen(before, after, shown = 2), "a page turn in flight is not pulled back")
+    }
+
+    @Test fun aRePairingFollowsThePageThePagerIsTurningTo() {
+        val before = readerLayout(listOf(null, null, null, null, null), spread = true, rtl = false, firstPageAlone = true)
+        val after = readerLayout(listOf(null, null, wide, null, null), spread = true, rtl = false, firstPageAlone = true)
+        assertEquals(null, followScreen(before, after, shown = 1), "page 1 opens screen 1 in both")
+        assertEquals(3, followScreen(before, after, shown = 2), "pages 3 and 4 move from screen 2 to screen 3 once page 2 stands alone")
+    }
+
+    @Test fun theEndPageIsLeftAlone() {
+        val before = readerLayout(listOf(null, null), spread = false, rtl = false, firstPageAlone = true)
+        val after = readerLayout(listOf(null, null, null), spread = false, rtl = false, firstPageAlone = true)
+        assertEquals(null, followScreen(before, after, shown = 2))
+    }
+
     @Test fun pageAndScreenMapBothWays() {
         val l = readerLayout(chapter, spread = true, rtl = true, firstPageAlone = true)
         assertEquals(listOf(0, 1, 1, 2, 3, 4), chapter.indices.map(l::screenOf))

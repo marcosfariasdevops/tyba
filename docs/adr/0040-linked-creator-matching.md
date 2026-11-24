@@ -1,6 +1,6 @@
 # 0040: Linked creators suggest links, show one copy per video and prefer a source
 
-Status: accepted, 2026-11-22. Amends [0027](0027-linked-creators.md). Issue #91.
+Status: accepted, 2026-11-22. Amends [0027](0027-linked-creators.md); amended by [0071](0071-media-links.md) (per media link, series copies, series suggestions). Issue #91.
 
 ## Context
 ADR 0027 kept linking manual and left the same video on two sources showing twice. A creator who mirrors every upload fills the Feed and the creator page with pairs, each one is watched twice, notifies twice and lands in Updates twice, and the user has to find every pair of subscriptions to link by hand.

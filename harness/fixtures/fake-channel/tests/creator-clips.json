@@ -1,0 +1,15 @@
+{
+    "call": "creator",
+    "args": [
+        "fc-clips"
+    ],
+    "exchanges": [],
+    "output": {
+        "id": "fc-clips",
+        "name": "Fake Channel Clips",
+        "url": "https://fake-channel.example.com/c/fc-clips",
+        "avatar": "https://fake-channel.example.com/avatar.jpg",
+        "description": "Short clips from Fake Channel.",
+        "subscribers": 2500
+    }
+}

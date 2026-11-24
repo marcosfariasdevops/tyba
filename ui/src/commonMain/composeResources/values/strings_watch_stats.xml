@@ -1,5 +1,4 @@
 <resources>
-    <string name="history_tab_items">Watched</string>
     <string name="history_tab_stats">Stats</string>
     <string name="stats_period_week">7 days</string>
     <string name="stats_period_month">30 days</string>

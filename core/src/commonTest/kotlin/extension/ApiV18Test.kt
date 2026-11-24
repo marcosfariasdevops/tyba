@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class ApiV18Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.18.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.27.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.28.0")) }
     }
 
     private val code = """

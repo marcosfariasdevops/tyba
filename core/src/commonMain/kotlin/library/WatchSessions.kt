@@ -75,7 +75,10 @@ public suspend fun Library.recordWatch(item: PlayItem, startedAtMillis: Long, wa
 
 public enum class StatsPeriod(public val days: Long?) { WEEK(7), MONTH(30), YEAR(365), ALL(null) }
 
-/** A channel's share of a period; [creatorId] null gathers items without a channel. A [linkedCreatorId] row gathers every subscription of that creator (ADR 0027), with [source] and [creatorId] of its latest session. */
+/**
+ * A channel's share of a period; [creatorId] null gathers items without a channel. A [mediaLinkId] row gathers every subscription whose oldest
+ * media link that is (ADR 0071), with [source] and [creatorId] of its latest session.
+ */
 public data class ChannelStats(
     val source: String,
     val creatorId: String?,
@@ -83,10 +86,10 @@ public data class ChannelStats(
     val watchedMillis: Long,
     val items: Int,
     val lastWatchedAtMillis: Long,
-    val linkedCreatorId: Long? = null,
+    val mediaLinkId: Long? = null,
 ) {
-    /** Tells rows apart in a list. */
-    val key: String get() = linkedCreatorId?.let { "creator/$it" } ?: "$source/$creatorId"
+    /** Tells rows apart in a list: "link/<id>" for a media link row, else "<source>/<creatorId>". */
+    val key: String get() = mediaLinkId?.let { "link/$it" } ?: "$source/$creatorId"
 }
 
 public data class WatchStats(
@@ -98,9 +101,13 @@ public data class WatchStats(
     val days: List<Pair<LocalDate, Long>>,
 )
 
-/** [sessions] summed per channel, a linked creator's channels as one ([links]), and per day in [zone]. */
-public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: CreatorLinks = CreatorLinks.EMPTY): WatchStats {
-    fun creatorOf(s: WatchSession) = s.creatorId?.let { links.of(SubKey(s.source, it)) }
+/**
+ * [sessions] summed per channel and per day in [zone]. A subscription in media links counts under the oldest of them ([links], by creation
+ * time then id), so each session counts once and the shares add up to the whole (ADR 0071).
+ */
+public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: MediaLinks = MediaLinks.EMPTY): WatchStats {
+    // why: MediaLinks keeps its links ordered by creation time then id, so the first one a key is in is its oldest
+    fun creatorOf(s: WatchSession) = s.creatorId?.let { links.of(SubKey(s.source, it)).firstOrNull() }
     val channels = sessions.groupBy { s -> creatorOf(s)?.id ?: (s.source to s.creatorId) }.map { (_, rows) ->
         val latest = rows.maxBy { it.startedAtMillis }
         val creator = creatorOf(latest)
@@ -117,5 +124,21 @@ public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: Creator
 /** Stats of [period], of the sessions [device] played (ADR 0039). */
 public fun Library.watchStats(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return combine(db.watchSessions().observeSince(since), creatorLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+    return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+}
+
+/** A media link's own watch total (ADR 0071): over every member, followed or not, each session once. [lastAtMillis] is null when none. */
+public data class MediaLinkTotals(val watchedMillis: Long, val items: Int, val lastAtMillis: Long?)
+
+/** [sessions] of [link]'s members, matched by session source and channel id against member source and ref id, each session once. */
+internal fun mediaLinkTotals(sessions: List<WatchSession>, link: MediaLinkView?): MediaLinkTotals {
+    val keys = link?.keys.orEmpty().mapTo(HashSet()) { it.subKey }
+    val rows = sessions.filter { s -> s.creatorId != null && SubKey(s.source, s.creatorId) in keys }
+    return MediaLinkTotals(rows.sumOf { it.watchedMillis }, rows.distinctBy { it.source to it.itemId }.size, rows.maxOfOrNull { it.endedAtMillis })
+}
+
+/** The watch total of media link [id] over [period], kept up to date; zero once the link is gone. [period] counts back from now, so [zone] changes nothing yet; it matches [watchStats]. */
+public fun Library.mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: ZoneId = ZoneId.systemDefault()): Flow<MediaLinkTotals> {
+    val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
+    return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
 }

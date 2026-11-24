@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.RenameColumn
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.migration.AutoMigrationSpec
+import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.room.TypeConverters
@@ -19,7 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.SyncState
 import kotlinx.coroutines.Dispatchers
 
 /** Peers sync only at the same version (ADR 0028). */
-public const val DB_VERSION: Int = 29
+public const val DB_VERSION: Int = 30
 
 @Database(
     entities = [
@@ -28,7 +29,7 @@ public const val DB_VERSION: Int = 29
         HistoryEntry::class, QueueEntry::class, DownloadEntry::class, Playlist::class, PlaylistEntry::class,
         ChannelCacheEntry::class, ItemCategory::class, PartProgress::class,
         PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class,
-        LinkedCreator::class, LinkedMember::class, UpdateEntry::class, FeedMatch::class, TrackedWork::class,
+        MediaLink::class, MediaLinkMember::class, GroupMediaLink::class, ExternalId::class, UpdateEntry::class, FeedMatch::class, TrackedWork::class,
         SyncLogEntry::class, SyncState::class, SyncDevice::class, SyncPeer::class,
     ],
     version = DB_VERSION,
@@ -50,7 +51,8 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun itemCategories(): ItemCategoryDao
     public abstract fun partProgress(): PartProgressDao
     public abstract fun watchSessions(): WatchSessionDao
-    public abstract fun creators(): CreatorDao
+    public abstract fun mediaLinks(): MediaLinkDao
+    public abstract fun externalIds(): ExternalIdDao
     public abstract fun bookmarks(): BookmarkDao
     public abstract fun updates(): UpdatesDao
     public abstract fun matches(): MatchDao
@@ -77,6 +79,47 @@ internal class EpisodeColumnsMigration : AutoMigrationSpec {
     }
 }
 
+/**
+ * Database 30 (ADR 0071): linked creators become media links with the same ids, their members channel members that cache the
+ * subscription's name, avatar and url. Manual, since an auto migration drops the old tables before its spec could copy them.
+ */
+internal val MediaLinksMigration: Migration = object : Migration(29, 30) {
+    override fun migrate(connection: SQLiteConnection) {
+        listOf(
+            "CREATE TABLE IF NOT EXISTS `media_links` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `avatarSource` TEXT, " +
+                "`avatarKind` TEXT, `avatarRefId` TEXT, `createdAtMillis` INTEGER NOT NULL, `preferredSource` TEXT)",
+            "INSERT INTO media_links (id, name, avatarSource, avatarKind, avatarRefId, createdAtMillis, preferredSource) " +
+                "SELECT id, name, avatarSource, CASE WHEN avatarSource IS NOT NULL AND avatarCreatorId IS NOT NULL THEN 'CHANNEL' END, avatarCreatorId, createdAtMillis, preferredSource FROM linked_creators",
+            "CREATE TABLE IF NOT EXISTS `media_link_members` (`linkId` INTEGER NOT NULL, `source` TEXT NOT NULL, `kind` TEXT NOT NULL, `refId` TEXT NOT NULL, " +
+                "`name` TEXT NOT NULL, `avatar` TEXT, `url` TEXT, `type` TEXT, `position` INTEGER NOT NULL, PRIMARY KEY(`linkId`, `source`, `kind`, `refId`), " +
+                "FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_media_link_members_source_refId` ON `media_link_members` (`source`, `refId`)",
+            "INSERT INTO media_link_members (linkId, source, kind, refId, name, avatar, url, type, position) " +
+                "SELECT m.linkId, m.source, 'CHANNEL', m.creatorId, COALESCE(s.name, m.creatorId), s.avatar, s.url, NULL, m.position " +
+                "FROM linked_members m LEFT JOIN subscriptions s ON s.source = m.source AND s.creatorId = m.creatorId",
+            "CREATE TABLE IF NOT EXISTS `feed_matches_new` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `linkId` INTEGER NOT NULL, `groupKey` TEXT NOT NULL, " +
+                "`preferred` INTEGER NOT NULL, `preferredSource` TEXT NOT NULL, `preferredItemId` TEXT NOT NULL, PRIMARY KEY(`linkId`, `source`, `itemId`), " +
+                "FOREIGN KEY(`source`, `itemId`) REFERENCES `feed_items`(`source`, `itemId`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "INSERT INTO feed_matches_new SELECT source, itemId, linkId, groupKey, preferred, preferredSource, preferredItemId FROM feed_matches WHERE linkId IN (SELECT id FROM media_links)",
+            "DROP TABLE feed_matches",
+            "ALTER TABLE feed_matches_new RENAME TO feed_matches",
+            "CREATE INDEX IF NOT EXISTS `index_feed_matches_source_itemId` ON `feed_matches` (`source`, `itemId`)",
+            "CREATE INDEX IF NOT EXISTS `index_feed_matches_groupKey` ON `feed_matches` (`groupKey`)",
+            "DROP TABLE linked_members",
+            "DROP TABLE linked_creators",
+            // why: a peer at version 30 has no such tables, so their pending changes would only fail there
+            "DELETE FROM sync_log WHERE tbl IN ('linked_creators', 'linked_members')",
+            "CREATE TABLE IF NOT EXISTS `group_media_links` (`groupId` INTEGER NOT NULL, `linkId` INTEGER NOT NULL, PRIMARY KEY(`groupId`, `linkId`), " +
+                "FOREIGN KEY(`groupId`) REFERENCES `user_groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_group_media_links_linkId` ON `group_media_links` (`linkId`)",
+            "CREATE TABLE IF NOT EXISTS `external_ids` (`localKey` TEXT NOT NULL, `scheme` TEXT NOT NULL, `id` TEXT NOT NULL, `origin` TEXT NOT NULL, " +
+                "`confirmed` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`localKey`, `scheme`))",
+        ).forEach { connection.execSQL(it) }
+    }
+}
+
 // why: Room's KSP processor generates the actual for each target
 @Suppress("KotlinNoActualForExpect")
 public expect object TybaDatabaseConstructor : RoomDatabaseConstructor<TybaDatabase> {
@@ -84,4 +127,4 @@ public expect object TybaDatabaseConstructor : RoomDatabaseConstructor<TybaDatab
 }
 
 internal fun RoomDatabase.Builder<TybaDatabase>.tyba(): TybaDatabase =
-    setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
+    setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).addMigrations(MediaLinksMigration).build()

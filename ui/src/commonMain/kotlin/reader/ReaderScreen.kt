@@ -328,9 +328,12 @@ private fun Pages(
         } else {
             val layoutNow by rememberUpdatedState(layout)
             val pager = rememberPagerState(initialPage = layout.screenOf(page)) { layoutNow.screens.size + 1 }
+            // why: a page's size lands while the pager turns to it; the turn's target, read against the screens it was made on, is the page to keep
+            var pagedOn by remember { mutableStateOf(layout) }
             LaunchedEffect(layout) {
-                val want = layout.screenOf(page)
-                if (pager.currentPage < layout.screens.size && pager.currentPage != want) pager.scrollToPage(want)
+                val old = pagedOn
+                pagedOn = layout
+                followScreen(old, layout, pager.targetPage)?.let { pager.scrollToPage(it) }
             }
             LaunchedEffect(pager) {
                 snapshotFlow { pager.settledPage }.collect { s ->
@@ -437,7 +440,10 @@ private fun BottomBar(
             Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = Spacing.sm).heightIn(min = 64.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconAction(Icons.Default.SkipPrevious, stringResource(Res.string.reader_previous_chapter), { previous?.invoke() }, enabled = previous != null)
+            // why: right to left, the next chapter lies to the left, as the slider and the tap zones have it
+            val left = if (rtl) next else previous
+            val right = if (rtl) previous else next
+            IconAction(Icons.Default.SkipPrevious, stringResource(if (rtl) Res.string.reader_next_chapter else Res.string.reader_previous_chapter), { left?.invoke() }, enabled = left != null)
             var dragging by remember { mutableStateOf<Float?>(null) }
             // why: right to left, the start of the chapter is on the right, so the slider runs that way too
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -452,7 +458,7 @@ private fun BottomBar(
                 )
             }
             Text(pageLabel, style = MaterialTheme.typography.labelLarge, modifier = Modifier.widthIn(min = 64.dp), textAlign = TextAlign.Center)
-            IconAction(Icons.Default.SkipNext, stringResource(Res.string.reader_next_chapter), { next?.invoke() }, enabled = next != null)
+            IconAction(Icons.Default.SkipNext, stringResource(if (rtl) Res.string.reader_previous_chapter else Res.string.reader_next_chapter), { right?.invoke() }, enabled = right != null)
             IconAction(Icons.Default.Tune, stringResource(Res.string.reader_settings), openSettings)
         }
     }

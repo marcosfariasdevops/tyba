@@ -227,9 +227,10 @@ internal fun Thumbnail(
     source: SourceBadge? = null,
     membersOnly: Boolean = false,
     series: Boolean = false,
+    aspect: Float = 16f / 9f,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
-    Box(modifier.aspectRatio(16f / 9f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
+    Box(modifier.aspectRatio(aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
         val fallback = when {
             failed -> Icons.Outlined.BrokenImage
             type == ContentType.PODCAST -> Icons.Default.Mic
@@ -257,7 +258,7 @@ internal fun Thumbnail(
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (source != null) {
                 ExtensionIcon(source.name, source.icon, 20.dp, label = true)
-                source.alsoOn.forEach { ExtensionIcon(stringResource(Res.string.match_also_on, it.name), it.icon, 14.dp, label = true) }
+                source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(Res.string.match_also_on, it.name)) }
             }
             if (membersOnly) MembersOnlyBadge()
             if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
@@ -721,6 +722,7 @@ internal fun MediaCard(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
+    portrait: Boolean = false,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
@@ -729,7 +731,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES)
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
@@ -837,9 +839,9 @@ internal fun MediaRow(
 private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) =
     Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
 
-internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter) {
+internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null) {
     val list = density.list
-    val columns = if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
+    val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
     val cardRows = list && (columns > 1 || paneSizeClass(rowWidth).atLeastMedium)
@@ -927,6 +929,8 @@ internal fun MediaEntry(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
+    /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); rows keep their thumbnail. */
+    portrait: Boolean = false,
 ) {
     val library = LocalPlayerUi.current.library
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
@@ -941,9 +945,12 @@ internal fun MediaEntry(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
         compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar,
+        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
     )
 }
+
+/** The width over the height of a portrait card's artwork, a comic page's shape. */
+internal const val PORTRAIT_ASPECT = 2f / 3f
 
 /**
  * A screen's View button (ADR 0052, 0060): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane

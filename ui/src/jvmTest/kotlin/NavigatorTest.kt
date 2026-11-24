@@ -80,7 +80,7 @@ class NavigatorTest {
     @Test fun selectingTheFeedFromAChannelOpenedFromTheFeedPopsToTheFeedRoot() {
         nav.openSubscriptions()
         nav.openChannel(channel)
-        nav.openCreator(CreatorRoute(1, "Creator"))
+        nav.openMediaLink(MediaLinkRoute(1, "Alice"))
         nav.select(Destination.Feed)
         assertEquals(listOf<Any>(Routes.FEED), stack.routes)
     }

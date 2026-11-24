@@ -42,4 +42,9 @@ public interface GroupDao {
     @Query("SELECT * FROM group_exclusions WHERE groupId = :groupId") public suspend fun exclusionsOf(groupId: Long): List<GroupExclusion>
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun addExclusions(exclusions: List<GroupExclusion>)
     @Query("DELETE FROM group_exclusions WHERE groupId = :groupId") public suspend fun clearExclusions(groupId: Long)
+    @Query("SELECT * FROM group_media_links") public fun observeMediaLinks(): Flow<List<GroupMediaLink>>
+    @Query("SELECT * FROM group_media_links") public suspend fun listMediaLinks(): List<GroupMediaLink>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun addMediaLinks(links: List<GroupMediaLink>)
+    @Query("DELETE FROM group_media_links WHERE groupId = :groupId") public suspend fun clearMediaLinks(groupId: Long)
+    @Query("DELETE FROM group_media_links WHERE groupId = :groupId AND linkId = :linkId") public suspend fun removeMediaLink(groupId: Long, linkId: Long)
 }
