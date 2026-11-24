@@ -1,0 +1,165 @@
+# ADR 0071 (#149): media links. Follow the video series sr2, the comic cm1 and its mirror fs-cm1 (all titled "Fixture Comic"), see the
+# Suggested link, link sr2 + cm1 from it, add the unfollowed clips channel through Add member's search and the mirror from the
+# subscriptions; Recent merges every member; Continue per series; the chapter both comics have (10.5) shows once, from the preferred
+# source, and finishing it on one marks the other; a group with the media link ticked shows its followed members' items.
+# features/media-links.md has the seed data and what each shot proves.
+size desktop
+seed showcase
+# 1. Follow the three works through Browse (Add to library, Follow on, Subscribe). The clips channel is not followed.
+click Browse
+submit Fixture Comic
+expect-card Fixture Comic, Fake Comics
+shot search-three-works
+card Fixture Comic, Fake Comics
+expect Add to library
+shot mirror-page
+click Add to library
+click Save
+expect Follow Fixture Comic
+click Subscribe
+expect Plan to read · 0/6 · Following
+shot mirror-followed
+click Browse
+click Sections
+click Shows
+card Fixture Comic
+expect Play S1 E1
+shot sr2-page
+click Add to library
+click Save
+expect Follow Fixture Comic
+click Subscribe
+expect Plan to watch · 0/5 · Following
+shot sr2-followed
+click Browse
+click Comics
+card Fixture Comic
+expect Read Vol. 1 Ch. 1
+shot cm1-page
+click Add to library
+click Save
+expect Follow Fixture Comic
+click Subscribe
+expect Plan to read · 0/6 · Following
+shot cm1-followed
+# 2. Subscriptions suggests the same-titled works; the third pair is sr2 (Video) + cm1 (Comic), both on Fake Channel.
+click Feed
+subscriptions
+expect Suggested links: 3
+shot subscriptions-suggested
+click Suggested links: 3
+expect Similar titles · 1 shared chapters
+shot suggestions
+# 3. Link that pair, then Add member: the clips channel from a search (not followed), then the mirror from the subscriptions.
+nth 3 Link
+expect New media link with Fixture Comic and Fixture Comic
+shot link-picker
+tag link-picker-new
+expect Media link
+wait 1000
+shot link-two-members
+desc More options
+click Add member
+expect Add a member to Fixture Comic
+clear
+submit clips
+expect Fake Channel Clips
+shot add-member-search-clips
+click Fake Channel Clips
+wait 1000
+expect-desc Fake Channel Clips, Channel on Fake Channel, Not followed
+desc More options
+click Add member
+expect Add a member to Fixture Comic
+wait 1000
+shot add-member-mirror
+tag link-picker-sub
+wait 1500
+expect-desc Fixture Comic, Comic on Fake Sources
+# 4. Recent merges every member, the unfollowed clips channel included.
+expect-card Clip 1
+expect-card Episode 2
+expect-card Chapter 12
+shot recent-all-members
+# 5. Continue: play an episode of sr2 (its tab), then read a page of cm1 (its tab): one Continue per series.
+tag link-tab-member 1
+expect-card Episode 1, S1 E1
+shot sr2-tab
+card Episode 1, S1 E1
+wait 3000
+hover
+shot playing-s1e1
+desc Pause        # a pause writes the progress to history
+key Escape        # the player shrinks to the mini player, the page shows again
+wait 1000
+expect Video · S1 E1
+shot continue-video
+desc Close        # the mini player
+tag link-tab-member 2
+expect-card Chapter 1, Vol. 1 Ch. 1
+shot cm1-tab
+card Chapter 1, Vol. 1 Ch. 1
+wait 1500
+shot reader-page-1
+key Left          # right to left: the left arrow turns forward
+wait 1000
+desc Close the reader
+wait 1000
+expect Comic · Vol. 1 Ch. 1 · p. 2/6
+shot continue-both
+# 6. Copies: chapter 10.5 shows once in Recent (from Fake Channel by the source order), Mark as watched marks the mirror's copy too.
+tag link-tab-recent
+scroll Chapter 10.5
+shot copy-once-source-order
+more Chapter 10.5
+expect Play on Fake Sources
+shot copy-menu-source-order
+click Mark as watched
+wait 1000
+tag link-tab-member 4
+click Arc 3
+wait 1000
+shot mirror-copy-watched
+click Feed
+chip Comic
+expect-card Chapter 10.5
+shot feed-comic-source-order
+subscriptions
+click Fixture Comic         # the media link's one row
+expect Media link
+tag link-preference
+expect Prefer Fake Sources
+shot preference-menu
+click Prefer Fake Sources
+expect Plays from Fake Sources
+tag link-tab-recent
+scroll Chapter 10.5
+shot copy-once-preferred
+more Chapter 10.5
+expect Play on Fake Channel
+shot copy-menu-preferred
+tag link-tab-recent          # the click that closes the menu
+click Feed
+expect-card Chapter 10.5
+shot feed-comic-preferred
+chip Comic                   # off again
+# 7. A group with the media link ticked holds its followed members' items, under its own chip.
+subscriptions
+desc Manage groups
+tag create-fab
+fill Name|Fixture
+scroll Ticking one puts its followed members in the group
+shot group-editor-before
+tag media-link-row
+wait 500
+shot group-editor-ticked
+click Save
+wait 1000
+click Feed
+chip Fixture
+expect-card Chapter 12
+expect-card Episode 2
+absent Clip 1
+shot feed-fixture-group
+subscriptions
+shot subscriptions-one-row

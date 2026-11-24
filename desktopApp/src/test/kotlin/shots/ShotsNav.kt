@@ -28,11 +28,11 @@ import androidx.compose.ui.test.performTextInput
 internal fun ComposeUiTest.settle(ms: Long = 600) { mainClock.advanceTimeBy(ms); waitForIdle() }
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.tap(matcher: SemanticsMatcher, unmerged: Boolean) {
-    waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().isNotEmpty() }
+internal fun ComposeUiTest.tap(matcher: SemanticsMatcher, unmerged: Boolean, index: Int = 0) {
+    waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().size > index }
     // why: a phone's settings list runs past the screen; a click outside it does nothing
-    runCatching { onAllNodes(matcher, useUnmergedTree = unmerged).onFirst().performScrollTo() }
-    onAllNodes(matcher, useUnmergedTree = unmerged).onFirst().performClick()
+    runCatching { onAllNodes(matcher, useUnmergedTree = unmerged)[index].performScrollTo() }
+    onAllNodes(matcher, useUnmergedTree = unmerged)[index].performClick()
     onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); exit() }
     settle()
 }
@@ -64,7 +64,9 @@ internal fun ComposeUiTest.type(text: String, submit: Boolean = false) {
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.scrollToText(t: String) {
     val lists = onAllNodes(hasScrollAction())
-    val scrolled = lists.fetchSemanticsNodes().indices.reversed().any { runCatching { lists[it].performScrollToNode(hasText(t)) }.isSuccess }
+    // why: a media card has no text node, its title is in its merged content description
+    val target = hasText(t) or hasContentDescription(t, substring = true)
+    val scrolled = lists.fetchSemanticsNodes().indices.reversed().any { runCatching { lists[it].performScrollToNode(target) }.isSuccess }
     check(scrolled) { "no scrollable holds \"$t\"" }
 }
 

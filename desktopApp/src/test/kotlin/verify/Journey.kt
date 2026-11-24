@@ -14,7 +14,12 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performMouseInput
@@ -69,7 +74,6 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
 import java.io.File
 import javax.imageio.ImageIO
@@ -129,7 +133,9 @@ class Journey {
         log("journey ${file.path} size=${header["size"] ?: "desktop"} seed=$seed")
 
         val scheduler = TestCoroutineScheduler()
-        val composition = UnconfinedTestDispatcher(scheduler)
+        // why: effect coroutines (rememberCoroutineScope) resume on the event thread when the clock moves, as on the App's Swing Main; an
+        // unconfined one resumed on Room's thread, where navigating after a suspend call (a new media link opening its page) throws
+        val composition = StandardTestDispatcher(scheduler)
         Dispatchers.setMain(EventThreadMain(StandardTestDispatcher(scheduler)))
         val work = File(out, ".work").apply { mkdirs() }
         val dbFile = File(out, "library.db").apply { delete(); File(path + "-wal").delete(); File(path + "-shm").delete() }
@@ -213,7 +219,23 @@ class Journey {
             "click" -> click(need())
             "desc" -> clickDesc(need())
             "card" -> card(need())
-            "tag" -> tap(hasTestTag(need()) and hasClickAction(), true)
+            // why: tag <testTag> [n] picks the n-th of several same-tagged nodes in tree order (the media link page's member tabs)
+            "tag" -> tap(hasTestTag(need().substringBefore(' ')) and hasClickAction(), true, need().substringAfter(' ', "1").toInt() - 1)
+            // why: nth <n> <text> picks the n-th of several clickables with the same text (three suggestions' Link buttons)
+            // why: more <title part> opens the More menu of that card, when other cards share the screen (desc More takes the first)
+            "more" -> tap(hasContentDescription("More") and hasAnyAncestor(hasContentDescription(need(), substring = true) and hasClickAction()), true)
+            "nth" -> tap(hasText(need().substringAfter(' ')) and hasClickAction(), false, need().substringBefore(' ').toInt() - 1)
+            // why: fill <field label>|<text> types into the field with that label when the form has several (a group's Name above its channel search)
+            "fill" -> {
+                val label = need().substringBefore('|').trim()
+                onAllNodes(hasSetTextAction() and hasText(label)).onFirst().performTextInput(need().substringAfter('|').trim())
+                settle()
+            }
+            // why: a prefilled field (the media link search) is emptied first, as a user selects and deletes its text
+            "clear" -> {
+                onAllNodes(hasSetTextAction()).onLast().performTextClearance()
+                settle()
+            }
             "type" -> type(need())
             "submit" -> type(need(), submit = true)
             "settings" -> settings(arg.ifEmpty { null })

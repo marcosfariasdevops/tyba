@@ -49,13 +49,17 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `click <text>` | Clicks the first clickable node whose text is exactly `<text>` (buttons, tabs, chips, menu items, list rows) |
 | `desc <description>` | Clicks the node with that content description (icon buttons: `More` on a card, `More options` on a bar, `View`, `Back`, `Manage groups`; FABs by `tag create-fab`) |
 | `card <title part>` | Clicks a media, channel or playlist card. Cards carry their title in the merged content description, not in text |
-| `tag <testTag>` | Clicks by test tag (`chips-more`, `key-add-<Action>`, `key-recorder`) |
+| `tag <testTag> [n]` | Clicks by test tag (`chips-more`, `key-add-<Action>`, `key-recorder`); with `n`, the n-th node with that tag (`tag link-tab-member 2`) |
+| `nth <n> <text>` | Clicks the n-th clickable node whose text is exactly `<text>` (several `Link` buttons) |
+| `more <title part>` | Opens the `More` menu of the card whose description contains the text |
 | `type <text>` / `submit <text>` | Types into the last text field on screen; `submit` also presses Enter |
+| `clear` | Empties the last text field (a prefilled search) |
+| `fill <label>\|<text>` | Types into the field labelled `<label>` when a form has several (a group's `Name`) |
 | `settings [category]` | Opens Settings (gear or rail item), then a category such as `Extensions`, `Language`, `Devices`, `Data & backup`, `Keyboard shortcuts` or `About` |
 | `library <section>` | Library tab (Back to the section list first on a phone), then `Updates`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
 | `subscriptions` | The Subscriptions button in the **Feed** top bar (run `click Feed` first when elsewhere) |
 | `chip <label>` | A Feed/Subscriptions filter chip, opening the overflow when needed |
-| `scroll <text>` | Scrolls the list that holds `<text>` until it shows |
+| `scroll <text>` | Scrolls the list that holds `<text>` (a text, or part of a card's description) until it shows |
 | `expect <text>` / `expect-card <title part>` | Fails unless the text or card shows within 5 s |
 | `absent <text>` | Fails if any text or description still contains it |
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
