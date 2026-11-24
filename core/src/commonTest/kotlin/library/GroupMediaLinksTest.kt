@@ -147,7 +147,9 @@ class GroupMediaLinksTest {
     }
 
     @Test fun statsCountASubscriptionInTwoLinksUnderTheOldestSoTheShareAddsUp() = runTest {
-        val lib = seeded()
+        var now = 1_000L
+        // why: links made in the same millisecond tie on createdAtMillis and fall back to their random ids
+        val lib = testLibrary(clock = { now++ }).also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, bob)) }
         val older = lib.newMediaLink(yt.asMember(), pt.asMember())
         val newer = lib.newMediaLink(yt.asMember(), rss.asMember())
         lib.db.mediaLinks().rename(older, "Older")
