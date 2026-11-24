@@ -1,7 +1,7 @@
-# Plan #149: media links
+# Plan #10: media links
 
-Issue: #149 (https://gitlab.com/marcosFariasDev/tyba/-/work_items/149)
-Branch: `feat/149-media-links` (docs), then one branch per step below.
+Issue: #10 (http://localhost:3000/marcosfariasdev/tyba/issues/10)
+Branch: `feat/10-media-links` (docs), then one branch per step below.
 Decisions: [ADR 0071](../../docs/adr/0071-media-links.md) (supersedes 0027, amends 0040, 0066, 0070), and [ADR 0072](../../docs/adr/0072-media-graph-service.md) for the external ids this plan adds and the optional service that builds on them (#150, its own plan). Glossary: Media link, Copy, Suggested link, External id.
 
 ## Goal

@@ -1,7 +1,7 @@
 # Image sources: works with chapters of pages, and a reader
 
-Issue: #144 (https://gitlab.com/marcosFariasDev/tyba/-/work_items/144)
-Branch: `feat/144-image-sources`
+Issue: #8 (http://localhost:3000/marcosfariasdev/tyba/issues/8)
+Branch: `feat/8-image-sources`
 
 ## Goal
 Sources whose works are sets of images (manga, webtoon, comics) work like any other source: a work has a page with volumes and chapters, it can be followed, new chapters reach the Feed and notifications, and a chapter opens in a reader that remembers the page. One Compose Multiplatform reader for desktop and Android, Material 3 adaptive like every other screen.
