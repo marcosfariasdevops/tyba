@@ -22,7 +22,7 @@ class ItemTraitsTest {
         ContentType.LIVE to Row(false, false, true, false, false, false, false, OpensIn.PLAYER),
         ContentType.PODCAST to Row(true, false, true, true, true, true, true, OpensIn.PLAYER),
         ContentType.MUSIC to Row(true, false, true, true, true, true, true, OpensIn.PLAYER),
-        ContentType.COMIC to Row(true, true, false, false, false, false, false, OpensIn.READER),
+        ContentType.COMIC to Row(true, true, false, false, true, false, false, OpensIn.READER),
     )
 
     @Test

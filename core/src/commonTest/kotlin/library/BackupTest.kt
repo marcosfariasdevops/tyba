@@ -270,4 +270,33 @@ class BackupTest {
         assertFailsWith<IllegalStateException> { lib.autoBackupIfDue { _, _ -> error("disk") } }
         assertEquals(last, lib.db.settings().get(AUTO_BACKUP_LAST))
     }
+
+    private fun chapter(id: String, path: String?, done: Int = 4, count: Int? = 4) = DownloadEntry(
+        "rss", id, ContentType.COMIC, "Ch", "http://c", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path,
+        sizeBytes = 8, pagesDone = done, pageCount = count, createdAtMillis = 1, completedAtMillis = 2,
+    )
+
+    @Test fun aChapterBackupCarriesItsPageCountsAndIsDoneWhileItsFolderExists() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("tyba-ch").toFile().also { it.deleteOnExit() }
+        val src = testLibrary()
+        src.db.downloads().upsert(chapter("here", folder.path))
+        src.db.downloads().upsert(chapter("gone", "/nonexistent/chapter", done = 3, count = 7))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        val here = dst.db.downloads().get("rss", "here")!!
+        assertEquals(DownloadStatus.DONE, here.status)
+        assertEquals(4 to 4, here.pagesDone to here.pageCount)
+        val gone = dst.db.downloads().get("rss", "gone")!!
+        assertEquals(DownloadStatus.MISSING, gone.status)
+        assertEquals(3 to 7, gone.pagesDone to gone.pageCount)
+    }
+
+    @Test fun anOlderBackupReadsNoPagesForItsDownloads() = runTest {
+        val dst = testLibrary()
+        dst.restoreBackup(gzip("""{"version":3,"createdAtMillis":1,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{},
+            "downloads":[{"source":"rss","itemId":"old","type":"VIDEO","title":"T","url":"http://d","kind":"MANUAL","path":"/nonexistent/x.mp4","createdAtMillis":1}]}"""))
+        val d = dst.db.downloads().get("rss", "old")!!
+        assertEquals(0, d.pagesDone)
+        assertNull(d.pageCount)
+    }
 }
