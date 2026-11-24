@@ -1,7 +1,7 @@
 # Tracking lists for series and comics: watching, plan to, completed
 
 Issue: #9 (http://localhost:3000/marcosfariasdev/tyba/issues/9)
-Branch: `feat/9-tracking`. Prototype: `proto/145-tracking-lists` (Library D, series page C).
+Branch: `feat/9-tracking`. Prototype: `proto/9-tracking-lists` (Library D, series page C).
 
 ## Goal
 Series (and comics, #144) live in lists with a status, score, progress, rewatch count and start/finish dates, kept up to date by what the user watches, with statistics, backed up and synced, and shaped so MyAnimeList, AniList and Trakt can be synced later and fed retroactively.
