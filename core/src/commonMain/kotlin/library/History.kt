@@ -9,11 +9,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 public const val HISTORY_PAUSED: String = "history.paused"
-public const val RESUME_MIN_MILLIS: Long = 10_000
-public const val FINISHED_FRACTION: Double = 0.95
-
-public fun isFinished(positionMillis: Long, durationMillis: Long?): Boolean =
-    Progress.reached(ContentType.VIDEO, positionMillis, durationMillis)
+internal const val RESUME_MIN_MILLIS: Long = 10_000
+internal const val FINISHED_FRACTION: Double = 0.95
 
 public fun resumePositionOf(entry: HistoryEntry?): Long = entry?.progress?.resumeMillis ?: 0
 
@@ -22,7 +19,7 @@ public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope
 /** Upserts the row for [item] and its other copies (ADR 0040); no-op while history is paused or off for the source. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
     val pos = if (live) 0 else positionMillis
-    writeProgress(item, pos, durationMillis, !live && isFinished(pos, durationMillis))
+    writeProgress(item, pos, durationMillis, !live && Progress.reached(item.type, pos, durationMillis))
 }
 
 /**
@@ -58,7 +55,7 @@ public data class PartRef(val id: String, val index: Int, val count: Int, val ki
  *  finished = this is the last part and it is finished, so feeds show the whole item watched only at the end). */
 public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
     if (!recordsHistory(item.source)) return
-    val done = isFinished(positionMillis, durationMillis)
+    val done = Progress.reached(item.type, positionMillis, durationMillis)
     val now = clock()
     val (id, name) = thisDevice()
     val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
@@ -90,8 +87,7 @@ public suspend fun Library.resumePart(item: PlayItem, partIds: List<String>): St
 
 /** Like resumePositionOf, for one part (0 when finished or under RESUME_MIN_MILLIS). */
 public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): Long {
-    val row = db.partProgress().get(item.source, item.itemId, partId) ?: return 0
-    return if (row.finished || row.positionMillis <= RESUME_MIN_MILLIS) 0 else row.positionMillis
+    return db.partProgress().get(item.source, item.itemId, partId)?.progress(item.type)?.resumeMillis ?: 0
 }
 
 public suspend fun Library.resumePosition(item: PlayItem): Long =
