@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.core.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
@@ -126,12 +127,14 @@ internal class Setting private constructor(
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)
         val playbackCaptions = add(SettingsSection.CAPTIONS, Res.string.playback_captions, Res.string.playback_captions_hint)
         val titlesLanguage = add(SettingsSection.TITLES, Res.string.lang_titles, Res.string.lang_titles_hint)
+        val readingLanguages = add(SettingsSection.READING, Res.string.lang_reading, Res.string.lang_reading_hint)
 
         val distractionsShorts = add(SettingsSection.DISTRACTIONS, Res.string.distractions_shorts, Res.string.distractions_shorts_hint, pref = HideShortsPref)
         val distractionsLives = add(SettingsSection.DISTRACTIONS, Res.string.distractions_lives, Res.string.distractions_lives_hint, pref = HideLivesPref)
         val distractionsUpNext = add(SettingsSection.DISTRACTIONS, Res.string.distractions_up_next, Res.string.distractions_up_next_hint, pref = HideUpNextPref)
         val distractionsExplore = add(SettingsSection.DISTRACTIONS, Res.string.distractions_explore, Res.string.distractions_explore_hint, pref = HideExploreFeedsPref)
         val distractionsMembersOnly = add(SettingsSection.DISTRACTIONS, Res.string.distractions_members_only, Res.string.distractions_members_only_hint, pref = HideMembersOnlyPref)
+        val ageRating = add(SettingsSection.DISTRACTIONS, Res.string.rating_max, Res.string.rating_max_hint, pref = MaxContentRatingPref)
         val distractionsComments = add(SettingsSection.DISTRACTIONS, Res.string.distractions_comments, Res.string.distractions_comments_hint, pref = CommentsBelowPref)
         val hiddenWordsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_words_title, Res.string.hidden_words_hint)
         val hiddenChannelsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_channels_title, Res.string.hidden_channels_hint)

@@ -29,4 +29,10 @@
     <string name="hidden_channels_unhide">Show again</string>
     <string name="hidden_channels_hide">Hide this channel</string>
     <string name="hidden_channels_hidden_notice">%1$s is hidden. Undo it in Settings › Distractions.</string>
+    <string name="rating_max">Show content up to</string>
+    <string name="rating_max_hint">Items rated above this are hidden. Adult sources show from Erotica up; their unrated items count as Erotica. Applies to what loads next: refresh the feed to apply.</string>
+    <string name="rating_safe">Safe</string>
+    <string name="rating_suggestive">Suggestive</string>
+    <string name="rating_erotica">Erotica</string>
+    <string name="rating_pornographic">Pornographic</string>
 </resources>

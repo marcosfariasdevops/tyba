@@ -84,6 +84,8 @@ private val PRELUDE = """
   Object.defineProperties(globalThis, {
     http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
     contentLanguage: { value: String(h.contentLanguage()) },
+    readingLanguages: { value: Object.freeze(JSON.parse(h.readingLanguages())) },
+    contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },
   });
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
@@ -121,6 +123,7 @@ public class ExtensionRuntime private constructor(
     /** The source every call is made for (API 1.14.0); null when the manifest has no `sources`. */
     public val sourceId: String? = null,
     private val images: ImagePrefs = ImagePrefs(),
+    private val filter: ContentFilter = ContentFilter(),
 ) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
@@ -209,7 +212,7 @@ public class ExtensionRuntime private constructor(
                 }
             }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
-        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images)) }
+        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images).filteredBy(filter)) }
             .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
     }
 
@@ -227,6 +230,7 @@ public class ExtensionRuntime private constructor(
             sourceId: String? = null,
             images: ImagePrefs = ImagePrefs(),
             contentLanguage: String = "en",
+            filter: ContentFilter = ContentFilter(),
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -255,6 +259,8 @@ public class ExtensionRuntime private constructor(
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
                     function("contentLanguage") { contentLanguage }
+                    function("readingLanguages") { lenientJson.encodeToString(filter.readingLanguages) }
+                    function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
                 }
@@ -264,7 +270,7 @@ public class ExtensionRuntime private constructor(
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
-                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images)
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images, filter)
             } catch (e: Throwable) {
                 js.close()
                 throw e

@@ -29,4 +29,10 @@
     <string name="hidden_channels_unhide">重新显示</string>
     <string name="hidden_channels_hide">隐藏此频道</string>
     <string name="hidden_channels_hidden_notice">已隐藏 %1$s。可在 设置 › 干扰 中撤销。</string>
+    <string name="rating_max">显示内容直至</string>
+    <string name="rating_max_hint">分级高于此项的内容会被隐藏。成人来源从“色情”起才显示；其未分级内容按“色情”计。对之后加载的内容生效：刷新动态即可更新。</string>
+    <string name="rating_safe">安全</string>
+    <string name="rating_suggestive">暗示</string>
+    <string name="rating_erotica">色情</string>
+    <string name="rating_pornographic">成人露骨</string>
 </resources>

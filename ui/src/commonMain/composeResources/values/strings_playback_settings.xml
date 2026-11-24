@@ -52,4 +52,7 @@
     <string name="playback_keep_awake_hint">Keeps the screen on during video on Android, and stops the computer from sleeping during playback on desktop.</string>
     <string name="playback_normalize_volume">Normalize volume</string>
     <string name="playback_normalize_volume_hint">Evens out loudness between videos and within them. Also in the player menu.</string>
+    <string name="lang_reading_section">Reading languages</string>
+    <string name="lang_reading">Languages you read</string>
+    <string name="lang_reading_hint">Sources that publish in several languages, such as translated comics, show chapters in these. Applies to what loads next.</string>
 </resources>

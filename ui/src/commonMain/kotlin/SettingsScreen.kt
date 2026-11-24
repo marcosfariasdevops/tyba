@@ -171,6 +171,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     AUDIO(SettingsCategory.LANGUAGE, Res.string.player_audio_language),
     CAPTIONS(SettingsCategory.LANGUAGE, Res.string.player_subtitles),
     TITLES(SettingsCategory.LANGUAGE, Res.string.lang_titles_section),
+    READING(SettingsCategory.LANGUAGE, Res.string.lang_reading_section),
     ACCESSIBILITY(SettingsCategory.ACCESSIBILITY, Res.string.a11y_title),
     SHORTCUTS(SettingsCategory.SHORTCUTS, Res.string.shortcuts_title),
     ABOUT(SettingsCategory.ABOUT, Res.string.about_title),

@@ -52,4 +52,7 @@
     <string name="playback_keep_awake_hint">在 Android 上播放视频时保持屏幕常亮，在桌面版播放时阻止电脑休眠。</string>
     <string name="playback_normalize_volume">音量标准化</string>
     <string name="playback_normalize_volume_hint">平衡不同视频之间及视频内部的响度。播放器菜单中也可设置。</string>
+    <string name="lang_reading_section">阅读语言</string>
+    <string name="lang_reading">你阅读的语言</string>
+    <string name="lang_reading_hint">以多种语言发布的来源（例如翻译漫画）会显示这些语言的章节。对之后加载的内容生效。</string>
 </resources>

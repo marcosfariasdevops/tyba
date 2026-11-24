@@ -29,6 +29,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 - Series with seasons (API 1.24.0): each episode is its own item, a series page lists seasons and watched episodes ([ADR 0074](adr/0074-series-page-layout.md) for its layout), and a series can be followed like a channel ([ADR 0066](adr/0066-series-and-seasons.md)). Continue carries on from the last watched episode, and every list names an episode's series ([ADR 0067](adr/0067-series-continue-from-history.md)). A series names its own terms (season and episode, volume and chapter, …) ([ADR 0068](adr/0068-series-in-generic-terms.md)).
 - Image sources (API 1.26.0): a comic work is a series of chapters made of page images, read in a reader with vertical, left-to-right and right-to-left modes, one page or a two-page spread by window size, and the page remembered ([ADR 0069](adr/0069-image-sources-and-the-reader.md)).
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
+- Reading languages and an age rating limit: sources that publish in several languages show entries in the user's, and items rated above the limit, or adult sources below Erotica, are hidden ([ADR 0075](adr/0075-content-languages-and-age-ratings.md)).
 - Later: comments, live chat, login.
 
 ### Library
