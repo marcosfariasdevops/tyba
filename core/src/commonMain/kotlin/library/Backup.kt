@@ -20,7 +20,7 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** 2: linked creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. */
+/** 2: creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. */
 public const val BACKUP_VERSION: Int = 3
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"

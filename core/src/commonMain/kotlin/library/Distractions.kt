@@ -35,7 +35,7 @@ public data class Distractions(
 
     /**
      * Whether [item] is hidden on [surface] (ADR 0022, 0026): the Shorts and lives switches apply on every surface but smart playlist
-     * collection, hidden words on every surface but a channel or creator page, hidden channels only where [Surface.hidesChannels].
+     * collection, hidden words on every surface but a channel or media link page, hidden channels only where [Surface.hidesChannels].
      */
     public fun hides(surface: Surface, item: Candidate): Boolean =
         (hideMembersOnly && item.membersOnly) ||
