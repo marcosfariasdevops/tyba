@@ -218,7 +218,7 @@ class MediaLinksTest {
         assertTrue(MediaLinks.EMPTY.isEmpty())
     }
 
-    @Test fun groupHoldsTheFollowedMembersOfTheLinksOfAMember() = runTest {
+    @Test fun groupHoldsOnlyTheMemberAddedUntilItsLinkIsTicked() = runTest {
         val lib = seeded()
         val g = lib.createGroup("G", members = listOf(yt.key))
         lib.db.feed().upsertAll(listOf(
@@ -228,10 +228,14 @@ class MediaLinksTest {
         ))
         suspend fun ids() = lib.feed(FeedFilter(groupId = g)).first().map { it.itemId }
         assertEquals(listOf("v1"), ids())
-        lib.newMediaLink(yt.asMember(), pt.asMember())
+        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
+        assertEquals(listOf("v1"), ids())
+        lib.setGroupMediaLinks(g, setOf(link))
         assertEquals(listOf("v1", "v2"), ids())
         assertEquals(setOf(yt.key, pt.key), lib.groupedSubscriptions().first().membersOf(g).map { it.key }.toSet())
         lib.setGroupsOfAll(listOf(yt.key, pt.key), emptySet())
+        assertEquals(listOf("v1", "v2"), ids())
+        lib.setGroupMediaLinks(g, emptySet())
         assertEquals(emptyList(), ids())
     }
 
@@ -287,10 +291,10 @@ class MediaLinksTest {
         val alice = stats.channels[0]
         assertEquals(110_000, alice.watchedMillis)
         assertEquals(2, alice.items)
-        assertEquals(id, alice.linkedCreatorId)
+        assertEquals(id, alice.mediaLinkId)
         assertEquals(pt.creatorId, alice.creatorId)
-        assertEquals("creator/$id", alice.key)
-        assertNull(stats.channels[1].linkedCreatorId)
+        assertEquals("link/$id", alice.key)
+        assertNull(stats.channels[1].mediaLinkId)
         assertEquals(4, stats.channels.sumOf { it.items })
     }
 
@@ -304,7 +308,7 @@ class MediaLinksTest {
             ZoneOffset.UTC, links,
         )
         assertEquals(1, stats.channels.size)
-        assertEquals(2L, stats.channels.single().linkedCreatorId)
+        assertEquals(2L, stats.channels.single().mediaLinkId)
     }
 
     @Test fun rowsHideASubscriptionThatIsInAnyLinkAndShowTheLinkInstead() = runTest {

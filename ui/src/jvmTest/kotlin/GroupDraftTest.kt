@@ -95,16 +95,112 @@ class GroupDraftTest {
     }
 
     @Test
-    fun linkedSubscriptionsGoTogether() {
+    fun linkedSubscriptionsAreTickedOneByOne() {
         val pt = Subscription("peertube", "alice@pt", "alice")
         subs(lofi, pt)
         runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
         val id = runBlocking { library.createGroup("Empty") }
         val d = draft(id)
         d.toggle(lofi.key)
-        assertTrue(d.isMember(lofi.key) && d.isMember(pt.key))
+        assertTrue(d.isMember(lofi.key))
+        assertFalse(d.isMember(pt.key))
+        assertEquals(setOf(lofi.key), d.added)
         d.toggle(pt.key)
+        d.toggle(lofi.key)
+        assertTrue(d.isMember(pt.key))
+        assertFalse(d.isMember(lofi.key))
+    }
+
+    @Test
+    fun banningOneSubscriptionDoesNotBanItsLinkedOnes() {
+        val pt = Subscription("peertube", "lofi@pt", "Lofi on PT")
+        subs(lofi, pt)
+        runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
+        val id = runBlocking { library.createGroup("L", rule = GroupRule(name, "lofi")) }
+        val d = draft(id)
+        d.toggle(lofi.key)
+        assertEquals(setOf(lofi.key), d.banned)
+        assertFalse(d.isMember(lofi.key))
+        assertTrue(d.isMember(pt.key))
+    }
+
+    @Test
+    fun aTickedMediaLinkMakesItsFollowedMembersMembers() {
+        val pt = Subscription("peertube", "alice@pt", "alice")
+        subs(lofi, pt, alpha)
+        val link = runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
+        val id = runBlocking { library.createGroup("Empty") }
+        val d = draft(id)
+        assertEquals(emptySet(), d.mediaLinks)
+        d.toggleMediaLink(link)
+        assertEquals(setOf(link), d.mediaLinks)
+        assertTrue(d.isMember(lofi.key) && d.isMember(pt.key))
+        assertFalse(d.isMember(alpha.key))
+        assertEquals(setOf(lofi, pt), d.members.toSet())
+        d.toggleMediaLink(link)
+        assertEquals(emptySet(), d.mediaLinks)
         assertFalse(d.isMember(lofi.key) || d.isMember(pt.key))
+    }
+
+    @Test
+    fun aBanStillWinsOverATickedMediaLinkInTheDraft() {
+        val pt = Subscription("peertube", "alice@pt", "alice")
+        subs(lofi, pt)
+        val link = runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
+        val id = runBlocking { library.createGroup("Empty", banned = listOf(pt.key)) }
+        val d = draft(id)
+        d.toggleMediaLink(link)
+        assertTrue(d.isMember(lofi.key))
+        assertFalse(d.isMember(pt.key))
+    }
+
+    @Test
+    fun mediaLinksTickedAndSavedComeBackWhenTheGroupIsOpenedAgain() {
+        val pt = Subscription("peertube", "alice@pt", "alice")
+        subs(lofi, pt)
+        val link = runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
+        val id = runBlocking { library.createGroup("G") }
+        val d = draft(id)
+        assertFalse(d.isDirty)
+        d.toggleMediaLink(link)
+        assertTrue(d.isDirty)
+        assertTrue(runBlocking { d.save(library) })
+        assertEquals(setOf(lofi.key, pt.key), model().membersOf(id).map { it.key }.toSet())
+        val again = draft(id)
+        assertEquals(setOf(link), again.mediaLinks)
+        assertFalse(again.isDirty)
+        again.toggleMediaLink(link)
+        assertTrue(runBlocking { again.save(library) })
+        assertEquals(emptyList(), model().membersOf(id))
+    }
+
+    @Test
+    fun aNewGroupSavesItsTickedMediaLinks() {
+        val pt = Subscription("peertube", "alice@pt", "alice")
+        subs(lofi, pt)
+        val link = runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
+        val d = draft(null)
+        d.name = "Fresh"
+        d.toggleMediaLink(link)
+        assertTrue(runBlocking { d.save(library) })
+        val g = model().groups.single()
+        assertEquals(setOf(lofi.key, pt.key), model().membersOf(g.id).map { it.key }.toSet())
+    }
+
+    @Test
+    fun theSaverKeepsTheTickedMediaLinks() {
+        val pt = Subscription("peertube", "alice@pt", "alice")
+        subs(lofi, pt)
+        val link = runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
+        val id = runBlocking { library.createGroup("G") }
+        val d = draft(id)
+        d.toggleMediaLink(link)
+        val saved = with(GroupDraft.Saver) { SaverScope { true }.save(d) }!!
+        val r = GroupDraft.Saver.restore(saved)!!
+        assertEquals(setOf(link), r.mediaLinks)
+        assertTrue(r.isDirty)
+        r.load(model())
+        assertEquals(d.members, r.members)
     }
 
     @Test

@@ -173,23 +173,24 @@ class GroupsTest {
         assertTrue(lib.db.groups().bansOf(rule).none { it.creatorId == a.creatorId })
     }
 
-    @Test fun addingOrBanningOneSubscriptionOfACreatorCoversAll() = runTest {
+    @Test fun tickingOrBanningOneSubscriptionLeavesTheOthersOfItsMediaLinkAlone() = runTest {
         val lib = testLibrary()
         val yt = Subscription(YOUTUBE_SOURCE, "y", "Lofi on YT")
         val pod = Subscription(RSS_SOURCE, "https://p/feed", "The podcast")
         lib.db.subscriptions().insertIgnore(listOf(yt, pod, a))
         val link = lib.newMediaLink(yt.asMember(), pod.asMember())
         lib.renameMediaLink(link, "Lofi Person")
-        val byRule = lib.createGroup("Lofi", rule = GroupRule(name, "lofi person"))
+        val byRule = lib.createGroup("Lofi", rule = GroupRule(name, "lofi"))
         val plain = lib.createGroup("Plain")
         suspend fun members(id: Long) = lib.groupedSubscriptions().first().membersOf(id).map { it.key }.toSet()
-        assertEquals(setOf(yt.key, pod.key), members(byRule))
+        assertEquals(setOf(yt.key), members(byRule))
         lib.setGroupsOf(pod.key, setOf(plain))
+        assertEquals(setOf(yt.key), members(byRule))
+        assertEquals(setOf(pod.key), members(plain))
+        lib.setGroupsOf(yt.key, emptySet())
         assertEquals(emptySet(), members(byRule))
-        assertEquals(setOf(yt.key, pod.key), members(plain))
-        lib.setGroupsOf(yt.key, setOf(byRule))
-        assertEquals(setOf(yt.key, pod.key), members(byRule))
-        assertEquals(emptySet(), members(plain))
+        assertEquals(setOf(pod.key), members(plain))
+        assertEquals(listOf(GroupBan(byRule, yt.source, yt.creatorId)), lib.db.groups().bansOf(byRule))
     }
 
     @Test fun subscribingTicksLikeTheGroupsDialog() = runTest {
