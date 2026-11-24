@@ -25,7 +25,7 @@ private suspend fun Library.storeExclusions(group: Group, excluded: Collection<L
 
 /** What a group rule can look at (ADR 0033). */
 public enum class RuleField {
-    /** The subscription's name, or the name of the linked creator it belongs to. */
+    /** The subscription's name, or the name of a media link it belongs to. */
     NAME,
     DESCRIPTION,
     /** The source's tags for the channel. */
@@ -34,7 +34,7 @@ public enum class RuleField {
     CATEGORIES,
 }
 
-/** What a rule matches one subscription against; [names] holds its own name and its linked creator's. */
+/** What a rule matches one subscription against; [names] holds its own name and its media links'. */
 public class ChannelFacts(
     public val names: List<String>,
     public val description: String? = null,

@@ -6,8 +6,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -23,7 +23,7 @@ class HeaderPanesTest {
             val b = Subscription("other", "b", "Alpha too")
             db.subscriptions().upsert(a)
             db.subscriptions().upsert(b)
-            library.linkCreators(a.key, b.key)
+            library.newMediaLink(a.asMember(), b.asMember())
         }
         return library to id
     }

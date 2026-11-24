@@ -1,0 +1,21 @@
+<resources>
+    <string name="media_link_menu">Add to a media link…</string>
+    <string name="media_link_title">Link %1$s with</string>
+    <string name="media_link_body">Pick a subscription to join with it in one media link. Both stay subscriptions; the list shows them as one row.</string>
+    <string name="media_link_none">No other subscription to link with.</string>
+    <string name="media_link_failed">Could not link: %1$s</string>
+    <string name="media_link_open">Open media link</string>
+    <string name="media_link_part_of">In media link %1$s</string>
+    <string name="media_link_sources">%1$d sources</string>
+    <string name="media_link_all_uploads">Uploads</string>
+    <string name="media_link_channels">Members</string>
+    <string name="media_link_open_channel">Open page</string>
+    <string name="media_link_use_avatar">Use this avatar</string>
+    <string name="media_link_unlink">Remove from media link</string>
+    <string name="media_link_unlink_title">Remove %1$s from this media link?</string>
+    <string name="media_link_unlink_body">Its subscription stays. A media link with one member left is removed.</string>
+    <string name="media_link_rename">Rename</string>
+    <string name="media_link_name">Name</string>
+    <string name="media_link_empty">No uploads known yet. They appear after the next refresh.</string>
+    <string name="media_link_gone">This media link no longer exists.</string>
+</resources>

@@ -20,7 +20,7 @@ The user joins channels and series of any source and type, followed or not, into
 Core steps use TDD (`test-writer`, then `implementer`), handing each the behaviour below and the public interface.
 
 1. [x] **ADR 0071, glossary, PRD** (this branch).
-2. [ ] **Core model** (`feat/149-media-links-core`).
+2. [x] **Core model** (`feat/149-media-links-core`).
    - Rename `LinkedCreator`/`LinkedMember`/`CreatorView`/`CreatorDao` to `MediaLink`/`MediaLinkMember`/`MediaLinkView`/`MediaLinkDao`, and `Creators.kt` to `MediaLinks.kt`.
    - Member key `MemberKey(source, kind: SubscriptionKind, refId)`. Leave room for a **reference member** (0072): no source, keyed by an external id, with a cached name, shown as "not on your sources" and never fetched. In this step only the type allows it; the service creates such members. The member row caches `name`, `avatar`, `url` and `type`, and has no FK to `subscriptions`. `MediaLinkView.members: List<MemberView>`, where `MemberView` is the member plus `subscription: Subscription?` (null means not followed).
    - API:
@@ -32,6 +32,7 @@ Core steps use TDD (`test-writer`, then `implementer`), handing each the behavio
      - Any mix of sources, kinds and types, and the same key at most once per media link.
      - Unsubscribing keeps the member. Removing a member prunes a media link left with one.
    - `subscriptionRows`: one `Linked` row per media link. A subscription in any media link has no `Single` row, and the filters pass a media link row when any member passes.
+   - Database 30 also creates `group_media_links` and `external_ids` and rekeys `feed_matches` by `(linkId, source, itemId)`, so the feature takes one version (steps 2b to 4 add no migration).
    - Migration: copy `linked_creators`/`linked_members` into `media_links`/`media_link_members` (`kind` CHANNEL, name and avatar from the subscription), then drop the old tables. Export the schema JSON.
    - Backup format 3: `mediaLinks` with members (key, name, avatar, url, type, position), the avatar member and the preferred source. Drop `creators`.
    - Sync records: `media_links` and `media_link_members` in *Subscriptions and groups* (`Tables.kt`, `Renumber.kt`).

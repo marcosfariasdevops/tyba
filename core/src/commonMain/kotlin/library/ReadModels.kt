@@ -14,7 +14,7 @@ public data class GroupedSubscriptions(
     val members: List<GroupMember>,
     val subscriptions: List<Subscription>,
     val extensions: List<InstalledExtension>,
-    val links: CreatorLinks = CreatorLinks.EMPTY,
+    val links: MediaLinks = MediaLinks.EMPTY,
     val bans: List<GroupBan> = emptyList(),
     val channelCategories: Map<SubKey, Set<String>> = emptyMap(),
     val exclusions: List<GroupExclusion> = emptyList(),
@@ -33,9 +33,9 @@ public data class GroupedSubscriptions(
 
     private fun expand(keys: Collection<SubKey>): Set<SubKey> = keys.flatMap { links.siblings(it) }.toSet()
 
-    /** What a rule looks at for [sub]: its name and its linked creator's, its description, tags and item categories. */
+    /** What a rule looks at for [sub]: its name and its media links', its description, tags and item categories. */
     public fun factsOf(sub: Subscription): ChannelFacts =
-        ChannelFacts(listOfNotNull(sub.name, links.of(sub.key)?.name), sub.description, sub.tagList, channelCategories[sub.key].orEmpty())
+        ChannelFacts(listOf(sub.name) + links.of(sub.memberKey).map { it.name }, sub.description, sub.tagList, channelCategories[sub.key].orEmpty())
 
     /** The subscriptions [rule] matches, with the ones linked with them (ADR 0027), before any source narrowing. */
     public fun matching(rule: GroupRule): Set<SubKey> = expand(subscriptions.filter { rule.matches(factsOf(it)) }.map { it.key })
@@ -126,7 +126,7 @@ public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> {
     val categories = db.groups().observe().map { gs -> gs.any { RuleField.CATEGORIES in it.rule?.fields.orEmpty() } }.distinctUntilChanged()
         .flatMapLatest { needed -> if (needed) channelCategories() else flowOf(emptyMap()) }
     return combine(rows, db.subscriptions().observe(), db.extensions().observeInstalled(), linkRows(), categories) { r, s, e, (c, l), k ->
-        GroupedSubscriptions(r.groups, r.members, s, e, creatorLinks(c, l, s), r.bans, k, r.exclusions)
+        GroupedSubscriptions(r.groups, r.members, s, e, mediaLinks(c, l, s), r.bans, k, r.exclusions)
     }
 }
 
@@ -140,7 +140,7 @@ private fun categoriesByChannel(rows: List<CreatorCategory>): Map<SubKey, Set<St
 internal suspend fun Library.groupModel(): GroupedSubscriptions {
     val subs = db.subscriptions().list()
     return GroupedSubscriptions(
-        db.groups().list(), db.groups().listMembers(), subs, emptyList(), creatorLinks(db.creators().list(), db.creators().listMembers(), subs),
+        db.groups().list(), db.groups().listMembers(), subs, emptyList(), mediaLinks(db.mediaLinks().list(), db.mediaLinks().listMembers(), subs),
         db.groups().listBans(), categoriesByChannel(db.itemCategories().listByCreator()), db.groups().listExclusions(),
     )
 }

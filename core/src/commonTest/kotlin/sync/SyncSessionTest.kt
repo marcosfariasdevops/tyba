@@ -7,6 +7,15 @@ import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.core.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.core.library.addToMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.removeFromMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.renameMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.Tables
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
@@ -16,6 +25,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -102,6 +112,32 @@ class SyncSessionTest {
         connect(a, b, again)
         b.awaitCaughtUp()
         assertEquals(emptyList(), b.library.db.groups().listExclusions())
+        again.cut()
+    }
+
+    @Test fun aMediaLinkMadeOnOneDeviceReachesTheOtherWithItsMembersAndLeavesWithThem() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add("s0", "s1")
+        val manga = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "av", url = "http://m")
+        val id = a.library.newMediaLink(Subscription("yt", "s0", "s0").asMember(), Subscription("yt", "s1", "s1").asMember())
+        a.library.addToMediaLink(id, manga)
+        a.library.renameMediaLink(id, "Both")
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        val seen = b.library.mediaLinks().first().links.single()
+        assertEquals(id, seen.id)
+        assertEquals("Both", seen.name)
+        assertEquals(listOf("s0", "s1", "m1"), seen.members.map { it.member.refId })
+        assertEquals(listOf(true, true, false), seen.members.map { it.followed })
+        first.cut()
+
+        a.library.removeFromMediaLink(id, manga.key)
+        a.library.removeFromMediaLink(id, MemberKey("yt", SubscriptionKind.CHANNEL, "s1"))
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertTrue(b.library.mediaLinks().first().isEmpty())
         again.cut()
     }
 

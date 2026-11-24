@@ -50,7 +50,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.core.library.dismissLinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.core.library.matchIndex
 import io.gitlab.marcosfariasdev.tyba.core.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceOrder
@@ -107,7 +108,7 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
         text = {
             Column {
                 Text(stringResource(Res.string.match_suggested_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                error?.let { Text(stringResource(Res.string.creator_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 if (suggestions.isEmpty()) Text(stringResource(Res.string.match_suggested_none), Modifier.padding(top = Spacing.md))
                 else LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 420.dp)) {
                     items(suggestions, key = { it.key }) { s ->
@@ -115,7 +116,7 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
                             onLink = {
                                 scope.launch {
                                     try {
-                                        library.linkCreators(s.a.key, s.b.key)
+                                        library.newMediaLink(s.a.asMember(), s.b.asMember())
                                     } catch (e: IllegalArgumentException) {
                                         error = e.errorText()
                                     }

@@ -1,0 +1,21 @@
+<resources>
+    <string name="media_link_menu">添加到媒体关联…</string>
+    <string name="media_link_title">将 %1$s 关联到</string>
+    <string name="media_link_body">选择一个订阅，与它组成一个媒体关联。两者仍是订阅；列表将它们显示为一行。</string>
+    <string name="media_link_none">没有其他订阅可关联。</string>
+    <string name="media_link_failed">无法关联：%1$s</string>
+    <string name="media_link_open">打开媒体关联</string>
+    <string name="media_link_part_of">在媒体关联 %1$s 中</string>
+    <string name="media_link_sources">%1$d 个来源</string>
+    <string name="media_link_all_uploads">上传</string>
+    <string name="media_link_channels">成员</string>
+    <string name="media_link_open_channel">打开页面</string>
+    <string name="media_link_use_avatar">使用此头像</string>
+    <string name="media_link_unlink">从媒体关联中移除</string>
+    <string name="media_link_unlink_title">将 %1$s 从此媒体关联中移除？</string>
+    <string name="media_link_unlink_body">它的订阅仍保留。只剩一个成员的媒体关联会被移除。</string>
+    <string name="media_link_rename">重命名</string>
+    <string name="media_link_name">名称</string>
+    <string name="media_link_empty">尚无已知上传。下次刷新后显示。</string>
+    <string name="media_link_gone">此媒体关联已不存在。</string>
+</resources>

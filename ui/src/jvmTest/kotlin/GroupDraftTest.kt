@@ -9,7 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.linkCreators
+import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.core.library.asMember
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
@@ -97,7 +98,7 @@ class GroupDraftTest {
     fun linkedSubscriptionsGoTogether() {
         val pt = Subscription("peertube", "alice@pt", "alice")
         subs(lofi, pt)
-        runBlocking { library.linkCreators(lofi.key, pt.key) }
+        runBlocking { library.newMediaLink(lofi.asMember(), pt.asMember()) }
         val id = runBlocking { library.createGroup("Empty") }
         val d = draft(id)
         d.toggle(lofi.key)

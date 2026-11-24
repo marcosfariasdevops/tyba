@@ -28,17 +28,17 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * One copy of a video a linked creator posted on several sources (ADR 0040): its group ([groupKey]), its creator and whether
+ * One copy of a video a media link's channels posted on several sources (ADR 0040, 0071): its group ([groupKey]), its media link and whether
  * it is the copy shown ([preferred]); [preferredSource]/[preferredItemId] name the shown copy. Derived from the feed on each device.
  */
 @Entity(
     tableName = "feed_matches",
-    primaryKeys = ["source", "itemId"],
+    primaryKeys = ["linkId", "source", "itemId"],
     foreignKeys = [
         ForeignKey(FeedItem::class, ["source", "itemId"], ["source", "itemId"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(LinkedCreator::class, ["id"], ["linkId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(MediaLink::class, ["id"], ["linkId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("linkId"), Index("groupKey")],
+    indices = [Index("source", "itemId"), Index("groupKey")],
 )
 public data class FeedMatch(
     val source: String,
@@ -59,7 +59,7 @@ public interface MatchDao {
     public fun observe(): Flow<List<MatchedItem>>
     @Query("SELECT * FROM feed_matches") public suspend fun list(): List<FeedMatch>
     @Query(
-        "SELECT f.* FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey JOIN feed_items f ON f.source = o.source AND f.itemId = o.itemId " +
+        "SELECT DISTINCT f.* FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey JOIN feed_items f ON f.source = o.source AND f.itemId = o.itemId " +
             "WHERE m.source = :source AND m.itemId = :itemId AND NOT (o.source = :source AND o.itemId = :itemId)",
     )
     public suspend fun copiesOf(source: String, itemId: String): List<FeedItem>
@@ -126,34 +126,34 @@ public fun Library.sourceOrder(): Flow<List<String>> =
 
 internal suspend fun Library.sourceOrderNow(): List<String> = sourceOrder(prefValue(SourceOrderPref), db.extensions().idsByInstall())
 
-/** Stores [order] as the source order and picks every creator's copies again. */
+/** Stores [order] as the source order and picks every media link's copies again. */
 public suspend fun Library.setSourceOrder(order: List<String>) {
     set(SourceOrderPref, order.distinct())
     rematchAll()
 }
 
-/** Creator [id] plays its copies from [source] when it has one there; null follows the source order. */
-public suspend fun Library.setCreatorPreference(id: Long, source: String?) {
+/** Media link [id] plays its copies from [source] when it has one there; null follows the source order. */
+public suspend fun Library.setPreferredSource(id: Long, source: String?) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            db.creators().setPreferredSource(id, source)
+            db.mediaLinks().setPreferredSource(id, source)
             rematchCreators(listOf(id))
         }
     }
 }
 
-/** Rebuilds the match groups of every creator; a change to links, the source order or a sync batch calls it. */
+/** Rebuilds the match groups of every media link; a change to links, the source order or a sync batch calls it. */
 public suspend fun Library.rematchAll() {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             db.matches().deleteAll()
-            rematchCreators(db.creators().list().map { it.id })
+            rematchCreators(db.mediaLinks().list().map { it.id })
         }
     }
 }
 
 /** The tables whose rows decide match groups; a sync batch that touches one rebuilds them. */
-internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "linked_creators", "linked_members", "subscriptions", "settings", "extensions")
+internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "media_links", "media_link_members", "subscriptions", "settings", "extensions")
 
 /** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (ADR 0040). */
 internal suspend fun Library.rematchAfterSync(tables: Set<String>) {
@@ -167,23 +167,23 @@ internal suspend fun Library.rematchAfterSync(tables: Set<String>) {
     }
 }
 
-/** Rebuilds the groups of the creators [items] belong to; runs inside the caller's transaction. */
+/** Rebuilds the groups of the media links [items] belong to through a channel member; runs inside the caller's transaction. */
 internal suspend fun Library.rematchFor(items: List<FeedItem>) {
     if (items.isEmpty()) return
-    val linkOf = db.creators().listMembers().associate { SubKey(it.source, it.creatorId) to it.linkId }
-    if (linkOf.isEmpty()) return
-    rematchCreators(items.mapNotNull { linkOf[SubKey(it.source, it.creatorId)] }.distinct())
+    val linksOf = db.mediaLinks().listMembers().filter { it.kind == SubscriptionKind.CHANNEL }.groupBy({ it.key.subKey }, { it.linkId })
+    if (linksOf.isEmpty()) return
+    rematchCreators(items.flatMap { linksOf[SubKey(it.source, it.creatorId)].orEmpty() }.distinct())
 }
 
-/** Rebuilds the groups of creators [ids] from their feed items; runs inside the caller's transaction. */
+/** Rebuilds the groups of media links [ids] from their followed channels' feed items; runs inside the caller's transaction. */
 internal suspend fun Library.rematchCreators(ids: Collection<Long>) {
     if (ids.isEmpty()) return
     val order = sourceOrderNow()
     for (id in ids) {
         db.matches().deleteFor(id)
-        val creator = db.creators().get(id) ?: continue
-        val rows = matchGroups(db.creators().uploads(id)).flatMap { g ->
-            val shown = preferredCopy(g, order, creator.preferredSource)
+        val link = db.mediaLinks().get(id) ?: continue
+        val rows = matchGroups(db.mediaLinks().channelUploads(id)).flatMap { g ->
+            val shown = preferredCopy(g, order, link.preferredSource)
             val group = "$id:" + g[0].source + Char(31) + g[0].itemId
             g.map { FeedMatch(it.source, it.itemId, id, group, it === shown, shown.source, shown.itemId) }
         }
@@ -199,14 +199,15 @@ internal suspend fun Library.shareWithCopies(entry: HistoryEntry) {
 // why: copies are published within days of each other, so the newest uploads of each member are enough to find one
 private const val KNOWN_COPIES = 100
 
-/** Of [fresh] news, the [firstCopies]: a copy of a video the feed already has from the same creator is not news. */
+/** Of [fresh] news, the [firstCopies]: a copy of a video the feed already has from the same media link is not news. */
 internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedItem> {
     if (fresh.isEmpty()) return fresh
-    val members = db.creators().listMembers()
-    val linkOf = members.associate { SubKey(it.source, it.creatorId) to it.linkId }
+    // why: matching joins channels only (ADR 0071); a channel in several media links counts under its first one until step 3 of #149
+    val members = db.mediaLinks().listMembers().filter { it.kind == SubscriptionKind.CHANNEL }
+    val linkOf = members.groupBy({ it.key.subKey }, { it.linkId }).mapValues { (_, ids) -> ids.first() }
     val links = fresh.mapNotNull { linkOf[SubKey(it.source, it.creatorId)] }.toSet()
     if (links.isEmpty()) return fresh
-    val known = members.filter { it.linkId in links }.flatMap { db.feed().recent(it.source, it.creatorId, KNOWN_COPIES) }
+    val known = members.filter { it.linkId in links }.map { it.key.subKey }.distinct().flatMap { db.feed().recent(it.source, it.creatorId, KNOWN_COPIES) }
     return firstCopies(fresh, known) { linkOf[it] }
 }
 
@@ -217,7 +218,7 @@ private const val SUGGEST_ITEMS = 200
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> =
     combine(db.subscriptions().observe(), linkRows(), pref(DismissedLinksPref), feedChanges()) { subs, (c, m), dismissed, _ ->
-        Triple(subs, creatorLinks(c, m, subs), dismissed)
+        Triple(subs, mediaLinks(c, m, subs), dismissed)
     }.mapLatest { (subs, links, dismissed) ->
         val cache = HashMap<SubKey, List<FeedItem>>()
         suspend fun items(s: Subscription) = cache.getOrPut(s.key) { db.feed().recent(s.source, s.creatorId, SUGGEST_ITEMS) }

@@ -192,23 +192,21 @@ public fun linkPairKey(a: SubKey, b: SubKey): String {
 }
 
 /**
- * The pairs of [subscriptions] worth checking for a suggestion: different sources, [similarNames], allowed by the link rules
- * (not in one creator already, and no source shared by their creators, ADR 0027) and not in [dismissed] ([linkPairKey]s).
+ * The pairs of channel [subscriptions] worth checking for a suggestion: different sources, [similarNames], not in one media link
+ * already (ADR 0071) and not in [dismissed] ([linkPairKey]s).
  */
-public fun nameCandidates(subscriptions: List<Subscription>, links: CreatorLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
-    val bySub = subscriptions.associateBy { it.key }
+public fun nameCandidates(subscriptions: List<Subscription>, links: MediaLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
     // why: a series is not a creator; only channels are matched across sources
     val channels = subscriptions.filter { it.kind == SubscriptionKind.CHANNEL }
     val names = channels.map { normalizeText(it.name) }
     val compact = names.map { it.replace(" ", "") }
-    val sourcesOf = HashMap<SubKey, Set<String>>()
-    fun sources(k: SubKey) = sourcesOf.getOrPut(k) { links.siblings(k).mapNotNull { bySub[it]?.source }.toSet() + k.source }
+    val linksOf = channels.map { s -> links.of(s.memberKey).map { it.id }.toSet() }
     val out = ArrayList<Pair<Subscription, Subscription>>()
     for (i in channels.indices) for (j in i + 1 until channels.size) {
         val a = channels[i]
         val b = channels[j]
         if (a.source == b.source || !similarNormalizedNames(names[i], names[j], compact[i], compact[j])) continue
-        if (b.key in links.siblings(a.key) || sources(a.key).any { it in sources(b.key) }) continue
+        if (linksOf[i].any { it in linksOf[j] }) continue
         if (linkPairKey(a.key, b.key) in dismissed) continue
         out += a to b
     }

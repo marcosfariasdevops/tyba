@@ -98,9 +98,9 @@ public data class WatchStats(
     val days: List<Pair<LocalDate, Long>>,
 )
 
-/** [sessions] summed per channel, a linked creator's channels as one ([links]), and per day in [zone]. */
-public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: CreatorLinks = CreatorLinks.EMPTY): WatchStats {
-    fun creatorOf(s: WatchSession) = s.creatorId?.let { links.of(SubKey(s.source, it)) }
+/** [sessions] summed per channel, a media link's members as one under the oldest media link they are in ([links]), and per day in [zone]. */
+public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: MediaLinks = MediaLinks.EMPTY): WatchStats {
+    fun creatorOf(s: WatchSession) = s.creatorId?.let { links.of(SubKey(s.source, it)).firstOrNull() }
     val channels = sessions.groupBy { s -> creatorOf(s)?.id ?: (s.source to s.creatorId) }.map { (_, rows) ->
         val latest = rows.maxBy { it.startedAtMillis }
         val creator = creatorOf(latest)
@@ -117,5 +117,5 @@ public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: Creator
 /** Stats of [period], of the sessions [device] played (ADR 0039). */
 public fun Library.watchStats(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return combine(db.watchSessions().observeSince(since), creatorLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+    return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
 }
