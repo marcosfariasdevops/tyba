@@ -241,7 +241,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
-                val layout = if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
+                val layout = if (body.comic && ProtoVolumes.on) protoVolumesLayout(mainWidth) else if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
@@ -250,6 +250,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
         }
+        if (body.comic) ProtoVolumesBar(Modifier.align(Alignment.BottomCenter))
     }
 
     if (picking) series?.let { s -> DownloadChaptersSheet(route.source, s.id, s.title, downloadChapters) { picking = false } }
@@ -395,6 +396,7 @@ internal fun rememberSeriesBody(
 
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic lists every section instead ([comicSections]). */
 internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
+    if (b.comic && ProtoVolumes.on) return protoVolumes(layout)
     if (b.comic) return comicSections(b, layout, open)
     val sections = b.sections
     val section = b.section

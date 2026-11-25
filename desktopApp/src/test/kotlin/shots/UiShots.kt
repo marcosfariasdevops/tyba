@@ -212,6 +212,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     fun all() {
         // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
         Dispatchers.setMain(Dispatchers.Unconfined)
+        io.gitlab.marcosfariasdev.tyba.ui.ProtoVolumes.covers = (1..7).map { thumbs.thumb(it) }
+        for (v in 0..3) shot("proto-vol-$v") { io.gitlab.marcosfariasdev.tyba.ui.ProtoVolumes.variant = v; click("Browse"); click("Sections"); click("Comics"); card("Fixture Comic") }
+        for (v in 0..2) shot("proto-vol-$v-down") {
+            io.gitlab.marcosfariasdev.tyba.ui.ProtoVolumes.variant = v; click("Browse"); click("Sections"); click("Comics"); card("Fixture Comic")
+            onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(when (v) { 0 -> "Volume 5"; 1 -> "Ch. 28–38 · 11 chapters"; else -> "34" })); settle()
+        }
+        io.gitlab.marcosfariasdev.tyba.ui.ProtoVolumes.variant = 3
         shot("feed-auto")
         listOf(
             "feed-1" to FeedDensity(columns = 1), "feed-2" to FeedDensity(columns = 2), "feed-3" to FeedDensity(columns = 3),
