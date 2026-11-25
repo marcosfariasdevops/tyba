@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.extension.translate
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -115,7 +116,7 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
         val rest = CAPTION_LANGUAGES.filter { it !in picked }.sortedBy { displayLanguage(it) }
         for (code in picked + rest) {
             val on = code in picked
-            SwitchRow(displayLanguage(code), checked = on, enabled = !(on && picked.size == 1)) { now ->
+            SwitchRow(languageName(code), checked = on, enabled = !(on && picked.size == 1), leading = { LanguageFlag(code, height = 16.dp) }) { now ->
                 reading.set((if (now) picked + code else picked - code).joinToString(","))
             }
         }

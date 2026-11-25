@@ -74,4 +74,6 @@
     <string name="series_volume_per_group">Capítulos por grupo</string>
     <string name="series_selected">%1$d selecionados</string>
     <string name="series_selection_clear">Limpar seleção</string>
+    <string name="series_languages">Idiomas</string>
+    <string name="series_languages_default">Usar padrão</string>
 </resources>

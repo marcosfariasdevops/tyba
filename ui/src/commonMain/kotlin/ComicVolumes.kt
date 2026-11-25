@@ -266,7 +266,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
         else -> {
             items(v.chapters, key = { "${v.id}/${it.id}" }, contentType = { "chapter" }) { chapter ->
                 val play = chapter.toPlayItem(b.source)
-                ChapterRow(b, st, play, chapter.publishedAtMillis, chapter.group) { open(play) }
+                ChapterRow(b, st, play, chapter.publishedAtMillis, chapter.group, chapter.language) { open(play) }
             }
             if (v.more) item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
@@ -315,7 +315,7 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
 
 /** A chapter as a list row led by its number, dimmed and checked once read; its menu is the item menu of any row. */
 @Composable
-private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedAtMillis: Long?, group: String?, onClick: () -> Unit) {
+private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedAtMillis: Long?, group: String?, language: String?, onClick: () -> Unit) {
     val library = LocalPlayerUi.current.library
     val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
@@ -332,7 +332,8 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedA
     MediaRow(
         play, if (shelf != null && selecting) ({ shelf.toggle(play.itemId) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
-        meta = listOfNotNull(pageProgress(seen), publishedAtMillis?.let { relativeTime(it) }, group).joinToString(" · ").ifEmpty { null },
+        meta = listOfNotNull(language?.let(::languageName), group, pageProgress(seen), publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
+        metaLeading = language?.let { { LanguageFlag(it) } },
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         watched = read, downloaded = status.downloaded, creatorLink = false,
