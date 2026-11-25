@@ -12,6 +12,7 @@
     <string name="data_restore">Restaurar backup</string>
     <string name="data_restore_title">Restaurar backup?</string>
     <string name="data_restore_body">Feito em %1$s. Escolha o que restaurar.</string>
+    <string name="data_restore_hint">Escolha um arquivo de backup e depois o que restaurar dele</string>
     <string name="data_restore_confirm">Restaurar</string>
     <string name="data_auto">Backup automático</string>
     <string name="data_choose_folder">Escolher pasta</string>

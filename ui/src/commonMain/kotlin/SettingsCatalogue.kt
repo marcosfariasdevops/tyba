@@ -155,7 +155,7 @@ internal class Setting private constructor(
         val dataCategoryMode = add(SettingsSection.SUBSCRIPTIONS, Res.string.data_category_mode, searchOnly = Res.string.data_category_off_hint)
         val dataClearCategories = add(SettingsSection.SUBSCRIPTIONS, Res.string.data_clear_categories, Res.string.data_clear_categories_hint)
         val dataBackup = add(SettingsSection.BACKUP, Res.string.data_backup, Res.string.data_backup_hint)
-        val dataRestore = add(SettingsSection.BACKUP, Res.string.data_restore, Res.string.data_restore_body)
+        val dataRestore = add(SettingsSection.BACKUP, Res.string.data_restore, Res.string.data_restore_hint)
         val dataAuto = add(SettingsSection.BACKUP, Res.string.data_auto, searchOnly = Res.string.data_auto_hint)
         val dataAutoInterval = add(SettingsSection.BACKUP, Res.string.data_auto_interval, pref = AutoBackupIntervalPref)
         val dataAutoKeep = add(SettingsSection.BACKUP, Res.string.data_auto_keep, pref = AutoBackupKeepPref)
@@ -184,11 +184,11 @@ internal class Setting private constructor(
         val cacheReuseHeaders = add(SettingsSection.UPDATES_SMART, Res.string.cache_reuse_headers, Res.string.cache_reuse_headers_hint, pref = ReuseHeadersPref)
         val updatesRateLimit = add(SettingsSection.UPDATES_SMART, Res.string.updates_rate_limit, Res.string.updates_rate_limit_hint)
 
-        val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_hint)
+        val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_summary)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger, pref = SearchTriggerPref)
         val extInstalledTitle = add(SettingsSection.INSTALLED, Res.string.ext_installed_title)
         // why: a search key is edited on its extension's page, so a search for it opens the Installed list
-        val extSearchKey = add(SettingsSection.INSTALLED, Res.string.ext_search_key, searchOnly = Res.string.search_keys_hint)
+        val extSearchKey = add(SettingsSection.INSTALLED, Res.string.ext_search_key, searchOnly = Res.string.search_keys_summary)
         val sourceOrderTitle = add(SettingsSection.SOURCE_ORDER, Res.string.source_order_title, searchOnly = Res.string.source_order_hint)
         val extReposTitle = add(SettingsSection.REPOS, Res.string.ext_repos_title, Res.string.ext_no_repos)
         val extAddTitle = add(SettingsSection.AVAILABLE, Res.string.ext_add_title, Res.string.ext_add_hint)
