@@ -10,7 +10,9 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 import java.util.zip.ZipInputStream
 
 public data class ParsedImport(
@@ -144,17 +146,64 @@ public suspend fun Library.importNewPipe(bytes: ByteArray): ImportResult {
     return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 }
 
-/** Whether [name] is a Mihon backup (.tachibk or .proto.gz). Such a file goes through [previewMihon] and its mapping step, not [importFile]. */
+/** Whether [name] is a Mihon backup (.tachibk or .proto.gz). [openFile] sends such a file to [previewMihon] and its mapping step. */
 public fun isMihonBackup(name: String): Boolean = name.lowercase().let { it.endsWith(".tachibk") || it.endsWith(".proto.gz") }
 
-/** Which import file kinds [importFile] knows, chosen from the file name (and, for JSON, its content). */
+/** What a file the user picked turned out to be, from [Library.openFile]; the UI shows each one and decides nothing. */
 public sealed interface ImportOutcome {
+    /** Subscriptions were imported (OPML, Takeout, NewPipe, FreeTube). */
     public data class Imported(val result: ImportResult) : ImportOutcome
+    /** A Mihon backup, read and waiting for its mapping step (ADR 0087). */
+    public data class Mihon(val preview: MihonPreview) : ImportOutcome
+    /** A Tyba backup, read and checked, waiting for the user's picks. */
+    public data class Restore(val preview: RestorePreview) : ImportOutcome
+    /** An encrypted Tyba backup (ADR 0086): [unlock] it with its password. */
+    public class Locked internal constructor(private val library: Library, private val bytes: ByteArray) : ImportOutcome {
+        /** Reads the backup with [password]; a wrong password is [UnlockOutcome.WrongPassword], never an exception. */
+        public suspend fun unlock(password: String): UnlockOutcome = try {
+            UnlockOutcome.Opened(library.previewRestore(bytes, password))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: WrongBackupPassword) {
+            UnlockOutcome.WrongPassword
+        } catch (e: BackupRejected) {
+            UnlockOutcome.Rejected(e.errorText())
+        }
+    }
+    /** A file of a known kind that could not be read; [reason] is shown to the user. */
+    public data class Rejected(val reason: String) : ImportOutcome
+    /** Not a kind of file Tyba reads. */
     public data object Unknown : ImportOutcome
 }
 
+/** How unlocking a [ImportOutcome.Locked] backup went. */
+public sealed interface UnlockOutcome {
+    public data class Opened(val preview: RestorePreview) : UnlockOutcome
+    public data object WrongPassword : UnlockOutcome
+    public data class Rejected(val reason: String) : UnlockOutcome
+}
+
 /**
- * Imports a subscription file, choosing the parser from [name]'s extension.
+ * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz), an encrypted Tyba backup by its header,
+ * a Tyba backup by its gzip header, else a subscription export by its name ([importFile]). A file of a known kind that does not read is
+ * [ImportOutcome.Rejected]. Writes nothing except for an imported subscription file.
+ */
+public suspend fun Library.openFile(name: String, bytes: ByteArray): ImportOutcome = try {
+    when {
+        isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
+        isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
+        // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught by name above.
+        bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> ImportOutcome.Restore(previewRestore(bytes))
+        else -> importFile(name, bytes)
+    }
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    ImportOutcome.Rejected(e.errorText())
+}
+
+/**
+ * Imports a subscription file, choosing the parser from [name]'s extension; [ImportOutcome.Imported] or [ImportOutcome.Unknown].
  * why: a .json is NewPipe when it carries "app_version", otherwise FreeTube.
  */
 public suspend fun Library.importFile(name: String, bytes: ByteArray): ImportOutcome {

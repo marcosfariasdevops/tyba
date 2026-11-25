@@ -70,17 +70,12 @@ import io.gitlab.marcosfariasdev.tyba.core.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportOutcome
-import io.gitlab.marcosfariasdev.tyba.core.library.importFile
+import io.gitlab.marcosfariasdev.tyba.core.library.UnlockOutcome
+import io.gitlab.marcosfariasdev.tyba.core.library.openFile
 import io.gitlab.marcosfariasdev.tyba.core.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.core.library.MihonPreview
-import io.gitlab.marcosfariasdev.tyba.core.library.isMihonBackup
-import io.gitlab.marcosfariasdev.tyba.core.library.previewMihon
-import io.gitlab.marcosfariasdev.tyba.core.library.BackupRejected
 import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_BACKUP_SECTIONS
-import io.gitlab.marcosfariasdev.tyba.core.library.isEncryptedBackup
-import io.gitlab.marcosfariasdev.tyba.core.library.WrongBackupPassword
 import io.gitlab.marcosfariasdev.tyba.core.library.RestorePreview
-import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
@@ -106,7 +101,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     var backupPassword by remember { mutableStateOf<String?>(null) }
     var mihon by remember { mutableStateOf<MihonPreview?>(null) }
     var mihonResult by remember { mutableStateOf<MihonImportResult?>(null) }
-    var lockedFile by remember { mutableStateOf<ByteArray?>(null) }
+    var locked by remember { mutableStateOf<ImportOutcome.Locked?>(null) }
     val folderValue = rememberPref(library, AutoBackupFolderPref).value
     val lastValue = rememberPref(library, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
@@ -125,20 +120,25 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         }
     }
 
-    val importer = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
-        if (file != null && isMihonBackup(file.name)) scope.launch {
+    suspend fun show(o: ImportOutcome): String? = when (o) {
+        is ImportOutcome.Imported -> o.result.let { getString(Res.string.data_import_result, it.added, it.existing, it.groups, it.skipped) }
+        ImportOutcome.Unknown -> getString(Res.string.data_unknown_type)
+        is ImportOutcome.Rejected -> getString(Res.string.common_failed, o.reason)
+        is ImportOutcome.Mihon -> { mihon = o.preview; null }
+        is ImportOutcome.Restore -> { pendingRestore = o.preview; null }
+        is ImportOutcome.Locked -> { locked = o; null }
+    }
+    val open: (PlatformFile?) -> Unit = { file ->
+        if (file != null) scope.launch {
+            busy = true
             try {
-                mihon = library.previewMihon(file.readBytes())
+                show(library.openFile(file.name, file.readBytes()))?.let { notices.show(it) }
             } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                 notices.show(getString(Res.string.common_failed, e.errorText()))
-            }
-        } else if (file != null) launchOp {
-            when (val o = library.importFile(file.name, file.readBytes())) {
-                ImportOutcome.Unknown -> getString(Res.string.data_unknown_type)
-                is ImportOutcome.Imported -> o.result.let { getString(Res.string.data_import_result, it.added, it.existing, it.groups, it.skipped) }
-            }
+            } finally { busy = false }
         }
     }
+    val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         if (file != null) launchOp { file.writeString(library.exportOpml()); getString(Res.string.data_exported) }
     }
@@ -146,16 +146,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         val password = backupPassword.also { backupPassword = null }
         if (file != null) launchOp { file.write(library.exportBackup(backupSections, password)); getString(Res.string.data_backed_up) }
     }
-    val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
-        if (file != null) scope.launch {
-            try {
-                val bytes = file.readBytes()
-                if (isEncryptedBackup(bytes)) lockedFile = bytes else pendingRestore = library.previewRestore(bytes)
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) {
-                notices.show(getString(Res.string.common_failed, e.errorText()))
-            }
-        }
-    }
+    val restorePicker = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val folderPicker = rememberDirectoryPickerLauncher { dir ->
         if (dir != null) launchOp {
             library.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
@@ -178,13 +169,13 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         }
     }
     mihonResult?.let { MihonNotImportedDialog(it) { mihonResult = null } }
-    lockedFile?.let { bytes ->
-        BackupPasswordDialog({ lockedFile = null }) { password ->
-            try {
-                pendingRestore = library.previewRestore(bytes, password)
-                lockedFile = null
-                null
-            } catch (e: CancellationException) { throw e } catch (e: WrongBackupPassword) { getString(Res.string.data_restore_password_wrong) } catch (e: BackupRejected) { e.errorText() }
+    locked?.let { l ->
+        BackupPasswordDialog({ locked = null }) { password ->
+            when (val u = l.unlock(password)) {
+                is UnlockOutcome.Opened -> { pendingRestore = u.preview; locked = null; null }
+                UnlockOutcome.WrongPassword -> getString(Res.string.data_restore_password_wrong)
+                is UnlockOutcome.Rejected -> u.reason
+            }
         }
     }
     pendingRestore?.let { preview ->
