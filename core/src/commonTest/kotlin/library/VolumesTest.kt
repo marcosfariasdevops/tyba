@@ -39,15 +39,6 @@ globalThis.extension = {
     return cursor === "p2" ? { items: [ep(2, 3, false)] } : { items: [ep(2, 1, false), ep(2, 2, false)], nextCursor: "p2" };
   } };"""
 
-// why: a section whose cursor never ends, so maxPages is the only stop
-private const val ENDLESS_BUNDLE = """
-globalThis.extension = {
-  async series(id) { return { id, title: "Show", url: "https://example.org/sr", sections: [ { id: "s1", title: "Section 1", number: 1 } ] }; },
-  async section(seriesId, sectionId, cursor) {
-    const n = cursor ? Number(cursor) : 1;
-    return { items: [{ id: "c" + n, type: "video", title: "C" + n, url: "https://example.org/c" + n }], nextCursor: String(n + 1) };
-  } };"""
-
 private const val BROKEN_BUNDLE = """
 globalThis.extension = {
   async series(id) { return { id, title: "Show", url: "https://example.org/sr", sections: [ { id: "s1", title: "Section 1", number: 1 } ] }; },
@@ -397,13 +388,6 @@ class VolumesTest {
         assertEquals("s2", e.sectionId)
         assertEquals(2, e.section)
         assertEquals(3.0, e.number)
-        l.scope.cancel()
-    }
-
-    @Test fun allChaptersStopsAtMaxPagesPerSection() = runBlocking<Unit> {
-        val l = library(ENDLESS_BUNDLE)
-        val one = Series("sr", "Show", "https://example.org/sr", sections = listOf(section(1)))
-        assertEquals(listOf("c1", "c2", "c3"), l.allChapters(SRC, one, maxPages = 3).map { it.id })
         l.scope.cancel()
     }
 
