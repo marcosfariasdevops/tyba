@@ -54,4 +54,6 @@
     <string name="series_cover_too_large">That image is larger than 10 MB.</string>
     <string name="series_tag_empty">The source lists no works under this tag.</string>
     <string name="series_tag_open">Works tagged %1$s</string>
+    <string name="series_languages">Languages</string>
+    <string name="series_languages_default">Use default</string>
 </resources>

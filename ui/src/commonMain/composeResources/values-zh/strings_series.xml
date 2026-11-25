@@ -50,4 +50,6 @@
     <string name="series_cover_too_large">该图片超过 10 MB。</string>
     <string name="series_tag_empty">该来源在此标签下没有作品。</string>
     <string name="series_tag_open">标签为 %1$s 的作品</string>
+    <string name="series_languages">语言</string>
+    <string name="series_languages_default">使用默认设置</string>
 </resources>
