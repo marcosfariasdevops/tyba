@@ -199,7 +199,7 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
  * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
  * A [search] replaces the title with Material's search bar ([ScreenSearchBar]). [scroll] (from [rememberBarScroll], its [BarKind] matching the
  * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
- * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long.
+ * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long. A [subtitle] sits under a small bar's title.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -210,6 +210,7 @@ internal fun AppBar(
     search: SearchSpec? = null,
     scroll: BarScroll? = null,
     flexible: Boolean = false,
+    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val shell = LocalShell.current
@@ -225,7 +226,11 @@ internal fun AppBar(
     val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(0.dp)
     val titleContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle == null) Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
+            else Column {
+                Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
         }
     }

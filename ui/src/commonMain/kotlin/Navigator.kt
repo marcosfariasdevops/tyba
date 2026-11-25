@@ -108,6 +108,10 @@ internal class Navigator(
     fun openMediaLink(r: MediaLinkRoute) = open(r)
     fun openPlaylist(r: RemotePlaylistRoute) = open(r)
     fun openTag(r: TagRoute) = open(r)
+    // why: pushed over Browse, whose destination stays selected, so Back returns to it with its scroll
+    fun openBrowseSource(r: BrowseSourceRoute) = open(r)
+    fun openBrowseSection(r: BrowseSectionRoute) = open(r)
+    fun openBrowseResults(r: BrowseResultsRoute) = open(r)
 
     fun back() { stack.pop(); onStackChanged() }
 

@@ -1,0 +1,109 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSection
+import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSource
+import io.gitlab.marcosfariasdev.tyba.core.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedState
+import io.gitlab.marcosfariasdev.tyba.core.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Browse's type bar, a source's page and Manage shelves over a catalog state made by hand, so no extension has to run. */
+@OptIn(ExperimentalTestApi::class)
+class BrowseShelvesTest {
+    private val trending = CatalogSection("s1", "Trending", ContentType.VIDEO)
+    private val gaming = CatalogSection("s2", "Gaming", ContentType.VIDEO)
+    private val news = CatalogSection("s3", "News", ContentType.VIDEO)
+    private val tube = CatalogSource("a", setOf(ContentType.VIDEO), listOf(trending, gaming, news), null)
+    private val pinned = ShelfPin("a", "s1")
+
+    private fun view(pins: List<ShelfPin> = listOf(pinned), hidden: Boolean = false, toggled: MutableList<ShelfPin> = mutableListOf()) = CatalogView(
+        CatalogState(listOf(tube), listOf(ContentType.VIDEO), pins, hidden),
+        { pin -> MutableStateFlow(FeedState(listOf(SourcedItem("a", Item("i-${pin.sectionId}", ContentType.VIDEO, "Card of ${pin.sectionId}", "https://x/${pin.sectionId}"))), loading = false)) },
+        { toggled += it },
+        { _, _ -> },
+    )
+
+    private fun card(title: String) = hasContentDescription(title, substring = true)
+
+    private val env = ShelfEnv(400.dp, emptyList(), mapOf("a" to "Alpha"), emptyMap(), null) {}
+
+    @Test fun theTypeBarShowsOnlyTheTypesThatAreOffered() = runDesktopComposeUiTest(400, 800) {
+        val picked = mutableListOf<ContentType>()
+        setContent { TestHost(testLibrary()) { BrowseTypeBar(listOf(ContentType.VIDEO, ContentType.COMIC), ContentType.VIDEO, { picked += it }) } }
+        onNodeWithText("Videos").assertExists()
+        onNodeWithText("Comics").assertExists()
+        onNodeWithText("Music").assertDoesNotExist()
+        onNodeWithText("Live").assertDoesNotExist()
+        onNodeWithText("Comics").performClick()
+        assertEquals(listOf(ContentType.COMIC), picked)
+    }
+
+    @Test fun aSourcePageOpensPinnedSectionsAsShelvesAndListsTheRestAsChips() = runDesktopComposeUiTest(400, 800) {
+        val opened = mutableListOf<String>()
+        setContent { TestHost(testLibrary()) { SourcePageBody(view(), tube, rememberLazyGridState(), env) { opened += it } } }
+        onNodeWithText("Trending").assertExists()
+        onNode(card("Card of s1")).assertExists()
+        onNodeWithText("Gaming").assertExists()
+        onNode(card("Card of s2")).assertDoesNotExist()
+        onNodeWithText("News").assertExists()
+        onNodeWithText("Gaming").performClick()
+        assertEquals(listOf("s2"), opened)
+    }
+
+    @Test fun aSourcePageWithNothingPinnedSaysHowToPin() = runDesktopComposeUiTest(400, 800) {
+        setContent { TestHost(testLibrary()) { SourcePageBody(view(pins = emptyList()), tube, rememberLazyGridState(), env) {} } }
+        onNodeWithText("Pin a section to keep it open here and on Videos.").assertExists()
+        onNodeWithText("Trending").assertExists()
+    }
+
+    @Test fun aTypesHomeListsItsSourcesShelvesAndHowManyMoreCanBePinned() = runDesktopComposeUiTest(400, 800) {
+        setContent { TestHost(testLibrary()) { TypeHome(view(), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}, {}) } }
+        onNodeWithText("Sources").assertExists()
+        onNodeWithText("3 sections").assertExists()
+        onNode(card("Card of s1")).assertExists()
+        onNodeWithText("2 more sections you can pin").assertExists()
+        onNodeWithText("Manage shelves").assertExists()
+    }
+
+    @Test fun withExploreFeedsHiddenOnlyTheTilesAndTheMessageShow() = runDesktopComposeUiTest(400, 800) {
+        setContent { TestHost(testLibrary()) { TypeHome(view(pins = emptyList(), hidden = true), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}, {}) } }
+        onNodeWithText("Sources").assertExists()
+        onNodeWithText("Explore feeds are hidden. Search to find something to watch.").assertExists()
+        onNodeWithText("Manage shelves").assertDoesNotExist()
+    }
+
+    @Test fun manageShelvesPinsAndUnpinsFromTheRows() = runDesktopComposeUiTest(1000, 800) {
+        val toggled = mutableListOf<ShelfPin>()
+        setContent { TestHost(testLibrary(), shell = testShell(rail = true)) { ManageShelves(view(toggled = toggled), mapOf("a" to "Alpha"), emptyMap()) {} } }
+        onNodeWithText("Videos").assertExists()
+        onNodeWithText("Gaming").performClick()
+        onNodeWithText("Trending").performClick()
+        assertEquals(listOf(ShelfPin("a", "s2"), pinned), toggled)
+    }
+
+    @Test fun backFromASourcePageLeavesBrowseSelected() {
+        val stack = ListStack()
+        val nav = Navigator(stack, Overlays())
+        nav.select(Destination.Browse)
+        nav.openBrowseSource(BrowseSourceRoute("a"))
+        nav.openBrowseSection(BrowseSectionRoute("a", "s1"))
+        assertEquals(true, nav.highlighted(Destination.Browse))
+        nav.back()
+        assertEquals(BrowseSourceRoute("a"), stack.top)
+        nav.back()
+        assertEquals(Routes.BROWSE, stack.top)
+        assertEquals(true, nav.highlighted(Destination.Browse))
+    }
+}

@@ -8,9 +8,10 @@ class PushedRoutesTest {
     // why: an exhaustive `when` over the sealed marker, so a new PushedRoute stops this test compiling until it is listed
     private fun samples(): List<PushedRoute> = listOf(
         ChannelRoute("s", "c"), SeriesRoute("s", "id"), MediaLinkRoute(1), RemotePlaylistRoute("s", "p", "t"), TagRoute("s", "t", "Tag"),
+        BrowseSourceRoute("s"), BrowseSectionRoute("s", "x"), BrowseResultsRoute("s", "q"),
     ).onEach { r ->
         when (r) {
-            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute, is TagRoute -> Unit
+            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute, is TagRoute, is BrowseSourceRoute, is BrowseSectionRoute, is BrowseResultsRoute -> Unit
         }
     }
 
@@ -22,7 +23,9 @@ class PushedRoutesTest {
 
     @Test fun diagnosticsNamesAreTheRouteNamesWithoutIds() {
         assertEquals(
-            mapOf("ChannelRoute" to "channel", "SeriesRoute" to "series", "MediaLinkRoute" to "mediaLink", "RemotePlaylistRoute" to "remotePlaylist", "TagRoute" to "tag"),
+            mapOf("ChannelRoute" to "channel", "SeriesRoute" to "series", "MediaLinkRoute" to "mediaLink", "RemotePlaylistRoute" to "remotePlaylist", "TagRoute" to "tag",
+                "BrowseSourceRoute" to "browseSource", "BrowseSectionRoute" to "browseSection", "BrowseResultsRoute" to "browseResults",
+            ),
             pushedKinds.associate { it.type.simpleName.orEmpty() to it.name },
         )
     }
