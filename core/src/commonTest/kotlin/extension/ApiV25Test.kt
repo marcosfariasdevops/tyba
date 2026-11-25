@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 class ApiV25Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.25.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.30.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
     }
 
     // why: the shape API 1.24.0 bundles return; no bundle has to move to the new names

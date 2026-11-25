@@ -256,3 +256,14 @@ const contentLanguage: string;
 // new: interface ItemStats { views?: number | null; likes?: number | null; comments?: number | null }
 // Item gains: stats?: ItemStats | null; unavailable?: string | null
 ```
+
+## API 1.30.0 (additive)
+- `Series.tags` (`Tag`: `id`, `name`): the source's genres and tags with the ids it lists works by. When given, the host shows them as chips instead of `genres` ([ADR 0082](0082-series-tags.md)).
+- The bundle may implement `tagged(tagId, cursor)` -> `Page<Item>`: the works listed under the tag, a page at a time (series cards, `kind: "series"`). The host checks that it exists; without it a tag chip opens nothing.
+- No capability and no `minApi` bump: an older host ignores both.
+- TS lines (for `sdk/tyba.d.ts`):
+```ts
+// new: interface Tag { id: string; name: string }
+// Series gains: tags?: Tag[]
+// Extension gains: tagged?(tagId: string, cursor: string | null, source?: string): Promise<Page<Item>>
+```

@@ -306,7 +306,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                                 composable(Routes.FEED) {
                                     FeedScreen(
                                         library, onOpenSubscriptions = navigator::openSubscriptions,
-                                        onSearchSources = { q -> search.submit(q); navigator.showSearch() },
+                                        onSearchSources = { q -> search.submit(q, BrowsePlace.Home); navigator.showSearch() },
                                     )
                                 }
                                 composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
@@ -317,6 +317,10 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                                 composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
                                 composable<MediaLinkRoute> { entry -> MediaLinkScreen(library, entry.toRoute(), onBack = back) }
                                 composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
+                                composable<TagRoute> { entry -> TagScreen(library, entry.toRoute(), onBack = back) }
+                                composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(library, search, entry.toRoute(), onBack = back) }
+                                composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(library, search, entry.toRoute(), onBack = back) }
+                                composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(library, search, entry.toRoute(), onBack = back) }
                                 composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                 composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
                             }

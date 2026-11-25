@@ -41,12 +41,11 @@ class BrowseSearchTest {
             TestHost(library, shell = shell) {
                 val scope = rememberCoroutineScope()
                 session = remember { BrowseSession(library, scope) }
-                val ss = SearchSources(listOf(a, b), emptyMap(), mapOf("a" to "Alpha", "b" to "Beta"), "!", mapOf("a" to "al", "b" to "be"))
                 val keys = listOf("a", "b")
                 Column {
                     BrowseSearchBar(
-                        session, ss, rememberSearchBarState(),
-                        onQuery = { session.onType(it, ss.trigger, ss.keys, keys) },
+                        session, rememberSearchBarState(), "Search all sources", keys,
+                        onQuery = { session.onType(it, "!", mapOf("a" to "al", "b" to "be"), keys, keys) },
                         onSubmit = { submitted += it; session.submit(it) },
                     )
                 }
@@ -64,11 +63,10 @@ class BrowseSearchTest {
         openSearch()
         assertEquals(true, showing(hasContentDescription("Close search")))
         assertEquals(true, showing(hasText("cats")))
-        assertEquals(true, showing(hasText("Alpha")))
         onAllSetText().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()
         assertEquals(false, showing(hasContentDescription("Close search")))
-        assertEquals(false, showing(hasText("Alpha")))
+        assertEquals(false, showing(hasText("cats")))
     }
 
     @Test fun onACompactWindowPickingAPastSearchRunsItAndClosesTheView() = runDesktopComposeUiTest(400, 800) {
@@ -85,13 +83,12 @@ class BrowseSearchTest {
         browse(testShell(rail = true))
         openSearch()
         assertEquals(true, showing(hasText("cats")))
-        assertEquals(true, showing(hasText("Alpha")))
         // why: a docked dropdown has no back arrow, the bar keeps its place
         assertEquals(false, showing(hasContentDescription("Close search")))
         onNodeWithText("cats").performClick()
         waitForIdle()
         assertEquals(listOf("cats"), submitted.toList())
-        assertEquals(false, showing(hasText("Alpha")))
+        assertEquals(false, showing(hasContentDescription("Remove cats from search history")))
     }
 
     @Test fun closingWithoutSearchingPutsTheFieldBackToTheLastSearch() = runDesktopComposeUiTest(1000, 800) {
@@ -103,6 +100,11 @@ class BrowseSearchTest {
         onAllSetText().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()
         assertEquals("", session.query)
+    }
+
+    @Test fun theFieldSaysWhereItSearches() = runDesktopComposeUiTest(1000, 800) {
+        browse(testShell(rail = true))
+        assertEquals(true, showing(hasText("Search all sources")))
     }
 
     private fun ComposeUiTest.showing(m: androidx.compose.ui.test.SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
