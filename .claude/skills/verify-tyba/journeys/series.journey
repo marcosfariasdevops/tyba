@@ -2,7 +2,7 @@
 size desktop
 seed showcase
 click Browse
-click Sections
+click Fake Channel
 click Latest episodes
 expect-card Fixture Show
 expect-card Fixture Show · S2 E3

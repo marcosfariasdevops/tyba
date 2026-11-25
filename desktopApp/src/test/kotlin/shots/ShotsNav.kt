@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.shots
 
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -38,7 +36,7 @@ internal fun ComposeUiTest.tap(matcher: SemanticsMatcher, unmerged: Boolean, ind
 }
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.click(text: String) = tap(hasText(text) and hasClickAction(), false)
+internal fun ComposeUiTest.click(text: String, substring: Boolean = false) = tap(hasText(text, substring = substring) and hasClickAction(), false)
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.clickDesc(d: String) = tap(hasContentDescription(d), true)
@@ -100,9 +98,9 @@ internal fun ComposeUiTest.channel(tab: String? = null) { openSubscriptions(); c
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.search(query: String = "cats") { click("Browse"); type(query, submit = true) }
 
-/** The scope picker is the avatar group in the search field, labelled only by its click label. */
+/** Browse, a source's tile, then one of its sections: a chip on the source page while it is not pinned. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.chooseSources() = tap(SemanticsMatcher("opens the source picker") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Choose sources" }, false)
+internal fun ComposeUiTest.browseSection(source: String, section: String) { click("Browse"); click(source); pickChip(section) }
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.openMoreChips() { onAllNodes(hasTestTag("chips-more")).onFirst().performClick(); settle() }
