@@ -105,8 +105,8 @@ class BackupTest {
         assertEquals(src.mediaLinks().first().links.single().link.createdAtMillis, v.link.createdAtMillis)
     }
 
-    @Test fun backupFormatIsThree() = runTest {
-        assertEquals(3, BACKUP_VERSION)
+    @Test fun backupFormatIsFour() = runTest {
+        assertEquals(4, BACKUP_VERSION)
     }
 
     @Test fun aLinkWithAMemberWhoseSubscriptionIsNotInTheBackupStillRestoresWhole() = runTest {
@@ -150,7 +150,7 @@ class BackupTest {
     @Test fun anOlderBackupWithoutUploadGapDescriptionAndTagsKeepsTheLocalOnes() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music")))
-        lib.restoreBackup(gzip("""{"version":3,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}],"groups":[],"repos":[],"grants":[],"settings":{}}"""))
+        lib.restoreBackup(gzip("""{"version":3,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}],"groups":[],"repos":[],"grants":[],"settings":{}}"""), RestoreMode.REPLACE)
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals("A2", sub.name)
         assertEquals(86_400_000, sub.uploadGapMillis)
@@ -163,7 +163,7 @@ class BackupTest {
         GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
         val lib = testLibrary()
         fill(lib)
-        lib.restoreBackup(out.toByteArray())
+        lib.restoreBackup(out.toByteArray(), RestoreMode.REPLACE)
         assertTrue(lib.db.history().list().isEmpty())
     }
 
@@ -191,7 +191,7 @@ class BackupTest {
         src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
         val dst = testLibrary()
         fill(dst)
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(listOf("x"), dst.db.bookmarks().list().map { it.itemId })
     }
 
@@ -231,7 +231,7 @@ class BackupTest {
         dst.db.subscriptions().insertIgnore(listOf(Subscription("rss", "old", "Old")))
         dst.db.groups().insert(Group(name = "Old", position = 0))
         dst.db.settings().put(Setting("stale", "1"))
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(setOf("A", "B"), dst.db.subscriptions().list().map { it.name }.toSet())
         assertEquals(listOf("One", "Two", "All"), dst.db.groups().list().map { it.name })
         assertNull(dst.db.settings().get("stale"))
@@ -246,7 +246,7 @@ class BackupTest {
             FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
             FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
         ))
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })
         assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
     }

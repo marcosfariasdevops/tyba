@@ -28,6 +28,9 @@ public interface ExtensionDao {
     @Query("DELETE FROM grants WHERE extensionId = :extensionId") public suspend fun deleteGrantsOf(extensionId: String)
     @Query("DELETE FROM grants") public suspend fun deleteAllGrants()
     @Query("SELECT * FROM extension_store WHERE extensionId = :extensionId") public suspend fun storeOf(extensionId: String): List<StoredValue>
+    @Query("SELECT * FROM extension_store ORDER BY extensionId, `key`") public suspend fun listStore(): List<StoredValue>
+    @Query("DELETE FROM extension_store WHERE extensionId = :extensionId") public suspend fun deleteStoreOf(extensionId: String)
+    @Query("SELECT * FROM extensions ORDER BY name") public suspend fun list(): List<InstalledExtension>
     @Upsert public suspend fun putStore(value: StoredValue)
     @Query("DELETE FROM extension_store WHERE extensionId = :extensionId AND `key` = :key") public suspend fun removeStore(extensionId: String, key: String)
 }

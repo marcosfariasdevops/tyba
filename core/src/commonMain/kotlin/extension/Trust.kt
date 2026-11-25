@@ -195,8 +195,8 @@ internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo>
     RestoreRepo(r.url, fingerprint(presented), status)
 }
 
-/** Inside the restore transaction. Returns how many backup grants were dropped. */
-internal suspend fun Library.restoreTrust(dao: ExtensionDao, repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long): Int {
+/** Inside the restore transaction. Returns how many backup grants were dropped. [replace]: the local grants go first (ADR 0085). */
+internal suspend fun Library.restoreTrust(dao: ExtensionDao, repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long, replace: Boolean = true): Int {
     val offered = compareRepos(repos).associateBy { it.url }
     val keys = repos.associate { it.url to it.publicKey }
     for ((url, r) in offered) {
@@ -208,7 +208,7 @@ internal suspend fun Library.restoreTrust(dao: ExtensionDao, repos: List<BRepo>,
         }
         dao.insertRepos(listOf(Repo(url, keys.getValue(url), addedAtMillis)))
     }
-    dao.deleteAllGrants()
+    if (replace) dao.deleteAllGrants()
     var dropped = 0
     for (g in grants) {
         val domain = normalizeDomain(g.domain)
