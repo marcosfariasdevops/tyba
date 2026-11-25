@@ -15,11 +15,25 @@
     <string name="series_comments">%1$s 条评论</string>
     <string name="series_unavailable">不可用</string>
     <string name="series_unavailable_reason">不可用：%1$s</string>
-    <string name="series_download_volume">下载本卷</string>
-    <string name="series_download_all">下载全部章节</string>
     <string name="series_download_nothing">没有新内容可下载</string>
     <string name="series_download_failed">无法加入下载队列：%1$s</string>
     <plurals name="series_download_queued">
         <item quantity="other">已将 %1$d 个章节加入队列</item>
     </plurals>
+    <string name="series_download_pick">下载…</string>
+    <string name="series_download_title">下载章节</string>
+    <string name="series_download_which">章节</string>
+    <string name="series_download_unread">未读</string>
+    <string name="series_download_read">已读</string>
+    <string name="series_download_count">数量</string>
+    <string name="series_download_all_count">全部 %1$d</string>
+    <plurals name="series_download_summary">
+        <item quantity="other">%1$d 话 · 第 %2$s 话</item>
+    </plurals>
+    <string name="series_download_none">没有可下载的章节</string>
+    <string name="series_download_skipped">已下载的章节会被跳过</string>
+    <plurals name="series_download_confirm">
+        <item quantity="other">下载 %1$d 话</item>
+    </plurals>
+    <string name="series_download_load_failed">无法加载章节：%1$s</string>
 </resources>
