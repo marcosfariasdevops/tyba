@@ -12,7 +12,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -259,6 +262,29 @@ class VolumesTest {
         assertEquals(5.0, b.fromNumber)
         assertEquals(9.0, b.toNumber)
         assertEquals(listOf("One", "Two"), l.customVolumes(SRC, "sr").first().map { it.title })
+    }
+
+    @Test fun concurrentAddsGetDistinctPositions() = runTest {
+        val l = testLibrary()
+        repeat(5) { round ->
+            val sid = "sr$round"
+            withContext(Dispatchers.Default) { List(40) { i -> async { l.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
+            assertEquals((0..39).toList(), l.db.customVolumes().list(SRC, sid).map { it.position }.sorted())
+        }
+    }
+
+    @Test fun concurrentMovesAllLand() = runTest {
+        val l = testLibrary()
+        repeat(5) { round ->
+            val sid = "sr$round"
+            val ids = (1..40).map { "c$it" }
+            val a = l.addCustomVolume(SRC, sid, "A", itemIds = ids)
+            val b = l.addCustomVolume(SRC, sid, "B")
+            withContext(Dispatchers.Default) { ids.map { id -> async { l.moveToCustomVolume(SRC, sid, b.id, listOf(id)) } }.awaitAll() }
+            val stored = l.db.customVolumes().list(SRC, sid).associateBy { it.id }
+            assertEquals(ids.toSet(), stored.getValue(b.id).itemIds.toSet())
+            assertEquals(emptyList(), stored.getValue(a.id).itemIds)
+        }
     }
 
     @Test fun anAddedVolumeAfterADeleteTakesPositionAfterTheLast() = runTest {
