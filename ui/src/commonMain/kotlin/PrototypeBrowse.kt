@@ -141,7 +141,7 @@ private fun itemsOf(s: ProtoSection, n: Int = 10): List<PlayItem> {
         val square = s.type == ContentType.MUSIC
         PlayItem(
             "proto", "${s.id}/$i", s.type, ts[(i + seed) % ts.size], "https://example.com/${s.id}/$i", "c$i", cs[(i + seed) % cs.size],
-            (if (square) ProtoBrowse.squares else ProtoBrowse.thumbs)[(i + seed) % 8], if (s.type == ContentType.LIVE) null else (180L + i * 97),
+            (if (square) ProtoBrowse.squares else ProtoBrowse.thumbs)[(i + seed) % 8], if (s.type == ContentType.LIVE || s.type == ContentType.COMIC) null else (180L + i * 97),
         )
     }
 }
@@ -279,12 +279,12 @@ private fun VariantC(width: Dp) = Column(Modifier.fillMaxSize()) {
     val margin = LocalGridMargin.current
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.padding(vertical = Spacing.xs)) {
-        items(shelves, key = { "jump/" + it.id }) { s ->
+    OverflowChipRow(listOf(ChipSegment(shelves.map { s ->
+        RowChip("jump/" + s.id, false) {
             FilterChip(false, { scope.launch { state.animateScrollToItem(shelves.indexOf(s)) } }, { Text(s.title) },
                 leadingIcon = { Icon(typeIcon(s.type), null, Modifier.size(FilterChipDefaults.IconSize)) })
         }
-    }
+    }, collapseRank = 0, title = "Shelves")), Modifier.padding(vertical = Spacing.xs))
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 96.dp)) {
         items(shelves, key = { it.id }) { Shelf(it, width, showType = true) }
         item { MoreShelvesRow(protoSections.size - shelves.size) }
