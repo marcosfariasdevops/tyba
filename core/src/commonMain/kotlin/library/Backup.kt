@@ -4,6 +4,7 @@ import androidx.room.deferredTransaction
 import androidx.room.useReaderConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -55,7 +57,7 @@ public interface AutoBackupFolder {
     public suspend fun delete(name: String)
 }
 
-private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
+internal const val MAX_BACKUP_BYTES = 512 * 1024 * 1024
 
 public open class BackupRejected(message: String) : Exception(message)
 
@@ -453,14 +455,14 @@ private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /**
  * The [sections] of the library as a gzip backup (ADR 0085), encrypted with [password] when one is given (ADR 0086). Secrets need a password.
- * Throws [BackupRejected] when it is larger than a restore accepts.
+ * Throws [BackupRejected] when it is larger than a restore accepts (512 MB of JSON).
  */
 public suspend fun Library.exportBackup(sections: Set<BackupSection> = DEFAULT_BACKUP_SECTIONS, password: String? = null): ByteArray = exportBackup(sections, password, DEFAULT_KDF)
 
 internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password: String?, kdf: KdfParams): ByteArray {
     require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
     require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
-    val gzip = encodeBackup(readBackup(sections), MAX_BACKUP_BYTES)
+    val gzip = encodeBackup(readBackup(sections))
     return if (password == null) gzip else withContext(Dispatchers.Default) { encryptBackup(gzip, password, kdf) }
 }
 
@@ -474,16 +476,35 @@ private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = d
 
 private suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
 
-internal fun encodeBackup(backup: Backup, maxBytes: Int): ByteArray {
-    val bytes = json.encodeToString(Backup.serializer(), backup).encodeToByteArray()
-    if (bytes.size > maxBytes) throw BackupRejected("Backup is too large")
+@OptIn(ExperimentalSerializationApi::class)
+internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): ByteArray {
     val out = ByteArrayOutputStream()
-    GZIPOutputStream(out).use { it.write(bytes) }
+    GZIPOutputStream(out).use { gzip -> json.encodeToStream(Backup.serializer(), backup, LimitedStream(gzip, maxBytes)) }
     return out.toByteArray()
 }
 
+// why: the JSON streams into gzip, so a big library never sits in memory as one string; the cap still refuses what a restore would
+private class LimitedStream(private val target: java.io.OutputStream, private val maxBytes: Int) : java.io.OutputStream() {
+    private var written = 0L
+
+    override fun write(b: Int) {
+        count(1)
+        target.write(b)
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        count(len)
+        target.write(b, off, len)
+    }
+
+    private fun count(n: Int) {
+        written += n
+        if (written > maxBytes) throw BackupRejected("Backup is too large")
+    }
+}
+
 /** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0086). */
-internal fun decode(bytes: ByteArray, password: String? = null): DecodedBackup {
+internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = MAX_BACKUP_BYTES): DecodedBackup {
     val encrypted = isEncryptedBackup(bytes)
     if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
     val gzip = if (encrypted) decryptBackup(bytes, password!!) else bytes
@@ -494,7 +515,7 @@ internal fun decode(bytes: ByteArray, password: String? = null): DecodedBackup {
             while (true) {
                 val n = input.read(buf)
                 if (n < 0) break
-                if (out.size() + n > MAX_BACKUP_BYTES) throw BackupRejected("Backup is too large")
+                if (out.size() + n > maxBytes) throw BackupRejected("Backup is too large")
                 out.write(buf, 0, n)
             }
             out.toByteArray().decodeToString()

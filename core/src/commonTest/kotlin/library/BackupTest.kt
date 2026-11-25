@@ -223,6 +223,22 @@ class BackupTest {
         assertFailsWith<BackupRejected> { encodeBackup(backup, maxBytes = 10) }
     }
 
+    @Test fun aBackupOverTheOldCapEncodes() {
+        val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(65 * 1024 * 1024))))
+        var total = 0L
+        java.util.zip.GZIPInputStream(encodeBackup(backup).inputStream()).use { input ->
+            val buf = ByteArray(65536)
+            while (true) { val n = input.read(buf); if (n < 0) break; total += n }
+        }
+        assertTrue(total > 64L * 1024 * 1024)
+    }
+
+    @Test fun decodeRefusesAboveItsCap() {
+        assertEquals(512 * 1024 * 1024, MAX_BACKUP_BYTES)
+        val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(2 * 1024 * 1024))))
+        assertFailsWith<BackupRejected> { decode(encodeBackup(backup), maxBytes = 1 shl 20) }
+    }
+
     @Test fun rejectsBadInput() = runTest {
         val lib = testLibrary()
         fill(lib)
