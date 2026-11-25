@@ -36,7 +36,7 @@ public data class RefreshProgress(val done: Int, val total: Int)
 /** The refresh as the whole app sees it: whether a round runs, how far it got and, per source under heavy load, its channels done of due. */
 public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
 
-private class RefreshWrites(private val lib: Library, private val roundAt: Long = lib.clock()) {
+internal class RefreshWrites(private val lib: Library, private val roundAt: Long = lib.clock()) {
     private val lock = Mutex()
     private val items = ArrayList<FeedItem>()
     private val results = ArrayList<Triple<SubKey, Long, String?>>()
@@ -57,15 +57,21 @@ private class RefreshWrites(private val lib: Library, private val roundAt: Long 
         val subs = if (news == null || posting == null) lib.db.subscriptions().list() else emptyList()
         val channels = news ?: lib.newsChannels(subs).also { news = it }
         val notifying = posting ?: lib.notifyingChannels(subs).also { posting = it }
-        val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(lib.newUploadsAmong(items, channels))
-        lib.storeFeed(items) {
-            for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
+        // why: a failed batch must not be retried by every later write, and a removed subscription would fail the feed_items foreign key
+        try {
+            val existing = lib.db.subscriptions().list().mapTo(HashSet()) { SubKey(it.source, it.creatorId) }
+            val kept = items.filter { SubKey(it.source, it.creatorId) in existing }
+            val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(lib.newUploadsAmong(kept, channels))
+            lib.storeFeed(kept) {
+                for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
+            }
+            lib.recordUpdates(fresh, roundAt)
+            lib.announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
+        } finally {
+            items.clear()
+            results.clear()
+            rule.flushed()
         }
-        lib.recordUpdates(fresh, roundAt)
-        lib.announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
-        items.clear()
-        results.clear()
-        rule.flushed()
     }
 }
 
