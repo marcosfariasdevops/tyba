@@ -767,6 +767,7 @@ internal fun MediaRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     meta: String? = creatorLine(item),
+    metaLeading: (@Composable () -> Unit)? = null,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     progress: Float? = null,
@@ -811,7 +812,7 @@ internal fun MediaRow(
             modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
             supportingContent = if (meta == null && status == null) null else ({
                 Column {
-                    if (meta != null) Text(meta, Modifier.channelClick(item, creatorLink), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (meta != null) MetaLine(metaLeading) { Text(meta, Modifier.channelClick(item, creatorLink), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }),
@@ -829,11 +830,13 @@ internal fun MediaRow(
             if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
             Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                 Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (meta != null) Text(
-                    meta, Modifier.padding(top = Spacing.xs).channelClick(item, creatorLink),
-                    style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                if (meta != null) MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
+                    Text(
+                        meta, Modifier.channelClick(item, creatorLink),
+                        style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             trailing()
@@ -1037,3 +1040,10 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: Stri
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(label, maxLines = 1)
     }
+
+/** A row's meta text, with [leading] (a flag, say) before it when there is one. */
+@Composable
+private fun MetaLine(leading: (@Composable () -> Unit)?, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
+    if (leading == null) Box(modifier) { text() }
+    else Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) { leading(); text() }
+}

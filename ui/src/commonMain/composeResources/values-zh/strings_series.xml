@@ -70,4 +70,6 @@
     <string name="series_volume_per_group">每组章节数</string>
     <string name="series_selected">已选择 %1$d 项</string>
     <string name="series_selection_clear">取消选择</string>
+    <string name="series_languages">语言</string>
+    <string name="series_languages_default">使用默认设置</string>
 </resources>

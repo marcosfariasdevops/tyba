@@ -84,7 +84,8 @@ private val PRELUDE = """
   Object.defineProperties(globalThis, {
     http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
     contentLanguage: { value: String(h.contentLanguage()) },
-    readingLanguages: { value: Object.freeze(JSON.parse(h.readingLanguages())) },
+    // why: a refresh runs every followed series of a source through one runtime, so the list has to be read per call
+    readingLanguages: { get: () => Object.freeze(JSON.parse(h.readingLanguages())) },
     contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },
   });
   globalThis.__tybaCall = async (fn, args) => {
@@ -114,6 +115,13 @@ private class PendingResponses {
 
 public const val CALL_TIMEOUT_MILLIS: Long = 30_000
 
+// why: the JS awaits between host calls, so two calls at once on one runtime would see each other's override; the per-work calls run
+// alone today (callSource opens a runtime per call and a refresh runs its items in order)
+private class CallLanguages(val default: List<String>) {
+    @Volatile var current: List<String>? = null
+    fun now(): List<String> = current ?: default
+}
+
 public class ExtensionRuntime private constructor(
     public val manifest: Manifest,
     private val js: QuickJs,
@@ -124,6 +132,7 @@ public class ExtensionRuntime private constructor(
     public val sourceId: String? = null,
     private val images: ImagePrefs = ImagePrefs(),
     private val filter: ContentFilter = ContentFilter(),
+    private val languages: CallLanguages = CallLanguages(filter.readingLanguages),
 ) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
@@ -165,10 +174,11 @@ public class ExtensionRuntime private constructor(
     public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
     // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
     public suspend fun hasSeries(): Boolean = implements("series")
-    public suspend fun series(id: String): Series =
-        call<Series>("series", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
-    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null): Page<Item> =
-        call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js())
+    /** [languages]: the reading languages for this work (ADR 0089); null keeps the runtime's. */
+    public suspend fun series(id: String, languages: List<String>? = null): Series =
+        call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> =
+        call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
     // why: extensions before API 1.30.0 lack tagged; their tags open nothing
     public suspend fun hasTagged(): Boolean = implements("tagged")
     /** The works the source lists under tag [tagId] (API 1.30.0), a page at a time. */
@@ -199,13 +209,14 @@ public class ExtensionRuntime private constructor(
 
     private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
 
-    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement): T {
+    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement, languages: List<String>? = null): T {
         // why: with sources the source id is the last argument of every call, after the call's own (optional ones as null)
         val argv = lenientJson.encodeToString(args.toList() + listOfNotNull(sourceId?.let(::JsonPrimitive)))
         // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
         val out = withContext(dispatcher) {
             withTimeoutOrNull(callTimeoutMillis) {
                 try {
+                    this@ExtensionRuntime.languages.current = languages
                     js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
                 } catch (e: QuickJsInterruptedException) {
                     // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
@@ -213,10 +224,12 @@ public class ExtensionRuntime private constructor(
                 } catch (e: QuickJsException) {
                     if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
                     throw e
+                } finally {
+                    this@ExtensionRuntime.languages.current = null
                 }
             }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
-        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images).filteredBy(filter)) }
+        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images).filteredBy(if (languages == null) filter else filter.copy(readingLanguages = languages))) }
             .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
     }
 
@@ -251,6 +264,7 @@ public class ExtensionRuntime private constructor(
             val picked = defaults + settings.filterKeys { it in declared }
             val js = QuickJs.create(dispatcher)
             val responses = PendingResponses()
+            val languages = CallLanguages(filter.readingLanguages)
             try {
                 js.memoryLimit = MEMORY_LIMIT
                 js.evaluationTimeoutMillis = callTimeoutMillis
@@ -263,7 +277,7 @@ public class ExtensionRuntime private constructor(
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
                     function("contentLanguage") { contentLanguage }
-                    function("readingLanguages") { lenientJson.encodeToString(filter.readingLanguages) }
+                    function("readingLanguages") { lenientJson.encodeToString(languages.now()) }
                     function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
                     function("storeGet") { args -> store.get(args[0] as String) }
                     function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
@@ -274,7 +288,7 @@ public class ExtensionRuntime private constructor(
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
-                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images, filter)
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
             } catch (e: Throwable) {
                 js.close()
                 throw e

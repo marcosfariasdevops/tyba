@@ -11,6 +11,7 @@
     <string name="about_source">源代码</string>
     <string name="about_native">播放器与运行时</string>
     <string name="about_gradle">库</string>
+    <string name="about_assets">内置图像</string>
     <string name="crash_reports">崩溃报告</string>
     <string name="crash_reports_hint">仅保存在此设备上。除非你分享，否则不会发送任何内容</string>
     <string name="crash_reports_empty">没有崩溃报告</string>
