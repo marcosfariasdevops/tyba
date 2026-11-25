@@ -107,4 +107,20 @@ class ImportsTest {
         assertEquals(ImportOutcome.Unknown, lib.importFile("notes.txt", "garbage".encodeToByteArray()))
         assertEquals(ImportOutcome.Unknown, lib.importFile("noext", ByteArray(0)))
     }
+
+    @Test
+    fun newPipeJsonSkipsEntriesWithABadServiceId() {
+        val json = """{"subscriptions":[{"service_id":"x","url":"https://www.youtube.com/channel/UC9","name":"A"},{"service_id":{},"url":"https://www.youtube.com/channel/UC8","name":"B"},{"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"}]}"""
+        val p = parseNewPipeJson(json)
+        assertEquals(1, p.subs.size)
+        assertEquals(2, p.skipped)
+    }
+
+    @Test
+    fun newPipeZipRefusesAnOversizedDatabase() {
+        val bytes = ByteArrayOutputStream().also { o ->
+            ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("newpipe.db")); z.write(ByteArray(2048)); z.closeEntry() }
+        }.toByteArray()
+        assertFailsWith<BackupRejected> { parseNewPipeZip(bytes, 1024) }
+    }
 }

@@ -275,14 +275,13 @@ public class DownloadManager(
         if (moving || (limit != null && running.size >= limit)) return null
         val wifiOnly = library.pref(ArchiveWifiOnlyPref).first()
         val now = library.clock()
-        val e = dao.runnable(now).firstOrNull {
-            it.key !in running &&
-                !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())
-        } ?: return null
-        val r = e.copy(status = DownloadStatus.RUNNING)
-        dao.upsert(r)
-        running[r.key] = null
-        r
+        for (e in dao.runnable(now)) {
+            if (e.key in running || (e.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) continue
+            if (dao.markRunning(e.source, e.itemId) != 1) continue
+            running[e.key] = null
+            return e.copy(status = DownloadStatus.RUNNING)
+        }
+        null
     }
 
     internal suspend fun runNext(): Boolean {
@@ -299,6 +298,8 @@ public class DownloadManager(
     }
 
     private suspend fun process(e: DownloadEntry) {
+        // why: a pause between claim and the job's registration found no job to cancel, so the row is checked here
+        if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) return
         try {
             val dir = File(currentLocation().path).apply { mkdirs() }
             val base = fileBase(e)

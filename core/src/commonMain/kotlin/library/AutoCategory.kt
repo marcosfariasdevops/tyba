@@ -86,7 +86,7 @@ internal fun channelCategory(newestFirst: List<String>): String {
 public fun Library.feedCategories(): Flow<List<String>> = db.itemCategories().observeMostUsed()
 
 // why: categories and filings wait here and land in one transaction per batch; [cached] covers the ones not written yet
-private class CategoryWrites(private val lib: Library) {
+internal class CategoryWrites(private val lib: Library) {
     private val categories = LinkedHashMap<Pair<String, String>, ItemCategory>()
     private val filings = ArrayList<Pair<Subscription, String>>()
     private val rule = FlushRule()
@@ -107,15 +107,22 @@ private class CategoryWrites(private val lib: Library) {
 
     suspend fun flush() {
         if (categories.isEmpty() && filings.isEmpty()) return
-        lib.db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                lib.db.itemCategories().putAll(categories.values.toList())
-                for ((sub, category) in filings) if (lib.fileNow(sub, category)) filed++
+        // why: a failed batch must not be retried by every later flush, and a removed subscription would fail the group_members foreign key
+        try {
+            lib.db.useWriterConnection { tx ->
+                tx.immediateTransaction {
+                    lib.db.itemCategories().putAll(categories.values.toList())
+                    for ((sub, category) in filings) {
+                        if (lib.db.subscriptions().get(sub.source, sub.creatorId) == null) continue
+                        if (lib.fileNow(sub, category)) filed++
+                    }
+                }
             }
+        } finally {
+            categories.clear()
+            filings.clear()
+            rule.flushed()
         }
-        categories.clear()
-        filings.clear()
-        rule.flushed()
     }
 }
 

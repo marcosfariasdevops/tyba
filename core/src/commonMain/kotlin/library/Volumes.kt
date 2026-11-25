@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -88,13 +90,18 @@ public fun Library.customVolumes(source: String, seriesId: String): Flow<List<Cu
 /** Adds a volume at the end; [itemIds] are moved here (removed from the series' other volumes). Returns it, with a new unique id. */
 public suspend fun Library.addCustomVolume(source: String, seriesId: String, title: String, fromNumber: Double? = null, toNumber: Double? = null, itemIds: List<String> = emptyList()): CustomVolume {
     val dao = db.customVolumes()
-    val all = dao.list(source, seriesId)
-    val now = clock()
-    val moving = itemIds.toSet()
-    all.filter { v -> v.itemIds.any { it in moving } }.forEach { dao.upsert(it.copy(itemIds = it.itemIds.filter { id -> id !in moving }, updatedAtMillis = now)) }
-    val made = CustomVolume(source, seriesId, UUID.randomUUID().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
-    dao.upsert(made)
-    return made
+    // why: the read decides the writes (the next position, who loses the moved chapters); two calls at once must not read the same state
+    return db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val all = dao.list(source, seriesId)
+            val now = clock()
+            val moving = itemIds.toSet()
+            all.filter { v -> v.itemIds.any { it in moving } }.forEach { dao.upsert(it.copy(itemIds = it.itemIds.filter { id -> id !in moving }, updatedAtMillis = now)) }
+            val made = CustomVolume(source, seriesId, UUID.randomUUID().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
+            dao.upsert(made)
+            made
+        }
+    }
 }
 
 /** Saves a changed title or range (matched by source, seriesId, id). */
@@ -105,9 +112,13 @@ public suspend fun Library.moveToCustomVolume(source: String, seriesId: String, 
     val dao = db.customVolumes()
     val moving = itemIds.toSet()
     val now = clock()
-    for (v in dao.list(source, seriesId)) {
-        val next = if (v.id == volumeId) (v.itemIds + itemIds).distinct() else v.itemIds.filter { it !in moving }
-        if (next != v.itemIds) dao.upsert(v.copy(itemIds = next, updatedAtMillis = now))
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            for (v in dao.list(source, seriesId)) {
+                val next = if (v.id == volumeId) (v.itemIds + itemIds).distinct() else v.itemIds.filter { it !in moving }
+                if (next != v.itemIds) dao.upsert(v.copy(itemIds = next, updatedAtMillis = now))
+            }
+        }
     }
 }
 

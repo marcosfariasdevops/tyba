@@ -43,14 +43,18 @@ public data class SmartRules(
     public fun matcher(): SmartMatcher = SmartMatcher(this)
 }
 
-/** [SmartRules] with its regexes compiled once. */
+/** [SmartRules] with its regexes compiled once. An invalid regex (a stored rule can come from restore or sync unvalidated) matches nothing, negated or not. */
 public class SmartMatcher internal constructor(private val rules: SmartRules) {
+    // why: a stored rule can arrive by restore or sync without validate(); an invalid regex matches nothing, like GroupRule, so one bad playlist never fails a store
     private val title = rules.title.map { c ->
         val test: (String) -> Boolean = when (c.op) {
             TitleOp.CONTAINS -> { t -> t.contains(c.text, ignoreCase = true) }
             TitleOp.STARTS_WITH -> { t -> t.startsWith(c.text, ignoreCase = true) }
             TitleOp.ENDS_WITH -> { t -> t.endsWith(c.text, ignoreCase = true) }
-            TitleOp.REGEX -> Regex(c.text, RegexOption.IGNORE_CASE).let { r -> { t -> r.containsMatchIn(t) } }
+            TitleOp.REGEX -> {
+                val r = try { Regex(c.text, RegexOption.IGNORE_CASE) } catch (e: IllegalArgumentException) { null }
+                return@map { t: String -> r?.containsMatchIn(t) == true }
+            }
         }
         if (c.negate) { t: String -> !test(t) } else test
     }

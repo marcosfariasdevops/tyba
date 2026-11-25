@@ -225,9 +225,9 @@ internal fun trackerStatus(syncId: Int, status: Int): TrackStatus? = when (syncI
     else -> null
 }
 
-/** A Mihon score on Tyba's 1..100 scale; null for no score. */
+/** A Mihon score on Tyba's 1..100 scale; null for no score, NaN or infinity. */
 internal fun trackerScore(syncId: Int, score: Float): Int? {
-    if (score <= 0f) return null
+    if (!score.isFinite() || score <= 0f) return null
     // why: MyAnimeList and most trackers score 0-10, AniList (and any value over 10) is already on 100 points
     val points = if (syncId == 2 || score > 10f) score else score * 10f
     return points.roundToInt().coerceIn(1, 100)

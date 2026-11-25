@@ -8,7 +8,8 @@ internal class FakeHost(val dir: File, manifestsOn: Boolean = false) : DownloadH
     val fetched = mutableListOf<String>()
 
     override fun locations() = listOf(DownloadLocation(File(dir, "a").path), DownloadLocation(File(dir, "b").path, "SD"))
-    override fun unmetered() = !metered
+    var onUnmetered: () -> Unit = {}
+    override fun unmetered(): Boolean { onUnmetered(); return !metered }
     override val muxExtension = "mkv"
 
     override suspend fun mux(video: File, audio: File, out: File) {

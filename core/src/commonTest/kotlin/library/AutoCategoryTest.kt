@@ -50,6 +50,23 @@ class AutoCategoryTest {
     private suspend fun Library.groupOf(id: String) =
         db.groups().listMembers().filter { it.creatorId == id }.map { m -> db.groups().get(m.groupId)!!.name }
 
+    @Test fun aSubscriptionRemovedBeforeTheFlushIsNotFiled() = runBlocking<Unit> {
+        val l = library()
+        val a = Subscription("test.ext", "a", "a")
+        val b = Subscription("test.ext", "b", "b")
+        l.db.subscriptions().insertIgnore(listOf(a, b))
+        val w = CategoryWrites(l)
+        w.file(a, "Music")
+        w.file(b, "Music")
+        l.db.subscriptions().delete(b.source, b.creatorId)
+        w.flush()
+        assertEquals(1, w.filed)
+        assertEquals(listOf("Music"), l.groupOf("a"))
+        assertEquals(emptyList(), l.groupOf("b"))
+        w.flush()
+        assertEquals(1, w.filed)
+    }
+
     @Test fun offDoesNothing() = runBlocking<Unit> {
         val l = library(on = false)
         l.subWith("a", "Gaming")

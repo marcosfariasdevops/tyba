@@ -6,10 +6,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -91,20 +90,35 @@ public fun parseNewPipeJson(json: String): ParsedImport {
     var skipped = 0
     val subs = arr.mapNotNull { e ->
         val o = e as? JsonObject
-        val id = if (o?.get("service_id")?.jsonPrimitive?.int == 0) o.str("url")?.let { channelUrl.find(it)?.groupValues?.get(1) } else null
+        val id = if ((o?.get("service_id") as? JsonPrimitive)?.intOrNull == 0) o.str("url")?.let { channelUrl.find(it)?.groupValues?.get(1) } else null
         if (id == null) skipped++
         id?.let { yt(it, o?.str("name")) }
     }
     return ParsedImport(subs, skipped = skipped)
 }
 
-public fun parseNewPipeZip(bytes: ByteArray): ParsedImport {
+private const val NEWPIPE_DB_MAX_BYTES = 256L * 1024 * 1024
+
+public fun parseNewPipeZip(bytes: ByteArray): ParsedImport = parseNewPipeZip(bytes, NEWPIPE_DB_MAX_BYTES)
+
+internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
     val file = File.createTempFile("newpipe", ".db")
     try {
         ZipInputStream(bytes.inputStream()).use { z ->
             generateSequence { z.nextEntry }.firstOrNull { it.name == "newpipe.db" }
                 ?: throw IllegalArgumentException("newpipe.db not found in zip")
-            file.outputStream().use { z.copyTo(it) }
+            // why: a zip is untrusted input; one entry could expand to fill the disk
+            file.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = z.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxDbBytes) throw BackupRejected("newpipe.db is larger than 256 MB")
+                    out.write(buf, 0, n)
+                }
+            }
         }
         val uidToKey = HashMap<Long, SubKey>()
         val subs = mutableListOf<Subscription>()

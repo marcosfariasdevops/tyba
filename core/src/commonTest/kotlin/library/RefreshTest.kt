@@ -58,6 +58,23 @@ class RefreshTest {
 
     private suspend fun Library.sub(id: String): Subscription = db.subscriptions().list().first { it.creatorId == id }
 
+    @Test fun aSubscriptionRemovedBeforeTheFlushNeverPoisonsTheBuffer() = runBlocking<Unit> {
+        val lib = testLibrary()
+        val a = Subscription(SOURCE, "a", "A")
+        val b = Subscription(SOURCE, "b", "B")
+        lib.db.subscriptions().upsert(a)
+        lib.db.subscriptions().upsert(b)
+        val w = RefreshWrites(lib)
+        w.add(a, listOf(FeedItem(SOURCE, "ia", "a", "A", ContentType.VIDEO, "ta", "u")), null)
+        w.add(b, listOf(FeedItem(SOURCE, "ib", "b", "B", ContentType.VIDEO, "tb", "u")), null)
+        lib.db.subscriptions().delete(b.source, b.creatorId)
+        w.flush()
+        assertEquals(listOf("ia"), lib.db.feed().list().map { it.itemId })
+        assertNotNull(lib.db.subscriptions().get(SOURCE, "a")!!.lastRefreshMillis)
+        w.flush()
+        assertEquals(listOf("ia"), lib.db.feed().list().map { it.itemId })
+    }
+
     @Test fun sourceLimitStopsTheSourceWithoutFailing() = runBlocking<Unit> {
         val l = sourceLibrary { 429 }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1), Subscription(SOURCE, "ch2", "Two", addedAtMillis = 2)))
