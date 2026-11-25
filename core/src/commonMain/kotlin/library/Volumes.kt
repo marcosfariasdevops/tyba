@@ -113,18 +113,6 @@ public suspend fun Library.deleteCustomVolume(source: String, seriesId: String, 
 /** Deletes every own volume of the series ("Restore source volumes"). */
 public suspend fun Library.clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
 
-/** Every chapter of [series]: each section in order, walked page by page to its end (at most [maxPages] pages per section). Source errors propagate. */
-public suspend fun Library.allChapters(source: String, series: Series, maxPages: Int = 200): List<Item> {
-    val out = mutableListOf<Item>()
-    for (s in series.sections) {
-        val ref = EntryRef(series.id, series.title, s.id, s.number)
-        var cursor: String? = null
-        var pages = 0
-        do {
-            val page = sectionEntries(source, series.id, s.id, cursor)
-            out += page.items.map { if (it.entry?.sectionId.isNullOrEmpty() && it.entry != null) it.copy(entry = it.entry!!.copy(sectionId = s.id)) else it.withEntry(ref) }
-            cursor = page.nextCursor
-        } while (cursor != null && ++pages < maxPages)
-    }
-    return out
-}
+/** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
+public suspend fun Library.allChapters(source: String, series: Series): List<Item> =
+    series.sections.flatMap { s -> SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number)).toEnd().items }

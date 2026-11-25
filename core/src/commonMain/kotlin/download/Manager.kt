@@ -117,25 +117,10 @@ public class DownloadManager(
         kick()
     }
 
-    /** Every page of the section [ref] names, walked to its end. */
-    private suspend fun walkSection(source: String, ref: EntryRef): SectionWalk {
-        var walk = SectionWalk(library, source, ref).load()
-        // why: a source whose cursors cycle would otherwise walk forever
-        val seen = mutableSetOf<String>()
-        while (true) {
-            val from = walk.cursor ?: break
-            if (!seen.add(from)) break
-            val next = walk.more()
-            if (next.cursor == from) break
-            walk = next
-        }
-        return walk
-    }
-
     /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
     public suspend fun downloadSection(source: String, ref: EntryRef): Int {
         var queued = 0
-        for (item in walkSection(source, ref).items) {
+        for (item in SectionWalk(library, source, ref).toEnd().items) {
             if (!item.openable || !item.type.downloadable || dao.get(source, item.id) != null) continue
             download(item.toPlayItem(source))
             queued++
@@ -148,7 +133,7 @@ public class DownloadManager(
         val series = library.seriesInfo(source, seriesId).series
         val finished = library.db.history().list().filter { it.source == source && it.finished }.map { it.itemId }.toSet()
         val items = series.sections.flatMap { section ->
-            walkSection(source, EntryRef(seriesId, seriesTitle, section.id, section.number)).items
+            SectionWalk(library, source, EntryRef(seriesId, seriesTitle, section.id, section.number)).toEnd().items
         }
         return items.filter { it.openable }.distinctBy { it.id }.map {
             SeriesChapter(it.toPlayItem(source), it.id in finished, dao.get(source, it.id) != null)
