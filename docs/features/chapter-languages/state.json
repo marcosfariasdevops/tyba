@@ -4,8 +4,7 @@
       "status": "in progress"
     },
     "001.2": {
-      "reason": "npx svgo/svg2vectordrawable denied; switch to PNG via librsvg",
-      "status": "blocked"
+      "status": "in progress"
     },
     "002.1": {
       "status": "planned"
