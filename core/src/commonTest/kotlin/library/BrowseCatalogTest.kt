@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -286,5 +287,49 @@ class BrowseCatalogTest {
         assertTrue(f.state.loading)
         assertEquals(listOf(ContentType.VIDEO), f.state.types)
         assertEquals(listOf("1"), f.catalog.shelf(ShelfPin("a", "a1")).value.items.map { it.item.id })
+    }
+
+    @Test fun loadingEndsOnceEverySourceAndFirstPageHasAnswered() = runTest {
+        val f = CatalogFx(this)
+        f.silent += "slow"
+        for (k in listOf("a", "b")) {
+            f.sections[k] = listOf(catSec("s"))
+            f.pages[Triple(k, "s", null)] = Page(listOf(catItem("1")))
+        }
+        f.catalog.show(listOf(catSource("a"), catSource("b")))
+        runCurrent()
+        assertFalse(f.state.loading)
+        f.catalog.show(listOf(catSource("a"), catSource("b"), catSource("slow")))
+        runCurrent()
+        assertTrue(f.state.loading)
+        f.catalog.show(listOf(catSource("a"), catSource("b")))
+        runCurrent()
+        assertFalse(f.state.loading)
+    }
+
+    @Test fun aRetriedPageGoesAfterThePagesAlreadyQueuedOfItsSource() = runTest {
+        val asked = mutableListOf<String>()
+        val gate = CompletableDeferred<Unit>()
+        var failedOnce = false
+        val catalog = BrowseCatalog(
+            backgroundScope,
+            { (1..5).map { catSec(('a' + it - 1).toString()) } },
+            { _, sec, _ ->
+                asked += sec
+                when {
+                    sec == "a" && !failedOnce -> { failedOnce = true; error("boom") }
+                    sec == "a" -> Page(listOf(catItem("1")))
+                    else -> { gate.await(); Page(listOf(catItem(sec))) }
+                }
+            },
+        )
+        catalog.show(listOf(catSource("x")))
+        runCurrent()
+        assertEquals(listOf("a", "b", "c"), asked)
+        catalog.section("x", "a").loadMore()
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("a", "b", "c", "a", "d", "e"), asked)
     }
 }
