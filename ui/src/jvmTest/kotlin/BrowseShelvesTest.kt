@@ -15,6 +15,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -105,5 +108,18 @@ class BrowseShelvesTest {
         nav.back()
         assertEquals(Routes.BROWSE, stack.top)
         assertEquals(true, nav.highlighted(Destination.Browse))
+    }
+
+    @Test fun beforeAnyTypeIsKnownTheHomeShowsSkeletonsAndFailedSourcesNotNothing() = runDesktopComposeUiTest(400, 800) {
+        val failed = CatalogSource("b", emptySet(), null, "HTTP 400")
+        val pending = CatalogSource("c", emptySet(), listOf(CatalogSection("x", "Untyped", null)), null)
+        var state by mutableStateOf(CatalogState(listOf(failed, pending), emptyList(), emptyList(), hidden = false, loading = true))
+        val bEnv = ShelfEnv(400.dp, emptyList(), mapOf("b" to "Beta"), emptyMap(), null) {}
+        setContent { TestHost(testLibrary()) { HomeLoading(state, bEnv) { androidx.compose.material3.Text("Nothing to explore") } } }
+        onNodeWithText("Could not load: Beta: HTTP 400").assertExists()
+        onNodeWithText("Nothing to explore").assertDoesNotExist()
+        state = state.copy(loading = false)
+        waitForIdle()
+        onNodeWithText("Nothing to explore").assertExists()
     }
 }

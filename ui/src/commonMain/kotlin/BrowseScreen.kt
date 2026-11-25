@@ -274,14 +274,13 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 actionLabel = stringResource(Res.string.browse_open_extensions), onAction = { shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
             )
             feedable.isEmpty() -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none))
-            view == null -> LoadingBar(true)
+            view == null -> Column { repeat(2) { SkeletonShelf(env) } }
             type == null -> {
-                val loading = view.state.sources.any { it.sections == null && it.error == null }
-                LoadingBar(loading)
-                if (!loading) EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none))
+                LoadingBar(view.state.loading)
+                HomeLoading(view.state, env) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
             }
             else -> {
-                LoadingBar(view.state.sources.any { it.sections == null && it.error == null })
+                LoadingBar(view.state.loading)
                 TypeHome(view, type, session.homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, { managing = true })
             }
         }
