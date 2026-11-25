@@ -22,7 +22,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -563,14 +565,18 @@ private fun <W> BackupTable<W>.presentFrom(element: JsonElement): Present<W> = P
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
 
 public fun backupFileName(nowMillis: Long): String =
-    "tyba-backup-${fileStamp.format(Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()))}.json.gz"
+    "tyba-backup-${fileStamp.format(Instant.ofEpochMilli(nowMillis).atOffset(ZoneOffset.UTC))}Z.json.gz"
 
-private val autoBackupName = Regex("""tyba-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json\.gz""")
+private val autoBackupName = Regex("""tyba-backup-(\d{4}-\d{2}-\d{2}-\d{4})(Z?)\.json\.gz""")
 
 /** The files of [names] that [backupFileName] could have written and are older than the newest [keep]. */
-internal fun backupsToPrune(names: List<String>, keep: Int): List<String> =
-    // why: the stamp is year-first and zero-padded, so name order is time order
-    names.filter { autoBackupName.matches(it) }.sortedDescending().drop(keep)
+internal fun backupsToPrune(names: List<String>, keep: Int, zone: ZoneId = ZoneId.systemDefault()): List<String> =
+    // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
+    names.mapNotNull { name ->
+        val m = autoBackupName.matchEntire(name) ?: return@mapNotNull null
+        val stamp = LocalDateTime.parse(m.groupValues[1], fileStamp)
+        name to (if (m.groupValues[2] == "Z") stamp.toInstant(ZoneOffset.UTC) else stamp.atZone(zone).toInstant())
+    }.sortedWith(compareByDescending<Pair<String, Instant>> { it.second }.thenByDescending { it.first }).drop(keep).map { it.first }
 
 /**
  * Writes a backup of the auto-backup sections into [folder] when one is set and the interval has passed, then deletes the copies beyond

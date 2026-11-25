@@ -280,7 +280,7 @@ class BackupTest {
         assertFalse(lib.autoBackupIfDue(folder))
         now += 1
         assertTrue(lib.autoBackupIfDue(folder))
-        assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.json\\.gz")) })
+        assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}Z\\.json\\.gz")) })
         lib.set(AutoBackupIntervalPref, AutoBackupInterval.HOURS_6)
         now += AutoBackupInterval.HOURS_6.millis
         assertTrue(lib.autoBackupIfDue(folder))
@@ -359,6 +359,22 @@ class BackupTest {
         val names = listOf("tyba-backup-2026-01-02-1200.json.gz", "x.txt", "tyba-backup-2026-01-03-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz")
         assertEquals(listOf("tyba-backup-2026-01-02-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz"), backupsToPrune(names, 1))
         assertEquals(emptyList(), backupsToPrune(names, 30))
+    }
+
+    @Test fun backupFileNamesAreUtc() {
+        assertEquals("tyba-backup-1970-01-01-0000Z.json.gz", backupFileName(0))
+    }
+
+    @Test fun pruningReadsOldNamesInTheDeviceZoneAndNewOnesAsUtc() {
+        val berlin = java.time.ZoneId.of("Europe/Berlin")
+        val old = "tyba-backup-2026-07-01-1400.json.gz"
+        val new = "tyba-backup-2026-07-01-1300Z.json.gz"
+        assertEquals(listOf(old), backupsToPrune(listOf(old, new), 1, berlin))
+        val ny = java.time.ZoneId.of("America/New_York")
+        val early = "tyba-backup-2026-11-01-0530Z.json.gz"
+        val late = "tyba-backup-2026-11-01-0645Z.json.gz"
+        assertEquals(listOf(early), backupsToPrune(listOf(early, late), 1, ny))
+        assertEquals(emptyList(), backupsToPrune(listOf("notes.txt", "tyba-backup-old.json.gz"), 0, ny))
     }
 
     private fun chapter(id: String, path: String?, done: Int = 4, count: Int? = 4) = DownloadEntry(
