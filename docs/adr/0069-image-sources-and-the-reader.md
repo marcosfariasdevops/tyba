@@ -30,6 +30,17 @@ Some sources publish works made of images: manga, manhwa and webtoons, comics. A
 - **Chrome.** M3 overlays: a top app bar (work, chapter) and a bottom bar (page slider, previous and next chapter, reading settings). Tapping the middle of the page shows and hides them ([0050](0050-material-overlays.md)). On desktop, the arrow keys, Page Up/Down and the wheel work as well.
 - **Flow.** The next pages preload, and the next chapter's first pages preload near the end. After the last page comes the next chapter, through `nextEntry`.
 
+### Details added after comparing with Mihon's reader (2026-11-25, #155)
+The [comparison](../research/mihon-reader-comparison.md) found eight cheap features the reader lacked. They add to the decisions above and contradict none.
+- **Chapter transition page.** The page after the last one names the chapter just finished and the next one. When the entry numbers skip it warns "2 chapters missing" (from `EntryRef.number`) and waits for a tap on Read next instead of moving on by itself; at the end of the work it says there is no next chapter. Going back past the first page shows the same for the previous chapter.
+- **Page chip.** A small "7 / 20" stays on screen while the bars are hidden (a setting, on by default).
+- **Page errors.** A page that fails to load shows Retry and Open in browser, not a blank.
+- **Zoom start and fit.** A paged page wider than the window once fitted opens at the reading side (automatic), or left, centre or right as chosen. Fit gains "original size" next to screen, width and height.
+- **Reading surface.** The background is black (default), white, gray or follows the theme. The screen stays on while a chapter is open, under the playback "keep awake" setting.
+- **Preload obeys the data saver.** With network images blocked, nothing preloads beyond what is on screen.
+- **Tap zones.** The edge zones stay; a setting inverts them and another turns them off (keys and the slider still work). In vertical mode the top and bottom thirds scroll by about three quarters of the viewport, as Space and Page Up/Down do.
+- **Skip read chapters** (off by default). The next chapter after the last page passes over chapters already finished in history.
+
 ### Libraries
 - **Coil 3** loads the images. It is already in the app, and through `coil-network-ktor3` it goes through the proxy and DNS-over-HTTPS ([0024](0024-proxy-and-dns-over-https.md)) and sends the chapter's headers.
 - **Paged modes** use Compose Foundation's `HorizontalPager` (`reverseLayout` for right to left) with **zoomimage** (`io.github.panpf.zoomimage:zoomimage-compose-coil3`, Apache-2.0).
@@ -41,6 +52,7 @@ Some sources publish works made of images: manga, manhwa and webtoons, comics. A
 
 ### Left for later
 - Chapter downloads (N images per chapter) got their own issue and are done: see [0079](0079-comic-chapter-downloads.md).
+- The rest of the Mihon comparison (Tier B and C) is listed in [deferred](../features/reader-mihon/deferred.md).
 - Animated GIF and WebP show their first frame on desktop, where Coil only animates on Android.
 - AVIF and JPEG XL do not decode on desktop (Skiko 0.150.2). Such a page shows "This image format is not supported here".
 
