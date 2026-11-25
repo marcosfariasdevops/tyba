@@ -221,7 +221,7 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
                 db.trackerRecords().upsertAll(m.tracking.map { t ->
                     TrackerRecord(
                         w.source, w.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
-                        t.status, t.score.toDouble(), t.lastChapterRead.toDouble(), t.totalChapters,
+                        t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
                         trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
                     )
                 })

@@ -146,6 +146,32 @@ class MihonImportTest {
         assertTrue(requests.isEmpty())
     }
 
+    @Test fun aNanScoreCountsAsNoScore() = runTest {
+        val l = library()
+        val p = l.previewMihon(
+            tachibk {
+                message(1) {
+                    varint(1, 1001)
+                    string(2, "/manga/nan")
+                    string(3, "Nan")
+                    message(18) {
+                        varint(1, 1)
+                        varint(2, 11)
+                        varint(9, 1)
+                        float(8, Float.NaN)
+                        string(5, "Nan")
+                        varint(100, 99)
+                    }
+                }
+                message(101) { string(1, "Manga Site"); varint(2, 1001) }
+            },
+        )
+        val r = l.importMihon(p, l.mapping(p))
+        assertEquals(1, r.added)
+        assertNull(l.db.tracked().get("ms.ext", "nan")!!.score)
+        assertEquals(0.0, l.db.trackerRecords().forWork("ms.ext", "nan").single().score)
+    }
+
     @Test fun importIsAMerge() = runTest {
         val l = library()
         val p = l.preview()
