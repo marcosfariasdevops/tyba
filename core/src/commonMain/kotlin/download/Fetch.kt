@@ -23,7 +23,7 @@ private const val RESTART = -1L
  * Downloads [url] into [part], resuming from part's current length with a Range request, but only when it can prove
  * the server serves the same file: the full size is kept in [totalFile] and must match the response's Content-Range.
  * Otherwise (no sidecar, 416 with another size, a different range or total) it restarts from byte 0.
- * Sends [headers] (Streams.playerHeaders). Returns the final length. Throws IOException on an HTTP error.
+ * Sends [headers] (Streams.playerHeaders). Returns the final length. Throws IOException on an HTTP error or a body shorter than announced; the part file stays for the retry.
  * Cancellation leaves [part] as is, so the next call resumes.
  */
 public suspend fun fetchTo(
@@ -73,7 +73,9 @@ public suspend fun fetchTo(
                     }
                 }
             }
-            part.length()
+            val have2 = part.length()
+            if (total != null && have2 < total) throw java.io.IOException("Download cut short: $have2 of $total bytes")
+            have2
         }
         if (r != RESTART) return r
     }
