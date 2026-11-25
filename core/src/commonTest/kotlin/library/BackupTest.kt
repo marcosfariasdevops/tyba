@@ -125,6 +125,39 @@ class BackupTest {
         assertTrue(dst.mediaLinks().first().isEmpty())
     }
 
+    @Test fun restoreOverALibraryKeepsUploadGapDescriptionAndTags() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive", lastRefreshMillis = 3)))
+        lib.restoreBackup(lib.exportBackup())
+        val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
+        assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("about", sub.description)
+        assertEquals("music\nlive", sub.tags)
+        assertEquals(3, sub.lastRefreshMillis)
+    }
+
+    @Test fun aBackupRestoresUploadGapDescriptionAndTagsOnAnEmptyLibrary() = runTest {
+        val src = testLibrary()
+        src.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive")))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        val sub = dst.db.subscriptions().get(a.source, a.creatorId)!!
+        assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("about", sub.description)
+        assertEquals("music\nlive", sub.tags)
+    }
+
+    @Test fun anOlderBackupWithoutUploadGapDescriptionAndTagsKeepsTheLocalOnes() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music")))
+        lib.restoreBackup(gzip("""{"version":3,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}],"groups":[],"repos":[],"grants":[],"settings":{}}"""))
+        val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
+        assertEquals("A2", sub.name)
+        assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("about", sub.description)
+        assertEquals("music", sub.tags)
+    }
+
     @Test fun restoresBackupWithoutHistoryKey() = runTest {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
