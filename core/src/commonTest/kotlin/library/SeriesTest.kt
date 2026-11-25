@@ -348,9 +348,9 @@ class SeriesTest {
         to.scope.cancel()
     }
 
-    @Test fun anOlderBackupWithoutKindReadsAsChannel() = runBlocking<Unit> {
-        val old = """{"version":1,"createdAtMillis":1,"subscriptions":[{"source":"$SOURCE","creatorId":"c","name":"Old"}],"groups":[],"repos":[],"grants":[],"settings":{},
-            "history":[{"source":"$SOURCE","itemId":"h","type":"VIDEO","title":"H","url":"u","lastWatchedAtMillis":1}]}"""
+    @Test fun aSubscriptionWithoutKindReadsAsChannel() = runBlocking<Unit> {
+        val old = """{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY"],"tables":{"subscriptions":[{"source":"$SOURCE","creatorId":"c","name":"Old"}],
+            "history":[{"source":"$SOURCE","itemId":"h","type":"VIDEO","title":"H","url":"u","lastWatchedAtMillis":1}]}}"""
         val bytes = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(old.encodeToByteArray()) } }.toByteArray()
         val l = library()
         l.restoreBackup(bytes)

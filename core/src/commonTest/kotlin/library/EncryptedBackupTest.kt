@@ -65,7 +65,7 @@ class EncryptedBackupTest {
         assertFailsWith<IllegalArgumentException> { src.exportBackup(DEFAULT_BACKUP_SECTIONS, "short") }
         val preview = testLibrary().previewRestore(src.exportBackup(DEFAULT_BACKUP_SECTIONS, pw, fast), pw)
         assertFalse(BackupSection.SECRETS in preview.sections)
-        assertNull(preview.backup.secrets)
+        assertTrue(preview.backup.tables.none { it.table.name == "secrets" })
     }
 
     @Test fun secretsTravelInAnEncryptedBackup() = runTest {
@@ -105,7 +105,7 @@ class EncryptedBackupTest {
     @Test fun aFileThatIsNotEncryptedCannotCarrySecrets() = runTest {
         val lib = testLibrary()
         val preview = lib.previewRestore(gzip(
-            """{"version":4,"createdAtMillis":1,"sections":["SECRETS"],"secrets":{"lock":{"device.lock.secret":"x","device.lock.enabled":"true"}}}""",
+            """{"version":5,"createdAtMillis":1,"sections":["SECRETS"],"tables":{"secrets":{"lock":{"device.lock.secret":"x","device.lock.enabled":"true"}}}}""",
         ))
         assertEquals(emptySet(), preview.sections)
         lib.restoreBackup(preview, sections = all)

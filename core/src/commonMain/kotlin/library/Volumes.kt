@@ -14,7 +14,7 @@ import java.util.UUID
 /** What kind of volume a [Volume] is. */
 public enum class VolumeKind { SOURCE, NUMBERED, BLOCK, CUSTOM, LOOSE }
 
-/** One volume on a comic's shelf. [itemIds] are its chapters' item ids in list order (empty for SOURCE: those are fetched per section). */
+/** One volume on a comic's shelf. [itemIds] are its chapters' item ids in list order (empty for SOURCE: its chapters are paged per section). */
 public data class Volume(val id: String, val kind: VolumeKind, val title: String?, val number: Int?, val itemIds: List<String>)
 
 /** A volume the user made (ADR 0088), keyed by [source], [seriesId] and [id]. */
@@ -48,11 +48,11 @@ public interface CustomVolumeDao {
 public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
 
 /**
- * The volumes of a comic. Null means "use the source's sections as they are" (ADR 0080): several sections and no own volumes.
+ * The volumes of a comic. With several sections and no own volumes: the source's sections as they are (ADR 0080, [sourceVolumes]).
  * Otherwise the user's volumes, else one per section number the chapters carry, else blocks of [blockSize] by chapter number.
  */
-public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int): List<Volume>? {
-    if (sections.size > 1 && custom.isEmpty()) return null
+public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int): List<Volume> {
+    if (sections.size > 1 && custom.isEmpty()) return sourceVolumes(sections)
     if (custom.isNotEmpty()) {
         val ordered = custom.sortedBy { it.position }
         val owned = ordered.map { it.itemIds.toSet() }
@@ -78,6 +78,9 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
     val sorted = chapters.sortedWith(compareBy(nullsLast()) { it.entry?.number })
     return sorted.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.map { it.id }) }
 }
+
+/** The source's sections as they are (ADR 0080): one SOURCE volume per section, with no item ids (its chapters are paged per section). */
+public fun sourceVolumes(sections: List<Section>): List<Volume> = sections.map { Volume(it.id, VolumeKind.SOURCE, it.title.ifBlank { null }, it.number, emptyList()) }
 
 /** The user's volumes of a series, by position. */
 public fun Library.customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
@@ -113,18 +116,6 @@ public suspend fun Library.deleteCustomVolume(source: String, seriesId: String, 
 /** Deletes every own volume of the series ("Restore source volumes"). */
 public suspend fun Library.clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
 
-/** Every chapter of [series]: each section in order, walked page by page to its end (at most [maxPages] pages per section). Source errors propagate. */
-public suspend fun Library.allChapters(source: String, series: Series, maxPages: Int = 200): List<Item> {
-    val out = mutableListOf<Item>()
-    for (s in series.sections) {
-        val ref = EntryRef(series.id, series.title, s.id, s.number)
-        var cursor: String? = null
-        var pages = 0
-        do {
-            val page = sectionEntries(source, series.id, s.id, cursor)
-            out += page.items.map { if (it.entry?.sectionId.isNullOrEmpty() && it.entry != null) it.copy(entry = it.entry!!.copy(sectionId = s.id)) else it.withEntry(ref) }
-            cursor = page.nextCursor
-        } while (cursor != null && ++pages < maxPages)
-    }
-    return out
-}
+/** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
+public suspend fun Library.allChapters(source: String, series: Series): List<Item> =
+    series.sections.flatMap { s -> SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number)).toEnd().items }
