@@ -174,6 +174,15 @@ class ManagerTest {
         assertTrue(t.m.runNext())
     }
 
+    @Test fun pauseWhileClaimingIsNotLost() = runTest {
+        val t = Env()
+        t.m.archive(item("1"), null, false)
+        t.host.onUnmetered = { kotlinx.coroutines.runBlocking { t.dao.pause("ext", "1") } }
+        assertFalse(t.m.runNext())
+        assertEquals(DownloadStatus.PAUSED, t.row("1").status)
+        assertTrue(t.requests.isEmpty())
+    }
+
     @Test fun pendingIgnoresAnArchiveWaitingForWifi() = runTest {
         val t = Env()
         t.host.metered = true
