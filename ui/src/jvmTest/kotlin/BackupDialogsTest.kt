@@ -32,6 +32,12 @@ class BackupDialogsTest {
         assertEquals(DEFAULT_BACKUP_SECTIONS - BackupSection.NETWORK - BackupSection.PERSONALIZATION to null, picked)
     }
 
+    @Test fun autoBackupSectionsCanBePickedBeforeAFolderIsChosen() = runDesktopComposeUiTest(900, 1200) {
+        val library = testLibrary()
+        setContent { TestHost(library) { DataSettings(library, null) } }
+        onNodeWithTag("autobackup-sections").assertExists()
+    }
+
     @Test fun theAutoBackupDialogNeverOffersSecrets() = runDesktopComposeUiTest(900, 1200) {
         var picked: Set<BackupSection>? = null
         setContent { TestHost(testLibrary()) { AutoBackupSectionsDialog(DEFAULT_BACKUP_SECTIONS, {}) { picked = it } } }
