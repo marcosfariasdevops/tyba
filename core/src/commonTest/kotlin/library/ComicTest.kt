@@ -192,4 +192,40 @@ class ComicTest {
         assertEquals(ReadingMode.VERTICAL, l.readingMode(SOURCE, "other", null).first(), "another work keeps the global default")
         l.scope.cancel()
     }
+
+    @Test fun nextUnreadEntrySkipsFinishedChaptersAcrossVolumes() = runBlocking<Unit> {
+        val l = library()
+        l.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
+        assertEquals("c10", l.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1")!!.id, "c2 was read to its last page")
+        l.recordPageProgress(chapter("c10", 2, 10.0), 0, 8)
+        assertEquals("c10", l.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1")!!.id, "a chapter only started is not skipped")
+        l.recordPageProgress(chapter("c10", 2, 10.0), 7, 8)
+        l.recordPageProgress(chapter("c10.5", 2, 10.5), 2, 3)
+        assertNull(l.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1"), "every later chapter is finished")
+        l.scope.cancel()
+    }
+
+    @Test fun tapZonesFollowTheReadingDirection() {
+        val xs = listOf(0.1f, 0.5f, 0.9f)
+        assertEquals(listOf(TapAction.PREVIOUS, TapAction.MENU, TapAction.NEXT), xs.map { tapAction(TapZones.EDGES, ReadingMode.PAGED_LTR, it, 0.5f) })
+        assertEquals(listOf(TapAction.NEXT, TapAction.MENU, TapAction.PREVIOUS), xs.map { tapAction(TapZones.EDGES, ReadingMode.PAGED_RTL, it, 0.5f) })
+        assertEquals(listOf(TapAction.NEXT, TapAction.MENU, TapAction.PREVIOUS), xs.map { tapAction(TapZones.INVERTED, ReadingMode.PAGED_LTR, it, 0.5f) })
+        assertEquals(listOf(TapAction.MENU, TapAction.MENU, TapAction.MENU), xs.map { tapAction(TapZones.OFF, ReadingMode.PAGED_LTR, it, 0.5f) })
+    }
+
+    @Test fun verticalTapZonesAreTheTopAndBottomThirds() {
+        assertEquals(TapAction.PREVIOUS, tapAction(TapZones.EDGES, ReadingMode.VERTICAL, 0.9f, 0.1f))
+        assertEquals(TapAction.MENU, tapAction(TapZones.EDGES, ReadingMode.VERTICAL, 0.1f, 0.5f), "the sides do nothing in a column")
+        assertEquals(TapAction.NEXT, tapAction(TapZones.EDGES, ReadingMode.VERTICAL, 0.5f, 0.9f))
+        assertEquals(TapAction.PREVIOUS, tapAction(TapZones.INVERTED, ReadingMode.VERTICAL, 0.5f, 0.9f))
+    }
+
+    @Test fun missingChaptersCountsTheWholeNumbersBetween() {
+        assertEquals(0, missingChapters(1.0, 2.0))
+        assertEquals(1, missingChapters(3.0, 5.0))
+        assertEquals(1, missingChapters(12.5, 14.0))
+        assertEquals(0, missingChapters(12.0, 12.5))
+        assertEquals(0, missingChapters(10.0, 1.0), "the numbering restarts")
+        assertEquals(0, missingChapters(null, 5.0))
+    }
 }

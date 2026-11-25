@@ -98,6 +98,15 @@ import io.gitlab.marcosfariasdev.tyba.core.library.untrack
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
+import io.gitlab.marcosfariasdev.tyba.core.library.browsesTags
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
+import io.gitlab.marcosfariasdev.tyba.core.library.customCover
+import io.gitlab.marcosfariasdev.tyba.core.library.resetCustomCover
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.filled.Image
+import io.gitlab.marcosfariasdev.tyba.core.library.SectionReads
+import io.gitlab.marcosfariasdev.tyba.core.library.sectionReads
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
@@ -150,8 +159,6 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val scale = rememberPref(library, ScoreScalePref).value
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
-    var expanded by remember(route) { mutableStateOf(false) }
-    var descriptionOverflows by remember(route) { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
     val series = info?.series
@@ -161,11 +168,19 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val downloads = LocalPlayerUi.current.downloads
     val notices = LocalNotices.current
     var picking by remember { mutableStateOf(false) }
+    val shell = LocalShell.current
+    // why: ADR 0082, the source's tags when it gives them (they carry ids it can list), else its genres by name
+    val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
+    val browsesTags by produceState(false, route.source) { value = library.browsesTags(route.source) }
+    val customCover by remember(route) { library.customCover(route.source, route.seriesId) }.collectAsState(null)
+    val cover: Any? = customCover ?: series?.poster ?: route.poster
+    var viewingCover by remember { mutableStateOf(false) }
+    val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
-    val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters ->
+    val queue: (suspend () -> Int) -> Unit = { start ->
         scope.launch {
             val text = try {
-                val n = downloads.downloadChapters(chapters)
+                val n = start()
                 if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n)
             } catch (e: CancellationException) {
                 throw e
@@ -175,6 +190,8 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             notices.show(text)
         }
     }
+    val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { downloads.downloadChapters(chapters) } }
+    val downloadVolume: (Section) -> Unit = { s -> series?.let { sr -> queue { downloads.downloadSection(route.source, EntryRef(sr.id, sr.title, s.id, s.number)) } } }
 
     val continuing by remember(route) { library.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
 
@@ -194,11 +211,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                 OverflowAction { close ->
                     if (body.comic) OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { close(); picking = true }
+                    OverflowItem(stringResource(Res.string.series_cover_change), Icons.Default.Image) { close(); pickCover() }
                     OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true }
                 }
             }
             LoadingBar(refreshing)
-            val header: @Composable (Dp, Dp, Boolean) -> Unit = { inset, headerWidth, compact ->
+            val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = { inset, headerWidth, compact, beside ->
                 val bannerHeight = ((headerWidth - inset * 2) / 6).coerceAtMost(120.dp)
                 Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                     series?.banner?.let {
@@ -207,11 +225,14 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         }
                     }
                     Row {
-                        Box(Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                            (series?.poster ?: route.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+                        Box(
+                            Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable(onClickLabel = stringResource(Res.string.series_cover_view), role = Role.Button) { viewingCover = true }.testTag("series-cover"),
+                        ) {
+                            cover?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                         }
                         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                            listOfNotNull(series?.year?.toString(), series?.genres?.joinToString(", ")?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
+                            series?.year?.toString()?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(sourceLabel(route.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -235,26 +256,30 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         LibraryButton(tracked, followed, enabled = series != null) { editing = true }
                         if (body.comic) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { picking = true }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
-                    series?.description?.takeIf { it.isNotBlank() }?.let {
-                        LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { if (!expanded) descriptionOverflows = it.hasVisualOverflow })
-                        if (descriptionOverflows || expanded) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
-                    }
+                    TagChips(seriesTags, browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
+                    series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
                     info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
             }
-            HeaderBeside(width, "series", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
+            HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
+                // why: ADR 0080, from a medium pane a comic's volumes and the chosen volume's chapters sit side by side
+                val volumePanes = body.comic && body.sections.size > 1 && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
-                    MediaGrid(layout) {
-                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
-                        seriesBody(body, layout) { player.open(it) }
+                    if (volumePanes) ComicVolumePanes(body, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, downloadVolume)
+                    else MediaGrid(layout) {
+                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
+                        seriesBody(body, layout, downloadVolume) { player.open(it) }
                     }
                 }
             }
         }
     }
 
+    if (viewingCover) CoverViewer(
+        cover, series?.title ?: route.title.orEmpty(), pickCover,
+        onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
+    ) { viewingCover = false }
     if (picking) series?.let { s -> DownloadChaptersSheet(route.source, s.id, s.title, downloadChapters) { picking = false } }
     if (linking) {
         val s = series
@@ -311,13 +336,15 @@ internal class SeriesBody(
     private val library: Library,
     val source: String,
     val info: SeriesInfo?,
-    /** The series opens in the reader (a comic): every section shows under its own header, with portrait cards. */
+    /** The series opens in the reader (a comic): its sections are a shelf of volumes (ADR 0080). */
     val comic: Boolean,
     val sections: List<Section>,
     val section: Section?,
     val terms: Terms,
     private val pages: MutableMap<String, SectionPage>,
     val progress: Map<String, HistoryEntry>,
+    /** How far each section is read, by section id, from history. */
+    val reads: Map<String, SectionReads>,
     val select: (String) -> Unit,
     /** Fetches section [Section]'s first page unless this reload already has it. */
     val load: suspend (Section) -> Unit,
@@ -356,7 +383,11 @@ internal fun rememberSeriesBody(
     val series = info?.series
     val sections = series?.sections.orEmpty()
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
-    val section = sections.firstOrNull { it.id == savedSection } ?: sections.firstOrNull()
+    val comic = (series?.type ?: fallbackType)?.opensIn == OpensIn.READER
+    // why: a comic opens on the volume holding the chapter to continue, the way a reader picks up a book where they left it
+    val continuing by remember(source, seriesId) { library.seriesContinue(source, seriesId) }.collectAsState(null)
+    val resumeAt = if (comic) continuing?.item?.entry?.sectionId else null
+    val section = sections.firstOrNull { it.id == savedSection } ?: sections.firstOrNull { it.id == resumeAt } ?: sections.firstOrNull()
     val pages = remember(source, seriesId) { mutableStateMapOf<String, SectionPage>() }
     val inFlight = remember(source, seriesId) { mutableSetOf<String>() }
     val settled by rememberUpdatedState(onSettled)
@@ -392,13 +423,13 @@ internal fun rememberSeriesBody(
     }
     val loadedIds = sections.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
     val progress by remember(source, loadedIds) { library.seriesProgress(source, loadedIds) }.collectAsState(emptyMap())
-    val comic = (series?.type ?: fallbackType)?.opensIn == OpensIn.READER
-    return SeriesBody(library, source, info, comic, sections, section, terms, pages, progress, { savedSection = it }) { s -> series?.let { fetch(it, s) } }
+    val reads by remember(source, seriesId) { library.sectionReads(source, seriesId) }.collectAsState(emptyMap())
+    return SeriesBody(library, source, info, comic, sections, section, terms, pages, progress, reads, { savedSection = it }) { s -> series?.let { fetch(it, s) } }
 }
 
-/** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic lists every section instead ([comicSections]). */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
-    if (b.comic) return comicSections(b, layout, open)
+/** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic shows its shelf of volumes instead ([comicVolumes]), [download] queuing a volume. */
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, download: ((Section) -> Unit)? = null, open: (PlayItem) -> Unit) {
+    if (b.comic) return comicVolumes(b, layout, open, download)
     val sections = b.sections
     val section = b.section
     val page = b.page
@@ -446,63 +477,6 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (
             if (more != null && section != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                 LaunchedEffect(more) { b.more(section.id) }
-                Box(Modifier.fillMaxWidth().height(48.dp))
-            }
-        }
-    }
-}
-
-/** The grid of a comic's chapters: portrait cards about [COMIC_CARD] wide, at least two across. */
-@Composable
-internal fun comicLayout(width: Dp): GridLayout =
-    GridLayout(FeedDensity.AUTO, width, margin = LocalGridMargin.current, fixedColumns = (width / COMIC_CARD).toInt().coerceAtLeast(2))
-
-private val COMIC_CARD = 120.dp
-
-/**
- * A comic's sections one after another, each under its header, its chapters as portrait cards. A section's first page is fetched once its
- * place in the grid comes into view, and its next pages as its end does, so a long series loads as it is read down.
- */
-private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
-    val terms = b.terms
-    val sections = b.sections
-    if (b.info == null) return loadingSkeletons(layout, layout.columns * 2)
-    if (sections.isEmpty()) return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-        EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
-    }
-    sections.forEachIndexed { i, s ->
-        if (sections.size > 1) sectionHeader("section/${s.id}", layout) { s.title.ifBlank { sectionName(terms.section, s.number ?: i + 1) } }
-        val page = b.pageOf(s.id)
-        if (page == null) {
-            item(key = "load/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                LaunchedEffect(s.id) { b.load(s) }
-                Box(Modifier.fillMaxWidth().height(1.dp))
-            }
-            items(layout.columns, key = { "skeleton/${s.id}/$it" }, contentType = { "skeleton" }) { SkeletonCard() }
-            return@forEachIndexed
-        }
-        page.error?.let { msg ->
-            item(key = "error/${s.id}", span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
-            }
-        }
-        items(page.items, key = { "${s.id}/${it.itemId}" }, contentType = { "entry" }) { play ->
-            val seen = b.progress[play.itemId]
-            MediaEntry(
-                play, { open(play) }, layout,
-                // why: the section header above the cards already names the section, so the card carries only the entry's number
-                meta = listOfNotNull(play.entry?.let { entryLabel(terms, null, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
-                status = entryStatus(play),
-                statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                progress = seen?.let { it.progress.fraction },
-                creatorLink = false,
-                portrait = true,
-                badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
-            )
-        }
-        page.next?.let { more ->
-            item(key = "more/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                LaunchedEffect(more) { b.more(s.id) }
                 Box(Modifier.fillMaxWidth().height(48.dp))
             }
         }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 33,
-    "identityHash": "b60080cdde6b3b4874a1dd6ce4a6c053",
+    "identityHash": "e7bd8d2bb968fd1b339011bfc0a1dcb3",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -2246,7 +2246,7 @@
       },
       {
         "tableName": "tracked",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `url` TEXT NOT NULL, `poster` TEXT, `status` TEXT NOT NULL, `score` INTEGER, `progress` INTEGER NOT NULL, `total` INTEGER, `ongoing` INTEGER, `repeats` INTEGER NOT NULL, `startedOn` TEXT, `finishedOn` TEXT, `notes` TEXT NOT NULL, `addedAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `tags` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`source`, `seriesId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `seriesId` TEXT NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `url` TEXT NOT NULL, `poster` TEXT, `status` TEXT NOT NULL, `score` INTEGER, `progress` INTEGER NOT NULL, `total` INTEGER, `ongoing` INTEGER, `repeats` INTEGER NOT NULL, `startedOn` TEXT, `finishedOn` TEXT, `notes` TEXT NOT NULL, `addedAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `seriesId`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -2343,13 +2343,6 @@
             "columnName": "updatedAtMillis",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "tags",
-            "columnName": "tags",
-            "affinity": "TEXT",
-            "notNull": true,
-            "defaultValue": "''"
           }
         ],
         "primaryKey": {
@@ -2357,6 +2350,43 @@
           "columnNames": [
             "source",
             "seriesId"
+          ]
+        }
+      },
+      {
+        "tableName": "custom_covers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `refId` TEXT NOT NULL, `image` BLOB NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `refId`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "refId",
+            "columnName": "refId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "image",
+            "columnName": "image",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMillis",
+            "columnName": "updatedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "refId"
           ]
         }
       },
@@ -2544,7 +2574,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b60080cdde6b3b4874a1dd6ce4a6c053')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e7bd8d2bb968fd1b339011bfc0a1dcb3')"
     ]
   }
 }

@@ -1,0 +1,37 @@
+<resources>
+    <string name="browse_type_video">视频</string>
+    <string name="browse_type_live">直播</string>
+    <string name="browse_type_music">音乐</string>
+    <string name="browse_type_podcast">播客</string>
+    <string name="browse_type_comic">漫画</string>
+    <string name="browse_sources">来源</string>
+    <plurals name="browse_sections">
+        <item quantity="one">%1$d 个分区</item>
+        <item quantity="other">%1$d 个分区</item>
+    </plurals>
+    <string name="browse_hint_type">搜索%1$s</string>
+    <string name="browse_hint_source">搜索 %1$s</string>
+    <string name="browse_manage">管理书架</string>
+    <string name="browse_manage_hint">固定你想在浏览中看到的分区。每种类型按此顺序显示其固定的书架。</string>
+    <string name="browse_manage_empty">还没有可固定的分区</string>
+    <plurals name="browse_more_sections">
+        <item quantity="one">还有 %1$d 个分区可固定</item>
+        <item quantity="other">还有 %1$d 个分区可固定</item>
+    </plurals>
+    <string name="browse_all_pinned">所有分区都已在书架上</string>
+    <string name="browse_see_all">查看全部</string>
+    <string name="browse_see_all_n">查看全部 %1$d</string>
+    <string name="browse_open_source">打开 %1$s</string>
+    <string name="browse_pin">固定书架</string>
+    <string name="browse_unpin">取消固定书架</string>
+    <string name="browse_pin_hint">固定一个分区，让它保持在此处和%1$s中。</string>
+    <string name="browse_more_sections_title">更多分区</string>
+    <string name="browse_pair">%1$s · %2$s</string>
+    <plurals name="browse_results_head">
+        <item quantity="one">“%2$s”在%3$s中有 %1$d 个结果</item>
+        <item quantity="other">“%2$s”在%3$s中有 %1$d 个结果</item>
+    </plurals>
+    <string name="browse_search_everywhere">在所有来源中搜索</string>
+    <string name="browse_results_in">“%1$s”在%2$s中</string>
+    <string name="browse_where_all">所有来源</string>
+</resources>

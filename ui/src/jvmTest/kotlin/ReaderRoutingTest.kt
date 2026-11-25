@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.ui.reader.tapZone
 import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -132,10 +131,5 @@ class ReaderRoutingTest {
         playAll(ui, listOf(chapter, video))
         assertEquals(chapter, ui.reading)
         assertEquals(listOf("v1"), ui.library.queue().first().map { it.itemId })
-    }
-
-    @Test fun edgeTapsFollowTheReadingDirection() {
-        assertEquals(listOf(-1, 0, 1), listOf(0.1f, 0.5f, 0.9f).map { tapZone(it, rtl = false) })
-        assertEquals(listOf(1, 0, -1), listOf(0.1f, 0.5f, 0.9f).map { tapZone(it, rtl = true) }, "right to left: the left edge turns forward")
     }
 }

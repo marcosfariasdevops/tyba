@@ -1,0 +1,211 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.core.library.density
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** One source's page over Browse (ADR 0080): its pinned sections as shelves, the rest as chips. [source] is the source key. */
+@Serializable
+internal data class BrowseSourceRoute(val source: String) : PushedRoute
+
+/** One section's page over Browse: its paged grid, with a pin action. */
+@Serializable
+internal data class BrowseSectionRoute(val source: String, val section: String) : PushedRoute
+
+/** "See all N" of a search: the full results of [query] in one source. */
+@Serializable
+internal data class BrowseResultsRoute(val source: String, val query: String) : PushedRoute
+
+/** The Subscribe flow of a card's action: returns what opens it, and draws its dialog. */
+@Composable
+internal fun rememberSubscribe(library: Library): (Pair<String, CreatorRef>) -> Unit {
+    var to by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
+    val scope = rememberCoroutineScope()
+    val notices = LocalNotices.current
+    to?.let { (source, creator) ->
+        SubscribeDialog(library, source, creator, { to = null }) {
+            scope.launch { notices.show(getString(Res.string.browse_subscribed, creator.name)) }
+        }
+    }
+    return { to = it }
+}
+
+/** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout. */
+@Composable
+internal fun rememberShelfEnv(library: Library, width: androidx.compose.ui.unit.Dp, onSubscribe: (Pair<String, CreatorRef>) -> Unit): ShelfEnv {
+    val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val browse = rememberBrowseSources(library).orEmpty()
+    val icons = rememberSourceIcons(library)
+    val texts = LocalExtensionTexts.current
+    // why: by source key; a plain extension id also resolves, for items listed without a source id
+    val names = installed.associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
+    val subs by remember { library.subscriptions.all() }.collectAsState(emptyList())
+    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    return ShelfEnv(width, subs, names, icons, density, onSubscribe)
+}
+
+@Composable
+private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
+        ExtensionIcon(name, icon, 40.dp)
+        Spacer(Modifier.width(Spacing.md))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A source's page: a search field that asks only this source, its header, then the pinned sections as shelves and the rest as chips. */
+@Composable
+internal fun BrowseSourceScreen(library: Library, session: BrowseSession, route: BrowseSourceRoute, onBack: () -> Unit) {
+    val browse = rememberBrowseSources(library).orEmpty()
+    val source = browse.firstOrNull { it.key == route.source }
+    val view = rememberCatalogView(session, browse.feedable())
+    val icons = rememberSourceIcons(library)
+    val texts = LocalExtensionTexts.current
+    val shell = LocalShell.current
+    val name = source?.let { texts.of(it.extensionId, it.name) } ?: route.source
+    val cat = view?.state?.sources?.firstOrNull { it.key == route.source }
+    val searchable = source != null && Capability.SEARCH in source.capabilities
+    val grid = rememberLazyGridState()
+    val types = cat?.types.orEmpty().sortedBy { it.ordinal }.map { browseTypeName(it) }.joinToString(", ")
+    val count = cat?.sections?.size?.let { pluralStringResource(Res.plurals.browse_sections, it, it) }
+    val subtitle = listOfNotNull(types.takeIf { it.isNotEmpty() }, count).let { parts ->
+        if (parts.size == 2) stringResource(Res.string.browse_pair, parts[0], parts[1]) else parts.firstOrNull()
+    }
+    BrowseFrame(
+        library, session, BrowsePlace.Source(route.source), if (searchable) listOf(route.source) else emptyList(),
+        hint = stringResource(Res.string.browse_hint_source, name), where = name, title = name,
+        header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
+    ) { env ->
+        if (view == null || cat == null) LoadingBar(true)
+        else {
+            LoadingBar(cat.sections == null && cat.error == null)
+            SourcePageBody(view, cat, grid, env) { id -> shell.nav.openBrowseSection(BrowseSectionRoute(route.source, id)) }
+        }
+    }
+}
+
+/** A section's page: its feed as a paged grid, with a pin action in the bar. */
+@Composable
+internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route: BrowseSectionRoute, onBack: () -> Unit) {
+    val browse = rememberBrowseSources(library).orEmpty()
+    val view = rememberCatalogView(session, browse.feedable())
+    val texts = LocalExtensionTexts.current
+    val feed = remember(session, route) { session.catalog.section(route.source, route.section) }
+    val st by feed.state.collectAsState()
+    val end by feed.end.collectAsState()
+    val subscribe = rememberSubscribe(library)
+    val pin = ShelfPin(route.source, route.section)
+    val section = view?.state?.sectionOf(pin)
+    val ext = parseSourceKey(route.source).first
+    val sourceName = browse.firstOrNull { it.key == route.source }?.let { texts.of(it.extensionId, it.name) } ?: route.source
+    val title = section?.title?.let { texts.of(ext, it) } ?: ""
+    val subtitle = section?.type?.let { stringResource(Res.string.browse_pair, sourceName, browseTypeName(it)) } ?: sourceName
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        val env = rememberShelfEnv(library, width, subscribe)
+        Column(Modifier.fillMaxSize()) {
+            AppBar(title, onBack = onBack, subtitle = subtitle) {
+                if (view != null && !view.state.hidden) PinButton(pin in view.state.pins) { view.toggle(pin) }
+            }
+            LoadingBar(st.loading)
+            st.error?.let { msg ->
+                Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+            }
+            val layout = env.density?.let { gridLayout(it, width) } ?: return@Column
+            when {
+                view?.state?.hidden == true -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
+                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout) }
+                st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
+                else -> MediaGrid(layout, rememberLazyGridState()) {
+                    sourcedItems(st.items, layout, env, portrait = section?.type == ContentType.COMIC, showSource = false)
+                    if (st.loading) moreSkeletons(layout)
+                    else if (end != ListEnd.NONE) pagedFooter(feed)
+                }
+            }
+        }
+    }
+}
+
+/** "See all N": every result of a search in one source, paged. */
+@Composable
+internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route: BrowseResultsRoute, onBack: () -> Unit) {
+    val search = session.resultsSearch
+    // why: the same page again (back from a card) keeps its results; another source or query starts over
+    LaunchedEffect(route) {
+        if (session.resultsFor != route) {
+            session.resultsFor = route
+            search.clear()
+            search.setScope(listOf(route.source))
+            search.submit(route.query)
+        } else search.setScope(listOf(route.source))
+    }
+    val st by search.state.collectAsState()
+    val end by search.end.collectAsState()
+    val subscribe = rememberSubscribe(library)
+    val texts = LocalExtensionTexts.current
+    val browse = rememberBrowseSources(library).orEmpty()
+    val name = browse.firstOrNull { it.key == route.source }?.let { texts.of(it.extensionId, it.name) } ?: route.source
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        val env = rememberShelfEnv(library, width, subscribe)
+        Column(Modifier.fillMaxSize()) {
+            AppBar(stringResource(Res.string.browse_results_in, route.query, name), onBack = onBack)
+            LoadingBar(st.loading)
+            st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(LocalGridMargin.current), color = MaterialTheme.colorScheme.error) }
+            val layout = env.density?.let { gridLayout(it, width) } ?: return@Column
+            val list = st.results
+            when {
+                list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
+                list.isEmpty() && !st.loading -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_no_results))
+                else -> MediaGrid(layout, rememberLazyGridState()) {
+                    sourcedItems(list, layout, env, showSource = false)
+                    if (st.loading) moreSkeletons(layout)
+                    else if (end != ListEnd.NONE) pagedFooter(search)
+                }
+            }
+        }
+    }
+}

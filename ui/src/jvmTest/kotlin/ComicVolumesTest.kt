@@ -1,0 +1,74 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+
+/** ADR 0080: a comic's volumes are a shelf of covers; the chosen volume's chapters are listed, beside the shelf on a wide page. */
+@OptIn(ExperimentalTestApi::class)
+class ComicVolumesTest {
+    // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
+    private val code = """
+const ch = (v, n) => ({ id: "c" + v + "-" + n, type: "comic", title: "Ch " + v + "-" + n, url: "https://c.test/" + v + "/" + n,
+  entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v" + v, section: v, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume", sections: [
+    { id: "v1", title: "Volume 1", number: 1, entryCount: 2 },
+    { id: "v2", title: "Volume 2", number: 2, entryCount: 3 } ] }; },
+  async section(seriesId, sectionId) { return sectionId === "v1" ? { items: [ch(1, 1), ch(1, 2)] } : { items: [ch(2, 3), ch(2, 4), ch(2, 5)] }; } };"""
+
+    private val db = testDatabase()
+
+    private fun library(): Library {
+        val lib = testLibrary(db)
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.26.0","domains":["c.test"],"capabilities":["detail"]}"""
+        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        return lib
+    }
+
+    private fun read(v: Int, n: Int, finished: Boolean) = runBlocking {
+        db.history().upsert(HistoryEntry("c.ext", "c$v-$n", ContentType.COMIC, "Ch $v-$n", "https://c.test/$v/$n", lastWatchedAtMillis = n.toLong(), finished = finished, entry = EntryRef("m", "Manga", "v$v", v, n.toDouble())))
+    }
+
+    @Test fun theShelfListsTheVolumesAndPickingOneListsItsChapters() = runDesktopComposeUiTest(420, 900) {
+        val lib = library()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
+        onNodeWithTag("volume-v1").assertIsSelected()
+        onNodeWithTag("volume-v2").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Ch 2-5", substring = true), 5_000)
+        onNodeWithTag("volume-v2").assertIsSelected()
+    }
+
+    @Test fun itOpensOnTheVolumeBeingReadAndCountsWhatIsRead() = runDesktopComposeUiTest(420, 900) {
+        val lib = library()
+        read(2, 3, finished = true)
+        read(2, 4, finished = false)
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Ch 2-4", substring = true), 5_000)
+        onNodeWithTag("volume-v2").assertIsSelected()
+        waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
+    }
+
+    @Test fun onAWidePageTheShelfAndTheChaptersArePanesSideBySide() = runDesktopComposeUiTest(1300, 900) {
+        val lib = library()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
+    }
+}
