@@ -128,6 +128,16 @@ private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
     return next?.let { SeriesContinue(it.toPlayItem(last.source), resume = true) }
 }
 
+/** How far the user is in one section of a series: its entries finished and whether one is part read. */
+public data class SectionReads(val finished: Int, val started: Boolean)
+
+/** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
+public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> =
+    db.history().observeOfSeries(source, seriesId).map { rows ->
+        rows.filter { it.entry?.sectionId != null }.groupBy { it.entry!!.sectionId!! }
+            .mapValues { (_, l) -> SectionReads(l.count { it.finished }, l.any { !it.finished }) }
+    }
+
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */
 public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> =
     db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
