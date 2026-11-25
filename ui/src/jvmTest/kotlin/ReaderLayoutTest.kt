@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui.reader
 
+import androidx.compose.ui.BiasAlignment
+import io.gitlab.marcosfariasdev.tyba.core.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.core.library.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -91,6 +94,29 @@ class ReaderLayoutTest {
     }
 }
 
+class PageAlignmentTest {
+    private val portrait = PageSize(1000, 1500)
+    private val wide = PageSize(2000, 1500)
+
+    @Test fun aPageThatFitsIsCentredWhateverTheZoomStart() =
+        assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.SCREEN, ZoomStart.LEFT, rtl = false, portrait, 1000, 2000))
+
+    @Test fun aPageWiderThanTheScreenOpensAtTheReadingSide() {
+        assertEquals(BiasAlignment(-1f, 0f), pageAlignment(PageFit.HEIGHT, ZoomStart.AUTO, rtl = false, wide, 800, 1500))
+        assertEquals(BiasAlignment(1f, 0f), pageAlignment(PageFit.HEIGHT, ZoomStart.AUTO, rtl = true, wide, 800, 1500), "right to left starts on the right")
+        assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.HEIGHT, ZoomStart.CENTER, rtl = false, wide, 800, 1500))
+    }
+
+    @Test fun fitWidthOnATallPageStartsAtTheTop() =
+        assertEquals(BiasAlignment(0f, -1f), pageAlignment(PageFit.WIDTH, ZoomStart.AUTO, rtl = false, portrait, 1200, 800))
+
+    @Test fun originalSizeLargerThanTheScreenOpensAtTheTopOfTheChosenSide() =
+        assertEquals(BiasAlignment(1f, -1f), pageAlignment(PageFit.ORIGINAL, ZoomStart.RIGHT, rtl = false, portrait, 500, 500))
+
+    @Test fun aPageOfUnknownSizeIsCentred() =
+        assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.ORIGINAL, ZoomStart.LEFT, rtl = false, null, 500, 500))
+}
+
 class ColumnLayoutTest {
     @Test fun aStripIsSeveralItemsAndPagesMapToTheirFirst() {
         val c = columnLayout(listOf(PageSize(800, 1200), PageSize(800, 12000), null), columnPx = 800)
@@ -100,4 +126,5 @@ class ColumnLayoutTest {
         assertEquals(2, c.pageAt(99), "the footer past the last item reads as the last page")
         assertEquals(4, c.itemOf(7))
     }
+
 }
