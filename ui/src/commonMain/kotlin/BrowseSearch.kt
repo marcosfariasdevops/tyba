@@ -47,7 +47,7 @@ internal fun BrowseSearchBar(
     val fullScreen = !LocalShell.current.window.atLeastMedium
     val expanded = state.targetValue == SearchBarValue.Expanded
     val keys = ss.sources.map { it.key }
-    val hint = stringResource(Res.string.browse_hint_all)
+    val hint = ProtoBrowse.hint()
     val collapse: () -> Unit = { scope.launch { state.animateToCollapsed() } }
     val submit: (String) -> Unit = { onSubmit(it); collapse() }
     val expand: () -> Unit = { scope.launch { state.animateToExpanded() } }
@@ -56,7 +56,7 @@ internal fun BrowseSearchBar(
         if (expanded) session.offer(keys)
         else {
             session.closeSuggestions()
-            if (session.query != session.submitted) session.query = session.submitted
+            if (session.query != session.submitted && ProtoBrowse.query == null) session.query = session.submitted
         }
     }
     val inputField: @Composable () -> Unit = {
@@ -75,9 +75,7 @@ internal fun BrowseSearchBar(
             leadingIcon = {
                 // why: Material puts the way out of a full-screen search view where the leading icon is
                 if (fullScreen && expanded) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), collapse)
-                else SearchScopeLead(session.sources, ss.sources, ss.icons, ss.names, session.query.isNotEmpty(), expand) {
-                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                else Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
             trailingIcon = if (session.query.isEmpty()) null else ({
                 IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { session.clear(keepOffers = expanded) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)

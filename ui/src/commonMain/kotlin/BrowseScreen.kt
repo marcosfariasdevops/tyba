@@ -113,6 +113,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
 
     /** Back to Explore: an empty query shows the feeds, not stale results. The scope stays. [keepOffers]: the search is still open, so past searches stay offered. */
     fun clear(keepOffers: Boolean = false) {
+        ProtoBrowse.query = null
         query = ""
         submitted = ""
         search.clear()
@@ -175,7 +176,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
-    fun go(q: String) { if (q.isNotBlank()) session.submit(q) }
+    fun go(q: String) { if (q.isNotBlank()) { ProtoBrowse.query = q; ProtoBrowse.openResults = null; ProtoBrowse.resultSource = null; session.closeSuggestions() } }
 
     LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
 

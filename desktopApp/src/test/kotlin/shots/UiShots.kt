@@ -216,15 +216,17 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         io.gitlab.marcosfariasdev.tyba.ui.ProtoBrowse.squares = List(8) { thumbs.square(it) }
         run {
             val p = io.gitlab.marcosfariasdev.tyba.ui.ProtoBrowse
-            fun reset(v: Int) { p.variant = v; p.type = ContentType.VIDEO; p.managing = false; p.openSection = null; p.bSection = null }
-            for (v in 0..2) shot("proto-browse-$v") { reset(v); click("Browse") }
-            shot("proto-browse-0-live") { reset(0); click("Browse"); click("Live") }
-            shot("proto-browse-0-comics") { reset(0); click("Browse"); click("Comics") }
-            shot("proto-browse-1-live") { reset(1); click("Browse"); click("Live") }
-            shot("proto-browse-0-manage") { reset(0); p.managing = true; click("Browse") }
-            shot("proto-browse-2-manage") { reset(2); p.managing = true; click("Browse") }
-            shot("proto-browse-0-seeall") { reset(0); p.openSection = "yt/trending"; click("Browse") }
-            reset(0)
+            for (v in 0..2) {
+                shot("proto2-$v-home") { p.reset(v); click("Browse") }
+                shot("proto2-$v-search") { p.reset(v); click("Browse"); type("one piece", submit = true) }
+            }
+            shot("proto2-0-source") { p.reset(0); p.source = "MangaDex"; click("Browse") }
+            shot("proto2-0-source-search") { p.reset(0); p.source = "MangaDex"; click("Browse"); type("one piece", submit = true) }
+            shot("proto2-1-source") { p.reset(1); p.openSource = "MangaDex"; click("Browse") }
+            shot("proto2-1-search-filter") { p.reset(1); click("Browse"); type("one piece", submit = true); p.resultSource = "Comick" }
+            shot("proto2-2-source") { p.reset(2); p.openSource = "MangaDex"; click("Browse") }
+            shot("proto2-1-videos-search") { p.reset(1); p.type = io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType.VIDEO; click("Browse"); type("one piece", submit = true) }
+            p.reset(0)
         }
         shot("feed-auto")
         listOf(
