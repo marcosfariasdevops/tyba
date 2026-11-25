@@ -48,4 +48,9 @@
     </plurals>
     <string name="series_volume_download">Baixar volume</string>
     <string name="series_volumes">Volumes</string>
+    <string name="series_cover_view">Ver capa</string>
+    <string name="series_cover_change">Trocar capa…</string>
+    <string name="series_cover_reset">Restaurar capa</string>
+    <string name="series_cover_not_image">Esse arquivo não é uma imagem (PNG, JPEG, WebP ou GIF).</string>
+    <string name="series_cover_too_large">Essa imagem tem mais de 10 MB.</string>
 </resources>

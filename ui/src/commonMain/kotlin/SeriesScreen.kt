@@ -96,6 +96,11 @@ import io.gitlab.marcosfariasdev.tyba.core.library.untrack
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
+import io.gitlab.marcosfariasdev.tyba.core.library.customCover
+import io.gitlab.marcosfariasdev.tyba.core.library.resetCustomCover
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.filled.Image
 import io.gitlab.marcosfariasdev.tyba.core.library.SectionReads
 import io.gitlab.marcosfariasdev.tyba.core.library.sectionReads
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
@@ -158,6 +163,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val downloads = LocalPlayerUi.current.downloads
     val notices = LocalNotices.current
     var picking by remember { mutableStateOf(false) }
+    val customCover by remember(route) { library.customCover(route.source, route.seriesId) }.collectAsState(null)
+    val cover: Any? = customCover ?: series?.poster ?: route.poster
+    var viewingCover by remember { mutableStateOf(false) }
+    val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
     val queue: (suspend () -> Int) -> Unit = { start ->
         scope.launch {
@@ -193,6 +202,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                 OverflowAction { close ->
                     if (body.comic) OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { close(); picking = true }
+                    OverflowItem(stringResource(Res.string.series_cover_change), Icons.Default.Image) { close(); pickCover() }
                     OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true }
                 }
             }
@@ -206,8 +216,11 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         }
                     }
                     Row {
-                        Box(Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                            (series?.poster ?: route.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+                        Box(
+                            Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable(onClickLabel = stringResource(Res.string.series_cover_view), role = Role.Button) { viewingCover = true }.testTag("series-cover"),
+                        ) {
+                            cover?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                         }
                         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                             listOfNotNull(series?.year?.toString(), series?.genres?.joinToString(", ")?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
@@ -253,6 +266,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         }
     }
 
+    if (viewingCover) CoverViewer(
+        cover, series?.title ?: route.title.orEmpty(), pickCover,
+        onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
+    ) { viewingCover = false }
     if (picking) series?.let { s -> DownloadChaptersSheet(route.source, s.id, s.title, downloadChapters) { picking = false } }
     if (linking) {
         val s = series

@@ -44,4 +44,9 @@
     </plurals>
     <string name="series_volume_download">下载本卷</string>
     <string name="series_volumes">卷</string>
+    <string name="series_cover_view">查看封面</string>
+    <string name="series_cover_change">更换封面…</string>
+    <string name="series_cover_reset">恢复封面</string>
+    <string name="series_cover_not_image">该文件不是图片（PNG、JPEG、WebP 或 GIF）。</string>
+    <string name="series_cover_too_large">该图片超过 10 MB。</string>
 </resources>

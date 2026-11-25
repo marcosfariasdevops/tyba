@@ -137,6 +137,8 @@ internal object Tables {
                 "attempts" to "retry state of this device", "retryAtMillis" to "retry state of this device", "error" to "retry state of this device",
             )),
             SyncRole.Local("the files are on this device")),
+        Table("custom_covers", BackupRole.Left("images of the user's own, up to 10 MB each; a backup stays a small text file (ADR 0081)"),
+            SyncRole.Local("images of the user's own, too large for the change log (ADR 0081)")),
         Table("extension_store", BackupRole.Left("an extension's private state on this device"), SyncRole.Local("an extension's private state on this device")),
         Table("sync_log", BackupRole.Left("device sync's change log; a restore is logged as new changes"), SyncRole.Local("the change log itself")),
         Table("sync_state", BackupRole.Left("this device's sync identity and clock"), SyncRole.Local("this device's sync identity and clock")),
