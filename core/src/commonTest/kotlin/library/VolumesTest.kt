@@ -76,12 +76,14 @@ class VolumesTest {
 
     // volumesOf: null cases
 
-    @Test fun aSourceWithSeveralSectionsAndNoOwnVolumesReturnsNull() {
-        assertNull(volumesOf(listOf(section(1), section(2)), listOf(chapter("a", 1.0)), emptyList(), 10))
+    @Test fun aSourceWithSeveralSectionsAndNoOwnVolumesReturnsItsSections() {
+        val sections = listOf(section(1), section(2))
+        assertEquals(sourceVolumes(sections), volumesOf(sections, listOf(chapter("a", 1.0)), emptyList(), 10))
+        assertEquals(listOf(VolumeKind.SOURCE, VolumeKind.SOURCE), sourceVolumes(sections).map { it.kind })
     }
 
     @Test fun ownVolumesWinOverSeveralSections() {
-        val v = volumesOf(listOf(section(1), section(2)), listOf(chapter("a", 1.0)), listOf(custom("x", 0)), 10)!!
+        val v = volumesOf(listOf(section(1), section(2)), listOf(chapter("a", 1.0)), listOf(custom("x", 0)), 10)
         assertEquals(listOf("custom:x"), v.ids().filter { it.startsWith("custom:") })
     }
 
@@ -93,7 +95,7 @@ class VolumesTest {
     // volumesOf: own volumes
 
     @Test fun ownVolumesAreListedByPositionWithTheirTitleAndIndexNumber() {
-        val v = volumesOf(emptyList(), emptyList(), listOf(custom("b", 5), custom("a", 2)), 10)!!
+        val v = volumesOf(emptyList(), emptyList(), listOf(custom("b", 5), custom("a", 2)), 10)
         assertEquals(listOf("custom:a", "custom:b"), v.ids())
         assertEquals(listOf(VolumeKind.CUSTOM, VolumeKind.CUSTOM), v.map { it.kind })
         assertEquals(listOf("Vol a", "Vol b"), v.map { it.title })
@@ -103,7 +105,7 @@ class VolumesTest {
 
     @Test fun aRangeTakesTheChaptersWhoseNumberIsInsideItInclusively() {
         val chapters = listOf(chapter("c1", 1.0), chapter("c5", 5.0), chapter("c6", 6.0), chapter("c10", 10.0), chapter("c11", 11.0))
-        val v = volumesOf(emptyList(), chapters, listOf(custom("a", 0, 1.0, 5.0), custom("b", 1, 6.0, 10.0)), 10)!!
+        val v = volumesOf(emptyList(), chapters, listOf(custom("a", 0, 1.0, 5.0), custom("b", 1, 6.0, 10.0)), 10)
         assertEquals(listOf("c1", "c5"), v[0].itemIds)
         assertEquals(listOf("c6", "c10"), v[1].itemIds)
         assertEquals(VolumeKind.LOOSE, v[2].kind)
@@ -112,34 +114,34 @@ class VolumesTest {
 
     @Test fun aNullBoundIsOpenOnThatSide() {
         val chapters = listOf(chapter("c1", 1.0), chapter("c50", 50.0), chapter("c99", 99.0))
-        val v = volumesOf(emptyList(), chapters, listOf(custom("low", 0, null, 10.0), custom("high", 1, 50.0, null)), 10)!!
+        val v = volumesOf(emptyList(), chapters, listOf(custom("low", 0, null, 10.0), custom("high", 1, 50.0, null)), 10)
         assertEquals(listOf("c1"), v[0].itemIds)
         assertEquals(listOf("c50", "c99"), v[1].itemIds)
         assertEquals(2, v.size)
     }
 
     @Test fun aVolumeWithNoRangeAndNoIdsTakesNothing() {
-        val v = volumesOf(emptyList(), listOf(chapter("c1", 1.0)), listOf(custom("a", 0)), 10)!!
+        val v = volumesOf(emptyList(), listOf(chapter("c1", 1.0)), listOf(custom("a", 0)), 10)
         assertEquals(emptyList(), v[0].itemIds)
         assertEquals("loose", v[1].id)
         assertEquals(listOf("c1"), v[1].itemIds)
     }
 
     @Test fun anOverlappingRangeGoesToTheFirstVolumeByPosition() {
-        val v = volumesOf(emptyList(), listOf(chapter("c3", 3.0)), listOf(custom("late", 2, 1.0, 5.0), custom("early", 1, 2.0, 4.0)), 10)!!
+        val v = volumesOf(emptyList(), listOf(chapter("c3", 3.0)), listOf(custom("late", 2, 1.0, 5.0), custom("early", 1, 2.0, 4.0)), 10)
         assertEquals(listOf("custom:early", "custom:late"), v.ids())
         assertEquals(listOf("c3"), v[0].itemIds)
         assertEquals(emptyList(), v[1].itemIds)
     }
 
     @Test fun aChapterMovedByHandBeatsAnyRange() {
-        val v = volumesOf(emptyList(), listOf(chapter("c3", 3.0)), listOf(custom("range", 0, 1.0, 5.0), custom("hand", 1, ids = listOf("c3"))), 10)!!
+        val v = volumesOf(emptyList(), listOf(chapter("c3", 3.0)), listOf(custom("range", 0, 1.0, 5.0), custom("hand", 1, ids = listOf("c3"))), 10)
         assertEquals(emptyList(), v[0].itemIds)
         assertEquals(listOf("c3"), v[1].itemIds)
     }
 
     @Test fun aChapterWithoutANumberOrIdMatchNeverFitsARangeAndGoesLoose() {
-        val v = volumesOf(emptyList(), listOf(plain("n"), chapter("c1", 1.0)), listOf(custom("a", 0, null, 100.0)), 10)!!
+        val v = volumesOf(emptyList(), listOf(plain("n"), chapter("c1", 1.0)), listOf(custom("a", 0, null, 100.0)), 10)
         assertEquals(listOf("c1"), v[0].itemIds)
         assertEquals(VolumeKind.LOOSE, v.last().kind)
         assertEquals(listOf("n"), v.last().itemIds)
@@ -148,13 +150,13 @@ class VolumesTest {
     }
 
     @Test fun theLooseVolumeIsAbsentWhenEveryChapterFits() {
-        val v = volumesOf(emptyList(), listOf(chapter("c1", 1.0)), listOf(custom("a", 0, 1.0, 1.0)), 10)!!
+        val v = volumesOf(emptyList(), listOf(chapter("c1", 1.0)), listOf(custom("a", 0, 1.0, 1.0)), 10)
         assertEquals(listOf("custom:a"), v.ids())
     }
 
     @Test fun chaptersKeepTheirListOrderInsideAnOwnVolume() {
         val chapters = listOf(chapter("c3", 3.0), chapter("c1", 1.0), chapter("c2", 2.0))
-        val v = volumesOf(emptyList(), chapters, listOf(custom("a", 0, 1.0, 3.0)), 10)!!
+        val v = volumesOf(emptyList(), chapters, listOf(custom("a", 0, 1.0, 3.0)), 10)
         assertEquals(listOf("c3", "c1", "c2"), v[0].itemIds)
     }
 
@@ -162,7 +164,7 @@ class VolumesTest {
 
     @Test fun oneSectionWithEntrySectionNumbersMakesOneVolumePerNumberAscending() {
         val chapters = listOf(chapter("b1", 1.0, 2), chapter("a1", 1.0, 1), chapter("b2", 2.0, 2), chapter("a2", 2.0, 1))
-        val v = volumesOf(listOf(section(1)), chapters, emptyList(), 10)!!
+        val v = volumesOf(listOf(section(1)), chapters, emptyList(), 10)
         assertEquals(listOf("volume:1", "volume:2"), v.ids())
         assertEquals(listOf(VolumeKind.NUMBERED, VolumeKind.NUMBERED), v.map { it.kind })
         assertEquals(listOf(1, 2), v.map { it.number })
@@ -172,19 +174,19 @@ class VolumesTest {
     }
 
     @Test fun noSectionsAtAllStillGroupsByEntrySection() {
-        val v = volumesOf(emptyList(), listOf(chapter("a", 1.0, 3)), emptyList(), 10)!!
+        val v = volumesOf(emptyList(), listOf(chapter("a", 1.0, 3)), emptyList(), 10)
         assertEquals(listOf("volume:3"), v.ids())
     }
 
     @Test fun chaptersWithoutAnEntrySectionGoLooseAfterTheNumberedVolumes() {
-        val v = volumesOf(listOf(section(1)), listOf(plain("x"), chapter("a", 1.0, 1)), emptyList(), 10)!!
+        val v = volumesOf(listOf(section(1)), listOf(plain("x"), chapter("a", 1.0, 1)), emptyList(), 10)
         assertEquals(listOf("volume:1", "loose"), v.ids())
         assertEquals(VolumeKind.LOOSE, v[1].kind)
         assertEquals(listOf("x"), v[1].itemIds)
     }
 
     @Test fun numberedVolumesHaveNoLooseVolumeWhenEveryChapterHasASection() {
-        val v = volumesOf(listOf(section(1)), listOf(chapter("a", 1.0, 1)), emptyList(), 10)!!
+        val v = volumesOf(listOf(section(1)), listOf(chapter("a", 1.0, 1)), emptyList(), 10)
         assertEquals(listOf("volume:1"), v.ids())
     }
 
@@ -192,7 +194,7 @@ class VolumesTest {
 
     @Test fun chaptersWithoutAnySectionNumberAreChunkedIntoBlocksOfTheGivenSize() {
         val chapters = (1..5).map { chapter("c$it", it.toDouble()) }
-        val v = volumesOf(listOf(section(1)), chapters, emptyList(), 2)!!
+        val v = volumesOf(listOf(section(1)), chapters, emptyList(), 2)
         assertEquals(listOf("block:1", "block:2", "block:3"), v.ids())
         assertEquals(List(3) { VolumeKind.BLOCK }, v.map { it.kind })
         assertEquals(listOf(1, 2, 3), v.map { it.number })
@@ -202,19 +204,19 @@ class VolumesTest {
 
     @Test fun blocksAreSortedByNumberNullsLastAndStable() {
         val chapters = listOf(chapter("c3", 3.0), plain("n1"), chapter("c1", 1.0), plain("n2"), chapter("c2", 2.0))
-        val v = volumesOf(emptyList(), chapters, emptyList(), 10)!!
+        val v = volumesOf(emptyList(), chapters, emptyList(), 10)
         assertEquals(listOf("block:1"), v.ids())
         assertEquals(listOf("c1", "c2", "c3", "n1", "n2"), v[0].itemIds)
     }
 
     @Test fun sortedOrderDecidesWhichBlockAChapterFallsIn() {
         val chapters = listOf(chapter("c4", 4.0), chapter("c1", 1.0), chapter("c3", 3.0), chapter("c2", 2.0))
-        val v = volumesOf(emptyList(), chapters, emptyList(), 2)!!
+        val v = volumesOf(emptyList(), chapters, emptyList(), 2)
         assertEquals(listOf(listOf("c1", "c2"), listOf("c3", "c4")), v.map { it.itemIds })
     }
 
     @Test fun anExactMultipleOfTheBlockSizeLeavesNoEmptyBlock() {
-        val v = volumesOf(emptyList(), (1..4).map { chapter("c$it", it.toDouble()) }, emptyList(), 2)!!
+        val v = volumesOf(emptyList(), (1..4).map { chapter("c$it", it.toDouble()) }, emptyList(), 2)
         assertEquals(2, v.size)
     }
 

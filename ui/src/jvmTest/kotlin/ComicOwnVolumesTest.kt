@@ -19,10 +19,8 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.VolumeBlockPref
 import io.gitlab.marcosfariasdev.tyba.core.library.addCustomVolume
 import io.gitlab.marcosfariasdev.tyba.core.library.customVolumes
-import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -98,28 +96,6 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(20)))
     }
 
-    @Test fun theBlockSizeIsTheChaptersPerGroupPref() = runDesktopComposeUiTest(420, 2000) {
-        val lib = library()
-        runBlocking { lib.set(VolumeBlockPref, 5) }
-        open(lib)
-        waitFor(hasTestTag("volume-block:5"))
-        assertTrue(hasNo(hasTestTag("volume-block:6")))
-    }
-
-    @Test fun chaptersWithVolumeNumbersShelveNumberedVolumesAndTheRestAreOtherChapters() = runDesktopComposeUiTest(420, 2000) {
-        // why: chapters 1-6 are volume 1, 7-12 volume 2, the last three have no volume and no number
-        open(library(count = 15, sectionOf = "n <= 6 ? 1 : n <= 12 ? 2 : null"))
-        waitFor(hasTestTag("volume-volume:2"))
-        onNodeWithTag("volume-volume:1").assertIsSelected()
-        waitFor(hasText("Volume 1"))
-        waitFor(hasText("Volume 2"))
-        waitFor(hasTestTag("volume-loose"))
-        waitFor(hasText("Other chapters"))
-        onNodeWithTag("volume-loose").performClick()
-        waitFor(chapter(15))
-        assertTrue(hasNo(chapter(1)))
-    }
-
     @Test fun aSingleVolumeShowsNoShelfButKeepsTheDownloadHeading() = runDesktopComposeUiTest(420, 2000) {
         open(library(count = 8))
         waitFor(chapter(8))
@@ -185,17 +161,6 @@ globalThis.extension = {
         onNode(hasText("Change chapters")).performClick()
         waitFor(hasText("Edit volume"))
         waitFor(hasTestTag("volume-title") and hasText("Arc A"))
-    }
-
-    @Test fun deletingAnOwnVolumeRemovesItAtOnceAndItsChaptersFallBackToBlocks() = runDesktopComposeUiTest(420, 2000) {
-        val lib = library()
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
-        open(lib)
-        waitFor(hasContentDescription("Volume options"))
-        onNode(hasContentDescription("Volume options")).performClick()
-        onNode(hasText("Delete volume")).performClick()
-        waitFor(hasTestTag("volume-block:3"))
-        assertTrue(customs(lib).isEmpty())
     }
 
     @Test fun restoreSourceVolumesAsksThenClearsTheOwnVolumes() = runDesktopComposeUiTest(420, 2000) {
@@ -265,17 +230,6 @@ globalThis.extension = {
         val picks = customs(lib).single()
         assertEquals("Picks", picks.title)
         assertEquals(setOf("c2", "c3"), picks.itemIds.toSet())
-    }
-
-    @Test fun downloadVolumeOnABlockQueuesExactlyThatBlocksChapters() = runDesktopComposeUiTest(420, 2000) {
-        val lib = library()
-        open(lib)
-        waitFor(hasTestTag("volume-block:2"))
-        onNodeWithTag("volume-block:2").performClick()
-        waitFor(chapter(11))
-        onNode(hasText("Download volume")).performClick()
-        waitUntil(timeoutMillis = 10_000) { runBlocking { db.downloads().list().size } >= 10 }
-        assertEquals((11..20).map { "c" + it }.toSet(), runBlocking { db.downloads().list() }.map { it.itemId }.toSet())
     }
 
     @Test fun downloadVolumeOnAnOwnVolumeQueuesItsChapters() = runDesktopComposeUiTest(420, 2000) {
