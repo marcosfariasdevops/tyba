@@ -146,6 +146,10 @@ private suspend fun Library.restoreTitles(b: Backup, replace: Boolean) {
         val local = db.tracked().list().associateBy { it.source to it.seriesId }
         db.tracked().insertAll(b.tracked.map { it.toEntity() }.filter { w -> local[w.source to w.seriesId].let { it == null || w.updatedAtMillis > it.updatedAtMillis } })
     }
+    if (b.customVolumes != null) {
+        if (replace) db.customVolumes().deleteAll()
+        db.customVolumes().upsertAll(b.customVolumes.map { it.toEntity() })
+    }
     if (b.pendingProgress != null) {
         if (replace) db.pendingProgress().deleteAll()
         db.pendingProgress().insertIgnore(b.pendingProgress.map { it.toEntity() })

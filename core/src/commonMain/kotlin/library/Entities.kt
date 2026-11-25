@@ -6,6 +6,8 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 
@@ -395,6 +397,9 @@ public class Converters {
     @TypeConverter public fun fromEntry(v: EntryRef?): String? = v?.let { rulesJson.encodeToString(EntryRef.serializer(), it) }
     // why: a row whose JSON no longer reads is just not an entry
     @TypeConverter public fun toEntry(v: String?): EntryRef? = v?.let { runCatching { rulesJson.decodeFromString(EntryRef.serializer(), it) }.getOrNull() }
+    @TypeConverter public fun fromIds(v: List<String>): String = rulesJson.encodeToString(ListSerializer(String.serializer()), v)
+    // why: a row whose JSON no longer reads has no moved chapters
+    @TypeConverter public fun toIds(v: String): List<String> = runCatching { rulesJson.decodeFromString(ListSerializer(String.serializer()), v) }.getOrDefault(emptyList())
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }
