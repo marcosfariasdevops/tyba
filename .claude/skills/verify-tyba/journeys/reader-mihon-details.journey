@@ -1,0 +1,41 @@
+# ADR 0069, details from the Mihon comparison (#155). The Fake Comics mirror of Fixture Comic skips chapter 2, so the page after chapter 1
+# warns that one chapter is missing and waits for Read next. Before the first page of the first chapter a start page says so; a tap in
+# the middle hides the bars and leaves the page chip; the settings sheet has the new rows and a close button; White turns the surface white.
+size desktop
+seed showcase
+click Browse
+submit Fixture Comic
+card Fixture Comic, Fake Comics
+click Read Vol. 1 Ch. 1
+wait 1500
+shot first-page
+key PageUp           # back past the first page
+wait 1000
+expect This is the first chapter
+shot start-page
+key PageDown
+wait 1000
+middle               # a tap in the middle hides the bars
+wait 800
+expect 1 / 3
+shot page-chip
+middle
+wait 800
+desc Reading settings
+wait 800
+shot settings-sheet
+scroll White
+click White
+desc Close reading settings
+wait 800
+shot white-surface
+key End
+wait 1000
+key PageDown         # past the last page
+wait 1500
+expect 1 chapter missing in between
+shot missing-chapter
+click Read next
+wait 1500
+expect Vol. 1 Ch. 3
+shot chapter-3

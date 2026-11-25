@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.click as mouseClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -306,6 +307,11 @@ class Journey {
                 settle()
             }
             // why: the player hides its controls while playing; moving the mouse over the window brings them back, as it does for a user
+            // why: the reader's bars toggle on a tap in the middle of the page, which has no click action to find by tag
+            "middle" -> {
+                onAllNodes(isRoot()).onFirst().performMouseInput { mouseClick(center) }
+                settle()
+            }
             "hover" -> {
                 onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); moveBy(Offset(5f, 5f)) }
                 settle()

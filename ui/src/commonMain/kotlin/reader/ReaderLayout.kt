@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ui.reader
 
+import androidx.compose.ui.BiasAlignment
+import io.gitlab.marcosfariasdev.tyba.core.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.core.library.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.core.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import kotlin.math.ceil
 
@@ -67,6 +70,29 @@ internal fun readerLayout(sizes: List<PageSize?>, spread: Boolean, rtl: Boolean,
         }
     }
     return ReaderLayout(screens)
+}
+
+/**
+ * Where a single page sits on its screen before any zoom (ADR 0069): centred on an axis it fits, else at the top, and on the side
+ * [start] picks; on auto that is the side reading starts from, the left or, in right to left, the right. [page] null (size unknown) centres.
+ */
+internal fun pageAlignment(fit: PageFit, start: ZoomStart, rtl: Boolean, page: PageSize?, boxWidth: Int, boxHeight: Int): BiasAlignment {
+    if (page == null || page.width <= 0 || page.height <= 0 || boxWidth <= 0 || boxHeight <= 0) return BiasAlignment(0f, 0f)
+    val scale = when (fit) {
+        PageFit.SCREEN -> minOf(boxWidth.toFloat() / page.width, boxHeight.toFloat() / page.height)
+        PageFit.WIDTH -> boxWidth.toFloat() / page.width
+        PageFit.HEIGHT -> boxHeight.toFloat() / page.height
+        PageFit.ORIGINAL -> 1f
+    }
+    val wider = page.width * scale > boxWidth + 1
+    val taller = page.height * scale > boxHeight + 1
+    val side = when (start) {
+        ZoomStart.AUTO -> if (rtl) 1f else -1f
+        ZoomStart.LEFT -> -1f
+        ZoomStart.CENTER -> 0f
+        ZoomStart.RIGHT -> 1f
+    }
+    return BiasAlignment(if (wider) side else 0f, if (taller) -1f else 0f)
 }
 
 /** A page taller than this many times its width is a strip, cut into slices in the vertical mode. */
