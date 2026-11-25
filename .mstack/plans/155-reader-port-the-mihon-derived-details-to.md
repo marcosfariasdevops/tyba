@@ -11,7 +11,7 @@ Port onto the reader on `dev` (`ui/.../reader`, `core/.../library/Reader.kt`), u
 
 ## Steps
 
-- [ ] Docs: research doc, ADR 0069 amendment, deferred list
-- [ ] Core: new prefs (zoom start, background, page chip, tap zones, skip read, fit original), `tapAction`, `missingChapters`, `nextUnreadEntry`, keep awake while reading; tests
-- [ ] UI: transition pages, page chip, Open in browser, zoom start and original fit, background, preload gate, tap zones, skip read, settings sheet rows; strings en, pt, zh
-- [ ] Tests for the reader UI; STATE; gate
+- [x] Docs: research doc, ADR 0069 amendment, deferred list
+- [x] Core: new prefs (zoom start, background, page chip, tap zones, skip read, fit original), `tapAction`, `missingChapters`, `nextUnreadEntry`, keep awake while reading; tests
+- [x] UI: transition pages, page chip, Open in browser, zoom start and original fit, background, preload gate, tap zones, skip read, settings sheet rows; strings en, pt, zh
+- [x] Tests for the reader UI; STATE; gate
