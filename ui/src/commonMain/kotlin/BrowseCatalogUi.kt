@@ -265,6 +265,34 @@ private fun MoreShelvesRow(others: Int, onManage: () -> Unit) {
     }
 }
 
+/** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them. */
+@Composable
+internal fun SkeletonShelf(env: ShelfEnv) = Column(Modifier.fillMaxWidth()) {
+    SkeletonBlock(Modifier.padding(start = LocalGridMargin.current, top = Spacing.lg, bottom = Spacing.sm).size(width = 160.dp, height = 20.dp))
+    ShelfRow(FeedState(), null, env)
+}
+
+/** The sources whose sections could not be listed, one line each with the source's error. */
+@Composable
+internal fun SourceErrors(sources: List<CatalogSource>, env: ShelfEnv) = Column(Modifier.fillMaxWidth()) {
+    val texts = LocalExtensionTexts.current
+    sources.forEach { s ->
+        val msg = s.error ?: return@forEach
+        val name = env.names[s.key] ?: texts.of(parseSourceKey(s.key).first, s.key)
+        Text(
+            stringResource(Res.string.explore_failed, stringResource(Res.string.browse_source_failed, name, msg)),
+            Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** Browse's home before any type is known: skeleton shelves while the catalog loads, the sources that failed, then "nothing to explore" once all has settled. */
+@Composable
+internal fun HomeLoading(state: CatalogState, env: ShelfEnv, onNone: @Composable () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    SourceErrors(state.sources, env)
+    if (state.loading) repeat(2) { SkeletonShelf(env) } else onNone()
+}
+
 /** A type's home: its sources as tiles, a shelf for each pinned section of the type, then how many more can be pinned. With Explore feeds hidden only the tiles show. */
 @Composable
 internal fun TypeHome(
@@ -275,6 +303,7 @@ internal fun TypeHome(
     val shelves = view.state.shelvesOf(type)
     LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
         if (tiles.isNotEmpty()) item(key = "tiles", contentType = "tiles") { SourceTiles(tiles, env, onOpenSource) }
+        if (view.state.sources.any { it.error != null }) item(key = "errors", contentType = "errors") { SourceErrors(view.state.sources, env) }
         if (view.state.hidden) {
             item(key = "hidden", contentType = "note") {
                 Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -284,6 +313,8 @@ internal fun TypeHome(
         items(shelves, key = { "${it.sourceKey}/${it.sectionId}" }, contentType = { "shelf" }) { pin ->
             Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) })
         }
+        // why: a pinned section whose type is not known yet has no shelf; until the catalog settles one more may still come
+        if (view.state.loading) item(key = "loading", contentType = "shelf") { SkeletonShelf(env) }
         item(key = "more", contentType = "more") { MoreShelvesRow(view.state.unpinnedCount(type), onManage) }
     }
 }
