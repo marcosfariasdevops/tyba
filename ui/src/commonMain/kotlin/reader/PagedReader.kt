@@ -29,6 +29,7 @@ import com.github.panpf.zoomimage.compose.zoom.rememberZoomableState
 import com.github.panpf.zoomimage.compose.zoom.zoom
 import com.github.panpf.zoomimage.rememberCoilZoomState
 import io.gitlab.marcosfariasdev.tyba.core.library.PageFit
+import io.gitlab.marcosfariasdev.tyba.core.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.ui.resources.reader_page_n
@@ -39,11 +40,13 @@ internal val PageFit.scale: ContentScale get() = when (this) {
     PageFit.SCREEN -> ContentScale.Fit
     PageFit.WIDTH -> ContentScale.FillWidth
     PageFit.HEIGHT -> ContentScale.FillHeight
+    PageFit.ORIGINAL -> ContentScale.None
 }
 
 /**
  * The paged modes (ADR 0069): one screen per pager page, a single page or a spread, each zoomable with zoomimage; right to left lays the
- * pager out reversed. One more pager page after the last screen holds [end]. [onTap] gets the tap's x as a fraction of the width.
+ * pager out reversed. Pager page 0 holds [start] and the one after the last screen [end], so screen s is pager page s + 1 ([LEAD]).
+ * [onTap] gets the tap's x as a fraction of the width.
  */
 @Composable
 internal fun PagedReader(
@@ -52,26 +55,29 @@ internal fun PagedReader(
     sizes: List<PageSize?>,
     rtl: Boolean,
     fit: PageFit,
+    zoomStart: ZoomStart,
     pager: PagerState,
     loader: ImageLoader,
     onTap: (Float) -> Unit,
     onSize: (Int, PageSize) -> Unit,
+    start: @Composable () -> Unit,
     end: @Composable () -> Unit,
 ) {
     HorizontalPager(
         state = pager,
         reverseLayout = rtl,
         beyondViewportPageCount = 1,
-        key = { if (it < layout.screens.size) layout.screens[it].joinToString("+") else "end" },
+        key = { layout.screens.getOrNull(it - LEAD)?.joinToString("+") ?: if (it < LEAD) "start" else "end" },
         modifier = Modifier.fillMaxSize().testTag("reader-pager"),
     ) { index ->
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val width = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             val tap = { x: Float -> onTap(x / width) }
-            val screen = layout.screens.getOrNull(index)
+            val screen = layout.screens.getOrNull(index - LEAD)
             when {
+                index < LEAD -> start()
                 screen == null -> end()
-                screen.size == 1 -> SinglePage(pages, screen[0], fit, loader, tap, onSize)
+                screen.size == 1 -> SinglePage(pages, screen[0], fit, pageAlignment(fit, zoomStart, rtl, sizes[screen[0]], constraints.maxWidth, constraints.maxHeight), loader, tap, onSize)
                 else -> Spread(pages, screen, sizes, fit, loader, tap, onSize)
             }
         }
@@ -79,7 +85,7 @@ internal fun PagedReader(
 }
 
 @Composable
-private fun SinglePage(pages: Pages, page: Int, fit: PageFit, loader: ImageLoader, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
+private fun SinglePage(pages: Pages, page: Int, fit: PageFit, alignment: Alignment, loader: ImageLoader, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
     val context = LocalPlatformContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
@@ -93,12 +99,13 @@ private fun SinglePage(pages: Pages, page: Int, fit: PageFit, loader: ImageLoade
             modifier = Modifier.fillMaxSize(),
             onSuccess = { s -> error = null; s.result.image.let { onSize(page, PageSize(it.width, it.height)) } },
             onError = { e -> error = e.result.throwable },
+            alignment = alignment,
             contentScale = fit.scale,
             zoomState = zoom,
             scrollBar = null,
             onTap = { onTap(it.x) },
         )
-        error?.let { PageError(it) { error = null; attempt++ } }
+        error?.let { PageError(it, image.url) { error = null; attempt++ } }
     }
 }
 
@@ -131,13 +138,16 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                             onError = { e -> error = e.result.throwable },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        error?.let { PageError(it) { error = null; attempt++ } }
+                        error?.let { PageError(it, pages.images[page].url) { error = null; attempt++ } }
                     }
                 }
             }
         }
     }
 }
+
+/** The pager pages before the first screen: the transition page to the previous chapter. */
+internal const val LEAD = 1
 
 /** The width over the height a page is drawn at until its size is known. */
 internal const val PORTRAIT_RATIO = 2f / 3f
