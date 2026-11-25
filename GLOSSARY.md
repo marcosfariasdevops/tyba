@@ -166,3 +166,7 @@ _Avoid_: chapter archive, page cache
 **Backup table**:
 One table a backup carries, with its section, its shape in the file, its export and how a restore merges or replaces it: the newer row wins, the union, a match by name, appended, or the backup's values win. A table the file lacks is never touched (ADR 0090).
 _Avoid_: backup field, backup section (a section holds several tables)
+
+**Comic shelf**:
+A comic's volumes as the series page shows them: the source's sections, or the user's own volumes, the chapters' volume numbers, or blocks of chapters (ADR 0080, 0088); which one is open, each volume's chapters, title and how far it is read, and what Download volume queues. Decided in core; the page only draws it.
+_Avoid_: volume list, volume grid
