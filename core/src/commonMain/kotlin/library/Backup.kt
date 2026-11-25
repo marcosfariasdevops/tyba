@@ -153,6 +153,19 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val finishedOn: String? = null,
     val updatedAtMillis: Long = 0,
 )
+@Serializable internal data class BCustomVolume(
+    val source: String,
+    val seriesId: String,
+    val id: String,
+    val title: String,
+    val position: Int,
+    val fromNumber: Double? = null,
+    val toNumber: Double? = null,
+    val itemIds: List<String> = emptyList(),
+    val updatedAtMillis: Long = 0,
+)
+internal fun CustomVolume.toWire() = BCustomVolume(source, seriesId, id, title, position, fromNumber, toNumber, itemIds, updatedAtMillis)
+internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title, position, fromNumber, toNumber, itemIds, updatedAtMillis)
 @Serializable internal data class BTracked(
     val source: String,
     val seriesId: String,
@@ -325,6 +338,8 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val bookmarks: List<BBookmark>? = null,
     /** Null in backups made before tracking lists existed (ADR 0070). */
     val tracked: List<BTracked>? = null,
+    /** Null in backups made before own volumes existed (ADR 0088). */
+    val customVolumes: List<BCustomVolume>? = null,
     /** Null in backups made before imports kept pending progress (ADR 0087). */
     val pendingProgress: List<BPending>? = null,
     /** Null in backups made before imports kept tracker records (ADR 0087). */
@@ -497,7 +512,7 @@ private fun Backup.only(sections: Set<BackupSection>): Backup {
     return copy(
         sections = sections,
         subscriptions = if (t) subscriptions else emptyList(), groups = if (t) groups else emptyList(), mediaLinks = if (t) mediaLinks else emptyList(),
-        externalIds = if (t) externalIds else emptyList(), tracked = if (t) tracked else null,
+        externalIds = if (t) externalIds else emptyList(), tracked = if (t) tracked else null, customVolumes = if (t) customVolumes else null,
         pendingProgress = if (t) pendingProgress else null, trackerRecords = if (t) trackerRecords else null,
         history = if (h) history else emptyList(), partProgress = if (h) partProgress else emptyList(), watchSessions = if (h) watchSessions else null,
         updates = if (h) updates else null, downloads = if (h) downloads else emptyList(),
@@ -544,6 +559,7 @@ private suspend fun Library.readBackupTables(): Backup {
         watchSessions = db.watchSessions().list().map { it.toWire() },
         bookmarks = db.bookmarks().list().map { it.toWire() },
         tracked = db.tracked().list().map { it.toWire() },
+        customVolumes = db.customVolumes().listAll().map { it.toWire() },
         pendingProgress = db.pendingProgress().list().map { it.toWire() },
         trackerRecords = db.trackerRecords().list().map { it.toWire() },
         mediaLinks = mediaLinksToWire(links, db.mediaLinks().listMembers()),

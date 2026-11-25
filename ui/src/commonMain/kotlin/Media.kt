@@ -106,6 +106,7 @@ import androidx.compose.runtime.collectAsState
 import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -627,7 +628,8 @@ private class MenuState {
 /** Click plays, long-press and right-click open the menu where the pointer is. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteractionSource, onClick: (() -> Unit)?): Modifier {
+private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteractionSource, onClick: (() -> Unit)?, onSelect: (() -> Unit)? = null): Modifier {
+    val select by rememberUpdatedState(onSelect)
     val tracked = pointerInput(menu) {
         awaitEachGesture {
             val e = awaitPointerEvent(PointerEventPass.Initial)
@@ -635,7 +637,7 @@ private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteract
             menu.lastPress = e.changes.first().position
             if (e.buttons.isSecondaryPressed) {
                 e.changes.forEach { it.consume() }
-                menu.openAt(menu.lastPress)
+                select?.invoke() ?: menu.openAt(menu.lastPress)
             }
         }
     }
@@ -645,11 +647,11 @@ private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteract
             indication = androidx.compose.foundation.LocalIndication.current,
             onClickLabel = stringResource(Res.string.player_play),
             onLongClickLabel = stringResource(Res.string.common_more),
-            onLongClick = { menu.openAt(menu.lastPress) },
+            onLongClick = { select?.invoke() ?: menu.openAt(menu.lastPress) },
             onClick = onClick,
         )
     } else {
-        tracked.pointerInput(menu) { detectTapGestures(onLongPress = menu::openAt) }
+        tracked.pointerInput(menu) { detectTapGestures(onLongPress = { select?.invoke() ?: menu.openAt(it) }) }
     }
 }
 
@@ -686,13 +688,14 @@ internal fun mediaDescription(title: String, meta: String?, durationSeconds: Lon
 ).joinToString(", ")
 
 @Composable
-private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean): Modifier {
+private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean, selected: Boolean? = null): Modifier {
     val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(Res.string.series_badge) else null)
     val channel = if (creatorLink) creatorLink(item) else null
     val channelLabel = creatorLinkLabel(item)
     val moreLabel = stringResource(Res.string.a11y_media_more)
     return semantics(mergeDescendants = true) {
         contentDescription = description
+        if (selected != null) this.selected = selected
         if (clickable) role = Role.Button
         customActions = listOfNotNull(
             channel?.let { open -> CustomAccessibilityAction(channelLabel) { open(); true } },
@@ -781,6 +784,9 @@ internal fun MediaRow(
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
+    /** Long press and right click call this instead of opening the menu (a chapter list starts a selection); [selected] marks the row in one. */
+    onSelect: (() -> Unit)? = null,
+    selected: Boolean? = null,
 ) {
     val tap = onClick
     val shown = rememberBranded(item)
@@ -789,7 +795,7 @@ internal fun MediaRow(
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES)
         }

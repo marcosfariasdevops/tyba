@@ -54,4 +54,24 @@
     <string name="series_cover_too_large">Essa imagem tem mais de 10 MB.</string>
     <string name="series_tag_empty">A fonte não lista obras com esta tag.</string>
     <string name="series_tag_open">Obras com a tag %1$s</string>
+    <string name="series_volume_new">Novo volume</string>
+    <string name="series_volume_edit">Editar volume</string>
+    <string name="series_volume_rename">Renomear</string>
+    <string name="series_volume_rename_title">Renomear volume</string>
+    <string name="series_volume_change_chapters">Alterar capítulos</string>
+    <string name="series_volume_change_cover">Alterar capa</string>
+    <string name="series_volume_delete">Excluir volume</string>
+    <string name="series_volume_options">Opções do volume</string>
+    <string name="series_volume_other">Outros capítulos</string>
+    <string name="series_volume_name">Nome</string>
+    <string name="series_volume_from">Do capítulo</string>
+    <string name="series_volume_to">Até o capítulo</string>
+    <string name="series_volume_range_hint">Os capítulos desse intervalo entram no volume. Um capítulo que você moveu à mão fica onde você o pôs.</string>
+    <string name="series_volume_restore">Restaurar volumes da fonte</string>
+    <string name="series_volume_restore_confirm">Restaurar</string>
+    <string name="series_volume_restore_body">Seus volumes desta série são excluídos e os volumes da fonte voltam a aparecer.</string>
+    <string name="series_volume_move">Mover para o volume</string>
+    <string name="series_volume_per_group">Capítulos por grupo</string>
+    <string name="series_selected">%1$d selecionados</string>
+    <string name="series_selection_clear">Limpar seleção</string>
 </resources>
