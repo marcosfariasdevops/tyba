@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -21,6 +22,7 @@ public enum class TrackStatus { CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED, RE
 /**
  * A series (or comic) in the user's tracking lists (ADR 0070), keyed like its subscription. [score] is 0-100, null when not rated.
  * [progress]: finished entries in history. [total] and [ongoing] are cached from the series. [startedOn] and [finishedOn] are ISO dates.
+ * [tags]: the user's own tags (ADR 0084), one per line ([tagList]).
  */
 @Entity(tableName = "tracked", primaryKeys = ["source", "seriesId"])
 public data class TrackedWork(
@@ -41,7 +43,34 @@ public data class TrackedWork(
     val notes: String = "",
     val addedAtMillis: Long,
     val updatedAtMillis: Long,
+    @ColumnInfo(defaultValue = "") val tags: String = "",
 )
+
+/** [TrackedWork.tags] as a list. */
+public val TrackedWork.tagList: List<String> get() = tags.split('\n').filter { it.isNotBlank() }
+
+/** This work with [tags], trimmed, blank and repeated ones dropped. */
+public fun TrackedWork.withTags(tags: List<String>): TrackedWork = copy(tags = tagsText(tags.map { it.trim() }.distinct()))
+
+/** Every tag on [rows], each once, sorted ignoring case (ADR 0084). A tag exists while a work has it. */
+public fun trackTags(rows: List<TrackedWork>): List<String> = rows.flatMap { it.tagList }.distinct().sortedBy { it.lowercase() }
+
+/** Renames tag [from] on every work that has it; a work that has [to] already keeps it once. */
+public suspend fun Library.renameTrackTag(from: String, to: String) {
+    val name = to.trim()
+    if (name.isEmpty() || name == from) return
+    retagTracked(from) { tags -> tags.map { if (it == from) name else it } }
+}
+
+/** Takes tag [name] off every work. */
+public suspend fun Library.deleteTrackTag(name: String) {
+    retagTracked(name) { tags -> tags - name }
+}
+
+private suspend fun Library.retagTracked(tag: String, change: (List<String>) -> List<String>) {
+    val now = clock()
+    db.tracked().list().filter { tag in it.tagList }.forEach { db.tracked().upsert(it.withTags(change(it.tagList)).copy(updatedAtMillis = now)) }
+}
 
 @Dao
 public interface TrackedDao {

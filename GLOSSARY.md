@@ -8,6 +8,9 @@ A media app that plays and organizes content from extension sources.
 A series or comic in the user's tracking lists, with its status, score, progress, rewatch count and start and finish dates. Separate from following it.
 _Avoid_: shelf item, list entry
 
+**Tracking tag**:
+A name the user puts on tracked works, such as "Best adaptations"; a work can have many, and each opens as a view in Library. Exists while a work has it (ADR 0084).
+
 **Tracking status**:
 Which list a tracked work is in: In progress, Planned, Completed, On hold, Dropped or Again; named Watching, Reading or Listening by the work's type.
 _Avoid_: state, category
