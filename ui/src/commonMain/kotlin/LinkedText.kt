@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -296,4 +297,20 @@ private fun boldDomain(url: String, domain: String?): AnnotatedString = buildAnn
     append(url, 0, at)
     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(url, at, at + domain.length) }
     append(url, at + domain.length, url.length)
+}
+
+/**
+ * A page header's description, clamped to three lines behind Show more. [startExpanded] opens it at first, for a header in the side pane
+ * where there is room (#159); Show less is offered only when the text runs past three lines.
+ */
+@Composable
+internal fun HeaderDescription(text: String, context: LinkContext, startExpanded: Boolean) {
+    var expanded by rememberSaveable(text, startExpanded) { mutableStateOf(startExpanded) }
+    var long by remember(text) { mutableStateOf(false) }
+    LinkedText(
+        text, context, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+        onTextLayout = { long = if (expanded) it.lineCount > 3 else it.hasVisualOverflow },
+    )
+    if (long) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
 }

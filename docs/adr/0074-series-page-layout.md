@@ -1,6 +1,6 @@
 # 0074: The series page names the series in the bar, lays its episodes out with the View button and lists a comic's volumes in one grid
 
-Status: accepted, 2026-11-24. Supersedes the layout points of the series page in [0066](0066-series-and-seasons.md). Issue #152.
+Status: accepted, 2026-11-24. Supersedes the layout points of the series page in [0066](0066-series-and-seasons.md). Issue #152. The comic point is superseded by [0080](0080-comic-volume-shelf.md).
 
 ## Context
 

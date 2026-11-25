@@ -36,4 +36,19 @@
         <item quantity="other">下载 %1$d 话</item>
     </plurals>
     <string name="series_download_load_failed">无法加载章节：%1$s</string>
+    <string name="series_volume_done">已读</string>
+    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_finished_count">已读 %1$d</string>
+    <plurals name="series_volume_chapters">
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <string name="series_volume_download">下载本卷</string>
+    <string name="series_volumes">卷</string>
+    <string name="series_cover_view">查看封面</string>
+    <string name="series_cover_change">更换封面…</string>
+    <string name="series_cover_reset">恢复封面</string>
+    <string name="series_cover_not_image">该文件不是图片（PNG、JPEG、WebP 或 GIF）。</string>
+    <string name="series_cover_too_large">该图片超过 10 MB。</string>
+    <string name="series_tag_empty">该来源在此标签下没有作品。</string>
+    <string name="series_tag_open">标签为 %1$s 的作品</string>
 </resources>

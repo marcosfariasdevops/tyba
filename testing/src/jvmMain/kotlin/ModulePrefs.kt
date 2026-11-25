@@ -147,6 +147,8 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
 private val samples: Map<String, Any> by lazy {
     mapOf(
         QualityPref.key to Quality.Auto,
+        BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
+        BrowseTypePref.key to ContentType.MUSIC,
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
         RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),

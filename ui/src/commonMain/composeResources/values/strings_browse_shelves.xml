@@ -1,0 +1,37 @@
+<resources>
+    <string name="browse_type_video">Videos</string>
+    <string name="browse_type_live">Live</string>
+    <string name="browse_type_music">Music</string>
+    <string name="browse_type_podcast">Podcasts</string>
+    <string name="browse_type_comic">Comics</string>
+    <string name="browse_sources">Sources</string>
+    <plurals name="browse_sections">
+        <item quantity="one">%1$d section</item>
+        <item quantity="other">%1$d sections</item>
+    </plurals>
+    <string name="browse_hint_type">Search %1$s</string>
+    <string name="browse_hint_source">Search %1$s</string>
+    <string name="browse_manage">Manage shelves</string>
+    <string name="browse_manage_hint">Pin the sections you want on Browse. Each type shows its pinned shelves in this order.</string>
+    <string name="browse_manage_empty">No sections to pin yet</string>
+    <plurals name="browse_more_sections">
+        <item quantity="one">%1$d more section you can pin</item>
+        <item quantity="other">%1$d more sections you can pin</item>
+    </plurals>
+    <string name="browse_all_pinned">Every section is on a shelf</string>
+    <string name="browse_see_all">See all</string>
+    <string name="browse_see_all_n">See all %1$d</string>
+    <string name="browse_open_source">Open %1$s</string>
+    <string name="browse_pin">Pin shelf</string>
+    <string name="browse_unpin">Unpin shelf</string>
+    <string name="browse_pin_hint">Pin a section to keep it open here and on %1$s.</string>
+    <string name="browse_more_sections_title">More sections</string>
+    <string name="browse_pair">%1$s · %2$s</string>
+    <plurals name="browse_results_head">
+        <item quantity="one">%1$d result for “%2$s” in %3$s</item>
+        <item quantity="other">%1$d results for “%2$s” in %3$s</item>
+    </plurals>
+    <string name="browse_search_everywhere">Search everywhere</string>
+    <string name="browse_results_in">“%1$s” in %2$s</string>
+    <string name="browse_where_all">all sources</string>
+</resources>

@@ -8,10 +8,11 @@ import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.nullable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.29.0"
+public const val API_VERSION: String = "1.31.0"
 
 @Serializable
 public enum class Capability {
@@ -31,6 +32,7 @@ public enum class Capability {
  * the default first; empty means the source's own order only. A [SourceSpec.commentSorts] overrides it, and unknown ids are ignored by the host.
  * [languages] (API 1.28.0): the language tags (BCP 47) the source publishes in; empty when it does not say.
  * [nsfw] (API 1.28.0): the source is mostly adult content, so the host hides it unless the user's age rating allows erotica.
+ * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
  */
 @Serializable
 public data class Manifest(
@@ -53,6 +55,7 @@ public data class Manifest(
     val sources: List<SourceSpec> = emptyList(),
     val languages: List<String> = emptyList(),
     val nsfw: Boolean = false,
+    val types: List<ContentType> = emptyList(),
 )
 
 /**
@@ -62,6 +65,7 @@ public data class Manifest(
  * [capabilities]: a subset of the manifest's; empty means all of them.
  * [commentSorts] (API 1.21.0): like [Manifest.commentSorts] for this source; null uses the manifest's.
  * [languages] and [nsfw] (API 1.28.0): like [Manifest.languages] and [Manifest.nsfw] for this source; null uses the manifest's.
+ * [types] (API 1.31.0): like [Manifest.types] for this source; null uses the manifest's.
  */
 @Serializable
 public data class SourceSpec(
@@ -72,6 +76,7 @@ public data class SourceSpec(
     val commentSorts: List<String>? = null,
     val languages: List<String>? = null,
     val nsfw: Boolean? = null,
+    val types: List<ContentType>? = null,
 )
 
 /**
@@ -137,9 +142,28 @@ public data class Part(val id: String, val title: String, val durationSeconds: L
 @Serializable
 public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
 
-/** A browsable feed an extension offers (API 1.5.0), e.g. Trending or Recent. [id] goes back to `feed(cursor, section)`. */
+/** Reads a content type that may be missing; an unknown name reads as null (not declared), so a newer extension's type never fails a section list. */
+public object OptionalContentTypeSerializer : KSerializer<ContentType?> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("OptionalContentType", PrimitiveKind.STRING).nullable
+    override fun serialize(encoder: Encoder, value: ContentType?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeString(value.name.lowercase())
+    }
+    override fun deserialize(decoder: Decoder): ContentType? {
+        if (!decoder.decodeNotNullMark()) return decoder.decodeNull()
+        return decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } }
+    }
+}
+
+/**
+ * A browsable feed an extension offers (API 1.5.0), e.g. Trending or Recent. [id] goes back to `feed(cursor, section)`.
+ * [type] (API 1.31.0): what the section's items are; null (or an unknown name) when the source does not say, and the host infers it.
+ */
 @Serializable
-public data class FeedSection(val id: String, val title: String)
+public data class FeedSection(
+    val id: String,
+    val title: String,
+    @Serializable(with = OptionalContentTypeSerializer::class) val type: ContentType? = null,
+)
 
 /** One size of an image (API 1.16.0). [width]/[height] in pixels when known. */
 @Serializable
@@ -205,6 +229,7 @@ public enum class EntryTerm(public val key: String) { EPISODE("episode"), CHAPTE
  * [readingMode] (API 1.26.0): the source's hint for a comic, one of `vertical`, `paged-ltr`, `paged-rtl`; unknown or missing, the host picks its default (see [resolvedReadingMode]).
  * [externalIds] (API 1.27.0): the work's ids in other catalogues, scheme to id; see [Creator.externalIds] for the known schemes.
  * [languages] (API 1.28.0): the language tags its entries come in, the original first when known. [contentRating] (API 1.28.0): null when the source does not rate it.
+ * [tags] (API 1.30.0): the source's genres and tags with the ids its `tagged` takes; when given the host shows them instead of [genres].
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -227,7 +252,12 @@ public data class Series(
     val externalIds: Map<String, String> = emptyMap(),
     val languages: List<String> = emptyList(),
     val contentRating: ContentRating? = null,
+    val tags: List<Tag> = emptyList(),
 )
+
+/** A genre or tag of a source (API 1.30.0): [id] is what `tagged(tagId, cursor)` takes, [name] what the host shows. */
+@Serializable
+public data class Tag(val id: String, val name: String)
 
 /** How a comic's pages are laid out (API 1.26.0): one continuous column, or paged left to right or right to left. */
 public enum class ReadingMode(public val key: String) {
