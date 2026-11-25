@@ -144,6 +144,9 @@ public suspend fun Library.importNewPipe(bytes: ByteArray): ImportResult {
     return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 }
 
+/** Whether [name] is a Mihon backup (.tachibk or .proto.gz). Such a file goes through [previewMihon] and its mapping step, not [importFile]. */
+public fun isMihonBackup(name: String): Boolean = name.lowercase().let { it.endsWith(".tachibk") || it.endsWith(".proto.gz") }
+
 /** Which import file kinds [importFile] knows, chosen from the file name (and, for JSON, its content). */
 public sealed interface ImportOutcome {
     public data class Imported(val result: ImportResult) : ImportOutcome

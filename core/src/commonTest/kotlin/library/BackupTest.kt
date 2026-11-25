@@ -281,27 +281,88 @@ class BackupTest {
         assertEquals("1", src.db.settings().get("b"))
     }
 
-    @Test fun autoBackup() = runTest {
+    private fun autoLib(clock: () -> Long) = Library(
+        Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
+        scope = CoroutineScope(Dispatchers.Unconfined), clock = clock,
+    )
+
+    private fun oldCopies(n: Int = 12) = (1..n).associate { "tyba-backup-2026-01-%02d-1200.json.gz".format(it) to byteArrayOf(1) }
+
+    @Test fun autoBackupFollowsTheInterval() = runTest {
         var now = 1_000_000L
-        val lib = Library(
-            Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-            scope = CoroutineScope(Dispatchers.Unconfined), clock = { now },
-        )
-        val written = mutableListOf<String>()
-        val write: suspend (String, ByteArray) -> Unit = { n, _ -> written += n }
-        assertFalse(lib.autoBackupIfDue(write))
-        lib.db.settings().put(Setting(AUTO_BACKUP_FOLDER, "f"))
-        assertTrue(lib.autoBackupIfDue(write))
-        now += AUTO_BACKUP_INTERVAL_MILLIS - 1
-        assertFalse(lib.autoBackupIfDue(write))
+        val lib = autoLib { now }
+        val folder = MemoryBackupFolder()
+        assertFalse(lib.autoBackupIfDue(folder))
+        lib.set(AutoBackupFolderPref, "f")
+        assertTrue(lib.autoBackupIfDue(folder))
+        now += AutoBackupInterval.HOURS_24.millis - 1
+        assertFalse(lib.autoBackupIfDue(folder))
         now += 1
-        assertTrue(lib.autoBackupIfDue(write))
-        assertEquals(2, written.size)
-        assertTrue(written[0].matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.json\\.gz")))
-        now += AUTO_BACKUP_INTERVAL_MILLIS
-        val last = lib.db.settings().get(AUTO_BACKUP_LAST)
-        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue { _, _ -> error("disk") } }
-        assertEquals(last, lib.db.settings().get(AUTO_BACKUP_LAST))
+        assertTrue(lib.autoBackupIfDue(folder))
+        assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.json\\.gz")) })
+        lib.set(AutoBackupIntervalPref, AutoBackupInterval.HOURS_6)
+        now += AutoBackupInterval.HOURS_6.millis
+        assertTrue(lib.autoBackupIfDue(folder))
+        now += AutoBackupInterval.WEEK.millis
+        val last = lib.prefValue(AutoBackupLastPref)
+        folder.failWrite = true
+        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertEquals(last, lib.prefValue(AutoBackupLastPref))
+    }
+
+    @Test fun autoBackupKeepsTheNewestCopies() = runTest {
+        val lib = autoLib { 1_800_000_000_000L }
+        lib.set(AutoBackupFolderPref, "f")
+        val others = listOf("notes.txt", "tyba-backup-old.json.gz", "my-tyba-backup-2026-01-01-0000.json.gz")
+        val folder = MemoryBackupFolder((oldCopies() + others.associateWith { byteArrayOf(2) }).toMutableMap())
+        assertTrue(lib.autoBackupIfDue(folder))
+        val kept = folder.files.keys.filter { it.matches(Regex("tyba-backup-\\d{4}-.*")) && it != "tyba-backup-old.json.gz" }
+        assertEquals(10, kept.size)
+        assertTrue(kept.contains(backupFileName(1_800_000_000_000L)))
+        assertTrue("tyba-backup-2026-01-12-1200.json.gz" in kept)
+        assertFalse("tyba-backup-2026-01-03-1200.json.gz" in kept)
+        assertTrue(others.all { it in folder.files })
+    }
+
+    @Test fun aFailedWritePrunesNothing() = runTest {
+        val lib = autoLib { 1_000_000L }
+        lib.set(AutoBackupFolderPref, "f")
+        val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failWrite = true)
+        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertEquals(12, folder.files.size)
+    }
+
+    @Test fun aFailedPruneStillCountsAsABackup() = runTest {
+        for (mode in listOf("delete", "list")) {
+            val lib = autoLib { 1_000_000L }
+            lib.set(AutoBackupFolderPref, "f")
+            val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failDelete = mode == "delete", failList = mode == "list")
+            assertTrue(lib.autoBackupIfDue(folder))
+            assertTrue(backupFileName(1_000_000L) in folder.files)
+            assertEquals("1000000", lib.prefValue(AutoBackupLastPref))
+        }
+    }
+
+    @Test fun autoBackupUsesItsOwnSections() = runTest {
+        val lib = autoLib { 1_000_000L }
+        lib.set(AutoBackupFolderPref, "f")
+        lib.set(AutoBackupSectionsPref, setOf(BackupSection.PLAYLISTS))
+        val folder = MemoryBackupFolder()
+        assertTrue(lib.autoBackupIfDue(folder))
+        assertEquals(setOf(BackupSection.PLAYLISTS), lib.previewRestore(folder.files.values.single()).sections)
+    }
+
+    @Test fun theSectionsPrefNeverHoldsSecrets() {
+        assertEquals(setOf(BackupSection.TITLES), AutoBackupSectionsPref.decode("SECRETS,TITLES"))
+        assertNull(AutoBackupSectionsPref.decode(""))
+        assertNull(AutoBackupSectionsPref.decode("NOPE"))
+        assertEquals(DEFAULT_BACKUP_SECTIONS, AutoBackupSectionsPref.default)
+    }
+
+    @Test fun backupsToPruneKeepsTheNewestMatchingNames() {
+        val names = listOf("tyba-backup-2026-01-02-1200.json.gz", "x.txt", "tyba-backup-2026-01-03-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz")
+        assertEquals(listOf("tyba-backup-2026-01-02-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz"), backupsToPrune(names, 1))
+        assertEquals(emptyList(), backupsToPrune(names, 30))
     }
 
     private fun chapter(id: String, path: String?, done: Int = 4, count: Int? = 4) = DownloadEntry(

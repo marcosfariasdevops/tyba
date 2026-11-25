@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary as coreTestLibrary
 import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
@@ -36,7 +37,10 @@ import java.util.WeakHashMap
 private val fixtures = Collections.synchronizedMap(WeakHashMap<Library, AppFixture>())
 
 /** Shared by every ui test: the app's graph over an in-memory library, a fake player and the locals the screens read. */
-internal fun testFixture(db: TybaDatabase = testDatabase()): AppFixture = AppFixture(db).also { fixtures[it.library] = it }
+internal fun testFixture(
+    db: TybaDatabase = testDatabase(),
+    newLibrary: (TybaDatabase, () -> Long) -> Library = { d, clock -> coreTestLibrary(db = d, clock = clock) },
+): AppFixture = AppFixture(db, newLibrary = newLibrary).also { fixtures[it.library] = it }
 
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 

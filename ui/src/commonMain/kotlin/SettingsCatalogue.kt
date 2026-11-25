@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupIntervalPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupKeepPref
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
@@ -155,6 +157,9 @@ internal class Setting private constructor(
         val dataBackup = add(SettingsSection.BACKUP, Res.string.data_backup, Res.string.data_backup_hint)
         val dataRestore = add(SettingsSection.BACKUP, Res.string.data_restore, Res.string.data_restore_body)
         val dataAuto = add(SettingsSection.BACKUP, Res.string.data_auto, searchOnly = Res.string.data_auto_hint)
+        val dataAutoInterval = add(SettingsSection.BACKUP, Res.string.data_auto_interval, pref = AutoBackupIntervalPref)
+        val dataAutoKeep = add(SettingsSection.BACKUP, Res.string.data_auto_keep, pref = AutoBackupKeepPref)
+        val dataAutoSections = add(SettingsSection.BACKUP, Res.string.data_auto_sections, Res.string.data_auto_sections_hint)
 
         val dlsetArchive = add(SettingsSection.ARCHIVE, Res.string.dlset_archive, Res.string.dlset_archive_hint, pref = ArchivePref)
         val dlsetCap = add(SettingsSection.ARCHIVE, Res.string.dlset_cap, Res.string.dlset_cap_hint, pref = ArchiveCapPref)

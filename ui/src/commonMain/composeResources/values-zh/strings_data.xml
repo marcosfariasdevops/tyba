@@ -6,7 +6,7 @@
     <string name="data_add_feed_url">订阅源地址</string>
     <string name="data_add_feed_error">无法添加订阅源：%1$s</string>
     <string name="data_import">导入订阅</string>
-    <string name="data_import_hint">OPML、Takeout CSV、FreeTube 或 NewPipe 文件</string>
+    <string name="data_import_hint">OPML、Takeout CSV、FreeTube、NewPipe 或 Mihon 备份</string>
     <string name="data_export">导出订阅</string>
     <string name="data_backup">创建备份</string>
     <string name="data_restore">恢复备份</string>
@@ -94,4 +94,18 @@
     <plurals name="data_restore_extensions_failed">
         <item quantity="other">%1$d 个扩展无法重新安装：%2$s</item>
     </plurals>
+    <string name="data_auto_interval">备份间隔</string>
+    <string name="data_auto_interval_6h">6 小时</string>
+    <string name="data_auto_interval_12h">12 小时</string>
+    <string name="data_auto_interval_24h">24 小时</string>
+    <string name="data_auto_interval_2d">2 天</string>
+    <string name="data_auto_interval_week">每周</string>
+    <string name="data_auto_keep">保留的副本数</string>
+    <plurals name="data_auto_keep_value">
+        <item quantity="other">保留 %1$d 个副本</item>
+    </plurals>
+    <string name="data_auto_sections">自动备份的部分</string>
+    <string name="data_auto_sections_hint">每次自动备份包含的内容</string>
+    <string name="data_auto_sections_note">自动备份从不加密，因此不包含机密。</string>
+    <string name="data_auto_sections_action">选择</string>
 </resources>

@@ -1,0 +1,43 @@
+<resources>
+    <string name="mihon_title">Import from Mihon</string>
+    <string name="mihon_import_action">Import</string>
+    <string name="mihon_summary">%1$d works, %2$d categories, %3$d sources</string>
+    <string name="mihon_sources">Sources</string>
+    <string name="mihon_fetch_body">To match sources by their address, Tyba downloads the source lists of these repositories. Nothing in them is installed or run.</string>
+    <string name="mihon_fetch">Fetch source lists</string>
+    <string name="mihon_fetch_failed">Could not read: %1$s</string>
+    <string name="mihon_no_repos">This backup lists no repositories; sources are matched by name.</string>
+    <string name="mihon_match_domain">Matched by address</string>
+    <string name="mihon_match_name">Matched by name</string>
+    <string name="mihon_match_picked">Picked by you</string>
+    <string name="mihon_match_none">Not matched: its works are not imported</string>
+    <string name="mihon_skip">Skip</string>
+    <string name="mihon_categories">Categories</string>
+    <string name="mihon_target_tag">Tag: %1$s</string>
+    <string name="mihon_new_tag">New tag…</string>
+    <string name="mihon_new_tag_title">New tag</string>
+    <string name="mihon_follow">Follow new chapters</string>
+    <string name="mihon_follow_hint">Adds each work to Subscriptions; its chapters load on the next refresh.</string>
+    <string name="mihon_repos">Repositories</string>
+    <string name="mihon_repos_hint">Repositories from Mihon. Tyba adds one only if it is a Tyba repository.</string>
+    <string name="mihon_repo_added_already">Already added</string>
+    <string name="mihon_repo_checking">Checking…</string>
+    <string name="mihon_repo_fingerprint">Key %1$s</string>
+    <string name="mihon_repo_not_tyba">Not a Tyba repository</string>
+    <string name="mihon_repo_key_changed">Its key changed since you added it</string>
+    <string name="mihon_not_imported">Not imported (%1$d)</string>
+    <string name="mihon_and_more">and %1$d more</string>
+    <string name="mihon_result">Imported %1$d works, %2$d already in the library; %3$d not imported</string>
+    <string name="mihon_reason_no_source">No extension for its source</string>
+    <string name="mihon_reason_not_recognised">The extension does not recognise its link</string>
+    <string name="mihon_result_title">Works not imported</string>
+    <string name="mihon_close">OK</string>
+    <plurals name="mihon_works">
+        <item quantity="one">%1$d work</item>
+        <item quantity="other">%1$d works</item>
+    </plurals>
+    <plurals name="mihon_result_repos">
+        <item quantity="one">%1$d repository added</item>
+        <item quantity="other">%1$d repositories added</item>
+    </plurals>
+</resources>

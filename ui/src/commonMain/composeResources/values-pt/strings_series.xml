@@ -1,6 +1,5 @@
 <resources>
     <string name="series_badge">Série</string>
-    <string name="series_follow">Seguir</string>
     <string name="series_following">Seguindo</string>
     <string name="series_follow_title">Seguir %1$s</string>
     <string name="series_continue">Continuar %1$s</string>

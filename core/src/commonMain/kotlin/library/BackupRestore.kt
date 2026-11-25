@@ -146,6 +146,15 @@ private suspend fun Library.restoreTitles(b: Backup, replace: Boolean) {
         val local = db.tracked().list().associateBy { it.source to it.seriesId }
         db.tracked().insertAll(b.tracked.map { it.toEntity() }.filter { w -> local[w.source to w.seriesId].let { it == null || w.updatedAtMillis > it.updatedAtMillis } })
     }
+    if (b.pendingProgress != null) {
+        if (replace) db.pendingProgress().deleteAll()
+        db.pendingProgress().insertIgnore(b.pendingProgress.map { it.toEntity() })
+    }
+    if (b.trackerRecords != null) {
+        if (replace) db.trackerRecords().deleteAll()
+        val local = db.trackerRecords().list().associateBy { Triple(it.source, it.seriesId, it.service) }
+        db.trackerRecords().upsertAll(b.trackerRecords.map { it.toEntity() }.filter { r -> local[Triple(r.source, r.seriesId, r.service)].let { it == null || r.updatedAtMillis > it.updatedAtMillis } })
+    }
 }
 
 /** This subscription with the fields it lacks taken from [other] (the same channel in a backup). */

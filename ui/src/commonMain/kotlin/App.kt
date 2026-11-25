@@ -186,7 +186,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
         }
         val queueFeedback = remember { QueueFeedback() }
         val search = remember { BrowseSession(library, scope) }
-        LaunchedEffect(library) { library.start { name, bytes -> writeAutoBackup(library, name, bytes) } }
+        LaunchedEffect(library) { library.start(backupFolder = autoBackupFolder(library)) }
         val chrome = MaterialTheme.colorScheme.surfaceContainer
         val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
         if (pip) {

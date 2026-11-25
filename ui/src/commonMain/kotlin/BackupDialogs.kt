@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private val BackupSection.label: StringResource get() = when (this) {
+internal val BackupSection.label: StringResource get() = when (this) {
     BackupSection.TITLES -> Res.string.data_section_titles
     BackupSection.HISTORY -> Res.string.data_section_history
     BackupSection.PLAYLISTS -> Res.string.data_section_playlists
@@ -91,6 +91,29 @@ private fun SectionChecks(offered: List<BackupSection>, picked: MutableList<Back
             }
         }
     }
+}
+
+/**
+ * ADR 0086: the sections an automatic backup holds. Secrets is never offered, since an automatic backup is never encrypted.
+ * [onConfirm] gets the ticked sections; Save is off while none is ticked.
+ */
+@Composable
+internal fun AutoBackupSectionsDialog(initial: Set<BackupSection>, onDismiss: () -> Unit, onConfirm: (Set<BackupSection>) -> Unit) {
+    val picked = remember { mutableStateListOf(*(initial - BackupSection.SECRETS).toTypedArray()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.data_auto_sections)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionChecks(BackupSection.entries - BackupSection.SECRETS, picked)
+                Text(stringResource(Res.string.data_auto_sections_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Save, { onDismiss(); onConfirm(picked.toSet()) }, enabled = picked.isNotEmpty())
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
 }
 
 /**
