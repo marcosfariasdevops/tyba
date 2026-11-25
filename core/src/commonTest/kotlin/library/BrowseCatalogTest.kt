@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -27,10 +28,19 @@ private class CatalogFx(scope: TestScope) {
     val distractions = MutableStateFlow(Distractions())
     val stored = MutableStateFlow<List<ShelfPin>?>(null)
     var busy: Set<String> = emptySet()
+    /** Sources whose sections, or whose pages, never answer. */
+    val silent = mutableSetOf<String>()
+    val silentPages = mutableSetOf<String>()
+    val sectionLoads = mutableListOf<String>()
     val catalog = BrowseCatalog(
         scope.backgroundScope,
-        { k -> sections[k] ?: error("no sections for $k") },
-        { k, s, c -> loads += Triple(k, s, c); pages.getValue(Triple(k, s, c)) },
+        { k -> sectionLoads += k; if (k in silent) awaitCancellation(); sections[k] ?: error("no sections for $k") },
+        { k, s, c ->
+            loads += Triple(k, s, c)
+            // why: a failure retried at once would spin forever; past a few loads the fake stops answering so such a test ends and fails
+            if (k in silentPages || loads.size > 30) awaitCancellation()
+            pages[Triple(k, s, c)] ?: error("no page $k/$s")
+        },
         distractions,
         sourceBusy = { it in busy },
         pins = stored,
@@ -196,5 +206,58 @@ class BrowseCatalogTest {
         assertNull(f.source("a").sections)
         assertNull(f.source("b").error)
         assertEquals(listOf(ShelfPin("b", "t")), f.state.pins)
+    }
+
+    @Test fun aFailedFirstPageIsAskedAgainOnlyWhenTheUserAsks() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("bad"), catSec("ok"))
+        f.pages[Triple("a", "ok", null)] = Page(listOf(catItem("1")))
+        f.catalog.show(listOf(catSource("a")))
+        val shelf = f.catalog.shelf(ShelfPin("a", "bad"))
+        runCurrent()
+        assertEquals(1, f.loads.count { it.second == "bad" })
+        assertEquals("no page a/bad", shelf.value.error)
+        assertFalse(f.state.loading)
+        assertEquals(listOf(ContentType.VIDEO), f.state.types)
+        f.catalog.section("a", "bad").loadMore()
+        runCurrent()
+        assertEquals(2, f.loads.count { it.second == "bad" })
+    }
+
+    @Test fun aSourceThatNeverAnswersDoesNotHoldBackTheOthers() = runTest {
+        val f = CatalogFx(this)
+        f.silent += "slow"
+        f.sections["b"] = listOf(catSec("t"))
+        f.pages[Triple("b", "t", null)] = Page(listOf(catItem("1")))
+        f.catalog.show(listOf(catSource("slow"), catSource("b")))
+        runCurrent()
+        assertTrue(f.state.loading)
+        assertNull(f.source("slow").sections)
+        assertEquals(listOf(ContentType.VIDEO), f.state.types)
+        assertEquals(listOf(ShelfPin("b", "t")), f.state.pins)
+        assertEquals(listOf("1"), f.catalog.shelf(ShelfPin("b", "t")).value.items.map { it.item.id })
+    }
+
+    @Test fun firstPagesLoadAFewAtATimeAndNoSourceTakesEverySlot() = runTest {
+        val f = CatalogFx(this)
+        for (s in listOf("a", "b", "c")) f.sections[s] = (1..5).map { catSec("$s$it") }
+        f.silentPages += listOf("a", "b", "c")
+        f.catalog.show(listOf(catSource("a"), catSource("b"), catSource("c")))
+        runCurrent()
+        assertEquals(CATALOG_LOADS, f.loads.size)
+        assertTrue(f.loads.groupingBy { it.first }.eachCount().values.all { it <= CATALOG_LOADS_PER_SOURCE })
+        assertTrue(f.state.loading)
+    }
+
+    @Test fun pinnedPagesGoBeforeThePagesThatOnlyTellATypeAndInSourceOrder() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = (1..6).map { catSec("a$it") }
+        f.sections["b"] = listOf(catSec("b1"), catSec("b2"))
+        f.stored.value = listOf(ShelfPin("a", "a5"), ShelfPin("b", "b2"))
+        f.silentPages += listOf("a", "b")
+        f.catalog.show(listOf(catSource("a"), catSource("b")))
+        runCurrent()
+        assertEquals(listOf("a", "b"), f.sectionLoads)
+        assertEquals(listOf("a5", "a1", "b2", "b1"), f.loads.map { it.second })
     }
 }
