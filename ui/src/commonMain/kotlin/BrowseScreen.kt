@@ -88,7 +88,8 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     /** "Search everywhere": the query goes to every searchable source, not only the place's. */
     var widened by mutableStateOf(false)
     /** Where the search on screen was made; entering another place drops it, so a source page never shows a type's results. */
-    private var place: BrowsePlace = BrowsePlace.Home
+    var place: BrowsePlace = BrowsePlace.Home
+        private set
     val grid = LazyGridState()
     val homeGrid = LazyGridState()
     /** The type the home grid was last scrolled for, so coming back to it keeps its scroll and picking another type starts at the top. */
@@ -200,7 +201,8 @@ internal fun BrowseFrame(
     val ss = rememberSearchSources(library)
     val everything = ss.sources.map { it.key }
     val keys = searchedKeys(session.only, session.widened, scopeKeys, everything)
-    LaunchedEffect(keys) { session.search.setScope(keys) }
+    // why: a page under another one in the back stack can still be composed while it slides away; only the place that is shown sets what the search asks
+    LaunchedEffect(keys) { if (session.place == place) session.search.setScope(keys) }
     val view = st.view(false)
     val searching = view.searching
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }

@@ -44,6 +44,7 @@ internal fun SearchResults(
 ) {
     val end by session.search.end.collectAsState()
     val margin = LocalGridMargin.current
+    val layout = gridLayout(FeedDensity.LIST, env.width)
     st.failed.forEach { (s, msg) ->
         Text(
             stringResource(Res.string.browse_source_failed, env.names[s] ?: s, msg),
@@ -55,7 +56,6 @@ internal fun SearchResults(
     val list = st.results
     val channels = list?.let { searchChannels(it, env.subs, st.searched, keys) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
-    val layout = gridLayout(FeedDensity.LIST, env.width)
     val canWiden = !session.widened && keys.size < everything.size
     val widen = { session.only = null; session.widened = true }
     // why: loading more pages also sets loading, so the indicator shows only for a pull
@@ -82,7 +82,7 @@ internal fun SearchResults(
                 val groups = groupBySource(list, keys)
                 MediaGrid(layout, session.grid) {
                     item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") {
-                        Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 pluralStringResource(Res.plurals.browse_results_head, list.size, list.size, st.searched, where),
                                 Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -96,7 +96,7 @@ internal fun SearchResults(
                     groups.forEach { (source, rows) ->
                         item(key = "h/$source", span = { GridItemSpan(maxLineSpan) }, contentType = "group") {
                             val name = env.names[source] ?: source
-                            Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm, top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                                 ExtensionIcon(name, env.icons[source], 24.dp)
                                 Spacer(Modifier.width(Spacing.sm))
                                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
