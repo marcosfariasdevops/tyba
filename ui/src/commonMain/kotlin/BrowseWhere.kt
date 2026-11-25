@@ -32,9 +32,6 @@ internal fun CatalogState.shelvesOf(type: ContentType?): List<ShelfPin> = pins.f
 internal fun CatalogState.pinsOfType(type: ContentType): List<ShelfPin> =
     sources.flatMap { s -> s.sections.orEmpty().filter { it.type == type }.map { ShelfPin(s.key, it.id) } }
 
-/** How many sections of [type] are not on a shelf. */
-internal fun CatalogState.unpinnedCount(type: ContentType?): Int = if (type == null) 0 else pinsOfType(type).count { it !in pins }
-
 /**
  * The source keys a search from a type's home asks: [searchable] sources that offer [type] ([searchScope]); a source that is also in the catalog
  * is judged by the types its sections show, one that only searches by what it declares.

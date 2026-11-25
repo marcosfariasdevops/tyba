@@ -281,7 +281,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             }
             else -> {
                 LoadingBar(view.state.loading)
-                TypeHome(view, type, session.homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, { managing = true })
+                TypeHome(view, type, session.homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) })
             }
         }
     }
@@ -289,7 +289,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
         val icons = rememberSourceIcons(library)
         val texts = LocalExtensionTexts.current
         val names = browse.associate { it.key to texts.of(it.extensionId, it.name) }
-        ManageShelves(view, names, icons) { managing = false }
+        ManageShelves(view, names, icons, type) { managing = false }
     }
 }
 

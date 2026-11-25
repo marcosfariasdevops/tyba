@@ -71,17 +71,16 @@ class BrowseShelvesTest {
         onNodeWithText("Trending").assertExists()
     }
 
-    @Test fun aTypesHomeListsItsSourcesShelvesAndHowManyMoreCanBePinned() = runDesktopComposeUiTest(400, 800) {
-        setContent { TestHost(testLibrary()) { TypeHome(view(), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}, {}) } }
+    @Test fun aTypesHomeListsItsSourcesAndShelvesAndLeavesManagingToTheTopBar() = runDesktopComposeUiTest(400, 800) {
+        setContent { TestHost(testLibrary()) { TypeHome(view(), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
         onNodeWithText("Sources").assertExists()
         onNodeWithText("3 sections").assertExists()
         onNode(card("Card of s1")).assertExists()
-        onNodeWithText("2 more sections you can pin").assertExists()
-        onNodeWithText("Manage shelves").assertExists()
+        onNodeWithText("Manage shelves").assertDoesNotExist()
     }
 
     @Test fun withExploreFeedsHiddenOnlyTheTilesAndTheMessageShow() = runDesktopComposeUiTest(400, 800) {
-        setContent { TestHost(testLibrary()) { TypeHome(view(pins = emptyList(), hidden = true), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}, {}) } }
+        setContent { TestHost(testLibrary()) { TypeHome(view(pins = emptyList(), hidden = true), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
         onNodeWithText("Sources").assertExists()
         onNodeWithText("Explore feeds are hidden. Search to find something to watch.").assertExists()
         onNodeWithText("Manage shelves").assertDoesNotExist()
@@ -89,11 +88,42 @@ class BrowseShelvesTest {
 
     @Test fun manageShelvesPinsAndUnpinsFromTheRows() = runDesktopComposeUiTest(1000, 800) {
         val toggled = mutableListOf<ShelfPin>()
-        setContent { TestHost(testLibrary(), shell = testShell(rail = true)) { ManageShelves(view(toggled = toggled), mapOf("a" to "Alpha"), emptyMap()) {} } }
-        onNodeWithText("Videos").assertExists()
+        setContent { TestHost(testLibrary(), shell = testShell(rail = true)) { ManageShelves(view(toggled = toggled), mapOf("a" to "Alpha"), emptyMap(), ContentType.VIDEO) {} } }
+        onNodeWithText("Videos").assertDoesNotExist()
         onNodeWithText("Gaming").performClick()
         onNodeWithText("Trending").performClick()
         assertEquals(listOf(ShelfPin("a", "s2"), pinned), toggled)
+    }
+
+    private val manga = CatalogSource("m", setOf(ContentType.COMIC), listOf(CatalogSection("c1", "Popular manga", ContentType.COMIC)), null)
+    private val clips = CatalogSource("b", setOf(ContentType.VIDEO), listOf(CatalogSection("b1", "Clips", ContentType.VIDEO), CatalogSection("b2", "Shorts", ContentType.VIDEO)), null)
+    private val names = mapOf("a" to "Alpha", "b" to "Beta", "m" to "Manga")
+
+    private fun manyView() = CatalogView(
+        CatalogState(listOf(tube, clips, manga), listOf(ContentType.VIDEO, ContentType.COMIC), listOf(pinned), hidden = false),
+        { MutableStateFlow(FeedState(loading = false)) }, {}, { _, _ -> },
+    )
+
+    @Test fun manageShelvesShowsOnlyThePickedTypeAndSwitchesWithTheTypeChips() = runDesktopComposeUiTest(1000, 800) {
+        setContent { TestHost(testLibrary(), shell = testShell(rail = true)) { ManageShelves(manyView(), names, emptyMap(), ContentType.COMIC) {} } }
+        onNodeWithText("Popular manga").assertExists()
+        onNodeWithText("Trending").assertDoesNotExist()
+        onNodeWithText("Videos").performClick()
+        onNodeWithText("Trending").assertExists()
+        onNodeWithText("Popular manga").assertDoesNotExist()
+    }
+
+    @Test fun manageShelvesFoldsEachSourcesOtherSectionsUnderItsHeader() = runDesktopComposeUiTest(1000, 800) {
+        setContent { TestHost(testLibrary(), shell = testShell(rail = true)) { ManageShelves(manyView(), names, emptyMap(), ContentType.VIDEO) {} } }
+        onNodeWithText("On Browse").assertExists()
+        onNodeWithText("Trending").assertExists()
+        onNodeWithText("Beta").assertExists()
+        onNodeWithText("Clips").assertDoesNotExist()
+        onNodeWithText("Gaming").assertDoesNotExist()
+        onNodeWithText("Beta").performClick()
+        onNodeWithText("Clips").assertExists()
+        onNodeWithText("Shorts").assertExists()
+        onNodeWithText("Gaming").assertDoesNotExist()
     }
 
     @Test fun backFromASourcePageLeavesBrowseSelected() {
