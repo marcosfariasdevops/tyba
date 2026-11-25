@@ -1,6 +1,5 @@
 <resources>
     <string name="series_badge">剧集</string>
-    <string name="series_follow">关注</string>
     <string name="series_following">已关注</string>
     <string name="series_follow_title">关注 %1$s</string>
     <string name="series_continue">继续 %1$s</string>
