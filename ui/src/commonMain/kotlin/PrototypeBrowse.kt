@@ -111,6 +111,10 @@ internal class ProtoSection(val id: String, val source: String, val title: Strin
 private val protoSections = listOf(
     ProtoSection("yt/trending", "YouTube", "Trending", ContentType.VIDEO),
     ProtoSection("yt/gaming", "YouTube", "Gaming", ContentType.VIDEO),
+    ProtoSection("yt/music", "YouTube", "Music videos", ContentType.VIDEO),
+    ProtoSection("yt/news", "YouTube", "News", ContentType.VIDEO),
+    ProtoSection("yt/sports", "YouTube", "Sports", ContentType.VIDEO),
+    ProtoSection("yt/learning", "YouTube", "Learning", ContentType.VIDEO),
     ProtoSection("bili/popular", "Bilibili", "Popular", ContentType.VIDEO),
     ProtoSection("bili/anime", "Bilibili", "Anime", ContentType.VIDEO),
     ProtoSection("pt/recent", "PeerTube", "Recently added", ContentType.VIDEO),
@@ -412,9 +416,35 @@ private fun SourcePageB(source: String, width: Dp) = Column(Modifier.fillMaxSize
     }
 }
 
-// C: the source's sections as shelves, each with its pin
+// C: the pinned sections of the source open as shelves; the rest are chips that open the section's page, where it can be pinned
 @Composable
-private fun SourcePageC(source: String, width: Dp) = SourceShelves(source, width)
+private fun SourcePageC(source: String, width: Dp) = Column(Modifier.fillMaxSize()) {
+    val p = ProtoBrowse
+    val secs = sectionsOf(source)
+    val pinned = p.pinned.filter { id -> secs.any { it.id == id } }.map(::sectionOf)
+    val rest = secs.filter { it.id !in p.pinned }
+    if (rest.isNotEmpty()) OverflowChipRow(listOf(ChipSegment(rest.map { s ->
+        RowChip(s.id, false) {
+            FilterChip(false, { p.openSection = s.id }, { Text(s.title) },
+                trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(FilterChipDefaults.IconSize)) })
+        }
+    }, collapseRank = 0, title = "More sections")), Modifier.padding(bottom = Spacing.xs))
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        if (pinned.isEmpty()) item {
+            Text("Pin a section to keep it open here and on " + typeName(typeOfSource(source)) + ".",
+                Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(pinned, key = { it.id }) { s ->
+            Column {
+                ShelfHeader(s.title, null, false) {
+                    PinButton(s.id)
+                    TextButton({ p.openSection = s.id }) { Text("See all") }
+                }
+                ShelfRow(itemsOf(s), s.type, width)
+            }
+        }
+    }
+}
 
 // ---------- results ----------
 @Composable

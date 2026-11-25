@@ -225,6 +225,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             shot("proto2-1-source") { p.reset(1); p.openSource = "MangaDex"; click("Browse") }
             shot("proto2-1-search-filter") { p.reset(1); click("Browse"); type("one piece", submit = true); p.resultSource = "Comick" }
             shot("proto2-2-source") { p.reset(2); p.openSource = "MangaDex"; click("Browse") }
+            shot("proto3-youtube") { p.reset(2); p.type = io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType.VIDEO; p.pinned.add("yt/gaming"); p.openSource = "YouTube"; click("Browse") }
+            shot("proto3-youtube-section") { p.reset(2); p.type = io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType.VIDEO; p.openSource = "YouTube"; p.openSection = "yt/news"; click("Browse") }
             shot("proto2-1-videos-search") { p.reset(1); p.type = io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType.VIDEO; click("Browse"); type("one piece", submit = true) }
             p.reset(0)
         }
