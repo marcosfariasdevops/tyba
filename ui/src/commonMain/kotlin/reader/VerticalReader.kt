@@ -80,7 +80,8 @@ internal class ColumnZoom {
 
 /**
  * The vertical mode: every page in one column, strips cut into slices ([column]), capped at [ReadableColumn] and centred. Pinch (or a
- * double tap) zooms the whole column; while zoomed a drag pans sideways and scrolls the list at the zoomed speed. [footer] ends the list.
+ * double tap) zooms the whole column; while zoomed a drag pans sideways and scrolls the list at the zoomed speed. [header] starts the list
+ * (item 0, so page items are offset by [LEAD]) and [footer] ends it. [onTap] gets the tap as fractions of the width and height.
  */
 @Composable
 internal fun VerticalReader(
@@ -92,13 +93,15 @@ internal fun VerticalReader(
     zoom: ColumnZoom,
     columnPx: Int,
     loader: ImageLoader,
-    onTap: (Float) -> Unit,
+    onTap: (Float, Float) -> Unit,
     onSize: (Int, PageSize) -> Unit,
+    header: @Composable () -> Unit,
     footer: @Composable () -> Unit,
 ) {
     val context = LocalPlatformContext.current
     BoxWithConstraints(Modifier.fillMaxSize().testTag("reader-column"), contentAlignment = Alignment.TopCenter) {
         val width = constraints.maxWidth.toFloat()
+        val height = constraints.maxHeight.toFloat()
         Box(
             Modifier.fillMaxSize()
                 .pointerInput(zoom) {
@@ -120,7 +123,7 @@ internal fun VerticalReader(
                         } while (event.changes.any { it.pressed })
                     }
                 }
-                .pointerInput(zoom) { detectTapGestures(onDoubleTap = { zoom.toggle(width) }, onTap = { onTap(it.x / width.coerceAtLeast(1f)) }) }
+                .pointerInput(zoom) { detectTapGestures(onDoubleTap = { zoom.toggle(width) }, onTap = { onTap(it.x / width.coerceAtLeast(1f), it.y / height.coerceAtLeast(1f)) }) }
                 .graphicsLayer {
                     scaleX = zoom.scale
                     scaleY = zoom.scale
@@ -134,6 +137,7 @@ internal fun VerticalReader(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.widthIn(max = ReadableColumn).fillMaxSize(),
             ) {
+                item(key = "header") { header() }
                 itemsIndexed(column.items, key = { _, it -> "${it.page}/${it.slice}/${it.count}" }) { _, item ->
                     // why: the gap goes between pages only; the slices of a strip join without a seam
                     val pageEnds = item.slice == item.count - 1 && item.page < pages.images.size - 1
@@ -172,7 +176,7 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
             modifier = Modifier.fillMaxSize(),
         )
         if (loading && error == null) LoadingIndicator()
-        error?.let { PageError(it) { error = null; attempt++ } }
+        error?.let { PageError(it, image.url) { error = null; attempt++ } }
     }
 }
 
