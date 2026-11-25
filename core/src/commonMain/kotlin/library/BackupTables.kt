@@ -225,7 +225,7 @@ private fun subscriptions() = backupTable(
     run.present = if (replace) backupKeys else backupKeys + localSubs.keys
 }
 
-/** A merge matches a media link by name, ignoring case. */
+/** A merge matches a media link to a local one by name, ignoring case, and a shared member; a replace never matches. */
 private fun mediaLinks() = backupTable(
     "mediaLinks", BackupSection.TITLES, ListSerializer(BMediaLink.serializer()), setOf("media_links", "media_link_members"), MergeRule.MATCH,
     export = { run ->
@@ -235,11 +235,13 @@ private fun mediaLinks() = backupTable(
     },
 ) { value, replace, run ->
     if (replace) db.mediaLinks().deleteAll()
-    val byName = if (replace) mutableMapOf() else db.mediaLinks().list().associateBy({ it.name.lowercase() }, { it.id }).toMutableMap()
+    val localMembers = if (replace) emptyMap() else db.mediaLinks().listMembers().groupBy({ it.linkId }, { Triple(it.source, it.kind, it.refId) })
+    val byName = if (replace) emptyMap() else db.mediaLinks().list().groupBy { it.name.lowercase() }
     run.mediaLinkIds = value.map { l ->
         // why: members need no subscription (ADR 0071), but a link keeps each member once and needs two of them
         val members = l.members.distinctBy { Triple(it.source, it.kind, it.refId) }
-        val match = byName[l.name.lowercase()]
+        val wanted = members.map { Triple(it.source, it.kind, it.refId) }.toSet()
+        val match = byName[l.name.lowercase()].orEmpty().firstOrNull { c -> localMembers[c.id].orEmpty().any { it in wanted } }?.id
         if (match != null) {
             val have = db.mediaLinks().members(match)
             val keys = have.map { Triple(it.source, it.kind, it.refId) }.toSet()
@@ -252,7 +254,6 @@ private fun mediaLinks() = backupTable(
             MediaLink(name = l.name, avatarSource = l.avatar?.source, avatarKind = l.avatar?.kind, avatarRefId = l.avatar?.refId, createdAtMillis = l.createdAtMillis, preferredSource = l.preferredSource),
         )
         db.mediaLinks().addMembers(members.mapIndexed { i, m -> MediaLinkMember(id, m.source, m.kind, m.refId, m.name, m.avatar, m.url, m.type, i) })
-        byName[l.name.lowercase()] = id
         id
     }
 }

@@ -179,4 +179,43 @@ class BackupTablesTest {
         dst.restoreBackup(bytes, RestoreMode.REPLACE)
         assertEquals(mapOf("v" to "Old", "w" to "New"), dst.db.customVolumes().listAll().associate { it.id to it.title })
     }
+
+    private suspend fun Library.link(name: String, vararg refs: String, at: Long = 0): Long {
+        val id = db.mediaLinks().insert(MediaLink(name = name, createdAtMillis = at))
+        db.mediaLinks().addMembers(refs.mapIndexed { i, r -> MediaLinkMember(id, "rss", SubscriptionKind.SERIES, r, r, position = i) })
+        return id
+    }
+
+    private suspend fun Library.linkShape(): List<Pair<String, Set<String>>> {
+        val members = db.mediaLinks().listMembers()
+        return db.mediaLinks().list().map { l -> l.name to members.filter { it.linkId == l.id }.map { it.refId }.toSet() }
+    }
+
+    @Test fun aMergeMatchesALinkByNameAndASharedMember() = runTest {
+        val src = testLibrary()
+        src.link("foo", "p", "q", at = 1)
+        src.link("Foo", "x", "z", at = 2)
+        val dst = testLibrary()
+        dst.link("Foo", "x", "y")
+        dst.restoreBackup(src.exportBackup(), RestoreMode.MERGE)
+        val shape = dst.linkShape()
+        assertEquals(2, shape.size)
+        assertTrue(shape.all { it.first.equals("Foo", ignoreCase = true) })
+        assertEquals(setOf(setOf("x", "y", "z"), setOf("p", "q")), shape.map { it.second }.toSet())
+    }
+
+    @Test fun aReplaceKeepsTwoLinksOfOneNameApart() = runTest {
+        val src = testLibrary()
+        val first = src.link("Foo", "a", "b", at = 1)
+        val second = src.link("Foo", "c", "d", at = 2)
+        val g = src.db.groups().insert(Group(name = "G", position = 0))
+        src.db.groups().addMediaLinks(listOf(GroupMediaLink(g, second)))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
+        assertEquals(setOf(setOf("a", "b"), setOf("c", "d")), dst.linkShape().map { it.second }.toSet())
+        val grouped = dst.db.groups().listMediaLinks().single().linkId
+        val members = dst.db.mediaLinks().members(grouped).map { it.refId }.toSet()
+        assertEquals(setOf("c", "d"), members)
+        assertTrue(first != second)
+    }
 }
