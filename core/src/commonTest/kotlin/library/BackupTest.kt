@@ -223,6 +223,22 @@ class BackupTest {
         assertFailsWith<BackupRejected> { encodeBackup(backup, maxBytes = 10) }
     }
 
+    @Test fun aBackupOverTheOldCapEncodes() {
+        val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(65 * 1024 * 1024))))
+        var total = 0L
+        java.util.zip.GZIPInputStream(encodeBackup(backup).inputStream()).use { input ->
+            val buf = ByteArray(65536)
+            while (true) { val n = input.read(buf); if (n < 0) break; total += n }
+        }
+        assertTrue(total > 64L * 1024 * 1024)
+    }
+
+    @Test fun decodeRefusesAboveItsCap() {
+        assertEquals(512 * 1024 * 1024, MAX_BACKUP_BYTES)
+        val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(2 * 1024 * 1024))))
+        assertFailsWith<BackupRejected> { decode(encodeBackup(backup), maxBytes = 1 shl 20) }
+    }
+
     @Test fun rejectsBadInput() = runTest {
         val lib = testLibrary()
         fill(lib)
@@ -264,7 +280,7 @@ class BackupTest {
         assertFalse(lib.autoBackupIfDue(folder))
         now += 1
         assertTrue(lib.autoBackupIfDue(folder))
-        assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.json\\.gz")) })
+        assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}Z\\.json\\.gz")) })
         lib.set(AutoBackupIntervalPref, AutoBackupInterval.HOURS_6)
         now += AutoBackupInterval.HOURS_6.millis
         assertTrue(lib.autoBackupIfDue(folder))
@@ -287,6 +303,21 @@ class BackupTest {
         assertTrue("tyba-backup-2026-01-12-1200.json.gz" in kept)
         assertFalse("tyba-backup-2026-01-03-1200.json.gz" in kept)
         assertTrue(others.all { it in folder.files })
+    }
+
+    @Test fun aFailedAutoBackupWaitsOneInterval() = runTest {
+        var now = 1_000_000L
+        val lib = autoLib { now }
+        lib.set(AutoBackupFolderPref, "f")
+        val folder = MemoryBackupFolder(failWrite = true)
+        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertNull(lib.prefValue(AutoBackupLastPref))
+        folder.failWrite = false
+        now += AutoBackupInterval.HOURS_24.millis - 1
+        assertFalse(lib.autoBackupIfDue(folder))
+        assertTrue(folder.files.isEmpty())
+        now += 1
+        assertTrue(lib.autoBackupIfDue(folder))
     }
 
     @Test fun aFailedWritePrunesNothing() = runTest {
@@ -328,6 +359,22 @@ class BackupTest {
         val names = listOf("tyba-backup-2026-01-02-1200.json.gz", "x.txt", "tyba-backup-2026-01-03-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz")
         assertEquals(listOf("tyba-backup-2026-01-02-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz"), backupsToPrune(names, 1))
         assertEquals(emptyList(), backupsToPrune(names, 30))
+    }
+
+    @Test fun backupFileNamesAreUtc() {
+        assertEquals("tyba-backup-1970-01-01-0000Z.json.gz", backupFileName(0))
+    }
+
+    @Test fun pruningReadsOldNamesInTheDeviceZoneAndNewOnesAsUtc() {
+        val berlin = java.time.ZoneId.of("Europe/Berlin")
+        val old = "tyba-backup-2026-07-01-1400.json.gz"
+        val new = "tyba-backup-2026-07-01-1300Z.json.gz"
+        assertEquals(listOf(old), backupsToPrune(listOf(old, new), 1, berlin))
+        val ny = java.time.ZoneId.of("America/New_York")
+        val early = "tyba-backup-2026-11-01-0530Z.json.gz"
+        val late = "tyba-backup-2026-11-01-0645Z.json.gz"
+        assertEquals(listOf(early), backupsToPrune(listOf(early, late), 1, ny))
+        assertEquals(emptyList(), backupsToPrune(listOf("notes.txt", "tyba-backup-old.json.gz"), 0, ny))
     }
 
     private fun chapter(id: String, path: String?, done: Int = 4, count: Int? = 4) = DownloadEntry(
