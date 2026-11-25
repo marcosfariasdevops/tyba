@@ -7,10 +7,10 @@ import kotlin.test.assertEquals
 class PushedRoutesTest {
     // why: an exhaustive `when` over the sealed marker, so a new PushedRoute stops this test compiling until it is listed
     private fun samples(): List<PushedRoute> = listOf(
-        ChannelRoute("s", "c"), SeriesRoute("s", "id"), MediaLinkRoute(1), RemotePlaylistRoute("s", "p", "t"),
+        ChannelRoute("s", "c"), SeriesRoute("s", "id"), MediaLinkRoute(1), RemotePlaylistRoute("s", "p", "t"), TagRoute("s", "t", "Tag"),
     ).onEach { r ->
         when (r) {
-            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute -> Unit
+            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute, is TagRoute -> Unit
         }
     }
 
@@ -22,7 +22,7 @@ class PushedRoutesTest {
 
     @Test fun diagnosticsNamesAreTheRouteNamesWithoutIds() {
         assertEquals(
-            mapOf("ChannelRoute" to "channel", "SeriesRoute" to "series", "MediaLinkRoute" to "mediaLink", "RemotePlaylistRoute" to "remotePlaylist"),
+            mapOf("ChannelRoute" to "channel", "SeriesRoute" to "series", "MediaLinkRoute" to "mediaLink", "RemotePlaylistRoute" to "remotePlaylist", "TagRoute" to "tag"),
             pushedKinds.associate { it.type.simpleName.orEmpty() to it.name },
         )
     }

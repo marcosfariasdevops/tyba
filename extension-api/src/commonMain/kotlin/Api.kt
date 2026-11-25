@@ -11,7 +11,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.29.0"
+public const val API_VERSION: String = "1.30.0"
 
 @Serializable
 public enum class Capability {
@@ -205,6 +205,7 @@ public enum class EntryTerm(public val key: String) { EPISODE("episode"), CHAPTE
  * [readingMode] (API 1.26.0): the source's hint for a comic, one of `vertical`, `paged-ltr`, `paged-rtl`; unknown or missing, the host picks its default (see [resolvedReadingMode]).
  * [externalIds] (API 1.27.0): the work's ids in other catalogues, scheme to id; see [Creator.externalIds] for the known schemes.
  * [languages] (API 1.28.0): the language tags its entries come in, the original first when known. [contentRating] (API 1.28.0): null when the source does not rate it.
+ * [tags] (API 1.30.0): the source's genres and tags with the ids its `tagged` takes; when given the host shows them instead of [genres].
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -227,7 +228,12 @@ public data class Series(
     val externalIds: Map<String, String> = emptyMap(),
     val languages: List<String> = emptyList(),
     val contentRating: ContentRating? = null,
+    val tags: List<Tag> = emptyList(),
 )
+
+/** A genre or tag of a source (API 1.30.0): [id] is what `tagged(tagId, cursor)` takes, [name] what the host shows. */
+@Serializable
+public data class Tag(val id: String, val name: String)
 
 /** How a comic's pages are laid out (API 1.26.0): one continuous column, or paged left to right or right to left. */
 public enum class ReadingMode(public val key: String) {

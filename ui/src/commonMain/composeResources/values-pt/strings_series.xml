@@ -53,4 +53,6 @@
     <string name="series_cover_reset">Restaurar capa</string>
     <string name="series_cover_not_image">Esse arquivo não é uma imagem (PNG, JPEG, WebP ou GIF).</string>
     <string name="series_cover_too_large">Essa imagem tem mais de 10 MB.</string>
+    <string name="series_tag_empty">A fonte não lista obras com esta tag.</string>
+    <string name="series_tag_open">Obras com a tag %1$s</string>
 </resources>
