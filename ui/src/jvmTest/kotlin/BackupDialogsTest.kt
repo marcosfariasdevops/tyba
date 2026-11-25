@@ -1,11 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.core.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.core.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
@@ -16,14 +21,50 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class BackupDialogsTest {
     @Test fun theBackupDialogStartsWithEverySectionAndBacksUpTheTickedOnes() = runDesktopComposeUiTest(900, 1200) {
-        var picked: Set<BackupSection>? = null
-        setContent { TestHost(testLibrary()) { BackupSectionsDialog({}) { picked = it } } }
+        var picked: Pair<Set<BackupSection>, String?>? = null
+        setContent { TestHost(testLibrary()) { BackupSectionsDialog({}) { s, p -> picked = s to p } } }
         waitForIdle()
+        onNodeWithTag("section-SECRETS").assertIsNotEnabled()
         onNodeWithTag("section-NETWORK").performClick()
         onNodeWithTag("section-PERSONALIZATION").performClick()
         onNode(hasText("Back up")).performClick()
         waitForIdle()
-        assertEquals(BackupSection.entries.toSet() - BackupSection.NETWORK - BackupSection.PERSONALIZATION, picked)
+        assertEquals(DEFAULT_BACKUP_SECTIONS - BackupSection.NETWORK - BackupSection.PERSONALIZATION to null, picked)
+    }
+
+    @Test fun secretsCanBeTickedOnlyOnceAPasswordIsTypedTwice() = runDesktopComposeUiTest(900, 1200) {
+        var picked: Pair<Set<BackupSection>, String?>? = null
+        setContent { TestHost(testLibrary()) { BackupSectionsDialog({}) { s, p -> picked = s to p } } }
+        waitForIdle()
+        onNodeWithTag("backup-password").performTextInput("long enough")
+        onNode(hasText("Back up")).assertIsNotEnabled()
+        onNodeWithTag("backup-password-repeat").performTextInput("long enougX")
+        onNodeWithTag("section-SECRETS").assertIsNotEnabled()
+        onNodeWithTag("backup-password-repeat").performTextClearance()
+        onNodeWithTag("backup-password-repeat").performTextInput("long enough")
+        onNodeWithTag("section-SECRETS").assertIsEnabled().performClick()
+        onNode(hasText("Back up")).performClick()
+        waitForIdle()
+        assertEquals(BackupSection.entries.toSet() to "long enough", picked)
+    }
+
+    @Test fun aWrongPasswordKeepsThePasswordDialogOpenWithTheError() = runDesktopComposeUiTest(900, 1200) {
+        var opened: String? = null
+        setContent {
+            TestHost(testLibrary()) {
+                BackupPasswordDialog({}) { p -> if (p == "right one") { opened = p; null } else "Wrong password, or the file is damaged" }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("restore-password").performTextInput("nope")
+        onNode(hasText("Open")).performClick()
+        waitForIdle()
+        onNode(hasText("Wrong password, or the file is damaged")).assertExists()
+        onNodeWithTag("restore-password").performTextClearance()
+        onNodeWithTag("restore-password").performTextInput("right one")
+        onNode(hasText("Open")).performClick()
+        waitForIdle()
+        assertEquals("right one", opened)
     }
 
     @Test fun theRestoreDialogOffersTheFilesSectionsAndMergesUnlessReplaceIsPicked() = runDesktopComposeUiTest(900, 1200) {

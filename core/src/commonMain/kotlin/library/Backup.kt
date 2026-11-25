@@ -28,7 +28,10 @@ public const val AUTO_BACKUP_INTERVAL_MILLIS: Long = 24 * 60 * 60 * 1000L
 
 private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 
-public class BackupRejected(message: String) : Exception(message)
+public open class BackupRejected(message: String) : Exception(message)
+
+/** An encrypted backup that the password does not open: a wrong password, or a damaged file (ADR 0086). */
+public class WrongBackupPassword : BackupRejected("Wrong password, or the file is damaged")
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
 @Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null, val notify: Boolean = true, val notifyMode: String? = null, val kind: String? = null,

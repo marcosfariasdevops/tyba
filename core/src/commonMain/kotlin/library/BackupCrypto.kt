@@ -68,7 +68,7 @@ internal fun decryptBackup(bytes: ByteArray, password: String): ByteArray {
     return try {
         cipher.doFinal(bytes, HEADER_BYTES, bytes.size - HEADER_BYTES)
     } catch (e: GeneralSecurityException) {
-        throw BackupRejected("Wrong password, or the file is damaged")
+        throw WrongBackupPassword()
     }
 }
 

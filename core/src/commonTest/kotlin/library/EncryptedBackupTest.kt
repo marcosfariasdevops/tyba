@@ -38,7 +38,7 @@ class EncryptedBackupTest {
         assertFalse(isEncryptedBackup(src.exportBackup()))
         val dst = testLibrary()
         assertFailsWith<BackupRejected> { dst.previewRestore(bytes) }
-        assertFailsWith<BackupRejected> { dst.previewRestore(bytes, "wrong password") }
+        assertFailsWith<WrongBackupPassword> { dst.previewRestore(bytes, "wrong password") }
         assertEquals(emptyList(), dst.db.subscriptions().list())
         dst.restoreBackup(dst.previewRestore(bytes, pw))
         assertEquals(listOf("A"), dst.db.subscriptions().list().map { it.name })

@@ -54,7 +54,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.core.library.importFile
-import io.gitlab.marcosfariasdev.tyba.core.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.core.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.core.library.isEncryptedBackup
+import io.gitlab.marcosfariasdev.tyba.core.library.WrongBackupPassword
 import io.gitlab.marcosfariasdev.tyba.core.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
@@ -78,7 +81,9 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     val notices = LocalNotices.current
     var pendingRestore by remember { mutableStateOf<RestorePreview?>(null) }
     var pickingBackup by remember { mutableStateOf(false) }
-    var backupSections by remember { mutableStateOf(BackupSection.entries.toSet()) }
+    var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
+    var backupPassword by remember { mutableStateOf<String?>(null) }
+    var lockedFile by remember { mutableStateOf<ByteArray?>(null) }
     val folderValue = rememberPref(library, AutoBackupFolderPref).value
     val lastValue = rememberPref(library, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
@@ -105,11 +110,15 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         if (file != null) launchOp { file.writeString(library.exportOpml()); getString(Res.string.data_exported) }
     }
     val backupSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
-        if (file != null) launchOp { file.write(library.exportBackup(backupSections)); getString(Res.string.data_backed_up) }
+        val password = backupPassword.also { backupPassword = null }
+        if (file != null) launchOp { file.write(library.exportBackup(backupSections, password)); getString(Res.string.data_backed_up) }
     }
     val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
         if (file != null) scope.launch {
-            try { pendingRestore = library.previewRestore(file.readBytes()) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+            try {
+                val bytes = file.readBytes()
+                if (isEncryptedBackup(bytes)) lockedFile = bytes else pendingRestore = library.previewRestore(bytes)
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                 notices.show(getString(Res.string.common_failed, e.errorText()))
             }
         }
@@ -121,6 +130,15 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         }
     }
 
+    lockedFile?.let { bytes ->
+        BackupPasswordDialog({ lockedFile = null }) { password ->
+            try {
+                pendingRestore = library.previewRestore(bytes, password)
+                lockedFile = null
+                null
+            } catch (e: CancellationException) { throw e } catch (e: WrongBackupPassword) { getString(Res.string.data_restore_password_wrong) } catch (e: BackupRejected) { e.errorText() }
+        }
+    }
     pendingRestore?.let { preview ->
         RestoreDialog(preview, { pendingRestore = null }) { trusted, sections, mode ->
             launchOp {
@@ -133,8 +151,9 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             }
         }
     }
-    if (pickingBackup) BackupSectionsDialog({ pickingBackup = false }) { picked ->
+    if (pickingBackup) BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
         backupSections = picked
+        backupPassword = password
         backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
     }
 
