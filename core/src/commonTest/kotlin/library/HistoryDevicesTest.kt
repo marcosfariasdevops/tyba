@@ -75,13 +75,13 @@ class HistoryDevicesTest {
         assertEquals("Tablet", chips[2].name)
     }
 
-    @Test fun anOlderBackupRestoresWithNoDevice() = runTest {
+    @Test fun aBackupWithoutDevicesRestoresWithNoDevice() = runTest {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use {
             it.write(
-                ("""{"version":2,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{},""" +
+                ("""{"version":5,"createdAtMillis":0,"sections":["HISTORY"],"tables":{""" +
                     """"history":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","url":"u","lastWatchedAtMillis":5}],""" +
-                    """"watchSessions":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","startedAtMillis":1,"endedAtMillis":2,"watchedMillis":20000}]}""").encodeToByteArray(),
+                    """"watchSessions":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","startedAtMillis":1,"endedAtMillis":2,"watchedMillis":20000}]}}""").encodeToByteArray(),
             )
         }
         val lib = testLibrary()

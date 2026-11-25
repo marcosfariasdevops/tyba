@@ -41,14 +41,6 @@ class BackupSectionsTest {
         assertEquals(listOf("h"), dst.db.history().list().map { it.itemId })
     }
 
-    @Test fun aFileBeforeFormat4HoldsTheSectionsItHadThen() = runTest {
-        val lib = testLibrary()
-        val old = """{"version":3,"createdAtMillis":1,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}"""
-        assertEquals(setOf(BackupSection.TITLES, BackupSection.HISTORY, BackupSection.EXTENSIONS, BackupSection.SETTINGS), lib.previewRestore(gzip(old)).sections)
-        val withPlaylists = old.dropLast(1) + ""","playlists":[]}"""
-        assertEquals(true, BackupSection.PLAYLISTS in lib.previewRestore(gzip(withPlaylists)).sections)
-    }
-
     @Test fun mergeKeepsTheNewerHistoryProgressAndTrackedRow() = runTest {
         val src = testLibrary()
         src.db.history().insertAll(listOf(hist("old", 5, pos = 1), hist("new", 20, pos = 2), hist("only", 3)))
@@ -133,7 +125,7 @@ class BackupSectionsTest {
     @Test fun aCraftedBackupCannotWriteDeviceStateThroughPersonalization() = runTest {
         val lib = testLibrary()
         lib.restoreBackup(gzip(
-            """{"version":4,"createdAtMillis":1,"sections":["PERSONALIZATION","NETWORK"],"personalization":{"device.lock.secret":"x","device.theme.mode":"\"DARK\""},"network":{"device.net.proxy.user":"u"}}""",
+            """{"version":5,"createdAtMillis":1,"sections":["PERSONALIZATION","NETWORK"],"tables":{"personalization":{"device.lock.secret":"x","device.theme.mode":"\"DARK\""},"network":{"device.net.proxy.user":"u"}}}""",
         ))
         assertNull(lib.db.settings().get("device.lock.secret"))
         assertNull(lib.db.settings().get("device.net.proxy.user"))

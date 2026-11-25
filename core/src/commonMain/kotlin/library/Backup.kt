@@ -2,13 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.deferredTransaction
 import androidx.room.useReaderConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,8 +24,8 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** 2: creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. 4: sections (ADR 0085), and Secrets in an encrypted file (ADR 0086). */
-public const val BACKUP_VERSION: Int = 4
+/** ... 4: sections (ADR 0085), and Secrets in an encrypted file (ADR 0086). 5: one entry per Backup table (ADR 0090); older files are not read. */
+public const val BACKUP_VERSION: Int = 5
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
 public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
@@ -305,62 +310,21 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
 /** An installed extension, never its code (ADR 0085): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
 @Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
 @Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
-/**
- * The Secrets section, only ever in an encrypted file (ADR 0086). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
- * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code.
- */
-@Serializable internal data class BSecrets(
-    val proxy: String? = null,
-    val proxyLogin: Map<String, String> = emptyMap(),
-    val lock: Map<String, String> = emptyMap(),
-    val extensionStore: List<BStored> = emptyList(),
-)
-/** A field of a section not in [sections] is empty. A null table is one an older file does not have; restore leaves it alone. */
-@Serializable internal data class Backup(
-    val version: Int,
-    val createdAtMillis: Long,
-    /** Null before format 4: see [held]. */
-    val sections: Set<BackupSection>? = null,
-    val subscriptions: List<BSub> = emptyList(),
-    val groups: List<BGroup> = emptyList(),
-    val repos: List<BRepo> = emptyList(),
-    val grants: List<BGrant> = emptyList(),
-    val settings: Map<String, String> = emptyMap(),
-    val history: List<BHistory> = emptyList(),
-    val downloads: List<BDownload> = emptyList(),
-    /** Null in backups made before playlists existed. */
-    val playlists: List<BPlaylist>? = null,
-    val partProgress: List<BPartProgress> = emptyList(),
-    val folders: List<BFolder> = emptyList(),
-    /** Null in backups made before watch sessions existed. */
-    val watchSessions: List<BWatchSession>? = null,
-    /** Null in backups made before bookmarks existed. */
-    val bookmarks: List<BBookmark>? = null,
-    /** Null in backups made before tracking lists existed (ADR 0070). */
-    val tracked: List<BTracked>? = null,
-    /** Null in backups made before own volumes existed (ADR 0088). */
-    val customVolumes: List<BCustomVolume>? = null,
-    /** Null in backups made before imports kept pending progress (ADR 0087). */
-    val pendingProgress: List<BPending>? = null,
-    /** Null in backups made before imports kept tracker records (ADR 0087). */
-    val trackerRecords: List<BTrackerRecord>? = null,
-    /** Media links; empty in backups before version 3. */
-    val mediaLinks: List<BMediaLink> = emptyList(),
-    /** External ids (ADR 0072); empty in backups made before them. */
-    val externalIds: List<BExternalId> = emptyList(),
-    val queue: List<BQueueItem>? = null,
-    val updates: List<BUpdate>? = null,
-    val extensions: List<BExtension>? = null,
-    /** Null unless the file is encrypted and holds Secrets (ADR 0086). */
-    val secrets: BSecrets? = null,
-    val personalization: Map<String, String> = emptyMap(),
-    val network: Map<String, String> = emptyMap(),
-) {
-    /** The sections this file holds; a file before format 4 holds all but Personalization and Network, and Playlists only once it has playlists. */
-    val held: Set<BackupSection> get() = sections ?: buildSet {
-        addAll(listOf(BackupSection.TITLES, BackupSection.HISTORY, BackupSection.EXTENSIONS, BackupSection.SETTINGS))
-        if (playlists != null) add(BackupSection.PLAYLISTS)
-    }
+/** A backup file: the [sections] it holds and, by table name, each table it carries (ADR 0090). A table absent from [tables] is left alone by a restore. */
+@Serializable internal data class Backup(val version: Int, val createdAtMillis: Long, val sections: Set<BackupSection>, val tables: Map<String, JsonElement> = emptyMap())
+
+/** A table of the file with its decoded value. */
+internal class Present<W>(val table: BackupTable<W>, val value: W) {
+    suspend fun restore(lib: Library, replace: Boolean, run: RestoreRun) = table.restore(lib, value, replace, run)
+    suspend fun afterCommit(lib: Library, replace: Boolean, run: RestoreRun) = table.afterCommit(lib, value, replace, run)
+}
+
+/** A read [backup] with every table the reader knows decoded, in [BackupTables.all] order. */
+internal class DecodedBackup(val backup: Backup, val tables: List<Present<*>>) {
+    val createdAtMillis: Long get() = backup.createdAtMillis
+    val sections: Set<BackupSection> get() = backup.sections
+    /** The repos the file carries, empty when it has no trust table. */
+    val repos: List<BRepo> get() = tables.firstNotNullOfOrNull { (it.value as? BTrust)?.repos }.orEmpty()
 }
 
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, description = description, tags = tags)
@@ -501,82 +465,14 @@ internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password
 }
 
 // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
-private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx -> tx.deferredTransaction { readBackupTables().only(sections) } }
-
-/** [all] with the fields of the sections not in [sections] emptied. */
-private fun Backup.only(sections: Set<BackupSection>): Backup {
-    val t = BackupSection.TITLES in sections
-    val h = BackupSection.HISTORY in sections
-    val p = BackupSection.PLAYLISTS in sections
-    val e = BackupSection.EXTENSIONS in sections
-    return copy(
-        sections = sections,
-        subscriptions = if (t) subscriptions else emptyList(), groups = if (t) groups else emptyList(), mediaLinks = if (t) mediaLinks else emptyList(),
-        externalIds = if (t) externalIds else emptyList(), tracked = if (t) tracked else null, customVolumes = if (t) customVolumes else null,
-        pendingProgress = if (t) pendingProgress else null, trackerRecords = if (t) trackerRecords else null,
-        history = if (h) history else emptyList(), partProgress = if (h) partProgress else emptyList(), watchSessions = if (h) watchSessions else null,
-        updates = if (h) updates else null, downloads = if (h) downloads else emptyList(),
-        playlists = if (p) playlists else null, folders = if (p) folders else emptyList(), bookmarks = if (p) bookmarks else null, queue = if (p) queue else null,
-        repos = if (e) repos else emptyList(), grants = if (e) grants else emptyList(), extensions = if (e) extensions else null,
-        secrets = if (BackupSection.SECRETS in sections) secrets else null,
-        settings = if (BackupSection.SETTINGS in sections) settings else emptyMap(),
-        personalization = if (BackupSection.PERSONALIZATION in sections) personalization else emptyMap(),
-        network = if (BackupSection.NETWORK in sections) network else emptyMap(),
-    )
+private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx ->
+    tx.deferredTransaction {
+        val run = ExportRun()
+        Backup(BACKUP_VERSION, clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(this@readBackup, run) })
+    }
 }
 
-private suspend fun Library.readBackupTables(): Backup {
-    val members = db.groups().listMembers().groupBy { it.groupId }
-    val bans = db.groups().listBans().groupBy { it.groupId }
-    val groups = db.groups().list()
-    val groupNames = groups.associate { it.id to it.name }
-    val excludes = db.groups().listExclusions().groupBy({ it.groupId }, { groupNames.getValue(it.excludedGroupId) })
-    val links = db.mediaLinks().list()
-    val linkIndex = links.withIndex().associate { (i, l) -> l.id to i }
-    val groupLinks = db.groups().listMediaLinks().groupBy({ it.groupId }, { linkIndex.getValue(it.linkId) })
-    val entries = db.playlists().listEntries().groupBy { it.playlistId }
-    val folders = db.playlists().listFolders()
-    val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
-    val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { folderIndex.getValue(it.folderId) })
-    val excluded = db.playlists().listExclusions().groupBy { it.playlistId }
-    val settings = db.settings().list()
-    fun device(section: BackupSection) = settings.filter { deviceSection(it.key) == section }.associate { it.key to it.value }
-    val extensions = db.extensions().list().filter { !it.isLocal }
-    val signed = extensions.map { it.id }.toSet()
-    return Backup(
-        version = BACKUP_VERSION,
-        createdAtMillis = clock(),
-        subscriptions = db.subscriptions().list().map { it.toWire() },
-        groups = groups.map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty(), excludes[it.id].orEmpty(), groupLinks[it.id].orEmpty().sorted()) },
-        repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
-        grants = db.extensions().listGrants().map { it.toWire() },
-        settings = settings.filter { PrefScope.of(it.key) == PrefScope.SYNCED }.associate { it.key to it.value },
-        history = db.history().list().map { it.toWire() },
-        downloads = db.downloads().list().map { it.toWire() },
-        playlists = db.playlists().list().map { it.toWire(entries[it.id].orEmpty(), playlistFolders[it.id].orEmpty().sorted(), excluded[it.id].orEmpty()) },
-        partProgress = db.partProgress().list().map { it.toWire() },
-        folders = folders.map { BFolder(it.name, it.createdAtMillis) },
-        watchSessions = db.watchSessions().list().map { it.toWire() },
-        bookmarks = db.bookmarks().list().map { it.toWire() },
-        tracked = db.tracked().list().map { it.toWire() },
-        customVolumes = db.customVolumes().listAll().map { it.toWire() },
-        pendingProgress = db.pendingProgress().list().map { it.toWire() },
-        trackerRecords = db.trackerRecords().list().map { it.toWire() },
-        mediaLinks = mediaLinksToWire(links, db.mediaLinks().listMembers()),
-        externalIds = db.externalIds().list().map { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
-        queue = db.queue().list().map { it.toWire() },
-        updates = db.updates().list().map { it.toWire() },
-        extensions = extensions.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) },
-        secrets = BSecrets(
-            proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
-            proxyLogin = settings.filter { it.key in PROXY_LOGIN_KEYS }.associate { it.key to it.value },
-            lock = settings.filter { it.key in LOCK_KEYS }.associate { it.key to it.value },
-            extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
-        ),
-        personalization = device(BackupSection.PERSONALIZATION),
-        network = device(BackupSection.NETWORK),
-    )
-}
+private suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
 
 internal fun encodeBackup(backup: Backup, maxBytes: Int): ByteArray {
     val bytes = json.encodeToString(Backup.serializer(), backup).encodeToByteArray()
@@ -587,7 +483,7 @@ internal fun encodeBackup(backup: Backup, maxBytes: Int): ByteArray {
 }
 
 /** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0086). */
-internal fun decode(bytes: ByteArray, password: String? = null): Backup {
+internal fun decode(bytes: ByteArray, password: String? = null): DecodedBackup {
     val encrypted = isEncryptedBackup(bytes)
     if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
     val gzip = if (encrypted) decryptBackup(bytes, password!!) else bytes
@@ -606,15 +502,39 @@ internal fun decode(bytes: ByteArray, password: String? = null): Backup {
     } catch (e: java.io.IOException) {
         throw BackupRejected("Not a gzip backup file")
     }
-    val backup = try {
-        json.decodeFromString(Backup.serializer(), text)
-    } catch (e: kotlinx.serialization.SerializationException) {
+    val root = try {
+        json.parseToJsonElement(text).jsonObject
+    } catch (e: SerializationException) {
+        throw BackupRejected("Unreadable backup: ${e.message}")
+    } catch (e: IllegalArgumentException) {
         throw BackupRejected("Unreadable backup: ${e.message}")
     }
-    if (backup.version < 1 || backup.version > BACKUP_VERSION) throw BackupRejected("Unsupported backup version ${backup.version}")
+    val version = (root["version"] as? JsonPrimitive)?.intOrNull
+    if (version != BACKUP_VERSION) throw BackupRejected("Unsupported backup version $version")
+    val read = try {
+        json.decodeFromJsonElement(Backup.serializer(), root)
+    } catch (e: SerializationException) {
+        throw BackupRejected("Unreadable backup: ${e.message}")
+    } catch (e: IllegalArgumentException) {
+        throw BackupRejected("Unreadable backup: ${e.message}")
+    }
     // why: a backup is untrusted input, and one anyone can write must not set a lock secret or hand a proxy login to an address
-    return if (encrypted) backup else backup.copy(sections = backup.sections?.minus(BackupSection.SECRETS), secrets = null)
+    val backup = if (encrypted) read else read.copy(
+        sections = read.sections - BackupSection.SECRETS,
+        tables = read.tables.filterKeys { name -> BackupTables.all.firstOrNull { it.name == name }?.section != BackupSection.SECRETS },
+    )
+    // why: every known table is decoded now, so a bad file is refused before anything is written
+    val present = try {
+        BackupTables.all.mapNotNull { t -> backup.tables[t.name]?.let { t.presentFrom(it) } }
+    } catch (e: SerializationException) {
+        throw BackupRejected("Unreadable backup: ${e.message}")
+    } catch (e: IllegalArgumentException) {
+        throw BackupRejected("Unreadable backup: ${e.message}")
+    }
+    return DecodedBackup(backup, present)
 }
+
+private fun <W> BackupTable<W>.presentFrom(element: JsonElement): Present<W> = Present(this, json.decodeFromJsonElement(serializer, element))
 
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
 

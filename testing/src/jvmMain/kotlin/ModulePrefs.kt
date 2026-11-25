@@ -75,7 +75,8 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
     val b = testLibrary()
     b.restoreBackup(bytes)
     for (p in prefs) {
-        val travels = backupSectionOf(p.key) != null
+        // why: a plain exportBackup() holds no Secrets, so a key routed there is not in this file
+        val travels = backupSectionOf(p.key).let { it != null && it != BackupSection.SECRETS }
         assertEquals(travels, "\"${p.key}\"" in text, "exported: ${p.key}")
         assertEquals(if (travels) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
     }
