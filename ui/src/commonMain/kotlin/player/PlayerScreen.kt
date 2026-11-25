@@ -117,6 +117,11 @@ import androidx.compose.material.icons.filled.Crop169
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material.icons.filled.ClosedCaptionOff
@@ -622,8 +627,13 @@ private fun Controls(
                     chapterAt(es.positionMillis, chapters)?.let {
                         val open = stringResource(Res.string.player_open_chapters)
                         Box(Modifier.weight(1f)) {
-                            TextButton(onChapters, Modifier.padding(start = 4.dp).semantics { onClick(open) { onChapters(); true } }) {
-                                Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // why: the default button is 40dp tall, 14sp and primary-coloured; the bar's time text and icon buttons are 48dp, body-sized and in the content colour
+                            TextButton(
+                                onChapters, Modifier.padding(start = 4.dp).heightIn(min = 48.dp).semantics { onClick(open) { onChapters(); true } },
+                                colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) {
+                                Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LocalTextStyle.current)
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                             }
                         }
