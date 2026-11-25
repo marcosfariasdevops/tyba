@@ -18,8 +18,8 @@ A comic series with many chapter downloads no longer floods the Downloads screen
 
 ## Steps
 
-- [ ] test: pickChapters, seriesDownloads, chapter ranges ("Ch. 1–14, 16"), bulk ops (red)
-- [ ] feat(core): the above (green)
-- [ ] feat(ui): Downloads grouped by series with a detail pane
-- [ ] feat(ui): chapter picker sheet on the series page
-- [ ] docs: ADR 0079 amendment, STATE, shots
+- [x] test: pickChapters, seriesDownloads, chapter ranges ("Ch. 1–14, 16"), bulk ops (red)
+- [x] feat(core): the above (green)
+- [x] feat(ui): Downloads grouped by series with a detail pane
+- [x] feat(ui): chapter picker sheet on the series page
+- [x] docs: ADR 0079 amendment, STATE, shots
