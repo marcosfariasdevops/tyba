@@ -25,7 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
@@ -37,15 +38,18 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -251,20 +255,6 @@ internal fun Shelf(
     }
 }
 
-@Composable
-private fun MoreShelvesRow(others: Int, onManage: () -> Unit) {
-    val margin = LocalGridMargin.current
-    Row(Modifier.fillMaxWidth().padding(horizontal = margin, vertical = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (others == 0) stringResource(Res.string.browse_all_pinned) else pluralStringResource(Res.plurals.browse_more_sections, others, others),
-            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedButton(onManage) {
-            Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Spacing.sm)); Text(stringResource(Res.string.browse_manage))
-        }
-    }
-}
-
 /** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them. */
 @Composable
 internal fun SkeletonShelf(env: ShelfEnv) = Column(Modifier.fillMaxWidth()) {
@@ -293,11 +283,11 @@ internal fun HomeLoading(state: CatalogState, env: ShelfEnv, onNone: @Composable
     if (state.loading) repeat(2) { SkeletonShelf(env) } else onNone()
 }
 
-/** A type's home: its sources as tiles, a shelf for each pinned section of the type, then how many more can be pinned. With Explore feeds hidden only the tiles show. */
+/** A type's home: its sources as tiles, then a shelf for each pinned section of the type. With Explore feeds hidden only the tiles show. */
 @Composable
 internal fun TypeHome(
     view: CatalogView, type: ContentType, grid: LazyGridState, env: ShelfEnv,
-    onOpenSource: (String) -> Unit, onOpenSection: (ShelfPin) -> Unit, onManage: () -> Unit,
+    onOpenSource: (String) -> Unit, onOpenSection: (ShelfPin) -> Unit,
 ) {
     val tiles = typeSources(type, view.state.sources)
     val shelves = view.state.shelvesOf(type)
@@ -315,7 +305,6 @@ internal fun TypeHome(
         }
         // why: a pinned section whose type is not known yet has no shelf; until the catalog settles one more may still come
         if (view.state.loading) item(key = "loading", contentType = "shelf") { SkeletonShelf(env) }
-        item(key = "more", contentType = "more") { MoreShelvesRow(view.state.unpinnedCount(type), onManage) }
     }
 }
 
@@ -360,25 +349,24 @@ internal fun SourcePageBody(
     }
 }
 
-/** Manage shelves: every section by type, pinned ones first and draggable, with a pin toggle per row. A dialog from medium width, a bottom sheet on compact. */
+/**
+ * Manage shelves: the type chips of Browse, opening on [initial], then the picked type's pinned sections first and draggable, and its other sections grouped by
+ * source under a header that folds them away. A dialog from medium width, a bottom sheet on compact.
+ */
 @Composable
-internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, onDismiss: () -> Unit) =
+internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, initial: ContentType?, onDismiss: () -> Unit) =
     PickerContainer(LocalShell.current.window.atLeastMedium, onDismiss) { modifier ->
         Column(modifier) {
             Text(stringResource(Res.string.browse_manage), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(Res.string.browse_manage_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.md)) {
-                val types = BROWSE_TYPE_ORDER.filter { t -> view.state.pinsOfType(t).isNotEmpty() }
-                if (types.isEmpty()) Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
-                types.forEach { t ->
-                    SectionHeader(browseTypeName(t), inset = 0.dp)
-                    val all = view.state.pinsOfType(t)
-                    val pinned = view.state.pins.filter { it in all }
-                    ReorderableItems(pinned, onCommit = { order -> reorderBy(view.state.pins, order)?.let { (pin, by) -> view.move(pin, by) } }) { pin, reorder ->
-                        ShelfRowItem(view, pin, true, names, icons, reorder)
-                    }
-                    all.filter { it !in pinned }.forEach { pin -> ShelfRowItem(view, pin, false, names, icons, null) }
-                }
+            val types = BROWSE_TYPE_ORDER.filter { t -> view.state.pinsOfType(t).isNotEmpty() }
+            var picked by remember { mutableStateOf(initial) }
+            val type = pickedType(types, picked)
+            // why: the chip row pads itself by the grid margin, which the dialog's own padding already gives
+            if (types.size > 1) CompositionLocalProvider(LocalGridMargin provides 0.dp) { BrowseTypeBar(types, type, { picked = it }, Modifier.padding(top = Spacing.sm)) }
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
+                if (type == null) Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                else ManageType(view, type, names, icons)
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
@@ -386,7 +374,50 @@ internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons:
     }
 
 @Composable
-private fun ShelfRowItem(view: CatalogView, pin: ShelfPin, pinned: Boolean, names: Map<String, String>, icons: Map<String, ByteArray>, reorder: RowReorder?) {
+private fun ManageType(view: CatalogView, type: ContentType, names: Map<String, String>, icons: Map<String, ByteArray>) {
+    val all = view.state.pinsOfType(type)
+    val pinned = view.state.pins.filter { it in all }
+    // why: kept per type and source so a group stays open while its rows are pinned and unpinned
+    val open = remember(type) { mutableStateMapOf<String, Boolean>() }
+    if (pinned.isNotEmpty()) {
+        SectionHeader(stringResource(Res.string.browse_manage_pinned), inset = 0.dp)
+        ReorderableItems(pinned, onCommit = { order -> reorderBy(view.state.pins, order)?.let { (pin, by) -> view.move(pin, by) } }) { pin, reorder ->
+            ShelfRowItem(view, pin, true, names, icons, reorder)
+        }
+    }
+    val rest = all.filter { it !in pinned }.groupBy { it.sourceKey }
+    if (rest.isEmpty()) return
+    SectionHeader(stringResource(Res.string.browse_more_sections_title), inset = 0.dp)
+    rest.forEach { (key, pins) ->
+        val expanded = open[key] ?: (rest.size == 1)
+        SourceGroupHeader(names[key] ?: key, icons[key], pins.size, expanded) { open[key] = !expanded }
+        if (expanded) pins.forEach { pin -> ShelfRowItem(view, pin, false, names, icons, null, grouped = true) }
+    }
+}
+
+@Composable
+private fun SourceGroupHeader(name: String, icon: ByteArray?, count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    val label = stringResource(if (expanded) Res.string.browse_manage_collapse else Res.string.browse_manage_expand, name)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = label, role = Role.Button, onClick = onToggle)
+            .padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExtensionIcon(name, icon, 32.dp)
+        Spacer(Modifier.width(Spacing.md))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleSmall)
+            Text(pluralStringResource(Res.plurals.browse_sections, count, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One section in Manage shelves; [grouped] rows sit under their source's header, so they drop the icon and source name and line up with the header's text. */
+@Composable
+private fun ShelfRowItem(
+    view: CatalogView, pin: ShelfPin, pinned: Boolean, names: Map<String, String>, icons: Map<String, ByteArray>, reorder: RowReorder?, grouped: Boolean = false,
+) {
     val texts = LocalExtensionTexts.current
     val section = view.state.sectionOf(pin) ?: return
     val source = names[pin.sourceKey] ?: pin.sourceKey
@@ -405,11 +436,11 @@ private fun ShelfRowItem(view: CatalogView, pin: ShelfPin, pinned: Boolean, name
             .padding(vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ExtensionIcon(source, icons[pin.sourceKey], 32.dp)
-        Spacer(Modifier.width(Spacing.md))
+        if (grouped) Spacer(Modifier.width(32.dp + Spacing.md))
+        else { ExtensionIcon(source, icons[pin.sourceKey], 32.dp); Spacer(Modifier.width(Spacing.md)) }
         Column(Modifier.weight(1f)) {
             Text(texts.of(parseSourceKey(pin.sourceKey).first, section.title), style = MaterialTheme.typography.bodyLarge)
-            Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!grouped) Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(
             if (pinned) Icons.Default.PushPin else Icons.Outlined.PushPin, null,

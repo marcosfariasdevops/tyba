@@ -41,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.FilledTonalButton
@@ -120,7 +122,20 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import io.gitlab.marcosfariasdev.tyba.core.library.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.core.library.Volume
+import io.gitlab.marcosfariasdev.tyba.core.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.core.library.VolumeKind
+import io.gitlab.marcosfariasdev.tyba.core.library.addCustomVolume
+import io.gitlab.marcosfariasdev.tyba.core.library.allChapters
+import io.gitlab.marcosfariasdev.tyba.core.library.clearCustomVolumes
+import io.gitlab.marcosfariasdev.tyba.core.library.customVolumes
+import io.gitlab.marcosfariasdev.tyba.core.library.deleteCustomVolume
+import io.gitlab.marcosfariasdev.tyba.core.library.moveToCustomVolume
+import io.gitlab.marcosfariasdev.tyba.core.library.updateCustomVolume
+import io.gitlab.marcosfariasdev.tyba.core.library.volumesOf
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlinx.serialization.Serializable
@@ -162,7 +177,9 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var refreshing by remember { mutableStateOf(false) }
 
     val series = info?.series
-    val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type) { refreshing = false }
+    val selection = remember(route) { ChapterSelection() }
+    val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type, selection) { refreshing = false }
+    var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
     val sections = body.sections
     val terms = body.terms
     val downloads = LocalPlayerUi.current.downloads
@@ -191,7 +208,16 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         }
     }
     val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { downloads.downloadChapters(chapters) } }
-    val downloadVolume: (Section) -> Unit = { s -> series?.let { sr -> queue { downloads.downloadSection(route.source, EntryRef(sr.id, sr.title, s.id, s.number)) } } }
+    val downloadVolume: (Volume) -> Unit = { v ->
+        val section = sections.firstOrNull { it.id == v.id }
+        if (v.kind == VolumeKind.SOURCE) {
+            if (section != null) series?.let { sr -> queue { downloads.downloadSection(route.source, EntryRef(sr.id, sr.title, section.id, section.number)) } }
+        } else {
+            val chapters = body.chaptersOf(v).filter { it.unavailable == null }.map { SeriesChapter(it, body.progress[it.itemId]?.finished == true, false) }
+            queue { downloads.downloadChapters(chapters) }
+        }
+    }
+    val volumeActions = VolumeActions(downloadVolume, { volumeDialog = it }) { v -> scope.launch { library.deleteCustomVolume(route.source, route.seriesId, v.id) } }
 
     val continuing by remember(route) { library.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
 
@@ -206,12 +232,14 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
-            AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
+            if (selection.active) ChapterSelectionBar(selection) { volumeDialog = VolumeDialog.Move } else AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
                 series?.takeIf { it.languages.size >= 2 }?.let { s -> WorkLanguagesAction(library, route.source, s) { refreshing = true; reload++ } }
                 if (!body.comic) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                 sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                 OverflowAction { close ->
                     if (body.comic) OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { close(); picking = true }
+                    if (body.comic) OverflowItem(stringResource(Res.string.series_volume_new), Icons.Default.Add, enabled = series != null) { close(); volumeDialog = VolumeDialog.Create() }
+                    if (body.comic && body.customVolumes.isNotEmpty()) OverflowItem(stringResource(Res.string.series_volume_restore), Icons.Default.Restore) { close(); volumeDialog = VolumeDialog.Restore }
                     OverflowItem(stringResource(Res.string.series_cover_change), Icons.Default.Image) { close(); pickCover() }
                     OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true }
                 }
@@ -265,18 +293,19 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
                 // why: ADR 0080, from a medium pane a comic's volumes and the chosen volume's chapters sit side by side
-                val volumePanes = body.comic && body.sections.size > 1 && paneSizeClass(mainWidth).atLeastMedium
+                val volumePanes = body.comic && body.volumes.size > 1 && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
-                    if (volumePanes) ComicVolumePanes(body, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, downloadVolume)
+                    if (volumePanes) ComicVolumePanes(body, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
                     else MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                        seriesBody(body, layout, downloadVolume) { player.open(it) }
+                        seriesBody(body, layout, volumeActions) { player.open(it) }
                     }
                 }
             }
         }
     }
 
+    VolumeDialogs(library, route.source, route.seriesId, body, volumeDialog) { volumeDialog = it }
     if (viewingCover) CoverViewer(
         cover, series?.title ?: route.title.orEmpty(), pickCover,
         onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
@@ -349,7 +378,28 @@ internal class SeriesBody(
     val select: (String) -> Unit,
     /** Fetches section [Section]'s first page unless this reload already has it. */
     val load: suspend (Section) -> Unit,
+    /** The comic's shelf (ADR 0088): the source's sections as SOURCE volumes until every chapter is loaded, then [volumesOf]. */
+    val volumes: List<Volume> = emptyList(),
+    /** The chosen volume. */
+    val volume: Volume? = null,
+    val customVolumes: List<CustomVolume> = emptyList(),
+    /** Every chapter of the series once walked; null until then. */
+    private val all: List<Item>? = null,
+    /** The chapters picked on the page; null where the page cannot act on them. */
+    val selection: ChapterSelection? = null,
+    /** Every chapter is still being walked, so [volumes] may change. */
+    val walking: Boolean = false,
 ) {
+    private val allById: Map<String, Item> by lazy { all.orEmpty().associateBy { it.id } }
+    private val allPlay: Map<String, PlayItem> by lazy { allById.mapValues { it.value.toPlayItem(source) } }
+
+    /** The chapter [id] of a walked series, as listed by the source. */
+    fun itemOf(id: String): Item? = allById[id]
+
+    /** The chapters of [v] in order; a SOURCE volume's are what its section has loaded so far. */
+    fun chaptersOf(v: Volume): List<PlayItem> =
+        if (v.kind == VolumeKind.SOURCE) pageOf(v.id)?.items.orEmpty() else v.itemIds.mapNotNull { allPlay[it] }
+
     /** What is loaded of section [id]; null until its first page arrives. */
     fun pageOf(id: String): SectionPage? = pages[id]
 
@@ -378,7 +428,8 @@ internal class SeriesBody(
  */
 @Composable
 internal fun rememberSeriesBody(
-    library: Library, source: String, seriesId: String, info: SeriesInfo?, reload: Int, fallbackType: ContentType?, onSettled: () -> Unit = {},
+    library: Library, source: String, seriesId: String, info: SeriesInfo?, reload: Int, fallbackType: ContentType?,
+    selection: ChapterSelection? = null, onSettled: () -> Unit = {},
 ): SeriesBody {
     var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
     val series = info?.series
@@ -392,6 +443,20 @@ internal fun rememberSeriesBody(
     val pages = remember(source, seriesId) { mutableStateMapOf<String, SectionPage>() }
     val inFlight = remember(source, seriesId) { mutableSetOf<String>() }
     val settled by rememberUpdatedState(onSettled)
+    val custom by remember(source, seriesId) { library.customVolumes(source, seriesId) }.collectAsState(emptyList())
+    val blockSize = rememberPref(library, VolumeBlockPref).value
+    var all by remember(source, seriesId) { mutableStateOf<List<Item>?>(null) }
+    var walked by remember(source, seriesId) { mutableStateOf(false) }
+    // why: ADR 0088, a source's sections are used as they are; a single section or the user's own volumes need every chapter
+    val walkAll = comic && series != null && (sections.size <= 1 || custom.isNotEmpty())
+    val volumes = remember(sections, all, custom, blockSize, walkAll) {
+        val made = if (walkAll) all?.let { volumesOf(sections, it, custom, blockSize) } else null
+        made?.takeIf { it.isNotEmpty() } ?: sections.map { Volume(it.id, VolumeKind.SOURCE, it.title.ifBlank { null }, it.number, emptyList()) }
+    }
+    val resumeItem = if (comic) continuing?.item else null
+    val volume = volumes.firstOrNull { it.id == savedSection }
+        ?: resumeItem?.let { r -> volumes.firstOrNull { if (it.kind == VolumeKind.SOURCE) it.id == r.entry?.sectionId else r.itemId in it.itemIds } }
+        ?: volumes.firstOrNull()
 
     // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many effects ask
     suspend fun fetch(s: Series, section: Section) {
@@ -414,23 +479,38 @@ internal fun rememberSeriesBody(
         }
     }
 
-    LaunchedEffect(series?.id, section?.id, reload) {
-        try { if (series != null && section != null) fetch(series, section) } finally { settled() }
+    LaunchedEffect(series?.id, section?.id, reload, walkAll) {
+        try {
+            coroutineScope {
+                if (series != null && section != null) launch { fetch(series, section) }
+                if (series != null && walkAll) launch {
+                    try {
+                        all = library.allChapters(source, series)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // why: the shelf falls back to the source's sections and the section's own page shows the error
+                    } finally {
+                        walked = true
+                    }
+                }
+            }
+        } finally { settled() }
     }
     // why: with nothing to continue, Play starts the first section, which may not be the one on screen
     LaunchedEffect(series?.id, sections.firstOrNull()?.id) {
         val first = sections.firstOrNull()
         if (series != null && first != null) fetch(series, first)
     }
-    val loadedIds = sections.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId }
+    val loadedIds = (sections.flatMap { s -> pages[s.id]?.items.orEmpty() }.map { it.itemId } + all.orEmpty().map { it.id }).distinct()
     val progress by remember(source, loadedIds) { library.seriesProgress(source, loadedIds) }.collectAsState(emptyMap())
     val reads by remember(source, seriesId) { library.sectionReads(source, seriesId) }.collectAsState(emptyMap())
-    return SeriesBody(library, source, info, comic, sections, section, terms, pages, progress, reads, { savedSection = it }) { s -> series?.let { fetch(it, s) } }
+    return SeriesBody(library, source, info, comic, sections, section, terms, pages, progress, reads, { savedSection = it }, { s -> series?.let { fetch(it, s) } }, volumes, volume, custom, all, selection, walkAll && !walked)
 }
 
-/** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic shows its shelf of volumes instead ([comicVolumes]), [download] queuing a volume. */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, download: ((Section) -> Unit)? = null, open: (PlayItem) -> Unit) {
-    if (b.comic) return comicVolumes(b, layout, open, download)
+/** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic shows its shelf of volumes instead ([comicVolumes]), [volumeActions] act on a volume. */
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
+    if (b.comic) return comicVolumes(b, layout, open, volumeActions)
     val sections = b.sections
     val section = b.section
     val page = b.page

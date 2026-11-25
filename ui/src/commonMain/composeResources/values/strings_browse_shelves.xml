@@ -14,11 +14,9 @@
     <string name="browse_manage">Manage shelves</string>
     <string name="browse_manage_hint">Pin the sections you want on Browse. Each type shows its pinned shelves in this order.</string>
     <string name="browse_manage_empty">No sections to pin yet</string>
-    <plurals name="browse_more_sections">
-        <item quantity="one">%1$d more section you can pin</item>
-        <item quantity="other">%1$d more sections you can pin</item>
-    </plurals>
-    <string name="browse_all_pinned">Every section is on a shelf</string>
+    <string name="browse_manage_pinned">On Browse</string>
+    <string name="browse_manage_expand">Show the sections of %1$s</string>
+    <string name="browse_manage_collapse">Hide the sections of %1$s</string>
     <string name="browse_see_all">See all</string>
     <string name="browse_see_all_n">See all %1$d</string>
     <string name="browse_open_source">Open %1$s</string>

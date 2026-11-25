@@ -14,11 +14,9 @@
     <string name="browse_manage">Gerenciar prateleiras</string>
     <string name="browse_manage_hint">Fixe as seções que você quer no Explorar. Cada tipo mostra suas prateleiras fixadas nesta ordem.</string>
     <string name="browse_manage_empty">Ainda não há seções para fixar</string>
-    <plurals name="browse_more_sections">
-        <item quantity="one">Mais %1$d seção que você pode fixar</item>
-        <item quantity="other">Mais %1$d seções que você pode fixar</item>
-    </plurals>
-    <string name="browse_all_pinned">Todas as seções estão em prateleiras</string>
+    <string name="browse_manage_pinned">No Explorar</string>
+    <string name="browse_manage_expand">Mostrar as seções de %1$s</string>
+    <string name="browse_manage_collapse">Ocultar as seções de %1$s</string>
     <string name="browse_see_all">Ver tudo</string>
     <string name="browse_see_all_n">Ver todos (%1$d)</string>
     <string name="browse_open_source">Abrir %1$s</string>
