@@ -83,6 +83,13 @@ class ImportsTest {
     }
 
     @Test
+    fun mihonBackupsAreRecognisedByName() {
+        assertEquals(true, isMihonBackup("Library.TACHIBK"))
+        assertEquals(true, isMihonBackup("x.proto.gz"))
+        assertEquals(false, isMihonBackup("x.json.gz"))
+    }
+
+    @Test
     fun importFileDispatchesByNameAndSniff() = runTest {
         fun imported(r: ImportOutcome) = (r as ImportOutcome.Imported).result
         val lib = testLibrary()
