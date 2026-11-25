@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -141,3 +142,9 @@ public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<Stri
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */
 public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> =
     db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
+
+/** Whether [source] lists works by tag (API 1.30.0), so a series' tags can open them. */
+public suspend fun Library.browsesTags(source: String): Boolean = callSourceOrNull(source) { it.hasTagged() } ?: false
+
+/** The works [source] lists under tag [tagId], a page at a time (API 1.30.0). */
+public suspend fun Library.tagged(source: String, tagId: String, cursor: String? = null): Page<Item> = callSource(source) { it.tagged(tagId, cursor) }
