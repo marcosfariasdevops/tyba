@@ -40,6 +40,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.core.library.PageFitPref
 import io.gitlab.marcosfariasdev.tyba.core.library.PageGap
 import io.gitlab.marcosfariasdev.tyba.core.library.PageGapPref
+import io.gitlab.marcosfariasdev.tyba.core.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.ui.ChaptersPerGroup
 import io.gitlab.marcosfariasdev.tyba.core.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.core.library.PagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
@@ -116,6 +118,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
     val zones = rememberPref(library, TapZonesPref)
     val chip = rememberPref(library, PageChipPref)
     val skipRead = rememberPref(library, SkipReadPref)
+    val perGroup = rememberPref(library, VolumeBlockPref)
     // why: the sheet holds a dozen rows; half open it hides most of them
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -140,6 +143,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
             Choice(stringResource(Res.string.reader_tap_zones), stringResource(Res.string.reader_tap_zones_hint), TapZones.entries, zones.value, { it.label }, zones::set)
             Toggle(stringResource(Res.string.reader_chip_setting), stringResource(Res.string.reader_chip_setting_hint), chip.value, chip::set)
             Toggle(stringResource(Res.string.reader_skip_read), stringResource(Res.string.reader_skip_read_hint), skipRead.value, skipRead::set)
+            ChaptersPerGroup(perGroup.value, perGroup::set, Modifier.padding(top = Spacing.lg))
         }
     }
 }

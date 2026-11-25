@@ -54,4 +54,24 @@
     <string name="series_cover_too_large">That image is larger than 10 MB.</string>
     <string name="series_tag_empty">The source lists no works under this tag.</string>
     <string name="series_tag_open">Works tagged %1$s</string>
+    <string name="series_volume_new">New volume</string>
+    <string name="series_volume_edit">Edit volume</string>
+    <string name="series_volume_rename">Rename</string>
+    <string name="series_volume_rename_title">Rename volume</string>
+    <string name="series_volume_change_chapters">Change chapters</string>
+    <string name="series_volume_change_cover">Change cover</string>
+    <string name="series_volume_delete">Delete volume</string>
+    <string name="series_volume_options">Volume options</string>
+    <string name="series_volume_other">Other chapters</string>
+    <string name="series_volume_name">Name</string>
+    <string name="series_volume_from">From chapter</string>
+    <string name="series_volume_to">To chapter</string>
+    <string name="series_volume_range_hint">Chapters in this range join the volume. A chapter you moved by hand stays where you put it.</string>
+    <string name="series_volume_restore">Restore source volumes</string>
+    <string name="series_volume_restore_confirm">Restore</string>
+    <string name="series_volume_restore_body">Your own volumes of this series are deleted and the volumes the source gives are shown again.</string>
+    <string name="series_volume_move">Move to volume</string>
+    <string name="series_volume_per_group">Chapters per group</string>
+    <string name="series_selected">%1$d selected</string>
+    <string name="series_selection_clear">Clear selection</string>
 </resources>

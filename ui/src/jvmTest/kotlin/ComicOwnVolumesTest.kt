@@ -78,7 +78,7 @@ globalThis.extension = {
         onNode(hasText("Save") and hasClickAction()).performClick()
     }
 
-    @Test fun oneSectionWithoutVolumeNumbersShelvesBlocksOfTenChapters() = runDesktopComposeUiTest(420, 900) {
+    @Test fun oneSectionWithoutVolumeNumbersShelvesBlocksOfTenChapters() = runDesktopComposeUiTest(420, 2000) {
         open(library())
         waitFor(hasTestTag("volume-block:3"))
         onNodeWithTag("volume-block:1").assertIsSelected()
@@ -88,7 +88,7 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(11)))
     }
 
-    @Test fun choosingABlockListsOnlyItsChapters() = runDesktopComposeUiTest(420, 900) {
+    @Test fun choosingABlockListsOnlyItsChapters() = runDesktopComposeUiTest(420, 2000) {
         open(library())
         waitFor(hasTestTag("volume-block:3"))
         onNodeWithTag("volume-block:3").performClick()
@@ -98,7 +98,7 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(20)))
     }
 
-    @Test fun theBlockSizeIsTheChaptersPerGroupPref() = runDesktopComposeUiTest(420, 900) {
+    @Test fun theBlockSizeIsTheChaptersPerGroupPref() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         runBlocking { lib.set(VolumeBlockPref, 5) }
         open(lib)
@@ -106,7 +106,7 @@ globalThis.extension = {
         assertTrue(hasNo(hasTestTag("volume-block:6")))
     }
 
-    @Test fun chaptersWithVolumeNumbersShelveNumberedVolumesAndTheRestAreOtherChapters() = runDesktopComposeUiTest(420, 900) {
+    @Test fun chaptersWithVolumeNumbersShelveNumberedVolumesAndTheRestAreOtherChapters() = runDesktopComposeUiTest(420, 2000) {
         // why: chapters 1-6 are volume 1, 7-12 volume 2, the last three have no volume and no number
         open(library(count = 15, sectionOf = "n <= 6 ? 1 : n <= 12 ? 2 : null"))
         waitFor(hasTestTag("volume-volume:2"))
@@ -120,20 +120,20 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(1)))
     }
 
-    @Test fun aSingleVolumeShowsNoShelfButKeepsTheDownloadHeading() = runDesktopComposeUiTest(420, 900) {
+    @Test fun aSingleVolumeShowsNoShelfButKeepsTheDownloadHeading() = runDesktopComposeUiTest(420, 2000) {
         open(library(count = 8))
         waitFor(chapter(8))
         assertTrue(hasNo(hasTestTag("volume-block:1")))
         waitFor(hasText("Download volume"))
     }
 
-    @Test fun theShelfEndsWithANewVolumeTile() = runDesktopComposeUiTest(420, 900) {
+    @Test fun theShelfEndsWithANewVolumeTile() = runDesktopComposeUiTest(420, 2000) {
         open(library())
         waitFor(hasTestTag("volume-block:3"))
         waitFor(hasTestTag("volume-new"))
     }
 
-    @Test fun withoutAShelfNewVolumeIsInThePageMenu() = runDesktopComposeUiTest(420, 900) {
+    @Test fun withoutAShelfNewVolumeIsInThePageMenu() = runDesktopComposeUiTest(420, 2000) {
         open(library(count = 8))
         waitFor(chapter(8))
         assertTrue(hasNo(hasTestTag("volume-new")))
@@ -141,7 +141,7 @@ globalThis.extension = {
         waitFor(hasText("New volume"))
     }
 
-    @Test fun savingANewVolumeWithARangeSplitsTheSeriesAndChoosesIt() = runDesktopComposeUiTest(420, 900) {
+    @Test fun savingANewVolumeWithARangeSplitsTheSeriesAndChoosesIt() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         open(lib)
         waitFor(hasTestTag("volume-new"))
@@ -163,7 +163,7 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(12)))
     }
 
-    @Test fun theVolumeMenuOfAnOwnVolumeOffersRenameChangeCoverAndDelete() = runDesktopComposeUiTest(420, 900) {
+    @Test fun theVolumeMenuOfAnOwnVolumeOffersRenameChangeCoverAndDelete() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -176,7 +176,7 @@ globalThis.extension = {
         waitFor(hasText("New volume"))
     }
 
-    @Test fun changeChaptersOpensTheSameDialogPrefilledAsEditVolume() = runDesktopComposeUiTest(420, 900) {
+    @Test fun changeChaptersOpensTheSameDialogPrefilledAsEditVolume() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -187,7 +187,7 @@ globalThis.extension = {
         waitFor(hasTestTag("volume-title") and hasText("Arc A"))
     }
 
-    @Test fun deletingAnOwnVolumeRemovesItAtOnceAndItsChaptersFallBackToBlocks() = runDesktopComposeUiTest(420, 900) {
+    @Test fun deletingAnOwnVolumeRemovesItAtOnceAndItsChaptersFallBackToBlocks() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -198,7 +198,7 @@ globalThis.extension = {
         assertTrue(customs(lib).isEmpty())
     }
 
-    @Test fun restoreSourceVolumesAsksThenClearsTheOwnVolumes() = runDesktopComposeUiTest(420, 900) {
+    @Test fun restoreSourceVolumesAsksThenClearsTheOwnVolumes() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -212,7 +212,7 @@ globalThis.extension = {
         assertTrue(customs(lib).isEmpty())
     }
 
-    @Test fun withoutOwnVolumesThePageMenuHasNoRestore() = runDesktopComposeUiTest(420, 900) {
+    @Test fun withoutOwnVolumesThePageMenuHasNoRestore() = runDesktopComposeUiTest(420, 2000) {
         open(library())
         waitFor(hasTestTag("volume-block:3"))
         onNode(hasContentDescription("More options")).performClick()
@@ -220,7 +220,7 @@ globalThis.extension = {
         assertTrue(hasNo(hasText("Restore source volumes")))
     }
 
-    @Test fun aLongPressStartsSelectionAndTapsToggleRows() = runDesktopComposeUiTest(420, 900) {
+    @Test fun aLongPressStartsSelectionAndTapsToggleRows() = runDesktopComposeUiTest(420, 2000) {
         open(library())
         waitFor(chapter(2))
         onNode(chapter(2)).performTouchInput { longClick() }
@@ -234,7 +234,7 @@ globalThis.extension = {
         waitUntilDoesNotExist(hasTestTag("chapter-selection"), 10_000)
     }
 
-    @Test fun movingSelectedChaptersToAnOwnVolumeCallsMoveAndEndsSelection() = runDesktopComposeUiTest(420, 900) {
+    @Test fun movingSelectedChaptersToAnOwnVolumeCallsMoveAndEndsSelection() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         val arc = runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 3.0) }
         open(lib)
@@ -250,7 +250,7 @@ globalThis.extension = {
         assertTrue("c5" in customs(lib).single().itemIds)
     }
 
-    @Test fun movingFromABlockToANewVolumeCreatesAnOwnVolumeHoldingTheSelection() = runDesktopComposeUiTest(420, 900) {
+    @Test fun movingFromABlockToANewVolumeCreatesAnOwnVolumeHoldingTheSelection() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         open(lib)
         waitFor(chapter(2))
@@ -267,7 +267,7 @@ globalThis.extension = {
         assertEquals(setOf("c2", "c3"), picks.itemIds.toSet())
     }
 
-    @Test fun downloadVolumeOnABlockQueuesExactlyThatBlocksChapters() = runDesktopComposeUiTest(420, 900) {
+    @Test fun downloadVolumeOnABlockQueuesExactlyThatBlocksChapters() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         open(lib)
         waitFor(hasTestTag("volume-block:2"))
@@ -278,7 +278,7 @@ globalThis.extension = {
         assertEquals((11..20).map { "c" + it }.toSet(), runBlocking { db.downloads().list() }.map { it.itemId }.toSet())
     }
 
-    @Test fun downloadVolumeOnAnOwnVolumeQueuesItsChapters() = runDesktopComposeUiTest(420, 900) {
+    @Test fun downloadVolumeOnAnOwnVolumeQueuesItsChapters() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 4.0) }
         open(lib)
