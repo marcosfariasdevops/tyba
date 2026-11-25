@@ -33,7 +33,9 @@ private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 public class BackupRejected(message: String) : Exception(message)
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
-@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null, val notify: Boolean = true, val notifyMode: String? = null, val kind: String? = null)
+@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null, val notify: Boolean = true, val notifyMode: String? = null, val kind: String? = null,
+    // why: null = a backup from before #168 (or not known when it was made); restore keeps the local value then
+    val uploadGapMillis: Long? = null, val description: String? = null, val tags: String? = null)
 @Serializable internal data class BGroup(
     val name: String,
     val position: Int,
@@ -233,8 +235,11 @@ public class BackupRejected(message: String) : Exception(message)
     val externalIds: List<BExternalId> = emptyList(),
 )
 
-internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name)
-internal fun BSub.toEntity() = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL)
+internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, description = description, tags = tags)
+/** [local] is the same subscription on this device: what the backup lacks, or never carries (the last refresh), is kept from it. */
+internal fun BSub.toEntity(local: Subscription? = null) = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL,
+    lastRefreshMillis = local?.lastRefreshMillis, lastError = local?.lastError,
+    uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty())
 
 internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList(), mediaLinks: List<Int> = emptyList()) = BGroup(
     name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) },
@@ -428,7 +433,7 @@ public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = de
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
 
-/** Replaces subscriptions, groups, media links, external ids, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders). Nothing is touched if the backup is invalid. */
+/** Replaces subscriptions, groups, media links, external ids, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders); a subscription keeps its local upload gap, description and tags when the backup lacks them, and always its last refresh (ADR 0083). Nothing is touched if the backup is invalid. */
 public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
     val b = preview.backup
     var dropped = 0
@@ -436,9 +441,10 @@ public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<S
         tx.immediateTransaction {
             val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
             // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
-            db.subscriptions().list().filter { it.key !in present }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
+            val localSubs = db.subscriptions().list().associateBy { it.key }
+            localSubs.values.filter { it.key !in present }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
             db.groups().deleteAll()
-            b.subscriptions.forEach { db.subscriptions().upsert(it.toEntity()) }
+            b.subscriptions.forEach { db.subscriptions().upsert(it.toEntity(localSubs[SubKey(it.source, it.creatorId)])) }
             val restored = mutableListOf<Pair<Long, BGroup>>()
             for (g in b.groups) {
                 val id = db.groups().insert(g.toEntity())

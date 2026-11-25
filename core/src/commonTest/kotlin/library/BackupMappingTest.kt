@@ -15,7 +15,7 @@ class BackupMappingTest {
     @Test fun roundTripEveryColumn() = runTest {
         val src = testLibrary()
         val file = File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }
-        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", description = "about", tags = "x\ny")
+        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, description = "about", tags = "x\ny")
         val b = Subscription("youtube", "cb", "B", addedAtMillis = 13)
         src.db.subscriptions().insertIgnore(listOf(a, b))
         val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac", ruleFields = setOf(RuleField.NAME, RuleField.TAGS), ruleText = "lo-?fi", ruleRegex = true))
@@ -51,7 +51,7 @@ class BackupMappingTest {
         val t0 = src.clock()
         dst.restoreBackup(src.exportBackup())
 
-        assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null, description = null, tags = "") }, dst.db.subscriptions().list())
+        assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }, dst.db.subscriptions().list())
         assertEquals(src.db.groups().list().map { it.copy(id = 0) }, dst.db.groups().list().map { it.copy(id = 0) })
         suspend fun members(l: Library) = run {
         val gs = l.db.groups()
