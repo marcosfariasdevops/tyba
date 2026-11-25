@@ -1,5 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.core.library.browseCatalog
+import io.gitlab.marcosfariasdev.tyba.core.library.BrowseTypePref
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.withFrameNanos
@@ -53,7 +59,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.exploreSession
 import io.gitlab.marcosfariasdev.tyba.core.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.core.library.suggestionsSession
@@ -78,11 +83,23 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     /** The query the results on screen are for. Closing the search without submitting puts the field back to it. */
     var submitted by mutableStateOf("")
         private set
-    val sources = SearchScope()
+    /** The one source a typed key prefix (`!yt cats`) chose, which overrides the place's own scope. */
+    var only by mutableStateOf<String?>(null)
+    /** "Search everywhere": the query goes to every searchable source, not only the place's. */
+    var widened by mutableStateOf(false)
+    /** Where the search on screen was made; entering another place drops it, so a source page never shows a type's results. */
+    var place: BrowsePlace = BrowsePlace.Home
+        private set
     val grid = LazyGridState()
-    val exploreGrid = LazyGridState()
+    val homeGrid = LazyGridState()
+    /** The type the home grid was last scrolled for, so coming back to it keeps its scroll and picking another type starts at the top. */
+    var homeType: ContentType? = null
     val search = library.searchSession(scope)
-    val explore = library.exploreSession(scope)
+    /** The search of a "See all N" page: one source's full results, apart from the grouped results. */
+    val resultsSearch = library.searchSession(scope)
+    /** The "See all" page [resultsSearch] holds the results of. */
+    var resultsFor: BrowseResultsRoute? = null
+    val catalog = library.browseCatalog(scope)
     val suggestions = library.suggestionsSession(scope)
     /** Counts Ctrl+K presses; each one opens Browse's field and focuses it. */
     var focusRequests by mutableStateOf(0)
@@ -93,28 +110,37 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     /** The suggestion row the arrow keys moved to (past searches, then the sources'); -1: none, Enter searches the typed text. */
     var highlighted by mutableStateOf(-1)
 
-    /** Typing in either field: a `<trigger><key> ` prefix scopes the search to that source and leaves the rest as text. */
-    fun onType(text: String, trigger: String, keys: Map<String, String>, searchable: List<String>): String {
+    /** A screen of Browse is shown at [at]: a search made somewhere else goes. */
+    fun enter(at: BrowsePlace) {
+        if (place == at) return
+        place = at
+        clear()
+    }
+
+    /** Typing in either field: a `<trigger><key> ` prefix scopes the search to that source and leaves the rest as text. [place]: the place's own keys. */
+    fun onType(text: String, trigger: String, keys: Map<String, String>, searchable: List<String>, place: List<String>): String {
         var out = text
         if (searchable.size > 1) parseSearchKey(text, trigger, keys)?.takeIf { it.first in searchable }?.let { (source, rest) ->
-            sources.picked = setOf(source)
+            only = source
             out = rest
         }
         query = out
-        offer(searchable)
+        offer(searchedKeys(only, widened, place, searchable))
         return out
     }
 
-    /** The field gained focus or its text changed: offer past searches and the sources' suggestions for [query]. */
-    fun offer(searchable: List<String>) {
+    /** The field gained focus or its text changed: offer past searches and the sources' suggestions for [query] from [scope]'s sources. */
+    fun offer(scope: List<String>) {
         highlighted = -1
-        suggestions.onQuery(query, sources.effective(searchable))
+        suggestions.onQuery(query, scope)
     }
 
-    /** Back to Explore: an empty query shows the feeds, not stale results. The scope stays. [keepOffers]: the search is still open, so past searches stay offered. */
+    /** Back to the place's content: an empty query shows it, not stale results. The scope goes back to the place's. [keepOffers]: the search is still open, so past searches stay offered. */
     fun clear(keepOffers: Boolean = false) {
         query = ""
         submitted = ""
+        only = null
+        widened = false
         search.clear()
         if (!keepOffers) closeSuggestions()
     }
@@ -124,8 +150,9 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
         suggestions.clear()
     }
 
-    /** A search for [q] from either field. */
-    fun submit(q: String) {
+    /** A search for [q] from either field, made at [at] (the Feed's search box asks from Browse's home). */
+    fun submit(q: String, at: BrowsePlace = place) {
+        if (place != at) { place = at; only = null; widened = false }
         query = q
         submitted = q
         scope.launch { grid.scrollToItem(0) }
@@ -151,38 +178,32 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     }
 }
 
+/**
+ * The frame of every Browse page that searches: the search field of [place] (its hint and the sources it asks, [scopeKeys]), [header] under it,
+ * then [content] while no search is under way, or the results grouped by source. [where] names the place in "N results for “q” in …".
+ * Without a search field (no source of the place can search) the bar is a plain one titled [title].
+ */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun BrowseScreen(library: Library, session: BrowseSession) {
+internal fun BrowseFrame(
+    library: Library, session: BrowseSession, place: BrowsePlace, scopeKeys: List<String>, hint: String, where: String, title: String,
+    actions: @Composable RowScope.(Dp) -> Unit = {},
+    header: @Composable () -> Unit = {},
+    content: @Composable (ShelfEnv) -> Unit,
+) {
+    // why: before the first frame, so a search from somewhere else never shows for a frame
+    remember(session, place) { session.enter(place) }
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.installedExtensions() }.collectAsState(null)
-    val browse = rememberBrowseSources(library).orEmpty()
-    val searchable = browse.filter { Capability.SEARCH in it.capabilities }
-    val feedable = browse.filter { Capability.FEED in it.capabilities }
-    val icons = rememberSourceIcons(library)
-    val texts = LocalExtensionTexts.current
-    // why: by source key; a plain extension id also resolves, for items listed without a source id
-    val names = installed.orEmpty().associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
-    val subs by remember { library.subscriptions.all() }.collectAsState(emptyList())
-    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
     val st by session.search.state.collectAsState()
-    val searchEnd by session.search.end.collectAsState()
-    var subscribeTo by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
-    val scope = rememberCoroutineScope()
-    val notices = LocalNotices.current
+    val subscribe = rememberSubscribe(library)
     val shell = LocalShell.current
-    ScrollToTopOnReselect(Routes.BROWSE, session.grid)
-
     val ss = rememberSearchSources(library)
-    val keys = ss.sources.map { it.key }
-    fun go(q: String) { if (q.isNotBlank()) session.submit(q) }
-
-    LaunchedEffect(session.sources.picked, keys) { session.search.setScope(session.sources.effective(keys)) }
-
-    val explore = rememberExplore(session.explore, session.exploreGrid, feedable, session.sources)
-    val exploreHidden = session.explore.state.collectAsState().value?.hidden == true
-    val exploreBar = explore?.takeIf { it.hasBar && searchable.isNotEmpty() }
-    val view = st.view(exploreHidden)
+    val everything = ss.sources.map { it.key }
+    val keys = searchedKeys(session.only, session.widened, scopeKeys, everything)
+    // why: a page under another one in the back stack can still be composed while it slides away; only the place that is shown sets what the search asks
+    LaunchedEffect(keys) { if (session.place == place) session.search.setScope(keys) }
+    val view = st.view(false)
     val searching = view.searching
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }
     val bar = rememberSearchBarState()
@@ -191,88 +212,94 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     }
     val margin = shell.window.windowMargin
     CompositionLocalProvider(LocalGridMargin provides margin) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val width = maxWidth
-        Column(Modifier.fillMaxSize()) {
-            if (installed == null || searchable.isEmpty()) AppBar(stringResource(Res.string.nav_browse))
-            else {
-                BrowseSearchBar(
-                    session, ss, bar,
-                    onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOffers = true) },
-                    onSubmit = ::go,
-                ) { ViewAction(library, LayoutScreen.BROWSE, density, width) }
-                if (exploreBar != null) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
-            }
-            if (installed == null) return@Column
-            if (searchable.isEmpty()) {
-                EmptyState(
-                    Icons.Default.Explore, stringResource(Res.string.browse_no_extensions),
-                    actionLabel = stringResource(Res.string.browse_open_extensions), onAction = { shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
-                )
-                return@Column
-            }
-            LoadingBar(st.loading)
-            val all = st.results
-            if (!searching) {
-                if (view == BrowseView.EXPLORE_HIDDEN) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
-                else ExplorePane(explore, session.exploreGrid, density?.let { gridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
-                return@Column
-            }
-            st.failed.forEach { (s, msg) ->
-                Text(
-                    stringResource(Res.string.browse_source_failed, names[s] ?: s, msg),
-                    Modifier.padding(horizontal = margin),
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(margin), color = MaterialTheme.colorScheme.error) }
-            val list = all
-            val channels = list?.let { searchChannels(it, subs, st.searched, session.sources.effective(keys)) }.orEmpty()
-            var channelsOnly by remember(st.searched) { mutableStateOf(false) }
-            val layout = density?.let { gridLayout(it, width) }
-            // why: loading more pages also sets loading, so the indicator shows only for a pull
-            var pulled by remember { mutableStateOf(false) }
-            LaunchedEffect(st.loading) { if (!st.loading) pulled = false }
-            RefreshBox(pulled && st.loading, { pulled = true; session.submit(st.searched) }) {
-                when {
-                    layout == null -> {}
-                    view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }
-                    view == BrowseView.NO_RESULTS -> EmptyState(Icons.Default.Search, stringResource(Res.string.browse_no_results))
-                    list == null -> {}
-                    channelsOnly -> MediaGrid(layout) {
-                        item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
-                            Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(Res.string.search_channels_count, channels.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                TextButton({ channelsOnly = false }) { Text(stringResource(Res.string.search_channels_back)) }
-                            }
-                        }
-                        items(channels, key = { "ch/${it.source}/${it.creatorId}" }) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChannelBubble(it, 88.dp) } }
-                    }
-                    else -> MediaGrid(layout, session.grid) {
-                        if (channels.isNotEmpty()) item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
-                            ChannelStrip(channels) { channelsOnly = true }
-                        }
-                        sourcedItems(list, layout, subs, names, icons) { subscribeTo = it }
-                        if (st.loading) moreSkeletons(layout)
-                        else if (searchEnd != ListEnd.NONE) pagedFooter(session.search)
-                    }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val width = maxWidth
+            val env = rememberShelfEnv(library, width, subscribe)
+            Column(Modifier.fillMaxSize()) {
+                if (installed == null || keys.isEmpty()) AppBar(title) { actions(width) }
+                else BrowseSearchBar(
+                    session, bar, hint, keys,
+                    onQuery = { val text = session.onType(it, ss.trigger, ss.keys, everything, scopeKeys); if (text.isBlank() && !st.loading) session.clear(keepOffers = true) },
+                    onSubmit = { q -> if (q.isNotBlank()) session.submit(q, place) },
+                ) { actions(width) }
+                if (installed == null) return@Column
+                header()
+                LoadingBar(st.loading)
+                if (!searching) {
+                    content(env)
+                    return@Column
                 }
+                val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
+                SearchResults(session, st, view, keys, everything, name, env) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
-        }
-    }
-    }
-    subscribeTo?.let { (source, creator) ->
-        SubscribeDialog(library, source, creator, { subscribeTo = null }) {
-            scope.launch { notices.show(getString(Res.string.browse_subscribed, creator.name)) }
         }
     }
 }
 
-/** Search results and Explore feeds: one card per item, with a Subscribe action for its channel. */
-internal fun LazyGridScope.sourcedItems(
-    list: List<SourcedItem>, layout: GridLayout, subs: List<Subscription>, names: Map<String, String>, icons: Map<String, ByteArray>,
-    onSubscribe: (Pair<String, CreatorRef>) -> Unit,
-) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
+/** Browse's home: the type bar, then the picked type's sources and pinned shelves; a search from it asks the type's sources. */
+@Composable
+internal fun BrowseScreen(library: Library, session: BrowseSession) {
+    val browse = rememberBrowseSources(library).orEmpty()
+    val feedable = browse.feedable()
+    val searchable = browse.filter { Capability.SEARCH in it.capabilities }
+    val view = rememberCatalogView(session, feedable)
+    val stored = rememberPref(library, BrowseTypePref)
+    val type = pickedType(view?.state?.types.orEmpty(), stored.value)
+    var managing by rememberSaveable { mutableStateOf(false) }
+    val shell = LocalShell.current
+    ScrollToTopOnReselect(Routes.BROWSE, session.grid)
+    ScrollToTopOnReselect(Routes.BROWSE, session.homeGrid)
+    LaunchedEffect(type) { if (session.homeType != type) { session.homeType = type; session.homeGrid.scrollToItem(0) } }
+    val everything = searchable.map { it.key }
+    val own = homeScope(type, searchable, view?.state)
+    val whole = own.isEmpty() || type == null
+    val typeName = type?.let { browseTypeName(it).lowercase() }
+    val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
+    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    BrowseFrame(
+        library, session, BrowsePlace.Home, if (whole) everything else own, hint,
+        where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,
+        title = stringResource(Res.string.nav_browse),
+        actions = { width ->
+            if (view != null && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })
+            ViewAction(library, LayoutScreen.BROWSE, density, width)
+        },
+        header = {
+            if (view != null) BrowseTypeBar(view.state.types, type, { session.widened = false; stored.set(it) })
+        },
+    ) { env ->
+        when {
+            searchable.isEmpty() && feedable.isEmpty() -> EmptyState(
+                Icons.Default.Explore, stringResource(Res.string.browse_no_extensions),
+                actionLabel = stringResource(Res.string.browse_open_extensions), onAction = { shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
+            )
+            feedable.isEmpty() -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none))
+            view == null -> LoadingBar(true)
+            type == null -> {
+                val loading = view.state.sources.any { it.sections == null && it.error == null }
+                LoadingBar(loading)
+                if (!loading) EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none))
+            }
+            else -> {
+                LoadingBar(view.state.sources.any { it.sections == null && it.error == null })
+                TypeHome(view, type, session.homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, { managing = true })
+            }
+        }
+    }
+    if (managing && view != null) {
+        val icons = rememberSourceIcons(library)
+        val texts = LocalExtensionTexts.current
+        val names = browse.associate { it.key to texts.of(it.extensionId, it.name) }
+        ManageShelves(view, names, icons) { managing = false }
+    }
+}
+
+/** One search result or shelf entry: a card with a Subscribe action for its channel; [portrait] is a comic's cover, [showSource] the source badge. */
+@Composable
+internal fun SourcedEntry(
+    sourced: SourcedItem, layout: GridLayout, subs: List<Subscription>, names: Map<String, String>, icons: Map<String, ByteArray>,
+    onSubscribe: (Pair<String, CreatorRef>) -> Unit, portrait: Boolean = false, showSource: Boolean = true,
+) {
     val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
     val player = LocalPlayerUi.current
@@ -294,8 +321,16 @@ internal fun LazyGridScope.sourcedItems(
             },
             seriesMember?.let { ItemAction(stringResource(Res.string.media_link_menu), Icons.Default.Link) { linking = true } },
         ),
-        source = SourceBadge(names[key] ?: source, icons[key]),
+        source = if (showSource) SourceBadge(names[key] ?: source, icons[key]) else null,
         creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
+        portrait = portrait,
     )
     if (linking && seriesMember != null) AddToMediaLinkPicker(player.library, seriesMember) { linking = false }
+}
+
+/** Items of a section's or a search's list: one card each. */
+internal fun LazyGridScope.sourcedItems(
+    list: List<SourcedItem>, layout: GridLayout, env: ShelfEnv, portrait: Boolean = false, showSource: Boolean = true,
+) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
+    SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait, showSource)
 }

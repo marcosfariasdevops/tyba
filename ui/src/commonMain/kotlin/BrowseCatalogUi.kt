@@ -1,0 +1,389 @@
+package io.gitlab.marcosfariasdev.tyba.ui
+
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.core.library.BROWSE_TYPE_ORDER
+import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSource
+import io.gitlab.marcosfariasdev.tyba.core.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedState
+import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** What the catalog gives the screens: its [state], the first page of a pin's section ([shelf]) and the two edits of the pinned shelves. Tests build one without a library. */
+internal class CatalogView(
+    val state: CatalogState,
+    val shelf: (ShelfPin) -> StateFlow<FeedState>,
+    val toggle: (ShelfPin) -> Unit,
+    val move: (ShelfPin, Int) -> Unit,
+)
+
+/** The session's catalog showing [feedable], or null while it loads. The edits run on the session's scope, so a pin made as a page closes still lands. */
+@Composable
+internal fun rememberCatalogView(session: BrowseSession, feedable: List<BrowseSource>): CatalogView? {
+    LaunchedEffect(feedable) { session.catalog.show(feedable) }
+    val state = session.catalog.state.collectAsState().value ?: return null
+    return remember(state) {
+        CatalogView(
+            state, session.catalog::shelf,
+            { p -> session.scope.launch { session.catalog.togglePin(p) } },
+            { p, by -> session.scope.launch { session.catalog.movePin(p, by) } },
+        )
+    }
+}
+
+/** The sources Browse lists as feeds. */
+internal fun List<BrowseSource>.feedable(): List<BrowseSource> = filter { Capability.FEED in it.capabilities }
+
+/** What the shelf cards need to be drawn and acted on, the same as a search result's card. */
+internal class ShelfEnv(
+    val width: Dp, val subs: List<Subscription>, val names: Map<String, String>, val icons: Map<String, ByteArray>, val density: FeedDensity?,
+    val onSubscribe: (Pair<String, CreatorRef>) -> Unit,
+)
+
+internal fun typeIcon(t: ContentType): ImageVector = when (t) {
+    ContentType.LIVE -> Icons.Default.LiveTv
+    ContentType.MUSIC -> Icons.Default.MusicNote
+    ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
+    ContentType.PODCAST -> Icons.Default.Mic
+    ContentType.VIDEO -> Icons.Default.VideoLibrary
+}
+
+/** The plural name of a type, as Browse's bar and hints say it. */
+@Composable
+internal fun browseTypeName(t: ContentType): String = stringResource(
+    when (t) {
+        ContentType.VIDEO -> Res.string.browse_type_video
+        ContentType.LIVE -> Res.string.browse_type_live
+        ContentType.MUSIC -> Res.string.browse_type_music
+        ContentType.PODCAST -> Res.string.browse_type_podcast
+        ContentType.COMIC -> Res.string.browse_type_comic
+    },
+)
+
+/** The types the sources offer, as chips; only types in [types] are shown. */
+@Composable
+internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPick: (ContentType) -> Unit, modifier: Modifier = Modifier) {
+    if (types.isEmpty()) return
+    OverflowChipRow(
+        listOf(ChipSegment(types.map { t ->
+            RowChip(t, picked == t, pinned = true) {
+                FilterChip(
+                    picked == t, { onPick(t) }, { Text(browseTypeName(t)) },
+                    leadingIcon = { Icon(typeIcon(t), null, Modifier.size(FilterChipDefaults.IconSize)) },
+                )
+            }
+        })),
+        modifier.padding(vertical = Spacing.xs),
+    )
+}
+
+/** The type's sources as tiles above the shelves, each opening the source's page. */
+@Composable
+private fun SourceTiles(sources: List<CatalogSource>, env: ShelfEnv, onOpen: (String) -> Unit) {
+    val margin = LocalGridMargin.current
+    val texts = LocalExtensionTexts.current
+    Column {
+        Text(stringResource(Res.string.browse_sources), Modifier.padding(start = margin, top = Spacing.md), style = MaterialTheme.typography.titleMedium)
+        LazyRow(contentPadding = PaddingValues(horizontal = margin, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            items(sources, key = { it.key }) { s ->
+                val name = env.names[s.key] ?: texts.of(parseSourceKey(s.key).first, s.key)
+                Surface({ onOpen(s.key) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        ExtensionIcon(name, env.icons[s.key], 36.dp)
+                        Spacer(Modifier.width(Spacing.md))
+                        Column {
+                            Text(name, style = MaterialTheme.typography.titleSmall)
+                            s.sections?.let {
+                                Text(pluralStringResource(Res.plurals.browse_sections, it.size, it.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Spacer(Modifier.width(Spacing.xs))
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A shelf's header: the title, the source under it (a link to its page when [onSource] is given) and [trailing] actions. */
+@Composable
+private fun ShelfHeader(title: String, source: Pair<String, ByteArray?>?, onSource: (() -> Unit)?, trailing: @Composable () -> Unit) {
+    val margin = LocalGridMargin.current
+    Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (source != null) {
+                val open = source.first.let { name -> stringResource(Res.string.browse_open_source, name) }
+                Row(
+                    (if (onSource != null) Modifier.clickable(onClickLabel = open, role = Role.Button, onClick = onSource) else Modifier).padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExtensionIcon(source.first, source.second, 16.dp)
+                    Spacer(Modifier.width(Spacing.xs))
+                    val link = if (onSource != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Text(source.first, style = MaterialTheme.typography.bodySmall, color = link)
+                    if (onSource != null) Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp), tint = link)
+                }
+            }
+        }
+        trailing()
+    }
+}
+
+/** The pin toggle of a section: filled and primary while pinned. */
+@Composable
+internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
+    if (pinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
+    stringResource(if (pinned) Res.string.browse_unpin else Res.string.browse_pin), onToggle,
+    tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+// why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
+@Composable
+private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
+    val margin = LocalGridMargin.current
+    val narrow = type == ContentType.COMIC || type == ContentType.MUSIC
+    val cardW = when {
+        narrow -> if (env.width < 600.dp) 132.dp else 160.dp
+        else -> if (env.width < 600.dp) 260.dp else 300.dp
+    }
+    val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
+    LazyRow(contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
+        if (feed.items.isEmpty() && feed.loading) items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard() } }
+        else items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
+            Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
+        }
+    }
+}
+
+/**
+ * One pinned section as a shelf: header, its first page as a row of cards, loading skeletons and errors in place. [sourceLink] puts the source under the title
+ * as a link to its page; [pinned] (a source page) adds the pin toggle.
+ */
+@Composable
+internal fun Shelf(
+    view: CatalogView, pin: ShelfPin, env: ShelfEnv, onOpenSection: () -> Unit,
+    onOpenSource: (() -> Unit)? = null, showSource: Boolean = true, pinToggle: Boolean = false,
+) {
+    val texts = LocalExtensionTexts.current
+    val section = view.state.sectionOf(pin)
+    val feed by remember(view, pin) { view.shelf(pin) }.collectAsState()
+    val title = section?.title?.let { texts.of(parseSourceKey(pin.sourceKey).first, it) }.orEmpty()
+    Column(Modifier.fillMaxWidth()) {
+        ShelfHeader(
+            title, if (showSource) (env.names[pin.sourceKey] ?: pin.sourceKey) to env.icons[pin.sourceKey] else null, onOpenSource,
+        ) {
+            if (pinToggle) PinButton(pin in view.state.pins) { view.toggle(pin) }
+            TextButton(onOpenSection) { Text(stringResource(Res.string.browse_see_all)) }
+        }
+        feed.error?.let { msg ->
+            Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+        }
+        if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
+            Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else ShelfRow(feed, section?.type, env)
+    }
+}
+
+@Composable
+private fun MoreShelvesRow(others: Int, onManage: () -> Unit) {
+    val margin = LocalGridMargin.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = margin, vertical = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (others == 0) stringResource(Res.string.browse_all_pinned) else pluralStringResource(Res.plurals.browse_more_sections, others, others),
+            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onManage) {
+            Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Spacing.sm)); Text(stringResource(Res.string.browse_manage))
+        }
+    }
+}
+
+/** A type's home: its sources as tiles, a shelf for each pinned section of the type, then how many more can be pinned. With Explore feeds hidden only the tiles show. */
+@Composable
+internal fun TypeHome(
+    view: CatalogView, type: ContentType, grid: LazyGridState, env: ShelfEnv,
+    onOpenSource: (String) -> Unit, onOpenSection: (ShelfPin) -> Unit, onManage: () -> Unit,
+) {
+    val tiles = typeSources(type, view.state.sources)
+    val shelves = view.state.shelvesOf(type)
+    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+        if (tiles.isNotEmpty()) item(key = "tiles", contentType = "tiles") { SourceTiles(tiles, env, onOpenSource) }
+        if (view.state.hidden) {
+            item(key = "hidden", contentType = "note") {
+                Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return@LazyVerticalGrid
+        }
+        items(shelves, key = { "${it.sourceKey}/${it.sectionId}" }, contentType = { "shelf" }) { pin ->
+            Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) })
+        }
+        item(key = "more", contentType = "more") { MoreShelvesRow(view.state.unpinnedCount(type), onManage) }
+    }
+}
+
+/** The page of one source: header, its unpinned sections as chips that open the section, and its pinned ones as shelves with a pin toggle. */
+@Composable
+internal fun SourcePageBody(
+    view: CatalogView, source: CatalogSource, grid: LazyGridState, env: ShelfEnv, onOpenSection: (String) -> Unit,
+) = Column(Modifier.fillMaxWidth()) {
+    val texts = LocalExtensionTexts.current
+    val ext = parseSourceKey(source.key).first
+    val pins = view.state.pins.filter { it.sourceKey == source.key }
+    val rest = source.sections.orEmpty().filter { s -> pins.none { it.sectionId == s.id } }
+    if (view.state.hidden) {
+        Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return@Column
+    }
+    source.error?.let { msg ->
+        Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+    }
+    if (rest.isNotEmpty()) OverflowChipRow(
+        listOf(ChipSegment(rest.map { s ->
+            RowChip(s.id, false) {
+                FilterChip(
+                    false, { onOpenSection(s.id) }, { Text(texts.of(ext, s.title)) },
+                    trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                )
+            }
+        }, collapseRank = 0, title = stringResource(Res.string.browse_more_sections_title))),
+        Modifier.padding(bottom = Spacing.xs),
+    )
+    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+        if (pins.isEmpty() && source.sections != null) item(key = "hint", contentType = "note") {
+            val type = source.types.firstOrNull()
+            Text(
+                stringResource(Res.string.browse_pin_hint, type?.let { browseTypeName(it) } ?: stringResource(Res.string.nav_browse)),
+                Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        items(pins, key = { it.sectionId }, contentType = { "shelf" }) { pin ->
+            Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true)
+        }
+    }
+}
+
+/** Manage shelves: every section by type, pinned ones first and draggable, with a pin toggle per row. A dialog from medium width, a bottom sheet on compact. */
+@Composable
+internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, onDismiss: () -> Unit) =
+    PickerContainer(LocalShell.current.window.atLeastMedium, onDismiss) { modifier ->
+        Column(modifier) {
+            Text(stringResource(Res.string.browse_manage), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(Res.string.browse_manage_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.md)) {
+                val types = BROWSE_TYPE_ORDER.filter { t -> view.state.pinsOfType(t).isNotEmpty() }
+                if (types.isEmpty()) Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                types.forEach { t ->
+                    SectionHeader(browseTypeName(t), inset = 0.dp)
+                    val all = view.state.pinsOfType(t)
+                    val pinned = view.state.pins.filter { it in all }
+                    ReorderableItems(pinned, onCommit = { order -> reorderBy(view.state.pins, order)?.let { (pin, by) -> view.move(pin, by) } }) { pin, reorder ->
+                        ShelfRowItem(view, pin, true, names, icons, reorder)
+                    }
+                    all.filter { it !in pinned }.forEach { pin -> ShelfRowItem(view, pin, false, names, icons, null) }
+                }
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
+        }
+    }
+
+@Composable
+private fun ShelfRowItem(view: CatalogView, pin: ShelfPin, pinned: Boolean, names: Map<String, String>, icons: Map<String, ByteArray>, reorder: RowReorder?) {
+    val texts = LocalExtensionTexts.current
+    val section = view.state.sectionOf(pin) ?: return
+    val source = names[pin.sourceKey] ?: pin.sourceKey
+    val up = stringResource(Res.string.common_move_up)
+    val down = stringResource(Res.string.common_move_down)
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(pinned, role = Role.Switch, onValueChange = { view.toggle(pin) })
+            .semantics {
+                // why: dragging is not possible with a screen reader or a keyboard, so the same move is an action of the row
+                if (reorder != null) customActions = listOfNotNull(
+                    if (reorder.index > 0) CustomAccessibilityAction(up) { reorder.move(-1); true } else null,
+                    if (reorder.index < reorder.last) CustomAccessibilityAction(down) { reorder.move(1); true } else null,
+                )
+            }
+            .padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExtensionIcon(source, icons[pin.sourceKey], 32.dp)
+        Spacer(Modifier.width(Spacing.md))
+        Column(Modifier.weight(1f)) {
+            Text(texts.of(parseSourceKey(pin.sourceKey).first, section.title), style = MaterialTheme.typography.bodyLarge)
+            Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(
+            if (pinned) Icons.Default.PushPin else Icons.Outlined.PushPin, null,
+            tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (reorder != null) DragGrip(reorder)
+    }
+}

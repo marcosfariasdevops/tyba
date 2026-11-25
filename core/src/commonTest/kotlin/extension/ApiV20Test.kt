@@ -8,7 +8,7 @@ import kotlin.test.assertFailsWith
 class ApiV20Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.20.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.30.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
     }
 
     private suspend fun rt(code: String) =

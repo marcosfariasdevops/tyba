@@ -20,7 +20,7 @@ click Subscribe
 expect Plan to read · 0/6 · Following
 shot mirror-followed
 click Browse
-click Sections
+click Fake Channel
 click Shows
 card Fixture Comic
 expect Play S1 E1

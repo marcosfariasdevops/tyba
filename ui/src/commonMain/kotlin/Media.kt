@@ -778,6 +778,8 @@ internal fun MediaRow(
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
     creatorAvatar: CreatorAvatar? = null,
+    /** Takes the artwork's place (a chapter's number). */
+    leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val tap = onClick
@@ -807,7 +809,7 @@ internal fun MediaRow(
                     if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }),
-            leadingContent = thumb,
+            leadingContent = leading ?: thumb,
             // why: the overflow button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
             trailingContent = { Row(Modifier.offset(x = Spacing.md), verticalAlignment = Alignment.CenterVertically) { trailing(); overflow() } },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -815,7 +817,7 @@ internal fun MediaRow(
             Modifier.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
             verticalAlignment = Alignment.Top,
         ) {
-            thumb()
+            (leading ?: thumb)()
             // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
             val avatarShown = creatorAvatar != null && item.creatorName != null
             if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))

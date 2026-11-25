@@ -2,7 +2,8 @@
 size phone
 seed showcase
 click Browse
-click Sections
+click Fake Channel
+tag chips-more
 click Comics
 card Fixture Comic
 click Read Vol. 1 Ch. 1

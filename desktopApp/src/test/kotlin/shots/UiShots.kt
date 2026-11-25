@@ -269,18 +269,20 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
         shot("library-downloads-series") { library("Downloads"); click("Fixture Comic"); expectText("Chapter 10.5") }
         shot("library-downloads-in-progress") { library("Downloads"); click("In progress · 7") }
-        shot("series-download-chapters") { click("Browse"); click("Sections"); click("Comics"); card("Fixture Comic"); click("Download…"); expectText("Download chapters") }
+        shot("series-comic-volumes") { browseSection("Fake Channel", "Comics"); card("Fixture Comic"); expectText("Volume 2") }
+        shot("series-cover-viewer") { browseSection("Fake Channel", "Comics"); card("Fixture Comic"); onNodeWithTag("series-cover").performClick(); settle(); expectText("Change cover…") }
+        shot("series-download-chapters") { browseSection("Fake Channel", "Comics"); card("Fixture Comic"); click("Download…"); expectText("Download chapters") }
+        // ADR 0080: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
-        // why: with every source in scope the ExploreBar is one "Sections" chip whose popup is grouped by source, so that popup is also the only source menu
-        shot("browse-explore-source-menu") { click("Browse"); chooseSources() }
-        shot("browse-explore-section-menu") { click("Browse"); click("Sections") }
-        shot("browse-explore-recent") { click("Browse"); click("Sections"); click("Recent") }
+        shot("browse-type-comics") { click("Browse"); click("Comics") }
+        shot("browse-source-page") { click("Browse"); click("Fake Channel") }
+        shot("browse-section-page") { browseSection("Fake Channel", "Recent") }
+        shot("browse-manage-shelves") { click("Browse"); clickDesc("Manage shelves"); expectText("Done") }
+        shot("browse-pin-from-section") { browseSection("Fake Channel", "Recent"); clickDesc("Pin shelf"); expectText("Recent") }
         // the fake-channel series card (kind "series") and season 2's episodes
-        shot("browse-explore-episodes") { click("Browse"); click("Sections"); click("Latest episodes"); expectCard("Fixture Show") }
-        shot("series") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); expectText("Season 2") }
-        shot("series-season-2") { click("Browse"); click("Sections"); click("Latest episodes"); card("Fixture Show"); click("Season 2"); expectCard("Episode 3") }
-        // why: picking a section narrows the scope to its source, which shows the source chip and the sections inline
-        shot("browse-explore-one-source") { click("Browse"); click("Sections"); click("Trending") }
+        shot("browse-section-episodes") { browseSection("Fake Channel", "Latest episodes"); expectCard("Fixture Show") }
+        shot("series") { browseSection("Fake Channel", "Latest episodes"); card("Fixture Show"); expectText("Season 2") }
+        shot("series-season-2") { browseSection("Fake Channel", "Latest episodes"); card("Fixture Show"); click("Season 2"); expectCard("Episode 3") }
         // why: on desktop the header's search field comes first in the tree; it submits into Browse
         if (sizeName == "desktop") shot("browse-header-search") {
             onAllNodes(hasSetTextAction()).onFirst().apply { performTextInput("rust compiler internals"); performImeAction() }
@@ -365,8 +367,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("remote-playlist") { channel("Playlists"); card("Starters") }
         shot("channel-subscribe-dialog") { search(); clickDesc("More"); click("Subscribe to Shorts Only") }
         shot("channel-single-tab") { search(); click("Shorts Only") }
-        shot("browse-sources") { click("Browse"); chooseSources(); expectText("Fake Videos"); expectText("Fake Live") }
-        shot("browse-sources-search") { search(); chooseSources(); expectText("Fake Videos"); expectText("Fake Live") }
+        // the search of a type's home groups its results by source; See all opens one source's results; a source page searches only that source
+        shot("browse-results-by-source") { search() }
+        shot("browse-source-search") { click("Browse"); click("Fake Channel"); type("cats", submit = true) }
+        shot("browse-see-all") { search(); click("See all 4") }
         shot("browse-back-from-channel") { search(); click("Shorts Only"); clickDesc("Back"); expectCard("cats 1") }
         shot("browse-back-from-video") { e -> search(); card("cats 1"); e.ui.expanded = false; settle(); expectCard("cats 1") }
         shot("browse-back-from-playlist") { search("Fake"); click("Fake Channel"); click("Playlists"); card("Starters"); clickDesc("Back"); clickDesc("Back"); expectCard("Fake 1") }

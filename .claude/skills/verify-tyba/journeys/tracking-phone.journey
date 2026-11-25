@@ -6,7 +6,8 @@ desc Back
 expect Tracking
 shot library-empty-lists
 click Browse
-click Sections
+click Fake Channel
+tag chips-more
 click Latest episodes
 card Fixture Show
 expect Add to library
