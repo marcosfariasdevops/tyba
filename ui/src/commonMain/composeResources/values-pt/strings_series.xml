@@ -15,12 +15,28 @@
     <string name="series_comments">%1$s comentários</string>
     <string name="series_unavailable">Indisponível</string>
     <string name="series_unavailable_reason">Indisponível: %1$s</string>
-    <string name="series_download_volume">Baixar volume</string>
-    <string name="series_download_all">Baixar todos os capítulos</string>
     <string name="series_download_nothing">Nada novo para baixar</string>
     <string name="series_download_failed">Não foi possível enfileirar os capítulos: %1$s</string>
     <plurals name="series_download_queued">
         <item quantity="one">%1$d capítulo na fila</item>
         <item quantity="other">%1$d capítulos na fila</item>
     </plurals>
+    <string name="series_download_pick">Baixar…</string>
+    <string name="series_download_title">Baixar capítulos</string>
+    <string name="series_download_which">Capítulos</string>
+    <string name="series_download_unread">Não lidos</string>
+    <string name="series_download_read">Lidos</string>
+    <string name="series_download_count">Quantos</string>
+    <string name="series_download_all_count">Todos (%1$d)</string>
+    <plurals name="series_download_summary">
+        <item quantity="one">%1$d capítulo · Cap. %2$s</item>
+        <item quantity="other">%1$d capítulos · Cap. %2$s</item>
+    </plurals>
+    <string name="series_download_none">Nenhum capítulo para baixar</string>
+    <string name="series_download_skipped">Capítulos já baixados são ignorados</string>
+    <plurals name="series_download_confirm">
+        <item quantity="one">Baixar %1$d</item>
+        <item quantity="other">Baixar %1$d</item>
+    </plurals>
+    <string name="series_download_load_failed">Não foi possível carregar os capítulos: %1$s</string>
 </resources>

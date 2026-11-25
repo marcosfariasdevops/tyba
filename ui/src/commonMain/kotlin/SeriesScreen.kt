@@ -1,6 +1,24 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.core.download.ChapterSet
+import io.gitlab.marcosfariasdev.tyba.core.download.SeriesChapter
+import io.gitlab.marcosfariasdev.tyba.core.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.core.download.pickChapters
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,7 +45,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -140,11 +157,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val terms = body.terms
     val downloads = LocalPlayerUi.current.downloads
     val notices = LocalNotices.current
-    val downloadSection: (Section) -> Unit = { section ->
-        val s = series
-        if (s != null) scope.launch {
+    var picking by remember { mutableStateOf(false) }
+    // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
+    val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters ->
+        scope.launch {
             val text = try {
-                val n = downloads.downloadSection(route.source, EntryRef(s.id, s.title, section.id, section.number))
+                val n = downloads.downloadChapters(chapters)
                 if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n)
             } catch (e: CancellationException) {
                 throw e
@@ -172,7 +190,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 if (!body.comic) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                 sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                 OverflowAction { close ->
-                    if (body.comic && sections.size == 1) OverflowItem(stringResource(Res.string.series_download_all), Icons.Default.Download) { close(); downloadSection(sections.single()) }
+                    if (body.comic) OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { close(); picking = true }
                     OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true }
                 }
             }
@@ -212,6 +230,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             )
                         }
                         LibraryButton(tracked, followed, enabled = series != null) { editing = true }
+                        if (body.comic) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { picking = true }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
                     series?.description?.takeIf { it.isNotBlank() }?.let {
                         LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
@@ -226,13 +245,14 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
-                        seriesBody(body, layout, downloadSection) { player.open(it) }
+                        seriesBody(body, layout) { player.open(it) }
                     }
                 }
             }
         }
     }
 
+    if (picking) series?.let { s -> DownloadChaptersSheet(route.source, s.id, s.title, downloadChapters) { picking = false } }
     if (linking) {
         val s = series
         val member = NewMember(
@@ -374,8 +394,8 @@ internal fun rememberSeriesBody(
 }
 
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic lists every section instead ([comicSections]). */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, download: ((Section) -> Unit)? = null, open: (PlayItem) -> Unit) {
-    if (b.comic) return comicSections(b, layout, download, open)
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
+    if (b.comic) return comicSections(b, layout, open)
     val sections = b.sections
     val section = b.section
     val page = b.page
@@ -440,7 +460,7 @@ private val COMIC_CARD = 120.dp
  * A comic's sections one after another, each under its header, its chapters as portrait cards. A section's first page is fetched once its
  * place in the grid comes into view, and its next pages as its end does, so a long series loads as it is read down.
  */
-private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, download: ((Section) -> Unit)?, open: (PlayItem) -> Unit) {
+private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit) {
     val terms = b.terms
     val sections = b.sections
     if (b.info == null) return loadingSkeletons(layout, layout.columns * 2)
@@ -448,15 +468,7 @@ private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, downl
         EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
     }
     sections.forEachIndexed { i, s ->
-        if (sections.size > 1) {
-            val trailing: (@Composable () -> Unit)? = download?.let { d ->
-                {
-                    val label = stringResource(Res.string.series_download_volume)
-                    IconButton({ d(s) }) { Icon(Icons.Default.Download, label) }
-                }
-            }
-            sectionHeader("section/${s.id}", layout, trailing) { s.title.ifBlank { sectionName(terms.section, s.number ?: i + 1) } }
-        }
+        if (sections.size > 1) sectionHeader("section/${s.id}", layout) { s.title.ifBlank { sectionName(terms.section, s.number ?: i + 1) } }
         val page = b.pageOf(s.id)
         if (page == null) {
             item(key = "load/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
@@ -489,6 +501,77 @@ private fun LazyGridScope.comicSections(b: SeriesBody, layout: GridLayout, downl
             item(key = "more/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                 LaunchedEffect(more) { b.more(s.id) }
                 Box(Modifier.fillMaxWidth().height(48.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The chapter picker of a comic series (#150): which chapters (unread, read or all) and how many, over every chapter of the series, skipping
+ * the ones already downloaded; [onDownload] queues the pick.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DownloadChaptersSheet(source: String, seriesId: String, seriesTitle: String, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
+    val downloads = LocalPlayerUi.current.downloads
+    var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
+    var limit by rememberSaveable { mutableStateOf<Int?>(10) }
+    val loaded by produceState<Result<List<SeriesChapter>>?>(null, source, seriesId) {
+        value = try {
+            Result.success(downloads.seriesChapters(source, seriesId, seriesTitle))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    val chapters = loaded?.getOrNull()
+    val pool = chapters?.let { pickChapters(it, set, null) }
+    val picked = chapters?.let { pickChapters(it, set, limit) }.orEmpty()
+    val label: @Composable (String) -> Unit = { Text(it, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+    ModalBottomSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
+            Text(stringResource(Res.string.series_download_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            label(stringResource(Res.string.series_download_which))
+            val sets = listOf(ChapterSet.UNREAD to Res.string.series_download_unread, ChapterSet.READ to Res.string.series_download_read, ChapterSet.ALL to Res.string.common_all)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                sets.forEachIndexed { i, (v, name) ->
+                    SegmentedButton(set == v, { set = v }, SegmentedButtonDefaults.itemShape(i, sets.size)) { Text(stringResource(name), maxLines = 1) }
+                }
+            }
+            label(stringResource(Res.string.series_download_count))
+            val limits = listOf(5, 10, 20, null)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                limits.forEachIndexed { i, v ->
+                    SegmentedButton(limit == v, { limit = v }, SegmentedButtonDefaults.itemShape(i, limits.size)) {
+                        Text(v?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
+                    }
+                }
+            }
+            Surface(Modifier.fillMaxWidth().padding(top = Spacing.lg), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Column(Modifier.padding(Spacing.md).heightIn(min = 44.dp), verticalArrangement = Arrangement.Center) {
+                    val failure = loaded?.exceptionOrNull()
+                    when {
+                        loaded == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                        failure != null -> Text(stringResource(Res.string.series_download_load_failed, failure.errorText()), color = MaterialTheme.colorScheme.error)
+                        else -> {
+                            Text(
+                                if (picked.isEmpty()) stringResource(Res.string.series_download_none)
+                                else pluralStringResource(Res.plurals.series_download_summary, picked.size, picked.size, chapterRanges(picked.mapNotNull { it.item.entry?.number })),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(stringResource(Res.string.series_download_skipped), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
+                TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+                Button({ onDownload(picked); onDismiss() }, enabled = picked.isNotEmpty(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                    Icon(Icons.Default.Download, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(pluralStringResource(Res.plurals.series_download_confirm, picked.size, picked.size))
+                }
             }
         }
     }

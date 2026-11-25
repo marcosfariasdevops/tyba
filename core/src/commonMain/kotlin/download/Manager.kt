@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.openable
 import io.gitlab.marcosfariasdev.tyba.core.library.paged
 import io.gitlab.marcosfariasdev.tyba.core.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
@@ -116,8 +117,8 @@ public class DownloadManager(
         kick()
     }
 
-    /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
-    public suspend fun downloadSection(source: String, ref: EntryRef): Int {
+    /** Every page of the section [ref] names, walked to its end. */
+    private suspend fun walkSection(source: String, ref: EntryRef): SectionWalk {
         var walk = SectionWalk(library, source, ref).load()
         // why: a source whose cursors cycle would otherwise walk forever
         val seen = mutableSetOf<String>()
@@ -128,14 +129,59 @@ public class DownloadManager(
             if (next.cursor == from) break
             walk = next
         }
+        return walk
+    }
+
+    /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
+    public suspend fun downloadSection(source: String, ref: EntryRef): Int {
         var queued = 0
-        for (item in walk.items) {
+        for (item in walkSection(source, ref).items) {
             if (!item.openable || !item.type.downloadable || dao.get(source, item.id) != null) continue
             download(item.toPlayItem(source))
             queued++
         }
         return queued
     }
+
+    /** Every chapter of the series, every section walked to its end, in section order then entry order; unopenable entries left out. read from history (finished), downloaded from the downloads table. */
+    public suspend fun seriesChapters(source: String, seriesId: String, seriesTitle: String): List<SeriesChapter> {
+        val series = library.seriesInfo(source, seriesId).series
+        val finished = library.db.history().list().filter { it.source == source && it.finished }.map { it.itemId }.toSet()
+        val items = series.sections.flatMap { section ->
+            walkSection(source, EntryRef(seriesId, seriesTitle, section.id, section.number)).items
+        }
+        return items.filter { it.openable }.distinctBy { it.id }.map {
+            SeriesChapter(it.toPlayItem(source), it.id in finished, dao.get(source, it.id) != null)
+        }
+    }
+
+    /** Queues each chapter via download(); returns how many new rows were queued (existing rows are untouched and not counted). */
+    public suspend fun downloadChapters(chapters: List<SeriesChapter>): Int {
+        var queued = 0
+        for (c in chapters) {
+            if (dao.get(c.item.source, c.item.itemId) != null) continue
+            download(c.item)
+            if (dao.get(c.item.source, c.item.itemId) != null) queued++
+        }
+        return queued
+    }
+
+    public suspend fun pauseAll(rows: List<DownloadEntry>) { rows.forEach { pause(it.source, it.itemId) } }
+
+    /** Resumes the PAUSED, FAILED and MISSING rows among [rows]. */
+    public suspend fun resumeAll(rows: List<DownloadEntry>) {
+        rows.filter { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED || it.status == DownloadStatus.MISSING }
+            .forEach { resume(it.source, it.itemId) }
+    }
+
+    /** Cancels the unfinished rows among [rows]; DONE rows stay. */
+    public suspend fun cancelAll(rows: List<DownloadEntry>) { rows.forEach { cancel(it.source, it.itemId) } }
+
+    public suspend fun deleteAll(rows: List<DownloadEntry>) { rows.forEach { delete(it.source, it.itemId) } }
+
+    /** The DONE rows among [rows] whose item's history row is finished. */
+    public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> =
+        rows.filter { it.status == DownloadStatus.DONE && library.db.history().get(it.source, it.itemId)?.finished == true }
 
     /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0036). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {

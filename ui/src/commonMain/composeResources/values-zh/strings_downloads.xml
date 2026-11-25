@@ -24,4 +24,39 @@
     <plurals name="downloads_pages_done">
         <item quantity="other">%1$d 页 · %2$s</item>
     </plurals>
+    <string name="downloads_filter_comics">漫画</string>
+    <string name="downloads_filter_videos">视频</string>
+    <string name="downloads_in_progress">进行中 · %1$d</string>
+    <string name="downloads_none_in_progress">没有正在下载的内容</string>
+    <plurals name="downloads_comics_section">
+        <item quantity="other">漫画 · %1$d 部 · %2$s</item>
+    </plurals>
+    <plurals name="downloads_series_tile">
+        <item quantity="other">%1$d 话 · %2$s</item>
+    </plurals>
+    <plurals name="downloads_series_chapters">
+        <item quantity="other">已下载 %1$d/%2$d 话</item>
+    </plurals>
+    <plurals name="downloads_series_left">
+        <item quantity="other">剩余 %1$d</item>
+    </plurals>
+    <plurals name="downloads_series_failed">
+        <item quantity="other">%1$d 失败</item>
+    </plurals>
+    <string name="downloads_pause_all">全部暂停</string>
+    <string name="downloads_resume_all">全部继续</string>
+    <plurals name="downloads_cancel_count">
+        <item quantity="other">取消 %1$d 个</item>
+    </plurals>
+    <string name="downloads_delete_read">删除已读章节</string>
+    <string name="downloads_delete_all">全部删除</string>
+    <plurals name="downloads_delete_read_title">
+        <item quantity="other">删除 %1$d 个已读章节？</item>
+    </plurals>
+    <string name="downloads_delete_read_none">没有已下载的已读章节</string>
+    <string name="downloads_delete_all_title">删除《%1$s》的全部下载？</string>
+    <plurals name="downloads_delete_all_body">
+        <item quantity="other">%1$d 个章节将从此设备中移除。</item>
+    </plurals>
+    <string name="downloads_series_downloaded">已下载 · 第 %1$s 话</string>
 </resources>

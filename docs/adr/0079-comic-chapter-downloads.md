@@ -19,6 +19,10 @@ Status: accepted, 2026-11-24. Extends [0004](0004-downloads-archive.md) and [006
 - **Downloads are not synced**, as for video: the files are on one device.
 - `audioOnly` is ignored for paged types, and a comic's menu offers one Download.
 
+## Amendment (#150)
+- **Picking chapters.** A series page queues a pick instead of a whole volume: Unread, Read or All, then the first 5, 10, 20 or all of them in reading order (section order, then entry order) across every section. Read means the history row is finished; downloaded chapters are skipped. `DownloadManager.seriesChapters` walks every section with the same cycle guard as `downloadSection`; `pickChapters` is pure.
+- **Grouped by series.** The Downloads screen groups comic rows by source and `entry.seriesId` (`seriesDownloads`); a chapter row without an entry is its own group. Bulk pause, resume, cancel and delete loop over the single-row operations, so each keeps its guards.
+
 ## Alternatives
 - **One row per page.** Pages are not things to queue or list, and the Downloads page would show hundreds of rows per chapter.
 - **A zip or CBZ per chapter.** It needs an archive reader on both platforms, and Coil reads files as they are.

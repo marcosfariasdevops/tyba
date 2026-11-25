@@ -15,12 +15,28 @@
     <string name="series_comments">%1$s comments</string>
     <string name="series_unavailable">Unavailable</string>
     <string name="series_unavailable_reason">Unavailable: %1$s</string>
-    <string name="series_download_volume">Download volume</string>
-    <string name="series_download_all">Download all chapters</string>
     <string name="series_download_nothing">Nothing new to download</string>
     <string name="series_download_failed">Could not queue the chapters: %1$s</string>
     <plurals name="series_download_queued">
         <item quantity="one">%1$d chapter queued</item>
         <item quantity="other">%1$d chapters queued</item>
     </plurals>
+    <string name="series_download_pick">Download…</string>
+    <string name="series_download_title">Download chapters</string>
+    <string name="series_download_which">Chapters</string>
+    <string name="series_download_unread">Unread</string>
+    <string name="series_download_read">Read</string>
+    <string name="series_download_count">How many</string>
+    <string name="series_download_all_count">All %1$d</string>
+    <plurals name="series_download_summary">
+        <item quantity="one">%1$d chapter · Ch. %2$s</item>
+        <item quantity="other">%1$d chapters · Ch. %2$s</item>
+    </plurals>
+    <string name="series_download_none">No chapters to download</string>
+    <string name="series_download_skipped">Chapters already downloaded are skipped</string>
+    <plurals name="series_download_confirm">
+        <item quantity="one">Download %1$d</item>
+        <item quantity="other">Download %1$d</item>
+    </plurals>
+    <string name="series_download_load_failed">Could not load the chapters: %1$s</string>
 </resources>
