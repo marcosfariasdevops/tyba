@@ -9,6 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.ZoneId
@@ -16,7 +18,7 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** 2: creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. 4: sections (ADR 0085). */
+/** 2: creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. 4: sections (ADR 0085), and Secrets in an encrypted file (ADR 0086). */
 public const val BACKUP_VERSION: Int = 4
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
@@ -26,7 +28,10 @@ public const val AUTO_BACKUP_INTERVAL_MILLIS: Long = 24 * 60 * 60 * 1000L
 
 private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 
-public class BackupRejected(message: String) : Exception(message)
+public open class BackupRejected(message: String) : Exception(message)
+
+/** An encrypted backup that the password does not open: a wrong password, or a damaged file (ADR 0086). */
+public class WrongBackupPassword : BackupRejected("Wrong password, or the file is damaged")
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
 @Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null, val notify: Boolean = true, val notifyMode: String? = null, val kind: String? = null,
@@ -237,6 +242,16 @@ public class BackupRejected(message: String) : Exception(message)
 /** An installed extension, never its code (ADR 0085): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
 @Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
 @Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
+/**
+ * The Secrets section, only ever in an encrypted file (ADR 0086). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
+ * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code.
+ */
+@Serializable internal data class BSecrets(
+    val proxy: String? = null,
+    val proxyLogin: Map<String, String> = emptyMap(),
+    val lock: Map<String, String> = emptyMap(),
+    val extensionStore: List<BStored> = emptyList(),
+)
 /** A field of a section not in [sections] is empty. A null table is one an older file does not have; restore leaves it alone. */
 @Serializable internal data class Backup(
     val version: Int,
@@ -267,7 +282,8 @@ public class BackupRejected(message: String) : Exception(message)
     val queue: List<BQueueItem>? = null,
     val updates: List<BUpdate>? = null,
     val extensions: List<BExtension>? = null,
-    val extensionStore: List<BStored>? = null,
+    /** Null unless the file is encrypted and holds Secrets (ADR 0086). */
+    val secrets: BSecrets? = null,
     val personalization: Map<String, String> = emptyMap(),
     val network: Map<String, String> = emptyMap(),
 ) {
@@ -397,8 +413,18 @@ internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMem
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-/** The [sections] of the library as a gzip backup (ADR 0085); throws [BackupRejected] when it is larger than a restore accepts. */
-public suspend fun Library.exportBackup(sections: Set<BackupSection> = BackupSection.entries.toSet()): ByteArray = encodeBackup(readBackup(sections), MAX_BACKUP_BYTES)
+/**
+ * The [sections] of the library as a gzip backup (ADR 0085), encrypted with [password] when one is given (ADR 0086). Secrets need a password.
+ * Throws [BackupRejected] when it is larger than a restore accepts.
+ */
+public suspend fun Library.exportBackup(sections: Set<BackupSection> = DEFAULT_BACKUP_SECTIONS, password: String? = null): ByteArray = exportBackup(sections, password, DEFAULT_KDF)
+
+internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password: String?, kdf: KdfParams): ByteArray {
+    require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
+    require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
+    val gzip = encodeBackup(readBackup(sections), MAX_BACKUP_BYTES)
+    return if (password == null) gzip else withContext(Dispatchers.Default) { encryptBackup(gzip, password, kdf) }
+}
 
 // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
 private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx -> tx.deferredTransaction { readBackupTables().only(sections) } }
@@ -416,7 +442,8 @@ private fun Backup.only(sections: Set<BackupSection>): Backup {
         history = if (h) history else emptyList(), partProgress = if (h) partProgress else emptyList(), watchSessions = if (h) watchSessions else null,
         updates = if (h) updates else null, downloads = if (h) downloads else emptyList(),
         playlists = if (p) playlists else null, folders = if (p) folders else emptyList(), bookmarks = if (p) bookmarks else null, queue = if (p) queue else null,
-        repos = if (e) repos else emptyList(), grants = if (e) grants else emptyList(), extensions = if (e) extensions else null, extensionStore = if (e) extensionStore else null,
+        repos = if (e) repos else emptyList(), grants = if (e) grants else emptyList(), extensions = if (e) extensions else null,
+        secrets = if (BackupSection.SECRETS in sections) secrets else null,
         settings = if (BackupSection.SETTINGS in sections) settings else emptyMap(),
         personalization = if (BackupSection.PERSONALIZATION in sections) personalization else emptyMap(),
         network = if (BackupSection.NETWORK in sections) network else emptyMap(),
@@ -462,7 +489,12 @@ private suspend fun Library.readBackupTables(): Backup {
         queue = db.queue().list().map { it.toWire() },
         updates = db.updates().list().map { it.toWire() },
         extensions = extensions.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) },
-        extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
+        secrets = BSecrets(
+            proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
+            proxyLogin = settings.filter { it.key in PROXY_LOGIN_KEYS }.associate { it.key to it.value },
+            lock = settings.filter { it.key in LOCK_KEYS }.associate { it.key to it.value },
+            extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
+        ),
         personalization = device(BackupSection.PERSONALIZATION),
         network = device(BackupSection.NETWORK),
     )
@@ -476,9 +508,13 @@ internal fun encodeBackup(backup: Backup, maxBytes: Int): ByteArray {
     return out.toByteArray()
 }
 
-internal fun decode(bytes: ByteArray): Backup {
+/** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0086). */
+internal fun decode(bytes: ByteArray, password: String? = null): Backup {
+    val encrypted = isEncryptedBackup(bytes)
+    if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
+    val gzip = if (encrypted) decryptBackup(bytes, password!!) else bytes
     val text = try {
-        GZIPInputStream(bytes.inputStream()).use { input ->
+        GZIPInputStream(gzip.inputStream()).use { input ->
             val out = ByteArrayOutputStream()
             val buf = ByteArray(8192)
             while (true) {
@@ -498,7 +534,8 @@ internal fun decode(bytes: ByteArray): Backup {
         throw BackupRejected("Unreadable backup: ${e.message}")
     }
     if (backup.version < 1 || backup.version > BACKUP_VERSION) throw BackupRejected("Unsupported backup version ${backup.version}")
-    return backup
+    // why: a backup is untrusted input, and one anyone can write must not set a lock secret or hand a proxy login to an address
+    return if (encrypted) backup else backup.copy(sections = backup.sections?.minus(BackupSection.SECRETS), secrets = null)
 }
 
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")

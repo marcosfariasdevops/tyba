@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -20,9 +25,11 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,14 +38,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.RepoRestore
+import io.gitlab.marcosfariasdev.tyba.core.library.BACKUP_PASSWORD_MIN
 import io.gitlab.marcosfariasdev.tyba.core.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.core.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.core.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -50,6 +62,7 @@ private val BackupSection.label: StringResource get() = when (this) {
     BackupSection.SETTINGS -> Res.string.data_section_settings
     BackupSection.PERSONALIZATION -> Res.string.data_section_personalization
     BackupSection.NETWORK -> Res.string.data_section_network
+    BackupSection.SECRETS -> Res.string.data_section_secrets
 }
 
 private val BackupSection.hint: StringResource get() = when (this) {
@@ -60,17 +73,18 @@ private val BackupSection.hint: StringResource get() = when (this) {
     BackupSection.SETTINGS -> Res.string.data_section_settings_hint
     BackupSection.PERSONALIZATION -> Res.string.data_section_personalization_hint
     BackupSection.NETWORK -> Res.string.data_section_network_hint
+    BackupSection.SECRETS -> Res.string.data_section_secrets_hint
 }
 
-/** One checkbox row per section of [offered], each with what it holds (ADR 0085). */
+/** One checkbox row per section of [offered], each with what it holds (ADR 0085); the ones not [enabled] cannot be ticked. */
 @Composable
-private fun SectionChecks(offered: List<BackupSection>, picked: MutableList<BackupSection>) {
+private fun SectionChecks(offered: List<BackupSection>, picked: MutableList<BackupSection>, enabled: (BackupSection) -> Boolean = { true }) {
     offered.forEach { s ->
         Row(
-            Modifier.fillMaxWidth().toggleable(s in picked, role = Role.Checkbox) { on -> if (on) picked.add(s) else picked.remove(s) }.testTag("section-${s.name}"),
+            Modifier.fillMaxWidth().toggleable(s in picked, enabled(s), Role.Checkbox) { on -> if (on) picked.add(s) else picked.remove(s) }.testTag("section-${s.name}"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(s in picked, null)
+            Checkbox(s in picked, null, enabled = enabled(s))
             Column(Modifier.padding(start = 8.dp)) {
                 Text(stringResource(s.label))
                 Text(stringResource(s.hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -79,16 +93,47 @@ private fun SectionChecks(offered: List<BackupSection>, picked: MutableList<Back
     }
 }
 
-/** ADR 0085: the sections to back up, every one ticked to start. */
+/**
+ * ADR 0085: the sections to back up, every one but Secrets ticked to start. ADR 0086: an optional password, typed twice; Secrets can be ticked only
+ * once it is set, and is unticked again when it is cleared. [onConfirm] gets null for a plain backup.
+ */
 @Composable
-internal fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupSection>) -> Unit) {
-    val picked = remember { mutableStateListOf(*BackupSection.entries.toTypedArray()) }
+internal fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupSection>, password: String?) -> Unit) {
+    val picked = remember { mutableStateListOf(*DEFAULT_BACKUP_SECTIONS.toTypedArray()) }
+    var password by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    val short = password.isNotEmpty() && password.length < BACKUP_PASSWORD_MIN
+    val mismatch = repeat.isNotEmpty() && repeat != password
+    val encrypted = password.length >= BACKUP_PASSWORD_MIN && repeat == password
+    LaunchedEffect(encrypted) { if (!encrypted) picked.remove(BackupSection.SECRETS) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.data_backup_title)) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { SectionChecks(BackupSection.entries, picked) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionChecks(BackupSection.entries, picked) { it != BackupSection.SECRETS || encrypted }
+                Text(stringResource(Res.string.data_backup_password_title), style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(
+                    password, { password = it }, Modifier.fillMaxWidth().testTag("backup-password"),
+                    label = { Text(stringResource(Res.string.data_backup_password)) },
+                    supportingText = { Text(stringResource(if (short) Res.string.data_backup_password_short else Res.string.data_backup_password_hint, BACKUP_PASSWORD_MIN)) },
+                    isError = short, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                if (password.isNotEmpty()) OutlinedTextField(
+                    repeat, { repeat = it }, Modifier.fillMaxWidth().testTag("backup-password-repeat"),
+                    label = { Text(stringResource(Res.string.data_backup_password_repeat)) },
+                    supportingText = if (mismatch) ({ Text(stringResource(Res.string.data_backup_password_mismatch)) }) else null,
+                    isError = mismatch, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+            }
+        },
         confirmButton = {
-            ConfirmButton(stringResource(Res.string.data_backup_action), Icons.Default.Save, { onDismiss(); onConfirm(picked.toSet()) }, enabled = picked.isNotEmpty())
+            ConfirmButton(
+                stringResource(Res.string.data_backup_action), Icons.Default.Save,
+                { onDismiss(); onConfirm(if (encrypted) picked.toSet() else picked.toSet() - BackupSection.SECRETS, password.takeIf { encrypted }) }, enabled = picked.isNotEmpty() && (password.isEmpty() || encrypted),
+            )
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
@@ -154,6 +199,43 @@ internal fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onCon
                 { onDismiss(); onConfirm(if (BackupSection.EXTENSIONS in picked) checked.toSet() else emptySet(), picked.toSet(), mode) }, enabled = picked.isNotEmpty(),
             )
         },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
+}
+
+/** ADR 0086: asks for an encrypted backup's password; [onSubmit] returns the error to show, or null once the file is open. */
+@Composable
+internal fun BackupPasswordDialog(onDismiss: () -> Unit, onSubmit: suspend (String) -> String?) {
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun submit() {
+        if (busy || password.isEmpty()) return
+        busy = true
+        scope.launch {
+            error = onSubmit(password)
+            busy = false
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.data_restore_password_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.data_restore_password_body))
+                OutlinedTextField(
+                    password, { password = it; error = null }, Modifier.fillMaxWidth().testTag("restore-password"),
+                    label = { Text(stringResource(Res.string.data_backup_password)) },
+                    supportingText = error?.let { { Text(it) } },
+                    isError = error != null, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                )
+                if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { ConfirmButton(stringResource(Res.string.data_restore_password_open), Icons.Default.LockOpen, { submit() }, enabled = !busy && password.isNotEmpty()) },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
